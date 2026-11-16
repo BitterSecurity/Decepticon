@@ -7,6 +7,10 @@ from pathlib import Path
 import pytest
 
 from decepticon_core.utils import engagement_workspace
+# The bridge is built on the optional [mcp] extra. Skip the directory when it
+# is absent (default local/dev lane) so collection does not error; the
+# mcp-installed CI lane exercises these tests.
+pytest.importorskip("mcp")
 
 
 @pytest.fixture()

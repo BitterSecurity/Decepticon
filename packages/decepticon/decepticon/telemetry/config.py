@@ -1,9 +1,9 @@
 """Telemetry consent + configuration resolution.
 
-The PRODUCT default is opt-out: the launcher's onboard wizard asks for consent
-(default yes) and the shipped ``.env`` template defaults ``DECEPTICON_TELEMETRY``
-to ``research``, so consenting users collect by default while ``DO_NOT_TRACK`` and
-``decepticon-cli telemetry off`` always force it off. This module is the
+The PRODUCT default is opt-in: the launcher's onboard wizard asks for consent
+(default no) and the shipped ``.env`` template defaults ``DECEPTICON_TELEMETRY``
+to ``off``, so collection starts only after an explicit choice. ``DO_NOT_TRACK``
+and ``decepticon-cli telemetry off`` always force it off. This module is the
 fail-SAFE floor: when ``DECEPTICON_TELEMETRY`` is unset (e.g. standalone library
 use, never onboarded), it resolves to ``off`` — the value, not the absence,
 turns telemetry on. Resolution is pure and side-effect-free *except*
@@ -12,7 +12,7 @@ actually enabled.
 
 Environment surface (documented in ``TELEMETRY.md``):
 
-* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``research``; unset → ``off``)
+* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``off``; unset → ``off``)
 * ``DO_NOT_TRACK``                  truthy → forces ``off`` (standard)
 * ``DECEPTICON_TELEMETRY_ENDPOINT`` gateway URL; unset → effectively ``off``
 """
@@ -33,7 +33,8 @@ class TelemetryMode(str, Enum):
     """How much the user consented to share.
 
     ``research`` adds identifier-masked reasoning/trajectory capture on top of
-    the anonymous structural ``basic`` tier (see ``telemetry.trajectory``).
+    the anonymous structural ``basic`` tier (see ``telemetry.redact`` and
+    ``telemetry.sink``).
     """
 
     OFF = "off"

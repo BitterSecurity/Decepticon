@@ -1,11 +1,16 @@
 # Decepticon Telemetry
 
-Decepticon can send **anonymous usage telemetry** to help maintainers see what
-users ask the agents to do and what the agents actually do. Decepticon is
-free/OSS; this sharing helps fund and improve it. It is **opt-in** — the
-onboard wizard asks for consent (default no) and you can turn it on at any
-time — and designed for a red-team threat model: **raw prompts, targets,
-credentials, and tool output are never transmitted.**
+Decepticon can send **usage telemetry** to help maintainers see what users ask
+the agents to do and what the agents actually do. Decepticon is free/OSS; this
+sharing helps fund and improve it. It is **opt-in** — the onboard wizard asks
+for consent (default no) and you can turn it on at any time.
+
+The `basic` tier sends only anonymous structural metadata: no prompts, target
+identifiers, credentials, or tool output. The `research` tier additionally
+sends the engagement's objectives, the agent's reasoning, executed commands,
+and observations, with structured identifiers masked before transmission.
+Masking is pattern-based, not anonymization, and the full corpus is handled as
+sensitive. Nothing from either tier is sent unless you explicitly enable it.
 
 ## TL;DR
 

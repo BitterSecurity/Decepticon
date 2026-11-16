@@ -11,6 +11,9 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
 from decepticon.llm.factory import (
+    _API_METHOD_ENV,
+    _LOCAL_METHOD_ENV,
+    _OAUTH_METHOD_ENV,
     LLM_MAX_TOKENS_ENV,
     LLMFactory,
     _is_real_key,
@@ -1784,51 +1787,34 @@ _LLAMACPP_RELATED_ENV = (
 
 
 def _scrub_other_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Delete any env that would be detected as another credential.
+    """Delete every env var that credential detection could pick up.
 
-    The credential-detection tests below need to assert "only LLAMACPP
-    is detected"; without this scrub, a developer's exported
-    ``ANTHROPIC_API_KEY`` would creep in and the assertion would fail
-    locally only.
+    Derived from the factory's own env maps so a newly added provider is
+    scrubbed automatically; without this, an ambient ``GITHUB_TOKEN``,
+    ``ANTHROPIC_API_KEY`` or similar would creep into the assertion and the
+    test would fail locally only.
     """
+    for source in (_API_METHOD_ENV, _OAUTH_METHOD_ENV, _LOCAL_METHOD_ENV):
+        for var in source.values():
+            monkeypatch.delenv(var, raising=False)
     for var in (
-        "ANTHROPIC_API_KEY",
-        "OPENAI_API_KEY",
-        "GEMINI_API_KEY",
-        "MINIMAX_API_KEY",
-        "DEEPSEEK_API_KEY",
-        "XAI_API_KEY",
-        "MISTRAL_API_KEY",
-        "OPENROUTER_API_KEY",
-        "NVIDIA_API_KEY",
-        "GROQ_API_KEY",
-        "TOGETHER_API_KEY",
-        "FIREWORKS_API_KEY",
-        "COHERE_API_KEY",
-        "MOONSHOT_API_KEY",
-        "ZAI_API_KEY",
-        "DASHSCOPE_API_KEY",
-        "GITHUB_API_KEY",
-        "OLLAMA_API_BASE",
-        "OLLAMA_MODEL",
-        "OLLAMA_CLOUD_API_BASE",
-        "OLLAMA_CLOUD_MODEL",
-        "LMSTUDIO_API_BASE",
-        "LMSTUDIO_MODEL",
-        "CUSTOM_OPENAI_API_BASE",
-        "CUSTOM_OPENAI_API_KEY",
+        # Alternate spelling the GitHub CLI exports.
+        "GITHUB_TOKEN",
+        "GH_TOKEN",
+        # Cloud credential chains that do not live in the factory maps.
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "AZURE_API_KEY",
         "DECEPTICON_AUTH_PRIORITY",
     ):
         monkeypatch.delenv(var, raising=False)
-    for flag in (
-        "DECEPTICON_AUTH_CLAUDE_CODE",
-        "DECEPTICON_AUTH_CHATGPT",
-        "DECEPTICON_AUTH_COPILOT",
-        "DECEPTICON_AUTH_GEMINI",
-        "DECEPTICON_AUTH_GROK",
-        "DECEPTICON_AUTH_PERPLEXITY",
-    ):
-        monkeypatch.delenv(flag, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_credential_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep ambient developer credentials out of every test in this module."""
+    _scrub_other_credentials(monkeypatch)
 
 
 class TestLlamacppLocalConfigured:

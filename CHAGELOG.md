@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed, unreleased (local branch `fix/telemetry-sandbox-hardening-20261116`; PR pending): make telemetry genuinely opt-in and authenticate the sandbox daemon by default. Onboarding now defaults the consent answer to no and writes `DECEPTICON_TELEMETRY=off`; the embedded template defaults off, the disclosure states that the research tier sends objectives/reasoning/commands and that identifier masking is not anonymization, and the migration disclosure matches. The launcher now generates `SANDBOX_TOKEN`, preserves it on re-onboard, and a new non-interactive migration mints it for existing installs. Compose passes the token to both `sandbox` and `langgraph`; the sandbox entrypoint exits without it; the daemon rejects a non-loopback bind without it. Test hardening removes ambient-credential leakage (an exported `GITHUB_TOKEN` failed seven credential tests locally), skips MCP tests when the optional extra is absent, raises the coverage gate from 60% to 70%, adds a basedpyright warning budget so new type-check noise cannot land, and adds a maintained-docs relative-link guard. Stale architecture commit reference, removed-RoE claim and retired-CODEOWNERS links are corrected. Verified locally: Python fast lane, focused Go tests, Ruff, format, basedpyright errors. No version bump, image publication or deployment.
+
 - feat\(runtime\): attach exact Work bindings to guarded daemons ([PR #1725](https://github.com/BitterSecurity/Decepticon/pull/1725)).
 - fix\(telemetry\): preserve event schema version in PostHog ([PR #1723](https://github.com/BitterSecurity/Decepticon/pull/1723)).
 - feat\(runtime\): expose durable OpenShell admission ([PR #1720](https://github.com/BitterSecurity/Decepticon/pull/1720)).

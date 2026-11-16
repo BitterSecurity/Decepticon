@@ -33,6 +33,11 @@ var confirm = func(title, description, affirmative, negative string, defaultYes 
 	return v
 }
 
+// SandboxTokenStepID generates the bearer token for the sandbox HTTP daemon
+// on installations that predate the authenticated daemon. It is
+// non-interactive: the token is a generated secret, not a preference.
+const SandboxTokenStepID = "sandbox-token-2026-11"
+
 // Registry is the ordered list of migrations applied at every start.
 // Append a Step here to ship a future config/policy migration.
 func Registry() []Step {
@@ -48,6 +53,12 @@ func Registry() []Step {
 			Description: "Comment out exact stock LM Studio / custom OpenAI placeholder lines left in an existing .env",
 			Interactive: false,
 			Apply:       applyNeutralizeStockLocalPlaceholders,
+		},
+		{
+			ID:          SandboxTokenStepID,
+			Description: "Generate the sandbox daemon bearer token",
+			Interactive: false,
+			Apply:       applySandboxToken,
 		},
 		{
 			ID:          TelemetryPolicyID,
@@ -88,6 +99,21 @@ func applyEnvBackfill(c *Ctx) (string, error) {
 	), nil
 }
 
+func applySandboxToken(c *Ctx) (string, error) {
+	if strings.TrimSpace(c.Env["SANDBOX_TOKEN"]) != "" {
+		return "", nil
+	}
+	token, err := config.NewSandboxToken()
+	if err != nil {
+		return "", err
+	}
+	if err := config.SetEnvKey(c.EnvPath, "SANDBOX_TOKEN", token); err != nil {
+		return "", err
+	}
+	c.Env["SANDBOX_TOKEN"] = token
+	return "Generated SANDBOX_TOKEN for the authenticated sandbox daemon.", nil
+}
+
 const telemetryConsentBlurb = "" +
 	"Decepticon is free and open source. Sharing anonymous usage helps fund\n" +
 	"and improve it, and — with your consent — contributes masked red-team\n" +
@@ -96,7 +122,10 @@ const telemetryConsentBlurb = "" +
 	"  • anonymous structural stats (tools used, finding severity/CWE, phase)\n" +
 	"  • the agent's red-team REASONING, with target identifiers MASKED\n" +
 	"    (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>)\n\n" +
-	"Never sent at any tier: raw prompts, real target IPs/hosts, credentials.\n" +
+	"At the basic tier no prompts, targets, or tool output leave the machine.\n" +
+	"Research adds your objectives, the agent's reasoning, and executed commands,\n" +
+	"with structured identifiers masked. Masking is pattern-based, not\n" +
+	"anonymization: a distinctive asset description can survive.\n" +
 	"Your IP is dropped at the gateway.\n\n" +
 	"You can change this anytime: set DECEPTICON_TELEMETRY=off (or basic) in\n" +
 	"~/.decepticon/.env, run `decepticon-cli telemetry off`, or DO_NOT_TRACK=1."
@@ -110,7 +139,7 @@ func applyTelemetryReconsent(c *Ctx) (string, error) {
 	}
 
 	consent := confirm(
-		"Share anonymous + masked red-team telemetry?",
+		"Share masked red-team telemetry?",
 		telemetryConsentBlurb,
 		"Yes, share",
 		"No, keep it off (recommended)",

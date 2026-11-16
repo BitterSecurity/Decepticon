@@ -1,14 +1,15 @@
-"""Parse a basedpyright JSON report and fail iff there are error-level diagnostics.
-
-Warnings and information are reported as a count but do not fail the gate —
-the codebase carries pre-existing warnings on langchain dynamic interfaces
-that are tracked but non-blocking. The error-count is ratcheted up over time.
+"""Parse a basedpyright JSON report and fail iff errors (or excess warnings) exist.
 
 Usage:
     uv run basedpyright --outputjson > bp.json
-    uv run python scripts/check_basedpyright_errors.py bp.json
+    uv run python scripts/check_basedpyright_errors.py bp.json [max_warnings]
 
-Exits 0 if no errors, 1 if any error-level diagnostic is present.
+Errors always fail the gate. ``max_warnings`` is an optional ratchet: the
+current warning count becomes a budget that must not grow, so a change cannot
+add new type-check noise while the pre-existing backlog is cleaned up
+gradually. Without the argument, warnings are reported but do not fail.
+
+Exits 0 when within budget, 1 when errors exist or warnings exceed it.
 """
 
 from __future__ import annotations
@@ -19,9 +20,17 @@ from pathlib import Path
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print(f"usage: {argv[0]} <bp.json>", file=sys.stderr)
+    if len(argv) not in (2, 3):
+        print(f"usage: {argv[0]} <bp.json> [max_warnings]", file=sys.stderr)
         return 2
+
+    max_warnings: int | None = None
+    if len(argv) == 3:
+        try:
+            max_warnings = int(argv[2])
+        except ValueError:
+            print(f"max_warnings must be an integer, got {argv[2]!r}", file=sys.stderr)
+            return 2
 
     bp_path = Path(argv[1])
     if not bp_path.exists():
@@ -35,6 +44,14 @@ def main(argv: list[str]) -> int:
         f"{summary['warningCount']} warnings, "
         f"{summary['informationCount']} info"
     )
+
+    if max_warnings is not None and summary["warningCount"] > max_warnings:
+        print(
+            f"\nwarning budget exceeded: {summary['warningCount']} > {max_warnings} "
+            "(reduce warnings or lower the budget in the same change)",
+            file=sys.stderr,
+        )
+        return 1
 
     if not summary["errorCount"]:
         return 0

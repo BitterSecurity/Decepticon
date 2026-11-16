@@ -1,6 +1,6 @@
 # Architecture
 
-This guide describes source at remote main `96b70861`. Installation and releases
+This guide describes the current source tree. Installation and releases
 are separate; compare the deployed revision with [CHAGELOG.md](../CHAGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
@@ -21,8 +21,14 @@ The default OSS deployment is defined by [docker-compose.yml](../docker-compose.
 | Optional BloodHound services | `decepticon-net` | AD analysis; BHCE has a separate Neo4j |
 
 LangGraph reaches the sandbox daemon over HTTP (`SANDBOX_URL=http://sandbox:9999`
-in Compose), through [HTTPSandbox](../packages/decepticon/decepticon/backends/http_sandbox.py).
-The old DockerSandbox/docker-exec transport is gone. LangGraph has no Docker
+in Compose), through
+[HTTPSandbox](../packages/decepticon/decepticon/backends/factory.py) and the
+HTTP transport in
+[`http_transport.py`](../packages/decepticon/decepticon/backends/http_transport.py).
+Every request carries `Authorization: Bearer $SANDBOX_TOKEN`; the daemon
+refuses a non-loopback bind without the token, and the sandbox entrypoint
+exits rather than serve unauthenticated command execution. The old
+DockerSandbox/docker-exec transport is gone. LangGraph has no Docker
 socket mount. The operator CLI container does mount the host Docker socket for
 host-owned service control; that is a different trust boundary.
 

@@ -510,6 +510,23 @@ func TestTelemetryConsentWritesEnv(t *testing.T) {
 	}
 }
 
+func TestEmbeddedTemplateDefaultsTelemetryOff(t *testing.T) {
+	out := filepath.Join(t.TempDir(), ".env")
+	if err := WriteEnvFromEmbed(out, map[string]string{}); err != nil {
+		t.Fatalf("WriteEnvFromEmbed() error: %v", err)
+	}
+	env, err := LoadEnv(out)
+	if err != nil {
+		t.Fatalf("LoadEnv() error: %v", err)
+	}
+	if env["DECEPTICON_TELEMETRY"] != "off" {
+		t.Errorf("template telemetry default = %q, want off", env["DECEPTICON_TELEMETRY"])
+	}
+	if env["DECEPTICON_TELEMETRY_ENDPOINT"] == "" {
+		t.Error("telemetry endpoint missing from embedded template")
+	}
+}
+
 func TestWriteEnvFromEmbedReplacesPermissiveFilePrivately(t *testing.T) {
 	out := filepath.Join(t.TempDir(), ".env")
 	// Given an existing configuration created with unsafe legacy permissions.

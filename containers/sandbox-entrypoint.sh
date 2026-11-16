@@ -16,6 +16,15 @@ fi
 # kept as an opt-out for legacy ``docker exec`` workflows: set
 # ``SANDBOX_DAEMON=0`` to disable the daemon.
 if [ "${SANDBOX_DAEMON:-1}" = "1" ]; then
+    # The daemon executes arbitrary commands for every agent tool call. Without
+    # a bearer token, any peer on sandbox-net (C2 workload, target container)
+    # could reach port 9999 and run commands. Refuse to start rather than
+    # silently accepting unauthenticated execution.
+    if [ -z "${SANDBOX_TOKEN:-}" ]; then
+        echo "sandbox: SANDBOX_TOKEN is required (run 'decepticon onboard' or the" >&2
+        echo "sandbox: migration at first 'decepticon start' to generate it)." >&2
+        exit 1
+    fi
     exec python3 -m decepticon_sandbox.server
 fi
 

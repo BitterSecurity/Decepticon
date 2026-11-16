@@ -23,6 +23,7 @@ func bootstrapDesktopEnv() error {
 		"LITELLM_SALT_KEY":         secrets.LiteLLMSaltKey,
 		"POSTGRES_PASSWORD":        secrets.PostgresPassword,
 		"NEO4J_PASSWORD":           secrets.Neo4jPassword,
+		"SANDBOX_TOKEN":            secrets.SandboxToken,
 	}
 	if err := config.WriteEnvFromEmbed(config.EnvPath(), values); err != nil {
 		return fmt.Errorf("write private service config: %w", err)

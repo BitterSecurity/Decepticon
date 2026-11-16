@@ -893,6 +893,10 @@ Decepticon (Orchestrator)
 ```
 
 All commands execute inside the **sandboxed Kali container** — zero host exposure.
+The agent reaches the sandbox daemon with `Authorization: Bearer $SANDBOX_TOKEN`;
+`decepticon onboard` generates the token, and the daemon refuses a non-loopback
+bind without it. Do not blank the key in `~/.decepticon/.env`; `decepticon start`
+regenerates it when missing.
 
 ### Step 8: Monitor in Real Time
 

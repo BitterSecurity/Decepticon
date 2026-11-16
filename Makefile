@@ -52,6 +52,22 @@ export DECEPTICON_HOME ?= $(HOME)/.decepticon
 export CLAUDE_CREDENTIALS_VOLUME ?= $(shell test -f $(HOME)/.claude/.credentials.json && echo $(HOME)/.claude/.credentials.json || echo /dev/null)
 export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(HOME)/.codex/auth.json || echo /dev/null)
 
+# Sandbox daemon auth. The launcher persists SANDBOX_TOKEN in .env; make
+# targets that bypass the launcher reuse it, otherwise mint an ephemeral
+# token so the sandbox and LangGraph share one value for this invocation.
+SANDBOX_TOKEN ?= $(shell sed -n 's/^SANDBOX_TOKEN=//p' .env 2>/dev/null | head -1)
+ifeq ($(strip $(SANDBOX_TOKEN)),)
+SANDBOX_TOKEN := $(shell sed -n 's/^SANDBOX_TOKEN=//p' $(DECEPTICON_HOME)/.env 2>/dev/null | head -1)
+endif
+ifeq ($(strip $(SANDBOX_TOKEN)),)
+SANDBOX_TOKEN := $(shell python3 -c 'import secrets; print(secrets.token_hex(32))' 2>/dev/null || openssl rand -hex 32)
+endif
+export SANDBOX_TOKEN
+
+# basedpyright warning ratchet for `make quality-strict`. Lower it as the
+# backlog shrinks; it must never be raised to land new warnings.
+BASEDPYRIGHT_WARNING_BUDGET ?= 964
+
 .PHONY: help \
         dogfood launcher smoke \
         dev cli-dev infra \
@@ -80,7 +96,7 @@ help:
 	@echo "  make quality-strict Release gate — mirrors CI main-push lane + full basedpyright warning audit"
 	@echo "  make ci-lint        Lint + format + basedpyright errors-only (CI mirror)"
 	@echo "  make ci-test        pytest fast lane (-n auto -m \"not slow\", no coverage)"
-	@echo "  make ci-test-coverage  pytest with coverage gate (--cov-fail-under=60)"
+	@echo "  make ci-test-coverage  pytest with coverage gate (--cov-fail-under=70)"
 	@echo "  make ci-test-coverage-report  pytest fast lane with coverage report (no gate, PR-informational)"
 	@echo "  make test           pytest in container"
 	@echo "  make test-local     pytest locally (uv sync --dev; takes ARGS=)"
@@ -291,7 +307,7 @@ check-skill-graph: bootstrap-skill-graph
 
 ## main-push lane: slow included, coverage 60% gate (ratcheted from 35% in #380).
 ci-test-coverage:
-	uv run --extra mcp pytest -n auto --cov --cov-report=xml --cov-report=term --cov-fail-under=60
+	uv run --extra mcp pytest -n auto --cov --cov-report=xml --cov-report=term --cov-fail-under=70
 
 ## PR-informational lane: coverage without any threshold, fast subset
 ## (``-m "not slow"`` — matches the blocking PR ``ci-test`` lane so the
@@ -333,14 +349,15 @@ quality: ci-lint ci-test quality-cli quality-telemetry
 	@echo ""
 	@echo "OK — PR gates passed (mirrors CI PR lane)"
 
-## Release gate — mirrors CI main-push lane (coverage 60%) + full basedpyright
-## audit (warnings + info). Run before tagging a release.
+## Release gate — mirrors CI main-push lane (coverage 70%) + full basedpyright
+## audit (errors fail; warnings ratcheted to the checked-in budget).
 quality-strict: ci-lint ci-test-coverage quality-cli quality-telemetry
 	@echo ""
-	@echo "==> basedpyright (full — warning + info audit, non-blocking)"
-	uv run basedpyright
+	@echo "==> basedpyright (full — errors + warning budget)"
+	uv run basedpyright --outputjson > bp.json || true
+	uv run python scripts/check_basedpyright_errors.py bp.json $(BASEDPYRIGHT_WARNING_BUDGET)
 	@echo ""
-	@echo "OK — release gate passed (mirrors CI main lane + warning audit)"
+	@echo "OK — release gate passed (mirrors CI main lane + typecheck ratchet)"
 
 # ── Status / Logs / Health / Clean ───────────────────────────────
 

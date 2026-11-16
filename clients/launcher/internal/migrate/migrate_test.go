@@ -209,6 +209,45 @@ func TestRunAll_ExistingUserUpgrade(t *testing.T) {
 	}
 }
 
+func TestSandboxTokenGeneratedWhenMissing(t *testing.T) {
+	c := newTestCtx(t, map[string]string{}, false)
+	if _, err := applySandboxToken(c); err != nil {
+		t.Fatalf("applySandboxToken: %v", err)
+	}
+	env, err := config.LoadEnv(c.EnvPath)
+	if err != nil {
+		t.Fatalf("LoadEnv: %v", err)
+	}
+	token := env["SANDBOX_TOKEN"]
+	if len(token) != 64 {
+		t.Fatalf("SANDBOX_TOKEN length = %d, want 64", len(token))
+	}
+	if c.Env["SANDBOX_TOKEN"] != token {
+		t.Error("in-memory env not updated")
+	}
+}
+
+func TestSandboxTokenPreservedWhenPresent(t *testing.T) {
+	c := newTestCtx(t, map[string]string{"SANDBOX_TOKEN": "existing-token"}, false)
+	if err := os.WriteFile(c.EnvPath, []byte("SANDBOX_TOKEN=existing-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(c.EnvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := applySandboxToken(c); err != nil {
+		t.Fatalf("applySandboxToken: %v", err)
+	}
+	after, err := os.ReadFile(c.EnvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Error("existing token rewritten")
+	}
+}
+
 // --- helpers ---
 
 func swapConfirm(answer bool) func() {

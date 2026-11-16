@@ -31,6 +31,7 @@ func TestNewInstallationSecrets_generates_nondefault_credentials(t *testing.T) {
 		secrets.LiteLLMSaltKey:   67,
 		secrets.PostgresPassword: 48,
 		secrets.Neo4jPassword:    64,
+		secrets.SandboxToken:     64,
 	}
 	for value, want := range wantLengths {
 		if len(value) != want {
@@ -41,7 +42,7 @@ func TestNewInstallationSecrets_generates_nondefault_credentials(t *testing.T) {
 
 func TestNewInstallationSecrets_generates_independent_values(t *testing.T) {
 	// Given
-	const generatedSecretCount = 4
+	const generatedSecretCount = 5
 
 	// When
 	secrets, err := NewInstallationSecrets()
@@ -55,6 +56,7 @@ func TestNewInstallationSecrets_generates_independent_values(t *testing.T) {
 		secrets.LiteLLMSaltKey:   {},
 		secrets.PostgresPassword: {},
 		secrets.Neo4jPassword:    {},
+		secrets.SandboxToken:     {},
 	}
 	if len(values) != generatedSecretCount {
 		t.Fatalf("generated %d unique values, want %d", len(values), generatedSecretCount)

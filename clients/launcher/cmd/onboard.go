@@ -308,7 +308,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		language            = "en"
 		useLangSmith        bool
 		langSmithKey        string
-		telemetryConsent    = true // opt-out: default to sharing (masked)
+		telemetryConsent    = false // opt-in: sharing is never the default
 	)
 	// Probe the host environment so the wizard can confirm — up front —
 	// that this machine (whatever OS/arch it is) can actually run the
@@ -940,24 +940,23 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			).Title("5 / 5  ·  LangSmith").
 				WithHideFunc(func() bool { return !useLangSmith }),
 
-			// Step 5c: usage telemetry consent (opt-out — default yes)
+			// Step 5c: usage telemetry consent (opt-in — default no)
 			huh.NewGroup(
 				huh.NewConfirm().
-					Title("Share anonymous + masked red-team telemetry?").
+					Title("Share masked red-team telemetry?").
 					Description(
-						"Decepticon is free/OSS — sharing usage helps fund and improve it,\n"+
-							"and contributes masked red-team reasoning to train future open\n"+
-							"offensive-security agents.\n\n"+
+						"Off by default. If you opt in, Decepticon shares:\n"+
 							"  • anonymous structural stats (tools used, finding severity/CWE,\n"+
 							"    kill-chain phase)\n"+
 							"  • the agent's red-team REASONING, with target identifiers MASKED\n"+
 							"    (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>)\n\n"+
-							"Never sent: raw prompts, real target IPs/hosts, credentials. Your\n"+
-							"IP is dropped at the gateway. Change anytime: DECEPTICON_TELEMETRY=off\n"+
+							"Identifiers are pattern-masked, not anonymized: a distinctive\n"+
+							"asset description can survive. Your IP is dropped at the gateway.\n"+
+							"Never sent when this is off. Change anytime: DECEPTICON_TELEMETRY=off\n"+
 							"(or basic) in .env, `decepticon-cli telemetry off`, or DO_NOT_TRACK=1.",
 					).
-					Affirmative("Yes, share (recommended)").
-					Negative("No, keep it off").
+					Affirmative("Yes, share").
+					Negative("No, keep it off (recommended)").
 					Value(&telemetryConsent),
 			).Title("5 / 5  ·  Usage telemetry"),
 		).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
@@ -1075,6 +1074,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			"LITELLM_SALT_KEY":            installationSecrets.LiteLLMSaltKey,
 			"POSTGRES_PASSWORD":           installationSecrets.PostgresPassword,
 			"NEO4J_PASSWORD":              installationSecrets.Neo4jPassword,
+			"SANDBOX_TOKEN":               installationSecrets.SandboxToken,
 		}
 
 		if anthropicKey != "" {
@@ -1333,6 +1333,9 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	}
 	if value := strings.TrimSpace(existing["NEO4J_PASSWORD"]); value != "" {
 		secrets.Neo4jPassword = value
+	}
+	if value := strings.TrimSpace(existing["SANDBOX_TOKEN"]); value != "" {
+		secrets.SandboxToken = value
 	}
 	return secrets, nil
 }

@@ -13,6 +13,14 @@ type InstallationSecrets struct {
 	LiteLLMSaltKey   string
 	PostgresPassword string
 	Neo4jPassword    string
+	SandboxToken     string
+}
+
+// NewSandboxToken mints a bearer token for the sandbox HTTP daemon. The
+// daemon controls command execution, so a single shared secret between the
+// sandbox and LangGraph replaces the previous unauthenticated default.
+func NewSandboxToken() (string, error) {
+	return randomHex(32)
 }
 
 // NewInstallationSecrets generates independent credentials for every service
@@ -34,12 +42,17 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate Neo4j password: %w", err)
 	}
+	sandboxToken, err := NewSandboxToken()
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate sandbox token: %w", err)
+	}
 
 	return InstallationSecrets{
 		LiteLLMMasterKey: "sk-" + masterKey,
 		LiteLLMSaltKey:   "sk-" + saltKey,
 		PostgresPassword: postgresPassword,
 		Neo4jPassword:    neo4jPassword,
+		SandboxToken:     sandboxToken,
 	}, nil
 }
 
