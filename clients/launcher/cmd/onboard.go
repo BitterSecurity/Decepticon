@@ -166,6 +166,20 @@ var methodOrder = []string{
 	methodCustomOpenAIAPI,
 }
 
+// opencodeEnvValues maps the two OpenCode wizard answers to their key variables.
+// Zen and Go share one key format but not one billing plan, so the entry the
+// user picked decides the variable; a blank answer writes nothing.
+func opencodeEnvValues(zenKey, goKey string) map[string]string {
+	env := make(map[string]string, 2)
+	if key := strings.TrimSpace(zenKey); key != "" {
+		env["OPENCODE_API_KEY"] = key
+	}
+	if key := strings.TrimSpace(goKey); key != "" {
+		env["OPENCODE_GO_API_KEY"] = key
+	}
+	return env
+}
+
 // systemCheckGroup renders the host-environment snapshot as the first
 // step of onboarding. It detects OS/architecture (so the user sees the
 // machine is recognized — be it Windows, macOS, a Linux pentest distro,
@@ -1089,12 +1103,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		values["KIMI_API_KEY"] = strings.TrimSpace(kimiKey)
 	}
 
-	if opencodeKey != "" {
-		values["OPENCODE_API_KEY"] = strings.TrimSpace(opencodeKey)
-	}
-
-	if opencodeGoKey != "" {
-		values["OPENCODE_GO_API_KEY"] = strings.TrimSpace(opencodeGoKey)
+	for name, value := range opencodeEnvValues(opencodeKey, opencodeGoKey) {
+		values[name] = value
 	}
 	if zaiKey != "" {
 		values["ZAI_API_KEY"] = strings.TrimSpace(zaiKey)
