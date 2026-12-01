@@ -80,6 +80,8 @@ const (
 	methodCohereAPI       = "cohere_api"
 	methodMoonshotAPI     = "moonshot_api"
 	methodKimiAPI         = "kimi_api"
+	methodOpencodeAPI     = "opencode_api"
+	methodOpencodeGoAPI   = "opencode_go_api"
 	methodZaiAPI          = "zai_api"
 	methodDashscopeAPI    = "dashscope_api"
 	methodGitHubModelsAPI = "github_models_api"
@@ -149,6 +151,11 @@ var methodOrder = []string{
 	methodCohereAPI,
 	methodMoonshotAPI,
 	methodKimiAPI,
+	// Two plans on one key format. Keep them adjacent and separate: a Go
+	// subscriber who picks the pay-as-you-go entry is billed to the credit
+	// balance instead of the monthly plan, with no error from either side.
+	methodOpencodeAPI,
+	methodOpencodeGoAPI,
 	methodZaiAPI,
 	methodDashscopeAPI,
 	// Local last so cloud-preferred default still picks remote
@@ -157,6 +164,20 @@ var methodOrder = []string{
 	methodOllamaLocal,
 	methodOllamaCloud,
 	methodCustomOpenAIAPI,
+}
+
+// opencodeEnvValues maps the two OpenCode wizard answers to their key variables.
+// Zen and Go share one key format but not one billing plan, so the entry the
+// user picked decides the variable; a blank answer writes nothing.
+func opencodeEnvValues(zenKey, goKey string) map[string]string {
+	env := make(map[string]string, 2)
+	if key := strings.TrimSpace(zenKey); key != "" {
+		env["OPENCODE_API_KEY"] = key
+	}
+	if key := strings.TrimSpace(goKey); key != "" {
+		env["OPENCODE_GO_API_KEY"] = key
+	}
+	return env
 }
 
 // systemCheckGroup renders the host-environment snapshot as the first
@@ -259,6 +280,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		cohereKey          string
 		moonshotKey        string
 		kimiKey            string
+		opencodeKey        string
+		opencodeGoKey      string
 		zaiKey             string
 		dashscopeKey       string
 		githubToken        string
@@ -342,6 +365,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 					huh.NewOption("Cohere Command      — Command-A / Command-R (cohere/*)", methodCohereAPI),
 					huh.NewOption("Moonshot Kimi K2    — Kimi K2 (moonshot/*)", methodMoonshotAPI),
 					huh.NewOption("Kimi for Coding     — Kimi K3 / K2.7 Coding (kimi/*)", methodKimiAPI),
+					huh.NewOption("OpenCode Zen        — pay-as-you-go credits (opencode/*)", methodOpencodeAPI),
+					huh.NewOption("OpenCode Go         — monthly subscription, billed to the plan", methodOpencodeGoAPI),
 					huh.NewOption("Z.ai GLM-4.5        — GLM-4.5 / GLM-4.5-Air (zai/*)", methodZaiAPI),
 					huh.NewOption("Alibaba DashScope   — Qwen Max/Plus/Turbo (dashscope/*)", methodDashscopeAPI),
 					huh.NewOption("LM Studio (local)   — local OpenAI-compatible server (lm_studio/*)", methodLMStudioLocal),
@@ -714,6 +739,30 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		).Title("2 / 5  ·  Kimi for Coding").
 			WithHideFunc(func() bool { return !contains(methods, methodKimiAPI) }),
 
+		// Step 2-cloud-ix-c: OpenCode Zen (pay-as-you-go)
+		huh.NewGroup(
+			huh.NewInput().
+				Title("OPENCODE_API_KEY").
+				Description("opencode.ai/zen — pay-as-you-go credits. Keys start with 'oc_sk_'.\nFor the monthly Go plan choose the OpenCode Go entry instead.").
+				Placeholder("oc_sk_...").
+				EchoMode(huh.EchoModePassword).
+				Value(&opencodeKey).
+				Validate(nonEmpty),
+		).Title("2 / 5  ·  OpenCode Zen").
+			WithHideFunc(func() bool { return !contains(methods, methodOpencodeAPI) }),
+
+		// Step 2-cloud-ix-d: OpenCode Go (subscription)
+		huh.NewGroup(
+			huh.NewInput().
+				Title("OPENCODE_GO_API_KEY").
+				Description("opencode.ai/inference/go — billed to the Go monthly plan, not credits.\nThe same key also works on the Zen base, which would bill the balance instead.").
+				Placeholder("oc_sk_...").
+				EchoMode(huh.EchoModePassword).
+				Value(&opencodeGoKey).
+				Validate(nonEmpty),
+		).Title("2 / 5  ·  OpenCode Go").
+			WithHideFunc(func() bool { return !contains(methods, methodOpencodeGoAPI) }),
+
 		// Step 2-cloud-x: Z.ai GLM-4.5
 		huh.NewGroup(
 			huh.NewInput().
@@ -1052,6 +1101,10 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 	}
 	if kimiKey != "" {
 		values["KIMI_API_KEY"] = strings.TrimSpace(kimiKey)
+	}
+
+	for name, value := range opencodeEnvValues(opencodeKey, opencodeGoKey) {
+		values[name] = value
 	}
 	if zaiKey != "" {
 		values["ZAI_API_KEY"] = strings.TrimSpace(zaiKey)
