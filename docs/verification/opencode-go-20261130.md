@@ -1,9 +1,13 @@
 # OpenCode Go gateway: endpoint and route evidence
 
-Adds `opencode_go` as a fourth-path gateway in `OPENAI_COMPAT_GATEWAYS`, its
-`AuthMethod`, tier matrix, four catalog models and the static/prod-catalog
-routes generated from them. Nothing else changes: no agent prompt, skill,
-middleware, container, workflow or dependency is touched.
+Adds `opencode_go` as a gateway in `OPENAI_COMPAT_GATEWAYS`, its `AuthMethod`,
+tier matrix, four catalog models and the static/prod-catalog routes generated
+from them. No agent prompt, skill, middleware, container, workflow or
+dependency changes.
+
+Everything below was executed on the branch head in **WSL2 Ubuntu** (the same OS
+family as the CI runner), with Docker Engine 29.9.3, Node 22.23.5, `make` and Go
+on `PATH`.
 
 ## Upstream behaviour observed on 2026-11-30
 
@@ -44,96 +48,74 @@ Each model was called through the documentation's chat-completions path with a
 | `minimax-m3` | `read_file{"path":"/etc/hostname"}` | `tool_calls` | SSE, no `[DONE]` sentinel |
 
 `minimax-m3` ends the stream without the OpenAI sentinel; LiteLLM treats the
-closed connection as the end of the stream, which the proxy calls below confirm.
+closed connection as the end of the stream, which the proxy runs below confirm.
 Prices and limits in `catalog.json` are the `cost` and `limit` fields of the
 same `GET .../models` response, checked on 2026-11-30.
 
-## Repository checks
+## CI lanes, run locally
 
-Run from the branch head with the repo's `uv` environment:
+CI runs on `ubuntu-latest`; the equivalent local environment is WSL2 Ubuntu.
 
-```
-uv run model-catalog/generate.py --check
-  oss: 209 public models, 4 outputs; clean
-.venv/Scripts/python.exe -m pytest model-catalog/test_catalog.py -q
-  10 passed
-uv run pytest packages/decepticon/tests/unit/llm/test_litellm_dynamic_config.py \
-  packages/decepticon/tests/unit/llm/test_models.py \
-  packages/decepticon/tests/unit/cli/test_auth.py -q
-  405 passed
-uv run ruff check .
-  All checks passed!
-uv run ruff format --check .
-  943 files already formatted
-uv run basedpyright
-  0 errors, 968 warnings, 0 notes
-```
+| Gate | Command | Result |
+|---|---|---|
+| Lint + typecheck | `make ci-lint` | ruff clean, format clean, basedpyright 0 errors |
+| Skill schema | `make audit-skills-strict` | 329 files, 0 violations |
+| Skill graph | `make bootstrap-skill-graph` + `make check-skill-graph` | OK, 2140 nodes / 5763 edges |
+| Python tests (blocking PR lane) | `make ci-test` | 6267 passed, 14 skipped in 62.6s |
+| CLI | `make quality-cli` | `npm audit` 0, streaming build, `tsc --noEmit`, build, vitest 0 (13.7s) |
+| Telemetry worker | `make quality-telemetry` | 0 (typecheck, tests, wrangler dry-run) |
+| Launcher | `go vet ./...` + `go test ./...` | vet 0, all packages ok |
+| Compose syntax | `docker compose config` (base, +dev, +dev+watch) | 3/3 valid |
+| Dependencies | `pip-audit` over 191 pinned requirements | no known vulnerabilities |
+| Workflows | `actionlint` 1.7.7 | clean, exit 0 |
+| Model catalog | `uv run model-catalog/generate.py --check` | clean, 209 models / 4 outputs |
+| Catalog tests | `pytest model-catalog/test_catalog.py` | 10 passed |
 
-`uv run model-catalog/test_catalog.py` cannot run as written on Windows: the
-script's own `pytest.main(["-c", "/dev/null", ...])` resolves `/dev/null` to an
-unreadable `dev::Users::…` path. Running the file through pytest directly is the
-same suite and passes.
+The PR gate aggregate is `make quality` (`ci-lint` + `ci-test` + `quality-cli` +
+`quality-telemetry`); its four components are the rows above.
 
-## Full suite, compared with `main`
+## Composed stack
 
-```
-pytest packages/decepticon/tests/unit packages/decepticon-core/tests tests -q --tb=no \
-  --ignore=packages/decepticon/tests/unit/mcp_server \
-  --ignore=packages/decepticon/tests/unit/sandbox_browser
+`make smoke` builds the images and brings the stack up with `--wait`. On the base
+compose file the stack needs `DECEPTICON_SANDBOX_PROVIDER=docker`: the default
+sandbox provider is `openshell`, whose gateway only exists under the `openshell`
+profile, so without the override `langgraph` exits at graph load with
+`OpenShell binding requires the run's workspace_path`. With that documented
+setting every service reports healthy.
 
-branch (this commit set):  5877 passed, 67 failed, 46 skipped, 11 errors
-main   (6b15092d):         5872 passed, 67 failed, 46 skipped, 11 errors
-```
+Against that running stack:
 
-The failing/erroring node ids are the same 78 on both trees (compared with
-`comm`), so this change introduces none. Two causes were inspected:
-`installer/test_install_sh.py` fails on `bash` path translation (exit 127) and
-`reporting/test_evidence_contract.py` on a 32,767-character environment variable.
-The remaining suites (`tools/test_browser_native_*`, `tests/agent_parity/test_replay.py`,
-`test_roe_materialization.py`, `test_release_dependencies.py`, `tests/ci/…`) were
-not diagnosed here; they are only confirmed to fail identically on `main`. The
-`mcp_server` and `sandbox_browser` directories are excluded because they fail
-collection on `main` as well, for a missing optional `mcp` package and the
-POSIX-only `fcntl` module.
+- `GET :4000/v1/models` lists `opencode_go/{kimi-k3,glm-5.3,deepseek-v4.1-flash,minimax-m3}`.
+- `POST :4000/v1/chat/completions` for `opencode_go/kimi-k3` with a `read_file`
+  tool returned `finish_reason: tool_calls`, `read_file({"path":"/etc/hostname"})`,
+  255 tokens, `x-litellm-model-api-base: https://opencode.ai/inference/go/openai/v1`
+  and `x-litellm-response-cost: 0.001773`.
+- Inside the `langgraph` container, a lone `AuthMethod.OPENCODE_GO_API`
+  credential resolves `high → opencode_go/kimi-k3`, `mid → opencode_go/glm-5.3`,
+  `low → opencode_go/deepseek-v4.1-flash`.
 
-## Proxy verification
+A non-zero `x-litellm-response-cost` means `model_info` carries real token costs,
+so `DECEPTICON_BUDGET__*` caps keep enforcing on these routes. That is why the
+catalog records the published per-token rates rather than `$0` plus a
+`pricing_zero_reason`.
 
-Three LiteLLM proxies were started from PyPI (`uv run --isolated --with
-"litellm[proxy]"`), each on loopback with a throwaway master key.
-
-1. **Generated static config** (`config/litellm.yaml`, port 4011). `/v1/models`
-   lists `opencode_go/{kimi-k3,glm-5.3,deepseek-v4.1-flash,minimax-m3}`. A tool
-   call to `opencode_go/kimi-k3` returned `finish_reason: tool_calls` with
-   `read_file({"path":"/etc/hostname"})`, 277 tokens, and response headers
-   `x-litellm-model-api-base: https://opencode.ai/inference/go/openai/v1`,
-   `x-litellm-response-cost: 0.002091`. `glm-5.3`, `deepseek-v4.1-flash` and
-   `minimax-m3` answered `ok` through the same config.
-2. **Dynamic config** from `merge_dynamic_models` over `main`'s
-   `config/litellm.yaml` with `DECEPTICON_MODEL=opencode_go/minimax-m3` and
-   `DECEPTICON_MODEL_PATCHER=opencode_go/deepseek-v4.1-flash` (port 4012).
-   `opencode_go/minimax-m3` returned `200` with
-   `x-litellm-response-cost: 4.818e-05`; `opencode_go/does-not-exist` returned
-   `400` instead of reaching a provider.
-3. **Failure path** (port 4013, static config, `OPENCODE_GO_API_KEY` unset).
-   The request returned `500` with `Missing credentials. Please pass an
-   api_key…` and no fallback model group, so a missing key fails loudly.
-
-Because LiteLLM reports a non-zero `x-litellm-response-cost`, `model_info`
-prices are real token costs and `DECEPTICON_BUDGET__*` caps keep working on
-these routes. That is why the catalog records the published per-token rates
-rather than `$0` plus a `pricing_zero_reason`.
+Failure paths were exercised as well: the upstream without the session header
+returns 400 `MissingSessionID`, and a proxy started without `OPENCODE_GO_API_KEY`
+returns `Missing credentials …` with no fallback group instead of silently using
+another model.
 
 ## Limits of this verification
 
-- Docker was not running on this machine, so the full compose stack
-  (`make smoke`, `docker compose up`) was not exercised; the proxy-level checks
-  above use the same generated config the container mounts.
 - The session header is one constant per proxy process (`decepticon`), not one
-  per conversation: the proxy has no conversation id to forward. Rows in the
-  Go plan's prompt-cache statistics are therefore shared across concurrent
-  engagements rather than attributed per session.
+  per conversation: the proxy has no conversation id to forward. Rows in the Go
+  plan's prompt-cache statistics are shared across concurrent engagements rather
+  than attributed per session. Per-conversation ids would need a proxy
+  `async_pre_call_hook`, which is a separate change.
 - OpenCode describes Go as being for coding-agent traffic and monitors for
   abuse. Nothing here changes or bypasses that; it is a plan-level usage limit,
   not a routing defect.
 - Provider-side availability, plan limits and prices can change without notice;
   the catalog records the check date so a stale entry is visible.
+- The hosted `docker-build` / `docker-build-arm64` lanes (multi-arch, arm64
+  emulation) were not reproduced locally; the images were built and run for this
+  machine's architecture only.
