@@ -77,6 +77,18 @@ def test_gateway_key_activates_method(clean_env):
     assert AuthMethod.OPENCODE_API in inv.resolved_chain
 
 
+def test_opencode_go_key_activates_method(clean_env):
+    # Go is a second OpenCode credential with its own key name: one key works
+    # on both plans, but only the Go base URL bills the subscription.
+    clean_env.setenv("OPENCODE_GO_API_KEY", "oc_sk_" + "g" * 40)
+    inv = factory.auth_inventory()
+    go = next(s for s in inv.statuses if s.method == AuthMethod.OPENCODE_GO_API)
+    assert go.configured
+    assert go.active
+    assert go.kind == "api"
+    assert AuthMethod.OPENCODE_GO_API in inv.resolved_chain
+
+
 def test_placeholder_key_is_not_configured(clean_env):
     clean_env.setenv("ANTHROPIC_API_KEY", "your-anthropic-key-here")
     inv = factory.auth_inventory()
