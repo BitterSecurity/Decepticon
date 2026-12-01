@@ -100,6 +100,28 @@ class TestMethodModels:
         assert m[Tier.MID] == "cheaperinference/gpt-5.4"
         assert m[Tier.LOW] == "cheaperinference/gpt-5.4-mini"
 
+    def test_opencode_go_tiers(self):
+        m = METHOD_MODELS[AuthMethod.OPENCODE_GO_API]
+        assert m[Tier.HIGH] == "opencode_go/kimi-k3"
+        assert m[Tier.MID] == "opencode_go/glm-5.3"
+        assert m[Tier.LOW] == "opencode_go/deepseek-v4.1-flash"
+
+    def test_opencode_go_tier_routes_are_registered(self):
+        # A deployment that only sets OPENCODE_GO_API_KEY resolves these ids
+        # without a DECEPTICON_MODEL override, so the static config has to
+        # already carry them — with the header Go requires on every call.
+        config = yaml.safe_load(_LITELLM_CONFIG.read_text(encoding="utf-8"))
+        routes = {entry["model_name"]: entry for entry in config["model_list"]}
+
+        for model in METHOD_MODELS[AuthMethod.OPENCODE_GO_API].values():
+            route = routes[model]
+            assert route["litellm_params"]["api_base"] == (
+                "https://opencode.ai/inference/go/openai/v1"
+            )
+            assert route["litellm_params"]["api_key"] == "os.environ/OPENCODE_GO_API_KEY"
+            assert route["litellm_params"]["extra_headers"]["x-opencode-session"] == "decepticon"
+            assert route["model_info"]["input_cost_per_token"] > 0
+
     def test_default_bedrock_models_are_registered(self):
         config = yaml.safe_load(_LITELLM_CONFIG.read_text(encoding="utf-8"))
         routes = {entry["model_name"]: entry["litellm_params"] for entry in config["model_list"]}
@@ -256,6 +278,7 @@ class TestGatewayChains:
         AuthMethod.QIANFAN_API,
         AuthMethod.CLOUDFLARE_GATEWAY_API,
         AuthMethod.CHEAPER_INFERENCE_API,
+        AuthMethod.OPENCODE_GO_API,
     )
 
     def test_opencode_high_resolves_to_prefixed_alias(self):
@@ -287,6 +310,7 @@ class TestGatewayChains:
             AuthMethod.QIANFAN_API: "qianfan/",
             AuthMethod.CLOUDFLARE_GATEWAY_API: "cfgateway/",
             AuthMethod.CHEAPER_INFERENCE_API: "cheaperinference/",
+            AuthMethod.OPENCODE_GO_API: "opencode_go/",
         }
         for method, prefix in expected_prefix.items():
             creds = Credentials(methods=[method])
