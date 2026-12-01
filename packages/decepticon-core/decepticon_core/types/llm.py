@@ -66,6 +66,7 @@ collide in the model_list.
   qianfan_api      qianfan/ernie-4.5-turbo-128k  qianfan/ernie-4.5-turbo-32k   qianfan/ernie-speed-pro-128k
   cloudflare_gw    cfgateway/anthropic/…opus     cfgateway/anthropic/…sonnet   cfgateway/anthropic/…haiku
   cheaper_inf      cheaperinference/…sonnet-5    cheaperinference/gpt-5.4      cheaperinference/gpt-5.4-mini
+  opencode_go_api  opencode_go/kimi-k3           opencode_go/glm-5.3           opencode_go/deepseek-v4.1-flash
   openai_compat_gw compat/<OPENAI_COMPAT_GATEWAY_MODEL_*>   (env-driven; DEFAULT OFF)
 
 Code-heavy override
@@ -158,6 +159,7 @@ class AuthMethod(StrEnum):
     # keeps the gateway prefix (``opencode/claude-opus-4-6``) so routes
     # never collide when two gateways expose the same upstream slug.
     OPENCODE_API = "opencode_api"  # OpenCode Zen gateway (opencode.ai)
+    OPENCODE_GO_API = "opencode_go_api"  # OpenCode Go subscription tier (opencode.ai/inference/go)
     VERCEL_GATEWAY_API = "vercel_gateway_api"  # Vercel AI Gateway
     HUGGINGFACE_API = "huggingface_api"  # Hugging Face Router (Inference Providers)
     VENICE_API = "venice_api"  # Venice AI (privacy-first, no logs)
@@ -455,6 +457,14 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
         Tier.HIGH: "opencode/claude-opus-4-6",
         Tier.MID: "opencode/gpt-5.4",
         Tier.LOW: "opencode/glm-5-free",
+    },
+    AuthMethod.OPENCODE_GO_API: {
+        # OpenCode Go — https://opencode.ai/inference/go/openai/v1. Same
+        # catalog as Zen, billed against the Go subscription instead of
+        # credits. Every route needs the x-opencode-session header.
+        Tier.HIGH: "opencode_go/kimi-k3",
+        Tier.MID: "opencode_go/glm-5.3",
+        Tier.LOW: "opencode_go/deepseek-v4.1-flash",
     },
     AuthMethod.VERCEL_GATEWAY_API: {
         # Vercel AI Gateway — https://ai-gateway.vercel.sh/v1. Model ids

@@ -313,6 +313,7 @@ _DEFAULT_AUTH_PRIORITY: tuple[AuthMethod, ...] = (
     # a hosted gateway is a reasonable fallback but shouldn't preempt a
     # direct vendor key the user also configured.
     AuthMethod.OPENCODE_API,
+    AuthMethod.OPENCODE_GO_API,
     AuthMethod.VERCEL_GATEWAY_API,
     AuthMethod.ZENMUX_API,
     AuthMethod.NANOGPT_API,
@@ -367,6 +368,7 @@ _API_METHOD_ENV: dict[AuthMethod, str] = {
     # whose per-account CLOUDFLARE_AI_GATEWAY_API_BASE must also be set —
     # documented in .env.example; a key without the base 404s at call time.
     AuthMethod.OPENCODE_API: "OPENCODE_API_KEY",
+    AuthMethod.OPENCODE_GO_API: "OPENCODE_GO_API_KEY",
     AuthMethod.VERCEL_GATEWAY_API: "VERCEL_AI_GATEWAY_API_KEY",
     AuthMethod.HUGGINGFACE_API: "HF_TOKEN",
     AuthMethod.VENICE_API: "VENICE_API_KEY",
@@ -858,6 +860,7 @@ _METHOD_LABEL: dict[AuthMethod, str] = {
     AuthMethod.CEREBRAS_API: "Cerebras — API key",
     AuthMethod.XIAOMI_MIMO_API: "Xiaomi MiMo — API key",
     AuthMethod.OPENCODE_API: "OpenCode Zen — API key",
+    AuthMethod.OPENCODE_GO_API: "OpenCode Go — API key",
     AuthMethod.VERCEL_GATEWAY_API: "Vercel AI Gateway — API key",
     AuthMethod.HUGGINGFACE_API: "Hugging Face Router — token",
     AuthMethod.VENICE_API: "Venice AI — API key",
