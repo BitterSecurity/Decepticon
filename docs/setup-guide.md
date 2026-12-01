@@ -332,6 +332,12 @@ default fallback chain; pick a specific route at runtime with `/model`
 > OpenAI-compat `…/compat` path. Qianfan model ids drift; override per
 > role with `DECEPTICON_MODEL_<ROLE>` if a default 404s.
 >
+> OpenCode Go shares its key format with OpenCode Zen but not its billing:
+> a Go key used on the Zen base is charged to the credit balance instead of
+> the Go plan, without an error. Set `OPENCODE_GO_API_KEY` in `.env` (the
+> `decepticon onboard` wizard does not offer Go yet); setting
+> `OPENCODE_API_KEY` selects Zen.
+>
 > The generic OpenAI-compatible gateway is **DEFAULT OFF**: all three of
 > base URL, key, and model must be set. No vendor endpoint is hardcoded
 > (`compat/<model>` routes through whatever base URL you supply).
