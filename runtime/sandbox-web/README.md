@@ -1,7 +1,7 @@
 # Sandbox web policy core (Rust)
 
 This standalone crate ports the generic policy and parsing parts of
-`decepticon_sandbox.web`. It has no network client or process entry point.
+`decepticon_sandbox.web`. It has no process entry point.
 Its functions operate on caller-provided URLs, response data, DNS answers and
 the bundled WAF profile catalog. The OSS application remains local-only.
 
@@ -13,6 +13,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `providers` | Closed DuckDuckGo search provider and HTML result parsing |
 | `validators` | Status, challenge, JSON, selector and content-size verdicts |
 | `learning` | Per-host route history, expiry, failure strikes and bounded JSON storage |
+| `transport` | Browser-profile HTTP GET with manual, checked redirects |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -23,10 +24,16 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
 The current sandbox image still executes the Python web engine. Integrating
-this library requires a Rust fetch transport and command envelope, per-hop RoE
-and redirect checks, and the browser fallback before removing Python code or
-image dependencies. Host tools must keep using the approved OpenShell sandbox
-route. The learning store loads the file on each operation, matching the Python
-subprocess lifecycle. The caller must supply a path inside its approved
-workspace. See the [policy core verification](../../docs/verification/rust-sandbox-web-core-20261205.md)
-and [learning store verification](../../docs/verification/rust-sandbox-web-learning-20261205.md).
+this library requires the fetch chain, command envelope, per-host session pool,
+browser cookie bridge and browser fallback before removing Python code or image
+dependencies. The Rust transport checks the supplied scope predicate and
+address policy before every redirect target and disables automatic redirects
+in its HTTP client. With the default unmanaged configuration, the client also
+rejects private address literals, filters private and reserved DNS answers at connection time, and disables
+system proxies. OpenShell remains the network authority for managed sessions.
+Host tools must keep using the approved OpenShell sandbox route. The learning
+store loads the file on each operation, matching the Python subprocess
+lifecycle. The caller must supply a path inside its approved
+workspace. See the [policy core verification](../../docs/verification/rust-sandbox-web-core-20261205.md),
+the [learning store verification](../../docs/verification/rust-sandbox-web-learning-20261205.md),
+and the [transport verification](../../docs/verification/rust-sandbox-web-transport-20261205.md).
