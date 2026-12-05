@@ -77,7 +77,7 @@ impl GridClient for MockClient {
 
     fn warmup<'a>(
         &'a self,
-        root: &'a str,
+        url: &'a str,
         impersonate: &'a str,
         timeout: Duration,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -85,7 +85,7 @@ impl GridClient for MockClient {
             self.warmups
                 .lock()
                 .unwrap()
-                .push((root.to_owned(), impersonate.to_owned(), timeout));
+                .push((url.to_owned(), impersonate.to_owned(), timeout));
         })
     }
 }
@@ -192,9 +192,11 @@ async fn root_warmup_uses_probe_identity_without_charging_grid_budget() {
     assert_eq!(
         mock.warmups.lock().unwrap().as_slice(),
         &[(
-            "https://WWW.Example.com:443/".to_owned(),
+            "HTTPS://WWW.Example.com:443/deep".to_owned(),
             "chrome".to_owned(),
             Duration::from_secs(15)
         )]
     );
+    let warmup_url = mock.warmups.lock().unwrap()[0].0.clone();
+    assert_eq!(url::Url::parse(&warmup_url).unwrap().path(), "/deep");
 }

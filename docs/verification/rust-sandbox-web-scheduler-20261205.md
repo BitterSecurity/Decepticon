@@ -17,8 +17,9 @@ Two shapes were considered before implementation:
 Shape 2 was chosen. The scheduler owns one state record for trace, budget,
 detected profile and response precedence. The client must preserve per-hop
 scope and SSRF checks, as `SessionPool` already does. The scheduler also gates
-entry and transformed candidate URLs before callback dispatch. Warmup uses the
-probe identity, is outside curl-attempt and trace counts, and remains optional.
+entry and transformed candidate URLs before callback dispatch. Warmup passes
+the original deep URL to match `SessionPool::warmup`, uses the probe identity,
+is outside curl-attempt and trace counts, and remains optional.
 
 ## Source comparison
 
@@ -32,8 +33,9 @@ success before any budget check, zero budget, entry RoE refusal, transformed
 scope skips, grid success, suspect response precedence, probe and grid terminal
 responses, missing responses, SSRF redirect error, learned route priority plus
 user hints, a zero-candidate plan, and a mixed-case explicit-port Referer. A separate Rust test checks
-the optional root warmup URL, identity, timeout and exclusion from the attempt
-count. Both Referer and warmup retain Python `urlsplit` authority spelling.
+the optional warmup callback's original URL, identity, timeout and exclusion
+from the attempt count. Referer retains Python `urlsplit` authority spelling;
+the session pool computes the warmup root from the original URL.
 
 The callback is deliberately an interface, not a direct `SessionPool` adapter.
 The future command wrapper must supply the managed sandbox policy and enforce
@@ -48,7 +50,12 @@ browser, Phase 0 or full command-envelope behavior is claimed here.
   generated 15 cases. Re-evaluation was byte-identical to the checked-in JSON.
 - Shared-slot `cargo +1.100 test --locked --offline --manifest-path
   runtime/sandbox-web/Cargo.toml --all-targets` passed: 60 tests, zero failures
-  across the library and six integration binaries.
+  across the library and six integration binaries before the warmup callback
+  contract correction.
+- After that correction, shared-slot `cargo +1.100 test --locked --offline
+  --manifest-path runtime/sandbox-web/Cargo.toml --test scheduler` passed both
+  scheduler tests. The warmup test now requires the original deep URL, matching
+  `SessionPool::warmup`'s input contract.
 - Shared-slot `cargo +1.100 clippy --locked --offline --manifest-path
   runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed.
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check`
@@ -59,4 +66,5 @@ the existing `/dev/shm` libclang/LLVM bundle and the installed GCC include
 path. An initial invocation omitted the LLVM loader directory; a later
 compile caught a temporary borrow in the root helper. Clippy then flagged an
 oversized helper signature. All were corrected, and the full test and Clippy
-gates passed at the final source state.
+gates passed. The focused scheduler test and all-target Clippy passed again
+after the independent review correction.
