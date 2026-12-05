@@ -366,7 +366,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 					huh.NewOption("Moonshot Kimi K2    — Kimi K2 (moonshot/*)", methodMoonshotAPI),
 					huh.NewOption("Kimi for Coding     — Kimi K3 / K2.7 Coding (kimi/*)", methodKimiAPI),
 					huh.NewOption("OpenCode Zen        — pay-as-you-go credits (opencode/*)", methodOpencodeAPI),
-					huh.NewOption("OpenCode Go         — monthly subscription, billed to the plan", methodOpencodeGoAPI),
+					huh.NewOption("OpenCode Go         — Go plan allowance; Extra Usage may bill credits", methodOpencodeGoAPI),
 					huh.NewOption("Z.ai GLM-4.5        — GLM-4.5 / GLM-4.5-Air (zai/*)", methodZaiAPI),
 					huh.NewOption("Alibaba DashScope   — Qwen Max/Plus/Turbo (dashscope/*)", methodDashscopeAPI),
 					huh.NewOption("LM Studio (local)   — local OpenAI-compatible server (lm_studio/*)", methodLMStudioLocal),
@@ -755,7 +755,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		huh.NewGroup(
 			huh.NewInput().
 				Title("OPENCODE_GO_API_KEY").
-				Description("opencode.ai/inference/go — billed to the Go monthly plan, not credits.\nThe same key also works on the Zen base, which would bill the balance instead.").
+				Description("opencode.ai/inference/go — uses your Go plan allowance.\nExtra Usage can bill credits after limits; check your OpenCode settings.\nThe same key on opencode.ai/zen uses pay-as-you-go credits.").
 				Placeholder("oc_sk_...").
 				EchoMode(huh.EchoModePassword).
 				Value(&opencodeGoKey).

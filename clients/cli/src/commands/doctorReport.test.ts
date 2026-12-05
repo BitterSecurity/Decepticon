@@ -41,6 +41,6 @@ describe("formatDoctorReport", () => {
     // version defaults to "latest" when a pinned workflow omits it
     expect(report).toContain("execution redteam@3 · planning plan@latest");
     expect(report).toContain("anthropic/claude-opus-4-7");
-    expect(report).toContain("budget 70% (0.35 / 0.5 USD)");
+    expect(report).toContain("budget 70% (estimated spend 0.35 / 0.5 USD)");
   });
 });

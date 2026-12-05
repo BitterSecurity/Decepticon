@@ -7,7 +7,7 @@ export type BudgetUsage = { spent: number; cap: number; pct: number };
 /**
  * The budget line in the REPL footer. Renders nothing when usage is null
  * (idle — no budget_warning has crossed its threshold yet), otherwise the
- * single-line `budget {pct}% ({spent} / {cap} USD)` form the footer shows.
+ * single-line `budget {pct}% (estimated spend {spent} / {cap} USD)` form.
  */
 export function BudgetFooter({
   usage,
@@ -17,7 +17,7 @@ export function BudgetFooter({
   if (!usage) return null;
   return (
     <Text color={PALETTE.text} dimColor>
-      budget {usage.pct}% ({usage.spent} / {usage.cap} USD)
+      budget {usage.pct}% (estimated spend {usage.spent} / {usage.cap} USD)
     </Text>
   );
 }
