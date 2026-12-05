@@ -76,3 +76,21 @@ boundary is tested separately, and the complete focused suite passed. Only
 local loopback HTTP was exercised. The active Python web command, live WAF,
 Playwright, Phase 0, full Docker image and public Quantum package build were
 not exercised by this unit.
+
+## Latest-main acceptance, 2026-12-06
+
+The four PR commits were replayed onto merged `main` at
+`f72421fd5653e8b48e73a6e6e8c38a9d5a6378fe`. The implementation patch
+under `runtime/sandbox-web/src` and `runtime/sandbox-web/tests` remained
+byte-identical after removing Git's blob-index lines from the diff (SHA-256
+`cb0d51adb2b103c566cd127c0f1fee057a11f928bdbef6dd870b2d510bafb348`).
+Only the shared changelog status changes on the new base. The live Python
+command and external network remain outside this acceptance run.
+An independent review of the rebased source passed. It confirmed that the
+merged cookie API change does not affect the adapter and that a future
+general `web_fetch` call can omit the optional engagement-scope predicate.
+The active command and OpenShell policy must still make that separation when
+they are connected.
+Shared-slot Rust 1.100 all-target tests passed 64/64 on this latest base,
+including the local loopback adapter cases. Shared-slot all-target Clippy
+passed with `-D warnings`; Rust formatting and `git diff --check` passed.
