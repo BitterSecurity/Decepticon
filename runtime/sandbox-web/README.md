@@ -24,6 +24,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `yt_dlp` | Fixed-argument subprocess output, timeout and error translation for the Phase 0 media route |
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 | `fetch_envelope` | Fetch result JSON, Unicode-aware inline limit, optional complete-body scratch file and exit status |
+| `search_envelope` | Provider gate before fetch, provider-only request marker, parsed search JSON and exit status |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -92,3 +93,6 @@ Its injected clients do not make requests without a caller-supplied adapter.
 one RoE predicate. Its [local verification](../../docs/verification/rust-sandbox-web-pooled-tiers-20261205.md)
 covers the grid path and an entry refusal. The active `/execute` command still
 uses Python, and browser fallback remains separate.
+The [search envelope verification](../../docs/verification/rust-sandbox-web-search-envelope-20261205.md)
+records the provider gate and JSON contract. Its fetch callback still needs
+an admitted network adapter before the Rust command can replace Python.
