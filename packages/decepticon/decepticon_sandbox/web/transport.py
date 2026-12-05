@@ -20,7 +20,7 @@ import os
 import threading
 from dataclasses import dataclass, field
 from http.cookiejar import Cookie
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
 from publicsuffixlist import PublicSuffixList
@@ -77,7 +77,14 @@ class SessionPool:
             self._entries[key] = ent
             return ent
 
-    def warmup(self, host: str, impersonate: str, root_url: str, timeout: int = 15) -> bool:
+    def warmup(
+        self,
+        host: str,
+        impersonate: str,
+        root_url: str,
+        timeout: int = 15,
+        scope_check: Optional[Callable[[str], bool]] = None,
+    ) -> bool:
         """Hit the site root once per (host, impersonate) so a WAF sensor can
         set a resolved session cookie before the real (deep) request. Idempotent."""
         ent = self.get(host, impersonate)
@@ -85,22 +92,28 @@ class SessionPool:
             return False
         from . import safety
 
-        ok, _reason = safety.classify_url(root_url, safety.allow_private_default())
+        if scope_check is not None and not scope_check(root_url):
+            ent.warmed = True
+            return False
+        allow_private = safety.allow_private_default()
+        ok, _reason = safety.classify_url(root_url, allow_private=allow_private)
         if not ok:
             ent.warmed = True  # don't retry a blocked root
             return False
         ent.warmed = True  # mark first to avoid duplicate warmups under race
-        try:
-            ent.session.get(
-                root_url,
+
+        def _do_get(u):
+            return ent.session.get(
+                u,
                 timeout=timeout,
-                allow_redirects=True,
-                http_version=safety.http_version_for(root_url),
+                allow_redirects=False,
+                http_version=safety.http_version_for(u),
             )
-            ent.requests_made += 1
-            return True
-        except Exception:
-            return False
+
+        resp, err = self._fetch_following(
+            _do_get, root_url, allow_private, safety.DEFAULT_MAX_REDIRECTS, ent, scope_check
+        )
+        return resp is not None and err is None
 
     def inject_cookies(
         self,
@@ -196,10 +209,10 @@ class SessionPool:
         extra_headers: Optional[dict] = None,
         allow_private: Optional[bool] = None,
         max_redirects: Optional[int] = None,
+        scope_check: Optional[Callable[[str], bool]] = None,
     ) -> tuple[Any, Optional[str]]:
-        """GET via the pooled session (cookie + connection reuse), with an SSRF
-        guard: the initial URL and EVERY redirect hop are validated against the
-        private/loopback/link-local/metadata block-list before being fetched.
+        """GET via the pooled session (cookie + connection reuse), with optional
+        RoE scope and SSRF checks before the initial URL and every redirect hop.
         Falls back to a one-shot get if no session could be created."""
         from . import safety
 
@@ -208,7 +221,9 @@ class SessionPool:
         if max_redirects is None:
             max_redirects = safety.DEFAULT_MAX_REDIRECTS
 
-        ok, reason = safety.classify_url(url, allow_private)
+        if scope_check is not None and not scope_check(url):
+            return None, f"roe_out_of_scope:{url}"
+        ok, reason = safety.classify_url(url, allow_private=allow_private)
         if not ok:
             return None, f"ssrf_blocked:{reason}"
 
@@ -239,7 +254,9 @@ class SessionPool:
                     http_version=safety.http_version_for(u),
                 )
 
-            return self._fetch_following(_oneshot_get, url, allow_private, max_redirects, None)
+            return self._fetch_following(
+                _oneshot_get, url, allow_private, max_redirects, None, scope_check
+            )
 
         if ent.injected_ua:
             headers.setdefault("User-Agent", ent.injected_ua)
@@ -253,18 +270,32 @@ class SessionPool:
                 http_version=safety.http_version_for(u),
             )
 
-        return self._fetch_following(_do_get, url, allow_private, max_redirects, ent)
+        return self._fetch_following(_do_get, url, allow_private, max_redirects, ent, scope_check)
 
     @staticmethod
     def _fetch_following(
-        do_get, url: str, allow_private: bool, max_redirects: int, ent
+        do_get,
+        url: str,
+        allow_private: bool,
+        max_redirects: int,
+        ent,
+        scope_check: Optional[Callable[[str], bool]] = None,
     ) -> tuple[Any, Optional[str]]:
-        """Manually follow redirects so each hop is SSRF-validated (curl_cffi's
-        own allow_redirects=True would skip the per-hop check)."""
+        """Manually follow redirects so each hop is scoped and SSRF-validated.
+
+        curl_cffi's own allow_redirects=True skips these per-hop checks.
+        """
         from . import safety
 
         cur = url
-        for _ in range(max_redirects + 1):
+        for hop in range(max_redirects + 1):
+            if scope_check is not None and not scope_check(cur):
+                prefix = "roe_out_of_scope" if hop == 0 else "roe_redirect_blocked"
+                return None, f"{prefix}:{cur}"
+            ok, reason = safety.classify_url(cur, allow_private=allow_private)
+            if not ok:
+                prefix = "ssrf_blocked" if hop == 0 else "ssrf_redirect_blocked"
+                return None, f"{prefix}:{reason}"
             try:
                 resp = do_get(cur)
             except Exception as e:
@@ -276,9 +307,6 @@ class SessionPool:
                 if not loc:
                     return resp, None  # redirect w/o Location → return as-is
                 nxt = safety.resolve_redirect(cur, loc)
-                ok, reason = safety.classify_url(nxt, allow_private)
-                if not ok:
-                    return None, f"ssrf_redirect_blocked:{reason}"
                 cur = nxt
                 continue
             return resp, None

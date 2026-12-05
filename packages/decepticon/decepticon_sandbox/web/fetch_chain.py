@@ -44,6 +44,24 @@ from .waf_detector import _load_profiles, detect, last_load_error, load_profile
 
 _OK_VALUES = (Verdict.STRONG_OK.value, Verdict.WEAK_OK.value)
 _TERMINAL_NONSUCCESS_VALUES = frozenset(v.value for v in TERMINAL_NONSUCCESS)
+_SAFETY_PREFIXES = (
+    "roe_out_of_scope:",
+    "roe_redirect_blocked:",
+    "ssrf_blocked:",
+    "ssrf_redirect_blocked:",
+)
+
+
+def _safety_refusal(trace: list[Attempt]) -> Optional[str]:
+    for attempt in trace:
+        if attempt.executor == "scope_gate":
+            continue  # a skipped transform does not refuse the original target
+        for detail in (attempt.error or "", *attempt.reasons):
+            for prefix in _SAFETY_PREFIXES:
+                if detail.startswith(prefix):
+                    return prefix[:-1]
+    return None
+
 
 # Decepticon adaptation: an optional per-hop RoE scope predicate. Returns True
 # if a host/URL is in engagement scope. When supplied (active target work) every
@@ -142,7 +160,12 @@ class FetchResult:
 
 # --- curl_cffi probe executor ------------------------------------------------
 def _curl_probe(
-    url: str, *, impersonate: str, referer: str, timeout: int = 20
+    url: str,
+    *,
+    impersonate: str,
+    referer: str,
+    timeout: int = 20,
+    scope_check: Optional[ScopeCheck] = None,
 ) -> tuple[Any, Optional[str]]:
     """Returns (response, error_str). response may be None on exception.
 
@@ -152,7 +175,9 @@ def _curl_probe(
     """
     from .transport import POOL
 
-    return POOL.request(url, impersonate=impersonate, referer=referer, timeout=timeout)
+    return POOL.request(
+        url, impersonate=impersonate, referer=referer, timeout=timeout, scope_check=scope_check
+    )
 
 
 def _run_attempt(
@@ -165,11 +190,15 @@ def _run_attempt(
     known_bad_sizes: Optional[list[int]],
     timeout: int,
     phase: str,
+    scope_check: Optional[ScopeCheck] = None,
 ) -> tuple[Attempt, Any]:
     """Execute one curl_cffi attempt and produce an Attempt record."""
     referer_url = REFERER_STRATEGIES.get(referer_name, REFERER_STRATEGIES["none"])(url)
     t0 = time.time()
-    resp, err = _curl_probe(url, impersonate=impersonate, referer=referer_url, timeout=timeout)
+    probe_kwargs = {"impersonate": impersonate, "referer": referer_url, "timeout": timeout}
+    if scope_check is not None:
+        probe_kwargs["scope_check"] = scope_check
+    resp, err = _curl_probe(url, **probe_kwargs)
     elapsed = round(time.time() - t0, 3)
 
     att = Attempt(
@@ -560,7 +589,13 @@ def _fetch_core(
         if pool_enabled():
             _root = _root_of(url)
             if _root != url:
-                POOL.warmup(_host_of(url), base_impersonate, _root, timeout=min(timeout, 15))
+                POOL.warmup(
+                    _host_of(url),
+                    base_impersonate,
+                    _root,
+                    timeout=min(timeout, 15),
+                    scope_check=scope_check,
+                )
     except Exception:
         pass
 
@@ -574,6 +609,7 @@ def _fetch_core(
         known_bad_sizes=None,
         timeout=timeout,
         phase="probe",
+        scope_check=scope_check,
     )
     trace.append(probe_attempt)
     curl_attempts += 1
@@ -647,6 +683,7 @@ def _fetch_core(
             known_bad_sizes=list(cand.known_bad_sizes) if cand.known_bad_sizes else None,
             timeout=timeout,
             phase="grid",
+            scope_check=scope_check,
         )
         trace.append(att)
         curl_attempts += 1
@@ -676,12 +713,12 @@ def _fetch_core(
 
     # If a terminal-nonsuccess (404/auth/429) stopped us, browser won't help.
     skip_browser = stop_reason in _TERMINAL_NONSUCCESS_VALUES
-    # Curl transport already refused a private/internal redirect hop. Do not
-    # re-try the same attacker-controlled URL with the browser tier, which would
-    # otherwise follow that redirect outside the curl SSRF guard.
-    if any((a.error or "").startswith("ssrf_redirect_blocked:") for a in trace):
+    # A Phase 0 or curl route refused an RoE/SSRF destination. Preserve the
+    # in-scope grid attempts, but do not advise a browser retry after failure.
+    refusal = _safety_refusal(trace)
+    if refusal:
         skip_browser = True
-        stop_reason = stop_reason or "ssrf_redirect_blocked"
+        stop_reason = refusal
 
     # -------- Phase 3: Playwright fallback ----------------------------------
     if enable_playwright and not skip_browser:
@@ -771,6 +808,8 @@ def _untried_routes(stop_reason, grid_exhausted) -> tuple[list[str], bool]:
     Returns (untried_routes, needs_agent_browser).
     """
     routes: list[str] = []
+    if stop_reason in {prefix[:-1] for prefix in _SAFETY_PREFIXES} or stop_reason == "roe_refused":
+        return routes, False
     # 429 is TRANSIENT, not a wall — exclude it from terminal so the gate still
     # surfaces backoff/browser instead of telling the agent to give up (the exact
     # premature-failure this hardening exists to prevent).
@@ -818,6 +857,8 @@ def _give_up(
 ) -> FetchResult:
     """Return the most honest failure result, preferring suspect content."""
     untried, needs_browser = _untried_routes(stop_reason, grid_exhausted)
+    if _safety_refusal(trace):
+        untried, needs_browser = [], False
     if best_suspect is not None:
         s_resp, s_att = best_suspect
         content = getattr(s_resp, "text", "") if s_resp is not None else ""
@@ -933,6 +974,6 @@ def _format_summary(trace: list[Attempt], profile: Optional[str], stop_reason: s
         f"failed after {n} attempts; profile={profile}; stop={stop_reason}; "
         f"verdicts={','.join(v for v in verdicts[:5])}" + ("..." if n > 5 else "")
     )
-    if profile in _R7_ELIGIBLE_PROFILES and challenge_count >= 3:
+    if not _safety_refusal(trace) and profile in _R7_ELIGIBLE_PROFILES and challenge_count >= 3:
         return base + "\n" + R7_HINT
     return base

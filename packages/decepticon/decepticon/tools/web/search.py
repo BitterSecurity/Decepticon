@@ -129,9 +129,28 @@ async def web_fetch(
             f"stop_reason={stop} grid_exhausted={exhausted}",
             data.get("summary", ""),
         ]
-        if stop == "roe_refused":
+        safety_refused = stop in {
+            "roe_refused",
+            "roe_out_of_scope",
+            "roe_redirect_blocked",
+            "ssrf_blocked",
+            "ssrf_redirect_blocked",
+        } or any(
+            str(detail).startswith(
+                (
+                    "roe_out_of_scope:",
+                    "roe_redirect_blocked:",
+                    "ssrf_blocked:",
+                    "ssrf_redirect_blocked:",
+                )
+            )
+            for attempt in (data.get("trace") or [])
+            if isinstance(attempt, dict) and attempt.get("executor") != "scope_gate"
+            for detail in (attempt.get("error", ""), *(attempt.get("reasons") or []))
+        )
+        if safety_refused:
             msg.append(
-                "RoE refused this target. Check the signed engagement scope before continuing."
+                "Safety policy refused this request. Check the signed engagement scope and destination before continuing."
             )
         elif stop in ("auth_required", "not_found"):
             msg.append(
