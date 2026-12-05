@@ -16,6 +16,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `transport` | Browser-profile HTTP GET with manual, checked redirects |
 | `session_pool` | Per-host/profile client reuse, root warmup, browser cookie bridge and request statistics |
 | `reporting` | Typed fetch progress, success/failure result projection, route diagnostics and R7 hints |
+| `planner` | Deterministic diversity grid, top-three profile interleave, probe exclusion and learned-route promotion |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -49,3 +50,9 @@ fixtures and [verification](../../docs/verification/rust-sandbox-web-reporting-2
 cover the Python `FetchResult.to_dict()` schema, including Unicode code-point
 content length, and the failure escalation hints. It is not yet called by a
 Rust fetch scheduler.
+
+The [planner verification](../../docs/verification/rust-sandbox-web-plan-20261205.md)
+compares fixed Python output for desktop and mobile routing, avoidance,
+duplicate URLs, priority, and unknown profiles. The planner only produces
+candidate routes; it does not execute requests or change the active Python
+fetch chain.
