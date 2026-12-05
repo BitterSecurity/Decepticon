@@ -1,8 +1,8 @@
 # Rust Phase 0 HTTP adapter verification
 
 This unit connects the standalone Rust Phase 0 route decisions to the existing
-Rust `SessionPool` inside an admitted OpenShell sandbox. The active OpenShell
-`/execute` command still uses Python.
+Rust `SessionPool` for future use in an admitted OpenShell sandbox. The active
+OpenShell `/execute` command still uses Python.
 
 ## Shape and boundary
 
