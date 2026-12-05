@@ -2,6 +2,7 @@ mod url_parts;
 
 pub mod learning;
 pub mod providers;
+pub mod reporting;
 pub mod safety;
 pub mod session_pool;
 pub mod transport;
