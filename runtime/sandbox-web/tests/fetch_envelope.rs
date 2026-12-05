@@ -95,3 +95,11 @@ fn offload_write_error_keeps_truncated_envelope() {
         INLINE_CONTENT_LIMIT
     );
 }
+
+#[test]
+fn empty_workspace_does_not_write_relative_to_process_directory() {
+    let content = "z".repeat(INLINE_CONTENT_LIMIT + 1);
+    let output = fetch_envelope(&result(true, content), Some(std::path::Path::new("")), 123);
+    assert_eq!(output.envelope["content_truncated"], true);
+    assert_eq!(output.envelope["content_path"], serde_json::Value::Null);
+}

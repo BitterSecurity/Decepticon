@@ -34,8 +34,9 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
 The current sandbox image still executes the Python web engine. Integrating
-this library requires the command parser, workspace RoE loading and browser fallback
-before removing Python code or image dependencies. The Rust transport checks
+this library requires a Rust binary, fetch and search command parsing, workspace
+RoE loading, browser fallback and image wiring before removing Python code or
+image dependencies. The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
 Its HTTP client disables automatic redirects. With the default unmanaged
 configuration, the client also rejects private address literals, filters

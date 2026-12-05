@@ -17,7 +17,7 @@ pub struct FetchCommandOutput {
 pub fn fetch_envelope(
     result: &FetchResult,
     workspace: Option<&Path>,
-    url_hash: u64,
+    url_tag: u64,
 ) -> FetchCommandOutput {
     let mut envelope = result.to_dict();
     let fields = envelope
@@ -32,7 +32,7 @@ pub fn fetch_envelope(
     fields.insert("content".to_owned(), Value::String(content));
     fields.insert("content_truncated".to_owned(), Value::Bool(truncated));
     if truncated {
-        let tag: String = url_hash.to_string().chars().take(12).collect();
+        let tag: String = url_tag.to_string().chars().take(12).collect();
         let path = offload_content(&result.content, workspace, &tag);
         fields.insert(
             "content_path".to_owned(),
@@ -47,7 +47,8 @@ pub fn fetch_envelope(
 }
 
 fn offload_content(content: &str, workspace: Option<&Path>, tag: &str) -> Option<String> {
-    let scratch = workspace?.join(".scratch");
+    let workspace = workspace.filter(|path| !path.as_os_str().is_empty())?;
+    let scratch = workspace.join(".scratch");
     fs::create_dir_all(&scratch).ok()?;
     let path = scratch.join(format!("web_{tag}.html"));
     fs::write(&path, content).ok()?;
