@@ -43,6 +43,31 @@ def test_reporter_uses_cvss_and_mitre_without_shell(monkeypatch):
     assert "bash" not in names
 
 
+def test_reporter_graph_limit_leaves_room_for_budget_wrap_up(monkeypatch):
+    observed = []
+
+    def fake_create_agent(_llm, **kwargs):
+        budget = kwargs["middleware"][-1]._total
+        return SimpleNamespace(
+            with_config=lambda config: observed.append((budget, config["recursion_limit"]))
+        )
+
+    monkeypatch.setattr(langchain.agents, "create_agent", fake_create_agent)
+    for budget in (150, 300):
+        finding_reporter.create_finding_reporter(
+            llm=object(),
+            fallback_models=[],
+            backend=object(),
+            sandbox=object(),
+            tools=[],
+            middleware=[],
+            system_prompt="report",
+            recursion_limit=budget,
+        )
+
+    assert observed == [(150, 200), (300, 350)]
+
+
 def test_only_decepticon_task_schema_requires_opplan_binding():
     subagents = [
         {
