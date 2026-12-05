@@ -104,6 +104,46 @@ pub struct GridOutcome {
     pub scope_refused_url: Option<String>,
 }
 
+pub(crate) fn profile_warning(catalog: &ProfileCatalog, url: &str) -> Option<Attempt> {
+    catalog.load_warning.as_ref().map(|warning| Attempt {
+        phase: "probe".to_owned(),
+        executor: "profile_loader".to_owned(),
+        url: url.to_owned(),
+        url_transform: "original".to_owned(),
+        impersonate: None,
+        referer: String::new(),
+        status: 0,
+        body_size: 0,
+        verdict: "unknown".to_owned(),
+        reasons: Vec::new(),
+        elapsed_s: 0.0,
+        error: Some(format!("profiles_fallback: {warning}")),
+    })
+}
+
+pub(crate) fn entry_refused(catalog: &ProfileCatalog, url: &str) -> GridOutcome {
+    let mut trace = Vec::new();
+    if let Some(warning) = profile_warning(catalog, url) {
+        trace.push(warning);
+    }
+    trace.push(scope_skip(url, "original", "probe"));
+    GridOutcome {
+        progress: ReportProgress {
+            trace,
+            profile_used: None,
+            planned_attempts: 0,
+            executed_attempts: 0,
+            grid_exhausted: false,
+            stop_reason: "roe_refused".to_owned(),
+            last: None,
+            best_suspect: None,
+        },
+        success: None,
+        browser_allowed: false,
+        scope_refused_url: Some(url.to_owned()),
+    }
+}
+
 impl GridOutcome {
     pub fn result(&self) -> FetchResult {
         if let Some(url) = &self.scope_refused_url {
@@ -299,6 +339,9 @@ pub async fn run_grid<C: GridClient>(
     options: &GridOptions<'_>,
     scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
 ) -> Result<GridOutcome, TransformError> {
+    if scope_check.is_some_and(|check| !check(url)) {
+        return Ok(entry_refused(catalog, url));
+    }
     let mut progress = ReportProgress {
         trace: Vec::new(),
         profile_used: None,
@@ -309,31 +352,8 @@ pub async fn run_grid<C: GridClient>(
         last: None,
         best_suspect: None,
     };
-    if let Some(warning) = &catalog.load_warning {
-        progress.trace.push(Attempt {
-            phase: "probe".to_owned(),
-            executor: "profile_loader".to_owned(),
-            url: url.to_owned(),
-            url_transform: "original".to_owned(),
-            impersonate: None,
-            referer: String::new(),
-            status: 0,
-            body_size: 0,
-            verdict: "unknown".to_owned(),
-            reasons: Vec::new(),
-            elapsed_s: 0.0,
-            error: Some(format!("profiles_fallback: {warning}")),
-        });
-    }
-    if scope_check.is_some_and(|check| !check(url)) {
-        progress.trace.push(scope_skip(url, "original", "probe"));
-        progress.stop_reason = "roe_refused".to_owned();
-        return Ok(GridOutcome {
-            progress,
-            success: None,
-            browser_allowed: false,
-            scope_refused_url: Some(url.to_owned()),
-        });
+    if let Some(warning) = profile_warning(catalog, url) {
+        progress.trace.push(warning);
     }
 
     let impersonate = options
