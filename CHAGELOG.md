@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Rust sandbox web Phase 0 yt-dlp adapter ([PR link pending](https://github.com/BitterSecurity/Decepticon/pulls), stacked on [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233)): run the existing YouTube media route through a fixed-argument Rust subprocess only inside a managed OpenShell session after RoE and SSRF entry checks. The active Python command and Docker image remain in use; no OSS release, deployment or data migration is required. [Local verification and limits](docs/verification/rust-sandbox-web-ytdlp-20261205.md).
+- Proposed Rust sandbox web Phase 0 yt-dlp adapter ([#1234](https://github.com/BitterSecurity/Decepticon/pull/1234), stacked on [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233)): run the existing YouTube media route through a fixed-argument Rust subprocess after RoE and SSRF entry checks, gated by the managed-session marker; actual OpenShell policy remains required. The active Python command and Docker image remain in use; no OSS release, deployment or data migration is required. [Local verification and limits](docs/verification/rust-sandbox-web-ytdlp-20261205.md).
 
 - Proposed active Python sandbox web redirect scope fix ([#1233](https://github.com/BitterSecurity/Decepticon/pull/1233), stacked on [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232)): check optional RoE scope and SSRF policy before each warmup, Phase 0 HTTP, probe and grid redirect hop; preserve allowed grid fall-through and suppress browser retry guidance after a safety refusal. No OSS release, deployment or version change. [Local verification and limits](docs/verification/python-sandbox-web-redirect-scope-20261205.md).
 

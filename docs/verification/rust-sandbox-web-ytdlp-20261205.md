@@ -1,6 +1,6 @@
 # Rust sandbox web yt-dlp adapter verification
 
-Proposed PR: [link pending](https://github.com/BitterSecurity/Decepticon/pulls), stacked on [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233). This change has not been merged, released or deployed.
+Proposed PR: [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234), stacked on [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233). This change has not been merged, released or deployed.
 
 ## Source behavior and boundary
 
