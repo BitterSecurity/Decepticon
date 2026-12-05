@@ -195,10 +195,13 @@ def _run_attempt(
     """Execute one curl_cffi attempt and produce an Attempt record."""
     referer_url = REFERER_STRATEGIES.get(referer_name, REFERER_STRATEGIES["none"])(url)
     t0 = time.time()
-    probe_kwargs = {"impersonate": impersonate, "referer": referer_url, "timeout": timeout}
-    if scope_check is not None:
-        probe_kwargs["scope_check"] = scope_check
-    resp, err = _curl_probe(url, **probe_kwargs)
+    resp, err = _curl_probe(
+        url,
+        impersonate=impersonate,
+        referer=referer_url,
+        timeout=timeout,
+        scope_check=scope_check,
+    )
     elapsed = round(time.time() - t0, 3)
 
     att = Attempt(
