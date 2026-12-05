@@ -662,6 +662,7 @@ dependencies = [
     { name = "langgraph-cli", extra = ["inmem"] },
     { name = "langgraph-sdk" },
     { name = "opentelemetry-api" },
+    { name = "publicsuffixlist" },
     { name = "pyasn1" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -728,6 +729,7 @@ requires-dist = [
     { name = "opentelemetry-api", specifier = ">=1.45.2" },
     { name = "opentelemetry-exporter-otlp", marker = "extra == 'telemetry'", specifier = ">=1.27" },
     { name = "opentelemetry-sdk", marker = "extra == 'telemetry'", specifier = ">=1.27" },
+    { name = "publicsuffixlist", specifier = ">=1.1.2.20261204,<2" },
     { name = "pyasn1", specifier = ">=0.6.5" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pydantic-settings", specifier = ">=2.0.0" },
@@ -2764,6 +2766,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9b/ca/25afc144934014700c52e05103c2421997482d561f3101ff352e1292fb81/protobuf-6.33.6-cp39-abi3-manylinux2014_s390x.whl", hash = "sha256:c96c37eec15086b79762ed265d59ab204dabc53056e3443e702d2681f4b39ce3", size = 339381, upload-time = "2026-03-18T19:04:54.616Z" },
     { url = "https://files.pythonhosted.org/packages/16/92/d1e32e3e0d894fe00b15ce28ad4944ab692713f2e7f0a99787405e43533a/protobuf-6.33.6-cp39-abi3-manylinux2014_x86_64.whl", hash = "sha256:e9db7e292e0ab79dd108d7f1a94fe31601ce1ee3f7b79e0692043423020b0593", size = 323436, upload-time = "2026-03-18T19:04:55.768Z" },
     { url = "https://files.pythonhosted.org/packages/c4/72/02445137af02769918a93807b2b7890047c32bfb9f90371cbc12688819eb/protobuf-6.33.6-py3-none-any.whl", hash = "sha256:77179e006c476e69bf8e8ce866640091ec42e1beb80b213c3900006ecfba6901", size = 170656, upload-time = "2026-03-18T19:04:59.826Z" },
+]
+
+[[package]]
+name = "publicsuffixlist"
+version = "1.1.2.20261204"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4d/1b/68b308429cc89f10c4895bb6a373955eca0ec5d4c7eb0c66c8967fea170e/publicsuffixlist-1.1.2.20261204.tar.gz", hash = "sha256:ed7ff3e6ad28f9d20c0fb788adfd871764db4973f8969488e8b09b0b4b599820", size = 109592, upload-time = "2026-12-04T04:06:41.529Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5b/f1/d73b264493499b3ddb643329c00341623de3d236080969ec22d14e28b973/publicsuffixlist-1.1.2.20261204-py3-none-any.whl", hash = "sha256:1b41063bdf73e1c3a6be146ad49b18a14f1dec02fee9f27c6f5d0e8e2058f8d0", size = 112414, upload-time = "2026-12-04T04:06:39.882Z" },
 ]
 
 [[package]]

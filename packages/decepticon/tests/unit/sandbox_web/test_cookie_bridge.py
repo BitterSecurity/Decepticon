@@ -1,16 +1,15 @@
-"""Cookie scope survives the browser-to-HTTP session handoff."""
-
 from http.cookiejar import CookieJar
 from types import SimpleNamespace
 
+import pytest
 from decepticon_sandbox.web.transport import SessionPool, _Entry
 
 
-def _pool():
+def _pool(host="shop.example.com"):
     jar = CookieJar()
     session = SimpleNamespace(cookies=SimpleNamespace(jar=jar))
     pool = SessionPool()
-    pool._entries[("shop.example.com", "chrome")] = _Entry(session=session)
+    pool._entries[(host, "chrome")] = _Entry(session=session)
     return pool, jar
 
 
@@ -57,6 +56,22 @@ def test_inject_preserves_host_only_domain_path_and_secure():
     assert cookies["legacy"].domain_specified is False
     assert cookies["legacy"].path == "/"
     assert pool.get("shop.example.com", "chrome").injected_ua == "browser UA"
+
+
+def test_curl_morsel_keeps_host_only_scope():
+    CurlMorsel = pytest.importorskip("curl_cffi.requests.cookies").CurlMorsel
+    pool, jar = _pool()
+    assert pool.inject_cookies(
+        "shop.example.com",
+        "chrome",
+        [
+            {"name": "host", "value": "1", "domain": "shop.example.com"},
+            {"name": "shared", "value": "1", "domain": ".example.com"},
+        ],
+    )
+    cookies = {cookie.name: cookie for cookie in jar}
+    assert CurlMorsel.from_cookiejar_cookie(cookies["host"]).subdomains is False
+    assert CurlMorsel.from_cookiejar_cookie(cookies["shared"]).subdomains is True
 
 
 def test_inject_rejects_cross_host_and_invalid_host_prefix_without_fallback():
@@ -111,6 +126,14 @@ def test_inject_rejects_cross_host_and_invalid_host_prefix_without_fallback():
                 "hostOnly": True,
                 "path": "/",
             },
+            {
+                "name": "malformed_domain",
+                "value": "1",
+                "domain": "..shop.example.com",
+                "hostOnly": True,
+                "path": "/",
+                "secure": False,
+            },
         ],
     )
     assert list(jar) == []
@@ -143,3 +166,22 @@ def test_inject_rejects_cross_host_and_invalid_host_prefix_without_fallback():
     assert cookies["__Host-valid"].path == "/"
     assert cookies["__Secure-valid"].secure is True
     assert cookies["__Secure-valid"].path == "/account"
+
+
+def test_inject_rejects_public_suffix_domain():
+    pool, jar = _pool("shop.co.uk")
+    assert not pool.inject_cookies(
+        "shop.co.uk",
+        "chrome",
+        [
+            {
+                "name": "public_suffix",
+                "value": "1",
+                "domain": ".co.uk",
+                "hostOnly": False,
+                "path": "/",
+                "secure": False,
+            }
+        ],
+    )
+    assert list(jar) == []

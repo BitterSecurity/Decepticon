@@ -10,6 +10,8 @@ Two implementation shapes were considered: normalize cookies in the Python execu
 
 Python inserts a standard-library `Cookie` into the curl_cffi session jar. Host-only cookies have the actual host as their storage domain and `domain_specified=False`; domain cookies retain domain scope. Both retain Path and Secure, including the secure and host-only rules for `__Secure-` and `__Host-`. A failed or cross-host cookie is skipped without a broad fallback. Legacy envelopes without `hostOnly` infer it from the existing domain string and retain their default root path and non-Secure state. Explicitly scoped envelopes require domain, path and Secure fields, preventing a partial new envelope from silently broadening scope. [curl_cffi's cookie implementation](https://curl-cffi.readthedocs.io/en/v0.16.1/_modules/curl_cffi/requests/cookies.html) maps the standard CookieJar's `domain_specified`, path and Secure attributes into its request cookie format.
 
+Independent review found that suffix matching alone admitted a malformed `.co.uk` domain cookie for `shop.co.uk`. Python now rejects domain cookies whose domain is a public suffix using the bundled, offline [publicsuffixlist](https://github.com/ko-zu/psl) snapshot; the main package and sandbox image declare the dependency, and `uv.lock` pins the current 2026-12-04 release. Rust already uses `psl` and wreq's `cookies-psl` feature. Both injectors also reject repeated leading dots in a supplied domain. The Python test checks curl_cffi's actual `CurlMorsel.subdomains` conversion, since standard-library `CookieJar.add_cookie_header` does not model libcurl's host-only behavior.
+
 Rust deserializes optional `hostOnly` metadata, preserving old envelope compatibility. Its Secure field is optional on input so it can reject an incomplete new envelope while still accepting old envelopes without that field. It omits Domain for host-only cookies, keeps Path and Secure, and rejects a mismatched host or invalid host prefix.
 
 ## Local checks
@@ -17,10 +19,12 @@ Rust deserializes optional `hostOnly` metadata, preserving old envelope compatib
 | Check | Result |
 | --- | --- |
 | `node --check` on both Playwright templates | Passed |
-| `python3 -m pytest -q packages/decepticon/tests/unit/sandbox_web` | 83 passed, 1 environment warning about unknown `asyncio_mode` |
+| Python 3.13 sandbox-web suite with bundled-PSL package and curl_cffi installed | 85 passed; pytest-asyncio reported an existing fixture-loop-scope deprecation warning |
+| Python 3.13 cookie-bridge suite without optional curl_cffi | 3 passed, 1 conditional curl-conversion test skipped; collection succeeds |
+| `uv lock --check --offline` after adding the packaged PSL dependency | Passed; 196 packages resolved from the locked set |
 | `uvx --from ruff==0.14.14 ruff check` and `ruff format --check` on both affected Python files | Passed |
 | `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml -- --check` | Passed |
-| Shared-slot `cargo +1.100 test --manifest-path runtime/sandbox-web/Cargo.toml --locked --offline --all-targets` with two-job, no-incremental settings | 34 library, 5 learning, 4 session-pool and 9 transport tests passed |
+| Shared-slot `cargo +1.100 test --manifest-path runtime/sandbox-web/Cargo.toml --locked --offline --all-targets` with two-job, no-incremental settings | 35 library, 5 learning, 4 session-pool and 9 transport tests passed |
 | Shared-slot `cargo +1.100 clippy --manifest-path runtime/sandbox-web/Cargo.toml --locked --offline --all-targets -- -D warnings` | Passed |
 | `git diff --check` | Passed |
 

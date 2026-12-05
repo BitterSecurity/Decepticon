@@ -234,6 +234,9 @@ impl WreqHttpGet {
                 continue;
             }
             if let Some(domain) = domain {
+                if domain.starts_with("..") {
+                    continue;
+                }
                 let domain = domain.trim_start_matches('.').to_ascii_lowercase();
                 let host = host.to_ascii_lowercase();
                 if domain.is_empty() || domain.ends_with('.') || host_prefix && !host_only {
@@ -393,7 +396,9 @@ mod tests {
             {"name": "partial-path", "value": "bad", "domain": "shop.example.com",
              "hostOnly": true, "secure": true},
             {"name": "partial-secure", "value": "bad", "domain": "shop.example.com",
-             "hostOnly": true, "path": "/"}
+             "hostOnly": true, "path": "/"},
+            {"name": "malformed-domain", "value": "bad", "domain": "..shop.example.com",
+             "hostOnly": true, "path": "/", "secure": false}
         ]))
         .expect("browser cookies");
         assert_eq!(
@@ -447,5 +452,17 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    #[test]
+    fn browser_cookie_rejects_public_suffix_domain() {
+        let client = WreqHttpGet::new("chrome").expect("browser profile");
+        let cookies: Vec<BrowserCookie> = serde_json::from_value(serde_json::json!([
+            {"name": "public-suffix", "value": "bad", "domain": ".co.uk",
+             "hostOnly": false, "path": "/", "secure": false}
+        ]))
+        .expect("browser cookies");
+        assert_eq!(client.inject_cookies("https://shop.co.uk/", &cookies), 0);
+        assert_eq!(client.jar.get_all().count(), 0);
     }
 }

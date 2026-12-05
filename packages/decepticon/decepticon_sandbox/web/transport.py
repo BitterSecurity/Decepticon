@@ -23,6 +23,10 @@ from http.cookiejar import Cookie
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
+from publicsuffixlist import PublicSuffixList
+
+_PUBLIC_SUFFIXES = PublicSuffixList()
+
 
 def _host_of(url: str) -> str:
     return (urlsplit(url).hostname or "unknown").lower()
@@ -138,6 +142,7 @@ class SessionPool:
                 or raw_domain.startswith("..")
                 or domain.endswith(".")
                 or not domain_matches
+                or (not host_only and _PUBLIC_SUFFIXES.is_public(domain))
             ):
                 continue
             host_prefix = name.startswith("__Host-")
