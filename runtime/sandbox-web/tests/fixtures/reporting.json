@@ -1,5 +1,27 @@
 {
   "source": "fetch_chain.py",
+  "sparse_attempt_input": {
+    "phase": "grid",
+    "executor": "curl_cffi",
+    "url": "https://example.test/sparse",
+    "url_transform": "original",
+    "impersonate": null,
+    "referer": ""
+  },
+  "sparse_attempt_expected": {
+    "phase": "grid",
+    "executor": "curl_cffi",
+    "url": "https://example.test/sparse",
+    "url_transform": "original",
+    "impersonate": null,
+    "referer": "",
+    "status": 0,
+    "body_size": 0,
+    "verdict": "",
+    "reasons": [],
+    "elapsed_s": 0.0,
+    "error": null
+  },
   "cases": [
     {
       "name": "probe_success",
@@ -86,6 +108,207 @@
         "needs_agent_browser": false
       },
       "expected_content": "ASCII proof",
+      "expected_winning_route": {
+        "transform": "original",
+        "impersonate": "safari",
+        "referer": "self_root",
+        "phase": "probe"
+      },
+      "expected_summary": "failed after 1 attempts; profile=None; stop=success; verdicts=strong_ok",
+      "expected_untried": [
+        [
+          "generic-grid: NOT exhausted — re-run fetch() with max_attempts=None",
+          "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+          "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+        ],
+        true
+      ]
+    },
+    {
+      "name": "success_null_url",
+      "mode": "success",
+      "progress": {
+        "trace": [
+          {
+            "phase": "probe",
+            "executor": "curl_cffi",
+            "url": "https://example.test/page",
+            "url_transform": "original",
+            "impersonate": "safari",
+            "referer": "self_root",
+            "status": 200,
+            "body_size": 18,
+            "verdict": "strong_ok",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.0,
+            "error": null
+          }
+        ],
+        "profile_used": null,
+        "planned_attempts": 0,
+        "executed_attempts": 1,
+        "grid_exhausted": false,
+        "stop_reason": "success",
+        "last": null,
+        "best_suspect": null
+      },
+      "success": {
+        "response": {
+          "text": "null URL",
+          "url": null
+        },
+        "attempt": {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://example.test/page",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 18,
+          "verdict": "strong_ok",
+          "reasons": [
+            "fixture_reason"
+          ],
+          "elapsed_s": 0.0,
+          "error": null
+        }
+      },
+      "expected": {
+        "ok": true,
+        "final_url": "None",
+        "verdict": "strong_ok",
+        "profile_used": null,
+        "trace": [
+          {
+            "phase": "probe",
+            "executor": "curl_cffi",
+            "url": "https://example.test/page",
+            "url_transform": "original",
+            "impersonate": "safari",
+            "referer": "self_root",
+            "status": 200,
+            "body_size": 18,
+            "verdict": "strong_ok",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.0,
+            "error": null
+          }
+        ],
+        "summary": "curl_cffi safari + original + referer:self_root → strong_ok",
+        "content_length": 8,
+        "planned_attempts": 0,
+        "executed_attempts": 1,
+        "grid_exhausted": false,
+        "stop_reason": "success",
+        "untried_routes": [],
+        "needs_agent_browser": false
+      },
+      "expected_content": "null URL",
+      "expected_winning_route": {
+        "transform": "original",
+        "impersonate": "safari",
+        "referer": "self_root",
+        "phase": "probe"
+      },
+      "expected_summary": "failed after 1 attempts; profile=None; stop=success; verdicts=strong_ok",
+      "expected_untried": [
+        [
+          "generic-grid: NOT exhausted — re-run fetch() with max_attempts=None",
+          "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+          "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+        ],
+        true
+      ]
+    },
+    {
+      "name": "success_missing_url",
+      "mode": "success",
+      "progress": {
+        "trace": [
+          {
+            "phase": "probe",
+            "executor": "curl_cffi",
+            "url": "https://example.test/page",
+            "url_transform": "original",
+            "impersonate": "safari",
+            "referer": "self_root",
+            "status": 200,
+            "body_size": 18,
+            "verdict": "strong_ok",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.0,
+            "error": null
+          }
+        ],
+        "profile_used": null,
+        "planned_attempts": 0,
+        "executed_attempts": 1,
+        "grid_exhausted": false,
+        "stop_reason": "success",
+        "last": null,
+        "best_suspect": null
+      },
+      "success": {
+        "response": {
+          "text": "missing URL"
+        },
+        "attempt": {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://example.test/page",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 18,
+          "verdict": "strong_ok",
+          "reasons": [
+            "fixture_reason"
+          ],
+          "elapsed_s": 0.0,
+          "error": null
+        }
+      },
+      "expected": {
+        "ok": true,
+        "final_url": "https://example.test/page",
+        "verdict": "strong_ok",
+        "profile_used": null,
+        "trace": [
+          {
+            "phase": "probe",
+            "executor": "curl_cffi",
+            "url": "https://example.test/page",
+            "url_transform": "original",
+            "impersonate": "safari",
+            "referer": "self_root",
+            "status": 200,
+            "body_size": 18,
+            "verdict": "strong_ok",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.0,
+            "error": null
+          }
+        ],
+        "summary": "curl_cffi safari + original + referer:self_root → strong_ok",
+        "content_length": 11,
+        "planned_attempts": 0,
+        "executed_attempts": 1,
+        "grid_exhausted": false,
+        "stop_reason": "success",
+        "untried_routes": [],
+        "needs_agent_browser": false
+      },
+      "expected_content": "missing URL",
       "expected_winning_route": {
         "transform": "original",
         "impersonate": "safari",
@@ -643,6 +866,201 @@
       "expected_untried": [
         [
           "generic-grid: NOT exhausted — re-run fetch() with max_attempts=None",
+          "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+          "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+        ],
+        true
+      ]
+    },
+    {
+      "name": "failure_null_url",
+      "mode": "failure",
+      "progress": {
+        "trace": [
+          {
+            "phase": "grid",
+            "executor": "curl_cffi",
+            "url": "https://example.test/blocked",
+            "url_transform": "original",
+            "impersonate": "chrome",
+            "referer": "self_root",
+            "status": 403,
+            "body_size": 18,
+            "verdict": "blocked",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.125,
+            "error": null
+          }
+        ],
+        "profile_used": null,
+        "planned_attempts": 1,
+        "executed_attempts": 1,
+        "grid_exhausted": true,
+        "stop_reason": "exhausted",
+        "last": {
+          "response": {
+            "text": "null URL",
+            "url": null
+          },
+          "attempt": {
+            "phase": "grid",
+            "executor": "curl_cffi",
+            "url": "https://example.test/blocked",
+            "url_transform": "original",
+            "impersonate": "chrome",
+            "referer": "self_root",
+            "status": 403,
+            "body_size": 18,
+            "verdict": "blocked",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.125,
+            "error": null
+          }
+        },
+        "best_suspect": null
+      },
+      "success": null,
+      "expected": {
+        "ok": false,
+        "final_url": "None",
+        "verdict": "blocked",
+        "profile_used": null,
+        "trace": [
+          {
+            "phase": "grid",
+            "executor": "curl_cffi",
+            "url": "https://example.test/blocked",
+            "url_transform": "original",
+            "impersonate": "chrome",
+            "referer": "self_root",
+            "status": 403,
+            "body_size": 18,
+            "verdict": "blocked",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.125,
+            "error": null
+          }
+        ],
+        "summary": "failed after 1 attempts; profile=None; stop=exhausted; verdicts=blocked",
+        "content_length": 8,
+        "planned_attempts": 1,
+        "executed_attempts": 1,
+        "grid_exhausted": true,
+        "stop_reason": "exhausted",
+        "untried_routes": [
+          "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+          "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+        ],
+        "needs_agent_browser": true
+      },
+      "expected_content": "null URL",
+      "expected_winning_route": null,
+      "expected_summary": "failed after 1 attempts; profile=None; stop=exhausted; verdicts=blocked",
+      "expected_untried": [
+        [
+          "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+          "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+        ],
+        true
+      ]
+    },
+    {
+      "name": "failure_missing_url",
+      "mode": "failure",
+      "progress": {
+        "trace": [
+          {
+            "phase": "grid",
+            "executor": "curl_cffi",
+            "url": "https://example.test/blocked",
+            "url_transform": "original",
+            "impersonate": "chrome",
+            "referer": "self_root",
+            "status": 403,
+            "body_size": 18,
+            "verdict": "blocked",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.125,
+            "error": null
+          }
+        ],
+        "profile_used": null,
+        "planned_attempts": 1,
+        "executed_attempts": 1,
+        "grid_exhausted": true,
+        "stop_reason": "exhausted",
+        "last": {
+          "response": {
+            "text": "missing URL"
+          },
+          "attempt": {
+            "phase": "grid",
+            "executor": "curl_cffi",
+            "url": "https://example.test/blocked",
+            "url_transform": "original",
+            "impersonate": "chrome",
+            "referer": "self_root",
+            "status": 403,
+            "body_size": 18,
+            "verdict": "blocked",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.125,
+            "error": null
+          }
+        },
+        "best_suspect": null
+      },
+      "success": null,
+      "expected": {
+        "ok": false,
+        "final_url": "https://example.test/blocked",
+        "verdict": "blocked",
+        "profile_used": null,
+        "trace": [
+          {
+            "phase": "grid",
+            "executor": "curl_cffi",
+            "url": "https://example.test/blocked",
+            "url_transform": "original",
+            "impersonate": "chrome",
+            "referer": "self_root",
+            "status": 403,
+            "body_size": 18,
+            "verdict": "blocked",
+            "reasons": [
+              "fixture_reason"
+            ],
+            "elapsed_s": 0.125,
+            "error": null
+          }
+        ],
+        "summary": "failed after 1 attempts; profile=None; stop=exhausted; verdicts=blocked",
+        "content_length": 11,
+        "planned_attempts": 1,
+        "executed_attempts": 1,
+        "grid_exhausted": true,
+        "stop_reason": "exhausted",
+        "untried_routes": [
+          "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+          "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+        ],
+        "needs_agent_browser": true
+      },
+      "expected_content": "missing URL",
+      "expected_winning_route": null,
+      "expected_summary": "failed after 1 attempts; profile=None; stop=exhausted; verdicts=blocked",
+      "expected_untried": [
+        [
           "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
           "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
         ],

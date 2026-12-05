@@ -1,9 +1,3 @@
-"""Regenerate Rust reporting parity cases from the active Python source.
-
-Run from the repository root:
-    PYTHONPATH=packages/decepticon python3 runtime/sandbox-web/tests/generate_reporting_fixtures.py
-"""
-
 from __future__ import annotations
 
 import json
@@ -40,8 +34,12 @@ def attempt(verdict: str, **overrides: object) -> Attempt:
     return Attempt(**fields)
 
 
-def response(text: str, url: str = "https://example.test/final") -> SimpleNamespace:
+def response(text: str, url: str | None = "https://example.test/final") -> SimpleNamespace:
     return SimpleNamespace(text=text, url=url)
+
+
+def response_without_url(text: str) -> SimpleNamespace:
+    return SimpleNamespace(text=text)
 
 
 def observation(resp: SimpleNamespace | None, att: Attempt) -> dict:
@@ -111,6 +109,14 @@ add_case("probe_success", mode="success", trace=[probe], profile=None,
          planned=0, executed=1, exhausted=False, stop="success",
          success=(response("ASCII proof"), probe))
 
+for name, resp in [
+    ("success_null_url", response("null URL", None)),
+    ("success_missing_url", response_without_url("missing URL")),
+]:
+    add_case(name, mode="success", trace=[probe], profile=None,
+             planned=0, executed=1, exhausted=False, stop="success",
+             success=(resp, probe))
+
 unicode_win = attempt("weak_ok", url_transform="drop_www", referer="none")
 add_case("unicode_grid_success", mode="success", trace=[attempt("challenge"), unicode_win],
          profile="akamai_bot_manager", planned=7, executed=2, exhausted=False,
@@ -135,6 +141,14 @@ add_case("suspect_preferred_over_last", mode="failure", trace=[suspect, blocked]
          profile=None, planned=4, executed=2, exhausted=False, stop="budget",
          last=(response("last blocked", "https://example.test/blocked"), blocked),
          suspect=(response("suspect 😀", "https://example.test/suspect"), suspect))
+
+for name, resp in [
+    ("failure_null_url", response("null URL", None)),
+    ("failure_missing_url", response_without_url("missing URL")),
+]:
+    add_case(name, mode="failure", trace=[blocked], profile=None,
+             planned=1, executed=1, exhausted=True, stop="exhausted",
+             last=(resp, blocked))
 
 add_case("browser_suspect_without_response", mode="failure", trace=[blocked, suspect],
          profile="unknown_challenge", planned=3, executed=1, exhausted=True,
@@ -162,6 +176,20 @@ add_case("r7_hint_and_first_five", mode="failure", trace=r7_trace,
 
 output = Path("runtime/sandbox-web/tests/fixtures/reporting.json")
 output.parent.mkdir(parents=True, exist_ok=True)
-output.write_text(json.dumps({"source": "fetch_chain.py", "cases": cases},
+sparse_attempt_input = {
+    "phase": "grid",
+    "executor": "curl_cffi",
+    "url": "https://example.test/sparse",
+    "url_transform": "original",
+    "impersonate": None,
+    "referer": "",
+}
+sparse_attempt_expected = asdict(Attempt(**sparse_attempt_input))
+output.write_text(json.dumps({
+    "source": "fetch_chain.py",
+    "sparse_attempt_input": sparse_attempt_input,
+    "sparse_attempt_expected": sparse_attempt_expected,
+    "cases": cases,
+},
                              ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(f"wrote {len(cases)} reporting cases to {output}")

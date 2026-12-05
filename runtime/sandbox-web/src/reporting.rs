@@ -1,6 +1,4 @@
-//! Pure fetch-chain result and diagnostic reporting.
-
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
 
 const AGENT_BROWSER: &str = "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page";
@@ -15,13 +13,20 @@ pub struct Attempt {
     pub executor: String,
     pub url: String,
     pub url_transform: String,
+    #[serde(deserialize_with = "deserialize_present_option")]
     pub impersonate: Option<String>,
     pub referer: String,
+    #[serde(default)]
     pub status: i64,
+    #[serde(default)]
     pub body_size: usize,
+    #[serde(default)]
     pub verdict: String,
+    #[serde(default)]
     pub reasons: Vec<String>,
+    #[serde(default)]
     pub elapsed_s: f64,
+    #[serde(default)]
     pub error: Option<String>,
 }
 
@@ -31,10 +36,50 @@ impl Attempt {
     }
 }
 
+fn deserialize_present_option<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    Option::<String>::deserialize(deserializer)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResponseSnapshot {
+    #[serde(default)]
     pub text: Option<String>,
-    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "ResponseUrl::is_missing")]
+    pub url: ResponseUrl,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum ResponseUrl {
+    #[default]
+    Missing,
+    Null,
+    Text(String),
+}
+
+impl ResponseUrl {
+    fn is_missing(&self) -> bool {
+        matches!(self, Self::Missing)
+    }
+}
+
+impl<'de> Deserialize<'de> for ResponseUrl {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match Option::<String>::deserialize(deserializer)? {
+            Some(url) => Self::Text(url),
+            None => Self::Null,
+        })
+    }
+}
+
+impl Serialize for ResponseUrl {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Text(url) => serializer.serialize_str(url),
+            Self::Missing | Self::Null => serializer.serialize_none(),
+        }
+    }
 }
 
 impl ResponseSnapshot {
@@ -43,7 +88,11 @@ impl ResponseSnapshot {
     }
 
     fn final_url(&self, attempt: &Attempt) -> String {
-        self.url.clone().unwrap_or_else(|| attempt.url.clone())
+        match &self.url {
+            ResponseUrl::Missing => attempt.url.clone(),
+            ResponseUrl::Null => "None".to_owned(),
+            ResponseUrl::Text(url) => url.clone(),
+        }
     }
 }
 
