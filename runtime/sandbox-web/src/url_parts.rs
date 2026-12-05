@@ -92,6 +92,10 @@ impl<'a> UrlParts<'a> {
         self.authority
     }
 
+    pub(crate) fn path(&self) -> &str {
+        self.suffix.split(&['?', '#'][..]).next().unwrap_or("")
+    }
+
     pub(crate) fn validate(&self) -> Result<(), UrlPartsError> {
         self.validate_brackets()?;
         self.validate_netloc()
