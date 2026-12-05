@@ -1,8 +1,10 @@
-//! Session-pool transport for the curl scheduler inside an admitted sandbox.
+//! Session-pool transport for curl and Phase 0, intended for an admitted sandbox.
 
 use std::future::Future;
 use std::pin::Pin;
 
+use crate::fetch_tiers::{FetchTiersOutcome, run_phase0_then_grid};
+use crate::pooled_phase0::PooledPhase0Client;
 use crate::safety::{DnsResolver, SafetyPolicy};
 use crate::scheduler::{CurlRequest, GridClient, GridOptions, GridOutcome, GridResponse, run_grid};
 use crate::session_pool::{RequestSpec, SessionPool};
@@ -92,4 +94,35 @@ pub async fn run_pooled_grid<R: DnsResolver + Sync>(
         max_redirects,
     };
     run_grid(&client, catalog, url, options, scope_check).await
+}
+
+/// Run the Phase 0 HTTP routes before the curl grid through one session pool.
+/// The Phase 0 client reports yt-dlp as unavailable until a confined process
+/// adapter is supplied; this entry point does not execute browser fallback.
+pub async fn run_pooled_fetch_tiers<R: DnsResolver + Sync>(
+    pool: &SessionPool,
+    policy: &SafetyPolicy<R>,
+    catalog: &ProfileCatalog,
+    url: &str,
+    options: &GridOptions<'_>,
+    scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
+    max_redirects: usize,
+) -> Result<FetchTiersOutcome, TransformError> {
+    let phase0_client = PooledPhase0Client::new(pool, policy, scope_check, max_redirects);
+    let grid_client = PooledGridClient {
+        pool,
+        policy,
+        scope_check,
+        max_redirects,
+    };
+    run_phase0_then_grid(
+        &phase0_client,
+        &grid_client,
+        catalog,
+        policy,
+        url,
+        options,
+        scope_check,
+    )
+    .await
 }
