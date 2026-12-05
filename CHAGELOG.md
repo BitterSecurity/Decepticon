@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Rust sandbox web reporting boundary ([branch comparison](https://github.com/BitterSecurity/Decepticon/compare/7ca7dfb4...feat/sandbox-web-reporting), PR number pending; stacked on [#1225](https://github.com/BitterSecurity/Decepticon/pull/1225)): port the pure fetch result, trace, summary, winning-route and failure-escalation reporting functions into a typed Rust module. Python source-generated fixtures cover terminal and rate-limited results, suspect content, R7 hints and Unicode content length. The active Python sandbox engine and Docker image remain in use; no user migration or OSS release is required. [Local verification](docs/verification/rust-sandbox-web-reporting-20261205.md).
+- Proposed Rust sandbox web reporting boundary ([#1226](https://github.com/BitterSecurity/Decepticon/pull/1226), stacked on [#1225](https://github.com/BitterSecurity/Decepticon/pull/1225)): port the pure fetch result, trace, summary, winning-route and failure-escalation reporting functions into a typed Rust module. Python source-generated fixtures cover terminal and rate-limited results, suspect content, R7 hints and Unicode content length. The active Python sandbox engine and Docker image remain in use; no user migration or OSS release is required. [Local verification](docs/verification/rust-sandbox-web-reporting-20261205.md).
 
 - Merged CLI dependency security fix ([#1242](https://github.com/BitterSecurity/Decepticon/pull/1242)): update the locked `ws` package from 8.22.0 to 8.23.1 to address [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). No direct dependency or Decepticon package version change.
 
