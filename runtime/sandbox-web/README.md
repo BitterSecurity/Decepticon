@@ -17,6 +17,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `session_pool` | Per-host/profile client reuse, root warmup, browser cookie bridge and request statistics |
 | `planner` | Deterministic diversity grid, top-three profile interleave, probe exclusion and learned-route promotion |
 | `reporting` | Typed fetch progress, success/failure result projection, route diagnostics and R7 hints |
+| `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -55,5 +56,13 @@ fetch chain.
 The reporting module is a pure boundary with no network calls. Its source-derived
 fixtures and [verification](../../docs/verification/rust-sandbox-web-reporting-20261205.md)
 cover the Python `FetchResult.to_dict()` schema, including Unicode code-point
-content length, and the failure escalation hints. It is not yet called by a
-Rust fetch scheduler.
+content length, and the failure escalation hints. The Rust curl scheduler uses
+these helpers for its result projection.
+
+The [scheduler verification](../../docs/verification/rust-sandbox-web-scheduler-20261205.md)
+compares mock-network Python `_fetch_core` cases with Phase 0 and Playwright
+disabled. `GridClient` is the async network boundary; a future caller can adapt
+`SessionPool::request` and `warmup` while retaining its per-hop SSRF and scope
+checks. The scheduler returns `GridOutcome` with reusable `ReportProgress` for
+later fallback integration. It is not wired into the active Python command,
+and it does not implement Phase 0 or browser fallback.
