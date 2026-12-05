@@ -194,6 +194,17 @@ pub fn untried_routes(stop_reason: &str, grid_exhausted: bool) -> (Vec<String>, 
     (routes, true)
 }
 
+pub(crate) fn safety_refusal(trace: &[Attempt]) -> bool {
+    trace.iter().any(|attempt| {
+        attempt.error.as_deref().is_some_and(|error| {
+            error.starts_with("ssrf_redirect_blocked:")
+                || error.starts_with("roe_redirect_blocked:")
+                || error.starts_with("ssrf_blocked:")
+                || error.starts_with("roe_out_of_scope:")
+        })
+    })
+}
+
 pub fn format_summary(trace: &[Attempt], profile: Option<&str>, stop_reason: &str) -> String {
     let verdicts = trace
         .iter()
@@ -217,11 +228,12 @@ pub fn format_summary(trace: &[Attempt], profile: Option<&str>, stop_reason: &st
                 | "f5_big_ip"
                 | "aws_waf"
         )
-    ) && trace
-        .iter()
-        .filter(|attempt| attempt.verdict == "challenge")
-        .count()
-        >= 3
+    ) && !safety_refusal(trace)
+        && trace
+            .iter()
+            .filter(|attempt| attempt.verdict == "challenge")
+            .count()
+            >= 3
     {
         summary.push('\n');
         summary.push_str(R7_HINT);

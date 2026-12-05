@@ -42,7 +42,9 @@ suppresses both fields when the trace contains a recognized RoE or SSRF
 transport refusal. The checked-in Python fixture remains unmodified; its
 Rust comparison adjusts only that one SSRF case to record this intentional
 safety correction. Ordinary 429 and other failure results retain their Python
-comparison.
+comparison. The shared safety-refusal predicate also suppresses the R7
+`browser_navigate` summary hint when three WAF challenges precede a refused
+RoE or SSRF hop. An ordinary three-challenge result retains that hint.
 
 `wreq` is configured without its charset feature, so the transport keeps its
 existing lossy UTF-8 text decoding while preserving raw response body bytes.
@@ -60,11 +62,12 @@ existing task target directory:
   and request counts, a one-byte invalid UTF-8 body with parsed Set-Cookie WAF
   detection, and separate RoE/SSRF redirect refusals before a second request
   or browser eligibility, including result-level browser guidance.
-- After correcting the result-level safety guidance, the focused scheduler and
-  pooled adapter suites passed 5/5 tests. The Python-generated SSRF case
-  asserts the source's browser hint before applying the one documented Rust
-  safety correction; all other source cases remain exact comparisons.
-- The full standalone crate passed 63/63 all-targets tests. All-targets Clippy
+- After correcting the result-level safety guidance and R7 summary, the
+  focused scheduler and pooled adapter suites passed 6/6 tests. The
+  Python-generated SSRF case records the source's browser hint before the
+  documented Rust safety correction; all other source cases remain exact. A new
+  case checks three WAF challenges followed by either an SSRF or RoE refusal.
+- The full standalone crate passed 64/64 all-targets tests. All-targets Clippy
   passed with `-D warnings`; Rust format and Git whitespace checks passed.
 
 The first focused run failed one test because its SSRF case used an RoE

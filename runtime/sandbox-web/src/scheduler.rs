@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::planner::{Candidate, DeviceClass, PriorityRoute, build_plan};
 use crate::reporting::{
     Attempt, FetchResult, ObservedResponse, ReportProgress, ResponseSnapshot, ResponseUrl,
-    build_result, give_up,
+    build_result, give_up, safety_refusal,
 };
 use crate::url_parts::{UrlParts, normalized_urlsplit_input, split_scheme};
 use crate::url_transforms::TransformError;
@@ -269,17 +269,6 @@ fn is_ok(verdict: &str) -> bool {
 
 fn is_terminal(verdict: &str) -> bool {
     matches!(verdict, "rate_limited" | "auth_required" | "not_found")
-}
-
-fn safety_refusal(trace: &[Attempt]) -> bool {
-    trace.iter().any(|attempt| {
-        attempt.error.as_deref().is_some_and(|error| {
-            error.starts_with("ssrf_redirect_blocked:")
-                || error.starts_with("roe_redirect_blocked:")
-                || error.starts_with("ssrf_blocked:")
-                || error.starts_with("roe_out_of_scope:")
-        })
-    })
 }
 
 fn observation(attempt: &Attempt, response: &GridResponse) -> ObservedResponse {
