@@ -51,3 +51,25 @@ On 2026-12-05, with Rust 1.100 and the shared build slot:
 The active OpenShell `/execute` sandbox still uses the Python engine. This
 crate has no live Phase 0 HTTP or yt-dlp adapter and no browser fallback.
 No image build or desktop UI check applies to this isolated library unit.
+
+## Latest-main acceptance, 2026-12-06
+
+The three PR commits were replayed onto merged `main` at
+`f05293ebf8e1c60889d80a0ea62fcb25c535a184`. The implementation patch
+under `runtime/sandbox-web/src` and `runtime/sandbox-web/tests` remained
+byte-identical after removing Git's blob-index lines from the diff (SHA-256
+`dded6dd2f2268856bdea0599d2091854544b70490b51909f93fe6e33f3ba82f1`).
+Regenerating all nine Python source cases matched the checked-in fixture
+byte for byte (SHA-256
+`aa54b387db9d9a4a9d90c66754516d06f2184d938f16e144da7d59cb3b2983dd`).
+The eight focused Python fetch-chain tests passed again. Pytest reported one
+environment configuration warning for `asyncio_mode`. This acceptance does
+not claim live network, browser, Docker or the active Python command path.
+An independent review of the rebased source passed. The new base's cookie
+changes do not interact with the fetch-tier composer. A future general
+`web_fetch` command can omit the optional engagement-scope predicate, but the
+tool and OpenShell execution boundary must make that choice explicitly.
+Shared-slot Rust 1.100 all-target tests passed 72/72 on this latest base,
+including the three fetch-tier integration tests.
+Shared-slot all-target Clippy passed with `-D warnings`; Rust formatting and
+`git diff --check` passed.
