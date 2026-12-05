@@ -27,6 +27,15 @@ CASES = [
     {"name": "x_tweet_result", "url": "https://x.com/user/status/12345", "events": [
         {"status": 200, "text": "{\"text\":\"hi\"}"},
     ]},
+    {"name": "x_nan_text", "url": "https://x.com/user/status/12345", "events": [
+        {"status": 200, "text": "{\"text\":NaN}"},
+    ]},
+    {"name": "x_infinity_text", "url": "https://x.com/user/status/12345", "events": [
+        {"status": 200, "text": "{\"text\":Infinity}"},
+    ]},
+    {"name": "x_negative_infinity_text", "url": "https://x.com/user/status/12345", "events": [
+        {"status": 200, "text": "{\"text\":-Infinity}"},
+    ]},
     {"name": "x_oembed_fallback", "url": "https://twitter.com/user/statuses/12345", "events": [
         {"status": 200, "text": "{\"text\":\"\"}"}, {"status": 200, "text": "{\"html\":\"<p>tweet</p>\"}"},
     ]},
@@ -43,6 +52,9 @@ CASES = [
     {"name": "youtube_scope_refusal", "url": "https://youtube.com/watch?v=abc", "events": [], "scope": "deny"},
     {"name": "github_repo", "url": "https://www.github.com/owner/repo.git/issues", "events": [
         {"status": 200, "text": "{\"full_name\":\"owner/repo\"}"},
+    ]},
+    {"name": "github_unrelated_nan", "url": "https://github.com/owner/repo", "events": [
+        {"status": 200, "text": "{\"full_name\":\"owner/repo\",\"stars\":NaN}"},
     ]},
     {"name": "github_reserved", "url": "https://github.com/features/actions", "events": []},
     {"name": "npm_scoped", "url": "https://npmjs.com/package/@scope/name/v/2.0", "events": [

@@ -280,6 +280,117 @@
     },
     {
       "scope": "all",
+      "name": "x_nan_text",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":NaN}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":NaN}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 12,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_infinity_text",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":Infinity}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":Infinity}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 17,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_negative_infinity_text",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":-Infinity}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":-Infinity}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 18,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
       "name": "x_oembed_fallback",
       "url": "https://twitter.com/user/statuses/12345",
       "events": [
@@ -534,6 +645,43 @@
             "ok": true,
             "status": 200,
             "bytes": 26,
+            "note": "repo"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "github_unrelated_nan",
+      "url": "https://github.com/owner/repo",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"full_name\":\"owner/repo\",\"stars\":NaN}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://api.github.com/repos/owner/repo",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "github",
+        "ok": true,
+        "route": "repos-api",
+        "content": "{\"full_name\":\"owner/repo\",\"stars\":NaN}",
+        "final_url": "https://api.github.com/repos/owner/repo",
+        "attempts": [
+          {
+            "platform": "github",
+            "route": "repos-api",
+            "ok": true,
+            "status": 200,
+            "bytes": 38,
             "note": "repo"
           }
         ]

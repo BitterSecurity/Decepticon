@@ -29,13 +29,16 @@ calling the yt-dlp callback; it does not inspect the subprocess's later URLs.
 ## Source comparison
 
 `runtime/sandbox-web/tests/generate_phase0_fixtures.py` imports the active
-Python router. Its 21 deterministic route cases replace `_cffi_get` and
+Python router. Its 25 deterministic route cases replace `_cffi_get` and
 `subprocess.run` with scripted responses, and replace DNS classification with
 an explicit allowed result. The checked-in fixture records the result and
 callback order for Reddit RSS/JSON, X tweet/oEmbed/timeline, YouTube, GitHub,
 npm and PyPI. It includes Unicode content length, a spoofed host, a malformed
-bracket host, invalid port text, reserved paths, JSON parse failures and
-missing yt-dlp. Rust compares every result field, request URL and timeout.
+bracket host, invalid port text, reserved paths, JSON parse failures, Python's
+non-finite JSON numbers and missing yt-dlp. Rust compares every result field,
+request URL and timeout. The Phase 0 parser shares the validator's Python JSON
+token handling; a truthy replacement preserves `bool(NaN)` and both infinities
+without changing the validator's JSON shape decisions.
 
 The generator separately calls the original `_cffi_get` without replacing it
 for two refusal cases. These record that RoE runs before SSRF and that each
@@ -48,12 +51,12 @@ complete message in Rust `route`, so the future fetch-chain wrapper can record
 its Phase 0 diagnostic.
 
 The source mock intentionally bypasses `_cffi_get`'s real safety logic in the
-21 route cases; the separate low-level gate records and Rust safety tests cover
+25 route cases; the separate low-level gate records and Rust safety tests cover
 that boundary. No external HTTP, live WAF, actual yt-dlp or browser was run.
 
 ## Local verification, 2026-12-05
 
-- Python 3.13.7 source fixture generation produced 21 route cases and two gate
+- Python 3.13.7 source fixture generation produced 25 route cases and two gate
   records. Regeneration matched the checked-in JSON byte for byte.
 - Shared-slot Rust 1.100 focused `--test phase0 --lib` passed 40 tests (37
   library, three integration).
@@ -69,7 +72,14 @@ exposed YouTube's source-specific `roe_out_of_scope` note, which Rust now
 matches. Both corrections passed the focused gate before the final source
 comparison and full crate run. The final malformed-host error case was added
 and passed the focused gate; the full all-target and Clippy gates were repeated
-at the final code state.
+after that case.
+
+Independent review found a Python compatibility gap when an otherwise valid
+JSON response contained `NaN` or an infinity. The shared token parser now
+retains Python's truthy field decision, and four new source cases cover all
+three non-finite values plus an unrelated `NaN` field. The Phase 0 callback
+documentation and header visibility were also corrected during review. The
+focused, all-target and Clippy gates passed again at this final source state.
 
 The Rust Phase 0 module is not connected to the existing pooled HTTP adapter,
 the active command or the generic grid. YouTube has only a guarded callback
