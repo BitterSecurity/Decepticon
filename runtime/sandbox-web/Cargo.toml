@@ -10,8 +10,10 @@ path = "src/lib.rs"
 
 [dependencies]
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+cookie = "=0.18.3"
 glob = "=0.3.4"
 indexmap = { version = "=2.14.2", features = ["serde"] }
+psl = "=2.1.243"
 regex = "=1.13.2"
 scraper = "=0.29.0"
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -20,7 +22,7 @@ serde_yaml_ng = "=0.10.0"
 tokio = { version = "=1.52.3", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 unicode-normalization = "=0.1.26"
 url = "=2.5.9"
-wreq = { version = "=0.16.5", default-features = false, features = ["tokio-rt", "webpki-roots", "cookies", "brotli", "deflate", "gzip"] }
+wreq = { version = "=0.16.5", default-features = false, features = ["tokio-rt", "webpki-roots", "cookies", "cookies-psl", "brotli", "deflate", "gzip"] }
 wreq-util = "=0.2.1"
 
 [dev-dependencies]
