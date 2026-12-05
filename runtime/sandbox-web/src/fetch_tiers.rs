@@ -1,5 +1,5 @@
 use crate::phase0::{self, Phase0Client, Phase0Result};
-use crate::reporting::{Attempt, FetchResult};
+use crate::reporting::{Attempt, FetchResult, safety_error, safety_refusal};
 use crate::safety::{DnsResolver, SafetyPolicy};
 use crate::scheduler::{self, GridClient, GridOptions, GridOutcome};
 use crate::url_transforms::TransformError;
@@ -29,6 +29,7 @@ impl FetchTiersOutcome {
 }
 
 fn phase0_attempt(url: &str, attempt: phase0::Phase0Attempt) -> Attempt {
+    let safety_error = safety_error(&attempt.note).then(|| attempt.note.clone());
     Attempt {
         phase: "phase0".to_owned(),
         executor: attempt.route,
@@ -45,7 +46,7 @@ fn phase0_attempt(url: &str, attempt: phase0::Phase0Attempt) -> Attempt {
             vec![attempt.note]
         },
         elapsed_s: 0.0,
-        error: None,
+        error: safety_error,
     }
 }
 
@@ -150,6 +151,9 @@ where
         .progress
         .trace
         .splice(insert_at..insert_at, attempts);
+    if safety_refusal(&outcome.progress.trace) {
+        outcome.browser_allowed = false;
+    }
     Ok(FetchTiersOutcome::Grid(Box::new(outcome)))
 }
 

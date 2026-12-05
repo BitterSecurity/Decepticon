@@ -194,15 +194,18 @@ pub fn untried_routes(stop_reason: &str, grid_exhausted: bool) -> (Vec<String>, 
     (routes, true)
 }
 
+pub(crate) fn safety_error(error: &str) -> bool {
+    error == "_PhaseBlocked"
+        || error.starts_with("ssrf_redirect_blocked:")
+        || error.starts_with("roe_redirect_blocked:")
+        || error.starts_with("ssrf_blocked:")
+        || error.starts_with("roe_out_of_scope:")
+}
+
 pub(crate) fn safety_refusal(trace: &[Attempt]) -> bool {
-    trace.iter().any(|attempt| {
-        attempt.error.as_deref().is_some_and(|error| {
-            error.starts_with("ssrf_redirect_blocked:")
-                || error.starts_with("roe_redirect_blocked:")
-                || error.starts_with("ssrf_blocked:")
-                || error.starts_with("roe_out_of_scope:")
-        })
-    })
+    trace
+        .iter()
+        .any(|attempt| attempt.error.as_deref().is_some_and(safety_error))
 }
 
 pub fn format_summary(trace: &[Attempt], profile: Option<&str>, stop_reason: &str) -> String {
