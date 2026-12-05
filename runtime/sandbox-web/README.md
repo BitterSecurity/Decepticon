@@ -49,14 +49,15 @@ host-only scope for the session-pool bridge.
 The reporting module is a pure boundary with no network calls. Its source-derived
 fixtures and [verification](../../docs/verification/rust-sandbox-web-reporting-20261205.md)
 cover the Python `FetchResult.to_dict()` schema, including Unicode code-point
-content length, and the failure escalation hints. The Rust curl scheduler uses these helpers for its
-result projection.
+content length, and the failure escalation hints. The Rust curl scheduler uses
+these helpers for its result projection.
 
 The [planner verification](../../docs/verification/rust-sandbox-web-plan-20261205.md)
 compares fixed Python output for desktop and mobile routing, avoidance,
 duplicate URLs, priority, and unknown profiles. The planner only produces
 candidate routes; it does not execute requests or change the active Python
 fetch chain.
+
 The [scheduler verification](../../docs/verification/rust-sandbox-web-scheduler-20261205.md)
 compares mock-network Python `_fetch_core` cases with Phase 0 and Playwright
 disabled. `GridClient` is the async network boundary; a future caller can adapt

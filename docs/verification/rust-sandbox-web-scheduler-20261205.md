@@ -68,3 +68,22 @@ compile caught a temporary borrow in the root helper. Clippy then flagged an
 oversized helper signature. All were corrected, and the full test and Clippy
 gates passed. The focused scheduler test and all-target Clippy passed again
 after the independent review correction.
+
+## Latest-main acceptance, 2026-12-06
+
+The branch was rebased onto merged `main` at
+`8e4415b1d717ecbe18789709a2c5f4df6d1c34ed`. The implementation diff,
+excluding the shared changelog and README, remained byte-identical to the
+original PR diff (SHA-256
+`8bd86095c0e46a73eeff678e9e37d7d5be1f0d56806fab4f37c9ae1b5ad14d88`).
+The independent latest-base review passed with documentation notes, which were
+corrected here. The Python source fixture regenerated all 15 cases byte for
+byte (SHA-256
+`eec6181a815b82fe30efd667206376015e0fa321fdfeea6a5c6b324e5f96fed4`).
+Shared-slot `cargo +1.100 test --locked --offline --manifest-path
+runtime/sandbox-web/Cargo.toml --all-targets` passed 61 tests with no failures.
+Shared-slot `cargo +1.100 clippy --locked --offline --manifest-path
+runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed. The Rust
+formatter check and `git diff --check` passed.
+This acceptance uses deterministic fixtures and local Rust tests; it does not
+claim live network or active Python command execution.
