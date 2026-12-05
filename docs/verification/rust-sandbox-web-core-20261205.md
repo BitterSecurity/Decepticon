@@ -40,8 +40,9 @@ Cargo test and Clippy used `/home/catow/.local/bin/with-build-slot` and a
 RAM-backed `CARGO_TARGET_DIR`; C: stayed near 945 MiB free. The tests cover
 Python-recorded verdicts and edge cases, including private/reserved IP
 categories, WAF ranking, query encoding, Unicode byte sizes, JSON error
-responses and Python's nonstandard JSON constants. GitHub Actions did not run;
-account billing/spending limits have prevented hosted checks from running.
+responses and Python's nonstandard JSON constants. Hosted checks are separate
+from this local qualification; inspect the PR for their current results.
+Account billing/spending limits have previously interrupted GitHub Actions.
 
 ## Integration limits
 
