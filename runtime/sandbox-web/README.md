@@ -12,6 +12,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `waf_detector` | Generic WAF signal matching against the bundled YAML catalog |
 | `providers` | Closed DuckDuckGo search provider and HTML result parsing |
 | `validators` | Status, challenge, JSON, selector and content-size verdicts |
+| `learning` | Per-host route history, expiry, failure strikes and bounded JSON storage |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -25,5 +26,7 @@ The current sandbox image still executes the Python web engine. Integrating
 this library requires a Rust fetch transport and command envelope, per-hop RoE
 and redirect checks, and the browser fallback before removing Python code or
 image dependencies. Host tools must keep using the approved OpenShell sandbox
-route. [Verification and limits](../../docs/verification/rust-sandbox-web-core-20261205.md)
-are recorded separately.
+route. The learning store loads the file on each operation, matching the Python
+subprocess lifecycle. The caller must supply a path inside its approved
+workspace. See the [policy core verification](../../docs/verification/rust-sandbox-web-core-20261205.md)
+and [learning store verification](../../docs/verification/rust-sandbox-web-learning-20261205.md).

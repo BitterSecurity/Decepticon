@@ -88,6 +88,10 @@ impl<'a> UrlParts<'a> {
         raw.to_lowercase()
     }
 
+    pub(crate) fn authority(&self) -> &str {
+        self.authority
+    }
+
     pub(crate) fn validate(&self) -> Result<(), UrlPartsError> {
         self.validate_brackets()?;
         self.validate_netloc()
