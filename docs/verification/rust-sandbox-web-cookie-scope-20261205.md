@@ -14,6 +14,10 @@ Independent review found that suffix matching alone admitted a malformed `.co.uk
 
 Rust deserializes optional `hostOnly` metadata, preserving old envelope compatibility. Its Secure field is optional on input so it can reject an incomplete new envelope while still accepting old envelopes without that field. It omits Domain for host-only cookies, keeps Path and Secure, and rejects a mismatched host or invalid host prefix.
 
+## Review correction: browser redirects
+
+Independent review found a regression when a browser visit starts at `example.com` and ends at `www.example.com`: the Python bridge validated the browser's host-only cookie against the original host and discarded it. The new regression test ran against the previous head and failed with an empty cookie jar (four other focused cases passed). The bridge now keeps the original host's reusable session, validates cookies against the already checked final URL host, and stores each host-only cookie under its actual final host. An unrelated host cookie is still refused. Rust's session-pool API now separates the pool URL from the browser's visited URL for the same reason. The focused Python suite passes 5/5 and the sandbox-web suite passes 86/86 with one existing pytest configuration warning. A real Playwright redirect and remote WAF were not exercised.
+
 ## Local checks
 
 | Check | Result |
@@ -25,7 +29,9 @@ Rust deserializes optional `hostOnly` metadata, preserving old envelope compatib
 | `uvx --from ruff==0.14.14 ruff check` and `ruff format --check` on both affected Python files | Passed |
 | `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml -- --check` | Passed |
 | Shared-slot `cargo +1.100 test --manifest-path runtime/sandbox-web/Cargo.toml --locked --offline --all-targets` with two-job, no-incremental settings | 35 library, 5 learning, 4 session-pool and 9 transport tests passed |
+| Shared-slot all-target test after the redirect correction, with the same toolchain and offline settings | 35 library, 5 learning, 5 session-pool and 9 transport tests passed (54 total) |
 | Shared-slot `cargo +1.100 clippy --manifest-path runtime/sandbox-web/Cargo.toml --locked --offline --all-targets -- -D warnings` | Passed |
+| Shared-slot Clippy after the redirect correction, Rust 1.100, offline and all targets with `-D warnings` | Passed |
 | `git diff --check` | Passed |
 
 The first Cargo attempt used the default rustc 1.89 and stopped at the crate's declared rustc 1.100 minimum before compilation. The `+1.100` run uses the installed required toolchain. The first full Rust run also exposed a test-only expectation that wreq retained a leading dot on stored Domain; wreq normalizes it away, so the assertion was corrected and the full crate passed. No live browser session, remote target, hosted CI, production Docker build or deployment is claimed here; the local tests exercise the cookie jar semantics and serialized contract.

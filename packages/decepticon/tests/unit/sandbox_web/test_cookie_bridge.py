@@ -1,8 +1,11 @@
+import json
 from http.cookiejar import CookieJar
 from types import SimpleNamespace
 
 import pytest
+from decepticon_sandbox.web import executor, transport
 from decepticon_sandbox.web.transport import SessionPool, _Entry
+from decepticon_sandbox.web.validators import SMALL_BODY_THRESHOLD, Verdict
 
 
 def _pool(host="shop.example.com"):
@@ -185,3 +188,52 @@ def test_inject_rejects_public_suffix_domain():
         ],
     )
     assert list(jar) == []
+
+
+def test_browser_redirect_keeps_final_host_cookie_in_original_session(monkeypatch):
+    pool, jar = _pool("example.com")
+    monkeypatch.setattr(transport, "POOL", pool)
+    monkeypatch.setattr(transport, "pool_enabled", lambda: True)
+    monkeypatch.setattr(executor, "_chrome_channel_available", lambda: True)
+    html = "x" * (SMALL_BODY_THRESHOLD + 50) + "<article id='ok'>ready</article>"
+    envelope = json.dumps(
+        {
+            "html": html,
+            "finalUrl": "https://www.example.com/final",
+            "status": 200,
+            "cookies": [
+                {
+                    "name": "waf",
+                    "value": "ok",
+                    "domain": "www.example.com",
+                    "hostOnly": True,
+                    "path": "/",
+                    "secure": True,
+                },
+                {
+                    "name": "foreign",
+                    "value": "no",
+                    "domain": "other.example.net",
+                    "hostOnly": True,
+                    "path": "/",
+                    "secure": True,
+                },
+            ],
+            "userAgent": "browser UA",
+        }
+    )
+    monkeypatch.setattr(executor, "_run_node_template", lambda *args, **kwargs: (0, envelope, ""))
+
+    attempt, content = executor.run_playwright_fallback(
+        "https://example.com/start",
+        profile_id="unknown_challenge",
+        success_selectors=["article#ok"],
+        force_executor="playwright_real_chrome",
+    )
+
+    assert attempt.verdict == Verdict.STRONG_OK.value
+    assert content == html
+    assert [(cookie.name, cookie.domain, cookie.domain_specified) for cookie in jar] == [
+        ("waf", "www.example.com", False)
+    ]
+    assert pool.get("example.com", "chrome").injected_ua == "browser UA"

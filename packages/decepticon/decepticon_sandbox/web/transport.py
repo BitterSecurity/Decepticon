@@ -103,15 +103,21 @@ class SessionPool:
             return False
 
     def inject_cookies(
-        self, host: str, impersonate: str, cookies: list[dict], user_agent: Optional[str] = None
+        self,
+        host: str,
+        impersonate: str,
+        cookies: list[dict],
+        user_agent: Optional[str] = None,
+        *,
+        visited_host: Optional[str] = None,
     ) -> bool:
-        """Seed a session with cookies harvested by a real browser. Subsequent
-        requests on this (host, impersonate) reuse the browser-cleared state."""
+        """Store visited-host cookies in the original host's reusable session."""
         ent = self.get(host, impersonate)
         if ent is None:
             return False
         ok = False
         host = host.lower()
+        visited_host = (host if visited_host is None else visited_host).lower()
         for c in cookies or []:
             name = c.get("name")
             value = c.get("value")
@@ -132,7 +138,9 @@ class SessionPool:
             host_only = c.get("hostOnly", not raw_domain.startswith("."))
             path = c.get("path") or "/"
             domain_matches = (
-                host == domain if host_only else (host == domain or host.endswith("." + domain))
+                visited_host == domain
+                if host_only
+                else (visited_host == domain or visited_host.endswith("." + domain))
             )
             if (
                 not isinstance(host_only, bool)
@@ -146,7 +154,7 @@ class SessionPool:
             ):
                 continue
             host_prefix = name.startswith("__Host-")
-            if host_prefix and (not host_only or path != "/" or host != domain):
+            if host_prefix and (not host_only or path != "/" or visited_host != domain):
                 continue
             secure = bool(c.get("secure")) or host_prefix or name.startswith("__Secure-")
             try:
@@ -157,7 +165,7 @@ class SessionPool:
                         value=value,
                         port=None,
                         port_specified=False,
-                        domain=host if host_only else raw_domain.lower(),
+                        domain=domain if host_only else raw_domain.lower(),
                         domain_specified=not host_only,
                         domain_initial_dot=not host_only and raw_domain.startswith("."),
                         path=path,

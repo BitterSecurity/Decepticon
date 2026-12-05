@@ -251,9 +251,9 @@ def run_playwright_fallback(
 
     # Cookie bridge: a browser that cleared a JS challenge yields exactly the
     # cookies + UA a plain HTTP client needs. Seed the curl_cffi pool so
-    # subsequent same-host pages are collected cheaply (FlareSolverr pattern).
+    # subsequent requests reuse the browser-cleared route (FlareSolverr pattern).
     if vr.verdict in (Verdict.STRONG_OK, Verdict.WEAK_OK) and cookies:
-        _bridge_cookies_to_pool(url, cookies, user_agent)
+        _bridge_cookies_to_pool(url, final_url, cookies, user_agent)
 
     return att, html
 
@@ -279,13 +279,21 @@ def _parse_envelope(stdout: str, url: str):
     return stdout, url, 200, [], None, None
 
 
-def _bridge_cookies_to_pool(url: str, cookies: list, user_agent: Optional[str]) -> None:
+def _bridge_cookies_to_pool(
+    url: str, final_url: str, cookies: list, user_agent: Optional[str]
+) -> None:
     try:
         from .transport import POOL, _host_of, pool_enabled
 
         if not pool_enabled():
             return
         # Browser is real Chrome → seed the "chrome" curl identity for this host.
-        POOL.inject_cookies(_host_of(url), "chrome", cookies, user_agent=user_agent)
+        POOL.inject_cookies(
+            _host_of(url),
+            "chrome",
+            cookies,
+            user_agent=user_agent,
+            visited_host=_host_of(final_url),
+        )
     except Exception:
         pass
