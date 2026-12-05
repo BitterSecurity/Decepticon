@@ -102,6 +102,27 @@ async def test_web_fetch_scope_refusal_is_not_reported_as_login(
     assert "TERMINAL (login/paywall/404)" not in out
 
 
+async def test_web_fetch_trace_refusal_overrides_retry_guidance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = json.dumps(
+        {
+            "ok": False,
+            "verdict": "unknown",
+            "stop_reason": "budget",
+            "summary": "redirect refused",
+            "trace": [
+                {"executor": "curl_cffi", "error": "ssrf_redirect_blocked:ip_blocked:127.0.0.1"}
+            ],
+        }
+    )
+    _patch_sandbox(monkeypatch, payload)
+    out = await search.web_fetch.ainvoke({"url": "https://x.test/a"})
+
+    assert "Safety policy refused" in out
+    assert "Retry with" not in out
+
+
 async def test_web_fetch_no_sandbox(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(search, "get_sandbox", lambda config=None: None)
     monkeypatch.setattr(search, "_workspace_path_from_config", lambda _c: "/workspace/eng1")
