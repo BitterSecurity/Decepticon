@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed CLI dependency security fix ([#1242](https://github.com/BitterSecurity/Decepticon/pull/1242)): update the locked `ws` package from 8.22.0 to 8.23.1 to address [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). No direct dependency or Decepticon package version change.
+
 - Merged README status update ([#1238](https://github.com/BitterSecurity/Decepticon/pull/1238)): describe the full Rust port and planned Windows, Linux, and macOS desktop app; keep the current local CLI installation clear and remove outdated hosted-app promotion. No package, installer, or runtime change.
 - Proposed finding reporter recursion margin fix ([#1239](https://github.com/BitterSecurity/Decepticon/pull/1239)): keep the selected model-step budget and give LangGraph 50 additional graph steps to produce a final answer. This corrects the reporter's equal-limit configuration; the separate subagent superstep divergence in [#1213](https://github.com/BitterSecurity/Decepticon/issues/1213) remains open. No package version or release change.
 
