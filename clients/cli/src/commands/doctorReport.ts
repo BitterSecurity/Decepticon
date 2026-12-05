@@ -27,7 +27,7 @@ function workflowPin(id?: string, version?: string): string {
 /** Render the read-only in-session diagnostics report as a single block. */
 export function formatDoctorReport(input: DoctorReportInput): string {
   const budget = input.budgetUsage
-    ? `budget ${input.budgetUsage.pct}% (${input.budgetUsage.spent} / ${input.budgetUsage.cap} USD)`
+    ? `budget ${input.budgetUsage.pct}% (estimated spend ${input.budgetUsage.spent} / ${input.budgetUsage.cap} USD)`
     : "no budget_warning event yet this run";
 
   return [

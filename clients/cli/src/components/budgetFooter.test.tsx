@@ -9,7 +9,7 @@ describe("BudgetFooter", () => {
     const rendered = render(
       React.createElement(BudgetFooter, { usage: { spent: 0.35, cap: 0.5, pct: 70 } }),
     );
-    expect(rendered.lastFrame()).toContain("budget 70% (0.35 / 0.5 USD)");
+    expect(rendered.lastFrame()).toContain("budget 70% (estimated spend 0.35 / 0.5 USD)");
     rendered.unmount();
   });
 
