@@ -1,5 +1,10 @@
 # 0010. Acquire open-web content with a sandbox-side, RoE-gated fetch engine
 
+> The fetch-engine choice remains historical context. The RoE-gated dispatch
+> and single engagement-sandbox egress design below are superseded by
+> [ADR-0020](0020-public-web-openshell-boundary.md): public search and fetch
+> use a separate OpenShell sandbox; engagement commands retain RoE egress.
+
 - **Status:** Proposed
 - **Date:** 2026-06-15
 - **Deciders:** @PurpleCHOIms

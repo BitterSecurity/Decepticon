@@ -1,0 +1,59 @@
+# 0020. Isolate public web tools from engagement egress
+
+- **Status:** Proposed
+- **Date:** 2026-12-06
+- **Related:** [ADR-0010](0010-open-web-acquisition.md), [PR #1233](https://github.com/BitterSecurity/Decepticon/pull/1233)
+
+## Context
+
+The agent must search and read ordinary public web pages while an engagement's
+shell and other network tools remain constrained by its RoE. The previous
+`web_fetch` wrapper executed inside the engagement sandbox and applied RoE to
+each page, so an unrelated public reference could not be read. Adding public
+web destinations to that sandbox's OpenShell policy would also grant its agent
+shell the same egress.
+
+## Decision
+
+The management process runs `web_search` and `web_fetch` through the OpenShell
+SDK in a separate web sandbox. It creates that sandbox with a fixed policy and
+executes only the web engine with a fixed argument vector; the agent cannot
+submit a shell command to this path. The web sandbox receives no engagement
+workspace mount or RoE file. Its name and admission binding include its policy
+hash, and the SDK's effective policy and runtime identity are checked before
+and after execution.
+
+The policy has one hostless read-only REST endpoint: TCP ports 80 and 443 to an
+explicit complement of non-public IPv4 ranges. It excludes private, loopback,
+link-local, metadata, carrier NAT, documentation, benchmark, multicast, and
+reserved ranges. It is scoped to the web engine's Python executable and the
+installed yt-dlp, Node, and Chromium executables used by its fetch tiers. The
+application checks URL scheme, literal internal destinations, and each redirect;
+OpenShell is the connection-level boundary against DNS rebinding. Search
+providers remain allowlisted, and tool output remains untrusted.
+
+The engagement sandbox policy contains only approved RoE destinations. Its
+former `osint_allowance` section is removed, changing the policy hash so an old
+sandbox cannot be reused as a current engagement binding.
+
+## Consequences and limits
+
+- Ordinary public web reading works without a target RoE entry; engagement
+  commands still have only their RoE egress.
+- OpenShell gateway and sandbox images must use the matching v0.1.11 release.
+  The compose and launcher configuration use Quay images and the Python SDK
+  requires v0.1.11. The old GHCR `latest` image no longer tracks releases.
+- The explicit network policy supports IPv4 and ports 80/443. IPv6-only sites
+  and arbitrary ports are unavailable. Sites requiring write HTTP methods may
+  be denied by OpenShell's read-only access mode.
+- Offline policy lint and SDK conversion validate syntax and policy wiring;
+  live kernel admission and egress behavior still require a working gateway
+  host. [Local verification](../verification/python-sandbox-web-redirect-scope-20261205.md)
+  records what was actually exercised.
+
+The [OpenShell v0.1.11 policy schema](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/schema)
+requires `allowed_ips` for hostless endpoints. Its
+[network rules](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/network-rules)
+describe binary-scoped enforcement; the
+[registry move](https://docs.nvidia.com/openshell/v0.1.11/upgrade/registry-move)
+explains the Quay image change.

@@ -42,11 +42,9 @@ def http_version_for(url: str) -> Any:
 def kernel_enforced() -> bool:
     """True inside a managed OpenShell session.
 
-    There the sandbox's OpenShell policy (compiled from the RoE) is the network
-    authority and always blocks cloud metadata; its policy DNS also answers
-    in-scope hosts with synthetic addresses from 198.18.0.0/15, which this
-    module's private/reserved check would wrongly refuse. The managed daemon
-    sets ``DECEPTICON_MANAGED_SESSION=1`` for every command it runs.
+    OpenShell policy DNS answers allowed hosts with synthetic addresses from
+    198.18.0.0/15, which a local private-address check would wrongly refuse.
+    Both the engagement daemon and the dedicated web tool set this marker.
     """
     return os.environ.get("DECEPTICON_MANAGED_SESSION") == "1"
 
@@ -54,9 +52,9 @@ def kernel_enforced() -> bool:
 def allow_private_default() -> bool:
     """Skip the private/reserved address refusal (schemes are still checked).
 
-    On by explicit opt-in (``INSANE_ALLOW_PRIVATE``) or when the OpenShell policy
-    enforces scope (:func:`kernel_enforced`). In a non-OpenShell sandbox this
-    module remains the engine's only private-address guard.
+    On by explicit opt-in (``INSANE_ALLOW_PRIVATE``) or when OpenShell policy
+    enforces egress (:func:`kernel_enforced`). In a non-OpenShell sandbox this
+    module remains the engine's private-address guard.
     """
     return kernel_enforced() or os.environ.get("INSANE_ALLOW_PRIVATE", "") in ("1", "true", "yes")
 
@@ -111,6 +109,11 @@ def classify_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
     host = p.hostname
     if not host:
         return False, "no_host"
+    if os.environ.get("DECEPTICON_OPEN_WEB_SESSION") == "1":
+        if host == "localhost" or host.endswith(".localhost"):
+            return False, f"host_blocked:{host}"
+        if _ip_blocked(host):
+            return False, f"ip_blocked:{host}"
     if allow_private:
         return True, "allow_private"
 

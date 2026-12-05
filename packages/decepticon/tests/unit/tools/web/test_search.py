@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import shlex
-from dataclasses import dataclass
 
 import pytest
 
@@ -12,28 +10,16 @@ from decepticon.middleware.untrusted_output import UNTRUSTED_TOOL_NAMES
 from decepticon.tools.web import search
 
 
-@dataclass
-class _ExecResp:
-    output: str
-    exit_code: int = 0
-    truncated: bool = False
+def _patch_sandbox(monkeypatch: pytest.MonkeyPatch, output: str) -> list[tuple]:
+    calls: list[tuple] = []
 
+    def _execute(argv, *, workspace_path, timeout):
+        calls.append((list(argv), workspace_path, timeout))
+        return output
 
-class _FakeSandbox:
-    def __init__(self, output: str) -> None:
-        self.output = output
-        self.commands: list[str] = []
-
-    def execute(self, command: str, *, timeout: int | None = None) -> _ExecResp:
-        self.commands.append(command)
-        return _ExecResp(output=self.output)
-
-
-def _patch_sandbox(monkeypatch: pytest.MonkeyPatch, output: str) -> _FakeSandbox:
-    fake = _FakeSandbox(output)
-    monkeypatch.setattr(search, "get_sandbox", lambda config=None: fake)
+    monkeypatch.setattr(search, "execute_public_web", _execute)
     monkeypatch.setattr(search, "_workspace_path_from_config", lambda _c: "/workspace/eng1")
-    return fake
+    return calls
 
 
 # --- JSON extraction (robust to parent-import log noise) ---------------------
@@ -66,19 +52,22 @@ async def test_web_fetch_ok(monkeypatch: pytest.MonkeyPatch) -> None:
             "content_truncated": False,
         }
     )
-    fake = _patch_sandbox(monkeypatch, "noise\n" + payload)
+    calls = _patch_sandbox(monkeypatch, "noise\n" + payload)
     out = await search.web_fetch.ainvoke({"url": "https://x.test/a", "selector": "h1"})
     assert "web_fetch OK" in out
     assert "strong_ok" in out
     assert "<h1>hi</h1>" in out
-    # Command dispatched the engine into the sandbox with the right verb/args.
-    # Assert the URL as an exact shlex token (== — not a URL substring test).
-    cmd = fake.commands[0]
-    argv = shlex.split(cmd)
-    assert f"python3 -I -m {search.ENGINE_MODULE} fetch" in cmd
-    assert any(a == "https://x.test/a" for a in argv)
-    assert "--workspace" in cmd and "/workspace/eng1" in cmd
-    assert "--selector" in cmd
+    argv, workspace, timeout = calls[0]
+    assert argv == ["fetch", "https://x.test/a", "--selector", "h1"]
+    assert workspace == "/workspace/eng1"
+    assert timeout == search._FETCH_TIMEOUT
+
+
+async def test_web_fetch_keeps_url_as_one_argument(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _patch_sandbox(monkeypatch, '{"ok": true, "content": "ok"}')
+    url = "https://example.com/a?x=$(touch /tmp/unwanted)&y='quote'"
+    await search.web_fetch.ainvoke({"url": url})
+    assert calls[0][0] == ["fetch", url]
 
 
 async def test_web_fetch_failure_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,16 +78,16 @@ async def test_web_fetch_failure_verdict(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "challenge" in out
 
 
-async def test_web_fetch_scope_refusal_is_not_reported_as_login(
+async def test_web_fetch_ssrf_refusal_is_not_reported_as_login(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     payload = json.dumps(
-        {"ok": False, "verdict": "blocked", "stop_reason": "roe_refused", "summary": "ROE_REFUSED"}
+        {"ok": False, "verdict": "blocked", "stop_reason": "ssrf_blocked", "summary": "blocked"}
     )
     _patch_sandbox(monkeypatch, payload)
     out = await search.web_fetch.ainvoke({"url": "https://outside.test/"})
 
-    assert "Check the signed engagement scope" in out
+    assert "Safety policy refused this destination" in out
     assert "TERMINAL (login/paywall/404)" not in out
 
 
@@ -124,10 +113,13 @@ async def test_web_fetch_trace_refusal_overrides_retry_guidance(
 
 
 async def test_web_fetch_no_sandbox(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(search, "get_sandbox", lambda config=None: None)
+    def _fail(*args, **kwargs):
+        raise RuntimeError("gateway unavailable")
+
+    monkeypatch.setattr(search, "execute_public_web", _fail)
     monkeypatch.setattr(search, "_workspace_path_from_config", lambda _c: "/workspace/eng1")
     out = await search.web_fetch.ainvoke({"url": "https://x.test/a"})
-    assert "no sandbox" in out
+    assert "gateway unavailable" in out
 
 
 # --- web_search --------------------------------------------------------------
@@ -145,7 +137,7 @@ async def test_web_search_hits(monkeypatch: pytest.MonkeyPatch) -> None:
             ],
         }
     )
-    fake = _patch_sandbox(monkeypatch, payload)
+    calls = _patch_sandbox(monkeypatch, payload)
     out = await search.web_search.ainvoke({"query": "q"})
     assert "2 results" in out
     # Exact-equality match per line (== is complete sanitization — avoids
@@ -154,7 +146,7 @@ async def test_web_search_hits(monkeypatch: pytest.MonkeyPatch) -> None:
     lines = [ln.strip() for ln in out.splitlines()]
     assert any(ln == "https://a.test" for ln in lines)
     assert any(ln == "https://b.test" for ln in lines)
-    assert f"python3 -I -m {search.ENGINE_MODULE} search" in fake.commands[0]
+    assert calls[0][0] == ["search", "q", "--provider", "duckduckgo"]
 
 
 async def test_web_search_provider_error(monkeypatch: pytest.MonkeyPatch) -> None:

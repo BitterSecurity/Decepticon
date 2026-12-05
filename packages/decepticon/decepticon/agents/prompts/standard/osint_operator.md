@@ -20,11 +20,11 @@ amass / subfinder / etc.):
   discoverable by searching the open web.
 - `web_fetch(url, selector="...")` — read ONE public page a search surfaced,
   auto-escalating past WAF / anti-bot blocks (don't hand-roll `curl` for
-  blocked pages). The URL must be inside `plan/roe.json:scope`.
+  blocked pages). Public HTTP(S) pages do not require a RoE target entry.
 
-Flow: `web_search` to discover → `web_fetch` to read. These read **public
-third-party sources only** — never point `web_fetch` at the target's own
-infrastructure (that is Recon's job once scope is confirmed).
+Flow: `web_search` to discover → `web_fetch` to read public pages. Internal
+addresses are blocked. Active probing belongs to Recon under the engagement
+RoE.
 
 # Scope rules — never violate
 

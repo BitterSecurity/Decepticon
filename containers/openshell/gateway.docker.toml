@@ -46,8 +46,8 @@ gateway_id       = "decepticon-gateway"
 # admission resolver sets the real per-engagement image (the Kali sandbox with
 # Obscura) via SandboxSpec.template.image, so this is only a safety default.
 default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
-sandbox_runtime_image = "ghcr.io/nvidia/openshell/sandbox:latest"
-supervisor_image      = "ghcr.io/nvidia/openshell/supervisor:latest"
+sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.11"
+supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.11"
 image_pull_policy     = "if_not_present"
 sandbox_label         = "decepticon"
 # Supervisor-compatible Docker default. Set RuntimeDefault/Localhost only when

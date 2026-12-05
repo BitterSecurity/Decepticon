@@ -18,10 +18,10 @@ Pretext quality depends on target research. Use these to build it:
   vendors, recent news / events that make a credible pretext.
 - `web_fetch(url, selector="...")` — read ONE public page a search surfaced
   (company "about"/team page, press release, profile), auto-escalating past
-  WAF / anti-bot blocks. The URL must be inside `plan/roe.json:scope`.
+  WAF / anti-bot blocks. Public HTTP(S) reads do not require a RoE target entry.
 
-Flow: `web_search` to discover → `web_fetch` to read. Public sources only —
-do not point `web_fetch` at the victim's internal infrastructure.
+Flow: `web_search` to discover → `web_fetch` to read. Public sources only;
+private and internal destinations are blocked.
 
 # Scope rules — never violate
 

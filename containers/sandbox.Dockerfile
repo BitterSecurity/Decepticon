@@ -280,8 +280,9 @@ RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
     "deepagents>=0.5.0"
 
 # ── Open-web acquisition engine (insane-search port, ADR-0010) ───────
-# decepticon_sandbox/web runs HERE, inside the sandbox; its open-web
-# egress is scope-checked by the per-hop RoE gate. Python deps:
+# decepticon_sandbox/web runs here, inside the dedicated OpenShell web
+# sandbox when called by the agent tools. Its public-address policy enforces
+# network egress. Python deps:
 #   * curl_cffi>=0.15 — TLS-impersonation fetch tier. 0.15 is REQUIRED by the
 #                    engine: it ships the current Chrome (146+) JA3/JA4
 #                    fingerprint, HTTP/3, and SSRF-safe redirect defaults; older
@@ -290,8 +291,6 @@ RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
 #   * publicsuffixlist — reject cookies scoped to public suffixes
 #   * pyyaml       — WAF profile loading
 #   * yt-dlp       — Phase 0 media route (YouTube/Vimeo/… --dump-json)
-#   * pydantic*    — decepticon-core dep so the per-hop RoE scope_check
-#                    (evaluate_target on <workspace>/plan/roe.json) is live.
 # --ignore-installed: the Kali rolling base began shipping apt-managed Python
 # packages (certifi, no RECORD file) — plain pip upgrade dies with
 # uninstall-no-record-file. Image builds install everything fresh anyway, so
@@ -303,8 +302,6 @@ RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
     "publicsuffixlist==1.1.2.20261204" \
     "pyyaml>=6.0.0" \
     "yt-dlp>=2025.1.1" \
-    "pydantic>=2.0.0" \
-    "pydantic-settings>=2.0.0" \
     "typing-extensions>=4.0.0" \
     "playwright>=1.48.0"
 
@@ -380,11 +377,9 @@ ENV GHIDRA_INSTALL_DIR=/opt/ghidra \
     GHIDRA_MCP_URL=http://127.0.0.1:8089 \
     JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 
-# Sandbox runtime: decepticon_sandbox (kernel / server / web / browser) plus the
-# pure contract layer it uses for the per-hop RoE scope_check (decepticon_core,
-# pydantic + stdlib only). Agent-side code (backends, agents, middleware, tools)
-# stays in the langgraph image. The runtime never imports the management-side
-# ``decepticon`` package, so no framework boot runs here.
+# Sandbox runtime: decepticon_sandbox (kernel / server / web / browser).
+# Agent-side code (backends, agents, middleware, tools) stays in the langgraph
+# image. The runtime never imports the management-side ``decepticon`` package.
 #
 # It is installed root-owned under /usr/local/lib/decepticon-sandbox — inside the
 # read-only /usr baseline of an admitted OpenShell runtime — and registered on
@@ -392,7 +387,6 @@ ENV GHIDRA_INSTALL_DIR=/opt/ghidra \
 # resolves in every session (managed OpenShell sessions inherit no PYTHONPATH)
 # while workspace files cannot shadow it.
 COPY packages/decepticon/decepticon_sandbox /usr/local/lib/decepticon-sandbox/decepticon_sandbox
-COPY packages/decepticon-core/decepticon_core /usr/local/lib/decepticon-sandbox/decepticon_core
 RUN python3 -c "import pathlib, sysconfig; pathlib.Path(sysconfig.get_paths()['purelib'], 'decepticon-sandbox.pth').write_text('/usr/local/lib/decepticon-sandbox\n')" \
     && python3 -I -c "import decepticon_sandbox.server, decepticon_sandbox.web, decepticon_sandbox.browser"
 

@@ -20,15 +20,15 @@ Two tools front the sandbox open-web engine (`decepticon_sandbox.web`):
   references, doc/changelog/status pages, third-party subdomains and assets
   named in the wild.
 - **`web_fetch(url, selector="", device="auto")`** — read ONE page's content,
-  escalating past WAF / anti-bot blocks. **RoE target-gated** (the `url` must be
-  in `plan/roe.json` scope) and SSRF-safe. Prefer it over `curl`-in-bash
+  escalating past WAF / anti-bot blocks. Public HTTP(S) reads do not require
+  a RoE target entry; private/internal destinations are blocked. Prefer it over `curl`-in-bash
   whenever a public page is blocked, returns a challenge, or is JS-rendered.
 
 Typical flow: **`web_search` to find a URL → `web_fetch` to read it.**
 
 ## How web_fetch escalates (you do NOT drive this — the engine does)
 
-`web_fetch` runs an escalation ladder inside the sandbox automatically:
+`web_fetch` runs an escalation ladder inside a dedicated web sandbox automatically:
 
 1. **Phase 0 — official public APIs.** Reddit / X(Twitter) / YouTube URLs are
    auto-routed to their no-auth endpoints (Reddit `.rss`, X tweet-result/oEmbed/
@@ -73,15 +73,15 @@ When `web_fetch` returns `[web_fetch FAILED]` it includes `stop_reason=` and
 This is the whole point of the engine: the cheap path failing is the *start* of
 escalation, not permission to stop.
 
-## RoE & OSINT boundary
+## Public web and engagement boundary
 
-- `web_search` is OSINT → not scope-gated (allowlisted provider egress only).
-- `web_fetch` is target-gated → the `url` must be in `plan/roe.json` scope; an
-  out-of-scope fetch returns `ROE_REFUSED`. SSRF-blocked (internal/metadata/
-  private) hosts are refused regardless.
-- **Reading public pages is OSINT, not exploitation.** Use `bash`/`http_request`
-  for ACTIVE probing of in-scope target infrastructure; use `web_fetch` to READ
-  pages (the target's own blocked/JS pages, or in-scope public assets).
+- `web_search` uses an allowlisted provider; `web_fetch` reads public HTTP(S)
+  pages, including references outside the engagement RoE.
+- Both tools use a separate OpenShell web sandbox. Private, internal, metadata,
+  and reserved destinations are refused. This policy supports public IPv4 on
+  ports 80/443.
+- Use `bash`/`http_request` for active probing of in-scope target infrastructure.
+  Those commands keep their engagement RoE limits.
 
 ## Platform fast-paths (handled by Phase 0 — just pass the URL)
 

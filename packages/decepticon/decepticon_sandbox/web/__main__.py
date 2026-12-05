@@ -1,16 +1,15 @@
 """CLI entrypoint for the open-web engine — invoked INSIDE the sandbox.
 
-The agent tools (``web_search`` / ``web_fetch``) dispatch this over the bash
-execution surface:
+The agent tools (``web_search`` / ``web_fetch``) dispatch this in a dedicated
+OpenShell web sandbox:
 
     python3 -m decepticon_sandbox.web fetch  <url>   [opts] --json
     python3 -m decepticon_sandbox.web search <query> [opts] --json
 
-It builds the RoE ``scope_check`` from ``<workspace>/plan/roe.json`` (the same
-file the sandbox nftables allowlist is compiled from), runs the engine, and
-prints a JSON envelope to stdout. Large fetched content is offloaded to a
-scratch file under the workspace and referenced by path so the bash channel
-stays small.
+The web sandbox's public-address policy governs egress. No engagement RoE or
+workspace file enters the tool request. The CLI prints a JSON envelope to
+stdout and can offload large content only when a standalone caller supplies
+its own workspace.
 """
 
 from __future__ import annotations
@@ -20,9 +19,8 @@ import json
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
-from decepticon_sandbox.web.fetch_chain import ScopeCheck, fetch
+from decepticon_sandbox.web.fetch_chain import fetch
 from decepticon_sandbox.web.providers import PROVIDERS, SearchResponse, is_allowed_provider
 
 # Content larger than this is written to a scratch file instead of inlined.
@@ -33,40 +31,8 @@ def _workspace() -> str | None:
     return os.environ.get("DECEPTICON_WORKSPACE_PATH")
 
 
-def _build_scope_check(workspace: str | None) -> ScopeCheck | None:
-    """Construct an RoE scope predicate from ``<workspace>/plan/roe.json``.
-
-    Returns None when no workspace/roe is available (the sandbox nftables
-    allowlist remains the authoritative gate in production).
-    """
-    if not workspace:
-        return None
-    roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return None
-    try:
-        from decepticon_core.types.roe import MachineEnforcement, evaluate_target
-    except ImportError:
-        return None
-    try:
-        data = json.loads(roe_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    block = data.get("machine_enforcement") if isinstance(data, dict) else None
-    rules = MachineEnforcement.from_dict(block)
-
-    def _check(url: str) -> bool:
-        host = urlsplit(url).hostname or ""
-        return evaluate_target(host, rules).allow
-
-    return _check
-
-
 def _configure_learning_env(workspace: str | None) -> None:
-    """Point the engine's per-host route learning at the engagement workspace so
-    it never writes to ``~/.insane_search`` in the sandbox. Disabled outright
-    when there is no workspace (each fetch is a fresh subprocess; a learned store
-    is only useful when it persists under the engagement)."""
+    """Keep route learning in a caller-owned workspace or disable it."""
     if os.environ.get("INSANE_LEARN") is not None or os.environ.get("INSANE_LEARNED_PATH"):
         return  # caller already configured it
     if workspace:
@@ -91,14 +57,13 @@ def _offload_content(content: str, workspace: str | None, tag: str) -> str | Non
 
 def _cmd_fetch(args: argparse.Namespace) -> int:
     workspace = args.workspace or _workspace()
-    scope_check = _build_scope_check(workspace)
     result = fetch(
         args.url,
         success_selectors=args.selector or None,
         device_class=args.device,
         timeout=args.timeout,
         max_attempts=args.max_attempts,
-        scope_check=scope_check,
+        scope_check=None,
         enable_playwright=not args.no_playwright,
         enable_phase0=not args.no_phase0,
     )
@@ -130,8 +95,8 @@ def _cmd_search(args: argparse.Namespace) -> int:
 
     spec = PROVIDERS[provider]
     query_url = spec["query_url"](args.query)
-    # web_search is OSINT: the provider endpoint is allowlisted, so it is exempt
-    # from per-target scope. The fetch still runs through the sandbox curl tier.
+    # Search providers are allowlisted here. The web sandbox policy also limits
+    # each request to public HTTP(S) destinations.
     result = fetch(
         query_url,
         device_class="desktop",
@@ -156,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     # subcommand (e.g. `fetch <url> --workspace ... --no-playwright`), which is
     # how the tool wrapper builds the command line.
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--workspace", default=None, help="engagement workspace (else env)")
+    common.add_argument("--workspace", default=None, help="standalone scratch workspace")
     common.add_argument("--timeout", type=int, default=25)
     common.add_argument("--max-attempts", type=int, default=12, dest="max_attempts")
     common.add_argument("--no-playwright", action="store_true")

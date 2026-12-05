@@ -40,6 +40,36 @@ def test_managed_session_still_enforces_schemes(monkeypatch: pytest.MonkeyPatch)
     assert not ok and reason.startswith("scheme:")
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/private",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.1.2.3/internal",
+        "http://localhost/admin",
+        "http://app.localhost/admin",
+    ],
+)
+def test_public_web_rejects_literal_internal_destinations_before_dns(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    monkeypatch.setattr(
+        safety.socket, "getaddrinfo", lambda *a, **k: pytest.fail("DNS must not run")
+    )
+    assert not safety.classify_url(url, safety.allow_private_default())[0]
+
+
+def test_public_web_accepts_policy_dns_placeholder_for_public_hostname(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    _resolve_to(monkeypatch, "198.18.0.2")
+    assert safety.classify_url("https://public.example/", safety.allow_private_default())[0]
+
+
 def test_cleartext_requests_avoid_the_h2c_upgrade() -> None:
     curl_cffi = pytest.importorskip("curl_cffi")  # installed in the sandbox image only
     CurlHttpVersion = curl_cffi.CurlHttpVersion

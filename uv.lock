@@ -725,7 +725,7 @@ requires-dist = [
     { name = "langgraph-sdk", specifier = ">=0.1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.30.0,<2" },
     { name = "neo4j", marker = "extra == 'neo4j'", specifier = ">=6,<7" },
-    { name = "openshell", marker = "extra == 'openshell'", specifier = ">=0.1.6,<0.2" },
+    { name = "openshell", marker = "extra == 'openshell'", specifier = ">=0.1.11,<0.2" },
     { name = "opentelemetry-api", specifier = ">=1.45.2" },
     { name = "opentelemetry-exporter-otlp", marker = "extra == 'telemetry'", specifier = ">=1.27" },
     { name = "opentelemetry-sdk", marker = "extra == 'telemetry'", specifier = ">=1.27" },
@@ -2360,7 +2360,7 @@ wheels = [
 
 [[package]]
 name = "openshell"
-version = "0.1.6"
+version = "0.1.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cloudpickle" },
@@ -2369,8 +2369,9 @@ dependencies = [
     { name = "httpx" },
     { name = "protobuf" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/1c/16/4699504d533fecf9f7813cf4a873e0bdae02b5de342e6359c03a656ee17e/openshell-0.1.11.tar.gz", hash = "sha256:7b0015c46564e4f3c218a8c101a9da871c8b6ad2ad07144dd05a0e3470cb969b", size = 237383, upload-time = "2026-12-01T20:35:44.036Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f5/04/d563f51ae4cb5c2439340b8af7e64674bdcc335f55e945b36f57221bb841/openshell-0.1.6-py3-none-any.whl", hash = "sha256:a0c5b0e9954ffdbdb4d34110d4a9d0d2dc57579a53e4a67372e0f8dd3b75cd81", size = 150773, upload-time = "2026-10-28T00:21:48.415Z" },
+    { url = "https://files.pythonhosted.org/packages/02/43/1709bc15a1796b23f1503c131215d9de6c5abbd69d71aaf20e9481310be3/openshell-0.1.11-py3-none-any.whl", hash = "sha256:d1812c7ad08b496c441f71c8c1dec5d516978a96fc496c7e954e679e792e013b", size = 140707, upload-time = "2026-12-01T20:35:42.508Z" },
 ]
 
 [[package]]

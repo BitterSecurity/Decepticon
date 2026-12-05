@@ -1,5 +1,10 @@
 # Design: RoE boundary conversion to OpenShell kernel enforcement
 
+> Current boundary note (2026-12-06): The `osint_allowance` design below is
+> superseded by [ADR-0020](../adr/0020-public-web-openshell-boundary.md).
+> Engagement commands keep RoE egress; public search and fetch use a separate
+> OpenShell sandbox. Version references below describe earlier verification.
+
 Date: 2026-11-03 · Status: draft for review · Baseline: `main` @ `cd252a5` (post PR #1139)
 Verification artifact of: prototype compiler + gateway grammar probes (see §5, §6)
 

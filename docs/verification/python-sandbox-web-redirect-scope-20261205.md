@@ -1,26 +1,78 @@
-# Active Python sandbox web redirect scope verification
+# Public web boundary and Python redirect verification
 
-Proposed PR: [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233). This branch is stacked on [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232); it has not been released or deployed.
+Proposed [PR #1233](https://github.com/BitterSecurity/Decepticon/pull/1233)
+is stacked on [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232).
+This work has not been released or deployed.
 
-## Cause and correction
+## Behavior under review
 
-The active OpenShell `/execute` web engine remains Python. Its curl probe already followed redirects manually for SSRF checks, but did not pass the engagement RoE predicate to that loop. Root warmup and Phase 0 HTTP used `allow_redirects=True`, so curl followed a redirect without either per-hop scope validation or a per-hop SSRF check. The warmup and Phase 0 paths date to 2026-06-25; the later 2026-11-12 manual redirect guard for normal requests was never propagated to them.
+`web_search` and `web_fetch` now use a dedicated, policy-verified OpenShell
+sandbox with read-only HTTP(S) access to explicitly listed public IPv4 ranges.
+The management process submits a fixed Python command and positional arguments,
+with no agent shell and no engagement workspace mount. The web CLI does not load
+`plan/roe.json`. The engagement sandbox's `osint_allowance` was removed, leaving
+only its RoE destinations. The changed policy hash prevents a previously
+admitted engagement sandbox from matching the new binding.
 
-The pooled transport now validates the optional RoE predicate and SSRF classifier before each request, including redirect hops. Warmup and Phase 0 HTTP reuse that transport and retain its session and cookies. Probe and grid pass the same predicate. A refused Phase 0, probe or grid hop is recorded in the trace; warmup remains a best-effort boolean with no trace row. The grid may still try other allowed candidates; if no route succeeds, the result suppresses browser and retry advice. The management-side `web_fetch` wrapper also checks trace refusals so an older or incomplete `stop_reason` cannot produce retry advice.
+The active Python fetch engine still validates every redirect in its pooled
+transport. The pre-existing curl probe handled redirects manually, but root
+warmup and Phase 0 HTTP used curl's automatic redirects and could follow a hop
+without an SSRF or optional scope check. Warmup, Phase 0 HTTP, probe and grid
+now pass through the guarded transport. A blocked redirect produces a safety
+refusal, and the tool withholds retry advice. The optional scope predicate is
+retained for other callers, but the public web CLI passes `None` for ordinary
+search and fetch.
 
-## Reproduction and local checks
+## Local evidence
 
-On Python 3.13 with curl_cffi 0.15.0, the test-only loopback server returned `/start` → 302 `/outside`, and its scope predicate allowed only `/start`. Before the fix, the committed tests at `4e477330` failed: `SessionPool.warmup()` rejected the new `scope_check` argument (`TypeError`), and Phase 0 `_cffi_get()` did not raise `_PhaseBlocked` after following `/outside`. The independently reproduced pre-fix requests were `['/start', '/outside']` in both paths.
+On Python 3.13 with curl_cffi 0.15.0, the local loopback regression server
+returned `/start` to `/outside`. The pre-fix source at `4e477330` sent both
+requests in warmup and Phase 0. With the guarded transport, both paths sent
+only `/start` when the predicate refused the next hop. A direct pooled request
+also refused before the second request; a request without a scope predicate
+followed an otherwise safe redirect. The fetch-chain and tool tests check trace
+refusals, grid fall-through, and suppressed retry guidance.
 
-After the fix, both paths request only `['/start']` and refuse `/outside`. A direct pooled request also refuses before the second request; a request without a RoE predicate still follows an otherwise allowed redirect. The source-level fetch-chain test confirms that a refused redirect still allows later in-scope grid candidates, while final browser hints are withheld. A host-tool test confirms that a safety refusal in the trace overrides stale budget retry guidance.
+The affected command, run from the repository root:
 
-Local results on 2026-12-05:
+```bash
+uv run --locked --extra openshell --with curl-cffi==0.15.0 pytest \
+  packages/decepticon/tests/unit/backends/test_openshell_web.py \
+  packages/decepticon/tests/unit/backends/test_openshell_local.py \
+  packages/decepticon/tests/unit/middleware/test_policy_compiler.py \
+  packages/decepticon/tests/unit/sandbox_web \
+  packages/decepticon/tests/unit/tools/web/test_search.py -q
+```
 
-- `packages/decepticon/tests/unit/sandbox_web`: **91 passed** (Python 3.13, pytest, PyYAML, BeautifulSoup, publicsuffixlist 1.1.2.20261204, curl_cffi 0.15.0, pydantic and pydantic-settings).
-- `packages/decepticon/tests/unit/tools/web/test_search.py`: **11 passed** with the required LangChain and Deep Agents import dependencies.
-- Regenerated the Phase 0 Python fixture with `PYTHONPATH=packages/decepticon uv run --quiet --no-project --python 3.13 --with publicsuffixlist==1.1.2.20261204 python runtime/sandbox-web/tests/generate_phase0_fixtures.py > /tmp/decepticon-phase0-redirect-generated.json` and compared it with `cmp -s /tmp/decepticon-phase0-redirect-generated.json runtime/sandbox-web/tests/fixtures/phase0.json`: **identical**. Regenerated the reporting fixture: **no Git diff**. This change does not modify a Rust fixture or Rust source, so no Cargo build was started.
-- Ruff check: **all checks passed**; Ruff format check: **7 files already formatted**; `git diff --check`: **passed**.
+Result: **183 passed**, three existing import deprecation warnings, no skips.
+Tests cover the explicit public CIDR complement, policy conversion through the
+actual OpenShell SDK 0.1.11, fixed argument vector, sandbox identity checks,
+absence of RoE loading, private/metadata URL refusal, and the redirect cases.
+Ruff check and format check passed for the 11 changed Python files;
+`git diff --check` passed.
+
+The generated v0.1.11 policy passed the official CLI's offline `policy lint`.
+The v0.1.11 gateway binary accepted the Docker TOML with `config preflight`.
+These are parser/config checks; offline lint also accepts an overly broad
+`0.0.0.0/0` endpoint, so the test independently checks that no emitted CIDR
+overlaps any excluded range. The official v0.1.11 Python SDK accepted the
+hostless policy and returned the expected REST/read-only endpoint fields.
+
+The earlier PR-stage checks passed 91 sandbox web tests, 11 web tool tests,
+identical regenerated Phase 0 fixture, and Ruff check/format. The current
+broader command supersedes the earlier test totals; the fixture was not changed
+by the public web boundary edit.
 
 ## Limits
 
-These checks used a local loopback HTTP listener and source-level mocks. They did not run a full Docker image or an admitted OpenShell sandbox. `scope_check=None` remains the OSINT behavior: no application RoE predicate, while the SSRF classifier still runs. OpenShell's managed policy is the network authority; `INSANE_ALLOW_PRIVATE=1` was set only inside loopback tests. The classifier checks DNS before curl, but does not pin the address curl later uses. Playwright templates have a separate SSRF route guard and no independent per-navigation RoE check in this patch; yt-dlp remains a separate subprocess path with its existing entry check. This PR does not claim those paths are fully covered by the HTTP redirect fix.
+No live OpenShell gateway or admitted sandbox was available for this work, so
+kernel egress and a real public-page fetch are not claimed. A full Docker image
+build was deferred while the shared machine's C: drive had limited free space.
+`docker compose config --quiet` also requires the repository's absent local
+`.env` file. A temporary empty file was created for the check and removed
+afterward; `OPENSHELL_GATEWAY_TAG=0.1.11 docker compose --profile openshell
+config --quiet` exited zero. The policy supports public IPv4
+on ports 80/443 only. The browser and yt-dlp tiers retain their own subprocess
+paths; live admission is needed to prove every tier uses the intended OpenShell
+egress boundary. [ADR-0020](../adr/0020-public-web-openshell-boundary.md)
+describes the intended boundary and remaining compatibility limits.
