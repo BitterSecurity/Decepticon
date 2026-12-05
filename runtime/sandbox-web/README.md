@@ -15,6 +15,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `learning` | Per-host route history, expiry, failure strikes and bounded JSON storage |
 | `transport` | Browser-profile HTTP GET with manual, checked redirects |
 | `session_pool` | Per-host/profile client reuse, root warmup, browser cookie bridge and request statistics |
+| `reporting` | Typed fetch progress, success/failure result projection, route diagnostics and R7 hints |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -43,3 +44,8 @@ The session pool reuses one browser-profile client per host, warms a deep URL's
 root once, and accepts cookies and User-Agent from a browser response.
 The browser envelope and bridge must preserve each cookie's original path,
 Secure flag and host-only scope before this bridge replaces the Python path.
+The reporting module is a pure boundary with no network calls. Its source-derived
+fixtures and [verification](../../docs/verification/rust-sandbox-web-reporting-20261205.md)
+cover the Python `FetchResult.to_dict()` schema, including Unicode code-point
+content length, and the failure escalation hints. It is not yet called by a
+Rust fetch scheduler.
