@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust sandbox web HTTP transport ([#1222](https://github.com/BitterSecurity/Decepticon/pull/1222), stacked on [#1221](https://github.com/BitterSecurity/Decepticon/pull/1221)): use pinned browser-profile HTTP clients with persistent cookies, check redirect targets before following them, and reject private address literals and DNS answers in the default unmanaged configuration. The active Python sandbox engine remains in use, and no OSS release or user data migration is required. [Local comparison and verification](docs/verification/rust-sandbox-web-transport-20261205.md).
+
 - Proposed Rust sandbox web route learning ([#1221](https://github.com/BitterSecurity/Decepticon/pull/1221), stacked on [#1220](https://github.com/BitterSecurity/Decepticon/pull/1220)): port the per-host JSON route store, 30-day expiry, 500-entry cap, success counts and failure strikes. The active Python sandbox engine and Docker image remain in use; no user data migration or OSS release is required. [Local comparison and verification](docs/verification/rust-sandbox-web-learning-20261205.md).
 
 - Proposed Rust sandbox web policy core ([#1220](https://github.com/BitterSecurity/Decepticon/pull/1220)): add a standalone local library for URL transforms, SSRF/redirect policy, WAF detection, allowlisted search parsing and response validation. The current Python sandbox engine and Docker image remain in use, so users need no migration step and existing behavior is unchanged. No OSS package version or release is assigned. [Local verification and remaining integration](docs/verification/rust-sandbox-web-core-20261205.md).
