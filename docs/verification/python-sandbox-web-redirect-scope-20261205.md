@@ -1,6 +1,6 @@
 # Active Python sandbox web redirect scope verification
 
-Proposed PR: [link pending](https://github.com/BitterSecurity/Decepticon/pulls). This branch is stacked on [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232); it has not been released or deployed.
+Proposed PR: [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233). This branch is stacked on [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232); it has not been released or deployed.
 
 ## Cause and correction
 
