@@ -1,0 +1,51 @@
+# Rust sandbox web fetch tiers, 2026-12-05
+
+This unit composes the existing Rust Phase 0 router with the probe and curl
+grid. It does not change the Python command that OpenShell currently runs.
+
+## Design choice
+
+| Shape | Result and trace owner | Cost |
+| --- | --- | --- |
+| One new scheduler with Phase 0 logic inside it | Scheduler owns all progress | Copies the Phase 0 route contract into a large curl function. |
+| A typed `FetchTiersOutcome` over the existing Phase 0 and `GridOutcome` | Phase 0 builds its terminal `FetchResult`; `GridOutcome` owns fall-through progress | A small wrapper inserts Phase 0 attempts into the grid trace. |
+
+The second shape keeps the existing scheduler contract. It also exposes the
+`GridOutcome` needed by a later browser wrapper. The wrapper checks entry RoE
+before Phase 0. Its first refusal is final. On fall-through the grid checks the
+original URL again, so a later refusal also blocks curl. Callers must supply a
+pure host-scope predicate for consistent RoE decisions across both checks.
+Both enum payloads use `Box` because Rust 1.100 Clippy rejected the large
+variant size difference when only one payload was boxed.
+
+The shared `scheduler::profile_warning` constructor places a profile-loader
+warning before Phase 0 attempts. Phase 0 failure and route exceptions precede
+the probe. A Phase 0 success has zero curl attempts and a `phase0:<platform>`
+profile. The result retains `GridOutcome` browser eligibility on curl failure;
+safety refusals still suppress browser guidance.
+
+## Source comparison
+
+`runtime/sandbox-web/tests/generate_fetch_tiers_fixtures.py` executes the
+current Python `_fetch_core` with `enable_phase0=True` and
+`enable_playwright=False`. It mocks the Phase 0 HTTP callback and curl probe;
+it does not contact the network. The committed JSON covers Phase 0 success,
+fall-through to probe and grid, route exceptions, entry RoE refusal, loader
+warnings, grid failure, and an unrecognized host. Rust integration tests
+compare the full `FetchResult.to_dict()` values, content, and callback order.
+Elapsed time is omitted because the original measures wall-clock duration.
+
+## Local verification
+
+On 2026-12-05, with Rust 1.100 and the shared build slot:
+
+- `PYTHONPATH=packages/decepticon python3 runtime/sandbox-web/tests/generate_fetch_tiers_fixtures.py | cmp - runtime/sandbox-web/tests/fixtures/fetch_tiers.json` passed for nine source cases.
+- `PYTHONPATH=packages/decepticon python3 -m pytest -q packages/decepticon/tests/unit/sandbox_web/test_fetch_chain.py` passed eight tests. Pytest emitted the environment's `asyncio_mode` configuration warning.
+- `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --test fetch_tiers` passed three new tests.
+- `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets` passed 72 tests across the library and integration targets at the final source head.
+- `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed.
+- `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check` and `git diff --check` passed.
+
+The active OpenShell `/execute` sandbox still uses the Python engine. This
+crate has no live Phase 0 HTTP or yt-dlp adapter and no browser fallback.
+No image build or desktop UI check applies to this isolated library unit.

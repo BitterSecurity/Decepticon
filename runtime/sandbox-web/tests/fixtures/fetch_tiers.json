@@ -1,0 +1,700 @@
+[
+  {
+    "scope": "all",
+    "warning": null,
+    "max_attempts": null,
+    "name": "phase0_success",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [
+      {
+        "status": 200,
+        "text": "<rss>한글</rss>"
+      }
+    ],
+    "curl": [],
+    "phase0_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust/.rss",
+        "impersonate": "safari",
+        "timeout": 25
+      }
+    ],
+    "curl_calls": [],
+    "expected": {
+      "ok": true,
+      "final_url": "https://www.reddit.com/r/rust/.rss",
+      "verdict": "strong_ok",
+      "profile_used": "phase0:reddit",
+      "trace": [
+        {
+          "phase": "phase0",
+          "executor": "rss",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 200,
+          "body_size": 13,
+          "verdict": "strong_ok",
+          "reasons": [
+            "feed"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "Phase 0 official route: reddit:rss",
+      "content_length": 13,
+      "planned_attempts": 0,
+      "executed_attempts": 0,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "<rss>한글</rss>"
+    }
+  },
+  {
+    "scope": "all",
+    "warning": "fixture loader warning",
+    "max_attempts": null,
+    "name": "warning_then_success",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [
+      {
+        "status": 200,
+        "text": "<rss>ok</rss>"
+      }
+    ],
+    "curl": [],
+    "phase0_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust/.rss",
+        "impersonate": "safari",
+        "timeout": 25
+      }
+    ],
+    "curl_calls": [],
+    "expected": {
+      "ok": true,
+      "final_url": "https://www.reddit.com/r/rust/.rss",
+      "verdict": "strong_ok",
+      "profile_used": "phase0:reddit",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "profile_loader",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "profiles_fallback: fixture loader warning"
+        },
+        {
+          "phase": "phase0",
+          "executor": "rss",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 200,
+          "body_size": 13,
+          "verdict": "strong_ok",
+          "reasons": [
+            "feed"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "Phase 0 official route: reddit:rss",
+      "content_length": 13,
+      "planned_attempts": 0,
+      "executed_attempts": 0,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "<rss>ok</rss>"
+    }
+  },
+  {
+    "scope": "all",
+    "warning": null,
+    "max_attempts": null,
+    "name": "phase0_failure_probe_success",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [
+      {
+        "status": 403,
+        "text": "denied"
+      },
+      {
+        "status": 403,
+        "text": "denied"
+      }
+    ],
+    "curl": [
+      "ok"
+    ],
+    "phase0_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust/.rss",
+        "impersonate": "safari",
+        "timeout": 25
+      },
+      {
+        "url": "https://www.reddit.com/r/rust/.json",
+        "impersonate": "safari",
+        "timeout": 25
+      }
+    ],
+    "curl_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust",
+        "impersonate": "safari",
+        "referer": "https://www.reddit.com/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://www.reddit.com/r/rust",
+      "verdict": "weak_ok",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "phase0",
+          "executor": "rss",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 403,
+          "body_size": 6,
+          "verdict": "blocked",
+          "reasons": [
+            "no-feed-markers"
+          ],
+          "error": null
+        },
+        {
+          "phase": "phase0",
+          "executor": "json",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 403,
+          "body_size": 6,
+          "verdict": "blocked",
+          "reasons": [
+            "status=403"
+          ],
+          "error": null
+        },
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + original + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  },
+  {
+    "scope": "all",
+    "warning": null,
+    "max_attempts": null,
+    "name": "phase0_failure_grid_success",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [
+      {
+        "status": 403,
+        "text": "denied"
+      },
+      {
+        "status": 403,
+        "text": "denied"
+      }
+    ],
+    "curl": [
+      "blocked",
+      "ok"
+    ],
+    "phase0_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust/.rss",
+        "impersonate": "safari",
+        "timeout": 25
+      },
+      {
+        "url": "https://www.reddit.com/r/rust/.json",
+        "impersonate": "safari",
+        "timeout": 25
+      }
+    ],
+    "curl_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust",
+        "impersonate": "safari",
+        "referer": "https://www.reddit.com/"
+      },
+      {
+        "url": "https://reddit.com/r/rust",
+        "impersonate": "safari",
+        "referer": "https://reddit.com/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://reddit.com/r/rust",
+      "verdict": "weak_ok",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "phase0",
+          "executor": "rss",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 403,
+          "body_size": 6,
+          "verdict": "blocked",
+          "reasons": [
+            "no-feed-markers"
+          ],
+          "error": null
+        },
+        {
+          "phase": "phase0",
+          "executor": "json",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 403,
+          "body_size": 6,
+          "verdict": "blocked",
+          "reasons": [
+            "status=403"
+          ],
+          "error": null
+        },
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://reddit.com/r/rust",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + drop_www + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 3,
+      "executed_attempts": 2,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  },
+  {
+    "scope": "all",
+    "warning": "fixture loader warning",
+    "max_attempts": 2,
+    "name": "warning_then_grid_failure",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [
+      {
+        "status": 403,
+        "text": "denied"
+      },
+      {
+        "status": 403,
+        "text": "denied"
+      }
+    ],
+    "curl": [
+      "blocked",
+      "blocked"
+    ],
+    "phase0_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust/.rss",
+        "impersonate": "safari",
+        "timeout": 25
+      },
+      {
+        "url": "https://www.reddit.com/r/rust/.json",
+        "impersonate": "safari",
+        "timeout": 25
+      }
+    ],
+    "curl_calls": [
+      {
+        "url": "https://www.reddit.com/r/rust",
+        "impersonate": "safari",
+        "referer": "https://www.reddit.com/"
+      },
+      {
+        "url": "https://reddit.com/r/rust",
+        "impersonate": "safari",
+        "referer": "https://reddit.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://reddit.com/r/rust",
+      "verdict": "blocked",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "profile_loader",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "profiles_fallback: fixture loader warning"
+        },
+        {
+          "phase": "phase0",
+          "executor": "rss",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 403,
+          "body_size": 6,
+          "verdict": "blocked",
+          "reasons": [
+            "no-feed-markers"
+          ],
+          "error": null
+        },
+        {
+          "phase": "phase0",
+          "executor": "json",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "-",
+          "impersonate": null,
+          "referer": "",
+          "status": 403,
+          "body_size": 6,
+          "verdict": "blocked",
+          "reasons": [
+            "status=403"
+          ],
+          "error": null
+        },
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://reddit.com/r/rust",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 5 attempts; profile=unknown_challenge; stop=budget; verdicts=unknown,blocked,blocked,blocked,blocked",
+      "content_length": 7,
+      "planned_attempts": 3,
+      "executed_attempts": 2,
+      "grid_exhausted": false,
+      "stop_reason": "budget",
+      "untried_routes": [
+        "generic-grid: NOT exhausted — re-run fetch() with max_attempts=None",
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "blocked"
+    }
+  },
+  {
+    "scope": "all",
+    "warning": null,
+    "max_attempts": null,
+    "name": "phase0_exception",
+    "url": "https://[x]/",
+    "phase0": [],
+    "curl": [
+      "ok"
+    ],
+    "referer_strategy": "none",
+    "phase0_calls": [],
+    "curl_calls": [
+      {
+        "url": "https://[x]/",
+        "impersonate": "safari",
+        "referer": ""
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://[x]/",
+      "verdict": "weak_ok",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "phase0",
+          "executor": "phase0",
+          "url": "https://[x]/",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "ValueError:'x' does not appear to be an IPv4 or IPv6 address"
+        },
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://[x]/",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "none",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + original + referer:none → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  },
+  {
+    "scope": "deny",
+    "warning": null,
+    "max_attempts": null,
+    "name": "entry_roe_refusal",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [],
+    "curl": [],
+    "phase0_calls": [],
+    "curl_calls": [],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.reddit.com/r/rust",
+      "verdict": "blocked",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "scope_gate",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "blocked",
+          "reasons": [
+            "roe_out_of_scope"
+          ],
+          "error": "ROE_REFUSED: host not in engagement scope"
+        }
+      ],
+      "summary": "ROE_REFUSED: target host not in engagement scope",
+      "content_length": 0,
+      "planned_attempts": 0,
+      "executed_attempts": 0,
+      "grid_exhausted": false,
+      "stop_reason": "roe_refused",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": ""
+    }
+  },
+  {
+    "scope": "deny",
+    "warning": "fixture loader warning",
+    "max_attempts": null,
+    "name": "warning_entry_refusal",
+    "url": "https://www.reddit.com/r/rust",
+    "phase0": [],
+    "curl": [],
+    "phase0_calls": [],
+    "curl_calls": [],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.reddit.com/r/rust",
+      "verdict": "blocked",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "profile_loader",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "profiles_fallback: fixture loader warning"
+        },
+        {
+          "phase": "probe",
+          "executor": "scope_gate",
+          "url": "https://www.reddit.com/r/rust",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "blocked",
+          "reasons": [
+            "roe_out_of_scope"
+          ],
+          "error": "ROE_REFUSED: host not in engagement scope"
+        }
+      ],
+      "summary": "ROE_REFUSED: target host not in engagement scope",
+      "content_length": 0,
+      "planned_attempts": 0,
+      "executed_attempts": 0,
+      "grid_exhausted": false,
+      "stop_reason": "roe_refused",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": ""
+    }
+  },
+  {
+    "scope": "all",
+    "warning": null,
+    "max_attempts": null,
+    "name": "unrecognized_host",
+    "url": "https://example.test/page",
+    "phase0": [],
+    "curl": [
+      "ok"
+    ],
+    "phase0_calls": [],
+    "curl_calls": [
+      {
+        "url": "https://example.test/page",
+        "impersonate": "safari",
+        "referer": "https://example.test/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://example.test/page",
+      "verdict": "weak_ok",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://example.test/page",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + original + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  }
+]

@@ -20,6 +20,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
 | `pooled_grid` | Session-pool adapter for future curl execution through the admitted OpenShell sandbox |
 | `phase0` | Six official public-endpoint route decisions with per-target RoE and SSRF gates and async HTTP/yt-dlp callbacks |
+| `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -68,9 +69,13 @@ disabled. `GridClient` is the async network boundary. The
 covers its `SessionPool` implementation with local HTTP, cookie reuse, raw
 response bytes and rejected redirect targets. The scheduler returns
 `GridOutcome` with reusable `ReportProgress` for later fallback integration.
-It is not wired into the active Python command and does not implement Phase 0
-or browser fallback. The separate
+It is not wired into the active Python command or browser fallback. The
 [Phase 0 verification](../../docs/verification/rust-sandbox-web-phase0-20261205.md)
 compares the six platform routers with Python source cases. Its callbacks have
 no live HTTP or yt-dlp implementation yet. Future adapters must enforce
 redirect-hop safety and the admitted OpenShell network policy.
+The [fetch-tier verification](../../docs/verification/rust-sandbox-web-fetch-tiers-20261205.md)
+compares Python `_fetch_core` with Phase 0 enabled and Playwright disabled.
+`run_phase0_then_grid` keeps a Phase 0 success terminal and returns the typed
+`GridOutcome` on fall-through so a future browser wrapper can continue it.
+Its injected clients do not make requests without a caller-supplied adapter.
