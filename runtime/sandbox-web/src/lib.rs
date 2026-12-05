@@ -1,5 +1,6 @@
 mod url_parts;
 
+pub mod learning;
 pub mod providers;
 pub mod safety;
 pub mod url_transforms;
