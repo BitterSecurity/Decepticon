@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Rust sandbox web pooled fetch-tier entry point (PR link pending): share the existing session pool and RoE predicate across Phase 0 HTTP and curl-grid execution. The active OpenShell `/execute` command still uses Python, and Rust yt-dlp and browser fallback remain open. No OSS release, deployment or user migration is required. [Local verification and limits](docs/verification/rust-sandbox-web-pooled-tiers-20261205.md).
+- Proposed Rust sandbox web pooled fetch-tier entry point ([#1232](https://github.com/BitterSecurity/Decepticon/pull/1232), stacked on [#1231](https://github.com/BitterSecurity/Decepticon/pull/1231)): share the existing session pool and RoE predicate across Phase 0 HTTP and curl-grid execution. The active OpenShell `/execute` command still uses Python, and Rust yt-dlp and browser fallback remain open. No OSS release, deployment or user migration is required. [Local verification and limits](docs/verification/rust-sandbox-web-pooled-tiers-20261205.md).
 
 - Proposed Rust sandbox web Phase 0 HTTP adapter ([#1231](https://github.com/BitterSecurity/Decepticon/pull/1231), stacked on [#1230](https://github.com/BitterSecurity/Decepticon/pull/1230)): connect official public-endpoint HTTP routes to the existing RoE/SSRF-aware session pool, block refused redirect hops, and suppress browser retry advice after Phase 0 safety refusals. The Rust yt-dlp subprocess adapter remains open; the active OpenShell `/execute` Python command is unchanged. No OSS release, deployment or user migration is required. [Local verification and limits](docs/verification/rust-sandbox-web-phase0-http-20261205.md).
 
