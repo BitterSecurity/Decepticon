@@ -1,6 +1,6 @@
 # Rust sandbox web fetch envelope verification
 
-Proposed PR: [link pending](https://github.com/BitterSecurity/Decepticon/pulls), stacked on [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234). This crate is not the active sandbox command.
+Proposed PR: [#1235](https://github.com/BitterSecurity/Decepticon/pull/1235), stacked on [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234). This crate is not the active sandbox command.
 
 ## Source contract and design
 
