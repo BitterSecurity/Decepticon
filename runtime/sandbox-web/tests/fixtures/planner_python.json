@@ -1,0 +1,193 @@
+{
+  "catalogs": {
+    "common": {"unknown_challenge":{"tls_impersonate_candidates":[["safari","chrome"],["safari_ios","chrome_android"]],"referer_strategies":["self_root"],"url_transform_order":["original"]},"alpha":{"tls_impersonate_candidates":[["safari_ios17","safari17","chrome_android123","chrome123"],["edge122","firefox115"]],"tls_impersonate_avoid":["safari17","edge122"],"referer_strategies":["self_root","none"],"url_transform_order":["original","mobile_subdomain","drop_www","original"],"known_bad_sizes":[123,456]},"beta":{"tls_impersonate_candidates":[["firefox115","chrome123"]],"referer_strategies":["self_root"],"url_transform_order":["original"]},"gamma":{"tls_impersonate_candidates":[["edge122"]],"referer_strategies":["none"],"url_transform_order":["drop_www","original"]},"delta":{"tls_impersonate_candidates":[["safari17"]],"url_transform_order":["original"]},"dupes":{"tls_impersonate_candidates":[["chrome123","chrome123"],["chrome123","firefox115"]],"referer_strategies":["none","none"],"url_transform_order":["original","original","drop_www","am_prefix"]}},
+    "no_unknown": {"other":{}}
+  },
+  "cases": [
+    {
+      "name": "desktop_avoid_depth",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["alpha"],
+      "device_class": "desktop",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"edge122","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"edge122","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"edge122","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"edge122","referer":"none","known_bad_sizes":[123,456]}
+      ]
+    },
+    {
+      "name": "mobile_added_transforms",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["alpha"],
+      "device_class": "mobile",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari_ios17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"mobile_subdomain","url":"https://m.example.com/path?x=1","impersonate":"safari_ios17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari_ios17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome_android123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"mobile_subdomain","url":"https://m.example.com/path?x=1","impersonate":"chrome_android123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome_android123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari_ios17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"mobile_subdomain","url":"https://m.example.com/path?x=1","impersonate":"safari_ios17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari_ios17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome_android123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"mobile_subdomain","url":"https://m.example.com/path?x=1","impersonate":"chrome_android123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome_android123","referer":"none","known_bad_sizes":[123,456]}
+      ]
+    },
+    {
+      "name": "mobile_am_prefix_added",
+      "url": "https://example.com/path?x=1",
+      "hits": ["alpha"],
+      "device_class": "mobile",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"alpha","transform":"original","url":"https://example.com/path?x=1","impersonate":"safari_ios17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"am_prefix","url":"https://m.example.com/path?x=1","impersonate":"safari_ios17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://example.com/path?x=1","impersonate":"chrome_android123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"am_prefix","url":"https://m.example.com/path?x=1","impersonate":"chrome_android123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://example.com/path?x=1","impersonate":"safari_ios17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"am_prefix","url":"https://m.example.com/path?x=1","impersonate":"safari_ios17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://example.com/path?x=1","impersonate":"chrome_android123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"am_prefix","url":"https://m.example.com/path?x=1","impersonate":"chrome_android123","referer":"none","known_bad_sizes":[123,456]}
+      ]
+    },
+    {
+      "name": "duplicate_urls",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["dupes"],
+      "device_class": "auto",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"dupes","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":null},
+        {"profile_id":"dupes","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":null},
+        {"profile_id":"dupes","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":null},
+        {"profile_id":"dupes","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":null}
+      ]
+    },
+    {
+      "name": "round_robin_top_three",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["alpha","beta","gamma","delta"],
+      "device_class": "desktop",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"beta","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"self_root","known_bad_sizes":null},
+        {"profile_id":"gamma","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"edge122","referer":"none","known_bad_sizes":null},
+        {"profile_id":"gamma","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"edge122","referer":"none","known_bad_sizes":null},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"edge122","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"edge122","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari17","referer":"none","known_bad_sizes":[123,456]}
+      ]
+    },
+    {
+      "name": "probe_exclusion_priority",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["alpha","beta"],
+      "device_class": "desktop",
+      "probe_impersonate": "chrome123",
+      "probe_referer": "self_root",
+      "priority": {"transform":"drop_www","impersonate":"firefox115","referer":"none"},
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"beta","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"self_root","known_bad_sizes":null},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"firefox115","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"edge122","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari17","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"edge122","referer":"self_root","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"firefox115","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"chrome123","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"edge122","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"safari17","referer":"none","known_bad_sizes":[123,456]},
+        {"profile_id":"alpha","transform":"drop_www","url":"https://example.com/path?x=1","impersonate":"edge122","referer":"none","known_bad_sizes":[123,456]}
+      ]
+    },
+    {
+      "name": "unknown_profile_fallback",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["missing"],
+      "device_class": "desktop",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"missing","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari","referer":"self_root","known_bad_sizes":null},
+        {"profile_id":"missing","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome","referer":"self_root","known_bad_sizes":null}
+      ]
+    },
+    {
+      "name": "empty_profile_id_fallback",
+      "url": "https://www.example.com/path?x=1",
+      "hits": [""],
+      "device_class": "desktop",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "common",
+      "expected": [
+        {"profile_id":"unknown_challenge","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari","referer":"self_root","known_bad_sizes":null},
+        {"profile_id":"unknown_challenge","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome","referer":"self_root","known_bad_sizes":null}
+      ]
+    },
+    {
+      "name": "missing_fallback_defaults",
+      "url": "https://www.example.com/path?x=1",
+      "hits": ["missing"],
+      "device_class": "auto",
+      "probe_impersonate": "probe",
+      "probe_referer": "self_root",
+      "priority": null,
+      "catalog": "no_unknown",
+      "expected": [
+        {"profile_id":"missing","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"safari","referer":"self_root","known_bad_sizes":null},
+        {"profile_id":"missing","transform":"original","url":"https://www.example.com/path?x=1","impersonate":"chrome","referer":"self_root","known_bad_sizes":null}
+      ]
+    }
+  ]
+}
