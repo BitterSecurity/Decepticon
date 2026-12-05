@@ -7,6 +7,10 @@
 
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
+> **Project status:** Decepticon is being fully ported to Rust. A desktop app
+> for Windows, Linux, and macOS is in preparation. The current OSS CLI/TUI
+> remains available for local use with Docker Compose.
+
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
 <div align="center">
@@ -37,31 +41,9 @@
 <a href="https://docs.decepticon.red">
   <img src="https://img.shields.io/badge/Docs-docs.decepticon.red-8B5CF6?logo=bookstack&logoColor=white&style=for-the-badge" alt="Documentation">
 </a>
-<a href="https://app.decepticon.red">
-  <img src="https://img.shields.io/badge/Live%20App-app.decepticon.red-FF2D55?logo=rocket&logoColor=white&style=for-the-badge" alt="Live hosted app">
-</a>
-
 </div>
 
 <br/>
-
-<div align="center">
-  <p><strong>Commercial product demo</strong></p>
-  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
-</div>
-
-
-<div align="center">
-
-### ☁️ Don't want to self-host? **Decepticon is live in the cloud.**
-
-Skip the Docker setup — run autonomous red-team engagements right from your browser.
-
-<a href="https://app.decepticon.red">
-  <img src="https://img.shields.io/badge/Launch%20the%20Live%20App-app.decepticon.red-FF2D55?logo=rocket&logoColor=white&style=for-the-badge" alt="Launch the live app at app.decepticon.red">
-</a>
-
-</div>
 
 <div align="center">
   <p><strong>Open-source CLI demo</strong></p>
@@ -71,6 +53,9 @@ Skip the Docker setup — run autonomous red-team engagements right from your br
 ---
 
 ## Install
+
+These commands install the current OSS release. The launcher starts the
+services on your machine with Docker Compose and opens the terminal CLI.
 
 **Prerequisites**: [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2.
 Supported on macOS (Apple Silicon + Intel), Linux (amd64 + arm64), and Windows (amd64 + arm64) — native via PowerShell or via WSL2 (Ubuntu / Kali).
@@ -82,7 +67,9 @@ decepticon onboard   # Interactive setup wizard (provider, API key, model profil
 decepticon           # Start the core stack and drop into the terminal CLI
 ```
 
-The default start brings up the core management plane (LiteLLM, PostgreSQL, Neo4j, Skillogy, LangGraph, sandbox) and launches the terminal CLI. Specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up on demand — the orchestrator spawns them via `ops_start("ad")` etc. The terminal CLI is the OSS operator interface; the hosted web console is part of [Decepticon Cloud](https://decepticon.red).
+The default start brings up the local core services (LiteLLM, PostgreSQL,
+Neo4j, Skillogy, LangGraph, and sandbox) and launches the terminal CLI.
+Specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra) start on demand.
 
 **Windows (PowerShell, native)**
 ```powershell

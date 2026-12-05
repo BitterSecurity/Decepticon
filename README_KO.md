@@ -7,6 +7,10 @@
 
 <h1 align="center">Decepticon — 자율 레드팀 에이전트</h1>
 
+> **프로젝트 상태:** Decepticon 전체를 Rust로 옮기고 있습니다. Windows,
+> Linux, macOS용 데스크톱 앱을 준비 중입니다. 현재 OSS CLI/TUI는
+> Docker Compose를 통해 로컬에서 사용할 수 있습니다.
+
 <p align="center"><i>"또 AI 해킹 툴이야? nmap 돌리고 리포트 쓰는 거 아니야?"</i></p>
 
 <div align="center">
@@ -32,10 +36,6 @@
 <a href="https://docs.decepticon.red">
   <img src="https://img.shields.io/badge/문서-docs.decepticon.red-8B5CF6?logo=bookstack&logoColor=white&style=for-the-badge" alt="Docs">
 </a>
-<a href="https://app.decepticon.red">
-  <img src="https://img.shields.io/badge/라이브%20앱-app.decepticon.red-FF2D55?logo=rocket&logoColor=white&style=for-the-badge" alt="라이브 호스팅 앱">
-</a>
-
 </div>
 
 <br/>
@@ -69,23 +69,6 @@
   계획·발견 사항을 검토할 수 있습니다. [지식 그래프](docs/knowledge-graph.md).
 
 <div align="center">
-  <p><strong>상용 제품 데모</strong></p>
-  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
-</div>
-
-<div align="center">
-
-### ☁️ 직접 설치하기 번거롭다면? **Decepticon이 클라우드에서 라이브로 돌아갑니다.**
-
-Docker 설치 없이 — 브라우저에서 바로 자율 레드팀 엔게이지먼트를 실행하세요.
-
-<a href="https://app.decepticon.red">
-  <img src="https://img.shields.io/badge/라이브%20앱%20실행하기-app.decepticon.red-FF2D55?logo=rocket&logoColor=white&style=for-the-badge" alt="app.decepticon.red 라이브 앱 실행">
-</a>
-
-</div>
-
-<div align="center">
   <p><strong>오픈소스 CLI 데모</strong></p>
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
@@ -94,12 +77,25 @@ Docker 설치 없이 — 브라우저에서 바로 자율 레드팀 엔게이지
 
 ## 설치
 
+아래 명령은 현재 공개된 OSS 버전을 설치합니다. 런처가 Docker Compose로
+로컬 서비스를 시작하고 터미널 CLI를 엽니다.
+
 **사전 요구사항**: [Docker](https://docs.docker.com/get-docker/) 와 Docker Compose v2.
+
+**macOS / Linux / WSL2**
 
 ```bash
 curl -fsSL https://decepticon.red/install | bash
 decepticon onboard   # 대화형 설정 위자드 (프로바이더, API 키, 모델 프로필)
 decepticon           # 코어 서비스와 터미널 CLI 실행
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://decepticon.red/install.ps1 | iex
+decepticon onboard
+decepticon
 ```
 
 → **[빠른 시작](docs/getting-started.md)** · **[전체 셋업 가이드](docs/setup-guide.md)**
