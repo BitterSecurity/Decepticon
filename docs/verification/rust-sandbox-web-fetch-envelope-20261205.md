@@ -1,0 +1,19 @@
+# Rust sandbox web fetch envelope verification
+
+Proposed PR: [link pending](https://github.com/BitterSecurity/Decepticon/pulls), stacked on [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234). This crate is not the active sandbox command.
+
+## Source contract and design
+
+Python `decepticon_sandbox.web.__main__._cmd_fetch` starts from `FetchResult.to_dict()`, adds `content` and `content_truncated`, and returns exit code 0 or 1 according to `ok`. Above 15,000 Unicode code points it also adds `content_path`, writes the complete body to `<workspace>/.scratch/web_<tag>.html` when a workspace is available, and returns the first 15,000 code points inline even if the write fails.
+
+Two shapes were considered. A single `fetch_envelope` module can own the JSON projection and optional file write. A separate content store and pure envelope module would add a second API for one caller without changing its state ownership. The single module keeps one operation responsible for the output and the optional file. The caller supplies the numeric URL tag because Python's per-process salted `hash(url)` is not a stable cross-language value; deriving a tag belongs with the future Rust command parser. The JSON keys, content, exit code and file behavior are the comparison contract.
+
+## Local checks on 2026-12-05
+
+- Python 3.13 source `test_main.py` passed **8/8**. A direct source probe recorded six boundary cases: short failure, exactly 15,000 Unicode code points, 15,001 code points without a workspace, successful offload, failed-result offload, and a workspace write failure. The source returned the same content lengths, inline lengths, path-key presence and exit codes asserted in Rust.
+- Five Rust integration tests cover both exit statuses, the Unicode boundary, absent workspace, complete-body file content, 12-digit decimal tag truncation and an offload write error. `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --test fetch_envelope -q` passed **5/5** after the final test change.
+- The all-target crate suite passed **89/89**. `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` passed. Cargo tests and Clippy used `/home/catow/.local/bin/with-build-slot` and the existing shared target with the previously extracted libclang bundle; no fresh build target or Docker image was created.
+
+## Limits
+
+This unit does not add a Rust binary, argument parser, workspace RoE loader, search command, browser fallback or Docker cutover. The active OpenShell `/execute` command remains Python. Python's process-salted `hash(url)` is not reproduced; the future caller must supply a numeric tag, and this module applies Python's first-12-decimal-digits rule. File writes follow the existing Python best-effort behavior; the caller must provide an approved workspace path. No live OpenShell or end-to-end command flow was run. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
