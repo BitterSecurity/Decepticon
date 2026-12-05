@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust sandbox web policy core ([#1220](https://github.com/BitterSecurity/Decepticon/pull/1220)): add a standalone local library for URL transforms, SSRF/redirect policy, WAF detection, allowlisted search parsing and response validation. The current Python sandbox engine and Docker image remain in use, so users need no migration step and existing behavior is unchanged. No OSS package version or release is assigned. [Local verification and remaining integration](docs/verification/rust-sandbox-web-core-20261205.md).
+
 - Proposed per-run proxy credential correction ([#1211](https://github.com/BitterSecurity/Decepticon/pull/1211)): preserve selected-model streaming, usage, token limits, retry/timeout settings, vendor protocol subclasses and HTTP transports when binding an engagement key. Refuse dispatch if an explicit key cannot be bound instead of silently using the environment account; requests without a per-run key are unchanged. No package version, publication or deployment. [Verification and compatibility](docs/verification/proxy-key-transport-20261120.md).
 
 - Proposed CI verification correction ([#1210](https://github.com/BitterSecurity/Decepticon/pull/1210)): require every declared dependency to succeed or intentionally skip before CI OK passes. Reject abandoned, unknown and missing outcomes while preserving existing scope skips and protections. This corrects a false-positive aggregate after a hosted macOS runner could not be assigned; runner availability and actual hosted CI remain separate. [Verification](docs/verification/ci-required-terminal-results-20261120.md).

@@ -1,0 +1,19 @@
+[package]
+name = "decepticon-sandbox-web"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+glob = "=0.3.4"
+regex = "=1.13.2"
+scraper = "=0.29.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+serde_yaml_ng = "=0.10.0"
+unicode-normalization = "=0.1.26"
+url = "=2.5.9"
