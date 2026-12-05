@@ -47,9 +47,9 @@ pub struct CurlRequest<'a> {
 
 /// An adapter can delegate these methods to `SessionPool::request`/`warmup`.
 /// `warmup` receives the original URL, which `SessionPool` reduces to the root.
-/// It must preserve redirect scope and SSRF checks on every hop. Use
-/// `ssrf_*:` or `roe_*:` error prefixes for refused network targets, so a
-/// browser fallback does not repeat a request the transport denied.
+/// It must preserve redirect scope and SSRF checks on every hop. Errors with
+/// `ssrf_redirect_blocked:`, `roe_redirect_blocked:`, `ssrf_blocked:` or
+/// `roe_out_of_scope:` suppress browser retry.
 pub trait GridClient {
     fn request<'a>(
         &'a self,
@@ -125,7 +125,14 @@ impl GridOutcome {
         }
         match &self.success {
             Some(success) => build_result(success, self.progress.clone()),
-            None => give_up(self.progress.clone()),
+            None => {
+                let mut result = give_up(self.progress.clone());
+                if safety_refusal(&result.trace) {
+                    result.untried_routes.clear();
+                    result.needs_agent_browser = false;
+                }
+                result
+            }
         }
     }
 }
@@ -262,6 +269,17 @@ fn is_ok(verdict: &str) -> bool {
 
 fn is_terminal(verdict: &str) -> bool {
     matches!(verdict, "rate_limited" | "auth_required" | "not_found")
+}
+
+fn safety_refusal(trace: &[Attempt]) -> bool {
+    trace.iter().any(|attempt| {
+        attempt.error.as_deref().is_some_and(|error| {
+            error.starts_with("ssrf_redirect_blocked:")
+                || error.starts_with("roe_redirect_blocked:")
+                || error.starts_with("ssrf_blocked:")
+                || error.starts_with("roe_out_of_scope:")
+        })
+    })
 }
 
 fn observation(attempt: &Attempt, response: &GridResponse) -> ObservedResponse {
@@ -487,14 +505,7 @@ pub async fn run_grid<C: GridClient>(
         progress.grid_exhausted = true;
         progress.stop_reason = "exhausted".to_owned();
     }
-    let safety_blocked = progress.trace.iter().any(|attempt| {
-        attempt.error.as_deref().is_some_and(|error| {
-            error.starts_with("ssrf_redirect_blocked:")
-                || error.starts_with("roe_redirect_blocked:")
-                || error.starts_with("ssrf_blocked:")
-                || error.starts_with("roe_out_of_scope:")
-        })
-    });
+    let safety_blocked = safety_refusal(&progress.trace);
     let browser_allowed =
         success.is_none() && !is_terminal(&progress.stop_reason) && !safety_blocked;
     Ok(GridOutcome {
