@@ -139,7 +139,13 @@ async fn python_source_grid_cases_match() {
             row.as_object_mut().unwrap().remove("elapsed_s");
         }
         actual["content"] = json!(result.content);
-        assert_eq!(actual, case["expected"], "source case {name}");
+        let mut expected = case["expected"].clone();
+        if name == "ssrf_redirect" {
+            assert_eq!(expected["needs_agent_browser"], true);
+            expected["needs_agent_browser"] = json!(false);
+            expected["untried_routes"] = json!([]);
+        }
+        assert_eq!(actual, expected, "source case {name}");
         assert_eq!(
             json!(&*mock.requests.lock().unwrap()),
             case["requests"],

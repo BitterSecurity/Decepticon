@@ -134,6 +134,9 @@ async fn refused_redirects_never_reach_second_hop_or_browser() {
         .await
         .unwrap();
         assert!(!outcome.browser_allowed);
+        let result = outcome.result();
+        assert!(!result.needs_agent_browser);
+        assert!(result.untried_routes.is_empty());
         assert_eq!(outcome.progress.executed_attempts, 1);
         assert!(
             outcome.progress.trace[0]
