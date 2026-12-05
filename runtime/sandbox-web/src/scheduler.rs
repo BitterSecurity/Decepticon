@@ -46,6 +46,7 @@ pub struct CurlRequest<'a> {
 }
 
 /// An adapter can delegate these methods to `SessionPool::request`/`warmup`.
+/// `warmup` receives the original URL, which `SessionPool` reduces to the root.
 /// It must preserve redirect scope and SSRF checks on every hop. Return an
 /// `ssrf_redirect_blocked:` error prefix when a redirect is refused.
 pub trait GridClient {
@@ -56,7 +57,7 @@ pub trait GridClient {
 
     fn warmup<'a>(
         &'a self,
-        _root: &'a str,
+        _url: &'a str,
         _impersonate: &'a str,
         _timeout: Duration,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -344,7 +345,7 @@ pub async fn run_grid<C: GridClient>(
         if root != url {
             client
                 .warmup(
-                    &root,
+                    url,
                     impersonate,
                     options.timeout.min(Duration::from_secs(15)),
                 )
