@@ -63,3 +63,22 @@ passed. The target was 4.7 GiB after these checks and C: had 6.1 GiB free.
 No external site, Playwright path, full Docker image, active OpenShell command,
 public Quantum package build or yt-dlp subprocess is part of this unit's
 verification.
+
+## Latest-main acceptance, 2026-12-06
+
+The four PR commits were replayed onto merged `main` at
+`9486f2ec8e8fc9c0be1c113d277e00a62598f341`. The implementation patch
+under `runtime/sandbox-web/src` and `runtime/sandbox-web/tests` remained
+byte-identical after removing Git's blob-index lines from the diff (SHA-256
+`01b977e37cfb844ddb1a172ce25a56e14fdce6aec7f59879b1b4d83a5ac48bcb`).
+The active Python command, external network, full Docker image and yt-dlp
+remain outside this adapter's acceptance run.
+An independent review of the rebased source passed. The new base's cookie
+injection API change does not affect `SessionPool::request`, which this adapter
+uses. The optional scope predicate permits a future general `web_fetch` route
+without engagement RoE, but the tool and OpenShell execution boundary must
+enforce that separation when connected.
+Shared-slot Rust 1.100 all-target tests passed 77/77 on this latest base,
+including the four local HTTP adapter cases.
+Shared-slot all-target Clippy passed with `-D warnings`; Rust formatting and
+`git diff --check` passed.
