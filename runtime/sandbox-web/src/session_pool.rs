@@ -161,15 +161,18 @@ impl SessionPool {
         .is_ok()
     }
 
+    /// `visited_url` is the browser's validated final URL; `pool_url` selects
+    /// the session reused when the original request is retried.
     pub fn inject_cookies(
         &self,
-        url: &str,
+        pool_url: &str,
+        visited_url: &str,
         profile: &str,
         cookies: &[BrowserCookie],
         user_agent: Option<&str>,
     ) -> Result<bool, String> {
-        let entry = self.entry(url, profile)?;
-        let added = entry.client.inject_cookies(url, cookies);
+        let entry = self.entry(pool_url, profile)?;
+        let added = entry.client.inject_cookies(visited_url, cookies);
         if let Some(user_agent) = user_agent.filter(|value| !value.is_empty()) {
             *entry.injected_ua.lock().expect("injected UA lock") = Some(user_agent.to_owned());
         }

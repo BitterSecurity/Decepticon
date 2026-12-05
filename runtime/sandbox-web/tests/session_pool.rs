@@ -95,13 +95,15 @@ async fn warmup_and_browser_bridge_reuse_host_profile_session() {
     assert!(
         pool.inject_cookies(
             &url,
+            &url,
             "chrome",
             &[BrowserCookie {
                 name: "cleared".into(),
                 value: "2".into(),
                 domain: None,
+                host_only: None,
                 path: None,
-                secure: false,
+                secure: Some(false),
             }],
             Some("browser-agent"),
         )
@@ -196,17 +198,30 @@ fn pool_keys_profiles_and_rejects_unrelated_cookie_domains() {
         name: "session".into(),
         value: "secret".into(),
         domain: Some("other.example".into()),
+        host_only: None,
         path: Some("/".into()),
-        secure: false,
+        secure: Some(false),
     };
     assert!(
         !pool
-            .inject_cookies("https://example.com/", "chrome", &[source], None)
+            .inject_cookies(
+                "https://example.com/",
+                "https://example.com/",
+                "chrome",
+                &[source],
+                None
+            )
             .expect("profile")
     );
     assert!(
         !pool
-            .inject_cookies("https://example.com/", "safari", &[], None)
+            .inject_cookies(
+                "https://example.com/",
+                "https://example.com/",
+                "safari",
+                &[],
+                None
+            )
             .expect("profile")
     );
     assert_eq!(pool.stats().sessions, 2);
@@ -214,14 +229,45 @@ fn pool_keys_profiles_and_rejects_unrelated_cookie_domains() {
         name: "scope".into(),
         value: "bad".into(),
         domain: Some(".com".into()),
+        host_only: None,
         path: Some("/".into()),
-        secure: false,
+        secure: Some(false),
     };
     assert!(
         !pool
-            .inject_cookies("https://example.com/", "chrome", &[public_suffix], None,)
+            .inject_cookies(
+                "https://example.com/",
+                "https://example.com/",
+                "chrome",
+                &[public_suffix],
+                None,
+            )
             .expect("profile")
     );
+}
+
+#[test]
+fn pool_keeps_a_redirected_host_only_cookie_in_the_original_session() {
+    let pool = SessionPool::new(false);
+    let source = BrowserCookie {
+        name: "waf".into(),
+        value: "ok".into(),
+        domain: Some("www.example.com".into()),
+        host_only: Some(true),
+        path: Some("/".into()),
+        secure: Some(true),
+    };
+    assert!(
+        pool.inject_cookies(
+            "https://example.com/start",
+            "https://www.example.com/final",
+            "chrome",
+            &[source],
+            None,
+        )
+        .expect("redirected browser cookie")
+    );
+    assert_eq!(pool.stats().sessions, 1);
 }
 
 #[tokio::test]
