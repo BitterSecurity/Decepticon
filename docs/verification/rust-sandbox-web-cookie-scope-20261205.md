@@ -20,6 +20,13 @@ Independent review found a regression when a browser visit starts at `example.co
 
 ## Local checks
 
+The first hosted Python lint gate on the corrected head reported two
+`basedpyright` errors in the new test: `SessionPool.get()` can return `None`.
+The test now asserts the entry exists before checking its injected User-Agent.
+The focused Python suite still passes 5/5, and a local basedpyright check of
+that test reports zero errors and warnings. The hosted gate must rerun on the
+revised head before merge.
+
 | Check | Result |
 | --- | --- |
 | `node --check` on both Playwright templates | Passed |

@@ -58,7 +58,9 @@ def test_inject_preserves_host_only_domain_path_and_secure():
     ) == (".example.com", True, "/cart", False)
     assert cookies["legacy"].domain_specified is False
     assert cookies["legacy"].path == "/"
-    assert pool.get("shop.example.com", "chrome").injected_ua == "browser UA"
+    entry = pool.get("shop.example.com", "chrome")
+    assert entry is not None
+    assert entry.injected_ua == "browser UA"
 
 
 def test_curl_morsel_keeps_host_only_scope():
@@ -236,4 +238,6 @@ def test_browser_redirect_keeps_final_host_cookie_in_original_session(monkeypatc
     assert [(cookie.name, cookie.domain, cookie.domain_specified) for cookie in jar] == [
         ("waf", "www.example.com", False)
     ]
-    assert pool.get("example.com", "chrome").injected_ua == "browser UA"
+    entry = pool.get("example.com", "chrome")
+    assert entry is not None
+    assert entry.injected_ua == "browser UA"
