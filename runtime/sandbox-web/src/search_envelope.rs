@@ -1,7 +1,9 @@
 //! Provider gate and JSON result for the sandbox web search command.
 
 use std::future::Future;
+use std::sync::OnceLock;
 
+use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::planner::DeviceClass;
@@ -37,6 +39,9 @@ pub struct SearchCommandOutput {
 }
 
 fn python_repr(value: &str) -> String {
+    static NONPRINTABLE: OnceLock<Regex> = OnceLock::new();
+    let nonprintable = NONPRINTABLE
+        .get_or_init(|| Regex::new(r"[\p{C}\p{Z}]").expect("fixed Unicode category pattern"));
     let quote = if value.contains('\'') && !value.contains('"') {
         '"'
     } else {
@@ -53,7 +58,16 @@ fn python_repr(value: &str) -> String {
                 result.push('\\');
                 result.push(other);
             }
-            other if other.is_control() => result.push_str(&format!("\\x{:02x}", other as u32)),
+            other if other != ' ' && nonprintable.is_match(other.encode_utf8(&mut [0; 4])) => {
+                let point = other as u32;
+                if point <= 0xff {
+                    result.push_str(&format!("\\x{point:02x}"));
+                } else if point <= 0xffff {
+                    result.push_str(&format!("\\u{point:04x}"));
+                } else {
+                    result.push_str(&format!("\\U{point:08x}"));
+                }
+            }
             other => result.push(other),
         }
     }
@@ -72,14 +86,19 @@ where
     Fut: Future<Output = FetchResult>,
 {
     let Some(provider) = Provider::from_name(provider_name) else {
+        let allowed = Provider::allowed_names()
+            .into_iter()
+            .map(python_repr)
+            .collect::<Vec<_>>()
+            .join(", ");
         return SearchCommandOutput {
             envelope: json!({
                 "provider": provider_name,
                 "query": query,
                 "hits": [],
                 "error": format!(
-                    "provider {} not in allowlist ['duckduckgo']",
-                    python_repr(provider_name)
+                    "provider {} not in allowlist [{allowed}]",
+                    python_repr(provider_name),
                 ),
                 "count": 0,
             }),
