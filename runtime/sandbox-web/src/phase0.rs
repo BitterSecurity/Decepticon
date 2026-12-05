@@ -1,6 +1,6 @@
 //! Official public-endpoint routes tried before the generic curl grid.
 //!
-//! `pooled_phase0` adapts HTTP requests for an admitted sandbox. yt-dlp remains open.
+//! `pooled_phase0` adapts HTTP requests and admitted yt-dlp execution.
 //! This module owns platform selection, route order, attempt records and gates.
 
 use std::future::Future;
@@ -56,7 +56,7 @@ pub enum YtDlpError {
 }
 
 /// HTTP adapters must check every redirect hop against RoE and SSRF.
-/// A future yt-dlp adapter must retain the admitted sandbox's network policy.
+/// The yt-dlp adapter runs only in an admitted sandbox with network policy.
 /// Implementations return a diagnostic string for HTTP errors.
 pub trait Phase0Client {
     fn get<'a>(

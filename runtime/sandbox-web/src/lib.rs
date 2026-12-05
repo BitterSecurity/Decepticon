@@ -1,4 +1,5 @@
 mod url_parts;
+mod yt_dlp;
 
 pub mod fetch_tiers;
 pub mod learning;
