@@ -14,6 +14,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `validators` | Status, challenge, JSON, selector and content-size verdicts |
 | `learning` | Per-host route history, expiry, failure strikes and bounded JSON storage |
 | `transport` | Browser-profile HTTP GET with manual, checked redirects |
+| `session_pool` | Per-host/profile client reuse, root warmup, browser cookie bridge and request statistics |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -24,16 +25,21 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
 The current sandbox image still executes the Python web engine. Integrating
-this library requires the fetch chain, command envelope, per-host session pool,
-browser cookie bridge and browser fallback before removing Python code or image
-dependencies. The Rust transport checks the supplied scope predicate and
-address policy before every redirect target and disables automatic redirects
-in its HTTP client. With the default unmanaged configuration, the client also
-rejects private address literals, filters private and reserved DNS answers at connection time, and disables
-system proxies. OpenShell remains the network authority for managed sessions.
+this library requires the fetch chain, command envelope and browser fallback
+before removing Python code or image dependencies. The Rust transport checks
+the supplied scope predicate and address policy before every redirect target.
+Its HTTP client disables automatic redirects. With the default unmanaged
+configuration, the client also rejects private address literals, filters
+private and reserved DNS answers at connection time, and disables system
+proxies. OpenShell remains the network authority for managed sessions.
 Host tools must keep using the approved OpenShell sandbox route. The learning
 store loads the file on each operation, matching the Python subprocess
 lifecycle. The caller must supply a path inside its approved
 workspace. See the [policy core verification](../../docs/verification/rust-sandbox-web-core-20261205.md),
 the [learning store verification](../../docs/verification/rust-sandbox-web-learning-20261205.md),
-and the [transport verification](../../docs/verification/rust-sandbox-web-transport-20261205.md).
+the [transport verification](../../docs/verification/rust-sandbox-web-transport-20261205.md),
+and the [session pool verification](../../docs/verification/rust-sandbox-web-session-pool-20261205.md).
+The session pool reuses one browser-profile client per host, warms a deep URL's
+root once, and accepts cookies and User-Agent from a browser response.
+The browser envelope and bridge must preserve each cookie's original path,
+Secure flag and host-only scope before this bridge replaces the Python path.
