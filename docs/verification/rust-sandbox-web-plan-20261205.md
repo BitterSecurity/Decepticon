@@ -56,3 +56,15 @@ libclang bundle under `/dev/shm/decepticon-wreq-build-deps`.
 
 Hosted GitHub Actions are unavailable due to account billing limits. This is a
 standalone planner library; no live HTTP, browser or UI behavior is claimed.
+
+## Stack integration, 2026-12-05
+
+The planner branch now includes the verified cookie bridge and reporting
+prerequisites from #1225 and #1226, with #1226 as its PR base. The merge
+retained the planner and reporting README and `CHAGELOG.md` entries; the
+`fetch_chain.py` and planner fixture hashes above are unchanged. The merged
+worktree passed 58 Rust 1.100 all-targets tests, all-targets Clippy with
+warnings denied, format and diff checks. The Python 3.13 sandbox-web suite
+passed 85 tests with the sandbox-only curl_cffi dependency installed, and
+`uv lock --check --offline` passed. No full Docker image or live browser flow
+was tested for this integration.
