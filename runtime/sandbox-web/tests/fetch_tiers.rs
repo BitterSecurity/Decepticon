@@ -40,6 +40,9 @@ impl Phase0Client for MockPhase0 {
                 "timeout": request.timeout.as_secs(),
             }));
             let value = self.responses.lock().unwrap().pop_front().unwrap();
+            if let Some(error) = value["error"].as_str() {
+                return Err(error.to_owned());
+            }
             Ok(HttpResponse {
                 status: value["status"].as_i64().unwrap(),
                 text: value["text"].as_str().unwrap().to_owned(),
@@ -238,4 +241,47 @@ async fn safety_refusal_after_phase0_failure_suppresses_browser_guidance() {
     assert!(result.untried_routes.is_empty());
     assert!(!outcome.browser_allowed());
     assert_eq!(result.trace.len(), 3);
+}
+
+#[tokio::test]
+async fn phase0_refusal_remains_in_trace_and_suppresses_browser_guidance() {
+    for refusal in [
+        "roe_redirect_blocked:https://outside.invalid/",
+        "ssrf_redirect_blocked:private address",
+        "_PhaseBlocked",
+    ] {
+        let phase0 = MockPhase0 {
+            responses: Mutex::new([json!({"error": refusal}), json!({"error": refusal})].into()),
+            ..MockPhase0::default()
+        };
+        let grid = MockGrid {
+            responses: Mutex::new(["blocked".to_owned()].into()),
+            ..MockGrid::default()
+        };
+        let options = GridOptions {
+            max_attempts: Some(1),
+            root_warmup: false,
+            jitter_min: Duration::ZERO,
+            jitter_max: Duration::ZERO,
+            ..GridOptions::default()
+        };
+        let outcome = run_phase0_then_grid(
+            &phase0,
+            &grid,
+            &ProfileCatalog::from_yaml(PROFILES),
+            &SafetyPolicy::new(PublicDns, true, false),
+            "https://reddit.com/r/rust",
+            &options,
+            None,
+        )
+        .await
+        .unwrap();
+        let result = outcome.result();
+        assert_eq!(result.trace[0].error.as_deref(), Some(refusal));
+        assert_eq!(result.trace[1].error.as_deref(), Some(refusal));
+        assert!(!result.needs_agent_browser);
+        assert!(result.untried_routes.is_empty());
+        assert!(!outcome.browser_allowed());
+        assert_eq!(grid.calls.lock().unwrap().len(), 1);
+    }
 }

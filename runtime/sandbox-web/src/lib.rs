@@ -5,6 +5,7 @@ pub mod learning;
 pub mod phase0;
 pub mod planner;
 pub mod pooled_grid;
+pub mod pooled_phase0;
 pub mod providers;
 pub mod reporting;
 pub mod safety;
