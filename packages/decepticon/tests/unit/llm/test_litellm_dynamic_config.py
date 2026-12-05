@@ -449,6 +449,32 @@ def test_build_model_entry_gateway_preserves_multi_slash_slug() -> None:
     }
 
 
+def test_build_model_entry_routes_opencode_go_with_session_header() -> None:
+    """OpenCode Go owns a base URL, key env and session hint of its own.
+
+    The endpoint answers 400 ``MissingSessionID`` without the header, so the
+    dynamic route must carry it exactly like the generated static one.
+    """
+    entry = build_model_entry("opencode_go/glm-5.3")
+
+    assert entry["model_name"] == "opencode_go/glm-5.3"
+    assert entry["litellm_params"] == {
+        "model": "openai/glm-5.3",
+        "api_key": "os.environ/OPENCODE_GO_API_KEY",
+        "api_base": "https://opencode.ai/inference/go/openai/v1",
+        "extra_headers": {"x-opencode-session": "decepticon"},
+    }
+
+
+def test_session_header_stays_scoped_to_opencode_go() -> None:
+    """A vendor's routing hint must not leak into the other gateways."""
+    for prefix in OPENAI_COMPAT_GATEWAYS:
+        if prefix == "opencode_go":
+            continue
+        params = build_model_entry(f"{prefix}/some-model")["litellm_params"]
+        assert "extra_headers" not in params, prefix
+
+
 def test_build_model_entry_gateway_preserves_hf_colon_slug() -> None:
     """Synthetic's ``hf:`` slug prefix survives the openai/ rewrite."""
     entry = build_model_entry("synthetic/hf:openai/gpt-oss-120b")

@@ -143,6 +143,12 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "openai/gpt-5.6-terra",
     "openai/gpt-5.6-luna"
   ],
+  "Current prod / opencode_go": [
+    "opencode_go/kimi-k3",
+    "opencode_go/glm-5.3",
+    "opencode_go/deepseek-v4.1-flash",
+    "opencode_go/minimax-m3"
+  ],
   "Current prod / opencode_zen": [
     "opencode_zen/kimi-k3",
     "opencode_zen/minimax-m3",
