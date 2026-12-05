@@ -3,8 +3,11 @@
 use std::future::Future;
 use std::net::ToSocketAddrs;
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use serde::Deserialize;
 use wreq::dns::{Addrs, Name, Resolve, Resolving};
 use wreq::redirect::Policy as RedirectPolicy;
 use wreq_util::{Emulation, Platform, Profile};
@@ -82,13 +85,13 @@ pub async fn fetch_following<G: HttpGet, R: DnsResolver>(
     Err(FetchError::TooManyRedirects)
 }
 
-fn canonical_url(url: &str) -> Result<String, FetchError> {
+pub(crate) fn canonical_url(url: &str) -> Result<String, FetchError> {
     url::Url::parse(url)
         .map(|parsed| parsed.to_string())
         .map_err(|error| FetchError::InvalidUrl(error.to_string()))
 }
 
-fn check_url<R: DnsResolver>(
+pub(crate) fn check_url<R: DnsResolver>(
     policy: &SafetyPolicy<R>,
     scope_check: Option<&dyn Fn(&str) -> bool>,
     url: &str,
@@ -110,7 +113,19 @@ fn check_url<R: DnsResolver>(
 
 pub struct WreqHttpGet {
     client: wreq::Client,
+    jar: Arc<wreq::cookie::Jar>,
+    requests_made: AtomicUsize,
     allow_private: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct BrowserCookie {
+    pub name: String,
+    pub value: String,
+    pub domain: Option<String>,
+    pub path: Option<String>,
+    #[serde(default)]
+    pub secure: bool,
 }
 
 struct GuardedResolver {
@@ -158,9 +173,10 @@ impl WreqHttpGet {
             .profile(profile)
             .platform(platform)
             .build();
+        let jar = Arc::new(wreq::cookie::Jar::default());
         let mut builder = wreq::Client::builder()
             .emulation(emulation)
-            .cookie_store(true)
+            .cookie_provider(Arc::clone(&jar))
             .redirect(RedirectPolicy::none())
             .dns_resolver(GuardedResolver { allow_private });
         if !allow_private {
@@ -169,8 +185,72 @@ impl WreqHttpGet {
         let client = builder.build().map_err(|error| error.to_string())?;
         Ok(Self {
             client,
+            jar,
+            requests_made: AtomicUsize::new(0),
             allow_private,
         })
+    }
+
+    pub fn requests_made(&self) -> usize {
+        self.requests_made.load(Ordering::Relaxed)
+    }
+
+    pub fn inject_cookies(&self, origin_url: &str, cookies: &[BrowserCookie]) -> usize {
+        let Ok(origin) = url::Url::parse(origin_url) else {
+            return 0;
+        };
+        let Some(host) = origin.host_str() else {
+            return 0;
+        };
+        let mut added = 0;
+        for source in cookies {
+            if source.name.is_empty() {
+                continue;
+            }
+            let host_prefix = source.name.starts_with("__Host-");
+            let secure = source.secure || host_prefix || source.name.starts_with("__Secure-");
+            if secure && origin.scheme() != "https" {
+                continue;
+            }
+            let domain = source.domain.as_deref().filter(|value| !value.is_empty());
+            if let Some(domain) = domain {
+                let domain = domain.trim_start_matches('.').to_ascii_lowercase();
+                let host = host.to_ascii_lowercase();
+                if host_prefix && host != domain {
+                    continue;
+                }
+                if host != domain
+                    && (!host.ends_with(&format!(".{domain}"))
+                        || psl::domain_str(&domain).is_none())
+                {
+                    continue;
+                }
+            }
+            if host_prefix
+                && source
+                    .path
+                    .as_deref()
+                    .is_some_and(|path| !path.is_empty() && path != "/")
+            {
+                continue;
+            }
+            let mut cookie = cookie::Cookie::new(source.name.clone(), source.value.clone());
+            if let Some(domain) = domain.filter(|_| !host_prefix) {
+                cookie.set_domain(domain.to_owned());
+            }
+            cookie.set_path(
+                source
+                    .path
+                    .as_deref()
+                    .filter(|path| !path.is_empty())
+                    .unwrap_or("/")
+                    .to_owned(),
+            );
+            cookie.set_secure(secure);
+            self.jar.add(cookie, origin_url);
+            added += 1;
+        }
+        added
     }
 }
 
@@ -209,6 +289,7 @@ impl HttpGet for WreqHttpGet {
                 })
                 .collect();
             let body = response.text().await.map_err(|error| error.to_string())?;
+            self.requests_made.fetch_add(1, Ordering::Relaxed);
             Ok(HttpResponse {
                 status,
                 headers,
@@ -220,7 +301,7 @@ impl HttpGet for WreqHttpGet {
 
 #[cfg(test)]
 mod tests {
-    use super::{GuardedResolver, Name, Resolve};
+    use super::{BrowserCookie, GuardedResolver, Name, Resolve, WreqHttpGet};
 
     #[tokio::test]
     async fn unmanaged_resolver_rejects_loopback_dns_answer() {
@@ -232,5 +313,46 @@ mod tests {
         .err()
         .expect("loopback DNS answer must be rejected");
         assert_eq!(error.to_string(), "resolved address is private or reserved");
+    }
+
+    #[test]
+    fn browser_cookie_prefixes_keep_secure_host_scope() {
+        let client = WreqHttpGet::new("chrome").expect("browser profile");
+        let cookies: Vec<BrowserCookie> = serde_json::from_value(serde_json::json!([
+            {"name": "__Host-clearance", "value": "host", "domain": "example.com"},
+            {"name": "__Secure-token", "value": "secure", "domain": ".example.com"}
+        ]))
+        .expect("browser cookies without path or secure fields");
+        assert_eq!(
+            client.inject_cookies("https://example.com/products/item", &cookies),
+            2
+        );
+        let stored: Vec<_> = client.jar.get_all().collect();
+        let host = stored
+            .iter()
+            .find(|cookie| cookie.name() == "__Host-clearance")
+            .expect("host cookie");
+        assert!(host.secure());
+        assert_eq!(host.path(), Some("/"));
+        assert_eq!(host.domain(), None);
+        let secure = stored
+            .iter()
+            .find(|cookie| cookie.name() == "__Secure-token")
+            .expect("secure cookie");
+        assert!(secure.secure());
+        assert_eq!(secure.path(), Some("/"));
+
+        let http_client = WreqHttpGet::new("chrome").expect("browser profile");
+        assert_eq!(
+            http_client.inject_cookies("http://example.com/", &cookies),
+            0
+        );
+        assert_eq!(http_client.jar.get_all().count(), 0);
+
+        let subdomain_client = WreqHttpGet::new("chrome").expect("browser profile");
+        assert_eq!(
+            subdomain_client.inject_cookies("https://sub.example.com/", &cookies[..1]),
+            0
+        );
     }
 }
