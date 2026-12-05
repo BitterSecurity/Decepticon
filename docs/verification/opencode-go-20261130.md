@@ -49,8 +49,9 @@ Each model was called through the documentation's chat-completions path with a
 
 `minimax-m3` ends the stream without the OpenAI sentinel; LiteLLM treats the
 closed connection as the end of the stream, which the proxy runs below confirm.
-Prices and limits in `catalog.json` are the `cost` and `limit` fields of the
-same `GET .../models` response, checked on 2026-11-30.
+Prices and limits were initially taken from the `cost` and `limit` fields of
+the same `GET .../models` response on 2026-11-30. The 2026-12-05 conditional
+price correction below supersedes the two affected catalog rates.
 
 ## CI lanes, run locally
 
@@ -94,10 +95,34 @@ Against that running stack:
   credential resolves `high → opencode_go/kimi-k3`, `mid → opencode_go/glm-5.3`,
   `low → opencode_go/deepseek-v4.1-flash`.
 
-A non-zero `x-litellm-response-cost` means `model_info` carries real token costs,
-so `DECEPTICON_BUDGET__*` caps keep enforcing on these routes. That is why the
-catalog records the published per-token rates rather than `$0` plus a
-`pricing_zero_reason`.
+A non-zero `x-litellm-response-cost` confirms that `model_info` gives LiteLLM
+non-zero token costs, so `DECEPTICON_BUDGET__*` can enforce a spend estimate.
+The recorded live call used the then-current catalog rates. The revised two
+routes below use peak rates and can stop a budgeted run early.
+
+## Conditional price correction checked on 2026-12-05
+
+The public [Go models API](https://opencode.ai/inference/go/v1/models) now
+publishes a 2x weekday UTC time multiplier for `deepseek-v4.1-flash`, and 2x
+input, output, and cache-read rates above 512,000 context tokens for
+`minimax-m3`. The fixed LiteLLM model_info rates initially recorded only
+their base prices, while Decepticon's budget middleware uses LiteLLM's
+`/spend/tags` total. That could underestimate these requests by half.
+
+The catalog and both generated LiteLLM route lists now use the highest
+published input, output, and cache-read rates for those two models. This is a
+conservative USD estimate for budget enforcement, not the actual Go
+subscription payment or exact provider allowance. Off-peak and shorter
+requests may be overestimated, causing an earlier pause. Per-request dynamic
+pricing is not implemented; the CLI still labels this estimate as USD budget
+usage, with clearer display wording assigned to the #1219 follow-up. The
+regression test failed on the original PR head because DeepSeek's input rate
+was `1.5e-7` instead of `3e-7` USD per token. After the correction, the
+affected catalog, model routing, auth, and budget suites passed `461` tests
+with three existing deprecation warnings. `generate.py --check`, Ruff, and
+diff checks passed.
+No live Go request was made for this correction. See
+[issue #1240](https://github.com/BitterSecurity/Decepticon/issues/1240).
 
 Failure paths were exercised as well: the upstream without the session header
 returns 400 `MissingSessionID`, and a proxy started without `OPENCODE_GO_API_KEY`

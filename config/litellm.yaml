@@ -897,13 +897,15 @@ model_list:
         x-opencode-session: decepticon
       api_key: os.environ/OPENCODE_GO_API_KEY
     model_info:
-      input_cost_per_token: 1.5e-07
-      output_cost_per_token: 6.0e-07
-      cache_read_input_token_cost: 3.0e-09
+      input_cost_per_token: 3.0e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6.0e-09
       max_input_tokens: 1000000
       max_output_tokens: 384000
       pricing_source: https://opencode.ai/inference/go/v1/models
-      pricing_checked_at: '2026-11-30'
+      pricing_checked_at: '2026-12-05'
+      pricing_note: Peak rate with OpenCode Go's 2x weekday UTC multiplier; off-peak
+        usage is overestimated
       mode: chat
       supports_function_calling: true
   - model_name: opencode_go/minimax-m3
@@ -915,13 +917,15 @@ model_list:
         x-opencode-session: decepticon
       api_key: os.environ/OPENCODE_GO_API_KEY
     model_info:
-      input_cost_per_token: 3.0e-07
-      output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6.0e-08
+      input_cost_per_token: 6.0e-07
+      output_cost_per_token: 2.4e-06
+      cache_read_input_token_cost: 1.2e-07
       max_input_tokens: 1000000
       max_output_tokens: 131072
       pricing_source: https://opencode.ai/inference/go/v1/models
-      pricing_checked_at: '2026-11-30'
+      pricing_checked_at: '2026-12-05'
+      pricing_note: Peak rate above 512K context tokens on OpenCode Go; shorter requests
+        are overestimated
       mode: chat
       supports_function_calling: true
   - model_name: openai/gpt-6.1-terra

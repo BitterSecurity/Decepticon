@@ -338,6 +338,13 @@ default fallback chain; pick a specific route at runtime with `/model`
 > `decepticon onboard` wizard does not offer Go yet); setting
 > `OPENCODE_API_KEY` selects Zen.
 >
+> If you set a `DECEPTICON_BUDGET__*` USD cap, the Go routes for DeepSeek V4.1
+> Flash and MiniMax M3 use their published peak token rates in LiteLLM's
+> spend estimate. OpenCode applies those rates only during certain UTC hours
+> or for long contexts, respectively. The cap may therefore stop a run early;
+> the CLI's displayed USD budget usage follows this estimate. It is not your
+> Go subscription payment or exact plan allowance.
+>
 > The generic OpenAI-compatible gateway is **DEFAULT OFF**: all three of
 > base URL, key, and model must be set. No vendor endpoint is hardcoded
 > (`compat/<model>` routes through whatever base URL you supply).
