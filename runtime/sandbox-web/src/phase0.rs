@@ -1,6 +1,6 @@
 //! Official public-endpoint routes tried before the generic curl grid.
 //!
-//! An adapter performs HTTP work inside an admitted sandbox. yt-dlp remains open.
+//! `pooled_phase0` adapts HTTP requests for an admitted sandbox. yt-dlp remains open.
 //! This module owns platform selection, route order, attempt records and gates.
 
 use std::future::Future;

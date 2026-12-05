@@ -1,4 +1,4 @@
-//! HTTP transport for Phase 0 routes inside an admitted sandbox.
+//! HTTP transport for Phase 0 routes, intended for an admitted sandbox.
 
 use std::future::Future;
 use std::pin::Pin;
