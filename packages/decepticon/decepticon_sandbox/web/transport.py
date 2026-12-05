@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import threading
 from dataclasses import dataclass, field
+from http.cookiejar import Cookie
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
@@ -106,20 +107,68 @@ class SessionPool:
         if ent is None:
             return False
         ok = False
+        host = host.lower()
         for c in cookies or []:
             name = c.get("name")
             value = c.get("value")
-            if not name:
+            if not isinstance(name, str) or not name or not isinstance(value, str):
                 continue
+            if "hostOnly" in c and (
+                not isinstance(c.get("domain"), str)
+                or not c["domain"]
+                or not isinstance(c.get("path"), str)
+                or not c["path"].startswith("/")
+                or not isinstance(c.get("secure"), bool)
+            ):
+                continue
+            raw_domain = c.get("domain") or host
+            if not isinstance(raw_domain, str):
+                continue
+            domain = raw_domain.lstrip(".").lower()
+            host_only = c.get("hostOnly", not raw_domain.startswith("."))
+            path = c.get("path") or "/"
+            domain_matches = (
+                host == domain if host_only else (host == domain or host.endswith("." + domain))
+            )
+            if (
+                not isinstance(host_only, bool)
+                or not isinstance(path, str)
+                or not path.startswith("/")
+                or not domain
+                or raw_domain.startswith("..")
+                or domain.endswith(".")
+                or not domain_matches
+            ):
+                continue
+            host_prefix = name.startswith("__Host-")
+            if host_prefix and (not host_only or path != "/" or host != domain):
+                continue
+            secure = bool(c.get("secure")) or host_prefix or name.startswith("__Secure-")
             try:
-                ent.session.cookies.set(name, value, domain=c.get("domain") or host)
+                ent.session.cookies.jar.set_cookie(
+                    Cookie(
+                        version=0,
+                        name=name,
+                        value=value,
+                        port=None,
+                        port_specified=False,
+                        domain=host if host_only else raw_domain.lower(),
+                        domain_specified=not host_only,
+                        domain_initial_dot=not host_only and raw_domain.startswith("."),
+                        path=path,
+                        path_specified=True,
+                        secure=secure,
+                        expires=None,
+                        discard=True,
+                        comment=None,
+                        comment_url=None,
+                        rest={},
+                        rfc2109=False,
+                    )
+                )
                 ok = True
             except Exception:
-                try:
-                    ent.session.cookies.set(name, value)
-                    ok = True
-                except Exception:
-                    continue
+                continue
         if user_agent:
             ent.injected_ua = user_agent
         return ok

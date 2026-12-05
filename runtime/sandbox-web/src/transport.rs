@@ -123,9 +123,11 @@ pub struct BrowserCookie {
     pub name: String,
     pub value: String,
     pub domain: Option<String>,
+    #[serde(default, rename = "hostOnly")]
+    pub host_only: Option<bool>,
     pub path: Option<String>,
     #[serde(default)]
-    pub secure: bool,
+    pub secure: Option<bool>,
 }
 
 struct GuardedResolver {
@@ -208,20 +210,40 @@ impl WreqHttpGet {
                 continue;
             }
             let host_prefix = source.name.starts_with("__Host-");
-            let secure = source.secure || host_prefix || source.name.starts_with("__Secure-");
+            let secure = source.secure.unwrap_or(false)
+                || host_prefix
+                || source.name.starts_with("__Secure-");
             if secure && origin.scheme() != "https" {
                 continue;
             }
             let domain = source.domain.as_deref().filter(|value| !value.is_empty());
+            if source.host_only.is_some()
+                && (domain.is_none()
+                    || source.secure.is_none()
+                    || source
+                        .path
+                        .as_deref()
+                        .is_none_or(|path| !path.starts_with('/')))
+            {
+                continue;
+            }
+            let host_only = source
+                .host_only
+                .unwrap_or_else(|| domain.is_none_or(|value| !value.starts_with('.')));
+            if !host_only && domain.is_none() {
+                continue;
+            }
             if let Some(domain) = domain {
                 let domain = domain.trim_start_matches('.').to_ascii_lowercase();
                 let host = host.to_ascii_lowercase();
-                if host_prefix && host != domain {
+                if domain.is_empty() || domain.ends_with('.') || host_prefix && !host_only {
                     continue;
                 }
-                if host != domain
-                    && (!host.ends_with(&format!(".{domain}"))
-                        || psl::domain_str(&domain).is_none())
+                if host_only && host != domain
+                    || !host_only
+                        && host != domain
+                        && (!host.ends_with(&format!(".{domain}"))
+                            || psl::domain_str(&domain).is_none())
                 {
                     continue;
                 }
@@ -235,7 +257,7 @@ impl WreqHttpGet {
                 continue;
             }
             let mut cookie = cookie::Cookie::new(source.name.clone(), source.value.clone());
-            if let Some(domain) = domain.filter(|_| !host_prefix) {
+            if let Some(domain) = domain.filter(|_| !host_only) {
                 cookie.set_domain(domain.to_owned());
             }
             cookie.set_path(
@@ -352,6 +374,77 @@ mod tests {
         let subdomain_client = WreqHttpGet::new("chrome").expect("browser profile");
         assert_eq!(
             subdomain_client.inject_cookies("https://sub.example.com/", &cookies[..1]),
+            0
+        );
+    }
+
+    #[test]
+    fn browser_cookie_scope_path_and_secure_survive_injection() {
+        let client = WreqHttpGet::new("chrome").expect("browser profile");
+        let cookies: Vec<BrowserCookie> = serde_json::from_value(serde_json::json!([
+            {"name": "host", "value": "one", "domain": "shop.example.com",
+             "hostOnly": true, "path": "/account", "secure": true},
+            {"name": "shared", "value": "two", "domain": ".example.com",
+             "hostOnly": false, "path": "/cart", "secure": false},
+            {"name": "foreign", "value": "bad", "domain": "other.example.com",
+             "hostOnly": true, "path": "/", "secure": false},
+            {"name": "__Host-invalid", "value": "bad", "domain": ".example.com",
+             "hostOnly": false, "path": "/", "secure": true},
+            {"name": "partial-path", "value": "bad", "domain": "shop.example.com",
+             "hostOnly": true, "secure": true},
+            {"name": "partial-secure", "value": "bad", "domain": "shop.example.com",
+             "hostOnly": true, "path": "/"}
+        ]))
+        .expect("browser cookies");
+        assert_eq!(
+            client.inject_cookies("https://shop.example.com/", &cookies),
+            2
+        );
+        let stored: Vec<_> = client.jar.get_all().collect();
+        let host = stored
+            .iter()
+            .find(|cookie| cookie.name() == "host")
+            .unwrap();
+        assert_eq!(host.domain(), None);
+        assert_eq!(host.path(), Some("/account"));
+        assert!(host.secure());
+        let shared = stored
+            .iter()
+            .find(|cookie| cookie.name() == "shared")
+            .unwrap();
+        assert_eq!(shared.domain(), Some("example.com"));
+        assert_eq!(shared.path(), Some("/cart"));
+        assert!(!shared.secure());
+        assert_eq!(
+            client
+                .jar
+                .matches("https://shop.example.com/account")
+                .count(),
+            1
+        );
+        assert_eq!(
+            client
+                .jar
+                .matches("http://shop.example.com/account")
+                .count(),
+            0
+        );
+        assert_eq!(
+            client
+                .jar
+                .matches("https://sub.shop.example.com/account")
+                .count(),
+            0
+        );
+        assert_eq!(
+            client.jar.matches("https://sub.example.com/cart").count(),
+            1
+        );
+        assert_eq!(
+            client
+                .jar
+                .matches("https://sub.example.com/account")
+                .count(),
             0
         );
     }
