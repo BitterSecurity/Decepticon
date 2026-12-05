@@ -1,0 +1,908 @@
+{
+  "routes": [
+    {
+      "scope": "all",
+      "name": "spoofed_host",
+      "url": "https://reddit.com.evil.test/r/rust",
+      "events": [],
+      "calls": [],
+      "expected": null,
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "malformed_bracket_host",
+      "url": "https://[x]/",
+      "events": [],
+      "calls": [],
+      "expected": null,
+      "error": {
+        "type": "ValueError",
+        "message": "'x' does not appear to be an IPv4 or IPv6 address"
+      }
+    },
+    {
+      "scope": "all",
+      "name": "reddit_rss",
+      "url": "https://www.reddit.com/r/rust/?sort=new",
+      "events": [
+        {
+          "status": 200,
+          "text": "<rss>한글</rss>"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://www.reddit.com/r/rust/.rss",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "reddit",
+        "ok": true,
+        "route": "rss",
+        "content": "<rss>한글</rss>",
+        "final_url": "https://www.reddit.com/r/rust/.rss",
+        "attempts": [
+          {
+            "platform": "reddit",
+            "route": "rss",
+            "ok": true,
+            "status": 200,
+            "bytes": 13,
+            "note": "feed"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "reddit_invalid_port_detection",
+      "url": "https://reddit.com:bad/r/rust",
+      "events": [
+        {
+          "status": 200,
+          "text": "<rss>post</rss>"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://reddit.com:bad/r/rust/.rss",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "reddit",
+        "ok": true,
+        "route": "rss",
+        "content": "<rss>post</rss>",
+        "final_url": "https://reddit.com:bad/r/rust/.rss",
+        "attempts": [
+          {
+            "platform": "reddit",
+            "route": "rss",
+            "ok": true,
+            "status": 200,
+            "bytes": 15,
+            "note": "feed"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "reddit_json_fallback",
+      "url": "https://reddit.com/r/rust",
+      "events": [
+        {
+          "status": 403,
+          "text": "blocked"
+        },
+        {
+          "status": 200,
+          "text": " {\"posts\": []}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://reddit.com/r/rust/.rss",
+          "impersonate": "safari",
+          "timeout": 12
+        },
+        {
+          "kind": "http",
+          "url": "https://reddit.com/r/rust/.json",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "reddit",
+        "ok": true,
+        "route": "json",
+        "content": " {\"posts\": []}",
+        "final_url": "https://reddit.com/r/rust/.json",
+        "attempts": [
+          {
+            "platform": "reddit",
+            "route": "rss",
+            "ok": false,
+            "status": 403,
+            "bytes": 7,
+            "note": "no-feed-markers"
+          },
+          {
+            "platform": "reddit",
+            "route": "json",
+            "ok": true,
+            "status": 200,
+            "bytes": 14,
+            "note": "json"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "reddit_comment_fragment",
+      "url": "https://reddit.com/r/rust/comments/123/post#frag",
+      "events": [
+        {
+          "status": 200,
+          "text": "<feed>post</feed>"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://reddit.com/r/rust/comments/123/post#frag.rss",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "reddit",
+        "ok": true,
+        "route": "rss",
+        "content": "<feed>post</feed>",
+        "final_url": "https://reddit.com/r/rust/comments/123/post#frag.rss",
+        "attempts": [
+          {
+            "platform": "reddit",
+            "route": "rss",
+            "ok": true,
+            "status": 200,
+            "bytes": 17,
+            "note": "feed"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "reddit_failure_and_exception",
+      "url": "https://reddit.com/r/rust",
+      "events": [
+        {
+          "error": "ConnectionError"
+        },
+        {
+          "status": 403,
+          "text": "denied"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://reddit.com/r/rust/.rss",
+          "impersonate": "safari",
+          "timeout": 12
+        },
+        {
+          "kind": "http",
+          "url": "https://reddit.com/r/rust/.json",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "reddit",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://reddit.com/r/rust",
+        "attempts": [
+          {
+            "platform": "reddit",
+            "route": "rss",
+            "ok": false,
+            "status": 0,
+            "bytes": 0,
+            "note": "ConnectionError"
+          },
+          {
+            "platform": "reddit",
+            "route": "json",
+            "ok": false,
+            "status": 403,
+            "bytes": 6,
+            "note": "status=403"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_tweet_result",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":\"hi\"}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":\"hi\"}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 13,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_nan_text",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":NaN}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":NaN}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 12,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_infinity_text",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":Infinity}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":Infinity}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 17,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_negative_infinity_text",
+      "url": "https://x.com/user/status/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":-Infinity}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "tweet-result",
+        "content": "{\"text\":-Infinity}",
+        "final_url": "https://x.com/user/status/12345",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": true,
+            "status": 200,
+            "bytes": 18,
+            "note": "has-text"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_oembed_fallback",
+      "url": "https://twitter.com/user/statuses/12345",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"text\":\"\"}"
+        },
+        {
+          "status": 200,
+          "text": "{\"html\":\"<p>tweet</p>\"}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=12345&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        },
+        {
+          "kind": "http",
+          "url": "https://publish.twitter.com/oembed?url=https://twitter.com/i/status/12345&omit_script=1",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "oembed",
+        "content": "{\"html\":\"<p>tweet</p>\"}",
+        "final_url": "https://publish.twitter.com/oembed?url=https://twitter.com/i/status/12345&omit_script=1",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": false,
+            "status": 200,
+            "bytes": 11,
+            "note": "status=200"
+          },
+          {
+            "platform": "x",
+            "route": "oembed",
+            "ok": true,
+            "status": 200,
+            "bytes": 23,
+            "note": "has-html"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_timeline_retry",
+      "url": "https://x.com/SomeUser",
+      "events": [
+        {
+          "status": 429,
+          "text": "limited"
+        },
+        {
+          "status": 200,
+          "text": "__NEXT_DATA__"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://syndication.twitter.com/srv/timeline-profile/screen-name/SomeUser",
+          "impersonate": "safari",
+          "timeout": 12
+        },
+        {
+          "kind": "http",
+          "url": "https://syndication.twitter.com/srv/timeline-profile/screen-name/SomeUser",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": true,
+        "route": "syndication-timeline",
+        "content": "__NEXT_DATA__",
+        "final_url": "https://syndication.twitter.com/srv/timeline-profile/screen-name/SomeUser",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "syndication-timeline#1",
+            "ok": false,
+            "status": 429,
+            "bytes": 7,
+            "note": "status=429"
+          },
+          {
+            "platform": "x",
+            "route": "syndication-timeline#2",
+            "ok": true,
+            "status": 200,
+            "bytes": 13,
+            "note": "timeline"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_reserved_handle",
+      "url": "https://x.com/SEARCH",
+      "events": [],
+      "calls": [],
+      "expected": {
+        "platform": "x",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://x.com/SEARCH",
+        "attempts": []
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "youtube_success",
+      "url": "https://youtu.be/abc",
+      "events": [
+        {
+          "kind": "yt_dlp",
+          "returncode": 0,
+          "stdout": " {\"title\":\"video\"} ",
+          "stderr": ""
+        }
+      ],
+      "calls": [
+        {
+          "kind": "yt_dlp",
+          "url": "https://youtu.be/abc",
+          "timeout": 60
+        }
+      ],
+      "expected": {
+        "platform": "youtube",
+        "ok": true,
+        "route": "yt-dlp",
+        "content": " {\"title\":\"video\"} ",
+        "final_url": "https://youtu.be/abc",
+        "attempts": [
+          {
+            "platform": "youtube",
+            "route": "yt-dlp",
+            "ok": true,
+            "status": 200,
+            "bytes": 19,
+            "note": "json"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "youtube_missing_binary",
+      "url": "https://youtube.com/watch?v=abc",
+      "events": [
+        {
+          "kind": "yt_dlp",
+          "error": "FileNotFoundError"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "yt_dlp",
+          "url": "https://youtube.com/watch?v=abc",
+          "timeout": 60
+        }
+      ],
+      "expected": {
+        "platform": "youtube",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://youtube.com/watch?v=abc",
+        "attempts": [
+          {
+            "platform": "youtube",
+            "route": "yt-dlp",
+            "ok": false,
+            "status": 0,
+            "bytes": 0,
+            "note": "yt-dlp not installed"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "deny",
+      "name": "youtube_scope_refusal",
+      "url": "https://youtube.com/watch?v=abc",
+      "events": [],
+      "calls": [],
+      "expected": {
+        "platform": "youtube",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://youtube.com/watch?v=abc",
+        "attempts": [
+          {
+            "platform": "youtube",
+            "route": "yt-dlp",
+            "ok": false,
+            "status": 0,
+            "bytes": 0,
+            "note": "roe_out_of_scope"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "github_repo",
+      "url": "https://www.github.com/owner/repo.git/issues",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"full_name\":\"owner/repo\"}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://api.github.com/repos/owner/repo",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "github",
+        "ok": true,
+        "route": "repos-api",
+        "content": "{\"full_name\":\"owner/repo\"}",
+        "final_url": "https://api.github.com/repos/owner/repo",
+        "attempts": [
+          {
+            "platform": "github",
+            "route": "repos-api",
+            "ok": true,
+            "status": 200,
+            "bytes": 26,
+            "note": "repo"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "github_unrelated_nan",
+      "url": "https://github.com/owner/repo",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"full_name\":\"owner/repo\",\"stars\":NaN}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://api.github.com/repos/owner/repo",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "github",
+        "ok": true,
+        "route": "repos-api",
+        "content": "{\"full_name\":\"owner/repo\",\"stars\":NaN}",
+        "final_url": "https://api.github.com/repos/owner/repo",
+        "attempts": [
+          {
+            "platform": "github",
+            "route": "repos-api",
+            "ok": true,
+            "status": 200,
+            "bytes": 38,
+            "note": "repo"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "github_reserved",
+      "url": "https://github.com/features/actions",
+      "events": [],
+      "calls": [],
+      "expected": {
+        "platform": "github",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://github.com/features/actions",
+        "attempts": []
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "npm_scoped",
+      "url": "https://npmjs.com/package/@scope/name/v/2.0",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"name\":\"@scope/name\"}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://registry.npmjs.org/@scope/name",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "npm",
+        "ok": true,
+        "route": "registry",
+        "content": "{\"name\":\"@scope/name\"}",
+        "final_url": "https://registry.npmjs.org/@scope/name",
+        "attempts": [
+          {
+            "platform": "npm",
+            "route": "registry",
+            "ok": true,
+            "status": 200,
+            "bytes": 22,
+            "note": "pkg"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "npm_no_package",
+      "url": "https://npmjs.com/search?q=test",
+      "events": [],
+      "calls": [],
+      "expected": {
+        "platform": "npm",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://npmjs.com/search?q=test",
+        "attempts": []
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "pypi_project",
+      "url": "https://pypi.org/project/requests/2.0/",
+      "events": [
+        {
+          "status": 200,
+          "text": "{\"info\":{\"name\":\"requests\"}}"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://pypi.org/pypi/requests/json",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "pypi",
+        "ok": true,
+        "route": "json-api",
+        "content": "{\"info\":{\"name\":\"requests\"}}",
+        "final_url": "https://pypi.org/pypi/requests/json",
+        "attempts": [
+          {
+            "platform": "pypi",
+            "route": "json-api",
+            "ok": true,
+            "status": 200,
+            "bytes": 28,
+            "note": "pkg"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "pypi_bad_json",
+      "url": "https://pypi.org/project/requests/",
+      "events": [
+        {
+          "status": 200,
+          "text": "not json"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://pypi.org/pypi/requests/json",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "pypi",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://pypi.org/project/requests/",
+        "attempts": [
+          {
+            "platform": "pypi",
+            "route": "json-api",
+            "ok": false,
+            "status": 0,
+            "bytes": 0,
+            "note": "JSONDecodeError"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scope": "all",
+      "name": "x_non_object_json",
+      "url": "https://x.com/a/status/123",
+      "events": [
+        {
+          "status": 200,
+          "text": "[]"
+        },
+        {
+          "status": 404,
+          "text": "missing"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "http",
+          "url": "https://cdn.syndication.twimg.com/tweet-result?id=123&token=a",
+          "impersonate": "safari",
+          "timeout": 12
+        },
+        {
+          "kind": "http",
+          "url": "https://publish.twitter.com/oembed?url=https://twitter.com/i/status/123&omit_script=1",
+          "impersonate": "safari",
+          "timeout": 12
+        }
+      ],
+      "expected": {
+        "platform": "x",
+        "ok": false,
+        "route": null,
+        "content": "",
+        "final_url": "https://x.com/a/status/123",
+        "attempts": [
+          {
+            "platform": "x",
+            "route": "tweet-result",
+            "ok": false,
+            "status": 0,
+            "bytes": 0,
+            "note": "AttributeError"
+          },
+          {
+            "platform": "x",
+            "route": "oembed",
+            "ok": false,
+            "status": 404,
+            "bytes": 7,
+            "note": "status=404"
+          }
+        ]
+      },
+      "error": null
+    }
+  ],
+  "gates": [
+    {
+      "name": "roe_precedes_ssrf",
+      "scope_allowed": false,
+      "classifier_calls": [],
+      "error_type": "_PhaseBlocked",
+      "error": "roe_out_of_scope:http://127.0.0.1/private"
+    },
+    {
+      "name": "ssrf_refusal",
+      "scope_allowed": true,
+      "classifier_calls": [
+        "http://127.0.0.1/private"
+      ],
+      "error_type": "_PhaseBlocked",
+      "error": "ssrf_blocked:ip_blocked:127.0.0.1"
+    }
+  ]
+}
