@@ -100,8 +100,9 @@ async fn warmup_and_browser_bridge_reuse_host_profile_session() {
                 name: "cleared".into(),
                 value: "2".into(),
                 domain: None,
+                host_only: None,
                 path: None,
-                secure: false,
+                secure: Some(false),
             }],
             Some("browser-agent"),
         )
@@ -196,8 +197,9 @@ fn pool_keys_profiles_and_rejects_unrelated_cookie_domains() {
         name: "session".into(),
         value: "secret".into(),
         domain: Some("other.example".into()),
+        host_only: None,
         path: Some("/".into()),
-        secure: false,
+        secure: Some(false),
     };
     assert!(
         !pool
@@ -214,8 +216,9 @@ fn pool_keys_profiles_and_rejects_unrelated_cookie_domains() {
         name: "scope".into(),
         value: "bad".into(),
         domain: Some(".com".into()),
+        host_only: None,
         path: Some("/".into()),
-        secure: false,
+        secure: Some(false),
     };
     assert!(
         !pool

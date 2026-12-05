@@ -287,6 +287,7 @@ RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
 #                    fingerprint, HTTP/3, and SSRF-safe redirect defaults; older
 #                    pins are fingerprinted as stale and blocked.
 #   * beautifulsoup4 — success-selector proof + DDG result parsing
+#   * publicsuffixlist — reject cookies scoped to public suffixes
 #   * pyyaml       — WAF profile loading
 #   * yt-dlp       — Phase 0 media route (YouTube/Vimeo/… --dump-json)
 #   * pydantic*    — decepticon-core dep so the per-hop RoE scope_check
@@ -299,6 +300,7 @@ RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
 RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
     "curl_cffi>=0.15.0" \
     "beautifulsoup4>=4.12.0" \
+    "publicsuffixlist==1.1.2.20261204" \
     "pyyaml>=6.0.0" \
     "yt-dlp>=2025.1.1" \
     "pydantic>=2.0.0" \

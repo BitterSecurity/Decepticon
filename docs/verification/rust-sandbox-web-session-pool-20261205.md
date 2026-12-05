@@ -51,9 +51,9 @@ package is installed.
 The pool is not wired into the sandbox command or Docker image. The Rust
 fetch chain, browser fallback and command envelope remain. Its browser
 profiles have not been compared with curl_cffi fingerprints or success rates
-on approved live targets. The current browser envelopes omit cookie path,
-Secure and host-only scope. Both the Python bridge and this parity port can
-broaden a path-scoped or host-only browser cookie when those fields are
-missing. The browser envelope and Rust bridge must preserve the original
-cookie scope before they replace the active path. No user data migration or OSS
-release occurs.
+on approved live targets. At the PR #1223 baseline, browser envelopes omitted
+cookie path, Secure and host-only scope, so both the Python bridge and this
+parity port could broaden a browser cookie. The stacked
+[cookie scope correction](rust-sandbox-web-cookie-scope-20261205.md) carries
+those attributes and rejects incomplete explicit scope. No user data migration
+or OSS release occurs.
