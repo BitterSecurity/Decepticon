@@ -1,6 +1,6 @@
 # Rust sandbox web search envelope verification
 
-Proposed PR: [link pending](https://github.com/BitterSecurity/Decepticon/pulls), stacked on [#1235](https://github.com/BitterSecurity/Decepticon/pull/1235). The active OpenShell web command remains Python.
+Proposed PR: [#1237](https://github.com/BitterSecurity/Decepticon/pull/1237), stacked on [#1235](https://github.com/BitterSecurity/Decepticon/pull/1235). The active OpenShell web command remains Python.
 
 ## Source contract and design
 
