@@ -1,4 +1,5 @@
-//! HTTP and yt-dlp adapters for Phase 0 routes in an admitted sandbox.
+//! HTTP and yt-dlp adapters for Phase 0 routes. The subprocess path checks
+//! the managed-session marker and relies on the caller's OpenShell policy.
 
 use std::future::Future;
 use std::path::Path;
