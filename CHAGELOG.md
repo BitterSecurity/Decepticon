@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust sandbox web route learning ([change branch](https://github.com/BitterSecurity/Decepticon/compare/feat/rust-sandbox-web-core-pr...feat/sandbox-web-learning), stacked on [#1220](https://github.com/BitterSecurity/Decepticon/pull/1220)): port the per-host JSON route store, 30-day expiry, 500-entry cap, success counts and failure strikes. The active Python sandbox engine and Docker image remain in use; no user data migration or OSS release is required. [Local comparison and verification](docs/verification/rust-sandbox-web-learning-20261205.md).
+
 - Proposed Rust sandbox web policy core ([#1220](https://github.com/BitterSecurity/Decepticon/pull/1220)): add a standalone local library for URL transforms, SSRF/redirect policy, WAF detection, allowlisted search parsing and response validation. The current Python sandbox engine and Docker image remain in use, so users need no migration step and existing behavior is unchanged. No OSS package version or release is assigned. [Local verification and remaining integration](docs/verification/rust-sandbox-web-core-20261205.md).
 
 - Proposed per-run proxy credential correction ([#1211](https://github.com/BitterSecurity/Decepticon/pull/1211)): preserve selected-model streaming, usage, token limits, retry/timeout settings, vendor protocol subclasses and HTTP transports when binding an engagement key. Refuse dispatch if an explicit key cannot be bound instead of silently using the environment account; requests without a per-run key are unchanged. No package version, publication or deployment. [Verification and compatibility](docs/verification/proxy-key-transport-20261120.md).
