@@ -85,3 +85,27 @@ The Rust Phase 0 module is not connected to the existing pooled HTTP adapter,
 the active command or the generic grid. YouTube has only a guarded callback
 boundary, not a subprocess implementation. Full Docker and public Quantum
 package builds remain separate integration work.
+
+## Latest-main acceptance, 2026-12-06
+
+The three PR commits were replayed onto merged `main` at
+`0c1730a60cd6d8c3a54a7a408f88ab28dadd82e6`. The implementation patch
+under `runtime/sandbox-web/src` and `runtime/sandbox-web/tests` remained
+byte-identical after removing Git's blob-index lines from the diff (SHA-256
+`641f5ad6475eef994611bad3da8426eb94cc82ce8ef4bb46906ea181466709ad`).
+Regenerating the 25 route and two gate records with local Python 3.12 produced
+the same checked-in fixture bytes (SHA-256
+`e4b96eb8c39933e51b0e0b7aff02194cc248a17dd3f14963bf61c43ffef96037`).
+The original Python 3.13.7 comparison above remains the source-version
+reference. The active Python command and external network remain outside this
+unit's acceptance run.
+An independent review of the rebased source passed. The new base's cookie
+changes do not interact with Phase 0. HTTP redirects and URLs followed inside
+yt-dlp remain the responsibility of future adapters, and a future general
+`web_fetch` route must omit engagement RoE while retaining SSRF enforcement.
+The future command wrapper must also gate the original URL before selecting
+Phase 0, as the active Python fetch chain does.
+Shared-slot Rust 1.100 all-target tests passed 68/68 on this latest base,
+including the three Phase 0 integration tests.
+Shared-slot all-target Clippy passed with `-D warnings`; Rust formatting and
+`git diff --check` passed.
