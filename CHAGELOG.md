@@ -15,7 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed README status update ([#1238](https://github.com/BitterSecurity/Decepticon/pull/1238)): describe the full Rust port and planned Windows, Linux, and macOS desktop app; keep the current local CLI installation clear and remove outdated hosted-app promotion. No package, installer, or runtime change.
+- Merged README status update ([#1238](https://github.com/BitterSecurity/Decepticon/pull/1238)): describe the full Rust port and planned Windows, Linux, and macOS desktop app; keep the current local CLI installation clear and remove outdated hosted-app promotion. No package, installer, or runtime change.
+- Proposed finding reporter recursion margin fix ([#1239](https://github.com/BitterSecurity/Decepticon/pull/1239)): keep the selected model-step budget and give LangGraph 50 additional graph steps to produce a final answer. This corrects the reporter's equal-limit configuration; the separate subagent superstep divergence in [#1213](https://github.com/BitterSecurity/Decepticon/issues/1213) remains open. No package version or release change.
 
 - Proposed per-run proxy credential correction ([#1211](https://github.com/BitterSecurity/Decepticon/pull/1211)): preserve selected-model streaming, usage, token limits, retry/timeout settings, vendor protocol subclasses and HTTP transports when binding an engagement key. Refuse dispatch if an explicit key cannot be bound instead of silently using the environment account; requests without a per-run key are unchanged. No package version, publication or deployment. [Verification and compatibility](docs/verification/proxy-key-transport-20261120.md).
 
