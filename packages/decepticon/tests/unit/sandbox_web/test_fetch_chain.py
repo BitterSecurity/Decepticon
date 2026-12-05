@@ -139,7 +139,7 @@ def test_safety_trace_suppresses_hints_even_with_stale_budget_reason() -> None:
 def test_challenge_then_grid_success(monkeypatch: pytest.MonkeyPatch) -> None:
     state = {"calls": 0}
 
-    def probe(url: str, *, impersonate: str, referer: str, timeout: int = 20):
+    def probe(url: str, *, impersonate: str, referer: str, timeout: int = 20, scope_check=None):
         state["calls"] += 1
         if state["calls"] == 1:
             return _FakeResp(text=_CHALLENGE_BODY, cookies={"_abck": "x"}), None
