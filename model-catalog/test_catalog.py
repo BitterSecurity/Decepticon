@@ -39,6 +39,30 @@ def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
     assert "temperature" in route["litellm_params"]["additional_drop_params"]
 
 
+def test_opencode_go_budget_prices_cover_published_conditional_rates() -> None:
+    """LiteLLM spend tags use these static prices to enforce USD budgets."""
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
+    # OpenCode's Go model API published these maximum USD/1M token rates on
+    # 2026-12-05: DeepSeek's weekday multiplier and MiniMax's long context.
+    maxima = {
+        "opencode_go/deepseek-v4.1-flash": (0.30, 1.20, 0.006),
+        "opencode_go/minimax-m3": (0.60, 2.40, 0.12),
+    }
+    fields = (
+        "input_cost_per_token",
+        "output_cost_per_token",
+        "cache_read_input_token_cost",
+    )
+    for identity, rates_per_million in maxima.items():
+        source = next(model["info"] for model in catalog["models"] if model["id"] == identity)
+        generated = next(row["model_info"] for row in routes if row["model_name"] == identity)
+        for field, rate in zip(fields, rates_per_million, strict=True):
+            expected = rate / 1_000_000
+            assert source[field] == pytest.approx(expected)
+            assert generated[field] == pytest.approx(expected)
+
+
 def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Path) -> None:
     shutil.copytree(ROOT / "model-catalog", tmp_path / "model-catalog")
     subprocess.run(
