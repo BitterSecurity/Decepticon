@@ -20,7 +20,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
 | `pooled_grid` | Session-pool curl adapter and a shared Phase 0 then grid entry point for future admitted OpenShell execution |
 | `phase0` | Six official public-endpoint route decisions with per-target RoE and SSRF gates and async HTTP/yt-dlp callbacks |
-| `pooled_phase0` | Session-pool HTTP adapter with checked redirects and guarded yt-dlp execution inside an admitted OpenShell session |
+| `pooled_phase0` | Session-pool HTTP adapter with checked redirects and yt-dlp execution gated by the managed-session marker; the caller supplies actual OpenShell policy |
 | `yt_dlp` | Fixed-argument subprocess output, timeout and error translation for the Phase 0 media route |
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 
