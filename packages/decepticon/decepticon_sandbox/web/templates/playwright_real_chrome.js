@@ -32,7 +32,7 @@ function writeStdoutAsync(payload) {
 // final URL and (b) bridge the browser-cleared cookies + UA into curl_cffi.
 async function buildEnvelope(ctx, page, html, resp, automation) {
   let cookies = [];
-  try { cookies = (await ctx.cookies()).map((c) => ({ name: c.name, value: c.value, domain: c.domain })); } catch (_e) {}
+  try { cookies = (await ctx.cookies()).map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path, secure: c.secure, hostOnly: !c.domain.startsWith('.') })); } catch (_e) {}
   let userAgent = '';
   try { userAgent = await page.evaluate(() => navigator.userAgent); } catch (_e) {}
   let finalUrl = '';
