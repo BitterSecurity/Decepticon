@@ -1,5 +1,6 @@
 mod url_parts;
 
+pub mod fetch_tiers;
 pub mod learning;
 pub mod phase0;
 pub mod planner;
