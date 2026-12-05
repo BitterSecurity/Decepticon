@@ -10,15 +10,6 @@ use serde::Deserialize;
 use crate::url_transforms::{TransformError, iter_transformed};
 use crate::waf_detector::{DetectionHit, ProfileCatalog, WafProfile};
 
-const FAMILIES: [&str; 6] = [
-    "safari_ios",
-    "safari",
-    "chrome_android",
-    "chrome",
-    "edge",
-    "firefox",
-];
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DeviceClass {
@@ -45,16 +36,7 @@ pub struct PriorityRoute {
     pub referer: String,
 }
 
-/// The first matching prefix wins, including `safari_ios` before `safari`.
-pub fn family(tls: &str) -> &str {
-    FAMILIES
-        .iter()
-        .find(|prefix| tls.starts_with(**prefix))
-        .copied()
-        .unwrap_or(tls)
-}
-
-pub fn is_mobile_tls(tls: &str) -> bool {
+fn is_mobile_tls(tls: &str) -> bool {
     tls.contains("ios") || tls.contains("android")
 }
 
@@ -235,17 +217,10 @@ pub fn build_plan(
 
 #[cfg(test)]
 mod tests {
-    use super::{family, is_mobile_tls};
+    use super::is_mobile_tls;
 
     #[test]
-    fn family_prefix_and_mobile_rules_match_python() {
-        assert_eq!(family("safari_ios17"), "safari_ios");
-        assert_eq!(family("safari17"), "safari");
-        assert_eq!(family("chrome_android123"), "chrome_android");
-        assert_eq!(family("chrome123"), "chrome");
-        assert_eq!(family("edge122"), "edge");
-        assert_eq!(family("firefox115"), "firefox");
-        assert_eq!(family("custom_tls"), "custom_tls");
+    fn mobile_tls_rules_match_python() {
         assert!(is_mobile_tls("safari_ios17"));
         assert!(is_mobile_tls("chrome_android123"));
         assert!(!is_mobile_tls("chrome123"));

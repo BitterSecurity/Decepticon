@@ -27,8 +27,8 @@ avoid demotion, referer/depth/transform/group order, duplicate URLs, top-three
 round robin, probe exclusion, learned-route promotion, and unknown-profile
 fallback with a configured profile, a missing profile, or an empty hit ID.
 `tests/planner.rs` compares every candidate field and order against these
-outputs. Unit assertions cover all six family prefixes, unknown family
-identity and mobile TLS detection.
+outputs. Unit assertions cover mobile TLS detection. Python's unused
+`_family` helper is left behind rather than added as a dead Rust API.
 
 Python source SHA-256:
 `405c6ad1897f1fe63e0f4ad77066a41360ffc995a1385585c6f5f7a43fb0579e`.
