@@ -293,13 +293,13 @@ fn json_state(text: &str) -> Option<bool> {
     })
 }
 
-fn parse_python_json(text: &str) -> Option<Value> {
+pub(crate) fn parse_python_json(text: &str) -> Option<Value> {
     if let Ok(value) = serde_json::from_str::<Value>(text) {
         return Some(value);
     }
     // Python's json.loads accepts these three non-standard number constants.
-    // Replacing only value tokens outside strings preserves the empty/non-empty
-    // distinction needed by this validator without accepting malformed JSON.
+    // Replacing only value tokens outside strings preserves Python's truthy
+    // non-finite numbers without accepting malformed JSON.
     let bytes = text.as_bytes();
     let mut rewritten = Vec::with_capacity(bytes.len());
     let mut index = 0;
@@ -339,8 +339,8 @@ fn parse_python_json(text: &str) -> Option<Value> {
                 .find(|byte| !byte.is_ascii_whitespace());
             let at_value_end = after.is_none_or(|byte| matches!(byte, b',' | b']' | b'}'));
             if at_value_start && at_value_end {
-                rewritten.push(b'0');
-                previous = Some(b'0');
+                rewritten.push(b'1');
+                previous = Some(b'1');
                 index += token.len();
                 changed = true;
                 continue;
