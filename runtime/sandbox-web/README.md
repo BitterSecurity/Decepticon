@@ -18,7 +18,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `reporting` | Typed fetch progress, success/failure result projection, route diagnostics and R7 hints |
 | `planner` | Deterministic diversity grid, top-three profile interleave, probe exclusion and learned-route promotion |
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
-| `pooled_grid` | Session-pool adapter for future curl execution through the admitted OpenShell sandbox |
+| `pooled_grid` | Session-pool curl adapter and a shared Phase 0 then grid entry point for future admitted OpenShell execution |
 | `phase0` | Six official public-endpoint route decisions with per-target RoE and SSRF gates and async HTTP/yt-dlp callbacks |
 | `pooled_phase0` | Session-pool HTTP adapter for Phase 0, with checked redirect hops; yt-dlp remains unavailable |
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
@@ -82,3 +82,7 @@ compares Python `_fetch_core` with Phase 0 enabled and Playwright disabled.
 `run_phase0_then_grid` keeps a Phase 0 success terminal and returns the typed
 `GridOutcome` on fall-through so a future browser wrapper can continue it.
 Its injected clients do not make requests without a caller-supplied adapter.
+`run_pooled_fetch_tiers` supplies both HTTP clients from one `SessionPool` and
+one RoE predicate. Its [local verification](../../docs/verification/rust-sandbox-web-pooled-tiers-20261205.md)
+covers the grid path and an entry refusal. The active `/execute` command still
+uses Python, and yt-dlp and browser fallback remain separate.

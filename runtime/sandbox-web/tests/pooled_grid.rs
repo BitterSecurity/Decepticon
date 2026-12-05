@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use decepticon_sandbox_web::pooled_grid::run_pooled_grid;
+use decepticon_sandbox_web::pooled_grid::{run_pooled_fetch_tiers, run_pooled_grid};
 use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
 use decepticon_sandbox_web::scheduler::GridOptions;
 use decepticon_sandbox_web::session_pool::SessionPool;
@@ -176,4 +176,61 @@ async fn response_bytes_and_set_cookie_feed_validation_and_detection() {
     assert_eq!(outcome.progress.profile_used.as_deref(), Some("cookie_waf"));
     assert_eq!(outcome.progress.stop_reason, "budget");
     assert!(server.await.unwrap().starts_with("GET /deep HTTP/1.1"));
+}
+
+#[tokio::test]
+async fn pooled_fetch_tiers_routes_unknown_host_to_real_grid() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let seen = request_headers(&mut stream).await;
+        stream
+            .write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}",
+            )
+            .await
+            .unwrap();
+        seen
+    });
+
+    let pool = SessionPool::new(true);
+    let policy = SafetyPolicy::new(PublicDns, true, false);
+    let catalog = ProfileCatalog::from_yaml(PROFILES);
+    let url = format!("http://{address}/deep");
+    let outcome = run_pooled_fetch_tiers(&pool, &policy, &catalog, &url, &options(false), None, 2)
+        .await
+        .unwrap();
+    let result = outcome.result();
+    assert!(result.ok);
+    assert_eq!(result.final_url, url);
+    assert_eq!(result.executed_attempts, 1);
+    assert_eq!(result.trace[0].phase, "probe");
+    assert_eq!(pool.stats().requests, 1);
+    assert!(server.await.unwrap().starts_with("GET /deep HTTP/1.1"));
+}
+
+#[tokio::test]
+async fn pooled_fetch_tiers_refuses_entry_scope_before_a_session_exists() {
+    let pool = SessionPool::new(true);
+    let policy = SafetyPolicy::new(PublicDns, true, false);
+    let catalog = ProfileCatalog::from_yaml(PROFILES);
+    let deny = |_: &str| false;
+    let outcome = run_pooled_fetch_tiers(
+        &pool,
+        &policy,
+        &catalog,
+        "https://reddit.com/r/rust",
+        &options(false),
+        Some(&deny),
+        2,
+    )
+    .await
+    .unwrap();
+    let result = outcome.result();
+    assert!(!result.ok);
+    assert_eq!(result.stop_reason, "roe_refused");
+    assert!(!result.needs_agent_browser);
+    assert!(!outcome.browser_allowed());
+    assert_eq!(pool.stats().sessions, 0);
 }

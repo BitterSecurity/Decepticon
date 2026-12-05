@@ -78,7 +78,7 @@ injection API change does not affect `SessionPool::request`, which this adapter
 uses. The optional scope predicate permits a future general `web_fetch` route
 without engagement RoE, but the tool and OpenShell execution boundary must
 enforce that separation when connected.
-Shared-slot Rust 1.100 all-target tests passed 77/77 on this latest base,
+Shared-slot Rust 1.100 all-target tests passed 78/78 on this latest base,
 including the four local HTTP adapter cases.
 Shared-slot all-target Clippy passed with `-D warnings`; Rust formatting and
 `git diff --check` passed.
