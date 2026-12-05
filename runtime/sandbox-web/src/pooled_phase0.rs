@@ -1,14 +1,17 @@
-//! HTTP transport for Phase 0 routes, intended for an admitted sandbox.
+//! HTTP and yt-dlp adapters for Phase 0 routes. The subprocess path checks
+//! the managed-session marker and relies on the caller's OpenShell policy.
 
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 
 use crate::phase0::{
     HttpRequest, HttpResponse, Phase0Client, YtDlpError, YtDlpOutput, YtDlpRequest,
 };
-use crate::safety::{DnsResolver, SafetyPolicy};
+use crate::safety::{DnsResolver, SafetyPolicy, kernel_enforced};
 use crate::session_pool::{RequestSpec, SessionPool};
 use crate::transport::error_text;
+use crate::yt_dlp;
 
 pub struct PooledPhase0Client<'a, R> {
     pool: &'a SessionPool,
@@ -69,12 +72,25 @@ impl<R: DnsResolver + Sync> Phase0Client for PooledPhase0Client<'_, R> {
 
     fn yt_dlp<'a>(
         &'a self,
-        _request: YtDlpRequest<'a>,
+        request: YtDlpRequest<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<YtDlpOutput, YtDlpError>> + Send + 'a>> {
-        Box::pin(async {
-            Err(YtDlpError::Exception(
-                "yt-dlp unavailable in Rust HTTP adapter".to_owned(),
-            ))
+        Box::pin(async move {
+            if self.scope_check.is_some_and(|check| !check(request.url)) {
+                return Err(YtDlpError::Exception(format!(
+                    "roe_out_of_scope:{}",
+                    request.url
+                )));
+            }
+            let (allowed, reason) = self.policy.classify_url(request.url);
+            if !allowed {
+                return Err(YtDlpError::Exception(format!("ssrf_blocked:{reason}")));
+            }
+            if !kernel_enforced() {
+                return Err(YtDlpError::Exception(
+                    "yt-dlp requires an admitted OpenShell session".to_owned(),
+                ));
+            }
+            yt_dlp::run(Path::new("yt-dlp"), request).await
         })
     }
 }
