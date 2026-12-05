@@ -71,6 +71,25 @@ async fn invalid_provider_error_uses_python_repr() {
 }
 
 #[tokio::test]
+async fn invalid_provider_escapes_python_nonprintable_unicode() {
+    for (provider, escaped) in [
+        ("foo\u{2028}bar", "foo\\u2028bar"),
+        ("foo\u{200b}bar", "foo\\u200bbar"),
+        ("foo\u{a0}bar", "foo\\xa0bar"),
+        ("foo\u{e0001}bar", "foo\\U000e0001bar"),
+    ] {
+        let output = search_envelope(provider, "q", options(), |_| async {
+            result(false, "", "unexpected fetch")
+        })
+        .await;
+        assert_eq!(
+            output.envelope["error"],
+            format!("provider '{escaped}' not in allowlist ['duckduckgo']")
+        );
+    }
+}
+
+#[tokio::test]
 async fn successful_provider_fetch_parses_hits_and_passes_search_policy() {
     let seen = Rc::new(RefCell::new(None::<SearchFetchRequest>));
     let observed = seen.clone();
