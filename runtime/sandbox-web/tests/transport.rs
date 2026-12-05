@@ -57,6 +57,8 @@ fn response(status: u16, location: Option<&str>) -> HttpResponse {
             .map(|value| vec![("Location".into(), value.into())])
             .unwrap_or_default(),
         body: "body".into(),
+        raw_content: b"body".to_vec(),
+        cookies: Vec::new(),
     }
 }
 
@@ -122,7 +124,7 @@ async fn refuses_out_of_scope_redirect_before_second_request() {
     .expect("scope redirect must fail");
     assert_eq!(
         error,
-        FetchError::OutOfScope("https://other.example/".into())
+        FetchError::OutOfScopeRedirect("https://other.example/".into())
     );
     assert_eq!(getter.seen(), ["https://in.example/start"]);
 }

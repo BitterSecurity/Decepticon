@@ -2,6 +2,7 @@ mod url_parts;
 
 pub mod learning;
 pub mod planner;
+pub mod pooled_grid;
 pub mod providers;
 pub mod reporting;
 pub mod safety;
