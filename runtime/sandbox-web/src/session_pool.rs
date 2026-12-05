@@ -73,7 +73,7 @@ impl SessionPool {
     pub async fn request<R: DnsResolver>(
         &self,
         policy: &SafetyPolicy<R>,
-        scope_check: Option<&dyn Fn(&str) -> bool>,
+        scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
         spec: RequestSpec<'_>,
     ) -> Result<FetchOutcome, FetchError> {
         let canonical = canonical_url(spec.url)?;
@@ -126,7 +126,7 @@ impl SessionPool {
     pub async fn warmup<R: DnsResolver>(
         &self,
         policy: &SafetyPolicy<R>,
-        scope_check: Option<&dyn Fn(&str) -> bool>,
+        scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
         url: &str,
         profile: &str,
         timeout: Duration,
