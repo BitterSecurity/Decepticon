@@ -1,7 +1,7 @@
 # Public web boundary and Python redirect verification
 
 Proposed [PR #1233](https://github.com/BitterSecurity/Decepticon/pull/1233)
-is stacked on [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232).
+builds on merged [#1232](https://github.com/BitterSecurity/Decepticon/pull/1232).
 This work has not been released or deployed.
 
 ## Behavior under review
@@ -14,7 +14,7 @@ with no agent shell and no engagement workspace mount. The web CLI does not load
 only its RoE destinations. The changed policy hash prevents a previously
 admitted engagement sandbox from matching the new binding.
 
-The active Python fetch engine still validates every redirect in its pooled
+The active Python fetch engine validates every redirect in its pooled
 transport. The pre-existing curl probe handled redirects manually, but root
 warmup and Phase 0 HTTP used curl's automatic redirects and could follow a hop
 without an SSRF or optional scope check. Warmup, Phase 0 HTTP, probe and grid
@@ -22,6 +22,12 @@ now pass through the guarded transport. A blocked redirect produces a safety
 refusal, and the tool withholds retry advice. The optional scope predicate is
 retained for other callers, but the public web CLI passes `None` for ordinary
 search and fetch.
+
+In the dedicated web session, URL classification resolves hostnames before the
+managed-session bypass. It rejects private, loopback, link-local, metadata,
+malformed and unresolved destinations. The OpenShell synthetic DNS range
+`198.18.0.0/15` is accepted only for a hostname; a direct URL to that range is
+refused. This check also runs for each redirect hop.
 
 ## Local evidence
 
@@ -44,11 +50,13 @@ uv run --locked --extra openshell --with curl-cffi==0.15.0 pytest \
   packages/decepticon/tests/unit/tools/web/test_search.py -q
 ```
 
-Result: **183 passed**, three existing import deprecation warnings, no skips.
+Result: **193 passed**, three existing import deprecation warnings, no skips.
 Tests cover the explicit public CIDR complement, policy conversion through the
 actual OpenShell SDK 0.1.11, fixed argument vector, sandbox identity checks,
-absence of RoE loading, private/metadata URL refusal, and the redirect cases.
-Ruff check and format check passed for the 11 changed Python files;
+absence of RoE loading, private/metadata URL refusal, four live-resolved
+loopback aliases, private and mixed DNS answers, malformed/unresolved destinations,
+the synthetic DNS placeholder, and the redirect cases.
+Ruff check and format check passed for the changed Python files;
 `git diff --check` passed.
 
 The generated v0.1.11 policy passed the official CLI's offline `policy lint`.

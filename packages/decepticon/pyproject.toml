@@ -118,9 +118,8 @@ blue = ["bs-autobot>=0.1.1"]
 # OpenShell kernel-boundary transport: the local admission resolver converts
 # the compiled RoE policy into the SDK's SandboxSpec proto and manages the
 # sandbox lifecycle. Without it the openshell provider stays unavailable.
-# Keep the SDK at or below the target gateway's minor version: a newer SDK
-# against an older gateway is unqualified skew. The compose stack uses 0.1.11.
-openshell = ["openshell>=0.1.11,<0.2"]
+# Pin the SDK to the gateway's qualified release. The compose stack uses 0.1.11.
+openshell = ["openshell==0.1.11"]
 all = ["decepticon[neo4j,telemetry,mcp,blue,openshell]"]
 
 [project.scripts]

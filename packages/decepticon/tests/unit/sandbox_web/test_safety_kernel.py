@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import socket
+
 import pytest
 from decepticon_sandbox.web import safety
 
@@ -68,6 +70,65 @@ def test_public_web_accepts_policy_dns_placeholder_for_public_hostname(
     monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
     _resolve_to(monkeypatch, "198.18.0.2")
     assert safety.classify_url("https://public.example/", safety.allow_private_default())[0]
+
+
+def test_public_web_rejects_direct_policy_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    assert not safety.classify_url("https://198.18.0.2/", safety.allow_private_default())[0]
+
+
+@pytest.mark.parametrize("host", ["localhost.", "127.1", "2130706433", "0x7f000001"])
+def test_public_web_rejects_loopback_aliases(monkeypatch: pytest.MonkeyPatch, host: str) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    assert {info[4][0] for info in socket.getaddrinfo(host, 80)} <= {"127.0.0.1", "::1"}
+    assert not safety.classify_url(f"http://{host}/", safety.allow_private_default())[0]
+
+
+def test_public_web_rejects_private_dns_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    _resolve_to(monkeypatch, "10.1.2.3")
+    assert not safety.classify_url("https://internal.example/", safety.allow_private_default())[0]
+
+
+def test_public_web_rejects_private_answer_beside_policy_placeholder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    monkeypatch.setattr(
+        safety.socket,
+        "getaddrinfo",
+        lambda *a, **k: [
+            (2, 1, 6, "", ("198.18.0.2", 80)),
+            (2, 1, 6, "", ("127.0.0.1", 80)),
+        ],
+    )
+    assert not safety.classify_url("https://mixed.example/", safety.allow_private_default())[0]
+
+
+def test_public_web_refuses_unresolved_host_even_with_fail_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    monkeypatch.setenv("INSANE_RESOLVE_FAIL_OPEN", "1")
+
+    def unresolved(*args: object, **kwargs: object) -> None:
+        raise socket.gaierror("unresolved")
+
+    monkeypatch.setattr(safety.socket, "getaddrinfo", unresolved)
+    assert not safety.classify_url("https://unresolved.example/", safety.allow_private_default())[0]
+
+
+def test_public_web_refuses_malformed_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
+    monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
+    assert not safety.classify_url(
+        "https://public.example:invalid/", safety.allow_private_default()
+    )[0]
 
 
 def test_cleartext_requests_avoid_the_h2c_upgrade() -> None:

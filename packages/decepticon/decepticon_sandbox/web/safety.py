@@ -71,6 +71,7 @@ def _resolve_fail_open() -> bool:
 # destination is the embedded IPv4 in the low 32 bits. Without unwrapping it the
 # whole prefix looks "reserved" and every NAT64'd public host is falsely blocked.
 _NAT64_WKP = ipaddress.ip_network("64:ff9b::/96")
+_OPENSHELL_DNS_PLACEHOLDER = ipaddress.ip_network("198.18.0.0/15")
 
 
 def _ip_blocked(ip_str: str) -> bool:
@@ -110,10 +111,34 @@ def classify_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
     if not host:
         return False, "no_host"
     if os.environ.get("DECEPTICON_OPEN_WEB_SESSION") == "1":
-        if host == "localhost" or host.endswith(".localhost"):
+        normalized_host = host.rstrip(".")
+        if normalized_host == "localhost" or normalized_host.endswith(".localhost"):
             return False, f"host_blocked:{host}"
-        if _ip_blocked(host):
-            return False, f"ip_blocked:{host}"
+        try:
+            literal = ipaddress.ip_address(normalized_host)
+        except ValueError:
+            try:
+                literal = ipaddress.IPv4Address(socket.inet_aton(normalized_host))
+            except OSError:
+                literal = None
+        if literal is not None:
+            if _ip_blocked(str(literal)):
+                return False, f"ip_blocked:{host}"
+            return True, "public_ip"
+        try:
+            port = p.port or (443 if p.scheme == "https" else 80)
+            infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+            ips = {ipaddress.ip_address(info[4][0]) for info in infos}
+        except (OSError, ValueError, IndexError):
+            return False, "resolve_failed_blocked"
+        if not ips:
+            return False, "resolve_failed_blocked"
+        for ip in ips:
+            if kernel_enforced() and ip in _OPENSHELL_DNS_PLACEHOLDER:
+                continue
+            if _ip_blocked(str(ip)):
+                return False, f"resolves_internal:{host}->{ip}"
+        return True, "public"
     if allow_private:
         return True, "allow_private"
 

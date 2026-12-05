@@ -28,8 +28,10 @@ explicit complement of non-public IPv4 ranges. It excludes private, loopback,
 link-local, metadata, carrier NAT, documentation, benchmark, multicast, and
 reserved ranges. It is scoped to the web engine's Python executable and the
 installed yt-dlp, Node, and Chromium executables used by its fetch tiers. The
-application checks URL scheme, literal internal destinations, and each redirect;
-OpenShell is the connection-level boundary against DNS rebinding. Search
+application checks URL scheme, local DNS answers, and each redirect. OpenShell
+constrains external connections, while sandbox-local loopback bypasses its
+network policy; the URL check therefore rejects loopback aliases before dispatch.
+The OpenShell synthetic DNS range is accepted only for hostnames. Search
 providers remain allowlisted, and tool output remains untrusted.
 
 The engagement sandbox policy contains only approved RoE destinations. Its
