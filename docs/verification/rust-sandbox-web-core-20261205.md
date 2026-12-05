@@ -19,7 +19,7 @@ from the unchanged source baseline: **52 passed, 1 skipped** across six suites.
 | Response validator | 19 passed |
 
 The sandbox web package's broader unit suite previously passed 80 tests with
-one host dependency skip. The five suites above are the direct source baseline
+one host dependency skip. The six suites above are the direct source baseline
 for this crate; the broader suite includes engine modules that remain Python.
 
 ## Rust baseline and exact branch gate
