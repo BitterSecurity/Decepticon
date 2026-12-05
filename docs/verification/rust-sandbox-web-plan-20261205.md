@@ -68,3 +68,17 @@ warnings denied, format and diff checks. The Python 3.13 sandbox-web suite
 passed 85 tests with the sandbox-only curl_cffi dependency installed, and
 `uv lock --check --offline` passed. No full Docker image or live browser flow
 was tested for this integration.
+
+## Rebase acceptance on merged #1226
+
+After #1226 merged, the branch was rebased onto main commit
+`bc1de3ccf62bf6220d56520377b6ec7b992bad13`. The planner implementation,
+fixture and test diff, excluding the two integration documents, remained
+byte-identical to the independently reviewed original branch diff (SHA-256
+`cef265136063b2e8d3a79d4df737916cdaa274a42b78f430b8bf5dc399e8b51f`).
+An independent read-only review confirmed that the README and `CHAGELOG.md`
+conflict resolution preserved the merged reporting and cookie-scope content.
+Rust 1.100 all-target tests passed 59/59 (36 library, five learning, one
+planner, three reporting, five session pool, nine transport). All-target
+Clippy with `-D warnings`, format and diff checks passed. No live network,
+browser or full Docker image was exercised by this rebase gate.
