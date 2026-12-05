@@ -1,5 +1,3 @@
-//! Compose the official endpoint router with the curl probe and grid.
-
 use crate::phase0::{self, Phase0Client, Phase0Result};
 use crate::reporting::{Attempt, FetchResult};
 use crate::safety::{DnsResolver, SafetyPolicy};

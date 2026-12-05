@@ -11,10 +11,12 @@ grid. It does not change the Python command that OpenShell currently runs.
 | A typed `FetchTiersOutcome` over the existing Phase 0 and `GridOutcome` | Phase 0 builds its terminal `FetchResult`; `GridOutcome` owns fall-through progress | A small wrapper inserts Phase 0 attempts into the grid trace. |
 
 The second shape keeps the existing scheduler contract. It also exposes the
-`GridOutcome` needed by a later browser wrapper. The wrapper checks entry RoE
-before Phase 0. Its first refusal is final. On fall-through the grid checks the
-original URL again, so a later refusal also blocks curl. Callers must supply a
-pure host-scope predicate for consistent RoE decisions across both checks.
+`GridOutcome` needed by a later browser wrapper. When a scope predicate is
+provided, the wrapper checks entry RoE before Phase 0. Its first refusal is
+final. On fall-through the grid checks the original URL again, so a later
+refusal also blocks curl. The supplied predicate must be pure for consistent
+RoE decisions across both checks.
+
 Both enum payloads use `Box` because Rust 1.100 Clippy rejected the large
 variant size difference when only one payload was boxed.
 

@@ -1,5 +1,3 @@
-"""Record Phase 0 followed by curl behavior from the active Python fetch chain."""
-
 import json
 import os
 import sys
