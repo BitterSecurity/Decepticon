@@ -18,6 +18,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `reporting` | Typed fetch progress, success/failure result projection, route diagnostics and R7 hints |
 | `planner` | Deterministic diversity grid, top-three profile interleave, probe exclusion and learned-route promotion |
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
+| `pooled_grid` | Session-pool adapter for future curl execution through the admitted OpenShell sandbox |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -60,8 +61,10 @@ fetch chain.
 
 The [scheduler verification](../../docs/verification/rust-sandbox-web-scheduler-20261205.md)
 compares mock-network Python `_fetch_core` cases with Phase 0 and Playwright
-disabled. `GridClient` is the async network boundary; a future caller can adapt
-`SessionPool::request` and `warmup` while retaining its per-hop SSRF and scope
-checks. The scheduler returns `GridOutcome` with reusable `ReportProgress` for
-later fallback integration. It is not wired into the active Python command,
-and it does not implement Phase 0 or browser fallback.
+disabled. `GridClient` is the async network boundary. The
+[pooled adapter verification](../../docs/verification/rust-sandbox-web-transport-adapter-20261205.md)
+covers its `SessionPool` implementation with local HTTP, cookie reuse, raw
+response bytes and rejected redirect targets. The scheduler returns
+`GridOutcome` with reusable `ReportProgress` for later fallback integration.
+It is not wired into the active Python command and does not implement Phase 0
+or browser fallback.

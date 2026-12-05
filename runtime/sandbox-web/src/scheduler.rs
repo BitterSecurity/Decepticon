@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::planner::{Candidate, DeviceClass, PriorityRoute, build_plan};
 use crate::reporting::{
     Attempt, FetchResult, ObservedResponse, ReportProgress, ResponseSnapshot, ResponseUrl,
-    build_result, give_up,
+    build_result, give_up, safety_refusal,
 };
 use crate::url_parts::{UrlParts, normalized_urlsplit_input, split_scheme};
 use crate::url_transforms::TransformError;
@@ -47,8 +47,9 @@ pub struct CurlRequest<'a> {
 
 /// An adapter can delegate these methods to `SessionPool::request`/`warmup`.
 /// `warmup` receives the original URL, which `SessionPool` reduces to the root.
-/// It must preserve redirect scope and SSRF checks on every hop. Return an
-/// `ssrf_redirect_blocked:` error prefix when a redirect is refused.
+/// It must preserve redirect scope and SSRF checks on every hop. Errors with
+/// `ssrf_redirect_blocked:`, `roe_redirect_blocked:`, `ssrf_blocked:` or
+/// `roe_out_of_scope:` suppress browser retry.
 pub trait GridClient {
     fn request<'a>(
         &'a self,
@@ -124,7 +125,14 @@ impl GridOutcome {
         }
         match &self.success {
             Some(success) => build_result(success, self.progress.clone()),
-            None => give_up(self.progress.clone()),
+            None => {
+                let mut result = give_up(self.progress.clone());
+                if safety_refusal(&result.trace) {
+                    result.untried_routes.clear();
+                    result.needs_agent_browser = false;
+                }
+                result
+            }
         }
     }
 }
@@ -289,7 +297,7 @@ pub async fn run_grid<C: GridClient>(
     catalog: &ProfileCatalog,
     url: &str,
     options: &GridOptions<'_>,
-    scope_check: Option<&dyn Fn(&str) -> bool>,
+    scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
 ) -> Result<GridOutcome, TransformError> {
     let mut progress = ReportProgress {
         trace: Vec::new(),
@@ -486,17 +494,9 @@ pub async fn run_grid<C: GridClient>(
         progress.grid_exhausted = true;
         progress.stop_reason = "exhausted".to_owned();
     }
-    let ssrf_redirect_blocked = progress.trace.iter().any(|attempt| {
-        attempt
-            .error
-            .as_deref()
-            .is_some_and(|error| error.starts_with("ssrf_redirect_blocked:"))
-    });
-    if ssrf_redirect_blocked && progress.stop_reason.is_empty() {
-        progress.stop_reason = "ssrf_redirect_blocked".to_owned();
-    }
+    let safety_blocked = safety_refusal(&progress.trace);
     let browser_allowed =
-        success.is_none() && !is_terminal(&progress.stop_reason) && !ssrf_redirect_blocked;
+        success.is_none() && !is_terminal(&progress.stop_reason) && !safety_blocked;
     Ok(GridOutcome {
         progress,
         success,

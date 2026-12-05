@@ -21,6 +21,8 @@ pub struct HttpResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: String,
+    pub raw_content: Vec<u8>,
+    pub cookies: Vec<(String, String)>,
 }
 
 pub struct FetchOutcome {
@@ -33,6 +35,7 @@ pub struct FetchOutcome {
 pub enum FetchError {
     InvalidUrl(String),
     OutOfScope(String),
+    OutOfScopeRedirect(String),
     SsrfBlocked(String),
     SsrfRedirectBlocked(String),
     InvalidRedirect(String),
@@ -52,7 +55,7 @@ pub trait HttpGet {
 pub async fn fetch_following<G: HttpGet, R: DnsResolver>(
     getter: &G,
     policy: &SafetyPolicy<R>,
-    scope_check: Option<&dyn Fn(&str) -> bool>,
+    scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
     url: &str,
     headers: &[(String, String)],
     timeout: Duration,
@@ -93,12 +96,16 @@ pub(crate) fn canonical_url(url: &str) -> Result<String, FetchError> {
 
 pub(crate) fn check_url<R: DnsResolver>(
     policy: &SafetyPolicy<R>,
-    scope_check: Option<&dyn Fn(&str) -> bool>,
+    scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
     url: &str,
     redirect: bool,
 ) -> Result<(), FetchError> {
     if scope_check.is_some_and(|check| !check(url)) {
-        return Err(FetchError::OutOfScope(url.to_owned()));
+        return Err(if redirect {
+            FetchError::OutOfScopeRedirect(url.to_owned())
+        } else {
+            FetchError::OutOfScope(url.to_owned())
+        });
     }
     let (allowed, reason) = policy.classify_url(url);
     if !allowed {
@@ -313,12 +320,19 @@ impl HttpGet for WreqHttpGet {
                     Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
                 })
                 .collect();
-            let body = response.text().await.map_err(|error| error.to_string())?;
+            let cookies = response
+                .cookies()
+                .map(|cookie| (cookie.name().to_owned(), cookie.value().to_owned()))
+                .collect();
+            let raw_content = response.bytes().await.map_err(|error| error.to_string())?;
+            let body = String::from_utf8_lossy(&raw_content).into_owned();
             self.requests_made.fetch_add(1, Ordering::Relaxed);
             Ok(HttpResponse {
                 status,
                 headers,
                 body,
+                raw_content: raw_content.to_vec(),
+                cookies,
             })
         })
     }
