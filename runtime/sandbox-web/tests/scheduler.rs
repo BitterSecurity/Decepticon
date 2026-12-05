@@ -1,0 +1,200 @@
+use std::collections::VecDeque;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use decepticon_sandbox_web::planner::PriorityRoute;
+use decepticon_sandbox_web::reporting::ResponseUrl;
+use decepticon_sandbox_web::scheduler::{
+    CurlRequest, GridClient, GridOptions, GridResponse, run_grid,
+};
+use decepticon_sandbox_web::waf_detector::ProfileCatalog;
+use serde_json::{Value, json};
+
+const PROFILES: &str = r#"
+unknown_challenge:
+  tls_impersonate_candidates: [[safari, chrome]]
+  referer_strategies: [self_root]
+  url_transform_order: [original, drop_www]
+"#;
+const MINIMAL_PROFILES: &str = r#"
+unknown_challenge:
+  tls_impersonate_candidates: [[safari]]
+  referer_strategies: [self_root]
+  url_transform_order: [original]
+"#;
+
+#[derive(Default)]
+struct MockClient {
+    responses: Mutex<VecDeque<String>>,
+    requests: Mutex<Vec<Value>>,
+    warmups: Mutex<Vec<(String, String, Duration)>>,
+}
+
+impl GridClient for MockClient {
+    fn request<'a>(
+        &'a self,
+        request: CurlRequest<'a>,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<GridResponse>, String>> + Send + 'a>> {
+        Box::pin(async move {
+            self.requests.lock().unwrap().push(json!({
+                "url": request.url,
+                "impersonate": request.impersonate,
+                "referer": request.referer,
+            }));
+            let kind = self
+                .responses
+                .lock()
+                .unwrap()
+                .pop_front()
+                .expect("planned response");
+            if kind == "ssrf" {
+                return Err("ssrf_redirect_blocked: private address".to_owned());
+            }
+            if kind == "none" {
+                return Err("no response".to_owned());
+            }
+            let (status, text) = match kind.as_str() {
+                "ok" => (200, "{\"ok\":true}"),
+                "suspect" => (200, "{}"),
+                "rate" => (429, "limited"),
+                "not_found" => (404, "missing"),
+                "auth" => (401, "auth"),
+                "blocked" => (500, "blocked"),
+                _ => panic!("unexpected fixture response {kind}"),
+            };
+            Ok(Some(GridResponse {
+                status,
+                text: text.to_owned(),
+                raw_content: Some(text.as_bytes().to_vec()),
+                headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                cookies: Vec::new(),
+                url: ResponseUrl::Text(request.url.to_owned()),
+            }))
+        })
+    }
+
+    fn warmup<'a>(
+        &'a self,
+        root: &'a str,
+        impersonate: &'a str,
+        timeout: Duration,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
+            self.warmups
+                .lock()
+                .unwrap()
+                .push((root.to_owned(), impersonate.to_owned(), timeout));
+        })
+    }
+}
+
+#[tokio::test]
+async fn python_source_grid_cases_match() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/scheduler.json")).unwrap();
+    for case in cases {
+        let catalog = ProfileCatalog::from_yaml(if case["profile"] == "minimal" {
+            MINIMAL_PROFILES
+        } else {
+            PROFILES
+        });
+        let name = case["name"].as_str().unwrap();
+        let url = case["url"].as_str().unwrap();
+        let mock = MockClient {
+            responses: Mutex::new(
+                case["responses"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|value| value.as_str().unwrap().to_owned())
+                    .collect(),
+            ),
+            ..MockClient::default()
+        };
+        let priority: Option<PriorityRoute> =
+            serde_json::from_value(case["priority"].clone()).unwrap();
+        let options = GridOptions {
+            impersonate_first: case["impersonate_first"].as_str(),
+            referer_strategy: case["referer_strategy"].as_str(),
+            priority: priority.as_ref(),
+            max_attempts: case["max_attempts"].as_u64().map(|value| value as usize),
+            root_warmup: false,
+            jitter_min: Duration::ZERO,
+            jitter_max: Duration::ZERO,
+            ..GridOptions::default()
+        };
+        let scope = case["scope"].as_str().unwrap();
+        let check = |value: &str| match scope {
+            "deny_all" => false,
+            "original_only" => value == url,
+            _ => true,
+        };
+        let outcome = run_grid(&mock, &catalog, url, &options, Some(&check))
+            .await
+            .unwrap();
+        let result = outcome.result();
+        let mut actual = result.to_dict();
+        for row in actual["trace"].as_array_mut().unwrap() {
+            row.as_object_mut().unwrap().remove("elapsed_s");
+        }
+        actual["content"] = json!(result.content);
+        assert_eq!(actual, case["expected"], "source case {name}");
+        assert_eq!(
+            json!(&*mock.requests.lock().unwrap()),
+            case["requests"],
+            "requests in {name}"
+        );
+        assert!(
+            mock.responses.lock().unwrap().is_empty(),
+            "unused responses in {name}"
+        );
+        assert!(mock.warmups.lock().unwrap().is_empty());
+        if matches!(
+            name,
+            "entry_refusal"
+                | "probe_rate_limit"
+                | "probe_not_found"
+                | "probe_auth_required"
+                | "grid_rate_limit"
+                | "ssrf_redirect"
+        ) {
+            assert!(!outcome.browser_allowed, "browser eligibility in {name}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn root_warmup_uses_probe_identity_without_charging_grid_budget() {
+    let mock = MockClient {
+        responses: Mutex::new(["ok".to_owned()].into()),
+        ..MockClient::default()
+    };
+    let catalog = ProfileCatalog::from_yaml(PROFILES);
+    let options = GridOptions {
+        timeout: Duration::from_secs(25),
+        impersonate_first: Some("chrome"),
+        max_attempts: Some(0),
+        jitter_min: Duration::ZERO,
+        jitter_max: Duration::ZERO,
+        ..GridOptions::default()
+    };
+    let result = run_grid(
+        &mock,
+        &catalog,
+        "HTTPS://WWW.Example.com:443/deep",
+        &options,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.progress.executed_attempts, 1);
+    assert_eq!(
+        mock.warmups.lock().unwrap().as_slice(),
+        &[(
+            "https://WWW.Example.com:443/".to_owned(),
+            "chrome".to_owned(),
+            Duration::from_secs(15)
+        )]
+    );
+}

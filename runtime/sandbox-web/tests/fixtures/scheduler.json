@@ -1,0 +1,1021 @@
+[
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "probe_success",
+    "responses": [
+      "ok"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "weak_ok",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + original + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "zero_budget_probe_first",
+    "responses": [
+      "blocked"
+    ],
+    "max_attempts": 0,
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "blocked",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 1 attempts; profile=unknown_challenge; stop=budget; verdicts=blocked",
+      "content_length": 7,
+      "planned_attempts": 3,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "budget",
+      "untried_routes": [
+        "generic-grid: NOT exhausted — re-run fetch() with max_attempts=None",
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "blocked"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "zero_candidate_plan",
+    "responses": [
+      "blocked"
+    ],
+    "max_attempts": 0,
+    "profile": "minimal",
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "blocked",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 1 attempts; profile=unknown_challenge; stop=exhausted; verdicts=blocked",
+      "content_length": 7,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": true,
+      "stop_reason": "exhausted",
+      "untried_routes": [
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "blocked"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "deny_all",
+    "name": "entry_refusal",
+    "responses": [],
+    "requests": [],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "blocked",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "scope_gate",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "blocked",
+          "reasons": [
+            "roe_out_of_scope"
+          ],
+          "error": "ROE_REFUSED: host not in engagement scope"
+        }
+      ],
+      "summary": "ROE_REFUSED: target host not in engagement scope",
+      "content_length": 0,
+      "planned_attempts": 0,
+      "executed_attempts": 0,
+      "grid_exhausted": false,
+      "stop_reason": "roe_refused",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": ""
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "original_only",
+    "name": "transformed_scope_skip",
+    "responses": [
+      "blocked",
+      "blocked"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "blocked",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "scope_gate",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "blocked",
+          "reasons": [
+            "roe_out_of_scope"
+          ],
+          "error": "ROE_REFUSED: host not in engagement scope"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "scope_gate",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": null,
+          "referer": "",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "blocked",
+          "reasons": [
+            "roe_out_of_scope"
+          ],
+          "error": "ROE_REFUSED: host not in engagement scope"
+        }
+      ],
+      "summary": "failed after 4 attempts; profile=unknown_challenge; stop=exhausted; verdicts=blocked,blocked,blocked,blocked",
+      "content_length": 7,
+      "planned_attempts": 3,
+      "executed_attempts": 2,
+      "grid_exhausted": true,
+      "stop_reason": "exhausted",
+      "untried_routes": [
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "blocked"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "grid_success",
+    "responses": [
+      "blocked",
+      "ok"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://example.com/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://example.com/deep",
+      "verdict": "weak_ok",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + drop_www + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 3,
+      "executed_attempts": 2,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "suspect_precedence",
+    "responses": [
+      "suspect",
+      "blocked",
+      "none",
+      "blocked"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://example.com/"
+      },
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "suspect_ok",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 2,
+          "verdict": "suspect_ok",
+          "reasons": [
+            "json_empty"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 4 attempts; profile=unknown_challenge; stop=exhausted; verdicts=suspect_ok,blocked,unknown,blocked",
+      "content_length": 2,
+      "planned_attempts": 3,
+      "executed_attempts": 4,
+      "grid_exhausted": true,
+      "stop_reason": "exhausted",
+      "untried_routes": [
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "{}"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "probe_rate_limit",
+    "responses": [
+      "rate"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "rate_limited",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 429,
+          "body_size": 7,
+          "verdict": "rate_limited",
+          "reasons": [
+            "status=429"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 1 attempts; profile=None; stop=rate_limited; verdicts=rate_limited",
+      "content_length": 7,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "rate_limited",
+      "untried_routes": [
+        "rate-limited (429) — transient: back off a few seconds then retry; a different TLS family or the agent browser tools (browser_navigate) often clear it. Do NOT hammer the grid.",
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "limited"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "probe_not_found",
+    "responses": [
+      "not_found"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "not_found",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 404,
+          "body_size": 7,
+          "verdict": "not_found",
+          "reasons": [
+            "status=404"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 1 attempts; profile=None; stop=not_found; verdicts=not_found",
+      "content_length": 7,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "not_found",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "missing"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "probe_auth_required",
+    "responses": [
+      "auth"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://www.example.com/deep",
+      "verdict": "auth_required",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 401,
+          "body_size": 4,
+          "verdict": "auth_required",
+          "reasons": [
+            "status=401"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 1 attempts; profile=None; stop=auth_required; verdicts=auth_required",
+      "content_length": 4,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "auth_required",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "auth"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "grid_rate_limit",
+    "responses": [
+      "blocked",
+      "rate"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "https://example.com/deep",
+      "verdict": "rate_limited",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 429,
+          "body_size": 7,
+          "verdict": "rate_limited",
+          "reasons": [
+            "status=429"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "failed after 2 attempts; profile=unknown_challenge; stop=rate_limited; verdicts=blocked,rate_limited",
+      "content_length": 7,
+      "planned_attempts": 3,
+      "executed_attempts": 2,
+      "grid_exhausted": false,
+      "stop_reason": "rate_limited",
+      "untried_routes": [
+        "rate-limited (429) — transient: back off a few seconds then retry; a different TLS family or the agent browser tools (browser_navigate) often clear it. Do NOT hammer the grid.",
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": "limited"
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "no_responses",
+    "responses": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://example.com/"
+      },
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "",
+      "verdict": "unknown",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        }
+      ],
+      "summary": "failed after 4 attempts; profile=unknown_challenge; stop=exhausted; verdicts=unknown,unknown,unknown,unknown",
+      "content_length": 0,
+      "planned_attempts": 3,
+      "executed_attempts": 4,
+      "grid_exhausted": true,
+      "stop_reason": "exhausted",
+      "untried_routes": [
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": ""
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "ssrf_redirect",
+    "responses": [
+      "ssrf",
+      "none",
+      "none",
+      "none"
+    ],
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://example.com/"
+      },
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://www.example.com/"
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "chrome",
+        "referer": "https://example.com/"
+      }
+    ],
+    "expected": {
+      "ok": false,
+      "final_url": "",
+      "verdict": "unknown",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "ssrf_redirect_blocked: private address"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "chrome",
+          "referer": "self_root",
+          "status": 0,
+          "body_size": 0,
+          "verdict": "unknown",
+          "reasons": [],
+          "error": "no response"
+        }
+      ],
+      "summary": "failed after 4 attempts; profile=unknown_challenge; stop=exhausted; verdicts=unknown,unknown,unknown,unknown",
+      "content_length": 0,
+      "planned_attempts": 3,
+      "executed_attempts": 4,
+      "grid_exhausted": true,
+      "stop_reason": "exhausted",
+      "untried_routes": [
+        "agent browser (browser_* tools): browser_navigate → browser_network_list → find an /api, /graphql or *.json endpoint → web_fetch that API URL; or browser_snapshot / browser_markdown for the rendered page",
+        "user_hint retry: fetch(url, user_hint={'impersonate_first': 'safari_ios'|'chrome', 'referer_strategy': 'none'}) and/or device_class='mobile'"
+      ],
+      "needs_agent_browser": true,
+      "content": ""
+    }
+  },
+  {
+    "url": "https://www.example.com/deep",
+    "scope": "all",
+    "name": "priority_and_hint",
+    "responses": [
+      "blocked",
+      "ok"
+    ],
+    "impersonate_first": "chrome",
+    "referer_strategy": "none",
+    "priority": {
+      "transform": "drop_www",
+      "impersonate": "safari",
+      "referer": "self_root"
+    },
+    "requests": [
+      {
+        "url": "https://www.example.com/deep",
+        "impersonate": "chrome",
+        "referer": ""
+      },
+      {
+        "url": "https://example.com/deep",
+        "impersonate": "safari",
+        "referer": "https://example.com/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "https://example.com/deep",
+      "verdict": "weak_ok",
+      "profile_used": "unknown_challenge",
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "https://www.example.com/deep",
+          "url_transform": "original",
+          "impersonate": "chrome",
+          "referer": "none",
+          "status": 500,
+          "body_size": 7,
+          "verdict": "blocked",
+          "reasons": [
+            "status=500"
+          ],
+          "error": null
+        },
+        {
+          "phase": "grid",
+          "executor": "curl_cffi",
+          "url": "https://example.com/deep",
+          "url_transform": "drop_www",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + drop_www + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 4,
+      "executed_attempts": 2,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  },
+  {
+    "url": "HTTPS://WWW.Example.com:443/deep",
+    "scope": "all",
+    "name": "mixed_case_root",
+    "responses": [
+      "ok"
+    ],
+    "requests": [
+      {
+        "url": "HTTPS://WWW.Example.com:443/deep",
+        "impersonate": "safari",
+        "referer": "https://WWW.Example.com:443/"
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "final_url": "HTTPS://WWW.Example.com:443/deep",
+      "verdict": "weak_ok",
+      "profile_used": null,
+      "trace": [
+        {
+          "phase": "probe",
+          "executor": "curl_cffi",
+          "url": "HTTPS://WWW.Example.com:443/deep",
+          "url_transform": "original",
+          "impersonate": "safari",
+          "referer": "self_root",
+          "status": 200,
+          "body_size": 11,
+          "verdict": "weak_ok",
+          "reasons": [
+            "json_ok"
+          ],
+          "error": null
+        }
+      ],
+      "summary": "curl_cffi safari + original + referer:self_root → weak_ok",
+      "content_length": 11,
+      "planned_attempts": 0,
+      "executed_attempts": 1,
+      "grid_exhausted": false,
+      "stop_reason": "success",
+      "untried_routes": [],
+      "needs_agent_browser": false,
+      "content": "{\"ok\":true}"
+    }
+  }
+]

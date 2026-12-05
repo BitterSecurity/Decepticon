@@ -11,6 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
 cookie = "=0.18.3"
+fastrand = "=2.5.0"
 glob = "=0.3.4"
 indexmap = { version = "=2.14.2", features = ["serde"] }
 psl = "=2.1.243"
