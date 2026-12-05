@@ -6,8 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use decepticon_sandbox_web::phase0::{
-    HttpRequest, HttpResponse, PHASE0_HEADERS, Phase0Client, YtDlpError, YtDlpOutput, YtDlpRequest,
-    route,
+    HttpRequest, HttpResponse, Phase0Client, YtDlpError, YtDlpOutput, YtDlpRequest, route,
 };
 use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
 use serde_json::{Value, json};
@@ -24,7 +23,16 @@ impl Phase0Client for MockClient {
         request: HttpRequest<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<HttpResponse, String>> + Send + 'a>> {
         Box::pin(async move {
-            assert_eq!(request.headers, &PHASE0_HEADERS);
+            assert_eq!(
+                request.headers,
+                &[
+                    (
+                        "Accept",
+                        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                    ),
+                    ("Accept-Language", "en-US,en;q=0.9,ko;q=0.8"),
+                ]
+            );
             self.calls.lock().unwrap().push(json!({
                 "kind": "http",
                 "url": request.url,

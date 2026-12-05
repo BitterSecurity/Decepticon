@@ -1,7 +1,7 @@
 //! Official public-endpoint routes tried before the generic curl grid.
 //!
-//! The callback performs HTTP or yt-dlp work inside an admitted sandbox. This
-//! module owns platform selection, route order, attempt records and entry gates.
+//! An adapter will perform HTTP or yt-dlp work inside an admitted sandbox.
+//! This module owns platform selection, route order, attempt records and gates.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -14,8 +14,9 @@ use serde_json::Value;
 
 use crate::safety::{DnsResolver, SafetyPolicy};
 use crate::url_parts::{UrlParts, normalized_urlsplit_input};
+use crate::validators::parse_python_json;
 
-pub const PHASE0_HEADERS: [(&str, &str); 2] = [
+const PHASE0_HEADERS: [(&str, &str); 2] = [
     (
         "Accept",
         "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -56,7 +57,8 @@ pub enum YtDlpError {
 
 /// A future HTTP adapter must check every redirect hop against RoE and SSRF.
 /// A future yt-dlp adapter must retain the admitted sandbox's network policy.
-/// Error strings carry the source exception type name for attempt diagnostics.
+/// Implementations must return the source exception type name on HTTP errors
+/// so attempt diagnostics match the original router.
 pub trait Phase0Client {
     fn get<'a>(
         &'a self,
@@ -202,7 +204,7 @@ fn json_field(response: &HttpResponse, field: &str) -> Result<bool, &'static str
     if response.status != 200 {
         return Ok(false);
     }
-    let parsed: Value = serde_json::from_str(&response.text).map_err(|_| "JSONDecodeError")?;
+    let parsed = parse_python_json(&response.text).ok_or("JSONDecodeError")?;
     let Value::Object(fields) = parsed else {
         return Err("AttributeError");
     };
@@ -216,7 +218,6 @@ struct Gate<'a, C, R> {
     timeout: Duration,
 }
 
-/// Check an official HTTP target before dispatching its callback.
 fn check_target<R: DnsResolver>(
     policy: &SafetyPolicy<R>,
     scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
