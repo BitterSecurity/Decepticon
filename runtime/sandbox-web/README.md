@@ -15,6 +15,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `learning` | Per-host route history, expiry, failure strikes and bounded JSON storage |
 | `transport` | Browser-profile HTTP GET with manual, checked redirects |
 | `session_pool` | Per-host/profile client reuse, root warmup, browser cookie bridge and request statistics |
+| `planner` | Deterministic diversity grid, top-three profile interleave, probe exclusion and learned-route promotion |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -43,3 +44,9 @@ The session pool reuses one browser-profile client per host, warms a deep URL's
 root once, and accepts cookies and User-Agent from a browser response.
 The browser envelope and bridge must preserve each cookie's original path,
 Secure flag and host-only scope before this bridge replaces the Python path.
+
+The [planner verification](../../docs/verification/rust-sandbox-web-plan-20261205.md)
+compares fixed Python output for desktop and mobile routing, avoidance,
+duplicate URLs, priority, and unknown profiles. The planner only produces
+candidate routes; it does not execute requests or change the active Python
+fetch chain.
