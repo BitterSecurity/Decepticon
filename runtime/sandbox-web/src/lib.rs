@@ -1,6 +1,7 @@
 mod url_parts;
 mod yt_dlp;
 
+pub mod fetch_envelope;
 pub mod fetch_tiers;
 pub mod learning;
 pub mod phase0;
