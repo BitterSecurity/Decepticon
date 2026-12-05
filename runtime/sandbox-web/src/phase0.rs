@@ -1,6 +1,6 @@
 //! Official public-endpoint routes tried before the generic curl grid.
 //!
-//! An adapter will perform HTTP or yt-dlp work inside an admitted sandbox.
+//! An adapter performs HTTP work inside an admitted sandbox. yt-dlp remains open.
 //! This module owns platform selection, route order, attempt records and gates.
 
 use std::future::Future;
@@ -55,10 +55,9 @@ pub enum YtDlpError {
     Exception(String),
 }
 
-/// A future HTTP adapter must check every redirect hop against RoE and SSRF.
+/// HTTP adapters must check every redirect hop against RoE and SSRF.
 /// A future yt-dlp adapter must retain the admitted sandbox's network policy.
-/// Implementations must return the source exception type name on HTTP errors
-/// so attempt diagnostics match the original router.
+/// Implementations return a diagnostic string for HTTP errors.
 pub trait Phase0Client {
     fn get<'a>(
         &'a self,

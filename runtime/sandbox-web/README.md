@@ -20,6 +20,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
 | `pooled_grid` | Session-pool adapter for future curl execution through the admitted OpenShell sandbox |
 | `phase0` | Six official public-endpoint route decisions with per-target RoE and SSRF gates and async HTTP/yt-dlp callbacks |
+| `pooled_phase0` | Session-pool HTTP adapter for Phase 0, with checked redirect hops; yt-dlp remains unavailable |
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 
 From the repository root, with Rust 1.100 installed:
@@ -72,8 +73,11 @@ response bytes and rejected redirect targets. The scheduler returns
 It is not wired into the active Python command or browser fallback. The
 [Phase 0 verification](../../docs/verification/rust-sandbox-web-phase0-20261205.md)
 compares the six platform routers with Python source cases. Its callbacks have
-no live HTTP or yt-dlp implementation yet. Future adapters must enforce
-redirect-hop safety and the admitted OpenShell network policy.
+an HTTP implementation through `PooledPhase0Client`, covered by the
+[Phase 0 HTTP verification](../../docs/verification/rust-sandbox-web-phase0-http-20261205.md).
+That adapter checks redirect hops through `SessionPool`; yt-dlp remains
+unavailable until a subprocess adapter can retain the admitted OpenShell
+network policy.
 The [fetch-tier verification](../../docs/verification/rust-sandbox-web-fetch-tiers-20261205.md)
 compares Python `_fetch_core` with Phase 0 enabled and Playwright disabled.
 `run_phase0_then_grid` keeps a Phase 0 success terminal and returns the typed

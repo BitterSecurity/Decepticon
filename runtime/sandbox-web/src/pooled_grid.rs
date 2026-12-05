@@ -6,7 +6,7 @@ use std::pin::Pin;
 use crate::safety::{DnsResolver, SafetyPolicy};
 use crate::scheduler::{CurlRequest, GridClient, GridOptions, GridOutcome, GridResponse, run_grid};
 use crate::session_pool::{RequestSpec, SessionPool};
-use crate::transport::{FetchError, FetchOutcome};
+use crate::transport::{FetchOutcome, error_text};
 use crate::url_transforms::TransformError;
 use crate::waf_detector::ProfileCatalog;
 
@@ -72,19 +72,6 @@ fn grid_response(outcome: FetchOutcome) -> GridResponse {
         headers: outcome.response.headers,
         cookies: outcome.response.cookies,
         url: crate::reporting::ResponseUrl::Text(outcome.final_url),
-    }
-}
-
-fn error_text(error: FetchError) -> String {
-    match error {
-        FetchError::OutOfScope(url) => format!("roe_out_of_scope:{url}"),
-        FetchError::OutOfScopeRedirect(url) => format!("roe_redirect_blocked:{url}"),
-        FetchError::SsrfBlocked(reason) => format!("ssrf_blocked:{reason}"),
-        FetchError::SsrfRedirectBlocked(reason) => format!("ssrf_redirect_blocked:{reason}"),
-        FetchError::InvalidUrl(reason) => format!("invalid_url:{reason}"),
-        FetchError::InvalidRedirect(reason) => format!("invalid_redirect:{reason}"),
-        FetchError::Network(reason) => reason,
-        FetchError::TooManyRedirects => "too_many_redirects".to_owned(),
     }
 }
 

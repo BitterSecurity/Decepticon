@@ -43,6 +43,19 @@ pub enum FetchError {
     TooManyRedirects,
 }
 
+pub(crate) fn error_text(error: FetchError) -> String {
+    match error {
+        FetchError::OutOfScope(url) => format!("roe_out_of_scope:{url}"),
+        FetchError::OutOfScopeRedirect(url) => format!("roe_redirect_blocked:{url}"),
+        FetchError::SsrfBlocked(reason) => format!("ssrf_blocked:{reason}"),
+        FetchError::SsrfRedirectBlocked(reason) => format!("ssrf_redirect_blocked:{reason}"),
+        FetchError::InvalidUrl(reason) => format!("invalid_url:{reason}"),
+        FetchError::InvalidRedirect(reason) => format!("invalid_redirect:{reason}"),
+        FetchError::Network(reason) => reason,
+        FetchError::TooManyRedirects => "too_many_redirects".to_owned(),
+    }
+}
+
 pub trait HttpGet {
     fn get<'a>(
         &'a self,
