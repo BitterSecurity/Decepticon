@@ -209,8 +209,20 @@ repositories do not currently contain a Dockerfile to reuse.
 
 `containers/quantum-agent.Dockerfile` is a multi-stage development image that
 fetches locked public Quantum crates and includes both the server and
-Rust time-window resumer binaries. It has not replaced the default Compose
-service. The one-click migration requires the same
+Rust time-window resumer binaries. `docker-compose.quantum.yml` provides an
+explicit local preview. It replaces the Compose `langgraph` and
+`time-window-resumer` processes with those binaries while retaining the
+`langgraph` service name used by the existing CLI and OpsControl mount. The
+default Compose file still starts Python. The preview requires an existing
+`.env` with a working LiteLLM provider, a `DECEPTICON_QUANTUM_MODEL` alias from
+`config/litellm.yaml`, and the host UID/GID. Compose mounts
+`LITELLM_MASTER_KEY` as a read-only file secret; the Rust server passes its
+path to the real `ChatOpenAi` model. It rejects an unreadable key or mounted
+OpsControl socket at startup. See
+[`docs/verification/rust-quantum-compose-preview-20261206.md`](../../docs/verification/rust-quantum-compose-preview-20261206.md)
+for the exact local command and measured limits. This preview has no configured
+`DATABASE_URI`, so checkpoints are lost when the Rust API container restarts.
+The one-click migration requires the same
 localhost-only port binding, durable local checkpoint storage, sandbox access,
 workspace persistence, and the launcher's
 readiness contract. Switch the Compose service only after the domain tools,

@@ -1,0 +1,42 @@
+# Opt-in local preview of the Rust Quantum Agent runtime. The default stack
+# still uses the Python LangGraph image until parity and migration are verified.
+services:
+  langgraph:
+    image: decepticon-quantum-agent:local
+    build:
+      context: .
+      dockerfile: containers/quantum-agent.Dockerfile
+    user: ${DECEPTICON_QUANTUM_UID:?set the host UID}:${DECEPTICON_QUANTUM_GID:?set the host GID}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |-
+        test -r /run/secrets/decepticon_litellm_key ||
+        { echo 'Quantum model key is unreadable' >&2; exit 1; };
+        if test -e /var/run/decepticon-ops.sock; then
+          test -S /var/run/decepticon-ops.sock &&
+          test -r /var/run/decepticon-ops.sock ||
+          { echo 'OpsControl socket is unreadable by the Quantum runtime user' >&2; exit 1; };
+        fi;
+        exec decepticon-quantum-server --host 0.0.0.0 --port 2024
+    environment:
+      DECEPTICON_QUANTUM_MODEL_BASE_URL: http://litellm:4000/v1
+      DECEPTICON_QUANTUM_MODEL: ${DECEPTICON_QUANTUM_MODEL:?choose a LiteLLM model alias}
+      DECEPTICON_QUANTUM_MODEL_KEY_FILE: /run/secrets/decepticon_litellm_key
+    secrets:
+      - decepticon_litellm_key
+    healthcheck:
+      test: ["CMD", "decepticon-quantum-server", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: ${DECEPTICON_STARTUP_TIMEOUT_SECONDS:-600}s
+
+  time-window-resumer:
+    image: decepticon-quantum-agent:local
+    entrypoint: ["decepticon-time-window-resume"]
+    command: ["--watch", "--url", "http://langgraph:2024"]
+    user: ${DECEPTICON_QUANTUM_UID:?set the host UID}:${DECEPTICON_QUANTUM_GID:?set the host GID}
+
+secrets:
+  decepticon_litellm_key:
+    environment: LITELLM_MASTER_KEY
