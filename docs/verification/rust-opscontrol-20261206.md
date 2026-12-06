@@ -57,7 +57,10 @@ passed in 1m 10s. The merged-source focused OpsControl suite passed 3/3 with
 the live test intentionally ignored after a 2m 09s dependency rebuild. The
 full library suite passed 292 tests with 2 intentional live-test ignores.
 Package Clippy and library/test-target Clippy passed with `-D warnings`;
-format and diff checks passed.
+format and diff checks passed. A package-wide `cargo +1.100 test --locked -p
+decepticon-quantum-runtime` also exited successfully after 47.65s of
+incremental compilation, covering the library, server binary, integration
+tests and doctests on this merged head.
 
 ## Cutover gate
 
