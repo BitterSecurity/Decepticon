@@ -1,0 +1,132 @@
+use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::UnixListener;
+
+#[tokio::test]
+async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
+    let root = tempfile::tempdir().unwrap();
+    let socket = root.path().join("ops.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let requests = Arc::new(Mutex::new(Vec::<String>::new()));
+    let profile_reads = Arc::new(AtomicUsize::new(0));
+    let seen = requests.clone();
+    let reads = profile_reads.clone();
+    let daemon = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut request = Vec::new();
+            let mut buffer = [0; 4096];
+            loop {
+                let size = stream.read(&mut buffer).await.unwrap();
+                if size == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..size]);
+                if request.windows(4).any(|part| part == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            if request.is_empty() {
+                continue;
+            }
+            let line = String::from_utf8_lossy(&request)
+                .lines()
+                .next()
+                .unwrap()
+                .to_owned();
+            seen.lock().unwrap().push(line.clone());
+            let body = if line.contains("/v1/profiles/ad/start") {
+                json!({"workload":"ad","state":"starting"})
+            } else if line.contains("/v1/profiles/ad/stop") {
+                json!({"workload":"ad","state":"stopped"})
+            } else if line.contains("/v1/engagements/") {
+                json!({"engagement":"eng 1","stopped":[]})
+            } else if line.contains("/v1/profiles") {
+                let read = reads.fetch_add(1, Ordering::SeqCst);
+                let state = match read {
+                    0 => "starting",
+                    1 | 2 => "running",
+                    _ => "stopped",
+                };
+                json!([
+                    {"workload":"ad","state":state,"engagement_id":"eng-1","since":"now"},
+                    {"workload":"c2-havoc","state":"running","engagement_id":"eng-2"}
+                ])
+            } else {
+                json!({"backend":"test","allowlist":["ad"]})
+            };
+            let body = body.to_string();
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            stream.write_all(response.as_bytes()).await.unwrap();
+        }
+    });
+
+    let client = Arc::new(OpsClient::new(socket).unwrap());
+    assert!(client.available());
+    assert_eq!(
+        client.start("ad", Some("eng 1")).await.unwrap()["state"],
+        "starting"
+    );
+    assert_eq!(client.health().await.unwrap()["backend"], "test");
+    client.stop("ad").await.unwrap();
+    client.cleanup("eng 1").await.unwrap();
+    let notification = OpsNotificationMiddleware::new(client);
+    assert_eq!(notification.poll("eng-1").await, None);
+    let ready = notification.poll("eng-1").await.unwrap();
+    assert!(ready.contains("starting->running"));
+    assert!(!ready.contains("c2-havoc"));
+    assert_eq!(notification.poll("eng-1").await, None);
+    assert!(
+        notification
+            .poll("eng-1")
+            .await
+            .unwrap()
+            .contains("running->stopped")
+    );
+    assert!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| { line.starts_with("POST /v1/profiles/ad/start?engagement=eng+1 ") })
+    );
+    assert!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.starts_with("POST /v1/profiles/ad/stop "))
+    );
+    assert!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.starts_with("POST /v1/engagements/eng%201/cleanup "))
+    );
+    daemon.abort();
+}
+
+#[test]
+fn workload_path_cannot_escape_its_catalog_segment() {
+    assert!(workload(&serde_json::from_value(json!({"workload":"../health"})).unwrap()).is_err());
+    assert!(workload(&serde_json::from_value(json!({"workload":"-ad"})).unwrap()).is_err());
+    assert!(workload(&serde_json::from_value(json!({"workload":"c2-havoc"})).unwrap()).is_ok());
+    let state = serde_json::from_value(json!({"engagement_name":"stale"})).unwrap();
+    assert_eq!(
+        engagement(
+            Some(&json!({"configurable":{"engagement_name":"current"}})),
+            Some(&state)
+        )
+        .as_deref(),
+        Some("current")
+    );
+    assert_eq!(
+        engagement(Some(&json!({"engagement_name":"direct"})), Some(&state)).as_deref(),
+        Some("direct")
+    );
+}
