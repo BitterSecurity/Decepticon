@@ -13,13 +13,19 @@ RUN cargo build --locked --release \
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-RUN mkdir -p /workspace
+RUN groupadd --gid 10001 decepticon \
+    && useradd --uid 10001 --gid decepticon --home-dir /workspace --no-create-home --shell /usr/sbin/nologin decepticon \
+    && mkdir -p /workspace \
+    && chown decepticon:decepticon /workspace
 COPY --from=builder /app/runtime/quantum-agent/target/release/server /usr/local/bin/decepticon-quantum-server
 COPY --from=builder /app/runtime/quantum-agent/target/release/time_window_resume /usr/local/bin/decepticon-time-window-resume
 COPY packages/decepticon/decepticon/skills/ /app/skills/
 
 ENV PORT=2024
 ENV DECEPTICON_SKILLS_ROOT=/app/skills
+ENV HOME=/workspace
+# Mount the model key readable by UID 10001 and keep /workspace writable.
+USER decepticon
 EXPOSE 2024
 HEALTHCHECK --interval=5s --timeout=3s --retries=12 \
     CMD ["decepticon-quantum-server", "healthcheck"]
