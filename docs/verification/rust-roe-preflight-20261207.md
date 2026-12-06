@@ -7,6 +7,9 @@ writing a workspace or approving a target. The Rust route preserves that
 client contract: it limits the body to 1 MiB, checks the required document
 fields and nested types, and returns the digest of the exact submitted bytes
 and the engagement name. Extra document fields remain accepted.
+Malformed document responses use a fixed message so submitted field values
+are not echoed. The deprecated `cleanup_required` field accepts the boolean,
+numeric and short string forms accepted by the Python validator.
 
 This route does not compile an OpenShell network policy. The existing CLI
 fixture and Python RoE template omit `machine_enforcement`, and preflight
@@ -22,7 +25,8 @@ operations.
 - Rust loopback HTTP tests cover the exact fixture hash, extension field,
   1 MiB boundary, malformed or oversized bodies, missing and malformed
   fields, nonempty authorization and target scope, and the existing
-  role-purpose route. The focused Cargo test, server check, Clippy, release
+  role-purpose route. They also cover nonreflection of invalid enum values and
+  legacy boolean forms. The focused Cargo test, server check, Clippy, release
   Docker image, and live CLI flow are pending.
 - This work does not register the optional `vulnresearch` graphs, add bundle
   operations, change OpenShell admission or switch default Compose.

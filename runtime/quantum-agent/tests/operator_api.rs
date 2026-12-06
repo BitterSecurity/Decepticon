@@ -86,6 +86,13 @@ async fn roe_preflight_matches_the_cli_validation_contract() {
     let response = client.post(&url).json(&minimal).send().await.unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::OK);
 
+    for value in [json!("false"), json!(0), json!(1.0)] {
+        let mut candidate = minimal.clone();
+        candidate["cleanup_required"] = value;
+        let response = client.post(&url).json(&candidate).send().await.unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+    }
+
     let mut exact_limit = ROE_FIXTURE.to_vec();
     exact_limit.resize(MAX_ROE_BYTES, b' ');
     let response = client
@@ -146,6 +153,10 @@ async fn roe_preflight_matches_the_cli_validation_contract() {
     malformed_optional["prohibited_actions"] = json!([5]);
     invalid_cases.push(("invalid optional field", malformed_optional));
 
+    let mut invalid_legacy_bool: serde_json::Value = serde_json::from_slice(ROE_FIXTURE).unwrap();
+    invalid_legacy_bool["cleanup_required"] = json!(2);
+    invalid_cases.push(("invalid legacy boolean", invalid_legacy_bool));
+
     let mut sensitive_client: serde_json::Value = serde_json::from_slice(ROE_FIXTURE).unwrap();
     sensitive_client["client"] = json!({"sensitive":"do-not-reflect-this-value"});
     let response = client
@@ -161,6 +172,23 @@ async fn roe_preflight_matches_the_cli_validation_contract() {
             .await
             .unwrap()
             .contains("do-not-reflect-this-value")
+    );
+
+    let mut sensitive_enum: serde_json::Value = serde_json::from_slice(ROE_FIXTURE).unwrap();
+    sensitive_enum["engagement_type"] = json!("do-not-reflect-this-enum");
+    let response = client
+        .post(&url)
+        .json(&sensitive_enum)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        !response
+            .text()
+            .await
+            .unwrap()
+            .contains("do-not-reflect-this-enum")
     );
 
     for (label, candidate) in invalid_cases {

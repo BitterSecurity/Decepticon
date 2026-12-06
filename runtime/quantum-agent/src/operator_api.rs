@@ -7,7 +7,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use sha2::{Digest, Sha256};
 
 const MAX_ROE_BYTES: usize = 1_048_576;
@@ -62,6 +62,31 @@ struct EscalationContact {
     _available: String,
 }
 
+fn deserialize_legacy_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    match value {
+        serde_json::Value::Bool(value) => Ok(value),
+        serde_json::Value::Number(value) => match value.as_f64() {
+            Some(value) if value == 0.0 => Ok(false),
+            Some(value) if value == 1.0 => Ok(true),
+            _ => Err(D::Error::custom("invalid boolean")),
+        },
+        serde_json::Value::String(value) => match value.to_ascii_lowercase().as_str() {
+            "true" | "t" | "yes" | "y" | "on" | "1" => Ok(true),
+            "false" | "f" | "no" | "n" | "off" | "0" => Ok(false),
+            _ => Err(D::Error::custom("invalid boolean")),
+        },
+        _ => Err(D::Error::custom("invalid boolean")),
+    }
+}
+
+fn default_cleanup_required() -> bool {
+    true
+}
+
 #[derive(Deserialize)]
 struct OperatorRoe {
     engagement_name: String,
@@ -91,7 +116,11 @@ struct OperatorRoe {
     authorization_reference: String,
     #[serde(default, rename = "data_handling")]
     _data_handling: String,
-    #[serde(default, rename = "cleanup_required")]
+    #[serde(
+        default = "default_cleanup_required",
+        rename = "cleanup_required",
+        deserialize_with = "deserialize_legacy_bool"
+    )]
     _cleanup_required: bool,
     #[serde(default, rename = "version")]
     _version: String,
@@ -128,11 +157,11 @@ async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, (StatusCode, J
             }),
         ));
     }
-    let roe: OperatorRoe = serde_json::from_slice(&body).map_err(|error| {
+    let roe: OperatorRoe = serde_json::from_slice(&body).map_err(|_| {
         (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(InvalidRoe {
-                detail: format!("Invalid RoE: {error}"),
+                detail: "Invalid RoE document.".into(),
             }),
         )
     })?;
