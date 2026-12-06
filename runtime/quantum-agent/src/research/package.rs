@@ -224,4 +224,11 @@ mod tests {
         assert!(service.lookup("example", "1.2.3", "PyPI").await.is_empty());
         assert_eq!(requests.load(Ordering::SeqCst), 3);
     }
+
+    #[tokio::test]
+    #[ignore = "requires the live OSV API"]
+    async fn live_osv_query_returns_known_package_advisory() {
+        let ids = DEFAULT_SERVICE.lookup("lodash", "4.17.20", "npm").await;
+        assert!(ids.iter().any(|id| id == "GHSA-29mw-wpgm-hmr9"));
+    }
 }
