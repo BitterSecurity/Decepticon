@@ -1,6 +1,6 @@
 # Rust sandbox web fetch envelope verification
 
-Proposed PR: [#1235](https://github.com/BitterSecurity/Decepticon/pull/1235), stacked on [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234). This crate is not the active sandbox command.
+Proposed PR: [#1235](https://github.com/BitterSecurity/Decepticon/pull/1235), based on `main` after merged [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234). This crate is not the active sandbox command.
 
 ## Source contract and design
 
@@ -21,8 +21,18 @@ The fetch envelope was rebased on #1234 after its public-web yt-dlp guard and
 format and `git diff --check` passed after rebase. The earlier 90/90 crate
 result predates this restack; the shared build coordinator requires 25 GiB of
 free C: space and deferred a focused #1234 Cargo gate at 6.6 GiB, so the
-restacked crate has not yet passed its required local Cargo gate.
+restacked crate had not yet passed its required local Cargo gate.
+
+## Post-merge base acceptance, 2026-12-06
+
+Rebased the fetch envelope onto `main` after #1234 merged. The envelope source
+did not change. The Rust 1.100 all-target crate suite passed **91/91** through
+the shared build coordinator. The current Python `test_main.py` suite passed
+**6/6**; its test count differs from the earlier 8/8 source result above.
+Direct Python probes covered the 15,000 and 15,001 Unicode code-point cases,
+missing workspace, complete-body file write, and failure exit code. Cargo
+format and `git diff --check` passed. No live OpenShell request was run.
 
 ## Limits
 
-This unit does not add a Rust binary, argument parser, search command, browser fallback or Docker cutover. The active OpenShell `/execute` command remains Python. Python's process-salted `hash(url)` is not reproduced; the future caller must supply a numeric tag, and this module applies Python's first-12-decimal-digits rule. Empty workspace paths are treated as absent, matching the Python CLI. Other file writes follow Python's best-effort behavior, including symlink following and same-tag overwrite; the caller must provide an approved workspace path. No live OpenShell or end-to-end command flow was run. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
+This unit does not add a Rust binary, argument parser, search command, browser fallback or Docker cutover. The active OpenShell `/execute` command remains Python. Python's process-salted `hash(url)` is not reproduced; the future caller must supply a numeric tag, and this module applies Python's first-12-decimal-digits rule. Empty workspace paths are treated as absent, matching the Python CLI. Other file writes follow Python's best-effort behavior, including symlink following and same-tag overwrite; the caller must provide an approved workspace path. No live OpenShell or end-to-end command flow was run. The PR checks report CI and security results for the final revision.
