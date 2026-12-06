@@ -4,12 +4,15 @@ The #1263 focused Rust test run used `cargo +1.100 test --locked --lib verificat
 
 After merging `main` at `a7c18310caa5347fd0df6d7e66bf1fe64dd6fb4b`, the server check passed. Harness 0.0.2 renamed the test helper to `create_quantum_agent`; the first library test compilation exposed the old name, which was corrected. The rerun passed 11 focused tests with the live test ignored; the full library run passed 300 tests with 2 ignored. Library Clippy with `-D warnings`, format, and diff checks passed. An isolated OpenShell gateway returned a healthy HTTP 200 response with version 0.1.11 on its local health endpoint. No sandbox has been admitted in this run yet.
 
-To run the opt-in test against a local gateway, make the Decepticon sandbox image available to that gateway and run:
+To run the opt-in test against a local gateway, build the sandbox image from
+the current source and make it available to that gateway. The published
+`:latest` image is missing the managed daemon path described below.
 
 ```sh
+docker build -f containers/sandbox.Dockerfile -t decepticon-sandbox:current-source .
 cd runtime/quantum-agent
 DECEPTICON_OPENSHELL_ENDPOINT=http://127.0.0.1:8080 \
-DECEPTICON_OPENSHELL_IMAGE=ghcr.io/bittersecurity/decepticon-sandbox:latest \
+DECEPTICON_OPENSHELL_IMAGE=decepticon-sandbox:current-source \
 cargo +1.100 test --locked --lib live_openshell_workspace_verifier -- --ignored
 ```
 

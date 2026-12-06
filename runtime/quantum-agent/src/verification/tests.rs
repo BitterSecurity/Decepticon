@@ -432,7 +432,7 @@ async fn canceling_negative_command_kills_the_same_session() {
 
 /// Opt in with a running OpenShell gateway and a Decepticon sandbox image:
 /// DECEPTICON_OPENSHELL_ENDPOINT=http://127.0.0.1:8080 \
-/// DECEPTICON_OPENSHELL_IMAGE=ghcr.io/bittersecurity/decepticon-sandbox:latest \
+/// DECEPTICON_OPENSHELL_IMAGE=decepticon-sandbox:current-source \
 /// cargo test --lib live_openshell_workspace_verifier -- --ignored
 ///
 /// The host fixture is temporary, so this tests admission and the private
