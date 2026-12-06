@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed opt-in Rust Quantum Compose preview ([#1260](https://github.com/BitterSecurity/Decepticon/pull/1260)): run the Quantum Agent server and Rust time-window resumer behind the existing local `langgraph` service name, with an explicit real LiteLLM model alias, a file-mounted model key, non-root host UID/GID, and a dedicated PostgreSQL volume for Quantum checkpoints. The installed default remains Python; checkpoint restart and provider-backed CLI/TUI parity have not been measured. No OSS release or deployment. [Local verification and limits](docs/verification/rust-quantum-compose-preview-20261206.md).
+
 - Proposed Rust event-log middleware ([#1258](https://github.com/BitterSecurity/Decepticon/pull/1258)): record Quantum Agent model and tool activity in the existing engagement `events.jsonl` format, with redacted tool arguments and locked writes. The default Python service remains active; optional research telemetry and live CLI/TUI parity remain open. No OSS release or deployment. [Local verification and limits](docs/verification/rust-event-log-20261206.md).
 
 - Proposed local developer-tooling cleanup ([#1256](https://github.com/BitterSecurity/Decepticon/pull/1256)): stop tracking `.entire/` and `.codex/`, ignore both in Git and Docker build contexts, and make Entire setup optional and local to each clone. Existing local settings and records can be preserved; a fresh clone must opt in to Entire. No application behavior, OSS release, or deployment change. [Local setup](docs/operations/entire-native-development-20261115.md).
