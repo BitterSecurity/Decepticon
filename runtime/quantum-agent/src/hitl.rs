@@ -377,7 +377,7 @@ impl Middleware for HitlApprovalMiddleware {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::prelude::{Fail, GenericFakeChatModel, ModelInfo, tool_fn};
     use std::sync::Mutex;
 
@@ -465,7 +465,7 @@ mod tests {
             "operator approval",
         )]));
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 model,
                 AgentOpts {
                     name: Some("recon".into()),
@@ -563,7 +563,7 @@ mod tests {
             "operator approval",
         )]));
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 model,
                 AgentOpts {
                     name: Some("recon".into()),
@@ -626,7 +626,7 @@ mod tests {
             messages::ai("done", None, &[]),
         ]));
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 model,
                 AgentOpts {
                     name: Some("recon".into()),

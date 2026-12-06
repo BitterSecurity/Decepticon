@@ -116,7 +116,7 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::prelude::{ChatModel, Input, RunOpts, Saver, invoke_v2, tool_fn};
     use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
     use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
@@ -232,7 +232,7 @@ mod tests {
         )
         .into_ref();
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 Arc::new(HeadroomModel(calls.clone())),
                 AgentOpts {
                     tools: vec![tool],

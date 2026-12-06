@@ -29,8 +29,9 @@ but unreachable cases instead of silently dropping the four tools. An absent
 implicit socket still permits the development server to start without them.
 The focused OpsControl test run passed 3/3 after this change; the separate live
 daemon test remained ignored. Cargo reported one unused-field warning, which
-was removed after the run. That final warning-only edit has not been recompiled
-because C: free space fell below the shared focused-build threshold.
+was removed after the run. The final source passed the focused OpsControl
+tests again on 2026-12-07: 3 passed, 1 intentionally ignored. A package-scoped
+server and library `cargo +1.100 check --locked` passed in 2m 49s.
 Before this socket-selection change, `cargo +1.100 check --locked --lib --bins`
 and Clippy for library, binaries, and tests with `-D warnings` passed. Cargo
 commands used the shared build
@@ -44,6 +45,19 @@ No workload was started or stopped. The daemon exited normally and the
 isolated directory was removed. This confirms the read-only wire contract
 against a real launcher daemon, but not the current source build or a full
 agent run.
+
+The final source was rechecked against a second isolated installed launcher
+daemon on 2026-12-07. Its owner-only socket returned HTTP health `ok: true`
+with 12 allowlisted workloads; the Rust opt-in read-only test passed 1/1.
+The daemon exited normally and its temporary run directory was removed. The
+branch then merged `main` at `a7c18310caa5347fd0df6d7e66bf1fe64dd6fb4b`
+without rewriting history. That merge brings published Harness 0.0.2 and
+role-model fallback profiles into the same server; the merged package check
+passed in 1m 10s. The merged-source focused OpsControl suite passed 3/3 with
+the live test intentionally ignored after a 2m 09s dependency rebuild. The
+full library suite passed 292 tests with 2 intentional live-test ignores.
+Package Clippy and library/test-target Clippy passed with `-D warnings`;
+format and diff checks passed.
 
 ## Cutover gate
 

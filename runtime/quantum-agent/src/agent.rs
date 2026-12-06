@@ -5,7 +5,7 @@ pub mod prompt;
 use std::sync::Arc;
 
 use quantum_agent_harness::agents::{
-    AgentOpts, Middleware, MiddlewareRef, create_agent, system_message,
+    AgentOpts, Middleware, MiddlewareRef, create_quantum_agent, system_message,
 };
 use quantum_agent_harness::middleware::PatchToolCallsMiddleware;
 use quantum_agent_harness::prelude::*;
@@ -229,7 +229,7 @@ fn build_agent_named(
                 .map_err(|error| Fail::Py("ValueError", error))?,
         ));
     }
-    create_agent(
+    create_quantum_agent(
         model,
         AgentOpts {
             name: Some(name),

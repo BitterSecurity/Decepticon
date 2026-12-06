@@ -1,5 +1,5 @@
 use super::*;
-use quantum_agent_harness::agents::{AgentOpts, create_agent};
+use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
 use quantum_agent_harness::prelude::{
     ChatModel, GenericFakeChatModel, RunOpts, Saver, SubAgentMiddleware, invoke_v2, messages,
 };
@@ -72,7 +72,7 @@ impl ChatModel for CapturingModel {
 #[tokio::test]
 async fn model_receives_role_scoped_workflow_contract() {
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let graph = create_agent(
+    let graph = create_quantum_agent(
         Arc::new(CapturingModel(seen.clone())),
         AgentOpts {
             middleware: vec![Arc::new(WorkflowMiddleware::bundled("recon").unwrap())],
@@ -101,7 +101,7 @@ async fn model_receives_role_scoped_workflow_contract() {
 async fn graph_pins_selected_workflow_outside_external_input() {
     let model = Arc::new(GenericFakeChatModel::new([json!("ready"), json!("again")]));
     let graph = Arc::new(
-        create_agent(
+        create_quantum_agent(
             model,
             AgentOpts {
                 middleware: vec![Arc::new(WorkflowMiddleware::bundled("decepticon").unwrap())],
@@ -152,7 +152,7 @@ async fn graph_pins_selected_workflow_outside_external_input() {
 #[tokio::test]
 async fn legacy_opplan_checkpoint_receives_policy_only_pin() {
     let graph = Arc::new(
-        create_agent(
+        create_quantum_agent(
             Arc::new(GenericFakeChatModel::new([json!("ready"), json!("again")])),
             AgentOpts {
                 middleware: vec![
@@ -211,7 +211,7 @@ async fn legacy_opplan_checkpoint_receives_policy_only_pin() {
 async fn planning_pin_is_separate_and_rejects_execution_workflows() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let graph = Arc::new(
-        create_agent(
+        create_quantum_agent(
             Arc::new(CapturingModel(seen.clone())),
             AgentOpts {
                 middleware: vec![Arc::new(WorkflowMiddleware::bundled_planning().unwrap())],
@@ -287,7 +287,7 @@ async fn planning_pin_is_separate_and_rejects_execution_workflows() {
 async fn resumed_parent_passes_its_pinned_workflow_to_specialist() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let child = Arc::new(
-        create_agent(
+        create_quantum_agent(
             Arc::new(CapturingModel(seen.clone())),
             AgentOpts {
                 middleware: vec![Arc::new(WorkflowMiddleware::bundled("recon").unwrap())],
@@ -318,7 +318,7 @@ async fn resumed_parent_passes_its_pinned_workflow_to_specialist() {
             .any(|key| key == "workflow_snapshot")
     );
     let parent = Arc::new(
-        create_agent(
+        create_quantum_agent(
             Arc::new(ParentModel(AtomicUsize::new(0))),
             AgentOpts {
                 middleware: vec![

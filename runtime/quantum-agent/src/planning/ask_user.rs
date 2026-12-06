@@ -170,7 +170,7 @@ pub fn tool() -> ToolRef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::prelude::{
         GenericFakeChatModel, Input, RunOpts, Saver, invoke_v2, messages,
     };
@@ -230,7 +230,7 @@ mod tests {
     #[tokio::test]
     async fn question_interrupts_and_resumes_with_clean_answer() {
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 Arc::new(GenericFakeChatModel::new([
                     messages::ai(
                         "",

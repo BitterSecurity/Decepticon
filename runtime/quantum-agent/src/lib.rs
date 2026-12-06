@@ -13,6 +13,7 @@ pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
 pub mod model_override;
+pub mod operator_api;
 pub mod opplan;
 #[cfg(unix)]
 pub mod opscontrol;
@@ -21,6 +22,7 @@ pub mod prompt_injection_shield;
 pub mod references;
 pub mod reporting;
 pub mod research;
+pub mod role_models;
 pub mod roles;
 pub mod run_controls;
 pub mod sandbox;
