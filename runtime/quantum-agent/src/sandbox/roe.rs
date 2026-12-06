@@ -438,7 +438,7 @@ fn intersects(allow: &(String, String), deny: &(String, String)) -> bool {
     true
 }
 
-fn python_canonical(value: &Value) -> Result<Vec<u8>, String> {
+pub(crate) fn python_canonical(value: &Value) -> Result<Vec<u8>, String> {
     fn write_string(value: &str, output: &mut String) -> Result<(), String> {
         let escaped = serde_json::to_string(value).map_err(|error| error.to_string())?;
         for ch in escaped.chars() {
@@ -625,6 +625,8 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
     let policy = json!({
         "version":1,
         "filesystem_policy":{"include_workdir":true,"read_write":["/dev/ptmx","/dev/tty","/dev/pts"]},
+        "landlock":{"compatibility":"hard_requirement"},
+        "process":{"run_as_user":"1000","run_as_group":"1000"},
         "network_policies":{
             "roe_in_scope":{"name":"roe-in-scope","endpoints":endpoints,"binaries":binaries},
             "osint_allowance":osint_rule
@@ -752,6 +754,19 @@ mod tests {
     }
 
     #[test]
+    fn native_startup_policy_gets_a_new_immutable_sandbox_binding() {
+        let options = PolicyOptions::from_values(&HashMap::new()).expect("options");
+        let policy = compile_openshell_policy(&json!({"in_scope":["example.com"]}), &options);
+        let old_hash = "e91330a791f6820537e0a88b9ac224fd64ddab8e7b84599120c87aaf52833dee";
+        let approval = format!("{:x}", Sha256::digest(b"approved"));
+        assert_ne!(policy.canonical_hash, old_hash);
+        assert_ne!(
+            sandbox_name("/tmp/native-policy", &policy.canonical_hash, &approval).unwrap(),
+            sandbox_name("/tmp/native-policy", old_hash, &approval).unwrap()
+        );
+    }
+
+    #[test]
     fn recorded_python_policy_cases_match() {
         for line in include_str!("../../fixtures/policy_compiler.jsonl").lines() {
             let record: Value = serde_json::from_str(line).expect("record");
@@ -780,11 +795,24 @@ mod tests {
                 continue;
             }
             let compiled = compile_openshell_policy(&record["machine"], &options.expect(name));
-            assert_eq!(compiled.policy, record["result"]["policy"], "{name} policy");
-            assert_eq!(
-                compiled.canonical_hash, record["result"]["canonical_hash"],
-                "{name} hash"
-            );
+            let mut historical = compiled.policy.clone();
+            if let Some(object) = historical.as_object_mut() {
+                object.remove("landlock");
+                object.remove("process");
+            }
+            assert_eq!(historical, record["result"]["policy"], "{name} policy");
+            if !compiled.canonical_hash.is_empty() {
+                assert_eq!(
+                    format!(
+                        "{:x}",
+                        Sha256::digest(python_canonical(&historical).unwrap())
+                    ),
+                    record["result"]["canonical_hash"],
+                    "{name} historical hash"
+                );
+                assert_ne!(compiled.canonical_hash, record["result"]["canonical_hash"]);
+                verify_compiled_hash(&compiled).expect("native startup policy is hash-bound");
+            }
             assert_eq!(
                 json!(compiled.errors),
                 record["result"]["errors"],
