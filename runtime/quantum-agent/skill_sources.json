@@ -1,0 +1,121 @@
+{
+  "source_commit": "6b15092d2e0b41f2ef5af79a16333582cc3fb353",
+  "roles": {
+    "decepticon": [
+      "/skills/standard/decepticon/",
+      "/skills/shared/"
+    ],
+    "soundwave": [
+      "/skills/standard/soundwave/",
+      "/skills/shared/"
+    ],
+    "recon": [
+      "/skills/standard/recon/",
+      "/skills/shared/"
+    ],
+    "exploit": [
+      "/skills/standard/exploit/",
+      "/skills/shared/"
+    ],
+    "postexploit": [
+      "/skills/standard/postexploit/",
+      "/skills/shared/"
+    ],
+    "analyst": [
+      "/skills/standard/analyst/",
+      "/skills/shared/"
+    ],
+    "reverser": [
+      "/skills/standard/reverser/",
+      "/skills/shared/"
+    ],
+    "contract_auditor": [
+      "/skills/standard/contracts/",
+      "/skills/shared/"
+    ],
+    "cloud_hunter": [
+      "/skills/standard/cloud_hunter/",
+      "/skills/shared/"
+    ],
+    "ad_operator": [
+      "/skills/standard/ad/",
+      "/skills/shared/"
+    ],
+    "phisher": [
+      "/skills/standard/phisher/",
+      "/skills/shared/"
+    ],
+    "mobile_operator": [
+      "/skills/standard/mobile/",
+      "/skills/shared/"
+    ],
+    "wireless_operator": [
+      "/skills/standard/wireless/",
+      "/skills/shared/"
+    ],
+    "osint_operator": [
+      "/skills/standard/osint/",
+      "/skills/shared/"
+    ],
+    "iot_operator": [
+      "/skills/standard/iot/",
+      "/skills/shared/"
+    ],
+    "ics_operator": [
+      "/skills/standard/ics/",
+      "/skills/shared/"
+    ],
+    "forensicator": [
+      "/skills/standard/dfir/",
+      "/skills/shared/"
+    ],
+    "supply_chain_operator": [
+      "/skills/standard/supply-chain/",
+      "/skills/shared/"
+    ],
+    "vulnresearch": [
+      "/skills/plugins/vulnresearch/",
+      "/skills/shared/"
+    ],
+    "detector": [
+      "/skills/plugins/detector/",
+      "/skills/standard/analyst/",
+      "/skills/shared/"
+    ],
+    "verifier": [
+      "/skills/plugins/verifier/",
+      "/skills/standard/analyst/",
+      "/skills/shared/"
+    ],
+    "finding_reporter": [
+      "/skills/standard/finding_reporter/",
+      "/skills/shared/"
+    ],
+    "patcher": [
+      "/skills/plugins/patcher/",
+      "/skills/standard/analyst/",
+      "/skills/shared/"
+    ],
+    "scanner": [
+      "/skills/plugins/scanner/",
+      "/skills/standard/analyst/",
+      "/skills/shared/"
+    ],
+    "exploiter": [
+      "/skills/plugins/exploiter/",
+      "/skills/standard/analyst/",
+      "/skills/shared/"
+    ]
+  },
+  "benchmark_roles": [
+    "decepticon",
+    "soundwave",
+    "recon",
+    "exploit",
+    "postexploit",
+    "analyst",
+    "reverser",
+    "cloud_hunter",
+    "vulnresearch"
+  ]
+}

@@ -1,0 +1,218 @@
+[
+  {
+    "directory": "bug-bounty",
+    "id": "bug-bounty",
+    "version": "2",
+    "sha256": "6c374bc2ec47eb189a7aeb099c6aef586952fd0cab8080cc1518765bb0b09980",
+    "compiled": {
+      "decepticon": {
+        "sha256": "eb9770e2971af4e38aec8ea3597dbaf88ea99965e0ca1d0d1ba16e8675f35734",
+        "length": 11402
+      },
+      "recon": {
+        "sha256": "7fac46968ed824c4e37057a438708d271493eae6d7cba285e8dc55f6657eda82",
+        "length": 3869
+      },
+      "soundwave": {
+        "sha256": "7bf00666587d7342ab4d46a490bb32fdec91c138f53f0935b974581df4913f5b",
+        "length": 3019
+      },
+      "exploit": {
+        "sha256": "f3dad6eacb1e6439b144366d436b9d267fd5b78a6ec5d83c4fd0b0d23fe41904",
+        "length": 3594
+      }
+    }
+  },
+  {
+    "directory": "bug-bounty-v1",
+    "id": "bug-bounty",
+    "version": "1",
+    "sha256": "16b7b3fa1af268111c975be350faa5ce7e2c2def9078c7f579296922f042747a",
+    "compiled": {
+      "decepticon": {
+        "sha256": "eb8b10f01e100e568b5dcf32c30bc36e4143600d6b5297eb923bd354834927a4",
+        "length": 9964
+      },
+      "recon": {
+        "sha256": "12777d6456d06cb5135156a1c71c28008d0476ac4899c3b2fc12765a01ccf86d",
+        "length": 3047
+      },
+      "soundwave": {
+        "sha256": "8261ff332773d3c00de01c2417903972884652ded5dd75d9acf93273ea7bff88",
+        "length": 2197
+      },
+      "exploit": {
+        "sha256": "a6586e3fce69d5efbe1d170b3091a29ed8f2367e5c1b925273175d53d9337506",
+        "length": 2712
+      }
+    }
+  },
+  {
+    "directory": "pentest",
+    "id": "pentest",
+    "version": "2",
+    "sha256": "4b5420763816292c0b44209a94a8b2d904c7f9578c021c885ca01037789e916a",
+    "compiled": {
+      "decepticon": {
+        "sha256": "6dc187e23f1a020896efcc8262d26d83804fcfb149c8afc4e7c26d95224259b3",
+        "length": 8517
+      },
+      "recon": {
+        "sha256": "eaa667eb9d548429a61056f27d3c11817ef0a769f39388a1d6af0b4723417fc0",
+        "length": 3794
+      },
+      "soundwave": {
+        "sha256": "856072c10618bcea3cdbc9da3b52d786e57b53716d0b00bdfdb1b3df235f7c10",
+        "length": 3039
+      },
+      "exploit": {
+        "sha256": "54345daa82c3e02bb270809640522e603c7331c0df0284ada170253e82c3f357",
+        "length": 3665
+      }
+    }
+  },
+  {
+    "directory": "pentest-v1",
+    "id": "pentest",
+    "version": "1",
+    "sha256": "ae11538895fbd63a50ce93b0c314faf818562aaaa0252cd5e580aa40da2c3504",
+    "compiled": {
+      "decepticon": {
+        "sha256": "fa771db7fe2202c70a5db39e1ed01d10d27cde2466fb580141e45418fac5961c",
+        "length": 7137
+      },
+      "recon": {
+        "sha256": "cdda36fcd6f7895865f264a491aabac6ec0ad8d5dec1af0b686800c2c70e67a4",
+        "length": 2972
+      },
+      "soundwave": {
+        "sha256": "993eb2c404c0f758576548fea4027fee30aa3d00ecfd0150d11eae60300b6911",
+        "length": 2217
+      },
+      "exploit": {
+        "sha256": "5478ef47a9f1a3abd65c5c6440ecc31e1aba765c6adf012feefbf4217a5b3d81",
+        "length": 2783
+      }
+    }
+  },
+  {
+    "directory": "planning",
+    "id": "planning",
+    "version": "1",
+    "sha256": "e492ac0b6676bc273f7c41603db42c31926d501eea1d320ed50504b5b057a63d",
+    "compiled": {
+      "decepticon": {
+        "sha256": "491b2e11ba85fa1ec4b652323ffa9de81fb2c2cd1e44a3eb463ac21f5687f7d1",
+        "length": 1612
+      },
+      "recon": {
+        "sha256": "491b2e11ba85fa1ec4b652323ffa9de81fb2c2cd1e44a3eb463ac21f5687f7d1",
+        "length": 1612
+      },
+      "soundwave": {
+        "sha256": "3d1a83c5da6f16af64c45dafd7500e7bf485bff30953de72304efd9697526985",
+        "length": 8731
+      },
+      "exploit": {
+        "sha256": "491b2e11ba85fa1ec4b652323ffa9de81fb2c2cd1e44a3eb463ac21f5687f7d1",
+        "length": 1612
+      }
+    }
+  },
+  {
+    "directory": "red-team",
+    "id": "red-team",
+    "version": "2",
+    "sha256": "193101a5b8f80adcf140091d4dac5349be1f2eb8a19dfb8db3854486866d1063",
+    "compiled": {
+      "decepticon": {
+        "sha256": "4959aefea55db037d106b5271df0a05dbb3009dafabee0613f66ab6e5e22c3f2",
+        "length": 10907
+      },
+      "recon": {
+        "sha256": "3354e9cc818cb5bff8a8756466012a253741442517f938f5d1c644190ab6dc38",
+        "length": 3717
+      },
+      "soundwave": {
+        "sha256": "03fea62741f1838715b713d5981a67ae7d2b5f0ff5fdba6eaa2466c1dd84f7df",
+        "length": 3024
+      },
+      "exploit": {
+        "sha256": "65f8d9bdbf0d151da4c0b0d26554ea07f4c906f7b5ef4167580cfc6242ff2293",
+        "length": 3780
+      }
+    }
+  },
+  {
+    "directory": "red-team-v1",
+    "id": "red-team",
+    "version": "1",
+    "sha256": "87b47e54ca7c76553c2c5f107c3e67351f28dd13c6c679a596ebc2e774f741d3",
+    "compiled": {
+      "decepticon": {
+        "sha256": "bfb0bdf4578d29368d995b6c51585acd92823a9ef3f2b9495b1340e1b2ab518a",
+        "length": 9527
+      },
+      "recon": {
+        "sha256": "45553a16e7319e710b14acaf858428f0976c258a674e12c17c6a397622b73603",
+        "length": 2895
+      },
+      "soundwave": {
+        "sha256": "4d5cdc0f2cecfee8365cc67d7aa38915dd0a2296db41257fae78f36e8a19a759",
+        "length": 2202
+      },
+      "exploit": {
+        "sha256": "2cd50992705f3f8274cadd927ac32ec1d0f1abb276b7a90a92517a38b244f6d9",
+        "length": 2898
+      }
+    }
+  },
+  {
+    "directory": "vulnerability-research",
+    "id": "vulnerability-research",
+    "version": "2",
+    "sha256": "c9a5b808da78022d7b367aab951395c73fcdba1a12c39c67d35984395442b5fc",
+    "compiled": {
+      "decepticon": {
+        "sha256": "2fbd110ea80da2ef6cefb765ce6ddd06e6fcccffa6c70f6a51da622d61e2a583",
+        "length": 7440
+      },
+      "recon": {
+        "sha256": "7ca304245de7a65cb5b2d418745fc5ec8ab8102bbe5cf77cc95ba3b7c48625e6",
+        "length": 3046
+      },
+      "soundwave": {
+        "sha256": "7ca304245de7a65cb5b2d418745fc5ec8ab8102bbe5cf77cc95ba3b7c48625e6",
+        "length": 3046
+      },
+      "exploit": {
+        "sha256": "20e37ebb4d87a82fdb1b87560c0246e54ace0d197f1d0b87881541bcb66ec655",
+        "length": 3846
+      }
+    }
+  },
+  {
+    "directory": "vulnerability-research-v1",
+    "id": "vulnerability-research",
+    "version": "1",
+    "sha256": "78a812e8ff5da2dc9e10cb5eecde316580e17c0ffaa8dd1b38244ff793ff3bcc",
+    "compiled": {
+      "decepticon": {
+        "sha256": "ac66906fd730e589538cb9bfd9f1c1c2f289afd99326e7ccdbeba7e6fc708575",
+        "length": 6026
+      },
+      "recon": {
+        "sha256": "724a29473a936ecd2bb55b84c84ca3fd3f65098bdc19e3a7f3248f7f2b9a6774",
+        "length": 2224
+      },
+      "soundwave": {
+        "sha256": "724a29473a936ecd2bb55b84c84ca3fd3f65098bdc19e3a7f3248f7f2b9a6774",
+        "length": 2224
+      },
+      "exploit": {
+        "sha256": "c2979a91860c78c2a7235dfdb3ea1ad6b79f4e2330a3bccca982ac5052f9d8f4",
+        "length": 3024
+      }
+    }
+  }
+]

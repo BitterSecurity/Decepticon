@@ -1,0 +1,375 @@
+//! RoE execution windows: pause resumable runs, end runs without a checkpointer.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use chrono::{DateTime, Utc};
+use quantum_agent_harness::agents::{Fut, HookOut, Middleware};
+use quantum_agent_harness::prelude::{Fail, NodeCtx, StateKey, messages};
+use serde_json::{Map, Value, json};
+
+const STOP_KEY: &str = "decepticon_time_window_stop";
+const PAUSE_KIND: &str = "decepticon.time_window";
+
+#[derive(Clone, Debug, Default)]
+struct Windows {
+    authorized: Vec<(DateTime<Utc>, DateTime<Utc>)>,
+    blackout: Vec<(DateTime<Utc>, DateTime<Utc>)>,
+}
+
+#[derive(Clone, Debug)]
+struct Decision {
+    code: &'static str,
+    detail: String,
+}
+
+fn parse_windows(value: Option<&Value>) -> Vec<(DateTime<Utc>, DateTime<Utc>)> {
+    let Some(items) = value.and_then(Value::as_array) else {
+        return vec![];
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let (start, end) = if let Some(pair) = item.as_array().filter(|pair| pair.len() == 2) {
+                (pair.first(), pair.get(1))
+            } else {
+                (item.get("start"), item.get("end"))
+            };
+            let start = DateTime::parse_from_rfc3339(start?.as_str()?)
+                .ok()?
+                .with_timezone(&Utc);
+            let end = DateTime::parse_from_rfc3339(end?.as_str()?)
+                .ok()?
+                .with_timezone(&Utc);
+            (end > start).then_some((start, end))
+        })
+        .collect()
+}
+
+fn load_windows(workspace: Option<&str>) -> Windows {
+    let Some(workspace) = workspace else {
+        return Windows::default();
+    };
+    let path = Path::new(workspace).join("plan/roe.json");
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return Windows::default();
+    };
+    let Ok(roe) = serde_json::from_str::<Value>(&raw) else {
+        return Windows::default();
+    };
+    let Some(machine) = roe.get("machine_enforcement").and_then(Value::as_object) else {
+        return Windows::default();
+    };
+    Windows {
+        authorized: parse_windows(machine.get("authorized_windows")),
+        blackout: parse_windows(machine.get("blackout_windows")),
+    }
+}
+
+fn evaluate(now: DateTime<Utc>, windows: &Windows) -> Option<Decision> {
+    for (start, end) in &windows.blackout {
+        if *start <= now && now < *end {
+            return Some(Decision {
+                code: "BLACKOUT_WINDOW",
+                detail: format!(
+                    "{} falls inside blackout window {}..{}",
+                    now.to_rfc3339(),
+                    start.to_rfc3339(),
+                    end.to_rfc3339()
+                ),
+            });
+        }
+    }
+    if !windows.authorized.is_empty()
+        && !windows
+            .authorized
+            .iter()
+            .any(|(start, end)| *start <= now && now < *end)
+    {
+        return Some(Decision {
+            code: "OUTSIDE_TESTING_WINDOW",
+            detail: format!(
+                "{} is outside all authorized testing windows",
+                now.to_rfc3339()
+            ),
+        });
+    }
+    None
+}
+
+fn next_allowed_at(now: DateTime<Utc>, windows: &Windows) -> Option<DateTime<Utc>> {
+    let mut candidates = vec![now];
+    candidates.extend(
+        windows
+            .authorized
+            .iter()
+            .map(|(start, _)| *start)
+            .filter(|start| *start > now),
+    );
+    candidates.extend(
+        windows
+            .blackout
+            .iter()
+            .map(|(_, end)| *end)
+            .filter(|end| *end > now),
+    );
+    candidates.sort_unstable();
+    candidates.dedup();
+    candidates
+        .into_iter()
+        .find(|candidate| evaluate(*candidate, windows).is_none())
+}
+
+type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
+
+pub struct TimeWindowMiddleware {
+    clock: Clock,
+    pause: Option<bool>,
+}
+
+impl Default for TimeWindowMiddleware {
+    fn default() -> Self {
+        Self {
+            clock: Arc::new(Utc::now),
+            pause: None,
+        }
+    }
+}
+
+impl TimeWindowMiddleware {
+    #[cfg(test)]
+    fn with_clock(clock: Clock, pause: Option<bool>) -> Self {
+        Self { clock, pause }
+    }
+
+    fn check(
+        &self,
+        state: &Map<String, Value>,
+        ctx: &NodeCtx,
+        phase: &str,
+    ) -> Result<HookOut, Fail> {
+        let workspace = state.get("workspace_path").and_then(Value::as_str);
+        let windows = load_windows(workspace);
+        loop {
+            let now = (self.clock)();
+            let Some(decision) = evaluate(now, &windows) else {
+                return Ok(None);
+            };
+            let resume_at = next_allowed_at(now, &windows).map(|when| when.to_rfc3339());
+            let details = json!({
+                "kind": PAUSE_KIND,
+                "phase": phase,
+                "code": decision.code,
+                "detail": decision.detail,
+                "resume_at": resume_at,
+                "workspace_path": workspace,
+            });
+            let pause = self
+                .pause
+                .unwrap_or_else(|| ctx.env().is_some_and(|env| !env.saver.is_null()));
+            if pause && resume_at.is_some() {
+                ctx.interrupt(details)?;
+                continue;
+            }
+            let when = if phase == "start" {
+                "before it started"
+            } else {
+                "during execution"
+            };
+            let resume = resume_at.map_or_else(
+                || " No future authorized window is configured.".to_string(),
+                |at| format!(" The window next opens at {at}."),
+            );
+            let text = format!(
+                "[TIME_WINDOW] Run stopped {when}: {}. {}.{resume}",
+                decision.code, decision.detail
+            );
+            let mut message = messages::ai(text, None, &[]);
+            message["additional_kwargs"] = json!({(STOP_KEY): details});
+            return Ok(Some(vec![
+                ("jump_to".into(), json!("end")),
+                ("messages".into(), json!([message])),
+            ]));
+        }
+    }
+}
+
+impl Middleware for TimeWindowMiddleware {
+    fn name(&self) -> String {
+        "TimeWindowMiddleware".into()
+    }
+    fn channels(&self) -> Vec<(String, StateKey)> {
+        crate::engagement::EngagementContextMiddleware.channels()
+    }
+    fn has_before_agent(&self) -> bool {
+        true
+    }
+    fn before_agent<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move { self.check(state, ctx, "start") })
+    }
+    fn has_before_model(&self) -> bool {
+        true
+    }
+    fn before_model<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move { self.check(state, ctx, "running") })
+    }
+    fn can_jump_to(&self, hook: &str) -> Vec<&'static str> {
+        if hook == "before_agent" || hook == "before_model" {
+            vec!["end"]
+        } else {
+            vec![]
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::prelude::{GenericFakeChatModel, Input, RunOpts, Saver, invoke_v2};
+    use std::sync::Mutex;
+
+    #[test]
+    fn blackout_wins_and_next_allowed_uses_end_boundary() {
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
+            .single()
+            .unwrap();
+        let windows = Windows {
+            authorized: vec![(
+                now - chrono::Duration::hours(1),
+                now + chrono::Duration::hours(2),
+            )],
+            blackout: vec![(
+                now - chrono::Duration::minutes(5),
+                now + chrono::Duration::minutes(5),
+            )],
+        };
+        assert_eq!(evaluate(now, &windows).unwrap().code, "BLACKOUT_WINDOW");
+        assert_eq!(
+            next_allowed_at(now, &windows),
+            Some(now + chrono::Duration::minutes(5))
+        );
+    }
+
+    #[test]
+    fn reads_authorized_windows_from_roe() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("plan")).unwrap();
+        std::fs::write(dir.path().join("plan/roe.json"), r#"{"machine_enforcement":{"authorized_windows":[["2026-11-12T13:00:00+00:00","2026-11-12T14:00:00+00:00"]]}}"#).unwrap();
+        let windows = load_windows(dir.path().to_str());
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
+            .single()
+            .unwrap();
+        assert_eq!(
+            evaluate(now, &windows).unwrap().code,
+            "OUTSIDE_TESTING_WINDOW"
+        );
+        assert_eq!(
+            next_allowed_at(now, &windows),
+            Some(now + chrono::Duration::hours(1))
+        );
+    }
+
+    #[tokio::test]
+    async fn graph_stops_before_model_without_checkpointer() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("plan")).unwrap();
+        std::fs::write(dir.path().join("plan/roe.json"), r#"{"machine_enforcement":{"authorized_windows":[["2026-11-12T13:00:00+00:00","2026-11-12T14:00:00+00:00"]]}}"#).unwrap();
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
+            .single()
+            .unwrap();
+        let graph = create_agent(
+            Arc::new(GenericFakeChatModel::new([json!("should not run")])),
+            AgentOpts {
+                middleware: vec![Arc::new(TimeWindowMiddleware::with_clock(
+                    Arc::new(move || now),
+                    None,
+                ))],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let result = Arc::new(graph)
+            .invoke(json!({
+                "messages": [{"role": "user", "content": "go"}],
+                "workspace_path": dir.path().to_str().unwrap()
+            }))
+            .await
+            .unwrap();
+        let messages = result.value["messages"].as_array().unwrap();
+        let last = messages.last().unwrap();
+        assert_eq!(
+            last["additional_kwargs"][STOP_KEY]["code"],
+            "OUTSIDE_TESTING_WINDOW"
+        );
+        assert_eq!(last["additional_kwargs"][STOP_KEY]["phase"], "start");
+    }
+
+    #[tokio::test]
+    async fn paused_graph_resumes_when_window_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("plan")).unwrap();
+        std::fs::write(dir.path().join("plan/roe.json"), r#"{"machine_enforcement":{"authorized_windows":[["2026-11-12T13:00:00+00:00","2026-11-12T14:00:00+00:00"]]}}"#).unwrap();
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
+            .single()
+            .unwrap();
+        let clock = Arc::new(Mutex::new(now));
+        let read_clock = {
+            let clock = clock.clone();
+            Arc::new(move || *clock.lock().unwrap()) as Clock
+        };
+        let graph = Arc::new(
+            create_agent(
+                Arc::new(GenericFakeChatModel::new([json!("finished")])),
+                AgentOpts {
+                    middleware: vec![Arc::new(TimeWindowMiddleware::with_clock(read_clock, None))],
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+        );
+        let saver = Saver::memory();
+        let paused = invoke_v2(
+            &graph,
+            &saver,
+            "time-window-resume",
+            Input::Value(json!({
+                "messages": [{"role": "user", "content": "go"}],
+                "workspace_path": dir.path().to_str().unwrap()
+            })),
+            &RunOpts::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(paused.typed_interrupts().len(), 1);
+        assert_eq!(paused.typed_interrupts()[0].value["kind"], PAUSE_KIND);
+        *clock.lock().unwrap() = now + chrono::Duration::hours(1);
+        let done = invoke_v2(
+            &graph,
+            &saver,
+            "time-window-resume",
+            Input::Resume(json!({})),
+            &RunOpts::default(),
+        )
+        .await
+        .unwrap();
+        assert!(done.typed_interrupts().is_empty());
+        assert_eq!(
+            messages::content_text(done.value["messages"].as_array().unwrap().last().unwrap()),
+            "finished"
+        );
+    }
+}

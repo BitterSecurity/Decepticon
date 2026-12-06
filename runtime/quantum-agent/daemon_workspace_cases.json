@@ -1,0 +1,42 @@
+[
+  {
+    "workspace": null,
+    "normalized": "/workspace",
+    "mirror_key": "scan"
+  },
+  {
+    "workspace": "/workspace",
+    "normalized": "/workspace",
+    "mirror_key": "scan"
+  },
+  {
+    "workspace": "/workspace/proj",
+    "normalized": "/workspace/proj",
+    "mirror_key": "proj-60ca3ef8:scan"
+  },
+  {
+    "workspace": "/workspace/org/eng-1",
+    "normalized": "/workspace/org/eng-1",
+    "mirror_key": "eng-1-83d9f488:scan"
+  },
+  {
+    "workspace": "/ws",
+    "normalized": "/workspace",
+    "mirror_key": "scan"
+  },
+  {
+    "workspace": "/workspace/a//b",
+    "normalized": "/workspace",
+    "mirror_key": "scan"
+  },
+  {
+    "workspace": "/workspace/a/../b",
+    "normalized": "/workspace/a/../b",
+    "mirror_key": "b-4334eb0a:scan"
+  },
+  {
+    "workspace": "/workspace/a_2.0/",
+    "normalized": "/workspace/a_2.0",
+    "mirror_key": "a_2.0-7535b36f:scan"
+  }
+]

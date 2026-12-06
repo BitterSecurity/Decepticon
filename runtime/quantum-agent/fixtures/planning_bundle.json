@@ -1,0 +1,14 @@
+{
+  "crlf_digest": "a6129eefe90a7dea9fb13fbe95fe320ca41228ec3da45ce568baa1d0f3e54b4a",
+  "digest": "526f3757d691bdf59ece4690d6c40d41f11b329262db2b317c1ed5d409e120e2",
+  "documents": {
+    "abort.json": "{\"engagement_name\": \"autohunt-demo\"}",
+    "cleanup.json": "{\"engagement_name\": \"autohunt-demo\"}",
+    "conops.json": "{\"engagement_name\": \"autohunt-demo\", \"executive_summary\": \"Validate the declared target only.\"}",
+    "contact.json": "{\"engagement_name\": \"autohunt-demo\", \"primary_operator\": {\"name\": \"Operator\", \"role\": \"Primary Operator\", \"channel\": \"local:console\"}}",
+    "data-handling.json": "{\"engagement_name\": \"autohunt-demo\"}",
+    "deconfliction.json": "{\"engagement_name\": \"autohunt-demo\"}",
+    "roe.json": "{\"engagement_name\": \"autohunt-demo\", \"client\": \"Demo\", \"start_date\": \"2026-08-26\", \"end_date\": \"2026-08-27\", \"engagement_type\": \"external\", \"testing_window\": \"24/7\", \"in_scope\": [{\"target\": \"https://target.example\", \"type\": \"web_url\"}], \"authorization_reference\": \"ROE-2026-812\"}",
+    "threat-profile.json": "{\"engagement_name\": \"autohunt-demo\", \"actor_name\": \"External tester\", \"tier\": \"tier-1\", \"sophistication\": \"low\", \"motivation\": \"validation\"}"
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "annotations": [
+    {
+      "tactic_id": "TA0001",
+      "technique_ids": [
+        "T1190"
+      ],
+      "value": {
+        "catalog": "enterprise-attack",
+        "version": "19.2",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+        "tactic_description": "The adversary is trying to get into your network.\n\nInitial Access consists of techniques that use various entry vectors to gain their initial foothold within a network. Techniques used to gain a foothold include targeted spearphishing and exploiting weaknesses on public-facing web servers. Footholds gained through initial access may allow for continued access, like valid accounts and use of external remote services, or may be limited-use due to changing passwords.",
+        "techniques": [
+          {
+            "id": "T1190",
+            "name": "Exploit Public-Facing Application",
+            "description": "Adversaries may attempt to exploit a weakness in an Internet-facing host or system to initially access a network. The weakness in the system can be a software bug, a temporary glitch, or a misconfiguration.\n\nExploited applications are often websites/web servers, but can also include databases (like SQL), standard services (like SMB or SSH), network device administration and management protocols (like SNMP and Smart Install), and any other system with Internet-accessible open sockets.(Citation: NVD CVE-2016-6662)(Citation: CIS Multiple SMB Vulnerabilities)(Citation: US-CERT TA18-106A Network Infrastructure Devices 2018)(Citation: Cisco Blog Legacy Device Attacks)(Citation: NVD CVE-2014-7169) On ESXi infrastructure, adversaries may exploit exposed OpenSLP services; they may alternatively exploit exposed VMware vCenter servers.(Citation: Recorded Future ESXiArgs Ransomware 2023)(Citation: Ars Technica VMWare Code Execution Vulnerability 2021) Depending on the flaw being exploited, this may also involve [Exploitation for Stealth](https://attack.mitre.org/techniques/T1211) or [Exploitation for Client Execution](https://attack.mitre.org/techniques/T1203).\n\nIf an application is hosted on cloud-based infrastructure and/or is containerized, then exploiting it may lead to compromise of the underlying instance or container. This can allow an adversary a path to access the cloud or container APIs (e.g., via the [Cloud Instance Metadata API](https://attack.mitre.org/techniques/T1552/005)), exploit container host access via [Escape to Host](https://attack.mitre.org/techniques/T1611), or take advantage of weak identity and access management policies.\n\nAdversaries may also exploit edge network infrastructure and related appliances, specifically targeting devices that do not support robust host-based defenses.(Citation: Mandiant Fortinet Zero Day)(Citation: Wired Russia Cyberwar)\n\nFor websites and databases, the OWASP top 10 and CWE top 25 highlight the most common web-based vulnerabilities.(Citation: OWASP Top 10)(Citation: CWE top 25)"
+          }
+        ]
+      }
+    },
+    {
+      "tactic_id": "TA0001",
+      "technique_ids": [
+        "T1190",
+        "T1190"
+      ],
+      "value": {
+        "catalog": "enterprise-attack",
+        "version": "19.2",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+        "tactic_description": "The adversary is trying to get into your network.\n\nInitial Access consists of techniques that use various entry vectors to gain their initial foothold within a network. Techniques used to gain a foothold include targeted spearphishing and exploiting weaknesses on public-facing web servers. Footholds gained through initial access may allow for continued access, like valid accounts and use of external remote services, or may be limited-use due to changing passwords.",
+        "techniques": [
+          {
+            "id": "T1190",
+            "name": "Exploit Public-Facing Application",
+            "description": "Adversaries may attempt to exploit a weakness in an Internet-facing host or system to initially access a network. The weakness in the system can be a software bug, a temporary glitch, or a misconfiguration.\n\nExploited applications are often websites/web servers, but can also include databases (like SQL), standard services (like SMB or SSH), network device administration and management protocols (like SNMP and Smart Install), and any other system with Internet-accessible open sockets.(Citation: NVD CVE-2016-6662)(Citation: CIS Multiple SMB Vulnerabilities)(Citation: US-CERT TA18-106A Network Infrastructure Devices 2018)(Citation: Cisco Blog Legacy Device Attacks)(Citation: NVD CVE-2014-7169) On ESXi infrastructure, adversaries may exploit exposed OpenSLP services; they may alternatively exploit exposed VMware vCenter servers.(Citation: Recorded Future ESXiArgs Ransomware 2023)(Citation: Ars Technica VMWare Code Execution Vulnerability 2021) Depending on the flaw being exploited, this may also involve [Exploitation for Stealth](https://attack.mitre.org/techniques/T1211) or [Exploitation for Client Execution](https://attack.mitre.org/techniques/T1203).\n\nIf an application is hosted on cloud-based infrastructure and/or is containerized, then exploiting it may lead to compromise of the underlying instance or container. This can allow an adversary a path to access the cloud or container APIs (e.g., via the [Cloud Instance Metadata API](https://attack.mitre.org/techniques/T1552/005)), exploit container host access via [Escape to Host](https://attack.mitre.org/techniques/T1611), or take advantage of weak identity and access management policies.\n\nAdversaries may also exploit edge network infrastructure and related appliances, specifically targeting devices that do not support robust host-based defenses.(Citation: Mandiant Fortinet Zero Day)(Citation: Wired Russia Cyberwar)\n\nFor websites and databases, the OWASP top 10 and CWE top 25 highlight the most common web-based vulnerabilities.(Citation: OWASP Top 10)(Citation: CWE top 25)"
+          }
+        ]
+      }
+    },
+    {
+      "tactic_id": "TA0001",
+      "technique_ids": [],
+      "value": {
+        "catalog": "enterprise-attack",
+        "version": "19.2",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+        "tactic_description": "The adversary is trying to get into your network.\n\nInitial Access consists of techniques that use various entry vectors to gain their initial foothold within a network. Techniques used to gain a foothold include targeted spearphishing and exploiting weaknesses on public-facing web servers. Footholds gained through initial access may allow for continued access, like valid accounts and use of external remote services, or may be limited-use due to changing passwords.",
+        "techniques": []
+      }
+    },
+    {
+      "tactic_id": "INVALID",
+      "technique_ids": [],
+      "error": "Unknown or revoked ATT&CK tactic 'INVALID' in v19.2"
+    },
+    {
+      "tactic_id": "TA0001",
+      "technique_ids": [
+        "T1059"
+      ],
+      "error": "ATT&CK technique T1059 does not belong to TA0001 in v19.2; catalog tactics: TA0002"
+    },
+    {
+      "tactic_id": "TA0001",
+      "technique_ids": [
+        "T9999"
+      ],
+      "error": "Unknown or revoked ATT&CK technique 'T9999' in v19.2"
+    }
+  ],
+  "rows": [
+    {
+      "rows": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "Inspect",
+          "description": "Inspect target",
+          "acceptance_criteria": [
+            "Evidence"
+          ],
+          "priority": 1
+        }
+      ],
+      "existing": [],
+      "value": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "Inspect",
+          "description": "Inspect target",
+          "acceptance_criteria": [
+            "Evidence"
+          ],
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "rows": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "Inspect",
+          "description": "Inspect target",
+          "acceptance_criteria": [
+            "Evidence"
+          ],
+          "priority": 1,
+          "mitre": [
+            "T1190"
+          ],
+          "attack_tactic_id": "TA0001"
+        }
+      ],
+      "existing": [],
+      "value": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "Inspect",
+          "description": "Inspect target",
+          "acceptance_criteria": [
+            "Evidence"
+          ],
+          "priority": 1,
+          "mitre": [
+            "T1190"
+          ],
+          "attack": {
+            "catalog": "enterprise-attack",
+            "version": "19.2",
+            "tactic_id": "TA0001",
+            "tactic_name": "Initial Access",
+            "tactic_description": "The adversary is trying to get into your network.\n\nInitial Access consists of techniques that use various entry vectors to gain their initial foothold within a network. Techniques used to gain a foothold include targeted spearphishing and exploiting weaknesses on public-facing web servers. Footholds gained through initial access may allow for continued access, like valid accounts and use of external remote services, or may be limited-use due to changing passwords.",
+            "techniques": [
+              {
+                "id": "T1190",
+                "name": "Exploit Public-Facing Application",
+                "description": "Adversaries may attempt to exploit a weakness in an Internet-facing host or system to initially access a network. The weakness in the system can be a software bug, a temporary glitch, or a misconfiguration.\n\nExploited applications are often websites/web servers, but can also include databases (like SQL), standard services (like SMB or SSH), network device administration and management protocols (like SNMP and Smart Install), and any other system with Internet-accessible open sockets.(Citation: NVD CVE-2016-6662)(Citation: CIS Multiple SMB Vulnerabilities)(Citation: US-CERT TA18-106A Network Infrastructure Devices 2018)(Citation: Cisco Blog Legacy Device Attacks)(Citation: NVD CVE-2014-7169) On ESXi infrastructure, adversaries may exploit exposed OpenSLP services; they may alternatively exploit exposed VMware vCenter servers.(Citation: Recorded Future ESXiArgs Ransomware 2023)(Citation: Ars Technica VMWare Code Execution Vulnerability 2021) Depending on the flaw being exploited, this may also involve [Exploitation for Stealth](https://attack.mitre.org/techniques/T1211) or [Exploitation for Client Execution](https://attack.mitre.org/techniques/T1203).\n\nIf an application is hosted on cloud-based infrastructure and/or is containerized, then exploiting it may lead to compromise of the underlying instance or container. This can allow an adversary a path to access the cloud or container APIs (e.g., via the [Cloud Instance Metadata API](https://attack.mitre.org/techniques/T1552/005)), exploit container host access via [Escape to Host](https://attack.mitre.org/techniques/T1611), or take advantage of weak identity and access management policies.\n\nAdversaries may also exploit edge network infrastructure and related appliances, specifically targeting devices that do not support robust host-based defenses.(Citation: Mandiant Fortinet Zero Day)(Citation: Wired Russia Cyberwar)\n\nFor websites and databases, the OWASP top 10 and CWE top 25 highlight the most common web-based vulnerabilities.(Citation: OWASP Top 10)(Citation: CWE top 25)"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rows": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "Inspect",
+          "description": "Inspect target",
+          "acceptance_criteria": [
+            "Evidence"
+          ],
+          "priority": 1,
+          "mitre": [
+            "T1190"
+          ]
+        }
+      ],
+      "existing": [],
+      "error": "Objective OBJ-1 has ATT&CK techniques but no tactic_id; select a tactic from the v19.2 catalog"
+    },
+    {
+      "rows": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "Inspect",
+          "description": "Inspect target",
+          "acceptance_criteria": [
+            "Evidence"
+          ],
+          "priority": 1,
+          "attack_tactic_id": "INVALID"
+        }
+      ],
+      "existing": [],
+      "error": "Unknown or revoked ATT&CK tactic 'INVALID' in v19.2"
+    }
+  ]
+}

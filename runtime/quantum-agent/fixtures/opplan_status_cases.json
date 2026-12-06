@@ -1,0 +1,317 @@
+[
+  {
+    "name": "empty",
+    "objectives": [],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": null,
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 0/0 completed, 0 blocked, 0 in-progress, 0 pending\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n\n**No objectives defined** — Add objectives to begin the engagement.\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "statuses",
+    "objectives": [
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "objective 1",
+        "priority": 1,
+        "status": "pending",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-002",
+        "phase": "recon",
+        "title": "objective 2",
+        "priority": 2,
+        "status": "in-progress",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-003",
+        "phase": "recon",
+        "title": "objective 3",
+        "priority": 3,
+        "status": "blocked",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-004",
+        "phase": "recon",
+        "title": "objective 4",
+        "priority": 4,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-005",
+        "phase": "recon",
+        "title": "objective 5",
+        "priority": 5,
+        "status": "cancelled",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": null,
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 1/5 completed, 1 blocked, 1 in-progress, 1 pending, 1 cancelled\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-001 | recon | objective 1 | pending | 1 | - |\n| OBJ-002 | recon | objective 2 | >>IN-PROGRESS<< | 2 | - |\n| OBJ-003 | recon | objective 3 | BLOCKED | 3 | - |\n| OBJ-004 | recon | objective 4 | COMPLETED | 4 | - |\n| OBJ-005 | recon | objective 5 | CANCELLED | 5 | - |\n\n**Next**: OBJ-001 — objective 1\n  Phase: recon | MITRE: n/a | OPSEC: standard | C2: interactive\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "priority_and_next",
+    "objectives": [
+      {
+        "id": "OBJ-002",
+        "phase": "recon",
+        "title": "later",
+        "priority": 2,
+        "status": "pending",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "Recon",
+        "priority": 1,
+        "status": "pending",
+        "owner": "",
+        "mitre": [
+          "T1595",
+          "T1592"
+        ],
+        "opsec": "loud",
+        "c2_tier": "beacon",
+        "acceptance_criteria": [
+          "c1",
+          "c2"
+        ]
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": null,
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 0/2 completed, 0 blocked, 0 in-progress, 2 pending\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-001 | recon | Recon | pending | 1 | - |\n| OBJ-002 | recon | later | pending | 2 | - |\n\n**Next**: OBJ-001 — Recon\n  Phase: recon | MITRE: T1595, T1592 | OPSEC: loud | C2: beacon\n  Acceptance Criteria:\n    - [ ] c1\n    - [ ] c2\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "complete",
+    "objectives": [
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "objective 1",
+        "priority": 1,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-002",
+        "phase": "recon",
+        "title": "objective 2",
+        "priority": 2,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": null,
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 2/2 completed, 0 blocked, 0 in-progress, 0 pending\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-001 | recon | objective 1 | COMPLETED | 1 | - |\n| OBJ-002 | recon | objective 2 | COMPLETED | 2 | - |\n\n**ALL OBJECTIVES COMPLETE** — Generate final engagement report.\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "blocked",
+    "objectives": [
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "objective 1",
+        "priority": 1,
+        "status": "blocked",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": null,
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 0/1 completed, 1 blocked, 0 in-progress, 0 pending\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-001 | recon | objective 1 | BLOCKED | 1 | - |\n\n**No actionable objectives** — Review blocked items for retry.\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "trimmed",
+    "objectives": [
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "objective 1",
+        "priority": 1,
+        "status": "pending",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-002",
+        "phase": "recon",
+        "title": "objective 2",
+        "priority": 2,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-003",
+        "phase": "recon",
+        "title": "objective 3",
+        "priority": 3,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-004",
+        "phase": "recon",
+        "title": "objective 4",
+        "priority": 4,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-005",
+        "phase": "recon",
+        "title": "objective 5",
+        "priority": 5,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-006",
+        "phase": "recon",
+        "title": "objective 6",
+        "priority": 6,
+        "status": "completed",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": null,
+    "max_rows": 2,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 5/6 completed, 0 blocked, 0 in-progress, 1 pending\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-001 | recon | objective 1 | pending | 1 | - |\n| OBJ-002 | recon | objective 2 | COMPLETED | 2 | - |\n| … | … | _4 more terminal objectives_ | … | … | … |\n\n**Next**: OBJ-001 — objective 1\n  Phase: recon | MITRE: n/a | OPSEC: standard | C2: interactive\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "ready_filter",
+    "objectives": [
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "objective 1",
+        "priority": 2,
+        "status": "pending",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      },
+      {
+        "id": "OBJ-002",
+        "phase": "recon",
+        "title": "objective 2",
+        "priority": 1,
+        "status": "blocked",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": [
+      "OBJ-001"
+    ],
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 0/2 completed, 1 blocked, 0 in-progress, 1 pending\nStatus-ready candidates: OBJ-001 (RoE and evidence not checked)\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-002 | recon | objective 2 | BLOCKED | 1 | - |\n| OBJ-001 | recon | objective 1 | pending | 2 | - |\n\n**Next**: OBJ-001 — objective 1\n  Phase: recon | MITRE: n/a | OPSEC: standard | C2: interactive\n</OPPLAN_STATUS>"
+  },
+  {
+    "name": "no_ready",
+    "objectives": [
+      {
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "objective 1",
+        "priority": 1,
+        "status": "blocked",
+        "owner": "",
+        "mitre": [],
+        "opsec": "standard",
+        "c2_tier": "interactive",
+        "acceptance_criteria": []
+      }
+    ],
+    "engagement_name": "operation",
+    "threat_profile": "profile",
+    "status_ready_ids": [],
+    "max_rows": 40,
+    "expected": "<OPPLAN_STATUS>\nEngagement: operation\nThreat Profile: profile\nProgress: 0/1 completed, 1 blocked, 0 in-progress, 0 pending\nStatus-ready candidates: none (RoE and evidence not checked)\n\n| ID | Phase | Title | Status | Priority | Owner |\n|---|---|---|---|---|---|\n| OBJ-001 | recon | objective 1 | BLOCKED | 1 | - |\n\n**No actionable objectives** — Review blocked items for retry.\n</OPPLAN_STATUS>"
+  }
+]

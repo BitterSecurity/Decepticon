@@ -1,0 +1,502 @@
+//! Admitted OpenShell session transport for the managed Decepticon daemon bridge.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use futures::{StreamExt, future::BoxFuture};
+use openshell_sdk::{OpenShellClient, raw};
+use serde_json::{Value, json};
+
+const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
+const MANAGED_BRIDGE: &str =
+    "/usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/session_client.py";
+const SESSION_PATHS: &[&str] = &[
+    "/healthz",
+    "/execute",
+    "/upload_files",
+    "/download_files",
+    "/execute_tmux_async",
+    "/start_background",
+    "/poll_completion",
+    "/kill_session",
+    "/read_session_log_diff",
+    "/reset_session_log_offset",
+    "/session_log_path",
+];
+
+fn encode_request(path: &str, body: Value, timeout: f64) -> Result<Vec<u8>, String> {
+    let route = if path == "/execute_tmux" {
+        "/execute_tmux_async"
+    } else {
+        path
+    };
+    if !SESSION_PATHS.contains(&route) {
+        return Err("Unsupported OpenShell session operation".into());
+    }
+    if !timeout.is_finite() || !(0.0 < timeout && timeout <= 3600.0) {
+        return Err("Invalid OpenShell session timeout".into());
+    }
+    let wire = serde_json::to_vec(&json!({"path": route, "body": body, "timeout": timeout}))
+        .map_err(|_| "Invalid OpenShell session request".to_string())?;
+    if wire.len() > MAX_MESSAGE_BYTES {
+        return Err("OpenShell session request too large".into());
+    }
+    Ok(wire)
+}
+
+fn decode_response(stdout: &[u8]) -> Result<Value, String> {
+    if stdout.len() > MAX_MESSAGE_BYTES {
+        return Err("OpenShell session response too large".into());
+    }
+    let envelope: Value = serde_json::from_slice(stdout)
+        .map_err(|_| "Invalid OpenShell session response".to_string())?;
+    let status = envelope
+        .get("status")
+        .and_then(Value::as_u64)
+        .filter(|code| (200..=599).contains(code))
+        .ok_or("Invalid OpenShell session response")?;
+    let payload = envelope
+        .get("body")
+        .filter(|body| body.is_object())
+        .ok_or("Invalid OpenShell session response")?;
+    if status >= 400 {
+        return Err(format!("OpenShell session operation failed: HTTP {status}"));
+    }
+    Ok(payload.clone())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpenShellAdmission {
+    pub binding_id: String,
+    pub sandbox_id: String,
+    pub workspace: String,
+    pub runtime_generation: String,
+    pub approval_hash: String,
+    pub effective_policy_hash: String,
+    pub expires_at: f64,
+    pub ready: bool,
+}
+
+impl OpenShellAdmission {
+    fn complete(&self) -> bool {
+        self.ready
+            && self.expires_at.is_finite()
+            && [
+                &self.binding_id,
+                &self.sandbox_id,
+                &self.workspace,
+                &self.runtime_generation,
+                &self.approval_hash,
+                &self.effective_policy_hash,
+            ]
+            .iter()
+            .all(|field| !field.is_empty())
+    }
+
+    fn same_identity(&self, other: &Self) -> bool {
+        self.binding_id == other.binding_id
+            && self.sandbox_id == other.sandbox_id
+            && self.workspace == other.workspace
+            && self.runtime_generation == other.runtime_generation
+            && self.approval_hash == other.approval_hash
+            && self.effective_policy_hash == other.effective_policy_hash
+            && self.ready == other.ready
+    }
+}
+
+pub type AdmissionReader =
+    Arc<dyn Fn() -> BoxFuture<'static, Result<OpenShellAdmission, String>> + Send + Sync>;
+
+/// The host must supply a reader of trusted binding state, including policy ACK,
+/// revocation, and ownership. Graph state or an agent workspace is insufficient.
+pub struct OpenShellTransport {
+    client: OpenShellClient,
+    sandbox_name: String,
+    guard: AdmissionGuard,
+}
+
+struct AdmissionGuard {
+    admission: tokio::sync::Mutex<OpenShellAdmission>,
+    current_admission: AdmissionReader,
+    renew_admission: Option<AdmissionReader>,
+    closed: AtomicBool,
+}
+
+impl OpenShellTransport {
+    pub async fn new(
+        client: OpenShellClient,
+        sandbox_name: String,
+        admission: OpenShellAdmission,
+        current_admission: AdmissionReader,
+        renew_admission: Option<AdmissionReader>,
+    ) -> Result<Self, String> {
+        if sandbox_name.is_empty() {
+            return Err("OpenShell sandbox name is missing".into());
+        }
+        Ok(Self {
+            client,
+            sandbox_name,
+            guard: AdmissionGuard::new(admission, current_admission, renew_admission).await?,
+        })
+    }
+
+    pub fn close(&self) {
+        self.guard.closed.store(true, Ordering::Release);
+    }
+
+    /// Execute exactly once: an SDK error may follow a successful mutation.
+    pub async fn request(&self, path: &str, body: Value, timeout: f64) -> Result<Value, String> {
+        let wire = encode_request(path, body, timeout)?;
+        let mut grpc = self
+            .client
+            .raw_grpc_fresh()
+            .await
+            .map_err(|_| "OpenShell session bridge authentication unavailable".to_string())?;
+        let admission = self.guard.check_admission().await?;
+        let command = vec![
+            "/usr/bin/python3".into(),
+            "-I".into(),
+            MANAGED_BRIDGE.into(),
+        ];
+        // The SDK's high-level exec retries Unauthenticated once. Use the raw
+        // authenticated gRPC client for a single attempt: a mutating bridge
+        // command may already have run when its stream fails.
+        let execution_timeout = Duration::from_secs(timeout.ceil() as u64 + 10);
+        let request = raw::ExecSandboxRequest {
+            request_id: String::new(),
+            sandbox: self.sandbox_name.clone(),
+            workspace_scope: Some(raw::proto::workspace_selector(&admission.workspace)),
+            command,
+            workdir: String::new(),
+            environment: Default::default(),
+            execution_timeout: Some(prost_types::Duration {
+                seconds: timeout.ceil() as i64 + 10,
+                nanos: 0,
+            }),
+            stdin: wire,
+            tty: false,
+            cols: 0,
+            rows: 0,
+            no_login_shell: true,
+        };
+        let execution = async {
+            let mut stream = grpc
+                .exec_sandbox(request)
+                .await
+                .map_err(|_| {
+                    "OpenShell session bridge failed; execution outcome may be unknown".to_string()
+                })?
+                .into_inner();
+            let mut stdout = Vec::new();
+            let mut exit_code = None;
+            while let Some(event) = stream.next().await {
+                let event = event.map_err(|_| {
+                    "OpenShell session bridge failed; execution outcome may be unknown".to_string()
+                })?;
+                match event.payload {
+                    Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
+                        if chunk.data.len() > MAX_MESSAGE_BYTES - stdout.len() {
+                            return Err("OpenShell session response too large".into());
+                        }
+                        stdout.extend_from_slice(&chunk.data);
+                    }
+                    Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) => {
+                        exit_code = Some(exit.exit_code);
+                    }
+                    _ => {}
+                }
+            }
+            if exit_code != Some(0) {
+                return Err(
+                    "OpenShell session bridge failed; execution outcome may be unknown".into(),
+                );
+            }
+            Ok::<Vec<u8>, String>(stdout)
+        };
+        let stdout = tokio::time::timeout(execution_timeout, execution)
+            .await
+            .map_err(|_| {
+                "OpenShell session bridge timed out; execution outcome may be unknown".to_string()
+            })??;
+        decode_response(&stdout)
+    }
+}
+
+impl AdmissionGuard {
+    async fn new(
+        admission: OpenShellAdmission,
+        current_admission: AdmissionReader,
+        renew_admission: Option<AdmissionReader>,
+    ) -> Result<Self, String> {
+        let guard = Self {
+            admission: tokio::sync::Mutex::new(admission),
+            current_admission,
+            renew_admission,
+            closed: AtomicBool::new(false),
+        };
+        guard.check_admission().await?;
+        Ok(guard)
+    }
+
+    async fn check_admission(&self) -> Result<OpenShellAdmission, String> {
+        let mut expected = self.admission.lock().await;
+        if self.closed.load(Ordering::Acquire) {
+            return Err("OpenShell execution admission changed or was revoked".into());
+        }
+        if !expected.complete() {
+            return Err("OpenShell execution admission is incomplete".into());
+        }
+        let current = (self.current_admission)()
+            .await
+            .map_err(|_| "OpenShell execution admission changed or was revoked".to_string())?;
+        if self.closed.load(Ordering::Acquire) {
+            return Err("OpenShell execution admission changed or was revoked".into());
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| "OpenShell clock unavailable".to_string())?
+            .as_secs_f64();
+        if current != *expected
+            && (!expected.same_identity(&current)
+                || !current.complete()
+                || current.expires_at <= expected.expires_at)
+        {
+            return Err("OpenShell execution admission changed or was revoked".into());
+        }
+        if current != *expected || now >= expected.expires_at {
+            let renewal_error = "OpenShell execution admission renewal is unavailable";
+            let callback = match &self.renew_admission {
+                Some(callback) => callback,
+                None if current == *expected => {
+                    return Err("OpenShell execution admission is not ready or has expired".into());
+                }
+                None => {
+                    return Err("OpenShell execution admission changed or was revoked".into());
+                }
+            };
+            let renewed: Result<OpenShellAdmission, String> = async {
+                let successor = callback().await?;
+                let observed = (self.current_admission)().await?;
+                let checked_at = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_err(|_| "OpenShell clock unavailable".to_string())?
+                    .as_secs_f64();
+                if !successor.complete()
+                    || !expected.same_identity(&successor)
+                    || successor.expires_at <= expected.expires_at
+                    || successor != observed
+                    || checked_at >= successor.expires_at
+                    || self.closed.load(Ordering::Acquire)
+                {
+                    return Err(renewal_error.into());
+                }
+                Ok(successor)
+            }
+            .await;
+            match renewed {
+                Ok(successor) => *expected = successor,
+                Err(_) => {
+                    self.closed.store(true, Ordering::Release);
+                    return Err(renewal_error.into());
+                }
+            }
+        }
+        let checked_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| "OpenShell clock unavailable".to_string())?
+            .as_secs_f64();
+        if checked_at >= expected.expires_at {
+            return Err("OpenShell execution admission is not ready or has expired".into());
+        }
+        if self.closed.load(Ordering::Acquire) {
+            return Err("OpenShell execution admission changed or was revoked".into());
+        }
+        Ok(expected.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    fn reader(current: Arc<Mutex<OpenShellAdmission>>) -> AdmissionReader {
+        Arc::new(move || {
+            let current = current.clone();
+            Box::pin(async move { Ok(current.lock().expect("state").clone()) })
+        })
+    }
+
+    fn receipt() -> OpenShellAdmission {
+        OpenShellAdmission {
+            binding_id: "binding".into(),
+            sandbox_id: "sandbox".into(),
+            workspace: "workspace".into(),
+            runtime_generation: "generation".into(),
+            approval_hash: "approved".into(),
+            effective_policy_hash: "effective".into(),
+            expires_at: 2_000_000_000.0,
+            ready: true,
+        }
+    }
+
+    #[test]
+    fn admission_requires_identity_and_finite_expiry() {
+        let mut receipt = OpenShellAdmission {
+            binding_id: "binding".into(),
+            sandbox_id: "sandbox".into(),
+            workspace: "workspace".into(),
+            runtime_generation: "generation".into(),
+            approval_hash: "approved".into(),
+            effective_policy_hash: "effective".into(),
+            expires_at: 2_000_000_000.0,
+            ready: true,
+        };
+        assert!(receipt.complete());
+        receipt.approval_hash.clear();
+        assert!(!receipt.complete());
+        receipt.approval_hash = "approved".into();
+        receipt.expires_at = f64::NAN;
+        assert!(!receipt.complete());
+    }
+
+    #[test]
+    fn renewal_cannot_change_policy_identity() {
+        let old = receipt();
+        let mut new = old.clone();
+        new.expires_at += 60.0;
+        assert!(old.same_identity(&new));
+        new.effective_policy_hash = "other policy".into();
+        assert!(!old.same_identity(&new));
+    }
+
+    #[tokio::test]
+    async fn revoked_policy_stops_before_any_session_call() {
+        let original = receipt();
+        let current = Arc::new(Mutex::new(original.clone()));
+        let guard = AdmissionGuard::new(original, reader(current.clone()), None)
+            .await
+            .expect("admitted");
+        current.lock().expect("state").effective_policy_hash = "revoked".into();
+        assert!(
+            guard
+                .check_admission()
+                .await
+                .expect_err("revoked")
+                .contains("revoked")
+        );
+    }
+
+    #[tokio::test]
+    async fn trusted_renewal_only_extends_the_same_receipt() {
+        let original = receipt();
+        let current = Arc::new(Mutex::new(original.clone()));
+        let renew = {
+            let original = original.clone();
+            Arc::new(move || {
+                let original = original.clone();
+                Box::pin(async move {
+                    let mut unobserved = original;
+                    unobserved.expires_at += 120.0;
+                    Ok(unobserved)
+                }) as BoxFuture<'static, Result<OpenShellAdmission, String>>
+            }) as AdmissionReader
+        };
+        let guard = AdmissionGuard::new(original.clone(), reader(current.clone()), Some(renew))
+            .await
+            .expect("admitted");
+        current.lock().expect("state").expires_at += 60.0;
+        // The host has published one successor; the callback cannot return
+        // a different receipt that the trusted reader has not observed.
+        assert!(guard.check_admission().await.is_err());
+        assert!(guard.closed.load(Ordering::Acquire));
+    }
+
+    #[tokio::test]
+    async fn accepted_successor_is_visible_after_trusted_renewal() {
+        let original = receipt();
+        let current = Arc::new(Mutex::new(original.clone()));
+        let guard = AdmissionGuard::new(
+            original.clone(),
+            reader(current.clone()),
+            Some(reader(current.clone())),
+        )
+        .await
+        .expect("admitted");
+        current.lock().expect("state").expires_at += 60.0;
+        assert_eq!(
+            guard.check_admission().await.expect("renewed").expires_at,
+            original.expires_at + 60.0
+        );
+    }
+
+    #[tokio::test]
+    async fn closure_during_live_admission_read_prevents_execution() {
+        let original = receipt();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let resume = Arc::new(tokio::sync::Notify::new());
+        let read: AdmissionReader = Arc::new({
+            let original = original.clone();
+            let calls = calls.clone();
+            let entered = entered.clone();
+            let resume = resume.clone();
+            move || {
+                let original = original.clone();
+                let calls = calls.clone();
+                let entered = entered.clone();
+                let resume = resume.clone();
+                Box::pin(async move {
+                    if calls.fetch_add(1, Ordering::AcqRel) > 0 {
+                        entered.notify_one();
+                        resume.notified().await;
+                    }
+                    Ok(original)
+                })
+            }
+        });
+        let guard = Arc::new(
+            AdmissionGuard::new(original, read, None)
+                .await
+                .expect("admitted"),
+        );
+        let checking = {
+            let guard = guard.clone();
+            tokio::spawn(async move { guard.check_admission().await })
+        };
+        entered.notified().await;
+        guard.closed.store(true, Ordering::Release);
+        resume.notify_one();
+        assert!(checking.await.expect("task").is_err());
+    }
+
+    #[test]
+    fn bridge_request_rejects_unlisted_routes_and_unbounded_timeouts() {
+        let wire = encode_request("/execute_tmux", json!({"command": "echo hi"}), 10.0)
+            .expect("allowed bridge request");
+        let request: Value = serde_json::from_slice(&wire).expect("JSON request");
+        assert_eq!(request["path"], "/execute_tmux_async");
+        assert_eq!(request["body"]["command"], "echo hi");
+        assert!(encode_request("/private", json!({}), 10.0).is_err());
+        assert!(encode_request("/execute", json!({}), f64::NAN).is_err());
+        assert!(encode_request("/execute", json!({}), 3601.0).is_err());
+    }
+
+    #[test]
+    fn bridge_response_accepts_only_bounded_object_envelopes() {
+        assert_eq!(
+            decode_response(br#"{"status":200,"body":{"exit_code":7}}"#)
+                .expect("valid bridge response")["exit_code"],
+            7
+        );
+        assert!(decode_response(br#"{"status":200,"body":[]}"#).is_err());
+        assert!(decode_response(br#"{"status":true,"body":{}}"#).is_err());
+        assert!(decode_response(br#"{"status":600,"body":{}}"#).is_err());
+        assert!(
+            decode_response(br#"{"status":500,"body":{"token":"secret"}}"#)
+                .expect_err("HTTP error must be sanitized")
+                .contains("HTTP 500")
+        );
+    }
+}

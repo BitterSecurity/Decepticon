@@ -3,6 +3,7 @@
 **/.next
 **/dist
 **/build
+**/target
 **/*.tsbuildinfo
 
 # ── Version control ──────────────────────────────────────────

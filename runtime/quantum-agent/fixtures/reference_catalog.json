@@ -1,0 +1,302 @@
+[
+  {
+    "slug": "hackerone-reports",
+    "name": "HackerOne Disclosed Reports",
+    "url": "https://github.com/reddelexc/hackerone-reports",
+    "category": "report-corpus",
+    "topics": [
+      "bug-bounty",
+      "writeups",
+      "real-world",
+      "triage",
+      "cvss",
+      "sla"
+    ],
+    "use_cases": [
+      "Look up how a similar finding was previously reported + rewarded",
+      "Study target-specific disclosure patterns",
+      "Calibrate severity + reward expectations by bug class",
+      "Copy the proven report layout"
+    ],
+    "fetch_hint": "git",
+    "description": "Scraped archive of every publicly disclosed HackerOne report. Invaluable for calibrating CVSS, reward expectations, and the reporting format that triagers actually reward."
+  },
+  {
+    "slug": "payloads-all-the-things",
+    "name": "PayloadsAllTheThings",
+    "url": "https://github.com/swisskyrepo/PayloadsAllTheThings",
+    "category": "payload-library",
+    "topics": [
+      "sqli",
+      "xss",
+      "ssrf",
+      "xxe",
+      "ssti",
+      "rce",
+      "ldap",
+      "nosql",
+      "deserialization",
+      "file-upload",
+      "idor",
+      "oauth",
+      "graphql",
+      "jwt",
+      "smtp-injection"
+    ],
+    "use_cases": [
+      "Canonical payload sets per vuln class with bypass variants",
+      "Ready-to-paste obfuscation + WAF bypass strings",
+      "Cheatsheet per platform (Java/.NET/PHP/Node)"
+    ],
+    "fetch_hint": "git",
+    "description": "The canonical payload library for every web vuln class. Mirrored offline via BUNDLED_PAYLOADS for critical subsets."
+  },
+  {
+    "slug": "book-of-secret-knowledge",
+    "name": "The Book of Secret Knowledge",
+    "url": "https://github.com/trimstray/the-book-of-secret-knowledge",
+    "category": "cheat-sheet",
+    "topics": [
+      "shell",
+      "oneliners",
+      "networking",
+      "recon",
+      "linux",
+      "dns",
+      "http",
+      "ssh",
+      "tcpdump",
+      "nmap"
+    ],
+    "use_cases": [
+      "Lookup forgotten one-liners",
+      "Shell / awk / jq recipe reference",
+      "Network troubleshooting commands",
+      "SSH tricks + tunneling"
+    ],
+    "fetch_hint": "git",
+    "description": "Pentester's bookshelf — CLIs, one-liners, cheat sheets, troubleshooting recipes across networking and Linux."
+  },
+  {
+    "slug": "pentagi",
+    "name": "PentAGI",
+    "url": "https://github.com/vxcontrol/pentagi",
+    "category": "reference-agent",
+    "topics": [
+      "multi-agent",
+      "pentest",
+      "autonomous",
+      "architecture"
+    ],
+    "use_cases": [
+      "Reference architecture for multi-agent pentest platforms",
+      "Compare orchestration patterns",
+      "Borrow tool idioms and prompt patterns"
+    ],
+    "fetch_hint": "git",
+    "description": "Competing multi-agent pentest platform — useful to compare Decepticon's orchestrator + sub-agent architecture against."
+  },
+  {
+    "slug": "pentestgpt",
+    "name": "PentestGPT",
+    "url": "https://github.com/GreyDGL/PentestGPT",
+    "category": "reference-agent",
+    "topics": [
+      "llm",
+      "pentest",
+      "ctf",
+      "htb",
+      "research"
+    ],
+    "use_cases": [
+      "Reference prompt patterns for pentest LLMs",
+      "Benchmark suggestions for HTB/CTF targets",
+      "Compare thought-process and task decomposition"
+    ],
+    "fetch_hint": "git",
+    "description": "Early academic-quality pentest LLM agent. Strong references for HTB / CTF workflow decomposition."
+  },
+  {
+    "slug": "redteam-tools",
+    "name": "RedTeam-Tools",
+    "url": "https://github.com/A-poc/RedTeam-Tools",
+    "category": "tool-index",
+    "topics": [
+      "recon",
+      "initial-access",
+      "privesc",
+      "lateral",
+      "persistence",
+      "c2",
+      "exfil"
+    ],
+    "use_cases": [
+      "Find the right tool for each MITRE ATT&CK phase",
+      "Discover less-known red team utilities",
+      "Quick mapping from capability → install command"
+    ],
+    "fetch_hint": "git",
+    "description": "Curated index of offensive tooling organised by kill-chain phase. Quick router from 'I need to do X' → 'use tool Y'."
+  },
+  {
+    "slug": "trickest-cve",
+    "name": "trickest/cve",
+    "url": "https://github.com/trickest/cve",
+    "category": "cve-poc",
+    "topics": [
+      "cve",
+      "poc",
+      "exploits",
+      "n-day"
+    ],
+    "use_cases": [
+      "Look up PoC for a specific CVE ID",
+      "Seed exploit development for a disclosed vulnerability",
+      "Identify which CVEs have public working exploits"
+    ],
+    "fetch_hint": "git",
+    "description": "Continuously-updated corpus of CVEs with links to public PoCs, grouped by year. Perfect companion to the NVD/EPSS lookup — NVD tells you the score, this tells you if there is actually a working PoC."
+  },
+  {
+    "slug": "penetration-testing-poc",
+    "name": "Penetration_Testing_POC",
+    "url": "https://github.com/Mr-xn/Penetration_Testing_POC",
+    "category": "cve-poc",
+    "topics": [
+      "cve",
+      "poc",
+      "scanner",
+      "exploit",
+      "tool"
+    ],
+    "use_cases": [
+      "Additional PoC mirror when trickest/cve is sparse",
+      "Chinese pentest community PoC contributions",
+      "Scanner plugin references"
+    ],
+    "fetch_hint": "git",
+    "description": "Second-opinion PoC mirror — often has exploits the English corpora miss for recently disclosed CVEs."
+  },
+  {
+    "slug": "all-about-bug-bounty",
+    "name": "AllAboutBugBounty",
+    "url": "https://github.com/daffainfo/AllAboutBugBounty",
+    "category": "methodology",
+    "topics": [
+      "bug-bounty",
+      "methodology",
+      "writeups",
+      "idor",
+      "ssrf",
+      "account-takeover",
+      "oauth",
+      "business-logic"
+    ],
+    "use_cases": [
+      "Methodology guide per vuln class",
+      "Writeup index organised by bug type",
+      "Chain-building inspiration from disclosed reports"
+    ],
+    "fetch_hint": "git",
+    "description": "Curated per-class bug bounty methodology + writeup index. Maps cleanly to analyst hunting lanes."
+  },
+  {
+    "slug": "shannon",
+    "name": "Shannon",
+    "url": "https://github.com/KeygraphHQ/shannon",
+    "category": "reference-agent",
+    "topics": [
+      "llm",
+      "agent",
+      "security",
+      "autonomous"
+    ],
+    "use_cases": [
+      "Reference implementation patterns from another autonomous agent",
+      "Compare tool-call + memory architectures"
+    ],
+    "fetch_hint": "git",
+    "description": "Keygraph's autonomous security agent framework — reference for memory + tool orchestration patterns."
+  },
+  {
+    "slug": "strix",
+    "name": "Strix",
+    "url": "https://github.com/usestrix/strix",
+    "category": "reference-agent",
+    "topics": [
+      "llm",
+      "agent",
+      "pentest",
+      "autonomous",
+      "recon"
+    ],
+    "use_cases": [
+      "Alternative autonomous pentest agent for architecture comparison",
+      "Borrow workflow ideas + tool wrappers"
+    ],
+    "fetch_hint": "git",
+    "description": "Usestrix's autonomous security agent — compare workflow decomposition against Decepticon's orchestrator."
+  },
+  {
+    "slug": "hexstrike-ai",
+    "name": "HexStrike AI",
+    "url": "https://github.com/0x4m4/hexstrike-ai",
+    "category": "reference-agent",
+    "topics": [
+      "llm",
+      "agent",
+      "pentest",
+      "mcp",
+      "150-tools",
+      "hacking"
+    ],
+    "use_cases": [
+      "Reference for wiring LLM → 150+ security tools via MCP",
+      "Study how to wrap massive tool inventories under a single agent",
+      "Per-tool prompt design examples"
+    ],
+    "fetch_hint": "git",
+    "description": "AI-powered offensive security framework exposing 150+ security tools via MCP — reference for large tool sets."
+  },
+  {
+    "slug": "neurosploit",
+    "name": "NeuroSploit",
+    "url": "https://github.com/CyberSecurityUP/NeuroSploit",
+    "category": "reference-agent",
+    "topics": [
+      "llm",
+      "agent",
+      "metasploit",
+      "exploit",
+      "pentest"
+    ],
+    "use_cases": [
+      "Reference for LLM + Metasploit integration patterns",
+      "Post-exploitation workflow ideas",
+      "Agent prompts for MSF module selection"
+    ],
+    "fetch_hint": "git",
+    "description": "LLM-powered Metasploit driver — reference for MSF module selection prompting and exploitation workflow patterns."
+  },
+  {
+    "slug": "excalibur",
+    "name": "Excalibur",
+    "url": "https://anonymous.4open.science/r/Excalibur-FA7D/README.md",
+    "category": "research",
+    "topics": [
+      "llm",
+      "agent",
+      "academic",
+      "pentest",
+      "research",
+      "benchmark"
+    ],
+    "use_cases": [
+      "Academic reference implementation — compare methodology",
+      "Benchmark design for LLM-driven pentest tasks",
+      "Experimental methodology for autonomous security work"
+    ],
+    "fetch_hint": "web",
+    "description": "Anonymous double-blind academic artifact for an LLM pentest agent — reference for benchmark design and methodology."
+  }
+]

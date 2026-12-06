@@ -1,0 +1,14 @@
+[
+  "ask_user_question",
+  "commit_opplan",
+  "get_objective",
+  "list_directory",
+  "list_objectives",
+  "load_opplan",
+  "read_file",
+  "record_plan_fact",
+  "revoke_plan_fact",
+  "task",
+  "update_objective",
+  "write_file"
+]

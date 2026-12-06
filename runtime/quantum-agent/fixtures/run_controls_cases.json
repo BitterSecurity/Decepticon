@@ -1,0 +1,147 @@
+[
+  {
+    "current": null,
+    "update": {
+      "fallback_models": [
+        "openai/a"
+      ],
+      "effort": "low"
+    },
+    "ok": true,
+    "result": {
+      "fallback_models": [
+        "openai/a"
+      ],
+      "effort": "low"
+    }
+  },
+  {
+    "current": {
+      "effort": "low"
+    },
+    "update": {
+      "effort": "high"
+    },
+    "ok": true,
+    "result": {
+      "effort": "high"
+    }
+  },
+  {
+    "current": {
+      "fallback_models": [
+        "openai/a"
+      ]
+    },
+    "update": {
+      "fallback_models": []
+    },
+    "ok": true,
+    "result": {
+      "fallback_models": []
+    }
+  },
+  {
+    "current": {
+      "effort": "low"
+    },
+    "update": null,
+    "ok": true,
+    "result": {
+      "effort": "low"
+    }
+  },
+  {
+    "current": null,
+    "update": null,
+    "ok": true,
+    "result": {}
+  },
+  {
+    "current": null,
+    "update": {
+      "fallback_models": [
+        "a",
+        "a"
+      ]
+    },
+    "ok": false
+  },
+  {
+    "current": null,
+    "update": {
+      "fallback_models": [
+        "bad model"
+      ]
+    },
+    "ok": false
+  },
+  {
+    "current": null,
+    "update": {
+      "fallback_models": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    "ok": false
+  },
+  {
+    "current": null,
+    "update": {
+      "effort": "ultra"
+    },
+    "ok": false
+  },
+  {
+    "current": null,
+    "update": {
+      "autocompact": 1024
+    },
+    "ok": true,
+    "result": {
+      "autocompact": 1024
+    }
+  },
+  {
+    "current": null,
+    "update": {
+      "autocompact": 1000
+    },
+    "ok": false
+  },
+  {
+    "current": null,
+    "update": {
+      "unknown": 1
+    },
+    "ok": false
+  },
+  {
+    "current": null,
+    "update": {
+      "autocompact": "auto"
+    },
+    "ok": true,
+    "result": {
+      "autocompact": "auto"
+    }
+  },
+  {
+    "current": null,
+    "update": {
+      "fallback_models": null
+    },
+    "ok": true,
+    "result": {
+      "fallback_models": null
+    }
+  }
+]

@@ -1,0 +1,27 @@
+# Local development image for the Rust runtime migration.
+FROM rust:1.100-bookworm AS builder
+
+WORKDIR /app
+COPY runtime/quantum-agent/ runtime/quantum-agent/
+ENV CARGO_BUILD_JOBS=2
+
+# The public Quantum dependency revisions are pinned in Cargo.lock.
+RUN cargo build --locked --release \
+      --manifest-path runtime/quantum-agent/Cargo.toml \
+      --bin server --bin time_window_resume
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /workspace
+COPY --from=builder /app/runtime/quantum-agent/target/release/server /usr/local/bin/decepticon-quantum-server
+COPY --from=builder /app/runtime/quantum-agent/target/release/time_window_resume /usr/local/bin/decepticon-time-window-resume
+COPY packages/decepticon/decepticon/skills/ /app/skills/
+
+ENV PORT=2024
+ENV DECEPTICON_SKILLS_ROOT=/app/skills
+EXPOSE 2024
+HEALTHCHECK --interval=5s --timeout=3s --retries=12 \
+    CMD ["decepticon-quantum-server", "healthcheck"]
+ENTRYPOINT ["decepticon-quantum-server"]
+CMD ["--host", "0.0.0.0", "--port", "2024"]

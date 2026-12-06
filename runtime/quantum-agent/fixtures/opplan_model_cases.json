@@ -1,0 +1,188 @@
+{
+  "objectives": [
+    {
+      "input": {
+        "id": "OBJ-1",
+        "phase": "recon",
+        "title": "Inspect service",
+        "description": "Inspect in-scope service",
+        "acceptance_criteria": [
+          "Capture evidence"
+        ],
+        "priority": 2
+      },
+      "expected": {
+        "id": "OBJ-1",
+        "phase": "recon",
+        "workflow_stage": null,
+        "title": "Inspect service",
+        "description": "Inspect in-scope service",
+        "acceptance_criteria": [
+          "Capture evidence"
+        ],
+        "priority": 2,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "",
+        "parent_id": null
+      }
+    },
+    {
+      "input": {
+        "id": "OBJ-1",
+        "phase": "recon",
+        "title": "Inspect service",
+        "description": "Inspect in-scope service",
+        "acceptance_criteria": [
+          "Capture evidence"
+        ],
+        "priority": 2,
+        "workflow_stage": "initial_access",
+        "status": "in-progress",
+        "mitre": [
+          "T1190"
+        ],
+        "attack": {
+          "catalog": "enterprise",
+          "version": "19.2",
+          "tactic_id": "TA0001",
+          "tactic_name": "Initial Access",
+          "tactic_description": "Gain entry",
+          "techniques": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application",
+              "description": "Exploit"
+            }
+          ]
+        },
+        "opsec": "careful",
+        "opsec_notes": "Stay in scope",
+        "c2_tier": "short-haul",
+        "concessions": [
+          "Operator assist"
+        ],
+        "notes": "Working",
+        "blocked_by": [
+          "OBJ-0"
+        ],
+        "any_of": [
+          [
+            "OBJ-X",
+            "OBJ-Y"
+          ]
+        ],
+        "required_fact_ids": [
+          "FACT-1"
+        ],
+        "outcome": "inconclusive",
+        "evidence_refs": [
+          "/workspace/evidence/a.txt"
+        ],
+        "owner": "exploit",
+        "parent_id": "ROOT"
+      },
+      "expected": {
+        "id": "OBJ-1",
+        "phase": "recon",
+        "workflow_stage": "initial_access",
+        "title": "Inspect service",
+        "description": "Inspect in-scope service",
+        "acceptance_criteria": [
+          "Capture evidence"
+        ],
+        "priority": 2,
+        "status": "in-progress",
+        "mitre": [
+          "T1190"
+        ],
+        "attack": {
+          "catalog": "enterprise",
+          "version": "19.2",
+          "tactic_id": "TA0001",
+          "tactic_name": "Initial Access",
+          "tactic_description": "Gain entry",
+          "techniques": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application",
+              "description": "Exploit"
+            }
+          ]
+        },
+        "opsec": "careful",
+        "opsec_notes": "Stay in scope",
+        "c2_tier": "short-haul",
+        "concessions": [
+          "Operator assist"
+        ],
+        "notes": "Working",
+        "blocked_by": [
+          "OBJ-0"
+        ],
+        "any_of": [
+          [
+            "OBJ-X",
+            "OBJ-Y"
+          ]
+        ],
+        "required_fact_ids": [
+          "FACT-1"
+        ],
+        "outcome": "inconclusive",
+        "evidence_refs": [
+          "/workspace/evidence/a.txt"
+        ],
+        "owner": "exploit",
+        "parent_id": "ROOT"
+      }
+    }
+  ],
+  "facts": [
+    {
+      "input": {
+        "id": "FACT-1",
+        "producer_id": "OBJ-1",
+        "summary": "Observed service"
+      },
+      "expected": {
+        "id": "FACT-1",
+        "producer_id": "OBJ-1",
+        "summary": "Observed service",
+        "evidence_refs": [],
+        "verified": false
+      }
+    },
+    {
+      "input": {
+        "id": "FACT-2",
+        "producer_id": "OBJ-1",
+        "summary": "Confirmed",
+        "verified": true,
+        "evidence_refs": [
+          "/workspace/evidence/a.txt"
+        ]
+      },
+      "expected": {
+        "id": "FACT-2",
+        "producer_id": "OBJ-1",
+        "summary": "Confirmed",
+        "evidence_refs": [
+          "/workspace/evidence/a.txt"
+        ],
+        "verified": true
+      }
+    }
+  ]
+}

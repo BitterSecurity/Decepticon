@@ -1,0 +1,635 @@
+//! Decepticon's four Bash tools on an admitted OpenShell sandbox session.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use quantum_agent_harness::backends::Fut;
+use quantum_agent_harness::prelude::*;
+use regex::Regex;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
+use crate::sandbox::local::LocalBindingResolver;
+
+const INLINE_LIMIT: usize = 15_000;
+const STATUS_PREFIXES: &[&str] = &[
+    "[BACKGROUND]",
+    "[RUNNING",
+    "[DONE",
+    "[IDLE]",
+    "[KILLED]",
+    "[EMPTY]",
+    "[STALE]",
+    "[AUTO-BACKGROUND]",
+    "[SIZE LIMIT]",
+    "[TIMEOUT]",
+    "[ERROR]",
+    "[UNKNOWN]",
+    "[session:",
+    "[cwd:",
+];
+
+#[derive(Default)]
+struct PassiveReads(Mutex<HashMap<(String, String), (String, usize)>>);
+
+impl PassiveReads {
+    fn reset(&self, workspace: &str, session: &str) {
+        if let Ok(mut entries) = self.0.lock() {
+            entries.remove(&(workspace.into(), session.into()));
+        }
+    }
+
+    fn note(&self, workspace: &str, session: &str, output: &str) -> String {
+        let Ok(mut entries) = self.0.lock() else {
+            return String::new();
+        };
+        let entry = entries
+            .entry((workspace.into(), session.into()))
+            .or_insert_with(|| (String::new(), 0));
+        entry.1 = if entry.0 == output { entry.1 + 1 } else { 1 };
+        entry.0 = output.into();
+        if entry.1 < 3 {
+            return String::new();
+        }
+        format!(
+            "\n\n[STALE] session='{session}' returned identical output across 3 consecutive passive reads. Either the shell is wedged or the background job is quiet — further polling cannot unwedge it. Pivot now:\n  (a) bash_kill('{session}') and try a different attack vector;\n  (b) read the underlying log file directly (e.g. cat .sessions/{session}.log) to confirm progress before resuming;\n  (c) only continue waiting if a SEPARATE operation is making concrete progress.\n"
+        )
+    }
+}
+
+fn workspace(state: &Value) -> Result<String, Fail> {
+    let raw = state.get("workspace_path").and_then(Value::as_str);
+    let normalized = normalize_workspace(raw);
+    if raw.is_some_and(|path| {
+        (normalized == "/workspace" && path.trim() != "/workspace")
+            || path.split('/').any(|part| part == "." || part == "..")
+    }) {
+        return Err(fail("Invalid sandbox workspace path".into()));
+    }
+    Ok(normalized)
+}
+
+fn session(value: &str) -> Result<String, Fail> {
+    if value.is_empty()
+        || value.len() > 64
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte))
+    {
+        return Err(fail("Invalid sandbox session name".into()));
+    }
+    Ok(value.into())
+}
+
+fn argument<'a>(args: &'a serde_json::Map<String, Value>, key: &str, default: &'a str) -> &'a str {
+    args.get(key).and_then(Value::as_str).unwrap_or(default)
+}
+
+fn fail(error: String) -> Fail {
+    Fail::Py("RuntimeError", error)
+}
+
+fn exit_hint(code: i64) -> String {
+    let message = match code {
+        0 => return String::new(),
+        1 => "general error",
+        2 => "misuse of shell builtin",
+        126 => "permission denied (not executable)",
+        127 => "command not found — tool may not be installed (try: apt-get install -y <pkg>)",
+        128 => "invalid exit argument",
+        130 => "interrupted by Ctrl+C (SIGINT)",
+        137 => "killed (SIGKILL) — likely OOM or size limit exceeded",
+        139 => "segmentation fault (SIGSEGV)",
+        143 => "terminated (SIGTERM)",
+        other if other > 128 => return format!(" — killed by signal {}", other - 128),
+        _ => return String::new(),
+    };
+    format!(" — {message}")
+}
+
+fn sanitize(output: &str) -> String {
+    let escape = Regex::new(r"\x1b\[[0-9;]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][AB012]")
+        .expect("static ANSI pattern");
+    let stripped = escape.replace_all(output, "");
+    let lines: Vec<_> = stripped.split('\n').collect();
+    if lines.len() <= 10 {
+        return stripped.into_owned();
+    }
+    let mut result = Vec::with_capacity(lines.len());
+    let mut index = 0;
+    while index < lines.len() {
+        let signature = lines[index].chars().take(20).collect::<String>();
+        let signature = signature.trim();
+        if signature.is_empty() {
+            result.push(lines[index].to_string());
+            index += 1;
+            continue;
+        }
+        let mut end = index + 1;
+        while end < lines.len()
+            && lines[end].chars().take(20).collect::<String>().trim() == signature
+        {
+            end += 1;
+        }
+        if end - index > 10 {
+            result.extend(lines[index..index + 5].iter().map(ToString::to_string));
+            result.push(format!(
+                "  [... {} similar lines omitted ...]",
+                end - index - 10
+            ));
+            result.extend(lines[end - 5..end].iter().map(ToString::to_string));
+        } else {
+            result.extend(lines[index..end].iter().map(ToString::to_string));
+        }
+        index = end;
+    }
+    result.join("\n")
+}
+
+async fn inline_or_scratch(
+    client: &SandboxDaemonClient,
+    output: String,
+    session: &str,
+    workspace: &str,
+) -> Result<String, String> {
+    if output.chars().count() <= INLINE_LIMIT
+        || STATUS_PREFIXES
+            .iter()
+            .any(|prefix| output.starts_with(prefix))
+    {
+        return Ok(output);
+    }
+    let head = output.chars().take(2_000).collect::<String>();
+    let tail = output
+        .chars()
+        .rev()
+        .take(1_000)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect::<String>();
+    let lines = output.matches('\n').count() + 1;
+    let chars = output.chars().count();
+    if workspace == "/workspace" {
+        return Ok(format!(
+            "{}\n\n[... {lines} lines / {chars} chars truncated. No engagement workspace was available, so output was not written to the root scratch directory. ...]\n\n...{}",
+            head.trim(),
+            tail.trim()
+        ));
+    }
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?
+        .as_secs();
+    let filename = format!(
+        "{workspace}/.scratch/{session}_{stamp}_{}.txt",
+        &Uuid::new_v4().simple().to_string()[..6]
+    );
+    client
+        .execute(&format!("mkdir -p {workspace}/.scratch"), None)
+        .await?;
+    let uploaded = client
+        .upload_files(&[(filename.clone(), output.into_bytes())])
+        .await?;
+    if uploaded.len() != 1 || uploaded.iter().any(|item| item.error.is_some()) {
+        return Err("Sandbox could not save the command output".into());
+    }
+    Ok(format!(
+        "{}\n\n[... {lines} lines / {chars} chars — full output saved to {filename} ...]\n\n...{}\n\n[Full output: {filename} — use read_file or grep to search specific content]",
+        head.trim(),
+        tail.trim()
+    ))
+}
+
+type ClientResolver =
+    Arc<dyn Fn(String) -> Fut<'static, Result<Arc<SandboxDaemonClient>, String>> + Send + Sync>;
+
+/// Use an already admitted client. Primarily useful for one-boundary callers
+/// and tests; the multi-engagement host uses `admitted_bash_tools`.
+pub fn bash_tools(client: Arc<SandboxDaemonClient>) -> Vec<ToolRef> {
+    let resolve: ClientResolver = Arc::new(move |_| {
+        let client = client.clone();
+        Box::pin(async move { Ok(client) })
+    });
+    bash_tools_with_resolver(resolve)
+}
+
+/// Resolve the approved OpenShell binding for every tool call. All four tools
+/// share the same resolver and the same passive-read tracker.
+pub fn admitted_bash_tools(resolver: Arc<LocalBindingResolver>) -> Vec<ToolRef> {
+    let resolve: ClientResolver = Arc::new(move |workspace| {
+        let resolver = resolver.clone();
+        Box::pin(async move { Ok(resolver.resolve(&workspace).await?.daemon.clone()) })
+    });
+    bash_tools_with_resolver(resolve)
+}
+
+fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
+    let reads = Arc::new(PassiveReads::default());
+    let bash_client = client.clone();
+    let bash_reads = reads.clone();
+    let bash = tool_fn(
+        "bash",
+        "Execute a command in a persistent sandbox tmux session. A one-line description is required.",
+        json!({"type":"object","properties":{
+            "command":{"type":"string","default":""},
+            "is_input":{"type":"boolean","default":false},
+            "session":{"type":"string","default":"main"},
+            "timeout":{"type":"integer","default":120},
+            "background":{"type":"boolean","default":false},
+            "description":{"type":"string"}
+        },"required":["description"]}),
+        move |args, runtime| {
+            let client = bash_client.clone();
+            let reads = bash_reads.clone();
+            async move {
+                let workspace = workspace(&runtime.state)?;
+                let session = session(argument(&args, "session", "main"))?;
+                let raw = argument(&args, "command", "");
+                let is_input = args.get("is_input").and_then(Value::as_bool).unwrap_or(false);
+                let command = if is_input { raw } else { raw.trim_matches('\n') }.to_string();
+                let timeout = args.get("timeout").and_then(Value::as_i64).unwrap_or(120);
+                if !(1..=3600).contains(&timeout) {
+                    return Err(fail("bash timeout must be between 1 and 3600 seconds".into()));
+                }
+                let client = client(workspace.clone()).await.map_err(fail)?;
+                let background = args.get("background").and_then(Value::as_bool).unwrap_or(false);
+                if background && !command.is_empty() {
+                    reads.reset(&workspace, &session);
+                    client.start_background(&command, &session, Some(&workspace)).await.map_err(fail)?;
+                    return Ok::<_, Fail>(format!(
+                        "[BACKGROUND] Command started in session '{session}'.\nDo NOT poll — you will be notified when it completes.\nDo productive work NOW (curl/dig/whois on 'main', enumerate other targets, etc).\nInspect early progress with bash_output(session=\"{session}\")."
+                    ));
+                }
+                let passive = command.is_empty() && !is_input;
+                if !passive {
+                    reads.reset(&workspace, &session);
+                }
+                let output = client.execute_tmux_async(&command, &session, Some(timeout), is_input, Some(&workspace)).await.map_err(fail)?;
+                let mut output = sanitize(&output);
+                if passive {
+                    output.push_str(&reads.note(&workspace, &session, &output));
+                }
+                inline_or_scratch(&client, output, &session, &workspace).await.map_err(fail)
+            }
+        },
+    ).into_ref();
+    let output_client = client.clone();
+    let output_reads = reads.clone();
+    let bash_output = tool_fn(
+        "bash_output",
+        "Retrieve new output and completion status from a sandbox session.",
+        json!({"type":"object","properties":{"session":{"type":"string","default":"main"}}}),
+        move |args, runtime| {
+            let client = output_client.clone();
+            let reads = output_reads.clone();
+            async move {
+                let workspace = workspace(&runtime.state)?;
+                let session = session(argument(&args, "session", "main"))?;
+                let client = client(workspace.clone()).await.map_err(fail)?;
+                let job = client.poll_completion(&session, Some(&workspace)).await.map_err(fail)?;
+                let diff = sanitize(&client.read_session_log_diff(&session, Some(&workspace)).await.map_err(fail)?);
+                let Some(job) = job else {
+                    reads.reset(&workspace, &session);
+                    return Ok::<_, Fail>(format!("[IDLE] No background job in session '{session}'.{}", if diff.is_empty() { String::new() } else { format!("\n{diff}") }));
+                };
+                let duration = client.job_elapsed(&job).map_err(fail)?;
+                if job.status == "done" {
+                    client.mark_consumed(&session, Some(&workspace)).map_err(fail)?;
+                    reads.reset(&workspace, &session);
+                    let body = if diff.is_empty() { "(no new output)" } else { &diff };
+                    let code = job.exit_code.map_or("None".into(), |code| code.to_string());
+                    let hint = job.exit_code.map_or(String::new(), exit_hint);
+                    return Ok(format!("[DONE exit={code}{hint} elapsed={duration:.1}s] session='{session}' command='{}'\n{body}", job.command));
+                }
+                let body = if diff.is_empty() { "(no new output yet)" } else { &diff };
+                let mut response = format!("[RUNNING elapsed={duration:.1}s] session='{session}' command='{}'\n{body}", job.command);
+                if diff.is_empty() {
+                    response.push_str(&reads.note(&workspace, &session, "<<NO_NEW_BYTES>>"));
+                } else {
+                    reads.reset(&workspace, &session);
+                }
+                Ok(response)
+            }
+        },
+    ).into_ref();
+    let kill_client = client.clone();
+    let kill_reads = reads;
+    let bash_kill = tool_fn(
+        "bash_kill",
+        "Terminate a sandbox session and preserve its log.",
+        json!({"type":"object","properties":{"session":{"type":"string"}},"required":["session"]}),
+        move |args, runtime| {
+            let client = kill_client.clone();
+            let reads = kill_reads.clone();
+            async move {
+                let workspace = workspace(&runtime.state)?;
+                let session = session(argument(&args, "session", ""))?;
+                let client = client(workspace.clone()).await.map_err(fail)?;
+                client
+                    .kill_session(&session, Some(&workspace))
+                    .await
+                    .map_err(fail)?;
+                reads.reset(&workspace, &session);
+                let log = client
+                    .session_log_path(&session, Some(&workspace))
+                    .await
+                    .map_err(fail)?;
+                Ok::<_, Fail>(format!(
+                    "[KILLED] session '{session}' terminated. Log preserved at {log}."
+                ))
+            }
+        },
+    )
+    .into_ref();
+    let bash_status = tool_fn(
+        "bash_status",
+        "List tracked background jobs in the current sandbox workspace.",
+        json!({"type":"object","properties":{}}),
+        move |_, runtime| {
+            let client = client.clone();
+            async move {
+                let workspace = workspace(&runtime.state)?;
+                let client = client(workspace.clone()).await.map_err(fail)?;
+                let jobs = client.local_jobs(Some(&workspace)).map_err(fail)?;
+                for job in jobs.iter().filter(|job| job.status == "running") {
+                    client
+                        .poll_completion(&job.session, Some(&workspace))
+                        .await
+                        .map_err(fail)?;
+                }
+                let jobs = client.local_jobs(Some(&workspace)).map_err(fail)?;
+                if jobs.is_empty() {
+                    return Ok::<_, Fail>("[EMPTY] No tracked background jobs.".to_string());
+                }
+                let mut rows = vec![
+                    "session | status | elapsed | command".to_string(),
+                    "--------+--------+---------+--------".to_string(),
+                ];
+                for job in jobs {
+                    let status = if job.status == "running" {
+                        "running".into()
+                    } else {
+                        format!(
+                            "done(exit={}){}",
+                            job.exit_code.map_or("None".into(), |code| code.to_string()),
+                            if job.consumed { " consumed" } else { "" }
+                        )
+                    };
+                    rows.push(format!(
+                        "{} | {status} | {:.1}s | {}",
+                        job.session,
+                        client.job_elapsed(&job).map_err(fail)?,
+                        job.command.chars().take(60).collect::<String>()
+                    ));
+                }
+                Ok(rows.join("\n"))
+            }
+        },
+    )
+    .into_ref();
+    vec![bash, bash_output, bash_kill, bash_status]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::backends::Fut;
+    use std::sync::Mutex;
+
+    use crate::sandbox::client::SessionRequest;
+
+    #[derive(Default)]
+    struct FakeSession {
+        seen: Mutex<Vec<(String, Value)>>,
+        completion: Mutex<Option<Value>>,
+    }
+
+    impl SessionRequest for FakeSession {
+        fn request<'a>(
+            &'a self,
+            path: &'a str,
+            body: Value,
+            _timeout: f64,
+        ) -> Fut<'a, Result<Value, String>> {
+            self.seen.lock().expect("routes").push((path.into(), body));
+            let completion = self.completion.lock().expect("completion").clone();
+            Box::pin(async move {
+                Ok(match path {
+                    "/execute_tmux" => json!({"output":"\u{1b}[31mprobe result\u{1b}[0m"}),
+                    "/start_background" => json!({"ok":true}),
+                    "/poll_completion" => json!({"job":completion}),
+                    "/read_session_log_diff" => json!({"diff":""}),
+                    "/kill_session" => json!({"ok":true}),
+                    "/session_log_path" => json!({"path":"/workspace/eng/.sessions/probe.log"}),
+                    _ => Err(format!("unexpected route {path}"))?,
+                })
+            })
+        }
+    }
+
+    async fn invoke_with_tools(
+        name: &str,
+        args: Value,
+        tools: Vec<ToolRef>,
+        workspace: &str,
+    ) -> Value {
+        let model = Arc::new(GenericFakeChatModel::new([
+            messages::ai("", None, &[messages::ToolCall::new(name, args, "tool-1")]),
+            messages::ai("complete", None, &[]),
+        ]));
+        let graph = create_agent(
+            model,
+            AgentOpts {
+                name: Some("recon".into()),
+                tools,
+                middleware: vec![Arc::new(crate::engagement::EngagementContextMiddleware)],
+                model_info: ModelInfo::default(),
+                ..Default::default()
+            },
+        )
+        .expect("graph");
+        Arc::new(graph)
+            .invoke(
+                json!({"messages":[{"role":"user","content":"probe"}],"workspace_path":workspace}),
+            )
+            .await
+            .expect("invoke")
+            .value
+    }
+
+    async fn invoke_tool(name: &str, args: Value, client: Arc<SandboxDaemonClient>) -> Value {
+        invoke_with_tools(name, args, bash_tools(client), "/workspace/eng").await
+    }
+
+    #[tokio::test]
+    async fn bash_resolves_each_runs_admitted_client() {
+        let left = Arc::new(FakeSession::default());
+        let right = Arc::new(FakeSession::default());
+        let left_client = Arc::new(SandboxDaemonClient::with_request_transport(left.clone()));
+        let right_client = Arc::new(SandboxDaemonClient::with_request_transport(right.clone()));
+        let resolve: ClientResolver = Arc::new(move |workspace| {
+            let selected = if workspace == "/workspace/left" {
+                left_client.clone()
+            } else {
+                right_client.clone()
+            };
+            Box::pin(async move { Ok(selected) })
+        });
+        for workspace in ["/workspace/left", "/workspace/right"] {
+            invoke_with_tools(
+                "bash",
+                json!({"command":"echo probe","description":"Probe the target"}),
+                bash_tools_with_resolver(resolve.clone()),
+                workspace,
+            )
+            .await;
+        }
+        assert_eq!(left.seen.lock().expect("left routes").len(), 1);
+        assert_eq!(right.seen.lock().expect("right routes").len(), 1);
+        assert_eq!(
+            left.seen.lock().expect("left routes")[0].1["workspace_path"],
+            "/workspace/left"
+        );
+        assert_eq!(
+            right.seen.lock().expect("right routes")[0].1["workspace_path"],
+            "/workspace/right"
+        );
+    }
+
+    #[tokio::test]
+    async fn graph_bash_call_uses_scoped_openshell_route() {
+        let fake = Arc::new(FakeSession::default());
+        let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+        let value = invoke_tool(
+            "bash",
+            json!({"command":"\necho probe\n","description":"Probe the target"}),
+            client,
+        )
+        .await;
+        let calls = fake.seen.lock().expect("routes");
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, "/execute_tmux");
+        assert_eq!(calls[0].1["command"], "echo probe");
+        assert_eq!(calls[0].1["workspace_path"], "/workspace/eng");
+        let messages = value["messages"].as_array().expect("messages");
+        assert!(
+            messages
+                .iter()
+                .any(|message| messages::content_text(message) == "probe result")
+        );
+    }
+
+    #[tokio::test]
+    async fn graph_background_call_registers_workspace_scoped_job() {
+        let fake = Arc::new(FakeSession::default());
+        let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+        let value = invoke_tool(
+            "bash",
+            json!({"command":"sleep 1","description":"Wait for probe","session":"probe","background":true}),
+            client.clone(),
+        )
+        .await;
+        assert_eq!(fake.seen.lock().expect("routes")[0].0, "/start_background");
+        assert!(client.local_job("probe", Some("/workspace/eng")).is_some());
+        let messages = value["messages"].as_array().expect("messages");
+        assert!(
+            messages
+                .iter()
+                .any(|message| messages::content_text(message).contains("[BACKGROUND]"))
+        );
+    }
+
+    #[tokio::test]
+    async fn background_completion_stays_consumed_and_uses_monotonic_duration() {
+        let fake = Arc::new(FakeSession::default());
+        *fake.completion.lock().expect("completion") = Some(json!({
+            "session":"probe","key":"eng:probe","command":"sleep 1",
+            "initial_markers":0,"started_at":10.0,"workspace_path":"/workspace/eng",
+            "status":"done","exit_code":0,"completed_at":12.5,"consumed":false
+        }));
+        let client = Arc::new(SandboxDaemonClient::with_request_transport(fake));
+        let value = invoke_tool("bash_output", json!({"session":"probe"}), client.clone()).await;
+        let messages = value["messages"].as_array().expect("messages");
+        assert!(
+            messages
+                .iter()
+                .any(|message| messages::content_text(message)
+                    .contains("[DONE exit=0 elapsed=2.5s]"))
+        );
+        let value = invoke_tool("bash_status", json!({}), client.clone()).await;
+        let messages = value["messages"].as_array().expect("messages");
+        assert!(
+            messages
+                .iter()
+                .any(|message| messages::content_text(message).contains("done(exit=0) consumed"))
+        );
+        assert!(
+            client
+                .local_job("probe", Some("/workspace/eng"))
+                .expect("job")
+                .consumed
+        );
+    }
+
+    #[tokio::test]
+    async fn kill_clears_only_the_selected_workspace_job() {
+        let fake = Arc::new(FakeSession::default());
+        let client = Arc::new(SandboxDaemonClient::with_request_transport(fake));
+        invoke_tool("bash", json!({"command":"sleep 1","description":"Start probe","session":"probe","background":true}), client.clone()).await;
+        let value = invoke_tool("bash_kill", json!({"session":"probe"}), client.clone()).await;
+        let messages = value["messages"].as_array().expect("messages");
+        assert!(
+            messages
+                .iter()
+                .any(|message| messages::content_text(message).contains("[KILLED]"))
+        );
+        assert!(client.local_job("probe", Some("/workspace/eng")).is_none());
+    }
+
+    #[test]
+    fn python_output_contract_sanitizes_repetitive_lines() {
+        let original = format!(
+            "\u{1b}[31m{}\u{1b}[0m",
+            "repeated-line-1234567890\n".repeat(13)
+        );
+        let output = sanitize(&original);
+        assert!(!output.contains('\u{1b}'));
+        assert!(output.contains("[... 3 similar lines omitted ...]"));
+    }
+
+    #[test]
+    fn passive_reads_warn_on_third_identical_result() {
+        let reads = PassiveReads::default();
+        assert!(reads.note("/workspace/a", "main", "same").is_empty());
+        assert!(reads.note("/workspace/a", "main", "same").is_empty());
+        assert!(
+            reads
+                .note("/workspace/a", "main", "same")
+                .contains("[STALE]")
+        );
+        reads.reset("/workspace/a", "main");
+        assert!(reads.note("/workspace/a", "main", "same").is_empty());
+    }
+
+    #[test]
+    fn invalid_session_and_workspace_cannot_address_scratch_or_root() {
+        assert!(session("../other").is_err());
+        assert!(session("probe;rm").is_err());
+        assert!(workspace(&json!({"workspace_path":"/workspace/../other"})).is_err());
+        assert_eq!(
+            workspace(&json!({"workspace_path":"/workspace/eng"})).expect("workspace"),
+            "/workspace/eng"
+        );
+    }
+
+    #[test]
+    fn exit_hints_match_python_known_codes() {
+        assert_eq!(exit_hint(0), "");
+        assert!(exit_hint(127).contains("command not found"));
+        assert_eq!(exit_hint(145), " — killed by signal 17");
+    }
+}

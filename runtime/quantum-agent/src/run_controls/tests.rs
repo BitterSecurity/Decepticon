@@ -1,0 +1,200 @@
+use super::*;
+use std::sync::Mutex;
+
+use quantum_agent_harness::prelude::*;
+use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
+use serde::Deserialize;
+
+use crate::agent::{AgentBuild, build_agent};
+
+type Calls = Arc<Mutex<Vec<(String, Option<Value>)>>>;
+
+#[derive(Deserialize)]
+struct Case {
+    current: Value,
+    update: Value,
+    ok: bool,
+    result: Option<Value>,
+}
+
+#[test]
+fn python_merge_contract() {
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("../../fixtures/run_controls_cases.json"))
+            .expect("Python fixtures");
+    for case in cases {
+        let actual = merge(&case.current, &case.update);
+        assert_eq!(actual.is_ok(), case.ok, "case update: {}", case.update);
+        if let Some(expected) = case.result {
+            assert_eq!(actual.expect("valid case"), expected);
+        }
+    }
+}
+
+struct ScriptedModel {
+    name: String,
+    error: Option<&'static str>,
+    seen: Calls,
+}
+
+impl ChatModel for ScriptedModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let name = self.name.clone();
+        let error = self.error;
+        let seen = self.seen.clone();
+        Box::pin(async move {
+            seen.lock()
+                .expect("calls")
+                .push((name, request.bind_kwargs.get("reasoning_effort").cloned()));
+            if let Some(kind) = error {
+                Err(Fail::Py(kind, "model call failed".into()))
+            } else {
+                Ok(messages::ai("done", None, &[]))
+            }
+        })
+    }
+}
+
+fn graph(error: &'static str, seen: Calls) -> Graph {
+    let fallback_seen = seen.clone();
+    let factory: ModelFactory = Arc::new(move |id| {
+        Ok((
+            Arc::new(ScriptedModel {
+                name: id.into(),
+                error: None,
+                seen: fallback_seen.clone(),
+            }),
+            ModelInfo {
+                name: Some(id.into()),
+                ..Default::default()
+            },
+        ))
+    });
+    graph_with_factory(error, seen, factory)
+}
+
+fn graph_with_factory(error: &'static str, seen: Calls, factory: ModelFactory) -> Graph {
+    build_agent(AgentBuild {
+        model: Arc::new(ScriptedModel {
+            name: "primary".into(),
+            error: Some(error),
+            seen,
+        }),
+        role: "decepticon".into(),
+        system_prompt: "Test coordinator".into(),
+        backend: Arc::new(StateBackend),
+        subagents: vec![],
+        tools: vec![],
+        model_info: ModelInfo::default(),
+        step_budget: None,
+        sandbox_notification: None,
+        model_override: None,
+        run_controls: Some(Arc::new(RunControlsMiddleware::with_factory(
+            "decepticon".into(),
+            factory,
+        ))),
+    })
+    .expect("graph")
+}
+
+#[tokio::test]
+async fn provider_failure_uses_session_fallback_and_effort() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(graph("OpenAIConnectionError", seen.clone()));
+    graph
+        .invoke(json!({
+            "messages": [{"role": "user", "content": "continue"}],
+            "run_controls": {"fallback_models": ["backup/model"], "effort": "high"}
+        }))
+        .await
+        .expect("fallback response");
+    assert_eq!(
+        *seen.lock().expect("calls"),
+        [
+            ("primary".into(), Some(json!("high"))),
+            ("backup/model".into(), Some(json!("high"))),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn policy_failure_propagates_without_retry() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(graph("HostPolicyError", seen.clone()));
+    let result = graph
+        .invoke(json!({
+            "messages": [{"role": "user", "content": "continue"}],
+            "run_controls": {"fallback_models": ["backup/model"]}
+        }))
+        .await;
+    assert!(result.is_err());
+    assert_eq!(*seen.lock().expect("calls"), [("primary".into(), None)]);
+}
+
+#[tokio::test]
+async fn context_controls_override_only_supplied_state_settings() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(graph("OpenAITimeoutError", seen.clone()));
+    invoke(
+        &graph,
+        &Saver::memory(),
+        "context-controls",
+        Input::Value(json!({
+            "messages": [{"role": "user", "content": "continue"}],
+            "run_controls": {"fallback_models": ["state/model"], "effort": "low"}
+        })),
+        &RunOpts {
+            context: Some(json!({"run_controls": {"fallback_models": ["context/model"]}})),
+            ..Default::default()
+        },
+        &mut |_| {},
+    )
+    .await
+    .expect("context fallback response");
+    assert_eq!(
+        *seen.lock().expect("calls"),
+        [
+            ("primary".into(), Some(json!("low"))),
+            ("context/model".into(), Some(json!("low"))),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn failed_fallback_binding_advances_to_next_candidate() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let fallback_seen = seen.clone();
+    let factory: ModelFactory = Arc::new(move |id| {
+        if id == "unavailable" {
+            return Err(Fail::Py("OpenAIError", "model binding unavailable".into()));
+        }
+        Ok((
+            Arc::new(ScriptedModel {
+                name: id.into(),
+                error: None,
+                seen: fallback_seen.clone(),
+            }),
+            ModelInfo {
+                name: Some(id.into()),
+                ..Default::default()
+            },
+        ))
+    });
+    let graph = Arc::new(graph_with_factory(
+        "OpenAITimeoutError",
+        seen.clone(),
+        factory,
+    ));
+    graph
+        .invoke(json!({
+            "messages": [{"role": "user", "content": "continue"}],
+            "run_controls": {"fallback_models": ["unavailable", "working"]}
+        }))
+        .await
+        .expect("second fallback response");
+    assert_eq!(
+        *seen.lock().expect("calls"),
+        [("primary".into(), None), ("working".into(), None)]
+    );
+}

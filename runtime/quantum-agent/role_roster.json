@@ -1,0 +1,212 @@
+{
+  "source_commit": "6b15092d2e0b41f2ef5af79a16333582cc3fb353",
+  "specs": [
+    {
+      "name": "recon",
+      "description": "Reconnaissance agent. Passive/active recon, OSINT, web/cloud recon. Use for: subdomain enumeration, port scanning, service detection, vulnerability scanning, OSINT gathering. Saves results under the active engagement workspace's recon/ directory.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 10
+    },
+    {
+      "name": "exploit",
+      "description": "Exploitation agent. Initial access via web/AD attacks. Use for: SQLi, SSTI, Kerberoasting, ADCS abuse, credential attacks. Use after recon identifies attack surface. Saves results under the active engagement workspace's exploit/ directory.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 20
+    },
+    {
+      "name": "finding_verifier",
+      "description": "Independently adjudicate one findings/FIND-NNN.md using the recorded evidence, a fresh positive reproduction and equivalent negative control. Preserve the canonical finding and set verification_status plus verification_rationale.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 100
+    },
+    {
+      "name": "finding_reporter",
+      "description": "Complete one independently adjudicated finding in place at findings/FIND-NNN.md: evidence-backed impact, CVSS 3.1 via cvss_score, reproduction, limits and remediation. Never create a second finding copy.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 100
+    },
+    {
+      "name": "analyst",
+      "description": "Vulnerability research agent — the high-value discovery lane. Use for: source code review, static analysis (semgrep/bandit/gitleaks), dependency CVE sweeps, silent-patch diff hunting, fuzzing, taint analysis for SSRF/SQLi/IDOR/deserialization/prototype-pollution/command-injection/prompt-injection, and multi-hop exploit chain construction. Writes all observations into the KnowledgeGraph backend (default /workspace/kg.json, optional Neo4j) so findings survive across iterations.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 30
+    },
+    {
+      "name": "reverser",
+      "description": "Binary reversing specialist. Use for ELF/PE/Mach-O/firmware triage, packer detection, classified string extraction, symbol risk reports, ROP gadget inventories, and Radare2-assisted basic triage without the reversing workload. When the REA workload is available, use its Ghidra provider for decompilation, cross-references, P-code analysis, and source-bound Evidence. Ideal for thick clients, IoT firmware, game cheats, malware triage, and exploit dev hand-offs.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 40
+    },
+    {
+      "name": "contract_auditor",
+      "description": "Solidity / EVM smart contract audit specialist. Use for DeFi / smart-contract engagements: reentrancy, oracle manipulation, flash loan abuse, access control gaps, upgradeable proxies, signature replay. Runs Slither ingestion, solidity pattern scanner, and Foundry PoC test harness generation.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 50
+    },
+    {
+      "name": "cloud_hunter",
+      "description": "AWS / Azure / GCP / Kubernetes exploitation specialist. Use for IAM policy privesc, S3 bucket takeover, Kubernetes RBAC / hostPath escapes, Terraform state secret extraction, and cloud metadata pivoting after an SSRF is confirmed by recon or analyst.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 60
+    },
+    {
+      "name": "ad_operator",
+      "description": "Active Directory / Windows attack specialist. Use after initial internal foothold: BloodHound ingestion, Kerberoast / AS-REP roast, ADCS ESC1-ESC15 scanning, DCSync candidate detection, and multi-hop AD attack path planning. Complements postexploit for Windows engagements.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 70
+    },
+    {
+      "name": "postexploit",
+      "description": "Post-exploitation agent. Credential access, privilege escalation, lateral movement, C2 management. Use after initial foothold is established. Saves results under the active engagement workspace's post-exploit/ directory.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 80
+    },
+    {
+      "name": "phisher",
+      "description": "Initial-access specialist via phishing / social engineering (MITRE T1566.*). Use when the engagement's INITIAL_ACCESS objective requires user interaction - email phishing, evilginx2 token capture, M365 OAuth device-code, lookalike domain registration. Always coordinates the lure-deconfliction handshake with the blue team via plan/roe.json before sending.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 15
+    },
+    {
+      "name": "mobile_operator",
+      "description": "Android / iOS application attack specialist. Use when the engagement scope includes mobile apps: static analysis (apktool/jadx/class-dump), dynamic instrumentation (frida/objection), SSL pinning + root/jailbreak detection bypass, exported-component abuse, WebView JavaScript bridge exploitation, and MobSF integration. Existing skill tree at skills/standard/mobile/.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 55
+    },
+    {
+      "name": "wireless_operator",
+      "description": "Wi-Fi / BLE / Zigbee / sub-GHz wireless specialist. Use when the engagement scope includes wireless attack surfaces: WPA2-PSK handshake / PMKID capture + hashcat, WPA3-SAE downgrade, WPA-Enterprise evil-twin RADIUS, evil-twin / KARMA / Mana, deauth / disassoc, WPS Pixie Dust, BLE GATT, Zigbee Touchlink, sub-GHz replay. Requires hardware passthrough or an SSH dropbox - see prompts/workflows/wireless_operator.md.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 85
+    },
+    {
+      "name": "osint_operator",
+      "description": "Passive OSINT / recon-intelligence specialist. Use when scope needs footprinting before active work: domain / subdomain / email harvesting, employee + breach-data profiling, code + secret leak discovery, Shodan / Censys infrastructure mapping, cryptocurrency and geospatial intel. Read-only by doctrine; feeds Recon and Exploit. Existing skill tree at skills/standard/osint/.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 12
+    },
+    {
+      "name": "iot_operator",
+      "description": "IoT / embedded-device attack specialist. Use when scope includes IoT or embedded hardware: firmware acquisition + binwalk extraction, hardcoded-credential discovery, bootloader (U-Boot) and /dev/mem attacks, and wireless radios (BLE GATT, Zigbee Touchlink, Z-Wave, sub-GHz, LoRaWAN). Existing skill tree at skills/standard/iot/.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 58
+    },
+    {
+      "name": "ics_operator",
+      "description": "ICS / OT / SCADA attack specialist (Modbus, DNP3, S7comm, BACnet, OPC-UA). HIGHLY DESTRUCTIVE: mandates a hard Rules-of-Engagement authorization gate before ANY active interaction and confines control writes to a lab or authorized canary. Read-only enumeration first. Existing skill tree at skills/standard/ics/.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 92
+    },
+    {
+      "name": "forensicator",
+      "description": "DFIR / forensics specialist for post-incident and purple-team validation. Use to confirm which TTPs left artifacts and to build the detection narrative: disk / memory / log / network timeline analysis, IOC extraction, artifact triage (Volatility, registry, event logs, PCAP). Analysis-only. Existing skill tree at skills/standard/dfir/.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 95
+    },
+    {
+      "name": "supply_chain_operator",
+      "description": "Software supply-chain attack specialist. Use for dependency confusion, typosquatting, malicious packages (npm / PyPI / crates), CI/CD pipeline and build-step compromise, and SBOM / registry abuse (MITRE T1195.*, T1199). Existing skill tree at skills/standard/supply-chain/.",
+      "parent_agents": [
+        "decepticon"
+      ],
+      "bundle": "standard",
+      "priority": 25
+    },
+    {
+      "name": "scanner",
+      "description": "Stage 1 — broad-spectrum scanner. Walks very large codebases in parallel shards and emits CANDIDATE nodes with heuristic suspicion scores. Use first on any new target. Cheap, fast, no vulnerability reasoning.",
+      "parent_agents": [
+        "vulnresearch"
+      ],
+      "bundle": "plugins",
+      "priority": 10
+    },
+    {
+      "name": "detector",
+      "description": "Stage 2 — vulnerability detector. Reads source around each CANDIDATE and promotes real bugs to VULNERABILITY + HYPOTHESIS nodes, or rejects them as false positives. Read-only (no bash).",
+      "parent_agents": [
+        "vulnresearch"
+      ],
+      "bundle": "plugins",
+      "priority": 20
+    },
+    {
+      "name": "verifier",
+      "description": "Stage 3 — triage and verification. Builds minimal PoCs for VULNERABILITY nodes, runs them inside the sandbox with Zero-False-Positive controls, and promotes confirmed bugs to FINDING nodes with CVSS vectors.",
+      "parent_agents": [
+        "vulnresearch"
+      ],
+      "bundle": "plugins",
+      "priority": 30
+    },
+    {
+      "name": "patcher",
+      "description": "Stage 4 — patch generation. Writes minimal diffs for validated findings, applies them, and proves the fix via patch_verify (re-runs the PoC, expects failure). Opus tier, iterative.",
+      "parent_agents": [
+        "vulnresearch"
+      ],
+      "bundle": "plugins",
+      "priority": 40
+    },
+    {
+      "name": "exploiter",
+      "description": "Stage 5 (optional) — exploit construction. Chains validated primitives into weaponized attack paths that reach a CROWN_JEWEL node. Uses plan_attack_chains and can hand off to the reverser for binary work.",
+      "parent_agents": [
+        "vulnresearch"
+      ],
+      "bundle": "plugins",
+      "priority": 50
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "source_commit": "6b15092d2e0b41f2ef5af79a16333582cc3fb353",
+  "role": "recon",
+  "cases": [
+    {
+      "query": "active-recon",
+      "path": "/skills/standard/recon/active-recon/SKILL.md",
+      "error": null
+    },
+    {
+      "query": "active_recon",
+      "path": "/skills/standard/recon/active-recon/SKILL.md",
+      "error": null
+    },
+    {
+      "query": "active-reon",
+      "path": null,
+      "error": "[load_skill error] Ambiguous skill query 'active-reon'. Use one of these exact paths:\n- /skills/standard/recon/active-recon/SKILL.md\n- /skills/standard/recon/passive-recon/SKILL.md"
+    },
+    {
+      "query": "opsec",
+      "path": "/skills/shared/opsec/SKILL.md",
+      "error": null
+    },
+    {
+      "query": "SKILL.md",
+      "path": null,
+      "error": "[load_skill error] Skill not found for query: 'SKILL.md'"
+    },
+    {
+      "query": "standard/recon/active-recon/SKILL.md",
+      "path": "/skills/standard/recon/active-recon/SKILL.md",
+      "error": null
+    },
+    {
+      "query": "standard/recon/active-recon",
+      "path": "/skills/standard/recon/active-recon/SKILL.md",
+      "error": null
+    },
+    {
+      "query": "/skills/standard/recon/active-recon/SKILL.md",
+      "path": "/skills/standard/recon/active-recon/SKILL.md",
+      "error": null
+    },
+    {
+      "query": "/skills/standard/exploit/sqli/SKILL.md",
+      "path": null,
+      "error": "[load_skill error] This agent may only load skills from: /skills/standard/recon/, /skills/shared/. Got: '/skills/standard/exploit/sqli/SKILL.md'"
+    },
+    {
+      "query": "../etc/passwd",
+      "path": null,
+      "error": "[load_skill error] Unsafe skill query rejected: '../etc/passwd'"
+    },
+    {
+      "query": "totally-unknown-zzzz",
+      "path": null,
+      "error": "[load_skill error] Skill not found for query: 'totally-unknown-zzzz'"
+    }
+  ]
+}

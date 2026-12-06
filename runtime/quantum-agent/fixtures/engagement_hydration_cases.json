@@ -1,0 +1,99 @@
+[
+  {
+    "state": {},
+    "context": {
+      "engagement_name": "alpha",
+      "workspace_path": "/workspace/alpha",
+      "language": "ko",
+      "target_type": "direct_scope",
+      "target_value": "example.org",
+      "authorization_confirmed": true
+    },
+    "expected": {
+      "engagement_name": "alpha",
+      "workspace_path": "/workspace/alpha",
+      "language": "ko",
+      "target_type": "direct_scope",
+      "target_value": "example.org",
+      "authorization_confirmed": true
+    }
+  },
+  {
+    "state": {
+      "engagement_name": "kept",
+      "workspace_path": "/workspace/kept",
+      "authorization_confirmed": false
+    },
+    "context": {
+      "engagement_name": "ignored",
+      "workspace_path": "/workspace/ignored",
+      "authorization_confirmed": true
+    },
+    "expected": {
+      "authorization_confirmed": true
+    }
+  },
+  {
+    "state": {
+      "target_value": "old"
+    },
+    "context": {
+      "target_type": "web_url",
+      "target_value": "new",
+      "authorization_confirmed": false,
+      "kg_engagement": "tenant.alpha"
+    },
+    "expected": {
+      "target_type": "web_url",
+      "authorization_confirmed": false,
+      "kg_engagement": "tenant.alpha"
+    }
+  },
+  {
+    "state": {
+      "language": "ja",
+      "authorization_confirmed": true
+    },
+    "context": {
+      "language": "en",
+      "authorization_confirmed": "true"
+    },
+    "expected": {}
+  },
+  {
+    "state": {},
+    "context": {
+      "engagement_name": 123,
+      "workspace_path": "",
+      "authorization_confirmed": 1
+    },
+    "expected": {}
+  },
+  {
+    "state": {},
+    "context": {},
+    "expected": {}
+  },
+  {
+    "state": {
+      "authorization_confirmed": true
+    },
+    "context": {
+      "authorization_confirmed": false
+    },
+    "expected": {
+      "authorization_confirmed": false
+    }
+  },
+  {
+    "state": {
+      "authorization_confirmed": false
+    },
+    "context": {
+      "authorization_confirmed": true
+    },
+    "expected": {
+      "authorization_confirmed": true
+    }
+  }
+]

@@ -1,0 +1,157 @@
+[
+  {
+    "input_objectives": [
+      {
+        "title": "first"
+      },
+      {
+        "title": "second",
+        "blocked_by": [
+          0
+        ],
+        "any_of": [
+          [
+            0
+          ]
+        ],
+        "parent_id": 0
+      }
+    ],
+    "input_facts": [
+      {
+        "id": "f",
+        "producer_id": 1
+      }
+    ],
+    "existing_ids": [],
+    "expected_objectives": [
+      {
+        "title": "first",
+        "id": "generated-1",
+        "blocked_by": [],
+        "any_of": []
+      },
+      {
+        "title": "second",
+        "blocked_by": [
+          "generated-1"
+        ],
+        "any_of": [
+          [
+            "generated-1"
+          ]
+        ],
+        "parent_id": "generated-1",
+        "id": "generated-2"
+      }
+    ],
+    "expected_facts": [
+      {
+        "id": "f",
+        "producer_id": "generated-2"
+      }
+    ],
+    "issued": [
+      [
+        0,
+        "generated-1"
+      ],
+      [
+        1,
+        "generated-2"
+      ]
+    ]
+  },
+  {
+    "input_objectives": [
+      {
+        "id": "kept",
+        "title": "old"
+      },
+      {
+        "title": "new",
+        "blocked_by": [
+          "kept",
+          0
+        ]
+      }
+    ],
+    "input_facts": [],
+    "existing_ids": [
+      "kept"
+    ],
+    "expected_objectives": [
+      {
+        "id": "kept",
+        "title": "old",
+        "blocked_by": [],
+        "any_of": []
+      },
+      {
+        "title": "new",
+        "blocked_by": [
+          "kept",
+          "kept"
+        ],
+        "id": "generated-1",
+        "any_of": []
+      }
+    ],
+    "expected_facts": [],
+    "issued": [
+      [
+        1,
+        "generated-1"
+      ]
+    ]
+  },
+  {
+    "input_objectives": [
+      {
+        "id": "unknown"
+      }
+    ],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Objective at position 0 supplies an unknown ID; omit id for a new node so the server can issue it"
+  },
+  {
+    "input_objectives": [
+      {
+        "title": "bad",
+        "blocked_by": [
+          1
+        ]
+      }
+    ],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Objective position 1 is outside this DAG submission"
+  },
+  {
+    "input_objectives": [
+      {
+        "title": "bad",
+        "blocked_by": [
+          -1
+        ]
+      }
+    ],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Objective position -1 is outside this DAG submission"
+  },
+  {
+    "input_objectives": [
+      {
+        "title": "bad",
+        "blocked_by": [
+          true
+        ]
+      }
+    ],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Invalid objective reference True; use an ID or array position"
+  }
+]

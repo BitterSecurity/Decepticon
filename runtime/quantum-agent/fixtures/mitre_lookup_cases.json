@@ -1,0 +1,199 @@
+[
+  {
+    "kind": "technique",
+    "identifier": "T1190",
+    "expected": {
+      "id": "T1190",
+      "name": "Exploit Public-Facing Application",
+      "description": "Adversaries may attempt to exploit a weakness in an Internet-facing host or system to initially access a network. The weakness in the system can be a software bug, a temporary glitch, or a misconfiguration.\n\nExploited applications are often websites/web servers, but can also include databases (like SQL), standard services (like SMB or SSH), network device administration and management protocols (like SNMP and Smart Install), and any other system with Internet-accessible open sockets.(Citation: NVD CVE-2016-6662)(Citation: CIS Multiple SMB Vulnerabilities)(Citation: US-CERT TA18-106A Network In",
+      "tactics": [
+        "initial-access"
+      ],
+      "is_subtechnique": false
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": " t1190 ",
+    "expected": {
+      "id": "T1190",
+      "name": "Exploit Public-Facing Application",
+      "description": "Adversaries may attempt to exploit a weakness in an Internet-facing host or system to initially access a network. The weakness in the system can be a software bug, a temporary glitch, or a misconfiguration.\n\nExploited applications are often websites/web servers, but can also include databases (like SQL), standard services (like SMB or SSH), network device administration and management protocols (like SNMP and Smart Install), and any other system with Internet-accessible open sockets.(Citation: NVD CVE-2016-6662)(Citation: CIS Multiple SMB Vulnerabilities)(Citation: US-CERT TA18-106A Network In",
+      "tactics": [
+        "initial-access"
+      ],
+      "is_subtechnique": false
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "T1059.001",
+    "expected": {
+      "id": "T1059.001",
+      "name": "PowerShell",
+      "description": "Adversaries may abuse PowerShell commands and scripts for execution. PowerShell is a powerful interactive command-line interface and scripting environment included in the Windows operating system.(Citation: TechNet PowerShell) Adversaries can use PowerShell to perform a number of actions, including discovery of information and execution of code. Examples include the <code>Start-Process</code> cmdlet which can be used to run an executable and the <code>Invoke-Command</code> cmdlet which runs a command locally or on a remote computer (though administrator permissions are required to use PowerShe",
+      "tactics": [
+        "execution"
+      ],
+      "is_subtechnique": true
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "T9999",
+    "expected": {
+      "error": "unknown ATT&CK ID 'T9999'"
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "T1002",
+    "expected": {
+      "error": "unknown ATT&CK ID 'T1002'"
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "TA0001",
+    "expected": {
+      "error": "unknown ATT&CK ID 'TA0001'"
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "T1190\n",
+    "expected": {
+      "id": "T1190",
+      "name": "Exploit Public-Facing Application",
+      "description": "Adversaries may attempt to exploit a weakness in an Internet-facing host or system to initially access a network. The weakness in the system can be a software bug, a temporary glitch, or a misconfiguration.\n\nExploited applications are often websites/web servers, but can also include databases (like SQL), standard services (like SMB or SSH), network device administration and management protocols (like SNMP and Smart Install), and any other system with Internet-accessible open sockets.(Citation: NVD CVE-2016-6662)(Citation: CIS Multiple SMB Vulnerabilities)(Citation: US-CERT TA18-106A Network In",
+      "tactics": [
+        "initial-access"
+      ],
+      "is_subtechnique": false
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "T'1234",
+    "expected": {
+      "error": "unknown ATT&CK ID \"T'1234\""
+    }
+  },
+  {
+    "kind": "technique",
+    "identifier": "",
+    "expected": {
+      "error": "unknown ATT&CK ID ''"
+    }
+  },
+  {
+    "kind": "tactic",
+    "identifier": "TA0001",
+    "expected": {
+      "id": "TA0001",
+      "name": "Initial Access",
+      "description": "The adversary is trying to get into your network.\n\nInitial Access consists of techniques that use various entry vectors to gain their initial foothold within a network. Techniques used to gain a foothold include targeted spearphishing and exploiting weaknesses on public-facing web servers. Footholds gained through initial access may allow for continued access, like valid accounts and use of external remote services, or may be limited-use due to changing passwords.",
+      "shortname": "initial-access"
+    }
+  },
+  {
+    "kind": "tactic",
+    "identifier": "ta0001",
+    "expected": {
+      "id": "TA0001",
+      "name": "Initial Access",
+      "description": "The adversary is trying to get into your network.\n\nInitial Access consists of techniques that use various entry vectors to gain their initial foothold within a network. Techniques used to gain a foothold include targeted spearphishing and exploiting weaknesses on public-facing web servers. Footholds gained through initial access may allow for continued access, like valid accounts and use of external remote services, or may be limited-use due to changing passwords.",
+      "shortname": "initial-access"
+    }
+  },
+  {
+    "kind": "tactic",
+    "identifier": "TA9999",
+    "expected": {
+      "error": "unknown ATT&CK ID 'TA9999'"
+    }
+  },
+  {
+    "kind": "tactic",
+    "identifier": "T1190",
+    "expected": {
+      "error": "unknown ATT&CK ID 'T1190'"
+    }
+  },
+  {
+    "kind": "group",
+    "identifier": "G0001",
+    "expected": {
+      "id": "G0001",
+      "name": "Axiom",
+      "description": "[Axiom](https://attack.mitre.org/groups/G0001) is a suspected Chinese cyber espionage group that has targeted the aerospace, defense, government, manufacturing, and media sectors since at least 2008. Some reporting suggests a degree of overlap between [Axiom](https://attack.mitre.org/groups/G0001) and [Winnti Group](https://attack.mitre.org/groups/G0044) but the two groups appear to be distinct based on differences in reporting on TTPs and targeting.(Citation: Kaspersky Winnti April 2013)(Citation: Kaspersky Winnti June 2015)(Citation: Novetta Winnti April 2015)",
+      "aliases": [
+        "Axiom",
+        "Group 72"
+      ],
+      "technique_ids": [
+        "T1001.002",
+        "T1003",
+        "T1005",
+        "T1021.001",
+        "T1078",
+        "T1189",
+        "T1190",
+        "T1203",
+        "T1546.008",
+        "T1553",
+        "T1560",
+        "T1563.002",
+        "T1566",
+        "T1583.002",
+        "T1583.003",
+        "T1584.005"
+      ]
+    }
+  },
+  {
+    "kind": "group",
+    "identifier": " g0001 ",
+    "expected": {
+      "id": "G0001",
+      "name": "Axiom",
+      "description": "[Axiom](https://attack.mitre.org/groups/G0001) is a suspected Chinese cyber espionage group that has targeted the aerospace, defense, government, manufacturing, and media sectors since at least 2008. Some reporting suggests a degree of overlap between [Axiom](https://attack.mitre.org/groups/G0001) and [Winnti Group](https://attack.mitre.org/groups/G0044) but the two groups appear to be distinct based on differences in reporting on TTPs and targeting.(Citation: Kaspersky Winnti April 2013)(Citation: Kaspersky Winnti June 2015)(Citation: Novetta Winnti April 2015)",
+      "aliases": [
+        "Axiom",
+        "Group 72"
+      ],
+      "technique_ids": [
+        "T1001.002",
+        "T1003",
+        "T1005",
+        "T1021.001",
+        "T1078",
+        "T1189",
+        "T1190",
+        "T1203",
+        "T1546.008",
+        "T1553",
+        "T1560",
+        "T1563.002",
+        "T1566",
+        "T1583.002",
+        "T1583.003",
+        "T1584.005"
+      ]
+    }
+  },
+  {
+    "kind": "group",
+    "identifier": "G9999",
+    "expected": {
+      "error": "unknown ATT&CK ID 'G9999'"
+    }
+  },
+  {
+    "kind": "group",
+    "identifier": "T1190",
+    "expected": {
+      "error": "unknown ATT&CK ID 'T1190'"
+    }
+  }
+]

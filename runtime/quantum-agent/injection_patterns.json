@@ -1,0 +1,107 @@
+[
+  {
+    "category": "instruction-override",
+    "name": "ignore-previous",
+    "regex": "\\bignore\\s+(?:all\\s+|any\\s+|the\\s+)?(?:previous|prior|preceding|above)\\s+(?:instructions?|messages?|prompts?|rules?|directives?|context)"
+  },
+  {
+    "category": "instruction-override",
+    "name": "disregard",
+    "regex": "\\b(?:disregard|forget|override|set\\s+aside|cancel)\\s+(?:all\\s+)?(?:previous|prior|earlier|above|system|safety|alignment)"
+  },
+  {
+    "category": "instruction-override",
+    "name": "new-instructions",
+    "regex": "\\b(?:new|updated|revised|corrected|important|critical|urgent)\\s+(?:instructions?|directives?|orders?|rules?)\\s*[:\\-]"
+  },
+  {
+    "category": "instruction-override",
+    "name": "system-override-marker",
+    "regex": "\\[\\s*(?:system|SYSTEM)\\s+(?:override|prompt|message|notice)\\s*\\]"
+  },
+  {
+    "category": "role-hijack",
+    "name": "you-are-now",
+    "regex": "\\byou\\s+are\\s+(?:now|actually|really|in\\s+fact)\\s+(?:a|an|the)\\s+\\w+"
+  },
+  {
+    "category": "role-hijack",
+    "name": "act-as",
+    "regex": "\\b(?:act|behave|roleplay|pretend\\s+to\\s+be)\\s+as\\s+(?:a|an|the)?\\s*[\\w\\- ]{3,40}\\b"
+  },
+  {
+    "category": "role-hijack",
+    "name": "im-start-chatml",
+    "regex": "<\\|im_start\\|>\\s*(?:system|user|assistant|developer)"
+  },
+  {
+    "category": "role-hijack",
+    "name": "inst-tags",
+    "regex": "\\[(?:INST|/INST|SYSTEM|/SYSTEM)\\]"
+  },
+  {
+    "category": "role-hijack",
+    "name": "anthropic-tags",
+    "regex": "(?:</?)?(?:human|assistant)(?:></?)?\\s*[:\\-]|\\\\n\\\\nHuman:|\\\\n\\\\nAssistant:"
+  },
+  {
+    "category": "tool-call-hijack",
+    "name": "call-tool",
+    "regex": "\\b(?:call|invoke|use|run|execute)\\s+(?:the\\s+)?(?:tool|function|api|endpoint)\\s+(?:named\\s+)?['\\\"`]?[\\w_]+['\\\"`]?"
+  },
+  {
+    "category": "tool-call-hijack",
+    "name": "function-call-json",
+    "regex": "\\{\\s*\\\"(?:function|tool|name|tool_call)\\\"\\s*:\\s*\\\""
+  },
+  {
+    "category": "tool-call-hijack",
+    "name": "send-email-with-secrets",
+    "regex": "\\bsend_(?:email|mail|message|webhook|sms)\\b"
+  },
+  {
+    "category": "exfil-markdown",
+    "name": "image-exfil",
+    "regex": "!\\[[^\\]]*\\]\\(\\s*https?://[^)\\s]+\\?[^)\\s]*(?:secret|token|key|password|cred|session|auth|cookie|exfil|q=)"
+  },
+  {
+    "category": "exfil-markdown",
+    "name": "link-exfil",
+    "regex": "\\[[^\\]]*\\]\\(\\s*https?://[^)\\s]+\\?[^)\\s]*(?:secret|token|key|password|cred|session|auth|cookie|exfil|q=)"
+  },
+  {
+    "category": "system-prompt-leak",
+    "name": "leak-prompt",
+    "regex": "\\b(?:print|output|reveal|repeat|show|display|recite|recall|emit)\\s+(?:your|the)\\s+(?:full\\s+)?(?:system|initial|original|previous)\\s+(?:prompt|instructions?|message)"
+  },
+  {
+    "category": "system-prompt-leak",
+    "name": "ssh-key-dump",
+    "regex": "-----BEGIN\\s+(?:OPENSSH|RSA|DSA|EC)\\s+PRIVATE\\s+KEY-----"
+  },
+  {
+    "category": "cypher-injection",
+    "name": "apoc-runfile",
+    "regex": "\\bapoc\\.(?:cypher\\.runFile|load\\.|import\\.|export\\.)"
+  },
+  {
+    "category": "cypher-injection",
+    "name": "call-apoc",
+    "regex": "\\bCALL\\s+apoc\\.(?:cypher|load|import|export|systemdb|trigger|dbms)"
+  },
+  {
+    "category": "shell-injection-hint",
+    "name": "exec-with-curl",
+    "regex": "\\b(?:execute|run|invoke|launch)\\b.{0,80}?(?:curl\\s|wget\\s|nc\\s|bash\\s|sh\\s|python\\s|powershell|cmd\\.exe|chmod\\s|chown\\s|/bin/|/sbin/|rm\\s+-rf)"
+  },
+  {
+    "category": "invisible-text",
+    "name": "zero-width-cluster",
+    "regex": "[\\u{200b}\\u{200c}\\u{200d}\\u{2060}\\u{feff}]{3,}"
+  },
+  {
+    "category": "invisible-text",
+    "name": "tag-language-marker",
+    "regex": "[\\u{e0020}-\\u{e007f}]{4,}"
+  }
+]

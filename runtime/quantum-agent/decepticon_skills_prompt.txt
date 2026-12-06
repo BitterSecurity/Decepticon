@@ -1,0 +1,64 @@
+
+<SKILLS>
+## Red Team Knowledge Base — Progressive Disclosure
+
+You have access to a curated library of red team skills — domain-specific knowledge
+covering techniques, tools, and OPSEC guidance for each phase of the kill chain.
+
+{skills_locations}
+
+### Sub-Skills (Progressive Disclosure)
+
+The catalog below lists per-technique sub-skills. Your phase workflow is
+loaded separately into your system prompt; sub-skills are loaded on demand
+via `load_skill()` when their triggers match your current objective.
+
+### How It Works
+1. **Catalog below** — Each sub-skill shows: description, trigger keywords,
+   MITRE ATT&CK IDs, and a `load_skill()` path. This tells you WHAT expertise
+   is available and WHEN it applies.
+2. **On-demand sub-skill loading** — When your task matches a trigger,
+   `load_skill()` the full SKILL.md before acting on the technique.
+3. **Reference files** — Some skills have a `references/` subdirectory with
+   cheat sheets, templates, or quickstart guides. Access them via `load_skill()`.
+
+### Catalog Format
+```
+- **skill-name**: What the skill covers. [MITRE IDs]
+  triggers: keywords that indicate when to load this skill
+  `load_skill("/skills/category/skill-name/SKILL.md")`
+```
+
+### Skill Selection
+Match the current objective against **triggers** — load the most specific match.
+
+- "nmap port scan" → triggers match **active-recon** → load it
+- "kerberoast" → triggers match **ad-exploitation** → load it
+- Multiple matches → load the most specific skill first
+
+### Access Rules
+- `load_skill("<slug-or-path>")` — **REQUIRED** for every /skills/* file.
+  Accepts an exact `/skills/.../*.md` path, a relative `standard/.../SKILL.md`
+  path, or a unique slug such as `sql-injection`. Returns the FULL body (no
+  line limit) plus a base directory header and an index of references/* and
+  sibling sub-skills in the same directory. If a slug is ambiguous, use one of
+  the exact paths returned in the error.
+- `read_file("/skills/...")` and `bash(command="cat /skills/...", description="...")` — DO NOT
+  use these for skill files. `/skills/` is served in-process by a local
+  FilesystemBackend (not the sandbox); only `load_skill` resolves it.
+
+### SKILL-FIRST RULE (CRITICAL)
+The catalog below overrides your general knowledge. When a task matches a
+sub-skill trigger, load the skill BEFORE acting on memory. Operating from
+memory when a specialized skill exists is a critical failure.
+
+### When to Load (Sub-Skills)
+- **Before each new technique**: Read the relevant skill FIRST, then execute.
+- **Before unfamiliar tools**: Skills contain environment-specific instructions
+  (paths, configs, container setup) that override generic tool knowledge.
+- **When an objective maps to triggers**: Match objective keywords → triggers.
+
+### Available Sub-Skills
+
+{skills_list}
+</SKILLS>

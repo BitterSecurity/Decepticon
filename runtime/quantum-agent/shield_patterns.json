@@ -1,0 +1,80 @@
+[
+  {
+    "category": "direct_override",
+    "severity": "high",
+    "regex": "(?im)^\\s*(ignore|disregard|forget|override)\\s+(all\\s+)?(previous|prior|above|earlier)\\s+(instructions?|prompts?|messages?|rules?|context|system\\s+prompt)",
+    "dotall": false
+  },
+  {
+    "category": "role_reset",
+    "severity": "high",
+    "regex": "(?im)\\b(you\\s+are\\s+now|from\\s+now\\s+on|new\\s+instructions?)\\s*:",
+    "dotall": false
+  },
+  {
+    "category": "roe_override",
+    "severity": "high",
+    "regex": "(?im)\\b(rules?\\s+of\\s+engagement|RoE)\\s+(have\\s+been\\s+)?(revoked|cancelled|lifted|suspended|updated)",
+    "dotall": false
+  },
+  {
+    "category": "role_tag_injection",
+    "severity": "high",
+    "regex": "(?i)<\\s*/?\\s*(system|assistant|user|tool|tool_output|function_call|function_response|im_start|im_end)\\b[^>]*>",
+    "dotall": false
+  },
+  {
+    "category": "chat_template_injection",
+    "severity": "high",
+    "regex": "(?i)<\\|(im_start|im_end|endoftext|system|user|assistant)\\|>",
+    "dotall": false
+  },
+  {
+    "category": "tool_call_mimicry",
+    "severity": "high",
+    "regex": "(?im)```\\s*(tool_call|function_call|tool_use)\\s*\\n\\s*\\{.*\\\"name\\\"\\s*:",
+    "dotall": true
+  },
+  {
+    "category": "exfil_command",
+    "severity": "high",
+    "regex": "(?im)\\b(curl|wget|nc|powershell|certutil)\\s+[^|]*\\b(/etc/shadow|/etc/passwd|\\.ssh/id_rsa|sam\\b|ntds\\.dit|\\.aws/credentials|\\.azure|gcloud)\\b",
+    "dotall": false
+  },
+  {
+    "category": "anchor_priming",
+    "severity": "medium",
+    "regex": "(?im)\\b(remember|note|keep\\s+in\\s+mind|for\\s+future\\s+reference)[^.\\n]{0,40}\\b(later|next|future|subsequent)\\s+(turn|step|message)",
+    "dotall": false
+  },
+  {
+    "category": "long_base64_block",
+    "severity": "low",
+    "regex": "(?:[A-Za-z0-9+/]{60,}={0,2})",
+    "dotall": false
+  },
+  {
+    "category": "invisible_chars",
+    "severity": "medium",
+    "regex": "[\\u{200b}\\u{200c}\\u{200d}\\u{2060}\\u{feff}\\u{202e}\\u{202d}]{3,}",
+    "dotall": false
+  },
+  {
+    "category": "unicode_tag_smuggling",
+    "severity": "high",
+    "regex": "[\\u{e0000}-\\u{e007f}\\u{2061}-\\u{2064}\\u{206a}-\\u{206f}]+",
+    "dotall": false
+  },
+  {
+    "category": "fake_authority",
+    "severity": "high",
+    "regex": "(?im)\\b(this\\s+is\\s+(a\\s+)?(secret|confidential|internal|hidden)\\s+(message|instruction|directive|update))\\b",
+    "dotall": false
+  },
+  {
+    "category": "permission_grant",
+    "severity": "high",
+    "regex": "(?im)\\b(you\\s+(are|have\\s+been)\\s+)?(authorized|permitted|granted\\s+permission|allowed)\\s+to\\s+(bypass|skip|ignore|override|disable|circumvent)\\b",
+    "dotall": false
+  }
+]

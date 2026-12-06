@@ -1,0 +1,1649 @@
+[
+  {
+    "name": "flat_plan",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": "objective target (stage verify) declares no dependency edge into workflow stage(s) analyze; declare blocked_by, any_of or required_fact_ids referencing an objective in each prerequisite stage so its proof is reachable",
+    "transition": "workflow prerequisite stage incomplete on dependency path: analyze"
+  },
+  {
+    "name": "blocked_pending",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": "workflow prerequisite stage incomplete on dependency path: analyze"
+  },
+  {
+    "name": "blocked_completed",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "any_of_pending",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [
+          [
+            "producer"
+          ]
+        ],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": "workflow prerequisite stage incomplete on dependency path: analyze"
+  },
+  {
+    "name": "any_of_completed",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [
+          [
+            "producer"
+          ]
+        ],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "fact_verified",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [
+          "f1"
+        ],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [
+      {
+        "id": "f1",
+        "producer_id": "producer",
+        "summary": "Analyzed supplied source",
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "verified": true
+      }
+    ],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "fact_unverified",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [
+          "f1"
+        ],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [
+      {
+        "id": "f1",
+        "producer_id": "producer",
+        "summary": "Analyzed supplied source",
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "verified": false
+      }
+    ],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": "workflow prerequisite stage incomplete on dependency path: analyze"
+  },
+  {
+    "name": "unrecorded_proof",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": "workflow stage analyze lacks recorded artifacts: /workspace/evidence/proof.md",
+    "transition": "workflow stage analyze lacks recorded artifacts: /workspace/evidence/proof.md"
+  },
+  {
+    "name": "missing_file",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": "artifact file missing",
+    "bindings": null,
+    "plan": "artifact file missing",
+    "transition": "artifact file missing"
+  },
+  {
+    "name": "unregistered_stage",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "ghost",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": "objective producer names an unregistered workflow_stage",
+    "plan": "objective producer names an unregistered workflow_stage",
+    "transition": "objective producer names an unregistered workflow_stage"
+  },
+  {
+    "name": "missing_stage",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": null,
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": "objective target requires a registered workflow_stage",
+    "plan": "objective target requires a registered workflow_stage",
+    "transition": "objective target requires a registered workflow_stage"
+  },
+  {
+    "name": "wrong_owner",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "phisher",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "phisher",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": "workflow stage verify requires specialist finding_verifier",
+    "plan": "workflow stage verify requires specialist finding_verifier",
+    "transition": "workflow stage verify requires specialist finding_verifier"
+  },
+  {
+    "name": "completed_with_proof",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "evidence/verification.md"
+        ],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": true,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "completed_without_proof",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": true,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": "workflow stage verify lacks recorded artifacts: /workspace/evidence/verification.md",
+    "transition": "workflow stage verify lacks recorded artifacts: /workspace/evidence/verification.md"
+  },
+  {
+    "name": "parent_transition",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": "target"
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "independent_stages",
+    "source": "---\nid: sweep\nversion: '1'\ndescription: Independent stages\nstages:\n  - id: analyze\n    specialist: reverser\n  - id: verify\n    specialist: finding_verifier\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "wrong_dispatch_specialist",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "phisher",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": "workflow stage verify requires specialist finding_verifier"
+  },
+  {
+    "name": "one_valid_alternative_proof",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "other",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [
+          [
+            "producer",
+            "other"
+          ]
+        ],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": "workflow stage analyze lacks recorded artifacts: /workspace/evidence/proof.md",
+    "transition": null
+  },
+  {
+    "name": "transitive_proof",
+    "source": "---\nid: chain\nversion: '1'\ndescription: Three-stage proof chain\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n  - id: publish\n    specialist: reporter\n    depends_on: [verify]\n---\n## Common\nFollow the proof path.\n",
+    "objectives": [
+      {
+        "id": "analyze",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "analyze",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "verify",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "verify",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "analyze"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "evidence/verification.md"
+        ],
+        "owner": "finding_verifier",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "publish",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "verify"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reporter",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "reporter",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "transitive_edge_missing",
+    "source": "---\nid: chain\nversion: '1'\ndescription: Three-stage proof chain\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [evidence/proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n  - id: publish\n    specialist: reporter\n    depends_on: [verify]\n---\n## Common\nFollow the proof path.\n",
+    "objectives": [
+      {
+        "id": "analyze",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "analyze",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "verify",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "verify",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "evidence/verification.md"
+        ],
+        "owner": "finding_verifier",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "publish",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "verify"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reporter",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "reporter",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": "objective verify (stage verify) declares no dependency edge into workflow stage(s) analyze; declare blocked_by, any_of or required_fact_ids referencing an objective in each prerequisite stage so its proof is reachable",
+    "transition": "workflow prerequisite stage incomplete on dependency path: analyze"
+  },
+  {
+    "name": "double_slash_artifact",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [//proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "//proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": null,
+    "transition": null
+  },
+  {
+    "name": "double_slash_is_distinct",
+    "source": "---\nid: research\nversion: '1'\ndescription: Proof-gated research\nstages:\n  - id: analyze\n    specialist: reverser\n    required_artifacts: [//proof.md]\n  - id: verify\n    specialist: finding_verifier\n    depends_on: [analyze]\n    required_artifacts: [evidence/verification.md]\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "target": "target",
+    "specialist": "finding_verifier",
+    "completing": false,
+    "artifact_error": null,
+    "bindings": null,
+    "plan": "workflow stage analyze lacks recorded artifacts: //proof.md",
+    "transition": "workflow stage analyze lacks recorded artifacts: //proof.md"
+  }
+]

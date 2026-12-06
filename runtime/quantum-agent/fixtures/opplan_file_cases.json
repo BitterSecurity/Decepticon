@@ -1,0 +1,105 @@
+[
+  {
+    "plan": {
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "revision": 0,
+      "objectives": [],
+      "facts": []
+    },
+    "saved_at": "2026-12-03T00:00:00+00:00",
+    "expected": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"2026-12-03T00:00:00+00:00\",\n  \"engagement_name\": \"demo\",\n  \"threat_profile\": \"apt-x\",\n  \"revision\": 0,\n  \"facts\": [],\n  \"summary\": {\n    \"total\": 0,\n    \"pending\": 0,\n    \"in_progress\": 0,\n    \"completed\": 0,\n    \"blocked\": 0,\n    \"cancelled\": 0\n  },\n  \"objectives\": []\n}"
+  },
+  {
+    "plan": {
+      "engagement_name": "한글 demo",
+      "threat_profile": "APT 테스트",
+      "revision": 3,
+      "objectives": [
+        {
+          "id": "OBJ-2",
+          "phase": "recon",
+          "workflow_stage": "initial_access",
+          "title": "Inspect service",
+          "description": "Inspect in-scope service",
+          "acceptance_criteria": [
+            "Capture evidence"
+          ],
+          "priority": 2,
+          "status": "completed",
+          "mitre": [
+            "T1190"
+          ],
+          "attack": {
+            "catalog": "enterprise",
+            "version": "19.2",
+            "tactic_id": "TA0001",
+            "tactic_name": "Initial Access",
+            "tactic_description": "Gain entry",
+            "techniques": [
+              {
+                "id": "T1190",
+                "name": "Exploit Public-Facing Application",
+                "description": "Exploit"
+              }
+            ]
+          },
+          "opsec": "careful",
+          "opsec_notes": "Stay in scope",
+          "c2_tier": "short-haul",
+          "concessions": [
+            "Operator assist"
+          ],
+          "notes": "Working",
+          "blocked_by": [
+            "OBJ-0"
+          ],
+          "any_of": [
+            [
+              "OBJ-X",
+              "OBJ-Y"
+            ]
+          ],
+          "required_fact_ids": [
+            "FACT-1"
+          ],
+          "outcome": "finding",
+          "evidence_refs": [
+            "/workspace/evidence/a.txt"
+          ],
+          "owner": "exploit",
+          "parent_id": "ROOT"
+        },
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "workflow_stage": null,
+          "title": "Inspect service",
+          "description": "Inspect in-scope service",
+          "acceptance_criteria": [
+            "Capture evidence"
+          ],
+          "priority": 2,
+          "status": "pending",
+          "mitre": [],
+          "attack": null,
+          "opsec": "standard",
+          "opsec_notes": "",
+          "c2_tier": "interactive",
+          "concessions": [],
+          "notes": "",
+          "blocked_by": [],
+          "any_of": [],
+          "required_fact_ids": [],
+          "outcome": null,
+          "evidence_refs": [],
+          "owner": "",
+          "parent_id": null
+        }
+      ],
+      "facts": []
+    },
+    "saved_at": "2026-12-03T00:00:00+00:00",
+    "expected": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"2026-12-03T00:00:00+00:00\",\n  \"engagement_name\": \"한글 demo\",\n  \"threat_profile\": \"APT 테스트\",\n  \"revision\": 3,\n  \"facts\": [],\n  \"summary\": {\n    \"total\": 2,\n    \"pending\": 1,\n    \"in_progress\": 0,\n    \"completed\": 1,\n    \"blocked\": 0,\n    \"cancelled\": 0\n  },\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-1\",\n      \"phase\": \"recon\",\n      \"workflow_stage\": null,\n      \"title\": \"Inspect service\",\n      \"description\": \"Inspect in-scope service\",\n      \"acceptance_criteria\": [\n        \"Capture evidence\"\n      ],\n      \"priority\": 2,\n      \"status\": \"pending\",\n      \"mitre\": [],\n      \"attack\": null,\n      \"opsec\": \"standard\",\n      \"opsec_notes\": \"\",\n      \"c2_tier\": \"interactive\",\n      \"concessions\": [],\n      \"notes\": \"\",\n      \"blocked_by\": [],\n      \"any_of\": [],\n      \"required_fact_ids\": [],\n      \"outcome\": null,\n      \"evidence_refs\": [],\n      \"owner\": \"\",\n      \"parent_id\": null\n    },\n    {\n      \"id\": \"OBJ-2\",\n      \"phase\": \"recon\",\n      \"workflow_stage\": \"initial_access\",\n      \"title\": \"Inspect service\",\n      \"description\": \"Inspect in-scope service\",\n      \"acceptance_criteria\": [\n        \"Capture evidence\"\n      ],\n      \"priority\": 2,\n      \"status\": \"completed\",\n      \"mitre\": [\n        \"T1190\"\n      ],\n      \"attack\": {\n        \"catalog\": \"enterprise\",\n        \"version\": \"19.2\",\n        \"tactic_id\": \"TA0001\",\n        \"tactic_name\": \"Initial Access\",\n        \"tactic_description\": \"Gain entry\",\n        \"techniques\": [\n          {\n            \"id\": \"T1190\",\n            \"name\": \"Exploit Public-Facing Application\",\n            \"description\": \"Exploit\"\n          }\n        ]\n      },\n      \"opsec\": \"careful\",\n      \"opsec_notes\": \"Stay in scope\",\n      \"c2_tier\": \"short-haul\",\n      \"concessions\": [\n        \"Operator assist\"\n      ],\n      \"notes\": \"Working\",\n      \"blocked_by\": [\n        \"OBJ-0\"\n      ],\n      \"any_of\": [\n        [\n          \"OBJ-X\",\n          \"OBJ-Y\"\n        ]\n      ],\n      \"required_fact_ids\": [\n        \"FACT-1\"\n      ],\n      \"outcome\": \"finding\",\n      \"evidence_refs\": [\n        \"/workspace/evidence/a.txt\"\n      ],\n      \"owner\": \"exploit\",\n      \"parent_id\": \"ROOT\"\n    }\n  ]\n}"
+  }
+]

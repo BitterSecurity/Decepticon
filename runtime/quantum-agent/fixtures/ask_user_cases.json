@@ -1,0 +1,231 @@
+[
+  {
+    "name": "single",
+    "args": {
+      "question": "Pick one",
+      "header": "Pick",
+      "options": [
+        {
+          "label": "Yes",
+          "description": "Approve"
+        },
+        {
+          "label": "No",
+          "description": "Reject"
+        }
+      ],
+      "multi_select": false,
+      "allow_other": false
+    },
+    "answer": "Yes",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Pick one",
+      "header": "Pick",
+      "options": [
+        {
+          "label": "Yes",
+          "description": "Approve"
+        },
+        {
+          "label": "No",
+          "description": "Reject"
+        }
+      ],
+      "multi_select": false,
+      "allow_other": false
+    },
+    "expected_answer": "Yes"
+  },
+  {
+    "name": "recommended",
+    "args": {
+      "question": "Choose scope",
+      "header": "Scope",
+      "options": "[{\"label\":\"Internal Network Audit (Recommended)\",\"description\":\"Internal\"}]",
+      "allow_other": true
+    },
+    "answer": "Internal Network Audit (Recommended)",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Choose scope",
+      "header": "Scope",
+      "options": [
+        {
+          "label": "Internal Network Audit (Recommended)",
+          "description": "Internal"
+        }
+      ],
+      "multi_select": false,
+      "allow_other": true
+    },
+    "expected_answer": "Internal Network Audit"
+  },
+  {
+    "name": "python-literal",
+    "args": {
+      "question": "Choose mode",
+      "header": "Mode",
+      "options": "[{'label': 'Recon', 'description': 'Surface level\\nonly'}]"
+    },
+    "answer": "Recon",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Choose mode",
+      "header": "Mode",
+      "options": [
+        {
+          "label": "Recon",
+          "description": "Surface level\nonly"
+        }
+      ],
+      "multi_select": false,
+      "allow_other": true
+    },
+    "expected_answer": "Recon"
+  },
+  {
+    "name": "long-header",
+    "args": {
+      "question": "Pick",
+      "header": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+      "options": []
+    },
+    "answer": "typed answer",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Pick",
+      "header": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+      "options": [],
+      "multi_select": false,
+      "allow_other": true
+    },
+    "expected_answer": "typed answer"
+  },
+  {
+    "name": "multi",
+    "args": {
+      "question": "Pick phases",
+      "header": "Phases",
+      "options": [
+        {
+          "label": "Recon (Recommended)",
+          "description": "First"
+        },
+        {
+          "label": "Exploitation",
+          "description": "Second"
+        }
+      ],
+      "multi_select": true
+    },
+    "answer": [
+      "Recon (Recommended)",
+      "Exploitation"
+    ],
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Pick phases",
+      "header": "Phases",
+      "options": [
+        {
+          "label": "Recon (Recommended)",
+          "description": "First"
+        },
+        {
+          "label": "Exploitation",
+          "description": "Second"
+        }
+      ],
+      "multi_select": true,
+      "allow_other": true
+    },
+    "expected_answer": [
+      "Recon",
+      "Exploitation"
+    ]
+  },
+  {
+    "name": "embedded-marker",
+    "args": {
+      "question": "Pick",
+      "header": "Pick",
+      "options": []
+    },
+    "answer": "Mode (Recommended) for review",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Pick",
+      "header": "Pick",
+      "options": [],
+      "multi_select": false,
+      "allow_other": true
+    },
+    "expected_answer": "Mode (Recommended) for review"
+  },
+  {
+    "name": "object-options",
+    "args": {
+      "question": "Pick",
+      "header": "Pick",
+      "options": {
+        "label": "Solo",
+        "description": "Only"
+      }
+    },
+    "answer": "Solo",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Pick",
+      "header": "Pick",
+      "options": [
+        {
+          "label": "Solo",
+          "description": "Only"
+        }
+      ],
+      "multi_select": false,
+      "allow_other": true
+    },
+    "expected_answer": "Solo"
+  },
+  {
+    "name": "json-newline",
+    "args": {
+      "question": "Pick",
+      "header": "Pick",
+      "options": "[{\"label\":\"Line\",\"description\":\"First\nsecond\"}]"
+    },
+    "answer": "Line",
+    "expected_payload": {
+      "type": "ask_user_question",
+      "agent": "soundwave",
+      "id": "ask-1",
+      "question": "Pick",
+      "header": "Pick",
+      "options": [
+        {
+          "label": "Line",
+          "description": "First\nsecond"
+        }
+      ],
+      "multi_select": false,
+      "allow_other": true
+    },
+    "expected_answer": "Line"
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "role": "decepticon",
+    "bash": false,
+    "language": "en",
+    "model": "openai/gpt-5.5",
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "5738f65ca7f5bf8b0bbb0794d38aeaed5632460d5e896282648d74a4df50aebc",
+    "chars": 15821
+  },
+  {
+    "role": "decepticon",
+    "bash": false,
+    "language": "ko",
+    "model": "anthropic/claude-sonnet-4-6",
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "8f8ab53000f2747aba4257a3e543c05bffbc8c1995ca85c71103dffbb2df93b4",
+    "chars": 16217
+  },
+  {
+    "role": "recon",
+    "bash": true,
+    "language": "en",
+    "model": "openai/gpt-5.5",
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "6ce412d68aad3273a183ef24bcf3b188605c05de10a0c5c6be27251937ce5f33",
+    "chars": 28505
+  },
+  {
+    "role": "recon",
+    "bash": true,
+    "language": "ko",
+    "model": "anthropic/claude-sonnet-4-6",
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "ebb69a8fe80c8603e62f421e8a0789bfb4b7e43f4b6452cddabffadf77ae75aa",
+    "chars": 28827
+  },
+  {
+    "role": "vulnresearch",
+    "bash": false,
+    "language": "en",
+    "model": "openai/gpt-5.5",
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "ee1a40cf22ccb18446863c67f308bbae6e7738dd8f834be9aa95b5c0c091202d",
+    "chars": 7905
+  },
+  {
+    "role": "vulnresearch",
+    "bash": false,
+    "language": "ko",
+    "model": "anthropic/claude-sonnet-4-6",
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "03841c5876c346aa65b8be25cd66bdd82c4a0d75b56b8301d9e05b77cb5750b4",
+    "chars": 8222
+  }
+]

@@ -1,0 +1,335 @@
+{
+  "objective": {
+    "description": "An OPPLAN objective. Omit id for a new node. phase uses its enum values; priority is an integer (1 = highest), never a severity label. Dependencies can reference existing IDs or zero-based new-node positions.",
+    "properties": {
+      "id": {
+        "description": "Opaque objective ID issued by the OPPLAN server",
+        "title": "Id",
+        "type": "string"
+      },
+      "phase": {
+        "enum": [
+          "recon",
+          "initial-access",
+          "post-exploit",
+          "c2",
+          "exfiltration",
+          "reporting"
+        ],
+        "title": "ObjectivePhase",
+        "type": "string"
+      },
+      "workflow_stage": {
+        "anyOf": [
+          {
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Stage ID in the pinned WORKFLOW contract; required for workflow-bound leaf objectives",
+        "title": "Workflow Stage"
+      },
+      "title": {
+        "title": "Title",
+        "type": "string"
+      },
+      "description": {
+        "title": "Description",
+        "type": "string"
+      },
+      "acceptance_criteria": {
+        "description": "Verifiable criteria — each must be checkable",
+        "items": {
+          "type": "string"
+        },
+        "title": "Acceptance Criteria",
+        "type": "array"
+      },
+      "priority": {
+        "description": "Scheduling preference among ready objectives (1 = highest).",
+        "title": "Priority",
+        "type": "integer"
+      },
+      "status": {
+        "description": "Lifecycle state of an OPPLAN objective.\n\n``pending → in-progress → completed`` is the normal path. ``blocked`` means\nwork started but cannot continue; it can be retried, completed or dropped.\n``completed`` and ``cancelled`` resolve the objective. The moves an agent or\noperator may request are :data:`OBJECTIVE_STATUS_TRANSITIONS`; the only way a\nresolved objective reopens is :data:`OBJECTIVE_INVALIDATION_TRANSITIONS`.",
+        "enum": [
+          "pending",
+          "in-progress",
+          "completed",
+          "blocked",
+          "cancelled"
+        ],
+        "title": "ObjectiveStatus",
+        "type": "string",
+        "default": "pending"
+      },
+      "mitre": {
+        "description": "MITRE ATT&CK technique IDs (e.g. ['T1190', 'T1059.004'])",
+        "items": {
+          "type": "string"
+        },
+        "title": "Mitre",
+        "type": "array"
+      },
+      "attack": {
+        "anyOf": [
+          {
+            "properties": {
+              "catalog": {
+                "title": "Catalog",
+                "type": "string"
+              },
+              "version": {
+                "title": "Version",
+                "type": "string"
+              },
+              "tactic_id": {
+                "title": "Tactic Id",
+                "type": "string"
+              },
+              "tactic_name": {
+                "title": "Tactic Name",
+                "type": "string"
+              },
+              "tactic_description": {
+                "title": "Tactic Description",
+                "type": "string"
+              },
+              "techniques": {
+                "items": {
+                  "properties": {
+                    "id": {
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "name": {
+                      "title": "Name",
+                      "type": "string"
+                    },
+                    "description": {
+                      "title": "Description",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "description"
+                  ],
+                  "title": "AttackTechnique",
+                  "type": "object"
+                },
+                "title": "Techniques",
+                "type": "array"
+              }
+            },
+            "required": [
+              "catalog",
+              "version",
+              "tactic_id",
+              "tactic_name",
+              "tactic_description"
+            ],
+            "title": "AttackAnnotation",
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Server-validated ATT&CK tactic and technique metadata"
+      },
+      "opsec": {
+        "description": "OPSEC posture — drives tool selection and detection avoidance rigor",
+        "enum": [
+          "loud",
+          "standard",
+          "careful",
+          "quiet",
+          "silent"
+        ],
+        "title": "OpsecLevel",
+        "type": "string",
+        "default": "standard"
+      },
+      "opsec_notes": {
+        "default": "",
+        "description": "Specific OPSEC constraints for this objective",
+        "title": "Opsec Notes",
+        "type": "string"
+      },
+      "c2_tier": {
+        "description": "C2 tier: interactive (seconds), short-haul (minutes), long-haul (hours)",
+        "enum": [
+          "interactive",
+          "short-haul",
+          "long-haul"
+        ],
+        "title": "C2Tier",
+        "type": "string",
+        "default": "interactive"
+      },
+      "concessions": {
+        "description": "Pre-authorized assists if objective is blocked (TIBER/CORIE concept)",
+        "items": {
+          "type": "string"
+        },
+        "title": "Concessions",
+        "type": "array"
+      },
+      "notes": {
+        "default": "",
+        "title": "Notes",
+        "type": "string"
+      },
+      "blocked_by": {
+        "description": "Objective IDs that must complete first",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "title": "Blocked By",
+        "type": "array"
+      },
+      "any_of": {
+        "description": "For each group, at least one listed objective must complete first",
+        "items": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "title": "Any Of",
+        "type": "array"
+      },
+      "required_fact_ids": {
+        "description": "Verified fact IDs required before this objective can start",
+        "items": {
+          "type": "string"
+        },
+        "title": "Required Fact Ids",
+        "type": "array"
+      },
+      "outcome": {
+        "anyOf": [
+          {
+            "enum": [
+              "finding",
+              "no-finding",
+              "objective-met",
+              "inconclusive",
+              "infrastructure-error",
+              "scope-refused",
+              "invalidated"
+            ],
+            "title": "ObjectiveOutcome",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Observed result, separate from execution status (for example no-finding or inconclusive)"
+      },
+      "evidence_refs": {
+        "description": "Workspace evidence paths supporting the observed result",
+        "items": {
+          "type": "string"
+        },
+        "title": "Evidence Refs",
+        "type": "array"
+      },
+      "owner": {
+        "default": "",
+        "description": "Sub-agent currently executing this objective",
+        "title": "Owner",
+        "type": "string"
+      },
+      "parent_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional parent objective ID. When set, this objective is a sub-task of the parent — the parent cannot move to COMPLETED until every child is COMPLETED or CANCELLED. Inspired by PentestGPT's Pentesting Task Tree (PTT).",
+        "title": "Parent Id"
+      }
+    },
+    "required": [
+      "phase",
+      "title",
+      "description",
+      "acceptance_criteria",
+      "priority"
+    ],
+    "title": "Objective",
+    "type": "object"
+  },
+  "fact": {
+    "properties": {
+      "id": {
+        "minLength": 1,
+        "title": "Id",
+        "type": "string"
+      },
+      "producer_id": {
+        "minLength": 1,
+        "title": "Producer Id",
+        "type": "string"
+      },
+      "summary": {
+        "minLength": 1,
+        "title": "Summary",
+        "type": "string"
+      },
+      "evidence_refs": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Evidence Refs",
+        "type": "array"
+      },
+      "verified": {
+        "default": false,
+        "title": "Verified",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "producer_id",
+      "summary"
+    ],
+    "title": "PlanFact",
+    "type": "object"
+  }
+}

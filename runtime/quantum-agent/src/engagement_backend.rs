@@ -1,0 +1,768 @@
+//! Per-run engagement filesystem adapter over a Harness backend.
+
+use std::sync::Arc;
+
+use quantum_agent_harness::backends::{
+    Backend, BackendCx, DeleteResult, DownloadResponse, EditResult, FileInfo, Fut, GlobResult,
+    GrepResult, LsResult, ReadResult, UploadResponse, WriteResult,
+};
+use quantum_agent_harness::prelude::{BackendRef, Fail};
+use serde_json::Value;
+
+use crate::workspace::{LOCKED_APPROVALS_ERROR, LOCKED_ROE_ERROR, WorkspaceScope};
+
+pub struct EngagementBackend {
+    source: BackendSource,
+    plan_only: bool,
+    uses_state: bool,
+}
+
+pub type BackendResolver =
+    Arc<dyn for<'a> Fn(&'a BackendCx) -> Fut<'a, Result<BackendRef, String>> + Send + Sync>;
+
+enum BackendSource {
+    Fixed(BackendRef),
+    PerRun(BackendResolver),
+}
+
+impl EngagementBackend {
+    pub fn new(inner: BackendRef, plan_only: bool) -> Self {
+        Self {
+            uses_state: inner.uses_state(),
+            source: BackendSource::Fixed(inner),
+            plan_only,
+        }
+    }
+
+    pub fn with_resolver(resolver: BackendResolver, plan_only: bool, uses_state: bool) -> Self {
+        Self {
+            source: BackendSource::PerRun(resolver),
+            plan_only,
+            uses_state,
+        }
+    }
+
+    async fn backend_for(&self, cx: &BackendCx) -> Result<BackendRef, String> {
+        match &self.source {
+            BackendSource::Fixed(backend) => Ok(backend.clone()),
+            BackendSource::PerRun(resolve) => resolve(cx).await,
+        }
+    }
+
+    fn scope(&self, cx: &BackendCx) -> Result<WorkspaceScope, String> {
+        WorkspaceScope::new(workspace_from_run(cx), self.plan_only).map_err(str::to_string)
+    }
+
+    async fn scoped_backend(&self, cx: &BackendCx) -> Result<(WorkspaceScope, BackendRef), String> {
+        let scope = self.scope(cx)?;
+        let backend = self.backend_for(cx).await?;
+        Ok((scope, backend))
+    }
+
+    async fn ensure_root(&self, backend: &BackendRef, cx: &mut BackendCx, scope: &WorkspaceScope) {
+        if !self.plan_only {
+            let marker = format!("{}/.engagement", scope.root());
+            let _ = backend.write(cx, &marker, "").await;
+        }
+    }
+
+    fn mask(scope: &WorkspaceScope, error: &str, real_path: &str) -> String {
+        error.replace(
+            real_path,
+            &scope
+                .virtual_path(real_path)
+                .unwrap_or_else(|| real_path.to_string()),
+        )
+    }
+
+    fn masked_fail(scope: &WorkspaceScope, error: Fail, real_path: &str) -> Fail {
+        match error {
+            Fail::Py(kind, message) => Fail::Py(kind, Self::mask(scope, &message, real_path)),
+            other => other,
+        }
+    }
+
+    fn mapped_info(scope: &WorkspaceScope, mut info: FileInfo) -> Option<FileInfo> {
+        info.path = scope.virtual_path(&info.path)?;
+        Some(info)
+    }
+}
+
+/// The same run-owned workspace identity used by the scoped backend and the
+/// trusted local OpenShell binding resolver.
+pub(crate) fn workspace_from_run(cx: &BackendCx) -> Option<&str> {
+    let state_path = cx
+        .state
+        .get("workspace_path")
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty());
+    let config_path = cx.context.as_ref().and_then(|context| {
+        context
+            .pointer("/configurable/workspace_path")
+            .or_else(|| context.get("workspace_path"))
+            .and_then(Value::as_str)
+            .filter(|path| !path.is_empty())
+    });
+    state_path.or(config_path)
+}
+
+impl Backend for EngagementBackend {
+    fn ls<'a>(&'a self, cx: &'a mut BackendCx, path: &'a str) -> Fut<'a, Result<LsResult, Fail>> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(error) => {
+                    return Ok(LsResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let real = match scope.real(Some(path)) {
+                Ok(real) => real,
+                Err(error) => {
+                    return Ok(LsResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            let mut result = backend
+                .ls(cx, &real)
+                .await
+                .map_err(|error| Self::masked_fail(&scope, error, &real))?;
+            if let Some(error) = result.error.as_mut() {
+                *error = Self::mask(&scope, error, &real);
+            } else {
+                result.entries = result.entries.map(|entries| {
+                    entries
+                        .into_iter()
+                        .filter_map(|info| Self::mapped_info(&scope, info))
+                        .collect()
+                });
+            }
+            Ok(result)
+        })
+    }
+
+    fn read<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        path: &'a str,
+        offset: i64,
+        limit: i64,
+    ) -> Fut<'a, Result<ReadResult, Fail>> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(error) => {
+                    return Ok(ReadResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let real = match scope.real(Some(path)) {
+                Ok(real) => real,
+                Err(error) => {
+                    return Ok(ReadResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            let mut result = backend
+                .read(cx, &real, offset, limit)
+                .await
+                .map_err(|error| Self::masked_fail(&scope, error, &real))?;
+            if let Some(error) = result.error.as_mut() {
+                *error = Self::mask(&scope, error, &real);
+            }
+            Ok(result)
+        })
+    }
+
+    fn write<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        path: &'a str,
+        content: &'a str,
+    ) -> Fut<'a, WriteResult> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(error) => {
+                    return WriteResult {
+                        error: Some(error),
+                        ..Default::default()
+                    };
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let real = match scope.real(Some(path)) {
+                Ok(real) => real,
+                Err(error) => {
+                    return WriteResult {
+                        error: Some(error),
+                        ..Default::default()
+                    };
+                }
+            };
+            if scope.roe_locked(&real) {
+                return WriteResult {
+                    error: Some(LOCKED_ROE_ERROR.into()),
+                    ..Default::default()
+                };
+            }
+            if scope.approvals_locked(&real) {
+                return WriteResult {
+                    error: Some(LOCKED_APPROVALS_ERROR.into()),
+                    ..Default::default()
+                };
+            }
+            let mut result = backend.write(cx, &real, content).await;
+            if let Some(error) = result.error.as_mut() {
+                let masked = Self::mask(&scope, error, &real);
+                if masked.to_ascii_lowercase().contains("already exists") {
+                    let virtual_path = scope.virtual_path(&real).unwrap_or_else(|| path.into());
+                    *error = format!(
+                        "{virtual_path} already exists — use edit_file to modify it, or delete it first if you intend to replace it."
+                    );
+                } else {
+                    *error = masked;
+                }
+            } else if let Some(real_path) = result.path.as_deref() {
+                result.path = scope.virtual_path(real_path);
+            }
+            result
+        })
+    }
+
+    fn edit<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        path: &'a str,
+        old: &'a str,
+        new: &'a str,
+        replace_all: bool,
+    ) -> Fut<'a, EditResult> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(error) => {
+                    return EditResult {
+                        error: Some(error),
+                        ..Default::default()
+                    };
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let real = match scope.real(Some(path)) {
+                Ok(real) => real,
+                Err(error) => {
+                    return EditResult {
+                        error: Some(error),
+                        ..Default::default()
+                    };
+                }
+            };
+            if scope.roe_locked(&real) {
+                return EditResult {
+                    error: Some(LOCKED_ROE_ERROR.into()),
+                    ..Default::default()
+                };
+            }
+            if scope.approvals_locked(&real) {
+                return EditResult {
+                    error: Some(LOCKED_APPROVALS_ERROR.into()),
+                    ..Default::default()
+                };
+            }
+            let mut result = backend.edit(cx, &real, old, new, replace_all).await;
+            if let Some(error) = result.error.as_mut() {
+                *error = Self::mask(&scope, error, &real);
+            } else if let Some(real_path) = result.path.as_deref() {
+                result.path = scope.virtual_path(real_path);
+            }
+            result
+        })
+    }
+
+    fn delete<'a>(&'a self, _cx: &'a mut BackendCx, _path: &'a str) -> Fut<'a, DeleteResult> {
+        Box::pin(async {
+            DeleteResult {
+                error: Some("Recursive delete is not available for engagement files.".into()),
+                ..Default::default()
+            }
+        })
+    }
+
+    fn grep<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        pattern: &'a str,
+        path: Option<&'a str>,
+        glob: Option<&'a str>,
+        max_count: Option<usize>,
+    ) -> Fut<'a, GrepResult> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(error) => {
+                    return GrepResult {
+                        error: Some(error),
+                        ..Default::default()
+                    };
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let real = match scope.real(path) {
+                Ok(real) => real,
+                Err(error) => {
+                    return GrepResult {
+                        error: Some(error),
+                        ..Default::default()
+                    };
+                }
+            };
+            let safe_glob = if self.plan_only {
+                match glob.map(|pattern| scope.glob_pattern(pattern)).transpose() {
+                    Ok(glob) => glob,
+                    Err(error) => {
+                        return GrepResult {
+                            error: Some(error),
+                            ..Default::default()
+                        };
+                    }
+                }
+            } else {
+                glob.map(str::to_string)
+            };
+            let mut result = backend
+                .grep(cx, pattern, Some(&real), safe_glob.as_deref(), max_count)
+                .await;
+            if let Some(error) = result.error.as_mut() {
+                *error = Self::mask(&scope, error, &real);
+            } else {
+                result.matches.retain_mut(|item| {
+                    if let Some(path) = scope.virtual_path(&item.path) {
+                        item.path = path;
+                        true
+                    } else {
+                        false
+                    }
+                });
+            }
+            result
+        })
+    }
+
+    fn glob<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        pattern: &'a str,
+        path: Option<&'a str>,
+    ) -> Fut<'a, Result<GlobResult, Fail>> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(error) => {
+                    return Ok(GlobResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let real_pattern = match scope.glob_pattern(pattern) {
+                Ok(pattern) => pattern,
+                Err(error) => {
+                    return Ok(GlobResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            let real = match scope.real(path.or(Some("/"))) {
+                Ok(real) => real,
+                Err(error) => {
+                    return Ok(GlobResult {
+                        error: Some(error),
+                        ..Default::default()
+                    });
+                }
+            };
+            let mut result = backend
+                .glob(cx, &real_pattern, Some(&real))
+                .await
+                .map_err(|error| Self::masked_fail(&scope, error, &real))?;
+            if let Some(error) = result.error.as_mut() {
+                *error = Self::mask(&scope, error, &real);
+            } else {
+                result.matches = result
+                    .matches
+                    .into_iter()
+                    .filter_map(|info| Self::mapped_info(&scope, info))
+                    .collect();
+            }
+            Ok(result)
+        })
+    }
+
+    fn download_files<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        paths: &'a [String],
+    ) -> Fut<'a, Vec<DownloadResponse>> {
+        Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(_) => {
+                    return paths
+                        .iter()
+                        .map(|path| DownloadResponse {
+                            path: path.clone(),
+                            error: Some("invalid_path".into()),
+                            ..Default::default()
+                        })
+                        .collect();
+                }
+            };
+            let real_paths: Vec<String> =
+                match paths.iter().map(|path| scope.real(Some(path))).collect() {
+                    Ok(paths) => paths,
+                    Err(_) => {
+                        return paths
+                            .iter()
+                            .map(|path| DownloadResponse {
+                                path: path.clone(),
+                                error: Some("invalid_path".into()),
+                                ..Default::default()
+                            })
+                            .collect();
+                    }
+                };
+            let responses = backend.download_files(cx, &real_paths).await;
+            responses
+                .into_iter()
+                .enumerate()
+                .map(|(index, mut response)| {
+                    if let Some(requested) = paths.get(index) {
+                        response.path = requested.clone();
+                    }
+                    response
+                })
+                .collect()
+        })
+    }
+
+    fn upload_files<'a>(
+        &'a self,
+        cx: &'a mut BackendCx,
+        files: &'a [(String, Vec<u8>)],
+    ) -> Option<Fut<'a, Vec<UploadResponse>>> {
+        Some(Box::pin(async move {
+            let (scope, backend) = match self.scoped_backend(cx).await {
+                Ok(scoped) => scoped,
+                Err(_) => {
+                    return files
+                        .iter()
+                        .map(|(path, _)| UploadResponse {
+                            path: path.clone(),
+                            error: Some("invalid_path".into()),
+                        })
+                        .collect();
+                }
+            };
+            let mapped: Result<Vec<_>, String> = files
+                .iter()
+                .map(|(path, content)| {
+                    let real = scope.real(Some(path)).map_err(|_| "invalid_path")?;
+                    if scope.roe_locked(&real) {
+                        return Err(LOCKED_ROE_ERROR.into());
+                    }
+                    if scope.approvals_locked(&real) {
+                        return Err(LOCKED_APPROVALS_ERROR.into());
+                    }
+                    Ok((real, content.clone()))
+                })
+                .collect();
+            let mapped = match mapped {
+                Ok(mapped) => mapped,
+                Err(error) => {
+                    return files
+                        .iter()
+                        .map(|(path, _)| UploadResponse {
+                            path: path.clone(),
+                            error: Some(error.clone()),
+                        })
+                        .collect();
+                }
+            };
+            self.ensure_root(&backend, cx, &scope).await;
+            let responses = match backend.upload_files(cx, &mapped) {
+                Some(upload) => upload.await,
+                None => {
+                    return files
+                        .iter()
+                        .map(|(path, _)| UploadResponse {
+                            path: path.clone(),
+                            error: Some("upload_files unsupported".into()),
+                        })
+                        .collect();
+                }
+            };
+            let mut responses = responses.into_iter();
+            files
+                .iter()
+                .map(|(requested, _)| {
+                    let mut response = responses.next().unwrap_or_else(|| UploadResponse {
+                        path: requested.clone(),
+                        error: Some("upload_files returned no result".into()),
+                    });
+                    response.path = requested.clone();
+                    response
+                })
+                .collect()
+        }))
+    }
+
+    fn uses_state(&self) -> bool {
+        self.uses_state
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quantum_agent_harness::prelude::FilesystemBackend;
+    use serde_json::json;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn binary_upload_stays_in_engagement_and_preserves_operator_files() {
+        let root = tempfile::tempdir().unwrap();
+        let roe = root.path().join("workspace/eng/plan/roe.json");
+        std::fs::create_dir_all(roe.parent().unwrap()).unwrap();
+        std::fs::write(&roe, b"approved").unwrap();
+        let backend =
+            EngagementBackend::new(Arc::new(FilesystemBackend::new(root.path(), true)), false);
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let files = vec![
+            ("/workspace/reports/proof.bin".into(), vec![0, 255, 1]),
+            ("/workspace/plan/roe.json".into(), b"changed".to_vec()),
+        ];
+        let rejected = backend.upload_files(&mut cx, &files).unwrap().await;
+        assert!(
+            rejected
+                .iter()
+                .all(|result| result.error.as_deref() == Some(LOCKED_ROE_ERROR))
+        );
+        assert_eq!(std::fs::read(&roe).unwrap(), b"approved");
+        assert!(!root.path().join("workspace/eng/reports/proof.bin").exists());
+
+        let approvals = [(
+            "/workspace/approvals/decision.json".into(),
+            b"forged".to_vec(),
+        )];
+        let rejected = backend.upload_files(&mut cx, &approvals).unwrap().await;
+        assert_eq!(rejected[0].error.as_deref(), Some(LOCKED_APPROVALS_ERROR));
+
+        let uploaded = backend.upload_files(&mut cx, &files[..1]).unwrap().await;
+        assert_eq!(uploaded[0].path, "/workspace/reports/proof.bin");
+        assert_eq!(uploaded[0].error, None);
+        assert_eq!(
+            std::fs::read(root.path().join("workspace/eng/reports/proof.bin")).unwrap(),
+            vec![0, 255, 1]
+        );
+    }
+
+    #[tokio::test]
+    async fn simultaneous_runs_use_their_own_workspace_and_state_wins() {
+        let root = tempfile::tempdir().unwrap();
+        for (name, content) in [("first", "first run"), ("second", "second run")] {
+            let dir = root.path().join("workspace").join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("note.txt"), content).unwrap();
+        }
+        let backend =
+            EngagementBackend::new(Arc::new(FilesystemBackend::new(root.path(), true)), false);
+        let mut first = BackendCx::new(
+            &json!({"workspace_path": "/workspace/first"}),
+            None,
+            Some(json!({"configurable": {"workspace_path": "/workspace/second"}})),
+        );
+        let mut second =
+            BackendCx::new(&json!({"workspace_path": "/workspace/second"}), None, None);
+        let (a, b) = tokio::join!(
+            backend.read(&mut first, "/workspace/note.txt", 0, 2000),
+            backend.read(&mut second, "/workspace/note.txt", 0, 2000)
+        );
+        let (a, b) = (a.unwrap(), b.unwrap());
+        assert_eq!(a.content.as_deref(), Some("first run"));
+        assert_eq!(b.content.as_deref(), Some("second run"));
+        assert!(a.error.is_none() && b.error.is_none());
+
+        let mut unbound = BackendCx::new(&json!({}), None, None);
+        assert!(
+            backend
+                .read(&mut unbound, "/workspace/note.txt", 0, 2000)
+                .await
+                .unwrap()
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("No engagement workspace")
+        );
+    }
+
+    #[tokio::test]
+    async fn resolver_selects_the_runs_backend_without_shared_mutation() {
+        let first_root = tempfile::tempdir().unwrap();
+        let second_root = tempfile::tempdir().unwrap();
+        for (root, content) in [(&first_root, "sandbox A"), (&second_root, "sandbox B")] {
+            let workspace = root.path().join("workspace");
+            std::fs::create_dir_all(&workspace).unwrap();
+            std::fs::write(workspace.join("note.txt"), content).unwrap();
+        }
+        let a: BackendRef = Arc::new(FilesystemBackend::new(first_root.path(), true));
+        let b: BackendRef = Arc::new(FilesystemBackend::new(second_root.path(), true));
+        let resolver: BackendResolver = Arc::new(move |cx| {
+            let a = a.clone();
+            let b = b.clone();
+            Box::pin(async move {
+                tokio::task::yield_now().await;
+                match cx.state.get("sandbox_id").and_then(Value::as_str) {
+                    Some("a") => Ok(a),
+                    Some("b") => Ok(b),
+                    _ => Err("No sandbox binding for this run".into()),
+                }
+            })
+        });
+        let backend = EngagementBackend::with_resolver(resolver, false, false);
+        let mut first = BackendCx::new(
+            &json!({"workspace_path": "/workspace", "sandbox_id": "a"}),
+            None,
+            None,
+        );
+        let mut second = BackendCx::new(
+            &json!({"workspace_path": "/workspace", "sandbox_id": "b"}),
+            None,
+            None,
+        );
+        let (a_result, b_result) = tokio::join!(
+            backend.read(&mut first, "/workspace/note.txt", 0, 2000),
+            backend.read(&mut second, "/workspace/note.txt", 0, 2000)
+        );
+        let (a_result, b_result) = (a_result.unwrap(), b_result.unwrap());
+        assert_eq!(a_result.content.as_deref(), Some("sandbox A"));
+        assert_eq!(b_result.content.as_deref(), Some("sandbox B"));
+        let mut missing = BackendCx::new(&json!({"workspace_path": "/workspace"}), None, None);
+        assert_eq!(
+            backend
+                .read(&mut missing, "/workspace/note.txt", 0, 2000)
+                .await
+                .unwrap()
+                .error
+                .as_deref(),
+            Some("No sandbox binding for this run")
+        );
+    }
+
+    #[tokio::test]
+    async fn plan_scope_preserves_roe_and_masks_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let plan = root.path().join("workspace/test/plan");
+        std::fs::create_dir_all(&plan).unwrap();
+        std::fs::write(plan.join("roe.json"), "{}\n").unwrap();
+        let backend =
+            EngagementBackend::new(Arc::new(FilesystemBackend::new(root.path(), true)), true);
+        let mut cx = BackendCx::new(&json!({"workspace_path": "/workspace/test"}), None, None);
+        assert_eq!(
+            backend
+                .read(&mut cx, "/workspace/plan/roe.json", 0, 2000)
+                .await
+                .unwrap()
+                .content
+                .as_deref(),
+            Some("{}\n")
+        );
+        assert!(
+            backend
+                .write(&mut cx, "/workspace/plan/roe.json", "changed")
+                .await
+                .error
+                .unwrap()
+                .contains("read-only")
+        );
+        assert!(
+            backend
+                .edit(&mut cx, "/workspace/plan/roe.json", "{}", "changed", false)
+                .await
+                .error
+                .unwrap()
+                .contains("read-only")
+        );
+        assert!(
+            backend
+                .read(&mut cx, "/workspace/private.txt", 0, 2000)
+                .await
+                .unwrap()
+                .error
+                .is_some()
+        );
+        let listing = backend.ls(&mut cx, "/workspace").await.unwrap();
+        assert!(listing.error.is_none());
+        assert!(
+            listing
+                .entries
+                .unwrap()
+                .iter()
+                .any(|info| info.path == "/workspace/plan/roe.json")
+        );
+        assert!(
+            backend
+                .delete(&mut cx, "/workspace/plan/roe.json")
+                .await
+                .error
+                .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn agent_file_tools_cannot_change_operator_approval_records() {
+        let root = tempfile::tempdir().expect("root");
+        let approvals = root.path().join("workspace/test/approvals");
+        std::fs::create_dir_all(&approvals).expect("approvals");
+        std::fs::write(approvals.join("decisions.jsonl"), "operator decision\n").expect("decision");
+        let backend =
+            EngagementBackend::new(Arc::new(FilesystemBackend::new(root.path(), true)), false);
+        let mut cx = BackendCx::new(&json!({"workspace_path": "/workspace/test"}), None, None);
+        for name in ["requests.jsonl", "decisions.jsonl"] {
+            let path = format!("/workspace/approvals/{name}");
+            assert_eq!(
+                backend
+                    .write(&mut cx, &path, "agent content")
+                    .await
+                    .error
+                    .as_deref(),
+                Some(LOCKED_APPROVALS_ERROR)
+            );
+            assert_eq!(
+                backend
+                    .edit(&mut cx, &path, "operator", "agent", false)
+                    .await
+                    .error
+                    .as_deref(),
+                Some(LOCKED_APPROVALS_ERROR)
+            );
+        }
+        assert_eq!(
+            std::fs::read_to_string(approvals.join("decisions.jsonl")).expect("decision"),
+            "operator decision\n"
+        );
+    }
+}
