@@ -204,11 +204,13 @@ fewer remaining supersteps, it clears the model's tool list and asks for a
 final answer, even if the per-turn message budget has not been reached.
 Run-level overrides and checkpoint resume still need parity validation.
 
-The runtime uses the published `0.0.1` releases of
-[`quantum-agent-harness`](https://crates.io/crates/quantum-agent-harness),
-[`quantum-agent-api`](https://crates.io/crates/quantum-agent-api), and
-[`quantum-agent-sdk`](https://crates.io/crates/quantum-agent-sdk). Exact versions
-are declared in `Cargo.toml`; registry checksums are locked in `Cargo.lock`.
+The runtime uses published
+[`quantum-agent-harness` 0.0.2](https://crates.io/crates/quantum-agent-harness/0.0.2),
+[`quantum-agent-api` 0.0.1](https://crates.io/crates/quantum-agent-api/0.0.1), and
+[`quantum-agent-sdk` 0.0.1](https://crates.io/crates/quantum-agent-sdk/0.0.1).
+It calls the Harness agent constructor with Decepticon's explicit tools and
+middleware, rather than the preassembled preset. Exact versions are declared
+in `Cargo.toml`; registry checksums are locked in `Cargo.lock`.
 Rust 1.100 or newer is required.
 
 ## Local Docker integration
