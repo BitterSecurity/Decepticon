@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed public Quantum Harness 0.0.2 upgrade (PR pending): update the experimental Rust runtime to the published Harness release while retaining Decepticon's explicit tool and middleware stack. The Quantum API and SDK remain on compatible public 0.0.1 packages; the default Python Compose service is unchanged. No OSS release or deployment. [Local verification and limits](docs/verification/rust-quantum-harness-002-20261207.md).
+- Proposed public Quantum Harness 0.0.2 upgrade ([#1265](https://github.com/BitterSecurity/Decepticon/pull/1265)): update the experimental Rust runtime to the published Harness release while retaining Decepticon's explicit tool and middleware stack. The Quantum API and SDK remain on compatible public 0.0.1 packages; the default Python Compose service is unchanged. No OSS release or deployment. [Local verification and limits](docs/verification/rust-quantum-harness-002-20261207.md).
 
 - Proposed Rust event-log middleware ([#1258](https://github.com/BitterSecurity/Decepticon/pull/1258)): record Quantum Agent model and tool activity in the existing engagement `events.jsonl` format, with redacted tool arguments and locked writes. The default Python service remains active; optional research telemetry and live CLI/TUI parity remain open. No OSS release or deployment. [Local verification and limits](docs/verification/rust-event-log-20261206.md).
 
