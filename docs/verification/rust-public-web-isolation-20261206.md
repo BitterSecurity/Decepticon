@@ -16,6 +16,15 @@ agent cannot supply a shell command or engagement file path. Search and fetch
 results still pass through the untrusted-output middleware. The existing
 engagement Bash and filesystem tools remain RoE-bound.
 
+The repository pins OpenShell v0.1.11, the latest stable release checked on
+2026-12-06. Its native policy restricts network destinations by executable.
+The public-web rule allows only public IPv4 addresses on ports 80 and 443 for
+`/usr/local/bin/decepticon-sandbox-web`. It does not use the engagement RoE.
+The rule uses TLS pass-through, so OpenShell cannot inspect HTTP methods in
+HTTPS traffic. The fixed Rust CLI performs GET requests and checks each
+redirect destination. See the [OpenShell release](https://github.com/ai-openshell/openshell/releases/tag/v0.1.11)
+and [network rule reference](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/network-rules).
+
 The Rust policy's canonical SHA-256 is
 `74aee5e230ee832a754846fed95823ff90e25a562a4cc37a458496201f70750e`.
 The Rust policy test compares the Python destination rules while replacing
