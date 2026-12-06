@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust event-log middleware ([#1258](https://github.com/BitterSecurity/Decepticon/pull/1258)): record Quantum Agent model and tool activity in the existing engagement `events.jsonl` format, with redacted tool arguments and locked writes. The default Python service remains active; optional research telemetry and live CLI/TUI parity remain open. No OSS release or deployment. [Local verification and limits](docs/verification/rust-event-log-20261206.md).
+
 - Proposed local developer-tooling cleanup ([#1256](https://github.com/BitterSecurity/Decepticon/pull/1256)): stop tracking `.entire/` and `.codex/`, ignore both in Git and Docker build contexts, and make Entire setup optional and local to each clone. Existing local settings and records can be preserved; a fresh clone must opt in to Entire. No application behavior, OSS release, or deployment change. [Local setup](docs/operations/entire-native-development-20261115.md).
 
 - Merged public-file maintenance ([#1255](https://github.com/BitterSecurity/Decepticon/pull/1255)): remove six legacy media files with no references in the current tracked code, documentation, or repository issue search. The current tree loses 20,541,229 bytes; Git history is unchanged. No runtime behavior, OSS release, or deployment change. [Audit and limits](docs/verification/public-file-audit-20261206.md).
