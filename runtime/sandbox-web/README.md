@@ -1,9 +1,10 @@
 # Sandbox web policy core (Rust)
 
-This standalone crate ports the generic policy and parsing parts of
-`decepticon_sandbox.web` and provides a preparatory `decepticon-sandbox-web`
-command. It uses the session pool, bundled WAF profiles and guarded Phase 0 and
-curl routes. The OSS application remains local-only.
+This standalone crate ports the public fetch and search command from
+`decepticon_sandbox.web`. The Quantum Agent path invokes its
+`decepticon-sandbox-web` binary inside OpenShell. It uses the session pool,
+bundled WAF profiles, and guarded Phase 0 and curl routes. The OSS application
+remains local-only.
 
 | Module | Responsibility |
 | --- | --- |
@@ -18,7 +19,7 @@ curl routes. The OSS application remains local-only.
 | `reporting` | Typed fetch progress, success/failure result projection, route diagnostics and R7 hints |
 | `planner` | Deterministic diversity grid, top-three profile interleave, probe exclusion and learned-route promotion |
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
-| `pooled_grid` | Session-pool curl adapter and a shared Phase 0 then grid entry point for future admitted OpenShell execution |
+| `pooled_grid` | Session-pool curl adapter and shared Phase 0 then grid entry point used by the admitted OpenShell command |
 | `phase0` | Six official public-endpoint route decisions with per-target RoE and SSRF gates and async HTTP/yt-dlp callbacks |
 | `pooled_phase0` | Session-pool HTTP adapter with checked redirects and yt-dlp execution gated by the managed-session marker and disabled in public-web sessions; the caller supplies actual OpenShell policy |
 | `yt_dlp` | Fixed-argument subprocess output, timeout and error translation for the Phase 0 media route |
@@ -60,10 +61,11 @@ cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --al
 cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
-The current sandbox image and Quantum Agent OpenShell command still execute
-the Python web engine. Browser fallback, image wiring and
-an end-to-end OpenShell smoke test remain before switching the active command
-or removing Python image dependencies. The Rust transport checks
+The sandbox Dockerfile builds and installs this Rust command. The Quantum Agent
+OpenShell path executes it with a fixed argv and a dedicated public-web policy.
+The default Compose agent remains Python until the Rust runtime cutover.
+Browser fallback and a live OpenShell smoke test remain before claiming
+Python web behavior is fully replaced. The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
 Its HTTP client disables automatic redirects. With the default unmanaged
 configuration, the client also rejects private address literals, filters

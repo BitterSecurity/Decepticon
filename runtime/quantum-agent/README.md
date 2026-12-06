@@ -5,6 +5,12 @@ port. `agent` constructs a Quantum
 Agent Harness graph with a role prompt, backend, explicit tools and subagents.
 The `server` binary registers the `decepticon` assistant on the
 Quantum Agent API server, which implements the LangGraph SDK HTTP contract.
+The first migration gate is a measured cutover from the Python LangGraph agent
+to this Rust graph while preserving CLI, TUI, API, sandbox, and checkpoint
+behavior. Tools and client applications can keep their current languages.
+After that gate, the codebase can remove unused Python agent paths and redesign
+its modules around the Rust runtime. A v3.0.0 release requires those gates to
+pass; this crate alone does not meet them.
 The Rust server registers the coordinator, both planners and 18 standard
 specialists. Coordinator `task()` dispatch uses the same specialist builder as
 standalone registration. Selected domain tools and custom middleware are
@@ -18,6 +24,14 @@ admitted Bash tools and filesystem backend.
 `admitted_bash_tools` resolves the approved binding on each call and retains
 each binding's background-job mirror across calls. A graph test confirms that
 two run workspaces reach separate daemon clients.
+`web_search` and `web_fetch` use a different OpenShell sandbox with the
+public-web policy. The Rust host compiles the same public IPv4 HTTP(S) policy
+as Python, provisions or verifies a sandbox bound to its policy hash and
+workspace, and executes only the fixed sandbox-side Rust web CLI through
+SDK argv. The web tools do not resolve an engagement RoE binding. The host
+checks the effective policy and loaded acknowledgment before and after each
+command and rejects a changed sandbox identity. Private and metadata IPs
+remain excluded by the public-web policy and the engine's redirect checks.
 `SandboxNotificationMiddleware` uses that mirror in specialist roles with the
 `sandbox-notification` slot. Before a model call it polls running jobs,
 retries failed log reads, adds completed output to the conversation once,

@@ -9,11 +9,12 @@ use decepticon_quantum_runtime::{
     planning, roles,
     run_controls::RunControlsMiddleware,
     sandbox::{
-        backend::admitted_engagement_backend, local::LocalBindingResolver, roe::PolicyOptions,
+        backend::admitted_engagement_backend, local::LocalBindingResolver,
+        public_web::PublicWebSandbox, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
     step_budget,
-    web::admitted_web_tools,
+    web::public_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
 use quantum_agent_api::launch::Setup;
@@ -165,6 +166,11 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
         .ok()
         .filter(|value| !value.trim().is_empty());
+    let public_web = Arc::new(PublicWebSandbox::new(
+        client.clone(),
+        workspace.clone(),
+        image.clone(),
+    )?);
     let resolver = Arc::new(LocalBindingResolver::new(
         client,
         workspace,
@@ -174,7 +180,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     Ok(Some(OpenShellGraphTools {
         backend: admitted_engagement_backend(resolver.clone()),
         bash: admitted_bash_tools(resolver.clone()),
-        web: admitted_web_tools(resolver.clone()),
+        web: public_web_tools(public_web),
         notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
     }))
 }
