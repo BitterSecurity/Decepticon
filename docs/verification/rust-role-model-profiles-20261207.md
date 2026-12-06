@@ -50,8 +50,26 @@ service account.
   Soundwave planning role. The Python autohunt factory also chooses the
   Soundwave model, fallbacks, and middleware role. The correction maps the
   autohunt graph to the Soundwave role for those paths and retains its own
-  prompt and graph identifier. A new image and the real server API must pass
-  before this correction is qualified.
+  prompt and graph identifier. The corrected image and server API measurements
+  follow.
+- A release image built from code head `0bdc20851ef047777204b8f9c25a6ba30a7da745`
+  passed `cargo build --locked --release` in 16 minutes 26 seconds. The local
+  image ID is `sha256:b0928f7807e9cfc9a5bd0e24d54f8370970a866d1e6757ceebd4512d3bf6d9c6`;
+  its OCI revision label matches that code head and it runs as the non-root
+  `decepticon` user. With `eco`, `openai_oauth`, and the local LiteLLM endpoint,
+  the server returned `/ok` HTTP 200 and registered 21 assistants. A direct
+  `detector` request returned 422 because it is an internal specialist rather
+  than a registered top-level assistant; the smoke then used `recon`.
+- The new image's `/runs/wait` returned HTTP 200 with a nonempty assistant
+  message for `recon` in 1.88 seconds and `decepticon` in 2.34 seconds. The
+  response metadata reported `auth/gpt-6-luna` and `auth/gpt-6-astra`,
+  respectively; the LiteLLM proxy logged successful chat-completion requests.
+  A second container set `DECEPTICON_MODEL_SOUNDWAVE=auth/gpt-6.1-sol` and
+  `DECEPTICON_MODEL_AUTOHUNT=auth/gpt-6-luna`. Its `autohunt` run returned HTTP
+  200 in 2.22 seconds with response model `auth/gpt-6.1-sol`, confirming that
+  the graph uses the Soundwave override as the Python factory does. These
+  smoke runs used an existing Codex OAuth credential copied into temporary
+  local storage; no credential content was logged.
 - An ignored Rust integration test in `runtime/quantum-agent/tests/live_model.rs`
   sends a real `ChatOpenAi` request and requires a nonempty assistant response.
   An explicit model can use any working OpenAI-compatible endpoint and a local
@@ -65,7 +83,8 @@ service account.
     --locked --test live_model -- --ignored --nocapture
   ```
 
-  The local results above ran under the maintainer's shared build coordinator.
+  Cargo checks and Docker builds used the maintainer's shared build
+  coordinator; HTTP smoke requests ran against the built image outside it.
 
   Omit `DECEPTICON_LIVE_MODEL_MODEL` to exercise selection from the configured
   role profile and credential inventory. This mode requires a LiteLLM proxy
@@ -77,14 +96,17 @@ service account.
   The test ignores desktop/forced model environment values to keep these two
   modes explicit. A missing endpoint, key file, or profile route fails clearly.
   Compilation or an ignored result does not establish provider access. This
-  direct client request does not verify the Rust server API or CLI/TUI flow.
+  direct client request by itself does not verify the Rust server API or
+  CLI/TUI flow.
 - A role profile requires `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm` and an
   operator-managed LiteLLM proxy endpoint with registered aliases and
   credentials. The Rust server does not configure LiteLLM routes or translate
   provider OAuth into direct calls. A single explicit model can use any
   compatible configured endpoint.
 - The default Compose stack still runs Python; this branch does not migrate
-  existing checkpoints or cut over the CLI/TUI.
+  existing checkpoints or cut over the CLI/TUI. The image smoke used in-memory
+  persistence and did not measure streaming, interrupts, OpenShell admission,
+  every provider route, or existing client flows.
 
 ## Production-path source audit
 
