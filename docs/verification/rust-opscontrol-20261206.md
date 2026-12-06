@@ -1,0 +1,70 @@
+# Rust OpsControl migration check
+
+The source base was `origin/main` at `a46130eb25dcc9a5eb3c98e928e59d95014a959d`.
+The Python reference is `tools/ops/client.py`, `tools/ops/tools.py`, and
+`middleware/opscontrol_notifications.py`. The Rust port uses the existing
+`reqwest` Unix socket transport. It adds four coordinator tools and the
+`opscontrol-notification` middleware in the role's recorded slot order.
+
+## Local results
+
+The focused `opscontrol::tests` suite passed 2/2. Its test daemon accepted
+real HTTP requests on a temporary Unix socket. It checked the start route,
+encoded engagement query, `starting` to `running` to `stopped` reminders,
+deduplication, and isolation from another engagement's workload. The
+same socket test ran the Quantum coordinator graph with a scripted test
+model, called `ops_start`, and observed the trusted `eng-1` query on the
+daemon request. The scripted model is compiled only under `#[cfg(test)]`;
+the server still constructs `ChatOpenAi` from its required model settings.
+The existing `agent::tests` suite passed 16/16 after the graph builder change.
+The server now shares one notification middleware across graph recompiles;
+the socket test exercises deduplication through a cloned middleware handle.
+The tool obtains its engagement tag from the run's `configurable` context,
+with the Python-compatible operator environment fallback. It does not read
+the agent's checkpoint state to choose the tag.
+The socket-selection test covers an absent implicit path, an absent explicit
+path, an empty explicit path, a stale socket, a dangling symlink, and a
+reachable socket. The server now stops startup on the configured or present
+but unreachable cases instead of silently dropping the four tools. An absent
+implicit socket still permits the development server to start without them.
+The focused OpsControl test run passed 3/3 after this change; the separate live
+daemon test remained ignored. Cargo reported one unused-field warning, which
+was removed after the run. That final warning-only edit has not been recompiled
+because C: free space fell below the shared focused-build threshold.
+Before this socket-selection change, `cargo +1.100 check --locked --lib --bins`
+and Clippy for library, binaries, and tests with `-D warnings` passed. Cargo
+commands used the shared build
+coordinator with the existing target directory. `cargo fmt --check` and
+`git diff --check` passed.
+
+The installed Decepticon 2.0.0 launcher daemon was also started in an
+isolated `/tmp` home. The Rust client's ignored live test passed 1/1 by
+connecting to its Unix socket and reading `/v1/health` and `/v1/profiles`.
+No workload was started or stopped. The daemon exited normally and the
+isolated directory was removed. This confirms the read-only wire contract
+against a real launcher daemon, but not the current source build or a full
+agent run.
+
+## Cutover gate
+
+The default Compose service still starts Python LangGraph. It does not mount
+the OpsControl socket into the experimental Rust image. An actual launcher
+daemon, Rust server, model call, and CLI/TUI run have not yet been measured
+together. This port is not evidence of full Python-to-Rust parity or a v3.0.0
+release. The full production Docker build was not run because the shared
+build coordinator required at least 25 GiB free on C: and the machine had
+about 20 GiB free at this check.
+
+The local launcher socket at `$HOME/.decepticon/run/ops.sock` was a stale
+inode: `stat` reported mode `0600`, owner UID/GID `1000:1000`, and `nc -zU`
+returned connection refused. The Rust image runs as UID/GID `10001:10001`.
+An existing non-root Rust image mounted this socket read-only. Inside the
+container, `stat` still reported `0600 1000:1000`, and `test -r` returned
+`denied` under UID/GID `10001:10001`.
+Running that same image with `--user 1000:1000` returned `readable`. This
+supports a runtime UID mapping for the Linux launcher, but it does not prove
+the corresponding macOS or Windows Docker Desktop behavior.
+The launcher overlay currently mounts this socket into the `langgraph`
+service only. A cutover must preserve the socket's owner-only grant while
+making it reachable by the non-root Rust container; this PR does not change
+the launcher overlay or the socket's permissions.
