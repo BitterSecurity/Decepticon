@@ -50,12 +50,13 @@ service account.
 
   ```sh
   DECEPTICON_LIVE_MODEL_BASE_URL=http://127.0.0.1:4000/v1 \
-  DECEPTICON_LIVE_MODEL_MODEL=auth/gpt-6.1-sol \
+  DECEPTICON_LIVE_MODEL_MODEL=your-model-id \
   DECEPTICON_LIVE_MODEL_KEY_FILE=/path/to/proxy-key-file \
-  bash /home/catow/.local/bin/with-build-slot --focused \
-    cargo +1.100 test --manifest-path runtime/quantum-agent/Cargo.toml \
+  cargo +1.100 test --manifest-path runtime/quantum-agent/Cargo.toml \
     --locked --test live_model -- --ignored --nocapture
   ```
+
+  The local results above ran under the maintainer's shared build coordinator.
 
   Omit `DECEPTICON_LIVE_MODEL_MODEL` to exercise selection from the configured
   role profile and credential inventory. This mode requires a LiteLLM proxy
