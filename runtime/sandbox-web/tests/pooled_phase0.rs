@@ -247,3 +247,27 @@ async fn yt_dlp_refuses_private_target_before_managed_session_check() {
     assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
     assert_eq!(pool.stats().sessions, 0);
 }
+
+#[tokio::test]
+async fn explicit_public_policy_blocks_ytdlp_without_public_marker() {
+    if support::run_engagement_case_in_child_if_public(
+        "explicit_public_policy_blocks_ytdlp_without_public_marker",
+    ) {
+        return;
+    }
+    let pool = SessionPool::new(true);
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let client = PooledPhase0Client::new(&pool, &policy, None, 2);
+    let error = client
+        .yt_dlp(YtDlpRequest {
+            url: "https://youtube.com/watch?v=abc",
+            timeout: Duration::from_secs(60),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error,
+        YtDlpError::Exception("yt-dlp is unavailable in public web sessions".to_owned())
+    );
+    assert_eq!(pool.stats().sessions, 0);
+}

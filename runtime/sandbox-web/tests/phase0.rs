@@ -240,3 +240,31 @@ async fn youtube_is_gated_before_subprocess_callback() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     assert!(client.calls.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn explicit_public_policy_never_dispatches_ytdlp() {
+    let client = MockClient {
+        events: Mutex::new(VecDeque::from([json!({
+            "kind": "yt_dlp",
+            "error": "unexpected subprocess callback"
+        })])),
+        ..MockClient::default()
+    };
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let outcome = route(
+        &client,
+        &policy,
+        None,
+        "https://youtube.com/watch?v=abc",
+        Duration::from_secs(12),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(outcome.attempts.len(), 1);
+    assert_eq!(
+        outcome.attempts[0].note,
+        "yt-dlp is unavailable in public web sessions"
+    );
+    assert!(client.calls.lock().unwrap().is_empty());
+}
