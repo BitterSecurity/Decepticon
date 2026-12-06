@@ -30,6 +30,24 @@ the coordinator deferred it before compilation: C: had 6.6 GiB free against
 its 25 GiB minimum. The prior 84/84 result predates this restack and does not
 verify the new guard.
 
+After C: space recovered, the focused test ran with both managed-session and
+public-web markers and passed **1/1**. The full Rust all-target suite passed
+**85/85**, and Clippy passed with `-D warnings`, all through the shared build
+coordinator. The first compile attempt after the pause found that the temporary
+libclang bundle had disappeared; restoring it and rerunning the same command
+passed. The branch was then rebased onto the squash-merged #1233 commit on
+`main`.
+
+## Post-merge base acceptance, 2026-12-06
+
+On the branch rebased to merged `main`, the all-target crate suite passed
+**85/85** and Clippy passed with `-D warnings`. The focused yt-dlp test passed
+**1/1** again with both `DECEPTICON_MANAGED_SESSION=1` and
+`DECEPTICON_OPEN_WEB_SESSION=1`, confirming the public-web refusal on the
+current source. Cargo format and `git diff --check` passed. These commands
+used the shared build coordinator and existing local target; no new Docker
+image or live OpenShell admission was involved.
+
 ## Limits
 
 This unit verifies process behavior with a local fake executable and the entry refusal paths. The Rust HTTP adapter still uses the legacy managed-session address default; public-web DNS pinning remains a required step before any Rust command cutover. It does not run a live yt-dlp request inside an admitted OpenShell sandbox, the future Rust command envelope, Playwright fallback, or the Docker one-click installation. A user-visible switch from the Python command has not occurred. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
