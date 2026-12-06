@@ -68,9 +68,11 @@ model. The summarization slot clones the Harness helper for each model call;
 an integer `autocompact` setting supplies its token trigger and 10% keep
 budget, with a 256-token floor. Python-recorded merge cases and scripted
 graph calls cover fallback and compaction behavior. The Python runtime
-status and event-log persistence, configured default fallback catalog,
-summary effort setting, compaction events and local API/CLI switching still
-need porting or end-to-end checks.
+status persistence, configured default fallback catalog, summary effort
+setting, compaction events and local API/CLI switching still need porting or
+end-to-end checks. The `event-log` slot now appends model and tool summaries
+to the engagement's `events.jsonl` under a file lock. Its optional Python
+research telemetry and live CLI/TUI flow remain unverified.
 The `budget` module ports the Python middleware's USD thresholds, spend-scope
 tags, bounded cache, warning events and price-preflight rejection. A configured
 cap is not active in the Rust server: every model route, including overrides

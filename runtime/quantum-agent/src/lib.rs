@@ -6,6 +6,7 @@ pub mod bash;
 pub mod budget;
 pub mod engagement;
 pub mod engagement_backend;
+pub mod event_log;
 pub mod evidence;
 pub mod evidence_chain;
 pub mod filesystem;
