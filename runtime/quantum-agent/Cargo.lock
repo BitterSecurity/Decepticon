@@ -3223,7 +3223,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7f4028d9946ba9331e1175940d0473849db7e3017e3607ad8abb364b03a5fe0"
 dependencies = [
  "indexmap",
  "libc",
@@ -3240,7 +3241,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-api"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6479e55176180499e4def86b51188ae0473406a48b6c9341efea7da40faf3857"
 dependencies = [
  "async-trait",
  "axum",
@@ -3277,7 +3279,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb6c673272301c27c96a6489fc3699f32c42fb9cdd577ac16f59e5b85545609f"
 dependencies = [
  "aes",
  "eax",
@@ -3294,7 +3297,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint-postgres"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fad75a28e2e4154f8c8c3646cd21c5113094f7f763ad6c018d06186c84f16af"
 dependencies = [
  "futures",
  "indexmap",
@@ -3310,7 +3314,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-derive"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "83ffff8ad0dafdeeef22f3393b76272acd425a2c89b17a5e5952f3386b7eebfa"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3320,7 +3325,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-harness"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent-harness?rev=4924890a4487e4d39c5c5ca0d3376e6a4a62d410#4924890a4487e4d39c5c5ca0d3376e6a4a62d410"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f28d868fe53d52203b0155773ab51efaf0433aeba5dc0e8af370cfe97da365ee"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -3339,7 +3345,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-llm"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95f51465873749cbd1336b77bbeed470a00cfd992460668a5b64715d55da94ef"
 dependencies = [
  "futures",
  "indexmap",
@@ -3357,7 +3364,8 @@ dependencies = [
 [[package]]
 name = "quantum-agent-sdk"
 version = "0.0.1"
-source = "git+https://github.com/BitterSecurity/quantum-agent?rev=e98b423810910ad4fe6c85cd019bf01ac3a70847#e98b423810910ad4fe6c85cd019bf01ac3a70847"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "845daf1bf5c264880db5a72b1ac5d811b3a6aca353c04ca21d70ddcc227dd68e"
 dependencies = [
  "async-stream",
  "bytes",

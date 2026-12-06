@@ -6,9 +6,9 @@ rust-version = "1.100"
 publish = false
 
 [dependencies]
-quantum-agent-harness = { git = "https://github.com/BitterSecurity/quantum-agent-harness", rev = "4924890a4487e4d39c5c5ca0d3376e6a4a62d410" }
-quantum-agent-api = { git = "https://github.com/BitterSecurity/quantum-agent", rev = "e98b423810910ad4fe6c85cd019bf01ac3a70847", default-features = false, features = ["postgres"] }
-quantum-agent-sdk = { git = "https://github.com/BitterSecurity/quantum-agent", rev = "e98b423810910ad4fe6c85cd019bf01ac3a70847" }
+quantum-agent-harness = "=0.0.1"
+quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
+quantum-agent-sdk = "=0.0.1"
 openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b03ec2d43c574ebe8df85426ddb7ceb98fc50c2" }
 futures = "0.3"
 prost-types = "0.14"

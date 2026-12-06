@@ -5,7 +5,7 @@ WORKDIR /app
 COPY runtime/quantum-agent/ runtime/quantum-agent/
 ENV CARGO_BUILD_JOBS=2
 
-# The public Quantum dependency revisions are pinned in Cargo.lock.
+# The public Quantum crate versions and checksums are pinned in Cargo.lock.
 RUN cargo build --locked --release \
       --manifest-path runtime/quantum-agent/Cargo.toml \
       --bin server --bin time_window_resume

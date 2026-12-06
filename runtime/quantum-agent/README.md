@@ -188,10 +188,12 @@ fewer remaining supersteps, it clears the model's tool list and asks for a
 final answer, even if the per-turn message budget has not been reached.
 Run-level overrides and checkpoint resume still need parity validation.
 
-The runtime pins the public
-[`quantum-agent-harness`](https://github.com/BitterSecurity/quantum-agent-harness)
-and [`quantum-agent`](https://github.com/BitterSecurity/quantum-agent) sources in
-`Cargo.toml` and `Cargo.lock`. Rust 1.100 or newer is required.
+The runtime uses the published `0.0.1` releases of
+[`quantum-agent-harness`](https://crates.io/crates/quantum-agent-harness),
+[`quantum-agent-api`](https://crates.io/crates/quantum-agent-api), and
+[`quantum-agent-sdk`](https://crates.io/crates/quantum-agent-sdk). Exact versions
+are declared in `Cargo.toml`; registry checksums are locked in `Cargo.lock`.
+Rust 1.100 or newer is required.
 
 ## Local Docker integration
 
@@ -204,7 +206,7 @@ volume, sandbox network, and launcher still point at Python. The Quantum
 repositories do not currently contain a Dockerfile to reuse.
 
 `containers/quantum-agent.Dockerfile` is a multi-stage development image that
-fetches pinned public Quantum dependencies and includes both the server and
+fetches locked public Quantum crates and includes both the server and
 Rust time-window resumer binaries. It has not replaced the default Compose
 service. The one-click migration requires the same
 localhost-only port binding, durable local checkpoint storage, sandbox access,
@@ -287,7 +289,7 @@ in the same change, keeping the user workspace and checkpoint migration safe.
    events, model selection, and sandbox isolation in executable parity tests.
 3. Run the real desktop CLI and affected API flow against the Rust service,
    then remove Python LangGraph/Deep Agents runtime dependencies and container.
-4. Keep the pinned public Quantum revisions current and verify a clean build
+4. Keep the public Quantum crate versions current and verify a clean build
    for each dependency upgrade.
 
 Run the current boundary test with
