@@ -88,6 +88,39 @@ fn truthy(value: Option<String>) -> bool {
     })
 }
 
+fn clean_compat_model(value: Option<String>) -> Option<String> {
+    let raw = configured(value)?;
+    let prefixed = raw
+        .get(..7)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("compat/"));
+    let slug = if prefixed { &raw[7..] } else { &raw };
+    if slug.is_empty()
+        || ["none", "null", "-"].contains(&slug.to_ascii_lowercase().as_str())
+        || slug.chars().any(char::is_whitespace)
+    {
+        return None;
+    }
+    Some(if prefixed {
+        raw
+    } else {
+        format!("compat/{slug}")
+    })
+}
+
+fn compat_base_valid(value: Option<String>) -> bool {
+    let Some(base) = configured(value) else {
+        return false;
+    };
+    if base.chars().any(char::is_whitespace) {
+        return false;
+    }
+    url::Url::parse(&base).ok().is_some_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && url.host_str().is_some()
+            && url.port() != Some(0)
+    })
+}
+
 fn oauth_file_exists(path: &str) -> bool {
     let expanded = if let Some(rest) = path.strip_prefix("~/") {
         let Some(home) = std::env::var_os("HOME") else {
@@ -117,8 +150,6 @@ impl RoleModelCatalog {
         &self,
         env: &impl Fn(&str) -> Option<String>,
     ) -> Result<BTreeMap<String, RoleModelAssignment>, String> {
-        let profile =
-            Profile::parse(&env("DECEPTICON_MODEL_PROFILE").unwrap_or_else(|| "eco".into()))?;
         let forced = configured(env("DECEPTICON_FORCED_MODEL"))
             .or_else(|| configured(env("DECEPTICON_DESKTOP_MODEL")))
             .or_else(|| configured(env("DECEPTICON_QUANTUM_MODEL")));
@@ -139,6 +170,8 @@ impl RoleModelCatalog {
                 })
                 .collect());
         }
+        let profile =
+            Profile::parse(&env("DECEPTICON_MODEL_PROFILE").unwrap_or_else(|| "eco".into()))?;
         let priority = match configured(env("DECEPTICON_AUTH_PRIORITY")) {
             Some(raw) => raw
                 .split(',')
@@ -147,14 +180,15 @@ impl RoleModelCatalog {
                 .collect::<Vec<_>>(),
             None => self.catalog.default_priority.clone(),
         };
-        for method in &priority {
-            if !self.catalog.methods.contains_key(method) {
-                return Err(format!("unknown DECEPTICON_AUTH_PRIORITY method: {method}"));
-            }
-        }
         let methods = priority
             .iter()
-            .filter(|name| self.method_configured(name, env))
+            .filter(|name| {
+                if !self.catalog.methods.contains_key(*name) {
+                    eprintln!("Ignoring unknown DECEPTICON_AUTH_PRIORITY method: {name}");
+                    return false;
+                }
+                self.method_configured(name, env)
+            })
             .collect::<Vec<_>>();
         let mut assignments = BTreeMap::new();
         for (role, spec) in &self.catalog.roles {
@@ -248,7 +282,7 @@ impl RoleModelCatalog {
                     && env("CUSTOM_OPENAI_API_KEY").is_some_and(|v| real_key(&v, &[]))
             }
             "openai_compat_gateway_api" => {
-                configured(env("OPENAI_COMPAT_GATEWAY_API_BASE")).is_some()
+                compat_base_valid(env("OPENAI_COMPAT_GATEWAY_API_BASE"))
                     && env("OPENAI_COMPAT_GATEWAY_API_KEY").is_some_and(|v| real_key(&v, &[]))
                     && [
                         "OPENAI_COMPAT_GATEWAY_MODEL",
@@ -257,7 +291,7 @@ impl RoleModelCatalog {
                         "OPENAI_COMPAT_GATEWAY_MODEL_LOW",
                     ]
                     .iter()
-                    .any(|v| configured(env(v)).is_some())
+                    .any(|v| clean_compat_model(env(v)).is_some())
             }
             _ => false,
         }
@@ -289,16 +323,8 @@ impl RoleModelCatalog {
         }
         if name == "openai_compat_gateway_api" {
             let key = format!("OPENAI_COMPAT_GATEWAY_MODEL_{}", tier.to_ascii_uppercase());
-            let raw =
-                configured(env(&key)).or_else(|| configured(env("OPENAI_COMPAT_GATEWAY_MODEL")))?;
-            let slug = raw.strip_prefix("compat/").unwrap_or(&raw);
-            if slug.is_empty()
-                || ["none", "null", "-"].contains(&slug.to_ascii_lowercase().as_str())
-                || slug.chars().any(char::is_whitespace)
-            {
-                return None;
-            }
-            return Some(format!("compat/{slug}"));
+            return clean_compat_model(env(&key))
+                .or_else(|| clean_compat_model(env("OPENAI_COMPAT_GATEWAY_MODEL")));
         }
         self.catalog.methods.get(name)?.models.get(tier).cloned()
     }
@@ -390,7 +416,10 @@ mod tests {
 
     #[test]
     fn forced_model_has_no_unrelated_fallback() {
-        let env = fixture(&[("DECEPTICON_QUANTUM_MODEL", "local/selected")]);
+        let env = fixture(&[
+            ("DECEPTICON_QUANTUM_MODEL", "local/selected"),
+            ("DECEPTICON_MODEL_PROFILE", "invalid"),
+        ]);
         let result = RoleModelCatalog::builtin().resolve(&env).unwrap();
         assert_eq!(result["decepticon"].primary, "local/selected");
         assert!(result["decepticon"].fallbacks.is_empty());
@@ -451,5 +480,29 @@ mod tests {
                 .resolve(&fixture(&gcp_env))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn invalid_tier_gateway_model_falls_back_to_shared_model() {
+        assert_eq!(
+            clean_compat_model(Some("COMPAT/Upper".into())),
+            Some("COMPAT/Upper".into())
+        );
+        let env = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api"),
+            ("OPENAI_COMPAT_GATEWAY_API_BASE", "http://localhost:4000/v1"),
+            ("OPENAI_COMPAT_GATEWAY_API_KEY", "123456789012345678901234"),
+            ("OPENAI_COMPAT_GATEWAY_MODEL_HIGH", "none"),
+            ("OPENAI_COMPAT_GATEWAY_MODEL", "shared/model"),
+        ]);
+        let result = RoleModelCatalog::builtin().resolve(&env).unwrap();
+        assert_eq!(result["decepticon"].primary, "compat/shared/model");
+        let malformed = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api"),
+            ("OPENAI_COMPAT_GATEWAY_API_BASE", "file:///tmp/models"),
+            ("OPENAI_COMPAT_GATEWAY_API_KEY", "123456789012345678901234"),
+            ("OPENAI_COMPAT_GATEWAY_MODEL", "shared/model"),
+        ]);
+        assert!(RoleModelCatalog::builtin().resolve(&malformed).is_err());
     }
 }
