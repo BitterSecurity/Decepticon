@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+mod support;
+
 use decepticon_sandbox_web::phase0::{HttpRequest, Phase0Client, YtDlpError, YtDlpRequest};
 use decepticon_sandbox_web::pooled_phase0::PooledPhase0Client;
 use decepticon_sandbox_web::safety::{
@@ -23,6 +25,15 @@ impl DnsResolver for PublicDns {
     fn resolve(&self, _: &str, _: u16) -> Result<Vec<String>, String> {
         Ok(vec!["8.8.8.8".to_owned()])
     }
+}
+
+#[test]
+fn public_dns_capability_tracks_the_adapters_policy() {
+    let pool = SessionPool::new(true);
+    let engagement = SafetyPolicy::new(PublicDns, true, false);
+    let public = SafetyPolicy::public_web(PublicDns);
+    assert!(!PooledPhase0Client::new(&pool, &engagement, None, 0).public_web_dns_guarded());
+    assert!(PooledPhase0Client::new(&pool, &public, None, 0).public_web_dns_guarded());
 }
 
 fn request(url: &str) -> HttpRequest<'_> {
@@ -49,6 +60,10 @@ async fn read_request(stream: &mut TcpStream) -> String {
 
 #[tokio::test]
 async fn phase0_headers_and_response_reach_the_wire() {
+    if support::run_engagement_case_in_child_if_public("phase0_headers_and_response_reach_the_wire")
+    {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -86,6 +101,11 @@ async fn phase0_headers_and_response_reach_the_wire() {
 
 #[tokio::test]
 async fn allowed_redirect_keeps_scope_and_phase0_headers() {
+    if support::run_engagement_case_in_child_if_public(
+        "allowed_redirect_keeps_scope_and_phase0_headers",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -126,6 +146,11 @@ async fn allowed_redirect_keeps_scope_and_phase0_headers() {
 
 #[tokio::test]
 async fn refused_redirects_stop_before_a_second_request() {
+    if support::run_engagement_case_in_child_if_public(
+        "refused_redirects_stop_before_a_second_request",
+    ) {
+        return;
+    }
     for (location, expected) in [
         ("http://outside.invalid/", "roe_redirect_blocked:"),
         ("file:///etc/passwd", "ssrf_redirect_blocked:"),
@@ -229,5 +254,29 @@ async fn yt_dlp_refuses_private_target_before_managed_session_check() {
         "ssrf_blocked:ip_blocked:127.0.0.1"
     };
     assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
+    assert_eq!(pool.stats().sessions, 0);
+}
+
+#[tokio::test]
+async fn explicit_public_policy_blocks_ytdlp_without_public_marker() {
+    if support::run_engagement_case_in_child_if_public(
+        "explicit_public_policy_blocks_ytdlp_without_public_marker",
+    ) {
+        return;
+    }
+    let pool = SessionPool::new(true);
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let client = PooledPhase0Client::new(&pool, &policy, None, 2);
+    let error = client
+        .yt_dlp(YtDlpRequest {
+            url: "https://youtube.com/watch?v=abc",
+            timeout: Duration::from_secs(60),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error,
+        YtDlpError::Exception("yt-dlp is unavailable in public web sessions".to_owned())
+    );
     assert_eq!(pool.stats().sessions, 0);
 }

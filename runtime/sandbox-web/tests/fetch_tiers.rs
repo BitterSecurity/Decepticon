@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+mod support;
+
 use decepticon_sandbox_web::fetch_tiers::{FetchTiersOutcome, run_phase0_then_grid};
 use decepticon_sandbox_web::phase0::{
     HttpRequest, HttpResponse, Phase0Client, YtDlpError, YtDlpOutput, YtDlpRequest,
@@ -106,6 +108,9 @@ impl DnsResolver for PublicDns {
 
 #[tokio::test]
 async fn python_fetch_chain_cases_match() {
+    if support::run_engagement_case_in_child_if_public("python_fetch_chain_cases_match") {
+        return;
+    }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("fixtures/fetch_tiers.json")).unwrap();
     for case in cases {
@@ -183,6 +188,11 @@ async fn python_fetch_chain_cases_match() {
 
 #[tokio::test]
 async fn first_scope_refusal_is_final_even_if_predicate_changes() {
+    if support::run_engagement_case_in_child_if_public(
+        "first_scope_refusal_is_final_even_if_predicate_changes",
+    ) {
+        return;
+    }
     let checks = AtomicUsize::new(0);
     let check = |_: &str| checks.fetch_add(1, Ordering::Relaxed) > 0;
     let phase0 = MockPhase0::default();
@@ -206,6 +216,11 @@ async fn first_scope_refusal_is_final_even_if_predicate_changes() {
 
 #[tokio::test]
 async fn safety_refusal_after_phase0_failure_suppresses_browser_guidance() {
+    if support::run_engagement_case_in_child_if_public(
+        "safety_refusal_after_phase0_failure_suppresses_browser_guidance",
+    ) {
+        return;
+    }
     let phase0 = MockPhase0 {
         responses: Mutex::new(
             [
@@ -245,6 +260,11 @@ async fn safety_refusal_after_phase0_failure_suppresses_browser_guidance() {
 
 #[tokio::test]
 async fn phase0_refusal_remains_in_trace_and_suppresses_browser_guidance() {
+    if support::run_engagement_case_in_child_if_public(
+        "phase0_refusal_remains_in_trace_and_suppresses_browser_guidance",
+    ) {
+        return;
+    }
     for refusal in [
         "roe_redirect_blocked:https://outside.invalid/",
         "ssrf_redirect_blocked:private address",

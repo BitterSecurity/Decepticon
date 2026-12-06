@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use crate::safety::{DnsResolver, SafetyPolicy, allow_private_default};
 use crate::transport::{
-    BrowserCookie, FetchError, FetchOutcome, WreqHttpGet, canonical_url, check_url, fetch_following,
+    BrowserCookie, FetchError, FetchOutcome, HttpGet, WreqHttpGet, canonical_url, check_url,
+    fetch_following,
 };
 
 type SessionKey = (String, String);
@@ -76,6 +77,9 @@ impl SessionPool {
         scope_check: Option<&(dyn Fn(&str) -> bool + Sync)>,
         spec: RequestSpec<'_>,
     ) -> Result<FetchOutcome, FetchError> {
+        if policy.is_public_web() {
+            check_url(policy, None, spec.url, false)?;
+        }
         let canonical = canonical_url(spec.url)?;
         check_url(policy, scope_check, &canonical, false)?;
         let entry = self
@@ -132,6 +136,9 @@ impl SessionPool {
         timeout: Duration,
         max_redirects: usize,
     ) -> bool {
+        if policy.is_public_web() && check_url(policy, None, url, false).is_err() {
+            return false;
+        }
         let Ok(mut root) = url::Url::parse(url) else {
             return false;
         };
@@ -145,6 +152,9 @@ impl SessionPool {
         let Ok(entry) = self.entry(url, profile) else {
             return false;
         };
+        if policy.is_public_web() && !entry.client.public_web_dns_guarded() {
+            return false;
+        }
         if entry.warmed.swap(true, Ordering::AcqRel) {
             return false;
         }

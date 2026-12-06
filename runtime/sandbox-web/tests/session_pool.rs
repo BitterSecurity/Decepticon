@@ -1,8 +1,11 @@
 use std::time::Duration;
 
+mod support;
+
 use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
 use decepticon_sandbox_web::session_pool::{PoolStats, RequestSpec, SessionPool};
 use decepticon_sandbox_web::transport::BrowserCookie;
+use decepticon_sandbox_web::transport::FetchError;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -28,7 +31,87 @@ async fn read_request(stream: &mut tokio::net::TcpStream) -> String {
 }
 
 #[tokio::test]
+async fn public_policy_rejects_cached_private_pool_before_dns() {
+    if support::run_engagement_case_in_child_if_public(
+        "public_policy_rejects_cached_private_pool_before_dns",
+    ) {
+        return;
+    }
+    let pool = SessionPool::new(true);
+    let url = "http://internal.example.invalid/path";
+    pool.inject_cookies(url, url, "safari", &[], None)
+        .expect("cache engagement client");
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let error = pool
+        .request(
+            &policy,
+            None,
+            RequestSpec {
+                url,
+                profile: "safari",
+                referer: None,
+                headers: &[],
+                timeout: Duration::from_secs(1),
+                max_redirects: 0,
+            },
+        )
+        .await
+        .err()
+        .expect("public policy must reject cached private transport");
+    assert_eq!(
+        error,
+        FetchError::SsrfBlocked("public_web_transport_unvalidated".into())
+    );
+    assert_eq!(pool.stats().requests, 0);
+    assert!(
+        !pool
+            .warmup(&policy, None, url, "safari", Duration::from_secs(1), 0)
+            .await
+    );
+    assert_eq!(pool.stats().warmed, 0);
+}
+
+#[tokio::test]
+async fn public_pool_checks_raw_numeric_host_before_canonicalization() {
+    let pool = SessionPool::new(false);
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let url = "http://0x08080808/path";
+    let error = pool
+        .request(
+            &policy,
+            None,
+            RequestSpec {
+                url,
+                profile: "safari",
+                referer: None,
+                headers: &[],
+                timeout: Duration::from_secs(1),
+                max_redirects: 0,
+            },
+        )
+        .await
+        .err()
+        .expect("noncanonical address must fail");
+    assert_eq!(
+        error,
+        FetchError::SsrfBlocked("noncanonical_ip:0x08080808".into())
+    );
+    assert_eq!(pool.stats().sessions, 0);
+    assert!(
+        !pool
+            .warmup(&policy, None, url, "safari", Duration::from_secs(1), 0)
+            .await
+    );
+    assert_eq!(pool.stats().sessions, 0);
+}
+
+#[tokio::test]
 async fn warmup_and_browser_bridge_reuse_host_profile_session() {
+    if support::run_engagement_case_in_child_if_public(
+        "warmup_and_browser_bridge_reuse_host_profile_session",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind local HTTP server");

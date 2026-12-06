@@ -1,3 +1,4 @@
+mod public_dns;
 mod url_parts;
 mod yt_dlp;
 

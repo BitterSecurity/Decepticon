@@ -37,6 +37,10 @@ impl<'a, R> PooledPhase0Client<'a, R> {
 }
 
 impl<R: DnsResolver + Sync> Phase0Client for PooledPhase0Client<'_, R> {
+    fn public_web_dns_guarded(&self) -> bool {
+        self.policy.is_public_web()
+    }
+
     fn get<'a>(
         &'a self,
         request: HttpRequest<'a>,
@@ -75,7 +79,7 @@ impl<R: DnsResolver + Sync> Phase0Client for PooledPhase0Client<'_, R> {
         request: YtDlpRequest<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<YtDlpOutput, YtDlpError>> + Send + 'a>> {
         Box::pin(async move {
-            if public_web_session() {
+            if public_web_session() || self.policy.is_public_web() {
                 return Err(YtDlpError::Exception(
                     "yt-dlp is unavailable in public web sessions".to_owned(),
                 ));
