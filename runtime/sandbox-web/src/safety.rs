@@ -70,7 +70,7 @@ impl<R: DnsResolver> SafetyPolicy<R> {
         matches!(self.mode, SafetyMode::PublicWeb)
     }
 
-    /// Preserve Python's `(allowed, reason)` contract for the transport layer.
+    /// Classify URL form before transport; public hostname DNS is checked at connect time.
     pub fn classify_url(&self, url: &str) -> (bool, String) {
         let normalized = normalized_urlsplit_input(url);
         let (scheme, _) = split_scheme(&normalized);
