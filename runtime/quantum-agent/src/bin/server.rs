@@ -294,7 +294,7 @@ fn main() {
             .map_err(|error| Fail::Py("ValueError", error))?;
             let options = AgentBuild {
                 model: planning_model.clone(),
-                role: graph_name.into(),
+                role: "soundwave".into(),
                 system_prompt: planning_prompt,
                 backend: planning_backend.clone(),
                 subagents: vec![],

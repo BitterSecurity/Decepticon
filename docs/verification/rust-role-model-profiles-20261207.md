@@ -43,6 +43,14 @@ service account.
   `http://127.0.0.1:4009/v1` endpoint. No token or key was printed. This is
   direct client evidence; the latest Rust server API and CLI/TUI were not
   exercised by these two calls.
+- The first release image built from PR head `c1c8f869` exited during server
+  startup with `graph autohunt: ValueError('Autohunt requires the Soundwave
+  planning role')`. The role profile selection passed `autohunt` as the
+  internal planning-agent role, while `build_autohunt_agent` requires the
+  Soundwave planning role. The correction keeps `autohunt` for model selection,
+  prompt rendering, and run middleware, and passes `soundwave` only to the
+  planning agent builder. A new image and the real server API must pass before
+  this correction is qualified.
 - An ignored Rust integration test in `runtime/quantum-agent/tests/live_model.rs`
   sends a real `ChatOpenAi` request and requires a nonempty assistant response.
   An explicit model can use any working OpenAI-compatible endpoint and a local
