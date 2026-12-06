@@ -22,6 +22,15 @@ the socket test exercises deduplication through a cloned middleware handle.
 The tool obtains its engagement tag from the run's `configurable` context,
 with the Python-compatible operator environment fallback. It does not read
 the agent's checkpoint state to choose the tag.
+The socket-selection test covers an absent implicit path, an absent explicit
+path, an empty explicit path, a stale socket, a dangling symlink, and a
+reachable socket. The server now stops startup on the configured or present
+but unreachable cases instead of silently dropping the four tools. An absent
+implicit socket still permits the development server to start without them.
+The focused OpsControl test run passed 3/3 after this change; the separate live
+daemon test remained ignored. Cargo reported one unused-field warning, which
+was removed after the run. That final warning-only edit has not been recompiled
+because C: free space fell below the shared focused-build threshold.
 `cargo +1.100 check --locked --lib --bins` and Clippy for library, binaries,
 and tests with `-D warnings` passed. Cargo commands used the shared build
 coordinator with the existing target directory. `cargo fmt --check` and

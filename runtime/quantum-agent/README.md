@@ -28,7 +28,10 @@ The coordinator now registers `ops_start`, `ops_stop`, `ops_status`, and
 `ops_cleanup_engagement` only when the launcher-owned OpsControl Unix socket
 accepts a connection. The Rust client uses HTTP over that socket and passes
 the run's engagement name from trusted execution context; specialists never
-receive these tools. The `opscontrol-notification` slot reports running,
+receive these tools. An absent implicit socket leaves the development server
+without these tools. An explicitly configured socket, or a present default
+socket, stops startup if the server cannot connect to it. The
+`opscontrol-notification` slot reports running,
 stopped, and unknown transitions on the next model turn without exposing
 another engagement's registry entries. The default Compose stack still uses
 the Python agent and does not mount the socket into the experimental Rust

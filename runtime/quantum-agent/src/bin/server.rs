@@ -202,10 +202,10 @@ fn main() {
         let model_info = ModelInfo::openai(&model, None);
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
         #[cfg(unix)]
-        let ops_client = OpsClient::from_env()
+        let opscontrol = OpsClient::from_env()
             .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
         #[cfg(unix)]
-        let opscontrol = ops_client.available().then_some(Arc::new(ops_client));
+        let opscontrol = opscontrol.map(Arc::new);
         let (backend, specialist_bash_tools, specialist_web_tools, sandbox_notification) =
             openshell_graph_tools()?
                 .map(|tools| {

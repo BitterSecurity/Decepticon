@@ -1,6 +1,7 @@
 //! Orchestrator-only workload control over the launcher's Unix socket.
 
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,28 +18,48 @@ const POLICY: &str = "<OPSCONTROL_POLICY>\n- ops_start returns immediately with 
 #[derive(Clone)]
 pub struct OpsClient {
     http: reqwest::Client,
-    socket: PathBuf,
 }
 
 impl OpsClient {
-    pub fn from_env() -> Result<Self, String> {
-        let path = std::env::var_os("DECEPTICON_OPSCONTROL_SOCK")
+    pub fn from_env() -> Result<Option<Self>, String> {
+        let configured = std::env::var_os("DECEPTICON_OPSCONTROL_SOCK");
+        let path = configured
+            .as_ref()
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCKET));
-        Self::new(path)
+        Self::attach(path, configured.is_some())
+    }
+
+    fn attach(socket: PathBuf, required: bool) -> Result<Option<Self>, String> {
+        if socket.as_os_str().is_empty() {
+            return Err("OpsControl socket path is empty".into());
+        }
+        match std::os::unix::net::UnixStream::connect(&socket) {
+            Ok(_) => Self::new(socket).map(Some),
+            Err(error)
+                if !required
+                    && error.kind() == ErrorKind::NotFound
+                    && matches!(
+                        std::fs::symlink_metadata(&socket),
+                        Err(metadata_error) if metadata_error.kind() == ErrorKind::NotFound
+                    ) =>
+            {
+                Ok(None)
+            }
+            Err(error) => Err(format!(
+                "cannot connect to OpsControl socket {}: {error}",
+                socket.display()
+            )),
+        }
     }
 
     pub fn new(socket: PathBuf) -> Result<Self, String> {
         let http = reqwest::Client::builder()
-            .unix_socket(socket.clone())
+            .unix_socket(socket)
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|error| error.to_string())?;
-        Ok(Self { http, socket })
-    }
-
-    pub fn available(&self) -> bool {
-        std::os::unix::net::UnixStream::connect(&self.socket).is_ok()
+        Ok(Self { http })
     }
 
     async fn request(

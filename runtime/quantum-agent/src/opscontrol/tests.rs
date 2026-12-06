@@ -70,7 +70,6 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
     });
 
     let client = Arc::new(OpsClient::new(socket).unwrap());
-    assert!(client.available());
     assert_eq!(
         client.start("ad", Some("eng 1")).await.unwrap()["state"],
         "starting"
@@ -167,6 +166,39 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
 }
 
 #[test]
+fn optional_socket_is_missing_only_when_implicit_and_absent() {
+    let root = tempfile::tempdir().unwrap();
+    let missing = root.path().join("missing.sock");
+    assert!(OpsClient::attach(missing.clone(), false).unwrap().is_none());
+    assert!(OpsClient::attach(missing, true).is_err());
+    assert!(
+        OpsClient::attach(PathBuf::new(), true)
+            .err()
+            .unwrap()
+            .contains("path is empty")
+    );
+
+    let stale = root.path().join("stale.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&stale).unwrap();
+    drop(listener);
+    assert!(
+        OpsClient::attach(stale.clone(), false)
+            .err()
+            .unwrap()
+            .contains(&stale.display().to_string())
+    );
+
+    let target = root.path().join("absent-target.sock");
+    let dangling = root.path().join("dangling.sock");
+    std::os::unix::fs::symlink(target, &dangling).unwrap();
+    assert!(OpsClient::attach(dangling, false).is_err());
+
+    let live = root.path().join("live.sock");
+    let _listener = std::os::unix::net::UnixListener::bind(&live).unwrap();
+    assert!(OpsClient::attach(live, false).unwrap().is_some());
+}
+
+#[test]
 fn workload_path_cannot_escape_its_catalog_segment() {
     assert!(workload(&serde_json::from_value(json!({"workload":"../health"})).unwrap()).is_err());
     assert!(workload(&serde_json::from_value(json!({"workload":"-ad"})).unwrap()).is_err());
@@ -184,8 +216,7 @@ fn workload_path_cannot_escape_its_catalog_segment() {
 #[tokio::test]
 #[ignore = "requires a live Decepticon launcher daemon on DECEPTICON_OPSCONTROL_SOCK"]
 async fn live_launcher_daemon_read_only() {
-    let client = OpsClient::from_env().unwrap();
-    assert!(client.available());
+    let client = OpsClient::from_env().unwrap().expect("OpsControl socket");
     let health = client.health().await.unwrap();
     assert_eq!(health["ok"], true);
     assert!(health["allowlist"].as_array().is_some());
