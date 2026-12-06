@@ -1,5 +1,10 @@
 use decepticon_quantum_runtime::operator_api;
 use serde_json::json;
+use sha2::{Digest, Sha256};
+
+const ROE_FIXTURE: &[u8] =
+    include_bytes!("../../../clients/cli/src/commands/__fixtures__/roe.json");
+const MAX_ROE_BYTES: usize = 1_048_576;
 
 #[tokio::test]
 async fn role_purpose_route_matches_the_existing_client_contract() {
@@ -40,6 +45,131 @@ async fn role_purpose_route_matches_the_existing_client_contract() {
             .await
             .unwrap();
         assert_eq!(response.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    server.abort();
+}
+
+#[tokio::test]
+async fn roe_preflight_matches_the_cli_validation_contract() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes()).await.unwrap();
+    });
+    let client = reqwest::Client::new();
+    let url = format!("http://{address}/_decepticon/roe/validate");
+
+    let mut valid: serde_json::Value = serde_json::from_slice(ROE_FIXTURE).unwrap();
+    valid["machine_enforcement"] = json!({"in_scope":["192.0.2.1/32"]});
+    let mut raw = serde_json::to_vec(&valid).unwrap();
+    raw.push(b'\n');
+    let response = client.post(&url).body(raw.clone()).send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap(),
+        json!({
+            "sha256": format!("{:x}", Sha256::digest(&raw)),
+            "engagement_name": "ACME Corp External Assessment 2026-Q1"
+        })
+    );
+
+    let minimal = json!({
+        "engagement_name": "local-review",
+        "client": "Local operator",
+        "start_date": "2026-10-17",
+        "end_date": "2026-10-17",
+        "engagement_type": "external",
+        "testing_window": "09:00-17:00 UTC",
+        "in_scope": [{"target": "192.0.2.1", "type": "ip-range"}],
+        "authorization_reference": "Synthetic local fixture"
+    });
+    let response = client.post(&url).json(&minimal).send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+
+    let mut exact_limit = ROE_FIXTURE.to_vec();
+    exact_limit.resize(MAX_ROE_BYTES, b' ');
+    let response = client
+        .post(&url)
+        .body(exact_limit.clone())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["sha256"],
+        format!("{:x}", Sha256::digest(&exact_limit))
+    );
+
+    let oversized = vec![b' '; MAX_ROE_BYTES + 1];
+    let response = client.post(&url).body(oversized).send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
+
+    let response = client.post(&url).body("{not json").send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
+
+    let base: serde_json::Value = serde_json::from_slice(ROE_FIXTURE).unwrap();
+    let mut invalid_cases = Vec::new();
+
+    let mut missing_client = base.clone();
+    missing_client.as_object_mut().unwrap().remove("client");
+    invalid_cases.push(("missing required field", missing_client));
+
+    let mut invalid_type = base.clone();
+    invalid_type["engagement_type"] = json!("unknown");
+    invalid_cases.push(("invalid engagement type", invalid_type));
+
+    let mut empty_name = base.clone();
+    empty_name["engagement_name"] = json!("  ");
+    invalid_cases.push(("empty engagement name", empty_name));
+
+    let mut empty_authorization = base.clone();
+    empty_authorization["authorization_reference"] = json!("  ");
+    invalid_cases.push(("empty authorization reference", empty_authorization));
+
+    let mut empty_scope = base.clone();
+    empty_scope["in_scope"] = json!([]);
+    invalid_cases.push(("empty scope", empty_scope));
+
+    let mut blank_target = base.clone();
+    blank_target["in_scope"] = json!([{"target":"  ","type":"domain"}]);
+    invalid_cases.push(("blank scope target", blank_target));
+
+    let mut malformed_scope = base.clone();
+    malformed_scope["in_scope"] = json!([{"target":"example.com"}]);
+    invalid_cases.push(("missing scope type", malformed_scope));
+
+    let mut malformed_contact = base.clone();
+    malformed_contact["escalation_contacts"] = json!([{"name":"Lead","role":"CISO"}]);
+    invalid_cases.push(("missing contact channel", malformed_contact));
+
+    let mut malformed_optional = base;
+    malformed_optional["prohibited_actions"] = json!([5]);
+    invalid_cases.push(("invalid optional field", malformed_optional));
+
+    let mut sensitive_client: serde_json::Value = serde_json::from_slice(ROE_FIXTURE).unwrap();
+    sensitive_client["client"] = json!({"sensitive":"do-not-reflect-this-value"});
+    let response = client
+        .post(&url)
+        .json(&sensitive_client)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        !response
+            .text()
+            .await
+            .unwrap()
+            .contains("do-not-reflect-this-value")
+    );
+
+    for (label, candidate) in invalid_cases {
+        let response = client.post(&url).json(&candidate).send().await.unwrap();
+        assert_eq!(
+            response.status(),
+            reqwest::StatusCode::UNPROCESSABLE_ENTITY,
+            "{label}"
+        );
     }
     server.abort();
 }

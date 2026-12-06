@@ -1,0 +1,28 @@
+# Rust operator RoE preflight
+
+The existing CLI sends the original RoE JSON bytes to
+`POST /_decepticon/roe/validate` and checks that the server returns their
+SHA-256 digest. The Python route validates the human-readable document without
+writing a workspace or approving a target. The Rust route preserves that
+client contract: it limits the body to 1 MiB, checks the required document
+fields and nested types, and returns the digest of the exact submitted bytes
+and the engagement name. Extra document fields remain accepted.
+
+This route does not compile an OpenShell network policy. The existing CLI
+fixture and Python RoE template omit `machine_enforcement`, and preflight
+success must not authorize target execution. The Rust `LocalBindingResolver`
+separately requires a materialized `plan/roe.json`, compiles its
+`machine_enforcement` block, and rechecks the approved bytes before admitted
+operations.
+
+## Verification status
+
+- Source inspection compared the Python `validate_operator_roe` and `RoE`
+  schema with the CLI's `validateRoe` and the checked-in CLI RoE fixture.
+- Rust loopback HTTP tests cover the exact fixture hash, extension field,
+  1 MiB boundary, malformed or oversized bodies, missing and malformed
+  fields, nonempty authorization and target scope, and the existing
+  role-purpose route. The focused Cargo test, server check, Clippy, release
+  Docker image, and live CLI flow are pending.
+- This work does not register the optional `vulnresearch` graphs, add bundle
+  operations, change OpenShell admission or switch default Compose.
