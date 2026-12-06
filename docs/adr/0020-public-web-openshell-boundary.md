@@ -23,16 +23,19 @@ workspace mount or RoE file. Its name and admission binding include its policy
 hash, and the SDK's effective policy and runtime identity are checked before
 and after execution.
 
-The policy has one hostless read-only REST endpoint: TCP ports 80 and 443 to an
-explicit complement of non-public IPv4 ranges. It excludes private, loopback,
-link-local, metadata, carrier NAT, documentation, benchmark, multicast, and
+The policy has a hostless public IPv4 endpoint and an exact endpoint for the
+fixed DNS-over-HTTPS resolver. Both allow TCP ports 80 and 443 with TLS passed
+through to the client. OpenShell does not inspect HTTP methods in this mode;
+the fixed web command issues GET requests. The address list excludes private,
+loopback, link-local, metadata, carrier NAT, documentation, benchmark, multicast, and
 reserved ranges. It is scoped to the web engine's Python executable. The
-application checks URL scheme and DNS answers before each HTTP request and
-redirect, then pins curl to the checked address with environment proxies
-disabled. OpenShell constrains external connections, while sandbox-local
-loopback bypasses its network policy; the URL check therefore rejects loopback
-aliases before dispatch. The OpenShell synthetic DNS range is accepted only
-for hostnames. Browser and yt-dlp fallback are disabled in this sandbox because
+application checks URL scheme and DoH answers before each HTTP request and
+redirect, then pins curl to the checked public IPv4 address with environment
+proxies disabled. Hostless endpoints are not eligible for OpenShell policy DNS
+in v0.1.11, so the exact DoH endpoint supplies name resolution. OpenShell
+constrains external connections, while sandbox-local loopback bypasses its
+network policy; the URL check therefore rejects loopback aliases before
+dispatch. Browser and yt-dlp fallback are disabled in this sandbox because
 their internal requests cannot yet be checked before connecting. Search
 providers remain allowlisted, and tool output remains untrusted.
 
@@ -48,8 +51,8 @@ sandbox cannot be reused as a current engagement binding.
   The compose and launcher configuration use Quay images and the Python SDK
   requires v0.1.11. The old GHCR `latest` image no longer tracks releases.
 - The explicit network policy supports IPv4 and ports 80/443. IPv6-only sites
-  and arbitrary ports are unavailable. Sites requiring write HTTP methods may
-  be denied by OpenShell's read-only access mode.
+  and arbitrary ports are unavailable. The policy enforces destination access;
+  the fixed web command owns the GET-only request contract.
 - JavaScript-only pages and YouTube metadata extraction may be unavailable
   until browser and yt-dlp traffic have a verified request boundary.
 - Offline policy lint and SDK conversion validate syntax and policy wiring;
@@ -63,3 +66,8 @@ requires `allowed_ips` for hostless endpoints. Its
 describe binary-scoped enforcement; the
 [registry move](https://docs.nvidia.com/openshell/v0.1.11/upgrade/registry-move)
 explains the Quay image change.
+The [v0.1.11 policy DNS implementation](https://github.com/NVIDIA/OpenShell/blob/v0.1.11/crates/openshell-supervisor-network/src/policy_dns/mod.rs)
+excludes hostless endpoints from hostname eligibility; the limitation is also
+reported in [OpenShell issue #3856](https://github.com/NVIDIA/OpenShell/issues/3856).
+The fixed resolver uses Cloudflare's documented
+[DoH JSON GET endpoint](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/).

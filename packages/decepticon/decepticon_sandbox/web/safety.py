@@ -75,7 +75,42 @@ def _resolve_fail_open() -> bool:
 # destination is the embedded IPv4 in the low 32 bits. Without unwrapping it the
 # whole prefix looks "reserved" and every NAT64'd public host is falsely blocked.
 _NAT64_WKP = ipaddress.ip_network("64:ff9b::/96")
-_OPENSHELL_DNS_PLACEHOLDER = ipaddress.ip_network("198.18.0.0/15")
+_PUBLIC_DOH_HOST = "cloudflare-dns.com"
+
+
+def _resolve_public_doh(host: str) -> list[ipaddress.IPv4Address]:
+    """Resolve a public hostname without relying on hostless policy DNS."""
+    from curl_cffi import CurlOpt, requests
+
+    try:
+        response = requests.get(
+            f"https://{_PUBLIC_DOH_HOST}/dns-query",
+            params={"name": host, "type": "A"},
+            headers={"Accept": "application/dns-json"},
+            timeout=5,
+            allow_redirects=False,
+            curl_options={CurlOpt.PROXY: ""},
+        )
+    except Exception as exc:
+        raise OSError("public DNS resolver request failed") from exc
+    if response.status_code != 200:
+        raise OSError("public DNS resolver returned an error")
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise OSError("public DNS resolver returned invalid JSON") from exc
+    if not isinstance(payload, dict) or payload.get("Status") != 0 or payload.get("TC"):
+        raise OSError("public DNS resolver returned an invalid response")
+    answers = payload.get("Answer")
+    if not isinstance(answers, list):
+        raise OSError("public DNS resolver returned no answers")
+    addresses = []
+    for answer in answers:
+        if isinstance(answer, dict) and answer.get("type") == 1:
+            addresses.append(ipaddress.IPv4Address(answer.get("data")))
+    if not addresses:
+        raise OSError("public DNS resolver returned no IPv4 addresses")
+    return addresses
 
 
 def _ip_blocked(ip_str: str) -> bool:
@@ -142,24 +177,25 @@ def classify_url_with_pin(url: str, allow_private: bool = False) -> tuple[bool, 
                 return False, f"noncanonical_ip:{host}", None
             return True, "public_ip", f"{host}:{port}:{literal}"
         try:
-            infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
-            ips = [ipaddress.ip_address(info[4][0]) for info in infos]
+            curl_host = host.encode("idna").decode("ascii")
+        except UnicodeError:
+            return False, "invalid_idna_host", None
+        try:
+            if kernel_enforced():
+                ips = _resolve_public_doh(curl_host)
+            else:
+                infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+                ips = [ipaddress.ip_address(info[4][0]) for info in infos]
         except (OSError, ValueError, IndexError):
             return False, "resolve_failed_blocked", None
         if not ips:
             return False, "resolve_failed_blocked", None
         for ip in ips:
-            if kernel_enforced() and ip in _OPENSHELL_DNS_PLACEHOLDER:
-                continue
             if _ip_blocked(str(ip)):
                 return False, f"resolves_internal:{host}->{ip}", None
         selected_ip = next((ip for ip in ips if isinstance(ip, ipaddress.IPv4Address)), None)
         if selected_ip is None:
             return False, "ipv6_not_supported", None
-        try:
-            curl_host = host.encode("idna").decode("ascii")
-        except UnicodeError:
-            return False, "invalid_idna_host", None
         return True, "public", f"{curl_host}:{port}:{selected_ip}"
     if allow_private:
         return True, "allow_private", None

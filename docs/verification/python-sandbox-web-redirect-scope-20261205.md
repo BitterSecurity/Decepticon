@@ -7,8 +7,10 @@ This work has not been released or deployed.
 ## Behavior under review
 
 `web_search` and `web_fetch` now use a dedicated, policy-verified OpenShell
-sandbox with read-only HTTP(S) access to explicitly listed public IPv4 ranges.
-The management process submits a fixed Python command and positional arguments,
+sandbox with an explicit public IPv4 destination policy on HTTP(S) ports. The
+fixed web command issues GET requests; OpenShell does not inspect methods in
+the TLS pass-through configuration. The management process submits a fixed
+Python command and positional arguments,
 with no agent shell and no engagement workspace mount. The web CLI does not load
 `plan/roe.json`. The engagement sandbox's `osint_allowance` was removed, leaving
 only its RoE destinations. The changed policy hash prevents a previously
@@ -23,11 +25,13 @@ refusal, and the tool withholds retry advice. The optional scope predicate is
 retained for other callers, but the public web CLI passes `None` for ordinary
 search and fetch.
 
-In the dedicated web session, URL classification resolves hostnames before the
-managed-session bypass. It rejects private, loopback, link-local, metadata,
-malformed and unresolved destinations. The OpenShell synthetic DNS range
-`198.18.0.0/15` is accepted only for a hostname; a direct URL to that range is
-refused. This check also runs for each redirect hop. The checked IPv4 address is
+In the dedicated web session, URL classification resolves hostnames through a
+fixed DNS-over-HTTPS resolver before the managed-session bypass. Hostless
+OpenShell endpoints are ineligible for policy DNS in v0.1.11, so an exact
+resolver endpoint is part of the policy. The classifier rejects private,
+loopback, link-local, metadata, malformed and unresolved destinations,
+including synthetic `198.18.0.0/15` answers. This check runs for each redirect
+hop. The checked IPv4 address is
 bound to curl with `CurlOpt.RESOLVE` for that request, and `CurlOpt.PROXY=""`
 prevents an environment proxy from bypassing that binding. Public web sessions
 do not run Playwright or yt-dlp: their internal requests and redirects cannot
@@ -55,12 +59,13 @@ uv run --locked --extra openshell --with curl-cffi==0.15.0 pytest \
   packages/decepticon/tests/unit/tools/web/test_search.py -q
 ```
 
-Result: **206 passed**, three existing import deprecation warnings, no skips.
+Result: **210 passed**, three existing import deprecation warnings, no skips.
 Tests cover the explicit public CIDR complement, policy conversion through the
 actual OpenShell SDK 0.1.11, fixed argument vector, sandbox identity checks,
 absence of RoE loading, private/metadata URL refusal, four live-resolved
-loopback aliases, private and mixed DNS answers, malformed/unresolved destinations,
-the synthetic DNS placeholder, and the redirect cases. New transport tests
+loopback aliases, private and mixed DNS answers, malformed/unresolved
+destinations, synthetic DNS refusal, the fixed DoH query, and the redirect cases.
+New transport tests
 cover DNS pinning on each redirect and root warmup, one-shot requests, IDNA
 host normalization, proxy suppression, the five HTTP Phase 0 routes, and
 browser/yt-dlp refusal in public web sessions.
@@ -72,6 +77,10 @@ request; a local fake environment proxy also received no request after
 `CurlOpt.PROXY=""`. These checks exercised curl_cffi 0.15.0 directly outside
 OpenShell. A separate curl_cffi probe showed that a Unicode URL hostname needs
 the IDNA form in `CurlOpt.RESOLVE`; the public-web classifier now supplies it.
+Using the managed public-web markers outside OpenShell, a real DoH lookup for
+`example.com` returned two public IPv4 addresses and the pinned curl_cffi
+request returned HTTP 200 with 577 response bytes. This proves the app-side
+resolver and HTTP path, not OpenShell admission.
 Ruff check and format check passed for the changed Python files;
 `git diff --check` passed.
 
@@ -80,7 +89,7 @@ The v0.1.11 gateway binary accepted the Docker TOML with `config preflight`.
 These are parser/config checks; offline lint also accepts an overly broad
 `0.0.0.0/0` endpoint, so the test independently checks that no emitted CIDR
 overlaps any excluded range. The official v0.1.11 Python SDK accepted the
-hostless policy and returned the expected REST/read-only endpoint fields.
+hostless public IPv4 and exact DoH endpoints in TLS pass-through mode.
 
 The earlier PR-stage checks passed 91 sandbox web tests, 11 web tool tests,
 identical regenerated Phase 0 fixture, and Ruff check/format. The current
@@ -90,8 +99,9 @@ by the public web boundary edit.
 ## Limits
 
 No live OpenShell gateway or admitted sandbox was available for this work, so
-kernel egress and a real public-page fetch are not claimed. A full Docker image
-build was deferred while the shared machine's C: drive had limited free space.
+kernel egress and a public-page fetch inside OpenShell are not claimed. A full
+Docker image build was deferred while the shared machine's C: drive had limited
+free space.
 `docker compose config --quiet` also requires the repository's absent local
 `.env` file. A temporary empty file was created for the check and removed
 afterward; `OPENSHELL_GATEWAY_TAG=0.1.11 docker compose --profile openshell

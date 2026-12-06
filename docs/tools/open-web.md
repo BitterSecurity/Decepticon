@@ -13,14 +13,16 @@ engagement commands against that host.
 
 The management process invokes a fixed `decepticon_sandbox.web` command in a
 **dedicated OpenShell web sandbox**. The agent does not receive a shell in that
-sandbox. Its policy allows read-only HTTP(S) on ports 80 and 443 to public IPv4
-addresses. Private, loopback, link-local, cloud metadata, carrier NAT, and
+sandbox. Its policy permits public IPv4 destinations on ports 80 and 443; the
+fixed web command sends GET requests. Private, loopback, link-local, cloud metadata, carrier NAT, and
 reserved IPv4 ranges are excluded; literal internal URLs are also refused by
 the web engine. Each redirect passes the engine's SSRF check, and OpenShell
 enforces the destination policy on the resulting connection. The engagement
 command sandbox keeps its separate RoE policy and gains no public-web egress.
 
-The web sandbox does not mount the engagement workspace or read `plan/roe.json`.
+The engine resolves arbitrary public hostnames through one fixed DNS-over-HTTPS
+resolver, rejects private answers, and binds requests to checked public IPv4
+addresses. The web sandbox does not mount the engagement workspace or read `plan/roe.json`.
 The provider list remains closed and both tool outputs remain quarantined as
 untrusted content. This policy supports IPv4 destinations only; IPv6-only sites
 and ports other than 80/443 are unavailable. An OpenShell gateway is required.

@@ -7,6 +7,8 @@ import ipaddress
 import json
 from dataclasses import dataclass
 
+_PUBLIC_DOH_HOST = "cloudflare-dns.com"
+
 
 @dataclass(frozen=True)
 class CompiledWebPolicy:
@@ -51,7 +53,8 @@ def public_ipv4_cidrs() -> tuple[str, ...]:
 
 
 def compile_public_web_policy() -> CompiledWebPolicy:
-    """Allow read-only HTTP(S) to public IPv4 addresses from the web sandbox."""
+    """Allow public IPv4 HTTP(S) and policy DNS for the fixed DoH resolver."""
+    allowed_ips = list(public_ipv4_cidrs())
     policy = {
         "version": 1,
         "filesystem_policy": {
@@ -63,12 +66,16 @@ def compile_public_web_policy() -> CompiledWebPolicy:
                 "name": "public-web-read",
                 "endpoints": [
                     {
-                        "allowed_ips": list(public_ipv4_cidrs()),
+                        "allowed_ips": allowed_ips,
                         "ports": [80, 443],
-                        "protocol": "rest",
-                        "enforcement": "enforce",
-                        "access": "read-only",
-                    }
+                        "tls": "skip",
+                    },
+                    {
+                        "host": _PUBLIC_DOH_HOST,
+                        "allowed_ips": allowed_ips,
+                        "ports": [80, 443],
+                        "tls": "skip",
+                    },
                 ],
                 "binaries": [
                     {"path": "/usr/bin/python3.*"},

@@ -6,11 +6,13 @@ import ipaddress
 from types import SimpleNamespace
 
 import pytest
+from decepticon_sandbox.web import safety
 
 from decepticon.backends import openshell_web
 from decepticon.backends.http_transport import SandboxError
 from decepticon.backends.public_web_policy import (
     _BLOCKED_IPV4,
+    _PUBLIC_DOH_HOST,
     compile_public_web_policy,
     public_ipv4_cidrs,
 )
@@ -46,10 +48,14 @@ def test_public_web_policy_excludes_non_public_addresses() -> None:
     endpoint = policy["network_policies"]["public_web"]["endpoints"][0]
     assert endpoint["allowed_ips"] == list(public_ipv4_cidrs())
     assert endpoint["ports"] == [80, 443]
-    assert endpoint["protocol"] == "rest"
-    assert endpoint["access"] == "read-only"
-    assert endpoint["enforcement"] == "enforce"
+    assert endpoint["tls"] == "skip"
+    assert "protocol" not in endpoint
+    assert "access" not in endpoint
+    assert "enforcement" not in endpoint
     assert "host" not in endpoint
+    doh = policy["network_policies"]["public_web"]["endpoints"][1]
+    assert doh == {**endpoint, "host": _PUBLIC_DOH_HOST}
+    assert _PUBLIC_DOH_HOST == safety._PUBLIC_DOH_HOST
     assert policy["network_policies"]["public_web"]["binaries"] == [
         {"path": "/usr/bin/python3.*"},
     ]
@@ -63,7 +69,13 @@ def test_public_web_policy_converts_with_actual_openshell_sdk() -> None:
     spec = _policy_spec(compiled)
     endpoint = spec.policy.network_policies["public_web"].endpoints[0]
     assert endpoint.allowed_ips == list(public_ipv4_cidrs())
-    assert endpoint.protocol == "rest"
+    assert (
+        endpoint.tls
+        == endpoint.DESCRIPTOR.fields_by_name["tls"]
+        .enum_type.values_by_name["NETWORK_TLS_MODE_SKIP"]
+        .number
+    )
+    assert spec.policy.network_policies["public_web"].endpoints[1].host == _PUBLIC_DOH_HOST
 
 
 class _FakeClient:

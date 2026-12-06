@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import socket
 
 import pytest
@@ -13,6 +14,14 @@ def _resolve_to(monkeypatch: pytest.MonkeyPatch, ip: str) -> None:
         safety.socket,
         "getaddrinfo",
         lambda *a, **k: [(2, 1, 6, "", (ip, 80))],
+    )
+
+
+def _public_doh_to(monkeypatch: pytest.MonkeyPatch, *ips: str) -> None:
+    monkeypatch.setattr(
+        safety,
+        "_resolve_public_doh",
+        lambda host: [ipaddress.IPv4Address(ip) for ip in ips],
     )
 
 
@@ -63,13 +72,13 @@ def test_public_web_rejects_literal_internal_destinations_before_dns(
     assert not safety.classify_url(url, safety.allow_private_default())[0]
 
 
-def test_public_web_accepts_policy_dns_placeholder_for_public_hostname(
+def test_public_web_rejects_doh_placeholder_for_public_hostname(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
     monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
-    _resolve_to(monkeypatch, "198.18.0.2")
-    assert safety.classify_url("https://public.example/", safety.allow_private_default())[0]
+    _public_doh_to(monkeypatch, "198.18.0.2")
+    assert not safety.classify_url("https://public.example/", safety.allow_private_default())[0]
 
 
 def test_public_web_rejects_direct_policy_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,7 +98,7 @@ def test_public_web_rejects_loopback_aliases(monkeypatch: pytest.MonkeyPatch, ho
 def test_public_web_rejects_private_dns_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
     monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
-    _resolve_to(monkeypatch, "10.1.2.3")
+    _public_doh_to(monkeypatch, "10.1.2.3")
     assert not safety.classify_url("https://internal.example/", safety.allow_private_default())[0]
 
 
@@ -98,14 +107,7 @@ def test_public_web_rejects_private_answer_beside_policy_placeholder(
 ) -> None:
     monkeypatch.setenv("DECEPTICON_MANAGED_SESSION", "1")
     monkeypatch.setenv("DECEPTICON_OPEN_WEB_SESSION", "1")
-    monkeypatch.setattr(
-        safety.socket,
-        "getaddrinfo",
-        lambda *a, **k: [
-            (2, 1, 6, "", ("198.18.0.2", 80)),
-            (2, 1, 6, "", ("127.0.0.1", 80)),
-        ],
-    )
+    _public_doh_to(monkeypatch, "8.8.8.8", "127.0.0.1")
     assert not safety.classify_url("https://mixed.example/", safety.allow_private_default())[0]
 
 
@@ -119,7 +121,7 @@ def test_public_web_refuses_unresolved_host_even_with_fail_open(
     def unresolved(*args: object, **kwargs: object) -> None:
         raise socket.gaierror("unresolved")
 
-    monkeypatch.setattr(safety.socket, "getaddrinfo", unresolved)
+    monkeypatch.setattr(safety, "_resolve_public_doh", unresolved)
     assert not safety.classify_url("https://unresolved.example/", safety.allow_private_default())[0]
 
 

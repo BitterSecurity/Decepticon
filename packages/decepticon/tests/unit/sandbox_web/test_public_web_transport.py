@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import socket
+import ipaddress
 from types import SimpleNamespace
 
 import pytest
-from decepticon_sandbox.web import executor, fetch_chain, phase0, transport
+from decepticon_sandbox.web import executor, fetch_chain, phase0, safety, transport
 from decepticon_sandbox.web.validators import Verdict
 
 
@@ -17,12 +17,66 @@ def _public_web(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _dns(monkeypatch: pytest.MonkeyPatch, addresses: dict[str, str]) -> None:
     monkeypatch.setattr(
-        socket,
-        "getaddrinfo",
-        lambda host, port, **kw: [
-            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (addresses[host], port))
-        ],
+        safety,
+        "_resolve_public_doh",
+        lambda host: [ipaddress.IPv4Address(addresses[host])],
     )
+
+
+def test_public_web_doh_uses_fixed_https_host_and_no_proxy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from curl_cffi import CurlOpt, requests
+
+    _public_web(monkeypatch)
+    calls = []
+
+    def fake_get(url: str, **kwargs):
+        calls.append((url, kwargs))
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {
+                "Status": 0,
+                "Answer": [
+                    {"type": 5, "data": "alias.example"},
+                    {"type": 1, "data": "8.8.8.8"},
+                    {"type": 1, "data": "1.1.1.1"},
+                ],
+            },
+        )
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    assert safety._resolve_public_doh("public.example") == [
+        ipaddress.IPv4Address("8.8.8.8"),
+        ipaddress.IPv4Address("1.1.1.1"),
+    ]
+    assert calls == [
+        (
+            "https://cloudflare-dns.com/dns-query",
+            {
+                "params": {"name": "public.example", "type": "A"},
+                "headers": {"Accept": "application/dns-json"},
+                "timeout": 5,
+                "allow_redirects": False,
+                "curl_options": {CurlOpt.PROXY: ""},
+            },
+        )
+    ]
+
+
+@pytest.mark.parametrize("payload", [{"Status": 2}, {"Status": 0}, {"Status": 0, "TC": True}])
+def test_public_web_doh_fails_closed_on_incomplete_reply(
+    monkeypatch: pytest.MonkeyPatch, payload: dict
+) -> None:
+    from curl_cffi import requests
+
+    monkeypatch.setattr(
+        requests,
+        "get",
+        lambda *a, **k: SimpleNamespace(status_code=200, json=lambda: payload),
+    )
+    with pytest.raises(OSError):
+        safety._resolve_public_doh("public.example")
 
 
 def test_public_web_pins_each_redirect_and_disables_proxy(
@@ -67,7 +121,7 @@ def test_public_web_pins_one_shot_request(monkeypatch: pytest.MonkeyPatch) -> No
     from curl_cffi import CurlOpt, requests
 
     _public_web(monkeypatch)
-    _dns(monkeypatch, {"public.example": "198.18.0.2"})
+    _dns(monkeypatch, {"public.example": "8.8.8.8"})
     pool = transport.SessionPool()
     monkeypatch.setattr(pool, "get", lambda *args: None)
     calls = []
@@ -82,7 +136,7 @@ def test_public_web_pins_one_shot_request(monkeypatch: pytest.MonkeyPatch) -> No
     assert calls == [
         (
             "https://public.example/page",
-            {CurlOpt.RESOLVE: ["public.example:443:198.18.0.2"], CurlOpt.PROXY: ""},
+            {CurlOpt.RESOLVE: ["public.example:443:8.8.8.8"], CurlOpt.PROXY: ""},
         )
     ]
 
@@ -91,7 +145,7 @@ def test_public_web_pin_uses_curl_idna_host(monkeypatch: pytest.MonkeyPatch) -> 
     from curl_cffi import CurlOpt, requests
 
     _public_web(monkeypatch)
-    _dns(monkeypatch, {"bücher.invalid": "8.8.8.8"})
+    _dns(monkeypatch, {"xn--bcher-kva.invalid": "8.8.8.8"})
     pool = transport.SessionPool()
     monkeypatch.setattr(pool, "get", lambda *args: None)
     calls = []

@@ -12,7 +12,9 @@ release, matching the Python OpenShell SDK requirement. The gateway image tag
 defaults to `0.1.11` (`OPENSHELL_GATEWAY_TAG`); keep all three runtime components
 on the same release. GHCR `latest` is no longer updated upstream. Public
 `web_search` and `web_fetch` commands use a separate web sandbox with a
-public-IPv4 read-only HTTP(S) policy; the engagement sandbox remains RoE-bound.
+public-IPv4 destination policy and a fixed GET-only command; OpenShell passes
+TLS through and does not inspect HTTP methods in this policy. The engagement
+sandbox remains RoE-bound.
 See [ADR-0020](../adr/0020-public-web-openshell-boundary.md).
 
 ## Two replaceable axes (don't confuse them)

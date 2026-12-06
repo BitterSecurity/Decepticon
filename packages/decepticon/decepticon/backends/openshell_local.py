@@ -162,6 +162,11 @@ def _apply_enum_symbols(node: Any) -> Any:
             "read-write": "NETWORK_ACCESS_PRESET_READ_WRITE",
             "read-only": "NETWORK_ACCESS_PRESET_READ_ONLY",
         },
+        "tls": {
+            "skip": "NETWORK_TLS_MODE_SKIP",
+            "terminate": "NETWORK_TLS_MODE_TERMINATE",
+            "passthrough": "NETWORK_TLS_MODE_PASSTHROUGH",
+        },
     }
     if isinstance(node, dict):
         return {
