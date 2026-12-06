@@ -203,24 +203,28 @@ async fn run_command(
     }
 }
 
-fn matched_signals(output: &str, patterns: &[String]) -> Vec<String> {
-    patterns
-        .iter()
-        .filter(|pattern| {
-            match RegexBuilder::new(pattern)
-                .case_insensitive(true)
-                .dot_matches_new_line(true)
-                .backtrack_limit(100_000)
-                .build()
-            {
-                Ok(regex) => regex.is_match(output).unwrap_or(false),
-                Err(_) => output
-                    .to_ascii_lowercase()
-                    .contains(&pattern.to_ascii_lowercase()),
-            }
-        })
-        .cloned()
-        .collect()
+fn matched_signals(output: &str, patterns: &[String]) -> Result<Vec<String>, String> {
+    let mut matched = Vec::new();
+    for pattern in patterns {
+        let found = match RegexBuilder::new(pattern)
+            .case_insensitive(true)
+            .dot_matches_new_line(true)
+            .backtrack_limit(100_000)
+            .seek(false)
+            .build()
+        {
+            Ok(regex) => regex
+                .is_match(output)
+                .map_err(|error| format!("signal pattern evaluation failed: {error}"))?,
+            Err(_) => output
+                .to_ascii_lowercase()
+                .contains(&pattern.to_ascii_lowercase()),
+        };
+        if found {
+            matched.push(pattern.clone());
+        }
+    }
+    Ok(matched)
 }
 
 fn output_hash(stdout: &str, stderr: &str, code: i64) -> String {
@@ -239,6 +243,8 @@ fn excerpt(value: &str, max_chars: usize) -> String {
 #[derive(Debug, Serialize)]
 struct VerificationOutcome {
     validated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
     vuln_id: String,
     summary: String,
     success_signals: Vec<String>,
@@ -246,7 +252,7 @@ struct VerificationOutcome {
     stdout_excerpt: String,
     stderr_excerpt: String,
     exit_code: i64,
-    negative_exit_code: i64,
+    negative_exit_code: Option<i64>,
     negative_stdout_excerpt: String,
     negative_stderr_excerpt: String,
     negative_output_hash: String,
@@ -266,39 +272,74 @@ async fn verify(
     let started = Instant::now();
     let positive = run_command(client, &request.poc_command, &session, workspace).await;
     let duration_seconds = (started.elapsed().as_secs_f64() * 1000.0).round() / 1000.0;
-    let mut success = matched_signals(
-        &format!("{}\n{}", positive.stdout, positive.stderr),
-        &request.success_patterns,
-    );
-    let negative = run_command(client, &request.negative_command, &session, workspace).await;
-    let negative_blob = format!("{}\n{}", negative.stdout, negative.stderr);
-    let negative_hits = matched_signals(&negative_blob, &request.negative_patterns);
-    if !matched_signals(&negative_blob, &request.success_patterns).is_empty() {
+    let negative = if positive.code < 0 {
+        None
+    } else {
+        Some(run_command(client, &request.negative_command, &session, workspace).await)
+    };
+    let cleanup = client.kill_session(&session, Some(workspace)).await;
+    let positive_blob = format!("{}\n{}", positive.stdout, positive.stderr);
+    let negative_blob = negative
+        .as_ref()
+        .map(|result| format!("{}\n{}", result.stdout, result.stderr));
+    let signals = (|| -> Result<_, String> {
+        let Some(negative_blob) = negative_blob.as_deref() else {
+            return Ok((Vec::new(), Vec::new(), Vec::new()));
+        };
+        Ok((
+            matched_signals(&positive_blob, &request.success_patterns)?,
+            matched_signals(negative_blob, &request.negative_patterns)?,
+            matched_signals(negative_blob, &request.success_patterns)?,
+        ))
+    })();
+    let mut errors = Vec::new();
+    let (mut success, negative_hits, baseline_success) = match signals {
+        Ok(signals) => signals,
+        Err(error) => {
+            errors.push(error);
+            (Vec::new(), Vec::new(), Vec::new())
+        }
+    };
+    if let Err(error) = cleanup {
+        errors.push(format!("sandbox session cleanup failed: {error}"));
+    }
+    if !baseline_success.is_empty() {
         success.clear();
     }
-    let validated = positive.code == 0
+    let validated = errors.is_empty()
+        && positive.code == 0
         && !success.is_empty()
-        && negative.code == 0
+        && negative.as_ref().is_some_and(|result| result.code == 0)
         && !negative_hits.is_empty();
     VerificationOutcome {
         validated,
+        error: (!errors.is_empty()).then(|| errors.join("; ")),
         vuln_id: request.finding_id,
         summary: format!(
-            "{} success signals, {} negative hits, neg_ran=True, exit={}, negative_exit={}",
+            "{} success signals, {} negative hits, neg_ran={}, exit={}, negative_exit={}",
             success.len(),
             negative_hits.len(),
+            if negative.is_some() { "True" } else { "False" },
             positive.code,
-            negative.code
+            negative
+                .as_ref()
+                .map_or_else(|| "None".into(), |result| result.code.to_string())
         ),
         success_signals: success,
         negative_signals: negative_hits,
         stdout_excerpt: excerpt(&positive.stdout, 800),
         stderr_excerpt: excerpt(&positive.stderr, 400),
         exit_code: positive.code,
-        negative_exit_code: negative.code,
-        negative_stdout_excerpt: excerpt(&negative.stdout, 800),
-        negative_stderr_excerpt: excerpt(&negative.stderr, 400),
-        negative_output_hash: output_hash(&negative.stdout, &negative.stderr, negative.code),
+        negative_exit_code: negative.as_ref().map(|result| result.code),
+        negative_stdout_excerpt: negative
+            .as_ref()
+            .map_or_else(String::new, |result| excerpt(&result.stdout, 800)),
+        negative_stderr_excerpt: negative
+            .as_ref()
+            .map_or_else(String::new, |result| excerpt(&result.stderr, 400)),
+        negative_output_hash: negative.as_ref().map_or_else(String::new, |result| {
+            output_hash(&result.stdout, &result.stderr, result.code)
+        }),
         cvss: request.cvss,
         cvss_score: request.cvss_score,
         severity: request.severity,

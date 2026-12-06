@@ -24,6 +24,10 @@ the registered `finding_verifier` role. Its selector also covers the plugin
 a positive PoC and mandatory negative control in the sandbox, accepts only a
 terminal completion marker with exit code zero, and returns the Python JSON
 result fields. It rejects a missing or incomplete CVSS 3.1 base vector. The
+tool closes its tmux session after command execution. A failed session close or
+regex evaluation returns `validated=false` with an error in the result. The
+tool skips the baseline and closes the session if the positive command has no
+verified terminal completion; the result records `neg_ran=False`. The
 other `vulnresearch` plugin graphs are not registered in the Rust server yet.
 `SandboxNotificationMiddleware` uses that mirror in specialist roles with the
 `sandbox-notification` slot. Before a model call it polls running jobs,

@@ -10,19 +10,25 @@ const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
 
 struct FakeSession {
     outputs: Mutex<VecDeque<Result<String, String>>>,
-    calls: Mutex<Vec<Value>>,
+    calls: Mutex<Vec<(String, Value)>>,
+    kill_error: Mutex<Option<String>>,
 }
 
 impl FakeSession {
     fn new(outputs: impl IntoIterator<Item = Result<&'static str, &'static str>>) -> Self {
+        Self::new_owned(
+            outputs
+                .into_iter()
+                .map(|result| result.map(str::to_owned).map_err(str::to_owned))
+                .collect(),
+        )
+    }
+
+    fn new_owned(outputs: Vec<Result<String, String>>) -> Self {
         Self {
-            outputs: Mutex::new(
-                outputs
-                    .into_iter()
-                    .map(|result| result.map(str::to_owned).map_err(str::to_owned))
-                    .collect(),
-            ),
+            outputs: Mutex::new(outputs.into()),
             calls: Mutex::new(Vec::new()),
+            kill_error: Mutex::new(None),
         }
     }
 }
@@ -34,15 +40,24 @@ impl SessionRequest for FakeSession {
         body: Value,
         _timeout: f64,
     ) -> Fut<'a, Result<Value, String>> {
-        assert_eq!(path, "/execute_tmux");
-        self.calls.lock().expect("calls").push(body);
-        let next = self
-            .outputs
-            .lock()
-            .expect("outputs")
-            .pop_front()
-            .expect("expected command");
-        Box::pin(async move { next.map(|output| json!({"output":output})) })
+        self.calls.lock().expect("calls").push((path.into(), body));
+        let result = match path {
+            "/execute_tmux" => self
+                .outputs
+                .lock()
+                .expect("outputs")
+                .pop_front()
+                .expect("expected command")
+                .map(|output| json!({"output":output})),
+            "/kill_session" => self
+                .kill_error
+                .lock()
+                .expect("kill error")
+                .clone()
+                .map_or_else(|| Ok(json!({"ok":true})), Err),
+            _ => panic!("unexpected sandbox route {path}"),
+        };
+        Box::pin(async move { result })
     }
 }
 
@@ -90,11 +105,16 @@ async fn validates_only_completed_positive_and_negative_control() {
     assert_eq!(result["exit_code"], 0);
     assert_eq!(result["negative_exit_code"], 0);
     let calls = fake.calls.lock().expect("calls");
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0]["command"], "positive");
-    assert_eq!(calls[1]["command"], "baseline");
-    assert_eq!(calls[0]["workspace_path"], "/workspace/eng");
-    assert_eq!(calls[1]["workspace_path"], "/workspace/eng");
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[0].0, "/execute_tmux");
+    assert_eq!(calls[1].0, "/execute_tmux");
+    assert_eq!(calls[2].0, "/kill_session");
+    assert_eq!(calls[0].1["command"], "positive");
+    assert_eq!(calls[1].1["command"], "baseline");
+    assert_eq!(calls[0].1["workspace_path"], "/workspace/eng");
+    assert_eq!(calls[1].1["workspace_path"], "/workspace/eng");
+    assert_eq!(calls[2].1["workspace_path"], "/workspace/eng");
+    assert_eq!(calls[2].1["session"], calls[0].1["session"]);
 }
 
 #[tokio::test]
@@ -111,14 +131,25 @@ async fn demotes_success_signal_present_in_baseline() {
 
 #[tokio::test]
 async fn incomplete_or_failed_control_cannot_validate() {
-    let (incomplete, _) = run([Ok("EXPLOITED"), Ok("DENIED\n[DCPTN_COMPLETE exit=0]")]).await;
+    let (incomplete, incomplete_session) = run([Ok("EXPLOITED")]).await;
     assert_eq!(incomplete["validated"], false);
     assert_eq!(incomplete["exit_code"], -1);
+    assert_eq!(incomplete["negative_exit_code"], Value::Null);
+    assert!(
+        incomplete["summary"]
+            .as_str()
+            .unwrap()
+            .contains("neg_ran=False")
+    );
     assert!(
         incomplete["stderr_excerpt"]
             .as_str()
             .unwrap()
             .contains("POC_INCOMPLETE")
+    );
+    assert_eq!(
+        incomplete_session.calls.lock().unwrap()[1].0,
+        "/kill_session"
     );
 
     let (failed, _) = run([
@@ -183,7 +214,7 @@ async fn graph_tool_returns_python_json_string() {
         .expect("tool response");
     let result: Value = serde_json::from_str(&tool_content).expect("JSON string response");
     assert_eq!(result["validated"], true);
-    assert_eq!(fake.calls.lock().unwrap().len(), 2);
+    assert_eq!(fake.calls.lock().unwrap().len(), 3);
 }
 
 #[test]
@@ -253,4 +284,58 @@ async fn invalid_regex_uses_python_literal_fallback() {
     .await;
     assert!(result.validated);
     assert_eq!(result.success_signals, ["[broken"]);
+}
+
+#[tokio::test]
+async fn baseline_regex_limit_cannot_promote_a_finding() {
+    let mut input = args();
+    input.insert(
+        "success_patterns".into(),
+        json!("EXPLOITED,^(a|b|ab)*(?>c)"),
+    );
+    let baseline = format!("{}\nDENIED\n[DCPTN_COMPLETE exit=0]", "ab".repeat(30));
+    let fake = Arc::new(FakeSession::new_owned(vec![
+        Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]".into()),
+        Ok(baseline),
+    ]));
+    let client = SandboxDaemonClient::with_request_transport(fake.clone());
+    let result = verify(
+        &client,
+        "/workspace/eng",
+        VerificationRequest::parse(&input).expect("input"),
+    )
+    .await;
+    assert!(!result.validated);
+    assert!(
+        result
+            .error
+            .unwrap_or_default()
+            .contains("signal pattern evaluation failed")
+    );
+    assert_eq!(fake.calls.lock().unwrap()[2].0, "/kill_session");
+}
+
+#[tokio::test]
+async fn cleanup_failure_is_reported_and_cannot_validate() {
+    let fake = Arc::new(FakeSession::new([
+        Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]"),
+        Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
+    ]));
+    *fake.kill_error.lock().unwrap() = Some("daemon lost session".into());
+    let client = SandboxDaemonClient::with_request_transport(fake.clone());
+    let result = verify(
+        &client,
+        "/workspace/eng",
+        VerificationRequest::parse(&args()).expect("input"),
+    )
+    .await;
+    assert!(!result.validated);
+    assert!(
+        result
+            .error
+            .unwrap_or_default()
+            .contains("sandbox session cleanup failed")
+    );
+    assert_eq!(result.success_signals, ["EXPLOITED"]);
+    assert_eq!(fake.calls.lock().unwrap()[2].0, "/kill_session");
 }
