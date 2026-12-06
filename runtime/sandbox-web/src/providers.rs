@@ -20,11 +20,18 @@ pub enum Provider {
 }
 
 impl Provider {
+    pub const ALL: [Self; 1] = [Self::Duckduckgo];
+
     pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "duckduckgo" => Some(Self::Duckduckgo),
-            _ => None,
-        }
+        Self::ALL
+            .into_iter()
+            .find(|provider| provider.name() == name)
+    }
+
+    pub fn allowed_names() -> Vec<&'static str> {
+        let mut names: Vec<_> = Self::ALL.iter().map(|provider| provider.name()).collect();
+        names.sort_unstable();
+        names
     }
 
     pub const fn name(self) -> &'static str {
