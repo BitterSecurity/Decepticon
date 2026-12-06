@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::Notify;
 
 use crate::sandbox::client::SessionRequest;
+use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
+use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
 use quantum_agent_harness::agents::{AgentOpts, create_agent};
 use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, messages};
 
@@ -426,4 +428,101 @@ async fn canceling_positive_command_kills_its_session_without_running_baseline()
 #[tokio::test]
 async fn canceling_negative_command_kills_the_same_session() {
     assert_cancel_kills_session(1).await;
+}
+
+/// Opt in with a running OpenShell gateway and a Decepticon sandbox image:
+/// DECEPTICON_OPENSHELL_ENDPOINT=http://127.0.0.1:8080 \
+/// DECEPTICON_OPENSHELL_IMAGE=ghcr.io/bittersecurity/decepticon-sandbox:latest \
+/// cargo test --lib live_openshell_workspace_verifier -- --ignored
+///
+/// The host fixture is temporary, so this tests admission and the private
+/// verifier path. The full admitted_tool host /workspace mapping requires a
+/// separate run inside the Decepticon container.
+#[tokio::test]
+#[ignore = "requires an OpenShell gateway and a Decepticon sandbox image"]
+async fn live_openshell_workspace_verifier() {
+    use std::collections::HashMap;
+    use std::time::Duration;
+
+    let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
+        .expect("set DECEPTICON_OPENSHELL_ENDPOINT for the live OpenShell test");
+    let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
+        .expect("set DECEPTICON_OPENSHELL_IMAGE for the live OpenShell test");
+    let gateway = if endpoint.contains("://") {
+        endpoint
+    } else {
+        format!("http://{endpoint}")
+    };
+    let client = OpenShellClient::connect(ClientConfig::new(gateway))
+        .await
+        .expect("connect to OpenShell gateway");
+    let fixture = tempfile::tempdir().expect("unique host workspace");
+    std::fs::create_dir(fixture.path().join("plan")).expect("plan directory");
+    std::fs::write(
+        fixture.path().join("plan/roe.json"),
+        br#"{"machine_enforcement":{"in_scope":["192.0.2.1/32"]}}"#,
+    )
+    .expect("approved TEST-NET RoE");
+    let path = fixture.path().to_str().expect("UTF-8 host workspace");
+    let options = PolicyOptions::from_values(&HashMap::from([(
+        "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
+        String::new(),
+    )]))
+    .expect("local policy options");
+    let policy = read_workspace_policy(path, &options).expect("approved RoE");
+    let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)
+        .expect("unique sandbox name");
+    let scoped = client.workspace("default");
+
+    // Keep assertions after cleanup so provisioning or verifier failures do
+    // not leave this fixture's sandbox behind.
+    let request = VerificationRequest::parse(
+        &json!({
+            "finding_id":"LIVE-TEST-NET",
+            "poc_command":"printf EXPLOITED",
+            "success_patterns":"EXPLOITED",
+            "negative_command":"printf DENIED",
+            "negative_patterns":"DENIED",
+            "cvss_vector":VECTOR
+        })
+        .as_object()
+        .expect("verification arguments")
+        .clone(),
+    )
+    .expect("complete verification request");
+    let result: Result<VerificationOutcome, String> = async {
+        let resolver =
+            LocalBindingResolver::new(client.clone(), "default".into(), Some(image), options)?;
+        let binding = resolver.resolve(path).await?;
+        Ok(verify(binding.daemon.clone(), "/workspace", request).await)
+    }
+    .await;
+
+    let deletion = scoped
+        .delete_sandbox(
+            &name,
+            DeleteOptions {
+                allow_missing: true,
+            },
+        )
+        .await
+        .expect("delete only this test's sandbox");
+    scoped
+        .wait_deleted(
+            &name,
+            Duration::from_secs(120),
+            deletion.sandbox_id.as_deref(),
+        )
+        .await
+        .expect("wait for this test's sandbox deletion");
+
+    let outcome = result.expect("live admitted verifier");
+    assert!(outcome.validated, "live verification failed: {outcome:?}");
+    assert_eq!(outcome.error, None, "session cleanup must succeed");
+    assert_eq!(outcome.success_signals, ["EXPLOITED"]);
+    assert_eq!(outcome.negative_signals, ["DENIED"]);
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(outcome.negative_exit_code, Some(0));
+    assert_ne!(outcome.output_hash, outcome.negative_output_hash);
+    assert_eq!(outcome.cvss_score, 9.8);
 }
