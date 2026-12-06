@@ -81,6 +81,13 @@ Using the managed public-web markers outside OpenShell, a real DoH lookup for
 `example.com` returned two public IPv4 addresses and the pinned curl_cffi
 request returned HTTP 200 with 577 response bytes. This proves the app-side
 resolver and HTTP path, not OpenShell admission.
+The sandbox web CLI also returned ten DuckDuckGo hits for `Rust programming
+language` with a two-attempt budget. A two-attempt `web_fetch` of
+`https://www.rust-lang.org/` succeeded after one trace attempt, ended at
+`https://rust-lang.org/`, and returned 18,453 content characters with a
+`weak_ok` verdict. Both commands used the managed public-web markers outside
+OpenShell, so they verify the application path and real external services but
+not the sandbox network policy.
 Ruff check and format check passed for the changed Python files;
 `git diff --check` passed.
 

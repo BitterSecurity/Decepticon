@@ -42,9 +42,9 @@ def http_version_for(url: str) -> Any:
 def kernel_enforced() -> bool:
     """True inside a managed OpenShell session.
 
-    OpenShell policy DNS answers allowed hosts with synthetic addresses from
-    198.18.0.0/15, which a local private-address check would wrongly refuse.
     Both the engagement daemon and the dedicated web tool set this marker.
+    The public web tool also sets ``DECEPTICON_OPEN_WEB_SESSION`` and checks
+    public destinations through DoH before pinning each request.
     """
     return os.environ.get("DECEPTICON_MANAGED_SESSION") == "1"
 
@@ -54,11 +54,12 @@ def public_web_session() -> bool:
 
 
 def allow_private_default() -> bool:
-    """Skip the private/reserved address refusal (schemes are still checked).
+    """Return the legacy default for private-address checks.
 
     On by explicit opt-in (``INSANE_ALLOW_PRIVATE``) or when OpenShell policy
-    enforces egress (:func:`kernel_enforced`). In a non-OpenShell sandbox this
-    module remains the engine's private-address guard.
+    enforces egress (:func:`kernel_enforced`). Public-web requests override
+    this default and refuse private or reserved destinations even in managed
+    sessions.
     """
     return kernel_enforced() or os.environ.get("INSANE_ALLOW_PRIVATE", "") in ("1", "true", "yes")
 
