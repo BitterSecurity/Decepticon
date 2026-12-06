@@ -37,6 +37,10 @@ impl<'a, R> PooledPhase0Client<'a, R> {
 }
 
 impl<R: DnsResolver + Sync> Phase0Client for PooledPhase0Client<'_, R> {
+    fn public_web_dns_guarded(&self) -> bool {
+        self.policy.is_public_web()
+    }
+
     fn get<'a>(
         &'a self,
         request: HttpRequest<'a>,

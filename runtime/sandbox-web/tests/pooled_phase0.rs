@@ -27,6 +27,15 @@ impl DnsResolver for PublicDns {
     }
 }
 
+#[test]
+fn public_dns_capability_tracks_the_adapters_policy() {
+    let pool = SessionPool::new(true);
+    let engagement = SafetyPolicy::new(PublicDns, true, false);
+    let public = SafetyPolicy::public_web(PublicDns);
+    assert!(!PooledPhase0Client::new(&pool, &engagement, None, 0).public_web_dns_guarded());
+    assert!(PooledPhase0Client::new(&pool, &public, None, 0).public_web_dns_guarded());
+}
+
 fn request(url: &str) -> HttpRequest<'_> {
     HttpRequest {
         url,

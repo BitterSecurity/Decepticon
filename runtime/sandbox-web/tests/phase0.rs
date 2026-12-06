@@ -296,9 +296,55 @@ async fn explicit_public_policy_never_dispatches_unprotected_http_client() {
     .unwrap();
     assert!(!outcome.ok);
     assert_eq!(outcome.attempts.len(), 2);
-    assert!(outcome.attempts.iter().all(|attempt| {
-        attempt.note == "ssrf_blocked:public_web_transport_unvalidated"
-    }));
+    assert!(
+        outcome
+            .attempts
+            .iter()
+            .all(|attempt| { attempt.note == "ssrf_blocked:public_web_transport_unvalidated" })
+    );
+    assert!(client.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn public_marker_never_dispatches_unprotected_http_with_stale_policy() {
+    if std::env::var("DECEPTICON_PHASE0_HTTP_PROBE").as_deref() != Ok("1") {
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "public_marker_never_dispatches_unprotected_http_with_stale_policy",
+            ])
+            .env("DECEPTICON_PHASE0_HTTP_PROBE", "1")
+            .env("DECEPTICON_OPEN_WEB_SESSION", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let client = MockClient::default();
+    let policy = SafetyPolicy::new(PublicDns, true, false);
+    let outcome = route(
+        &client,
+        &policy,
+        None,
+        "https://www.reddit.com/r/rust/",
+        Duration::from_secs(12),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(!outcome.ok);
+    assert_eq!(outcome.attempts.len(), 2);
+    assert!(
+        outcome
+            .attempts
+            .iter()
+            .all(|attempt| { attempt.note == "ssrf_blocked:public_web_transport_unvalidated" })
+    );
     assert!(client.calls.lock().unwrap().is_empty());
 }
 

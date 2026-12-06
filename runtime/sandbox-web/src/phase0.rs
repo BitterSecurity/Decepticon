@@ -60,6 +60,11 @@ pub enum YtDlpError {
 /// provide an actual OpenShell network policy for subprocess redirects.
 /// Implementations return a diagnostic string for HTTP errors.
 pub trait Phase0Client {
+    /// Public-web requests must use checked DNS addresses or fail before networking.
+    fn public_web_dns_guarded(&self) -> bool {
+        false
+    }
+
     fn get<'a>(
         &'a self,
         request: HttpRequest<'a>,
@@ -240,6 +245,11 @@ impl<C: Phase0Client, R: DnsResolver + Sync> Gate<'_, C, R> {
 
     async fn get(&self, url: &str) -> Result<HttpResponse, String> {
         self.check(url).map_err(|_| "_PhaseBlocked".to_owned())?;
+        if (self.policy.is_public_web() || public_web_session())
+            && !self.client.public_web_dns_guarded()
+        {
+            return Err("ssrf_blocked:public_web_transport_unvalidated".to_owned());
+        }
         self.client
             .get(HttpRequest {
                 url,
