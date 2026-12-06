@@ -124,7 +124,6 @@ pub fn rank_candidates(shard_results: &str, top_k: i64) -> Value {
     })
 }
 
-/// Available to the future plugin scanner graph. No live role registers it yet.
 pub fn tool() -> ToolRef {
     tool_fn(
         "rank_candidates",

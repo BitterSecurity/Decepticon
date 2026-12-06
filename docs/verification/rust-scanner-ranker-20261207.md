@@ -11,6 +11,7 @@ The Python source is `packages/decepticon/decepticon/tools/research/scanner_tool
 On the task branch based on `8c374dc0cd8c90970288a5f3d25d8fa004d2fb80`:
 
 - The Python source functions were extracted with `ast` and run as a read-only migration oracle. Array, newline-separated, and adjacent shard objects all returned four raw hits, three unique hits, and the same descending candidate order. A negative `top_k` returned no candidates.
+- The one-off Python oracle command and raw output were not retained. The equivalent inputs and expected values are committed in the Rust tests, so this comparison is recorded evidence rather than an independently replayable oracle script.
 - `cargo +1.100 test --manifest-path runtime/quantum-agent/Cargo.toml --locked --lib research::scanner::tests`: 2 passed, 0 failed, 293 filtered. The tests cover those input shapes, numeric-string and invalid line deduplication, preserved extra fields, stable ties, and a `rank_candidates` call through a public Quantum Agent/Harness graph. The graph uses `GenericFakeChatModel` inside `#[cfg(test)]` only. Its tool result had the configured `UNTRUSTED_TOOL_OUTPUT` wrapper.
 - `cargo +1.100 clippy --manifest-path runtime/quantum-agent/Cargo.toml --locked --lib --tests -- -D warnings`: passed on the final source.
 - `cargo +1.100 fmt --manifest-path runtime/quantum-agent/Cargo.toml --all -- --check` and `git diff --check`: passed on the final source.
