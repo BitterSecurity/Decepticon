@@ -26,7 +26,10 @@ operations.
   1 MiB boundary, malformed or oversized bodies, missing and malformed
   fields, nonempty authorization and target scope, and the existing
   role-purpose route. They also cover nonreflection of invalid enum values and
-  legacy boolean forms. The focused Cargo test, server check, Clippy, release
-  Docker image, and live CLI flow are pending.
+  legacy boolean forms. The locked focused Cargo run passed 2/2 tests on
+  2026-12-07 KST; its cold compile took 5m 22s and the test body took 0.33s.
+  Rust format and diff checks passed. Independent source review found and
+  verified the fix for an enum-error detail that could have echoed input.
+  The server check, Clippy, release Docker image, and live CLI flow are pending.
 - This work does not register the optional `vulnresearch` graphs, add bundle
   operations, change OpenShell admission or switch default Compose.
