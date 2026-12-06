@@ -16,8 +16,9 @@ services:
         { echo 'Quantum model key is unreadable' >&2; exit 1; };
         if test -e /var/run/decepticon-ops.sock; then
           test -S /var/run/decepticon-ops.sock &&
-          test -r /var/run/decepticon-ops.sock ||
-          { echo 'OpsControl socket is unreadable by the Quantum runtime user' >&2; exit 1; };
+          test -r /var/run/decepticon-ops.sock &&
+          test -w /var/run/decepticon-ops.sock ||
+          { echo 'OpsControl socket is inaccessible to the Quantum runtime user' >&2; exit 1; };
         fi;
         exec decepticon-quantum-server --host 0.0.0.0 --port 2024
     environment:

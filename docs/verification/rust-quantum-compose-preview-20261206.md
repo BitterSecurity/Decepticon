@@ -37,8 +37,9 @@ Compose sources the key from `.env` and mounts it at
 The base Compose service also passes its existing `.env` entries and legacy
 proxy-key environment variable into the container. The server container checks
 that the secret is readable and,
-when mounted, that `/var/run/decepticon-ops.sock` is a readable Unix socket
-before starting. It rejects UID 0. The explicit UID/GID avoids running as root and lets a Linux
+when mounted, that `/var/run/decepticon-ops.sock` is a readable and writable
+Unix socket before starting. It rejects UID 0. The explicit UID/GID avoids
+running as root and lets a Linux
 host user read a mode-0600 socket owned by that account. The launcher still
 uses the Python stack by default; its generated OpsControl overlay mounts into
 the same `langgraph` service name if included in a manual Compose file chain.
