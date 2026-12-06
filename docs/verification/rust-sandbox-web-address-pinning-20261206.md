@@ -1,6 +1,6 @@
 # Rust sandbox web public address verification
 
-Proposed fix for [#1247](https://github.com/BitterSecurity/Decepticon/issues/1247); PR link pending. Based on `main` commit `9121816d87673a56a78094fee0bd320ccc62a1bc`. This change is not merged, released or deployed.
+Proposed fix for [#1247](https://github.com/BitterSecurity/Decepticon/issues/1247) in [#1248](https://github.com/BitterSecurity/Decepticon/pull/1248). Based on `main` commit `9121816d87673a56a78094fee0bd320ccc62a1bc`. This change is not merged, released or deployed.
 
 ## Behavior
 
