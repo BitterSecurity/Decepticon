@@ -81,12 +81,7 @@ impl Middleware for ModelOverrideMiddleware {
         next: Next<'a>,
     ) -> Fut<'a, Result<ModelResult, Fail>> {
         Box::pin(async move {
-            let selected = request
-                .ctx
-                .context()
-                .and_then(Value::as_object)
-                .and_then(|context| select(context, &self.role))
-                .or_else(|| select(&request.state, &self.role));
+            let selected = selected_model(&request, &self.role);
             if let Some(model_id) = selected {
                 let (model, info) = (self.factory)(&model_id)?;
                 request.model = model;
@@ -95,6 +90,15 @@ impl Middleware for ModelOverrideMiddleware {
             next.run(request).await
         })
     }
+}
+
+pub(crate) fn selected_model(request: &ModelCall, role: &str) -> Option<String> {
+    request
+        .ctx
+        .context()
+        .and_then(Value::as_object)
+        .and_then(|context| select(context, role))
+        .or_else(|| select(&request.state, role))
 }
 
 fn select(container: &Map<String, Value>, role: &str) -> Option<String> {

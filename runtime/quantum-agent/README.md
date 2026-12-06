@@ -47,15 +47,16 @@ keeps `/model` selection scoped to the run while preserving its key-file
 source and request settings. `RunControlsMiddleware` is mounted in the
 model-fallback slot. It validates and merges checkpoint state with per-run
 context, applies explicit effort to the model call, and tries up to eight
-session fallback models after a provider failure. The alternatives retain
+session fallback models after a provider failure. Role profiles also supply
+ordered defaults when no per-run model is selected. The alternatives retain
 the configured local proxy and key-file source. Graph interrupts, RoE,
 approval and other non-provider failures propagate without trying another
 model. The summarization slot clones the Harness helper for each model call;
 an integer `autocompact` setting supplies its token trigger and 10% keep
 budget, with a 256-token floor. Python-recorded merge cases and scripted
-graph calls cover fallback and compaction behavior. The Python runtime
-status persistence, configured default fallback catalog, summary effort
-setting, compaction events and local API/CLI switching still need porting or
+graph calls cover fallback and compaction behavior. Python runtime status
+persistence, summary effort settings, compaction events and local API/CLI
+switching still need porting or
 end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
 research telemetry and live CLI/TUI flow remain unverified.
@@ -162,8 +163,21 @@ checkpoint after restart, continued the thread and emitted SSE message events;
 an RoE time-window interrupt also resumed after a restart. These are local
 development results; the production service still uses Python.
 
-The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL`,
-`DECEPTICON_QUANTUM_MODEL`, and `DECEPTICON_QUANTUM_MODEL_KEY_FILE`.
+The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL` and a nonempty
+`DECEPTICON_QUANTUM_MODEL_KEY_FILE`. Set `DECEPTICON_QUANTUM_MODEL` to use one
+explicit model for every role. For Python-compatible role defaults, leave that
+variable unset, point the base URL at a LiteLLM proxy with its model aliases
+registered, and set `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm`. The Rust
+server then reads `DECEPTICON_MODEL_PROFILE` (`eco`, `max`, or `test`),
+`DECEPTICON_AUTH_PRIORITY`, detected credential environment variables, and
+`DECEPTICON_MODEL_<ROLE>` overrides. It selects per-role primary models,
+ordered fallbacks, and temperatures from `role_model_catalog.json`. The
+proxy must have corresponding routes and credentials; this Rust server does
+not configure LiteLLM or implement direct provider OAuth. Missing model
+credentials fail startup instead of selecting unconfigured provider aliases.
+An explicit per-run model override does not inherit an unrelated role's
+default fallback chain. A per-run `run_controls.fallback_models` setting can
+still supply its own chain.
 It builds the coordinator prompt from the bundled OSS Markdown and shared
 fragments, including the current UTC date, `DECEPTICON_LANGUAGE`, and the
 selected model's Claude compatibility transform. Set
