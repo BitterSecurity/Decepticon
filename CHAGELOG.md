@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Rust OpsControl parity (PR link pending): add coordinator-only workload lifecycle tools over the launcher's Unix socket and per-engagement transition reminders. The default Python Compose service remains active; live launcher and CLI/TUI parity are still required. No OSS release or deployment. [Local checks and limits](docs/verification/rust-opscontrol-20261206.md).
+- Proposed Rust OpsControl parity ([#1259](https://github.com/BitterSecurity/Decepticon/pull/1259)): add coordinator-only workload lifecycle tools over the launcher's Unix socket and per-engagement transition reminders. The default Python Compose service remains active; live launcher and CLI/TUI parity are still required. No OSS release or deployment. [Local checks and limits](docs/verification/rust-opscontrol-20261206.md).
 
 - Merged Rust event-log middleware ([#1258](https://github.com/BitterSecurity/Decepticon/pull/1258)): record Quantum Agent model and tool activity in the existing engagement `events.jsonl` format, with redacted tool arguments and locked writes. The default Python service remains active; optional research telemetry and live CLI/TUI parity remain open. No OSS release or deployment. [Local verification and limits](docs/verification/rust-event-log-20261206.md).
 
