@@ -1,6 +1,6 @@
 # Quantum Agent registry dependency verification — 2026-12-06
 
-PR: pending.
+PR: [#1253](https://github.com/BitterSecurity/Decepticon/pull/1253).
 
 ## Change
 
