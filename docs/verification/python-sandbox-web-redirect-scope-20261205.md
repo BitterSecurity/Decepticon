@@ -122,6 +122,12 @@ new Python refusal stop reason and suppressed browser hints, whereas the
 checked-in Rust comparison fixture still describes the earlier behavior. That
 Rust parity update remains open before the Rust web command cutover.
 
+The next hosted CI run passed the audit, lint, typing, Compose, and sandbox
+Docker build lanes. Its Python lane stopped at `check-skill-graph`: the
+checked-in Skillogy Cypher dump still contained the previous open-web skill
+body. Regenerating the dump changed one `open-web` node line; local
+`make check-skill-graph` now passes with 2,140 nodes and 5,763 edges.
+
 ## Limits
 
 No live OpenShell gateway or admitted sandbox was available for this work, so
