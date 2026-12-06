@@ -70,8 +70,8 @@ where
     match value {
         serde_json::Value::Bool(value) => Ok(value),
         serde_json::Value::Number(value) => match value.as_f64() {
-            Some(value) if value == 0.0 => Ok(false),
-            Some(value) if value == 1.0 => Ok(true),
+            Some(0.0) => Ok(false),
+            Some(1.0) => Ok(true),
             _ => Err(D::Error::custom("invalid boolean")),
         },
         serde_json::Value::String(value) => match value.to_ascii_lowercase().as_str() {

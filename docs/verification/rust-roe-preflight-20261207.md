@@ -28,8 +28,11 @@ operations.
   role-purpose route. They also cover nonreflection of invalid enum values and
   legacy boolean forms. The locked focused Cargo run passed 2/2 tests on
   2026-12-07 KST; its cold compile took 5m 22s and the test body took 0.33s.
-  Rust format and diff checks passed. Independent source review found and
-  verified the fix for an enum-error detail that could have echoed input.
-  The server check, Clippy, release Docker image, and live CLI flow are pending.
+  A later source-only Clippy correction was followed by a locked focused rerun:
+  2/2 HTTP tests passed in 0.17s after a 27.81s incremental compile.
+  The server check finished in 2m 16s, library and server Clippy passed with
+  `-D warnings`, and Rust format and diff checks passed. Independent source
+  review found and verified the fix for an enum-error detail that could have
+  echoed input. The release Docker image and live CLI flow are pending.
 - This work does not register the optional `vulnresearch` graphs, add bundle
   operations, change OpenShell admission or switch default Compose.
