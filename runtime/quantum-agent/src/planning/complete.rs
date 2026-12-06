@@ -225,7 +225,7 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::prelude::{FilesystemBackend, GenericFakeChatModel, messages};
 
     use crate::engagement_backend::EngagementBackend;
@@ -341,7 +341,7 @@ mod tests {
                     json!("Done."),
                 ]));
                 let graph = Arc::new(
-                    create_agent(
+                    create_quantum_agent(
                         model,
                         AgentOpts {
                             tools: vec![tool(planning, marker)],
