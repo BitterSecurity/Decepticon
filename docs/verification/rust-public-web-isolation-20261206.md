@@ -86,3 +86,13 @@ runtime test suite remain unverified locally: the shared build coordinator
 requires at least 25 GiB free on C:, while the machine had about 20 GiB. A
 hosted Docker pass does not replace those local gates. This change is not a
 default Compose cutover or a v3.0.0 release.
+
+On 2026-12-07, this branch merged remote `main`
+`a7c18310caa5347fd0df6d7e66bf1fe64dd6fb4b`, including the public
+Harness 0.0.2 and role-model updates. The merged Rust library test run passed
+287 tests with two environment-dependent tests ignored. Library and server
+binary Clippy passed with `-D warnings`, and `cargo fmt --check` passed. The
+shared coordinator still could not admit a full local sandbox image build:
+the measured Windows C: free space after those checks was 21,017,026,560
+bytes, below its 25 GiB requirement. The final image and default CLI/TUI
+integration remain unmeasured, so this PR remains a draft.
