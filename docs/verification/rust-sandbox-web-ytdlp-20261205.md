@@ -1,6 +1,6 @@
 # Rust sandbox web yt-dlp adapter verification
 
-Proposed PR: [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234), stacked on [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233). This change has not been merged, released or deployed.
+Proposed PR: [#1234](https://github.com/BitterSecurity/Decepticon/pull/1234), based on `main` after merged [#1233](https://github.com/BitterSecurity/Decepticon/pull/1233). This change has not been merged, released or deployed.
 
 ## Source behavior and boundary
 
@@ -48,6 +48,17 @@ current source. Cargo format and `git diff --check` passed. These commands
 used the shared build coordinator and existing local target; no new Docker
 image or live OpenShell admission was involved.
 
+## Public-web environment review, 2026-12-06
+
+An independent run of the original `pooled_phase0` integration executable with
+both session markers exposed two test expectations that assumed the engagement
+path: the tests expected RoE and private-address errors after the public-web
+guard had already refused yt-dlp. The subprocess was not started. Both tests
+now expect the public-web refusal when that marker is set, while retaining the
+RoE and SSRF expectations for engagement sessions. With both markers set, the
+all-target suite passed **85/85**. The `pooled_phase0` integration suite passed
+**6/6** without either session marker. The change affects tests only.
+
 ## Limits
 
-This unit verifies process behavior with a local fake executable and the entry refusal paths. The Rust HTTP adapter still uses the legacy managed-session address default; public-web DNS pinning remains a required step before any Rust command cutover. It does not run a live yt-dlp request inside an admitted OpenShell sandbox, the future Rust command envelope, Playwright fallback, or the Docker one-click installation. A user-visible switch from the Python command has not occurred. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
+This unit verifies process behavior with a local fake executable and the entry refusal paths. The Rust HTTP adapter still uses the legacy managed-session address default; public-web DNS pinning remains a required step before any Rust command cutover. It does not run a live yt-dlp request inside an admitted OpenShell sandbox, the future Rust command envelope, Playwright fallback, or the Docker one-click installation. A user-visible switch from the Python command has not occurred. The PR checks report CI and security results for the final revision.

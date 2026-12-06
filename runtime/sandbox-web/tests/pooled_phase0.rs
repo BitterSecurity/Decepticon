@@ -176,10 +176,12 @@ async fn entry_scope_refusal_and_yt_dlp_have_no_network_side_effect() {
         })
         .await
         .unwrap_err();
-    assert_eq!(
-        error,
-        YtDlpError::Exception("roe_out_of_scope:https://youtube.com/watch?v=test".to_owned())
-    );
+    let expected = if public_web_session() {
+        "yt-dlp is unavailable in public web sessions"
+    } else {
+        "roe_out_of_scope:https://youtube.com/watch?v=test"
+    };
+    assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
     assert_eq!(pool.stats().sessions, 0);
 }
 
@@ -221,9 +223,11 @@ async fn yt_dlp_refuses_private_target_before_managed_session_check() {
         })
         .await
         .unwrap_err();
-    assert_eq!(
-        error,
-        YtDlpError::Exception("ssrf_blocked:ip_blocked:127.0.0.1".to_owned())
-    );
+    let expected = if public_web_session() {
+        "yt-dlp is unavailable in public web sessions"
+    } else {
+        "ssrf_blocked:ip_blocked:127.0.0.1"
+    };
+    assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
     assert_eq!(pool.stats().sessions, 0);
 }
