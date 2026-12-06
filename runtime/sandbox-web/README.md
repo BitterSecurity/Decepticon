@@ -20,7 +20,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `scheduler` | Probe-first curl grid execution, RoE gates, validation, budgets and typed progress through an async client callback |
 | `pooled_grid` | Session-pool curl adapter and a shared Phase 0 then grid entry point for future admitted OpenShell execution |
 | `phase0` | Six official public-endpoint route decisions with per-target RoE and SSRF gates and async HTTP/yt-dlp callbacks |
-| `pooled_phase0` | Session-pool HTTP adapter with checked redirects and yt-dlp execution gated by the managed-session marker; the caller supplies actual OpenShell policy |
+| `pooled_phase0` | Session-pool HTTP adapter with checked redirects and yt-dlp execution gated by the managed-session marker and disabled in public-web sessions; the caller supplies actual OpenShell policy |
 | `yt_dlp` | Fixed-argument subprocess output, timeout and error translation for the Phase 0 media route |
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 
@@ -77,8 +77,8 @@ an HTTP implementation through `PooledPhase0Client`, covered by the
 [Phase 0 HTTP verification](../../docs/verification/rust-sandbox-web-phase0-http-20261205.md).
 That adapter checks HTTP redirect hops through `SessionPool`. The yt-dlp
 subprocess uses fixed arguments and runs only when the managed-session marker
-is present; OpenShell policy must enforce its network destinations because
-yt-dlp follows redirects internally. The Rust process adapter and its limits
+is present and the public-web marker is absent. OpenShell policy must enforce
+its network destinations because yt-dlp follows redirects internally. The Rust process adapter and its limits
 are recorded in [local verification](../../docs/verification/rust-sandbox-web-ytdlp-20261205.md).
 The [fetch-tier verification](../../docs/verification/rust-sandbox-web-fetch-tiers-20261205.md)
 compares Python `_fetch_core` with Phase 0 enabled and Playwright disabled.

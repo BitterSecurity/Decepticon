@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use decepticon_sandbox_web::phase0::{HttpRequest, Phase0Client, YtDlpError, YtDlpRequest};
 use decepticon_sandbox_web::pooled_phase0::PooledPhase0Client;
-use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy, kernel_enforced};
+use decepticon_sandbox_web::safety::{
+    DnsResolver, SafetyPolicy, kernel_enforced, public_web_session,
+};
 use decepticon_sandbox_web::session_pool::SessionPool;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -183,7 +185,7 @@ async fn entry_scope_refusal_and_yt_dlp_have_no_network_side_effect() {
 
 #[tokio::test]
 async fn yt_dlp_requires_admitted_session_before_spawning() {
-    if kernel_enforced() {
+    if kernel_enforced() && !public_web_session() {
         return;
     }
     let pool = SessionPool::new(true);
@@ -197,10 +199,12 @@ async fn yt_dlp_requires_admitted_session_before_spawning() {
         })
         .await
         .unwrap_err();
-    assert_eq!(
-        error,
-        YtDlpError::Exception("yt-dlp requires an admitted OpenShell session".to_owned())
-    );
+    let expected = if public_web_session() {
+        "yt-dlp is unavailable in public web sessions"
+    } else {
+        "yt-dlp requires an admitted OpenShell session"
+    };
+    assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
     assert_eq!(pool.stats().sessions, 0);
 }
 

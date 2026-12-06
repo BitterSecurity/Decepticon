@@ -8,7 +8,7 @@ use std::pin::Pin;
 use crate::phase0::{
     HttpRequest, HttpResponse, Phase0Client, YtDlpError, YtDlpOutput, YtDlpRequest,
 };
-use crate::safety::{DnsResolver, SafetyPolicy, kernel_enforced};
+use crate::safety::{DnsResolver, SafetyPolicy, kernel_enforced, public_web_session};
 use crate::session_pool::{RequestSpec, SessionPool};
 use crate::transport::error_text;
 use crate::yt_dlp;
@@ -75,6 +75,11 @@ impl<R: DnsResolver + Sync> Phase0Client for PooledPhase0Client<'_, R> {
         request: YtDlpRequest<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<YtDlpOutput, YtDlpError>> + Send + 'a>> {
         Box::pin(async move {
+            if public_web_session() {
+                return Err(YtDlpError::Exception(
+                    "yt-dlp is unavailable in public web sessions".to_owned(),
+                ));
+            }
             if self.scope_check.is_some_and(|check| !check(request.url)) {
                 return Err(YtDlpError::Exception(format!(
                     "roe_out_of_scope:{}",

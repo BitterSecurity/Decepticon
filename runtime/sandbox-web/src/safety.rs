@@ -1,8 +1,9 @@
 //! SSRF and redirect policy for the sandbox-side web engine.
 //!
-//! Managed OpenShell sessions may receive synthetic `198.18.0.0/15` answers
-//! for approved RoE hosts. In that mode the admitted OpenShell policy owns
-//! network scope; a standalone sandbox refuses private or reserved addresses.
+//! Managed engagement sessions rely on their admitted OpenShell policy for
+//! network scope. Public-web sessions have a different destination policy;
+//! their future Rust HTTP adapter must perform public-address checks and pin
+//! each resolved address before making a request.
 
 use std::collections::HashSet;
 use std::env;
@@ -123,6 +124,10 @@ impl SafetyPolicy<SystemResolver> {
 
 pub fn kernel_enforced() -> bool {
     env::var("DECEPTICON_MANAGED_SESSION").is_ok_and(|value| value == "1")
+}
+
+pub fn public_web_session() -> bool {
+    env::var("DECEPTICON_OPEN_WEB_SESSION").is_ok_and(|value| value == "1")
 }
 
 pub fn allow_private_default() -> bool {
