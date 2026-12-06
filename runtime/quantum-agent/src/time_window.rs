@@ -234,7 +234,7 @@ impl Middleware for TimeWindowMiddleware {
 mod tests {
     use super::*;
     use chrono::TimeZone;
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::prelude::{GenericFakeChatModel, Input, RunOpts, Saver, invoke_v2};
     use std::sync::Mutex;
 
@@ -290,7 +290,7 @@ mod tests {
             .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
             .single()
             .unwrap();
-        let graph = create_agent(
+        let graph = create_quantum_agent(
             Arc::new(GenericFakeChatModel::new([json!("should not run")])),
             AgentOpts {
                 middleware: vec![Arc::new(TimeWindowMiddleware::with_clock(
@@ -332,7 +332,7 @@ mod tests {
             Arc::new(move || *clock.lock().unwrap()) as Clock
         };
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 Arc::new(GenericFakeChatModel::new([json!("finished")])),
                 AgentOpts {
                     middleware: vec![Arc::new(TimeWindowMiddleware::with_clock(read_clock, None))],

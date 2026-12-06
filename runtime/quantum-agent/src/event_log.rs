@@ -270,7 +270,7 @@ mod tests {
     use super::*;
     use std::thread;
 
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, tool_fn};
 
     #[test]
@@ -494,7 +494,7 @@ mod tests {
         )
         .into_ref();
         let graph = Arc::new(
-            create_agent(
+            create_quantum_agent(
                 model,
                 AgentOpts {
                     tools: vec![tool],
