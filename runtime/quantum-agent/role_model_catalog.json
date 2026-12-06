@@ -1,0 +1,779 @@
+{
+  "source": "packages/decepticon-core/decepticon_core/types/llm.py + packages/decepticon/decepticon/llm/factory.py",
+  "default_priority": [
+    "anthropic_oauth",
+    "anthropic_api",
+    "openai_oauth",
+    "openai_api",
+    "copilot_oauth",
+    "google_oauth",
+    "google_api",
+    "minimax_api",
+    "deepseek_api",
+    "grok_oauth",
+    "xai_api",
+    "mistral_api",
+    "openrouter_api",
+    "nvidia_api",
+    "groq_api",
+    "together_api",
+    "fireworks_api",
+    "cohere_api",
+    "moonshot_api",
+    "kimi_api",
+    "zai_api",
+    "dashscope_api",
+    "github_models_api",
+    "bedrock_api",
+    "vertex_api",
+    "azure_api",
+    "perplexity_oauth",
+    "lmstudio_local",
+    "llamacpp_local",
+    "custom_openai_api",
+    "cerebras_api",
+    "xiaomi_mimo_api",
+    "opencode_api",
+    "opencode_go_api",
+    "vercel_gateway_api",
+    "zenmux_api",
+    "nanogpt_api",
+    "venice_api",
+    "synthetic_api",
+    "huggingface_api",
+    "qianfan_api",
+    "cloudflare_gateway_api",
+    "cheaper_inference_api",
+    "openai_compat_gateway_api",
+    "ollama_local",
+    "ollama_cloud"
+  ],
+  "methods": {
+    "anthropic_api": {
+      "models": {
+        "high": "anthropic/claude-opus-4-8",
+        "mid": "anthropic/claude-sonnet-5",
+        "low": "anthropic/claude-haiku-4-5"
+      },
+      "key_env": "ANTHROPIC_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "sk-ant-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "anthropic_oauth": {
+      "models": {
+        "high": "auth/claude-opus-4-8",
+        "mid": "auth/claude-sonnet-5",
+        "low": "auth/claude-haiku-4-5"
+      },
+      "key_env": null,
+      "oauth_flag": "DECEPTICON_AUTH_CLAUDE_CODE",
+      "prefixes": [],
+      "oauth_paths": [
+        [
+          "CLAUDE_CODE_CREDENTIALS_PATH",
+          "~/.claude/.credentials.json"
+        ],
+        [
+          "",
+          "~/.config/anthropic/q/tokens.json"
+        ]
+      ],
+      "oauth_env": [
+        "ANTHROPIC_OAUTH_TOKEN"
+      ]
+    },
+    "openai_api": {
+      "models": {
+        "high": "openai/gpt-5.5",
+        "mid": "openai/gpt-5.4",
+        "low": "openai/gpt-5-nano"
+      },
+      "key_env": "OPENAI_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "sk-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "google_api": {
+      "models": {
+        "high": "gemini/gemini-3.8-flash",
+        "mid": "gemini/gemini-3.8-flash",
+        "low": "gemini/gemini-3.5-flash-lite"
+      },
+      "key_env": "GEMINI_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "AIza"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "minimax_api": {
+      "models": {
+        "high": "minimax/MiniMax-M3",
+        "mid": "minimax/MiniMax-M2.7-highspeed"
+      },
+      "key_env": "MINIMAX_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "openai_oauth": {
+      "models": {
+        "high": "auth/gpt-6-astra",
+        "mid": "auth/gpt-6.1-sol",
+        "low": "auth/gpt-6-luna"
+      },
+      "key_env": null,
+      "oauth_flag": "DECEPTICON_AUTH_CHATGPT",
+      "prefixes": [],
+      "oauth_paths": [
+        [
+          "CODEX_AUTH_PATH",
+          "~/.codex/auth.json"
+        ]
+      ],
+      "oauth_env": []
+    },
+    "google_oauth": {
+      "models": {
+        "high": "gemini-sub/gemini-2.5-pro",
+        "mid": "gemini-sub/gemini-2.5-flash"
+      },
+      "key_env": null,
+      "oauth_flag": "DECEPTICON_AUTH_GEMINI",
+      "prefixes": [],
+      "oauth_paths": [
+        [
+          "GEMINI_TOKENS_PATH",
+          "~/.config/gemini/tokens.json"
+        ]
+      ],
+      "oauth_env": [
+        "GEMINI_ACCESS_TOKEN",
+        "GEMINI_SESSION_COOKIES"
+      ]
+    },
+    "deepseek_api": {
+      "models": {
+        "high": "deepseek/deepseek-v4-pro",
+        "mid": "deepseek/deepseek-v4-flash",
+        "low": "deepseek/deepseek-v4-flash"
+      },
+      "key_env": "DEEPSEEK_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "sk-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "xai_api": {
+      "models": {
+        "high": "xai/grok-4.3",
+        "mid": "xai/grok-4-1-fast-reasoning"
+      },
+      "key_env": "XAI_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "xai-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "mistral_api": {
+      "models": {
+        "high": "mistral/mistral-large-latest",
+        "mid": "mistral/codestral-latest"
+      },
+      "key_env": "MISTRAL_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "openrouter_api": {
+      "models": {
+        "high": "openrouter/anthropic/claude-opus-4-8",
+        "mid": "openrouter/anthropic/claude-sonnet-4-6",
+        "low": "openrouter/anthropic/claude-haiku-4-5"
+      },
+      "key_env": "OPENROUTER_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "sk-or-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "nvidia_api": {
+      "models": {
+        "high": "nvidia_nim/meta/llama-3.3-70b-instruct",
+        "mid": "nvidia_nim/nvidia/llama-3.1-nemotron-70b-instruct",
+        "low": "nvidia_nim/meta/llama-3.2-3b-instruct"
+      },
+      "key_env": "NVIDIA_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "nvapi-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "ollama_local": {
+      "models": {
+        "high": "ollama_chat/__OLLAMA_MODEL__",
+        "mid": "ollama_chat/__OLLAMA_MODEL__",
+        "low": "ollama_chat/__OLLAMA_MODEL__"
+      },
+      "key_env": null,
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "ollama_cloud": {
+      "models": {
+        "high": "ollama_cloud/__OLLAMA_CLOUD_MODEL__",
+        "mid": "ollama_cloud/__OLLAMA_CLOUD_MODEL__",
+        "low": "ollama_cloud/__OLLAMA_CLOUD_MODEL__"
+      },
+      "key_env": null,
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "copilot_oauth": {
+      "models": {
+        "high": "copilot/gpt-5.5",
+        "mid": "copilot/claude-sonnet-4-6",
+        "low": "copilot/gpt-5.4-mini"
+      },
+      "key_env": null,
+      "oauth_flag": "DECEPTICON_AUTH_COPILOT",
+      "prefixes": [],
+      "oauth_paths": [
+        [
+          "COPILOT_TOKENS_PATH",
+          "~/.config/copilot/tokens.json"
+        ]
+      ],
+      "oauth_env": [
+        "COPILOT_ACCESS_TOKEN",
+        "COPILOT_REFRESH_TOKEN"
+      ]
+    },
+    "grok_oauth": {
+      "models": {
+        "high": "grok-sub/grok-4.3",
+        "mid": "grok-sub/grok-4-1-fast-reasoning"
+      },
+      "key_env": null,
+      "oauth_flag": "DECEPTICON_AUTH_GROK",
+      "prefixes": [],
+      "oauth_paths": [
+        [
+          "GROK_TOKENS_PATH",
+          "~/.config/grok/tokens.json"
+        ]
+      ],
+      "oauth_env": [
+        "GROK_ACCESS_TOKEN",
+        "GROK_SESSION_TOKEN"
+      ]
+    },
+    "perplexity_oauth": {
+      "models": {
+        "high": "pplx-sub/sonar-pro",
+        "mid": "pplx-sub/sonar"
+      },
+      "key_env": null,
+      "oauth_flag": "DECEPTICON_AUTH_PERPLEXITY",
+      "prefixes": [],
+      "oauth_paths": [
+        [
+          "PERPLEXITY_TOKENS_PATH",
+          "~/.config/perplexity/tokens.json"
+        ]
+      ],
+      "oauth_env": [
+        "PERPLEXITY_ACCESS_TOKEN",
+        "PERPLEXITY_SESSION_TOKEN"
+      ]
+    },
+    "bedrock_api": {
+      "models": {
+        "high": "bedrock/anthropic.claude-opus-4-7",
+        "mid": "bedrock/anthropic.claude-sonnet-4-6",
+        "low": "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+      },
+      "key_env": "AWS_ACCESS_KEY_ID",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "vertex_api": {
+      "models": {
+        "high": "vertex_ai/claude-opus-4-7@latest",
+        "mid": "vertex_ai/claude-sonnet-4-6@latest",
+        "low": "vertex_ai/gemini-2.5-flash"
+      },
+      "key_env": "GOOGLE_APPLICATION_CREDENTIALS",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "azure_api": {
+      "models": {
+        "high": "azure/gpt-5.5",
+        "mid": "azure/gpt-5.4",
+        "low": "azure/gpt-5-nano"
+      },
+      "key_env": "AZURE_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "groq_api": {
+      "models": {
+        "high": "groq/openai/gpt-oss-120b",
+        "mid": "groq/openai/gpt-oss-120b",
+        "low": "groq/openai/gpt-oss-20b"
+      },
+      "key_env": "GROQ_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "gsk_"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "together_api": {
+      "models": {
+        "high": "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        "mid": "together_ai/mistralai/Mixtral-8x22B-Instruct-v0.1",
+        "low": "together_ai/meta-llama/Llama-3.2-3B-Instruct-Turbo"
+      },
+      "key_env": "TOGETHER_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "fireworks_api": {
+      "models": {
+        "high": "fireworks_ai/accounts/fireworks/models/llama-v3p3-70b-instruct",
+        "mid": "fireworks_ai/accounts/fireworks/models/llama-v3p1-70b-instruct",
+        "low": "fireworks_ai/accounts/fireworks/models/llama-v3p2-3b-instruct"
+      },
+      "key_env": "FIREWORKS_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "cohere_api": {
+      "models": {
+        "high": "cohere_chat/command-a-03-2025",
+        "mid": "cohere_chat/command-r-plus",
+        "low": "cohere_chat/command-r"
+      },
+      "key_env": "COHERE_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "moonshot_api": {
+      "models": {
+        "high": "moonshot/kimi-k2-instruct",
+        "mid": "moonshot/moonshot-v1-128k",
+        "low": "moonshot/moonshot-v1-8k"
+      },
+      "key_env": "MOONSHOT_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "kimi_api": {
+      "models": {
+        "high": "kimi/k3",
+        "mid": "kimi/kimi-for-coding",
+        "low": "kimi/kimi-for-coding-highspeed"
+      },
+      "key_env": "KIMI_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "sk-kimi-",
+        "sk-"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "zai_api": {
+      "models": {
+        "high": "zai/glm-4.5",
+        "mid": "zai/glm-4.5-air",
+        "low": "zai/glm-4.5-flash"
+      },
+      "key_env": "ZAI_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "dashscope_api": {
+      "models": {
+        "high": "dashscope/qwen-max",
+        "mid": "dashscope/qwen-plus",
+        "low": "dashscope/qwen-turbo"
+      },
+      "key_env": "DASHSCOPE_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "github_models_api": {
+      "models": {
+        "high": "github/gpt-5.5",
+        "mid": "github/gpt-5.4",
+        "low": "github/gpt-5-nano"
+      },
+      "key_env": "GITHUB_TOKEN",
+      "oauth_flag": null,
+      "prefixes": [
+        "ghp_",
+        "github_pat_",
+        "gho_",
+        "ghs_"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "lmstudio_local": {
+      "models": {
+        "high": "lm_studio/__LMSTUDIO_MODEL__",
+        "mid": "lm_studio/__LMSTUDIO_MODEL__",
+        "low": "lm_studio/__LMSTUDIO_MODEL__"
+      },
+      "key_env": null,
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "llamacpp_local": {
+      "models": {
+        "high": "llamacpp/__LLAMACPP_MODEL__",
+        "mid": "llamacpp/__LLAMACPP_MODEL__",
+        "low": "llamacpp/__LLAMACPP_MODEL__"
+      },
+      "key_env": null,
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "custom_openai_api": {
+      "models": {
+        "high": "custom/__CUSTOM_OPENAI_MODEL__",
+        "mid": "custom/__CUSTOM_OPENAI_MODEL__",
+        "low": "custom/__CUSTOM_OPENAI_MODEL__"
+      },
+      "key_env": null,
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "cerebras_api": {
+      "models": {
+        "high": "cerebras/llama3.1-8b",
+        "mid": "cerebras/llama3.1-8b",
+        "low": "cerebras/llama3.1-8b"
+      },
+      "key_env": "CEREBRAS_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "xiaomi_mimo_api": {
+      "models": {
+        "high": "openai/mimo-vl",
+        "mid": "openai/mimo-rl",
+        "low": "openai/mimo-7b"
+      },
+      "key_env": "XIAOMI_MIMO_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "opencode_api": {
+      "models": {
+        "high": "opencode/claude-opus-4-6",
+        "mid": "opencode/gpt-5.4",
+        "low": "opencode/glm-5-free"
+      },
+      "key_env": "OPENCODE_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "opencode_go_api": {
+      "models": {
+        "high": "opencode_go/kimi-k3",
+        "mid": "opencode_go/glm-5.3",
+        "low": "opencode_go/deepseek-v4.1-flash"
+      },
+      "key_env": "OPENCODE_GO_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "vercel_gateway_api": {
+      "models": {
+        "high": "vercel/anthropic/claude-opus-4.6",
+        "mid": "vercel/anthropic/claude-sonnet-4.6",
+        "low": "vercel/anthropic/claude-haiku-4.5"
+      },
+      "key_env": "VERCEL_AI_GATEWAY_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "huggingface_api": {
+      "models": {
+        "high": "hf/deepseek-ai/DeepSeek-V3.1",
+        "mid": "hf/meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        "low": "hf/openai/gpt-oss-120b"
+      },
+      "key_env": "HF_TOKEN",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "venice_api": {
+      "models": {
+        "high": "venice/claude-opus-4-6",
+        "mid": "venice/claude-sonnet-4-6",
+        "low": "venice/deepseek-v4-flash"
+      },
+      "key_env": "VENICE_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "nanogpt_api": {
+      "models": {
+        "high": "nanogpt/anthropic/claude-opus-4.6",
+        "mid": "nanogpt/anthropic/claude-sonnet-4.6",
+        "low": "nanogpt/anthropic/claude-haiku-4.5"
+      },
+      "key_env": "NANOGPT_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "synthetic_api": {
+      "models": {
+        "high": "synthetic/hf:deepseek-ai/DeepSeek-V3.2",
+        "mid": "synthetic/hf:meta-llama/Llama-3.3-70B-Instruct",
+        "low": "synthetic/hf:openai/gpt-oss-120b"
+      },
+      "key_env": "SYNTHETIC_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "zenmux_api": {
+      "models": {
+        "high": "zenmux/anthropic/claude-opus-4.6",
+        "mid": "zenmux/anthropic/claude-sonnet-4.6",
+        "low": "zenmux/anthropic/claude-haiku-4.5"
+      },
+      "key_env": "ZENMUX_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "qianfan_api": {
+      "models": {
+        "high": "qianfan/ernie-4.5-turbo-128k",
+        "mid": "qianfan/ernie-4.5-turbo-32k",
+        "low": "qianfan/ernie-speed-pro-128k"
+      },
+      "key_env": "QIANFAN_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "cloudflare_gateway_api": {
+      "models": {
+        "high": "cfgateway/anthropic/claude-opus-4-6",
+        "mid": "cfgateway/anthropic/claude-sonnet-4-6",
+        "low": "cfgateway/anthropic/claude-haiku-4-5"
+      },
+      "key_env": "CLOUDFLARE_AI_GATEWAY_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "cheaper_inference_api": {
+      "models": {
+        "high": "cheaperinference/claude-sonnet-5",
+        "mid": "cheaperinference/gpt-5.4",
+        "low": "cheaperinference/gpt-5.4-mini"
+      },
+      "key_env": "CHEAPER_INFERENCE_API_KEY",
+      "oauth_flag": null,
+      "prefixes": [
+        "ci_live_"
+      ],
+      "oauth_paths": [],
+      "oauth_env": []
+    },
+    "openai_compat_gateway_api": {
+      "models": {},
+      "key_env": null,
+      "oauth_flag": null,
+      "prefixes": [],
+      "oauth_paths": [],
+      "oauth_env": []
+    }
+  },
+  "roles": {
+    "decepticon": {
+      "tier": "high",
+      "temperature": 0.4
+    },
+    "exploit": {
+      "tier": "high",
+      "temperature": 0.3
+    },
+    "exploiter": {
+      "tier": "high",
+      "temperature": 0.2
+    },
+    "patcher": {
+      "tier": "high",
+      "temperature": 0.2
+    },
+    "contract_auditor": {
+      "tier": "high",
+      "temperature": 0.2
+    },
+    "analyst": {
+      "tier": "high",
+      "temperature": 0.2
+    },
+    "vulnresearch": {
+      "tier": "high",
+      "temperature": 0.4
+    },
+    "detector": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "verifier": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "finding_reporter": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "blue_cell": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "postexploit": {
+      "tier": "mid",
+      "temperature": 0.3
+    },
+    "ad_operator": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "cloud_hunter": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "reverser": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "phisher": {
+      "tier": "mid",
+      "temperature": 0.4
+    },
+    "mobile_operator": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "iot_operator": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "ics_operator": {
+      "tier": "mid",
+      "temperature": 0.1
+    },
+    "forensicator": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "supply_chain_operator": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
+    "soundwave": {
+      "tier": "low",
+      "temperature": 0.4
+    },
+    "autohunt": {
+      "tier": "low",
+      "temperature": 0.4
+    },
+    "recon": {
+      "tier": "low",
+      "temperature": 0.3
+    },
+    "scanner": {
+      "tier": "low",
+      "temperature": 0.2
+    },
+    "wireless_operator": {
+      "tier": "low",
+      "temperature": 0.2
+    },
+    "osint_operator": {
+      "tier": "low",
+      "temperature": 0.3
+    }
+  }
+}
