@@ -162,8 +162,21 @@ checkpoint after restart, continued the thread and emitted SSE message events;
 an RoE time-window interrupt also resumed after a restart. These are local
 development results; the production service still uses Python.
 
-The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL`,
-`DECEPTICON_QUANTUM_MODEL`, and `DECEPTICON_QUANTUM_MODEL_KEY_FILE`.
+The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL` and a nonempty
+`DECEPTICON_QUANTUM_MODEL_KEY_FILE`. Set `DECEPTICON_QUANTUM_MODEL` to use one
+explicit model for every role. For Python-compatible role defaults, leave that
+variable unset, point the base URL at a LiteLLM proxy with its model aliases
+registered, and set `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm`. The Rust
+server then reads `DECEPTICON_MODEL_PROFILE` (`eco`, `max`, or `test`),
+`DECEPTICON_AUTH_PRIORITY`, detected credential environment variables, and
+`DECEPTICON_MODEL_<ROLE>` overrides. It selects per-role primary models,
+ordered fallbacks, and temperatures from `role_model_catalog.json`. The
+proxy must have corresponding routes and credentials; this Rust server does
+not configure LiteLLM or implement direct provider OAuth. Missing model
+credentials fail startup instead of selecting unconfigured provider aliases.
+An explicit per-run model override does not inherit an unrelated role's
+default fallback chain. A per-run `run_controls.fallback_models` setting can
+still supply its own chain.
 It builds the coordinator prompt from the bundled OSS Markdown and shared
 fragments, including the current UTC date, `DECEPTICON_LANGUAGE`, and the
 selected model's Claude compatibility transform. Set

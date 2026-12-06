@@ -195,6 +195,22 @@ impl RoleModelCatalog {
         let Some(spec) = self.catalog.methods.get(name) else {
             return false;
         };
+        if name == "bedrock_api" {
+            let access = configured(env("AWS_ACCESS_KEY_ID"));
+            let secret = configured(env("AWS_SECRET_ACCESS_KEY"));
+            return access.is_some_and(|value| {
+                value.len() == 20
+                    && value
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+            }) && secret.is_some_and(|value| {
+                value.len() >= 40 && !value.to_ascii_lowercase().contains("placeholder")
+            });
+        }
+        if name == "vertex_api" {
+            return configured(env("GOOGLE_APPLICATION_CREDENTIALS"))
+                .is_some_and(|path| oauth_file_exists(&path));
+        }
         if let Some(key) = &spec.key_env {
             return env(key).is_some_and(|v| real_key(&v, &spec.prefixes));
         }
@@ -387,6 +403,53 @@ mod tests {
                 .resolve(&fixture(&[]))
                 .unwrap_err()
                 .contains("no configured model")
+        );
+    }
+
+    #[test]
+    fn bedrock_accepts_real_length_aws_keys_and_vertex_uses_a_json_path() {
+        let access = "AKIA1234567890123456";
+        let secret = "1234567890123456789012345678901234567890";
+        let aws_env = [
+            ("DECEPTICON_AUTH_PRIORITY", "bedrock_api"),
+            ("AWS_ACCESS_KEY_ID", access),
+            ("AWS_SECRET_ACCESS_KEY", secret),
+        ];
+        let aws = fixture(&aws_env);
+        let selected = RoleModelCatalog::builtin().resolve(&aws).unwrap();
+        assert_eq!(
+            selected["decepticon"].primary,
+            "bedrock/anthropic.claude-opus-4-7"
+        );
+        assert!(
+            RoleModelCatalog::builtin()
+                .resolve(&fixture(&[
+                    ("DECEPTICON_AUTH_PRIORITY", "bedrock_api"),
+                    ("AWS_ACCESS_KEY_ID", access)
+                ]))
+                .is_err()
+        );
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("gcp.json");
+        std::fs::write(&path, r#"{"type":"service_account"}"#).unwrap();
+        let path_text = path.to_string_lossy().into_owned();
+        let gcp_env = [
+            ("DECEPTICON_AUTH_PRIORITY", "vertex_api"),
+            ("GOOGLE_APPLICATION_CREDENTIALS", path_text.as_str()),
+        ];
+        let selected = RoleModelCatalog::builtin()
+            .resolve(&fixture(&gcp_env))
+            .unwrap();
+        assert_eq!(
+            selected["decepticon"].primary,
+            "vertex_ai/claude-opus-4-7@latest"
+        );
+        std::fs::write(&path, "not-json").unwrap();
+        assert!(
+            RoleModelCatalog::builtin()
+                .resolve(&fixture(&gcp_env))
+                .is_err()
         );
     }
 }
