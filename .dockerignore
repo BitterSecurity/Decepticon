@@ -34,6 +34,9 @@
 **/.mypy_cache
 
 # ── Agent tooling state ─────────────────────────────────────
+.codex
+.entire
+CLAUDE.md
 **/.omc
 **/.claude
 .claude-flow

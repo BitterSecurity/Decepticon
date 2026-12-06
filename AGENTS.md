@@ -47,20 +47,16 @@ Use Axum when adding or porting Rust HTTP server code.
 |---|---|
 | CI aggregation accepts only success or intentional skipped results; incomplete, unknown and missing results fail. | Actual workflow Bash exercised by tests/ci/test_ci_aggregate.py, including the historical abandoned-run reproduction. |
 
-<!-- entire-agent:begin -->
-Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
-@.entire/agent-guide.md
-<!-- entire-agent:end -->
-
 # Entire development and privacy
 
-Use the official Entire skills and generated agent guide. See
+Use the official Entire skills when Entire is enabled locally. See
 [setup and qualification](docs/operations/entire-native-development-20261115.md).
-Keep GitHub-backed mirrors and both review gates; do not detach or bypass gates.
-Keep Brain local-only with ENTIRE_BRAIN_NO_EGRESS=1. Before opening or updating
-a PR, update the single root CHAGELOG.md and link it from the PR description.
-Keep checkpoint uploads disabled for public source; do not attach sessions
-containing private work.
+If using Entire, preserve its configured mirror and Trail review gate; do not
+detach or bypass them. Every PR still follows the repository's GitHub review
+protections. Keep Brain local-only with `ENTIRE_BRAIN_NO_EGRESS=1` in the
+operator's environment. Before opening or updating a PR, update the single
+root CHAGELOG.md and link it from the PR description. Keep checkpoint uploads
+disabled for public source; do not attach sessions containing private work.
 
 # Model credential binding
 
