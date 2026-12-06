@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use decepticon_sandbox_web::phase0::{HttpRequest, Phase0Client, YtDlpError, YtDlpRequest};
 use decepticon_sandbox_web::pooled_phase0::PooledPhase0Client;
-use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
+use decepticon_sandbox_web::safety::{
+    DnsResolver, SafetyPolicy, kernel_enforced, public_web_session,
+};
 use decepticon_sandbox_web::session_pool::SessionPool;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -174,9 +176,58 @@ async fn entry_scope_refusal_and_yt_dlp_have_no_network_side_effect() {
         })
         .await
         .unwrap_err();
-    assert_eq!(
-        error,
-        YtDlpError::Exception("yt-dlp unavailable in Rust HTTP adapter".to_owned())
-    );
+    let expected = if public_web_session() {
+        "yt-dlp is unavailable in public web sessions"
+    } else {
+        "roe_out_of_scope:https://youtube.com/watch?v=test"
+    };
+    assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
+    assert_eq!(pool.stats().sessions, 0);
+}
+
+#[tokio::test]
+async fn yt_dlp_requires_admitted_session_before_spawning() {
+    if kernel_enforced() && !public_web_session() {
+        return;
+    }
+    let pool = SessionPool::new(true);
+    let policy = SafetyPolicy::new(PublicDns, true, false);
+    let client = PooledPhase0Client::new(&pool, &policy, None, 2);
+
+    let error = client
+        .yt_dlp(YtDlpRequest {
+            url: "https://youtube.com/watch?v=test",
+            timeout: Duration::from_secs(60),
+        })
+        .await
+        .unwrap_err();
+    let expected = if public_web_session() {
+        "yt-dlp is unavailable in public web sessions"
+    } else {
+        "yt-dlp requires an admitted OpenShell session"
+    };
+    assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
+    assert_eq!(pool.stats().sessions, 0);
+}
+
+#[tokio::test]
+async fn yt_dlp_refuses_private_target_before_managed_session_check() {
+    let pool = SessionPool::new(true);
+    let policy = SafetyPolicy::new(PublicDns, false, false);
+    let client = PooledPhase0Client::new(&pool, &policy, None, 2);
+
+    let error = client
+        .yt_dlp(YtDlpRequest {
+            url: "http://127.0.0.1/private",
+            timeout: Duration::from_secs(60),
+        })
+        .await
+        .unwrap_err();
+    let expected = if public_web_session() {
+        "yt-dlp is unavailable in public web sessions"
+    } else {
+        "ssrf_blocked:ip_blocked:127.0.0.1"
+    };
+    assert_eq!(error, YtDlpError::Exception(expected.to_owned()));
     assert_eq!(pool.stats().sessions, 0);
 }
