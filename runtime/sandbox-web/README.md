@@ -42,8 +42,15 @@ before calling the fetch path. The CLI bounds `--timeout` to 1–300 seconds and
 `--max-attempts` to 1–1000; values outside these limits are parser errors.
 `--no-playwright` and `--json` remain accepted for argument compatibility, but
 the Rust command always emits JSON and has no browser fallback. `--no-phase0`
-skips the optional Phase 0 HTTP routes. The Rust command does not yet use the
-route-learning store, so learned-route behavior differs from Python.
+skips the optional Phase 0 HTTP routes. Fetch and search share the per-host
+route-learning store. With `--workspace` or `DECEPTICON_WORKSPACE_PATH`, the
+store is `<workspace>/.scratch/web_learned.json`. `INSANE_LEARNED_PATH` can
+select an explicit path; `INSANE_LEARN=0`, `false`, or `no` disables learning.
+Without a workspace or explicit path, learning stays off so a standalone run
+does not write to an unowned home directory. The stored route is retried as
+the probe and promoted in the grid only when its profile and referer are
+recognized. A successful curl route is saved; a repeated real block strikes
+and eventually evicts the saved route.
 
 From the repository root, with Rust 1.100 installed:
 
@@ -54,7 +61,7 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
 The current sandbox image and Quantum Agent OpenShell command still execute
-the Python web engine. Browser fallback, route learning, image wiring and
+the Python web engine. Browser fallback, image wiring and
 an end-to-end OpenShell smoke test remain before switching the active command
 or removing Python image dependencies. The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
