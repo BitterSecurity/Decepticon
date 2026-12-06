@@ -15,7 +15,9 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed public-file maintenance ([#1255](https://github.com/BitterSecurity/Decepticon/pull/1255)): remove six legacy media files with no references in the current tracked code, documentation, or repository issue search. Preserve the project's Entire configuration and required build and test evidence. The current tree loses 20,541,229 bytes; Git history is unchanged. No runtime behavior, OSS release, or deployment change. [Audit and limits](docs/verification/public-file-audit-20261206.md).
+- Proposed local developer-tooling cleanup (PR pending): stop tracking `.entire/` and `.codex/`, ignore both in Git and Docker build contexts, and make Entire setup optional and local to each clone. Existing local settings and records can be preserved; a fresh clone must opt in to Entire. No application behavior, OSS release, or deployment change. [Local setup](docs/operations/entire-native-development-20261115.md).
+
+- Merged public-file maintenance ([#1255](https://github.com/BitterSecurity/Decepticon/pull/1255)): remove six legacy media files with no references in the current tracked code, documentation, or repository issue search. The current tree loses 20,541,229 bytes; Git history is unchanged. No runtime behavior, OSS release, or deployment change. [Audit and limits](docs/verification/public-file-audit-20261206.md).
 
 - Merged registry dependency migration ([#1253](https://github.com/BitterSecurity/Decepticon/pull/1253)): consume published `quantum-agent-harness`, `quantum-agent-api`, and `quantum-agent-sdk` version `0.0.1` from crates.io in the experimental Rust runtime. Their transitive Quantum crates use locked registry checksums instead of Git revisions. The default Python Compose service is unchanged. No OSS release or deployment. [Local verification and limits](docs/verification/rust-quantum-registry-dependencies-20261206.md).
 

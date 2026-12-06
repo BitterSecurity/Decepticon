@@ -20,13 +20,15 @@ only those files:
 | `assets/issue3.png` | 2,682,382 |
 | **Total** | **20,541,229** |
 
-The tracked `.entire` directory contains three project configuration and
-guidance files totaling 6,475 bytes. `AGENTS.md` and `CLAUDE.md` refer to its
-agent guide, and project Codex hooks use Entire. Its settings disable session
-uploads. Local settings, temporary files, metadata, logs, and local redactors
-are ignored; no Entire session or checkpoint refs were found on the public
-remote under `refs/entire/*`, `refs/heads/entire*`, or `refs/notes/*` during
-this audit. These project files remain tracked.
+At the time of PR #1255, the tracked `.entire` directory contained three project
+configuration and guidance files totaling 6,475 bytes. `AGENTS.md` and
+`CLAUDE.md` referred to its agent guide, and project Codex hooks used Entire.
+Its settings disabled session uploads. Local settings, temporary files,
+metadata, logs, and local redactors were ignored; no Entire session or
+checkpoint refs were found on the public remote under `refs/entire/*`,
+`refs/heads/entire*`, or `refs/notes/*` during that audit. A subsequent local
+developer-tooling change removes `.entire/` and `.codex/` from the tracked tree
+while preserving the 2026-12-06 observation as historical evidence.
 
 The checked-in Skillogy graph is copied into its Docker image. The compressed
 HTTP and agent-parity evidence is referenced by result documents. Those files

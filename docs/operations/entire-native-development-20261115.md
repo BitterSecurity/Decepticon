@@ -1,8 +1,41 @@
-# Entire-first local development
+# Optional local Entire development
 
-Use the official Entire CLI, Graph, Brain and `entireio/skills` without a custom
-replacement skill. This is local development setup; application runtime and
-release versions are unaffected.
+Entire is optional developer tooling. Its `.entire/` and `.codex/` configuration
+is ignored and is not part of the public source tree. Developers who use Entire
+should keep the official CLI, Graph, Brain and `entireio/skills` locally, without
+a custom replacement skill. Application runtime and release versions are
+unaffected.
+
+## Current local setup
+
+Run this in the primary checkout of each independent clone, after reviewing the
+official `entire agent-help enable` output for the installed CLI:
+
+```sh
+export ENTIRE_BRAIN_NO_EGRESS=1
+entire enable --local --agent codex --skip-push-sessions --telemetry=false
+entire status
+```
+
+`--local` writes ignored `.entire/settings.local.json`. Keep
+`ENTIRE_BRAIN_NO_EGRESS=1` in the operator's persistent shell or Codex environment;
+the formerly tracked `.codex/config.toml` no longer supplies it in a fresh clone.
+Do not configure a checkpoint push remote or enable automatic session uploads for
+this public repository. Before updating an older primary checkout, save any
+custom `.entire/` and `.codex/` files outside the checkout: Git may remove their
+formerly tracked copies while applying this change. Restore only the needed
+local configuration, then rerun `entire enable --local` and review `/hooks`.
+Preserve existing local settings, hooks, sessions and records. Entire may
+generate local AGENTS.md or CLAUDE.md guide blocks. Those references require
+the local guide to exist and must not be committed as required repository
+instructions.
+
+Linked worktrees share Git hooks. In the observed Codex setup, project hook
+discovery used the primary checkout's `.codex/hooks.json` even when the session
+started in a task worktree. Enable and review hooks from that primary checkout,
+then inspect `/hooks` in Codex and approve the exact installed definitions. Do
+not copy or bypass hook trust hashes. `entire status` alone does not establish
+that every Codex hook was discovered or approved.
 
 ## Source and reviews
 
@@ -14,7 +47,7 @@ GitHub-backed change uses a linked GitHub PR for CI/merging. Trail and GitHub
 approvals are separate. Follow both sets of applicable gates without force or
 bypass. Hosted Actions remain unavailable; retain actual local verification.
 
-## Local installation
+## Historical local installation, 2026-11-15
 
 Qualified CLI 0.13.4, official Graph 0.6.0 and Brain 0.5.1. The plugin manager
 verified official release checksums; plugins are pinned. Shared official skills
@@ -22,7 +55,8 @@ are cloned unmodified at `~/.agents/skills/entire`; the qualified source commit
 is recorded in the evidence. Read `entire agent-help` and subcommand help rather
 than copying flags from a different release.
 
-From a clean committed tree, setup used:
+The original qualification used this setup. It is retained as historical
+evidence, not as the current command to run in a fresh clone:
 
 ```sh
 entire brain setup --no-backfill --no-daemon --no-agent-hooks
@@ -30,22 +64,25 @@ entire graph setup --repo . --no-claude-hook
 entire enable --agent codex --telemetry=false --agent-help-skill --absolute-git-hook-path --checkpoint-push-remote origin --skip-push-sessions
 ```
 
-The generated `.entire/agent-guide.md` is official output. Setup preserves text
-outside its managed AGENTS.md/CLAUDE.md blocks. Commit generated project config
-and guidance together. Local checkpoint destination remains untracked in
-`.entire/settings.local.json`. Each independent clone needs Git hooks installed;
-linked worktrees share Git hooks through their common Git directory.
+The generated `.entire/agent-guide.md` was official output. That setup preserved
+text outside managed AGENTS.md/CLAUDE.md blocks. The project config and guide
+were committed at the time; they are now local-only. Its checkpoint destination
+was untracked in `.entire/settings.local.json`. Each independent clone needed
+Git hooks installed; linked worktrees shared the hooks through their common Git
+directory.
 
-`ENTIRE_BRAIN_NO_EGRESS=1` is set in this project's Codex shell environment and
-in the operator's shell startup configuration. This is Brain's official egress
-kill switch; Git/Entire code and checkpoint transport is configured separately.
+`ENTIRE_BRAIN_NO_EGRESS=1` was set in the project's then-tracked Codex shell
+configuration and in the operator's shell startup configuration. This is Brain's
+official egress kill switch; Git/Entire code and checkpoint transport is
+configured separately. The operator must retain the shell setting after removal
+of the tracked Codex configuration.
 No model backfill, Brain daemon, additional Claude hooks, hosted memory sync or
 paid review agents are enabled by this setup. CLI session-end hooks can otherwise
 trigger model extraction, so keep the no-egress setting on for this workflow.
 
 ## Start coding
 
-After these project files reach main, fetch main and create a separate task
+After local setup, fetch main and create a separate task
 branch/worktree from the latest remote commit. Start `codex` with that worktree
 as its cwd and run `codex` normally. No separate profile or launcher is needed.
 The operator's supported Codex hook-state settings disable seven legacy global
@@ -55,8 +92,8 @@ The earlier local `entire` profile has been retired and backed up. Do not launch
 unrelated repositories: context ownership and privacy depend on the repo.
 Use a separate session per repository when their visibility differs.
 
-Codex can discover project hooks at the primary checkout; ensure it also contains
-the merged config. Use `/hooks` to inspect sources, duplicate global/project
+Codex can discover project hooks at the primary checkout; ensure it contains
+the local config. Use `/hooks` to inspect sources, duplicate global/project
 handlers and exact trust requests. Never edit trust hashes or bypass trust.
 Existing global hooks do not prove that this project's hooks have been approved.
 Restart sessions after setup. Validate `entire status` and actual session data;
@@ -71,14 +108,30 @@ create manual checkpoints unless explicitly requested.
 
 ## Privacy
 
-Source is public. Project settings disable checkpoint uploads. Do not attach a session that contains private work. Keep transcripts local unless a separate private checkpoint destination is explicitly selected and verified.
+Source is public. The recommended local settings disable automatic checkpoint
+and session uploads. Do not attach a session that contains private work. Keep
+transcripts local unless a separate private checkpoint destination is explicitly
+selected and verified.
 
 ## Verification
 
+### Local-only cleanup, 2026-12-06
+
+The candidate tree has no tracked files under `.entire/` or `.codex/`, and no
+tracked `CLAUDE.md`. `git check-ignore -v` selects the root `.gitignore` for
+the preserved local settings, hook file and `CLAUDE.md`; `.dockerignore` excludes
+both tooling directories from image contexts. The existing worktree's local
+copies remain present, and `entire status` reports Codex enabled with automatic
+checkpoint pushing disabled. `git diff --check` passes. This checks source
+configuration, not a new Codex session or a Docker build. Earlier Git history
+still contains the former tracked files; removing them from the current tree
+does not erase historical commits.
+
 [Measured evidence](entire-native-development-20261115.json) records initial
 indexing, query latency, coverage and remaining rollout checks. These are local
-observations, not a performance improvement claim. Graph queries returned source
-locations; the source anchors are checked separately. Parser limitations remain
+observations from the earlier setup, not a performance improvement claim. Graph
+queries returned source locations; the source anchors are checked separately.
+Parser limitations remain
 visible. Runtime tests and production builds are unnecessary for this config-only
 change; no application code is modified.
 

@@ -124,6 +124,8 @@ benchmark/cybench/
 benchmark/cybergym/
 
 # Codex / OMX runtime artefacts (never committed)
+.codex/
+.entire/
 .omx/
 .env.bak.*
 benchmark/results/XBEN-*-24/run-loop*.log
