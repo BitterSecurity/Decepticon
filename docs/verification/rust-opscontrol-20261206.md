@@ -12,7 +12,11 @@ The focused `opscontrol::tests` suite passed 2/2. Its test daemon accepted
 real HTTP requests on a temporary Unix socket. It checked the start route,
 encoded engagement query, `starting` to `running` to `stopped` reminders,
 deduplication, and isolation from another engagement's workload. The
-existing `agent::tests` suite passed 16/16 after the graph builder change.
+same socket test ran the Quantum coordinator graph with a scripted test
+model, called `ops_start`, and observed the trusted `eng-1` query on the
+daemon request. The scripted model is compiled only under `#[cfg(test)]`;
+the server still constructs `ChatOpenAi` from its required model settings.
+The existing `agent::tests` suite passed 16/16 after the graph builder change.
 The server now shares one notification middleware across graph recompiles;
 the socket test exercises deduplication through a cloned middleware handle.
 The tool obtains its engagement tag from the run's `configurable` context,

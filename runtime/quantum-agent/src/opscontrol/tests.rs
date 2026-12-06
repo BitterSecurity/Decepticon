@@ -1,4 +1,8 @@
 use super::*;
+use crate::agent::{AgentBuild, build_agent_with_ops};
+use quantum_agent_harness::prelude::{
+    GenericFakeChatModel, Input, ModelInfo, RunOpts, Saver, StateBackend, invoke,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
@@ -74,7 +78,7 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
     assert_eq!(client.health().await.unwrap()["backend"], "test");
     client.stop("ad").await.unwrap();
     client.cleanup("eng 1").await.unwrap();
-    let notification = Arc::new(OpsNotificationMiddleware::new(client));
+    let notification = Arc::new(OpsNotificationMiddleware::new(client.clone()));
     let reused_graph_notification = notification.clone();
     assert_eq!(reused_graph_notification.poll("eng-1").await, None);
     let ready = notification.poll("eng-1").await.unwrap();
@@ -109,6 +113,55 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
             .unwrap()
             .iter()
             .any(|line| line.starts_with("POST /v1/engagements/eng%201/cleanup "))
+    );
+    let graph = build_agent_with_ops(
+        AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "ops_start",
+                        json!({"workload":"ad"}),
+                        "ops-1",
+                    )],
+                ),
+                messages::ai("ready", None, &[]),
+            ])),
+            role: "decepticon".into(),
+            system_prompt: "Coordinate".into(),
+            backend: Arc::new(StateBackend),
+            subagents: vec![],
+            tools: tools(client),
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        },
+        Some(notification),
+    )
+    .unwrap();
+    let mut events = Vec::new();
+    invoke(
+        &Arc::new(graph),
+        &Saver::memory(),
+        "ops-tool-thread",
+        Input::Value(json!({"messages":[messages::human("Start AD tools.", None)]})),
+        &RunOpts {
+            context: Some(json!({"engagement_name":"eng-1"})),
+            ..Default::default()
+        },
+        &mut |event| events.push(event),
+    )
+    .await
+    .unwrap();
+    assert!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.starts_with("POST /v1/profiles/ad/start?engagement=eng-1 "))
     );
     daemon.abort();
 }
