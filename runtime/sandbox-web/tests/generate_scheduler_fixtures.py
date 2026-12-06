@@ -96,16 +96,21 @@ def main():
         sent = []
         pending = iter(case["responses"])
 
-        def probe(url, *, impersonate, referer, timeout):
+        def probe(url, *, impersonate, referer, timeout, scope_check=None):
             sent.append({"url": url, "impersonate": impersonate, "referer": referer})
             return response_for(next(pending), url)
 
         fetch_chain._curl_probe = probe
         allowed = None
         if case["scope"] == "deny_all":
-            allowed = lambda _: False
+
+            def allowed(_):
+                return False
         elif case["scope"] == "original_only":
-            allowed = lambda value: value == case["url"]
+
+            def allowed(value):
+                return value == case["url"]
+
         result = fetch_chain._fetch_core(
             case["url"],
             max_attempts=case.get("max_attempts"),

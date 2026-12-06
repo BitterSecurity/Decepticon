@@ -54,12 +54,10 @@ class TestCompilation:
         assert "host" not in endpoint
         assert "protocol" not in endpoint
 
-    def test_osint_allowance_section_present(self, monkeypatch) -> None:
-        monkeypatch.delenv("DECEPTICON_OSINT_EGRESS_HOSTS", raising=False)
+    def test_engagement_policy_has_no_public_web_exception(self) -> None:
         compiled = _compile({"in_scope": ["example.com"]})
-        osint = compiled.policy["network_policies"]["osint_allowance"]
-        hosts = {ep["host"] for ep in osint["endpoints"]}
-        assert hosts == {"duckduckgo.com", "html.duckduckgo.com"}
+        assert set(compiled.policy["network_policies"]) == {"roe_in_scope"}
+        assert {ep["host"] for ep in _roe_section(compiled)["endpoints"]} == {"example.com"}
 
     def test_deterministic_across_rule_order(self) -> None:
         one = _compile({"in_scope": ["a.example.com", "b.example.com", "c.example.com"]})
@@ -200,11 +198,11 @@ class TestMixedScopeGrammar:
         assert cidr["allowed_ips"] == ["10.10.0.0/24"]
         assert cidr["enforcement"] == "enforce"
 
-    def test_cidr_only_compiles_with_osint_allowance(self) -> None:
+    def test_cidr_only_compiles_without_public_web_exception(self) -> None:
         compiled = _compile({"in_scope": ["10.10.0.0/24"]})
         assert compiled.errors == ()
         sections = compiled.policy["network_policies"]
-        assert "osint_allowance" in sections
+        assert set(sections) == {"roe_in_scope"}
         endpoint = sections["roe_in_scope"]["endpoints"][0]
         assert endpoint["allowed_ips"] == ["10.10.0.0/24"]
         assert endpoint["enforcement"] == "enforce"
@@ -264,21 +262,24 @@ def test_long_workspace_and_same_basename_never_drop_identity_or_policy(tmp_path
     assert all(name.startswith("dcpt-") and len(name) == 19 for name in names)
 
 
-@pytest.mark.parametrize(
-    "denial",
-    [{"out_of_scope": ["*.duckduckgo.com"]}, {"forbidden_destinations": ["duckduckgo.com"]}],
-)
-def test_osint_allowance_cannot_reintroduce_explicit_denial(denial):
-    compiled = _compile({"in_scope": ["example.com"], **denial})
-    assert not compiled.errors
-    hosts = {
-        entry["host"]
-        for entry in compiled.policy["network_policies"]["osint_allowance"]["endpoints"]
+def test_removed_public_web_exception_changes_engagement_binding(tmp_path):
+    import hashlib
+    import json
+
+    compiled = _compile({"in_scope": ["example.com"]})
+    old_policy = {**compiled.policy, "network_policies": dict(compiled.policy["network_policies"])}
+    old_policy["network_policies"]["osint_allowance"] = {
+        "name": "osint-allowance",
+        "endpoints": [{"host": "duckduckgo.com", "ports": [80, 443]}],
+        "binaries": [{"path": "**"}],
     }
-    if "out_of_scope" in denial:
-        assert "html.duckduckgo.com" not in hosts
-    else:
-        assert "duckduckgo.com" not in hosts
+    old_hash = hashlib.sha256(
+        json.dumps(old_policy, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert compiled.canonical_hash != old_hash
+    assert sandbox_name(str(tmp_path), compiled.canonical_hash) != sandbox_name(
+        str(tmp_path), old_hash
+    )
 
 
 def test_unenforced_controls_are_reported_not_dropped():

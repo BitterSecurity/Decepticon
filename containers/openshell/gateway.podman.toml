@@ -44,8 +44,8 @@ gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.podman]
 default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
-sandbox_runtime_image = "ghcr.io/nvidia/openshell/sandbox:latest"
-supervisor_image      = "ghcr.io/nvidia/openshell/supervisor:latest"
+sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.11"
+supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.11"
 image_pull_policy     = "if_not_present"
 # Empty -> the driver auto-selects loopback on Linux using the gateway port.
 grpc_endpoint         = ""

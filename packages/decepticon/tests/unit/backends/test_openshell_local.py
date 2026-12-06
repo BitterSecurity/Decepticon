@@ -184,7 +184,8 @@ class TestEnumSymbols:
         assert _apply_enum_symbols({"access": "read-write"}) == {
             "access": "NETWORK_ACCESS_PRESET_READ_WRITE"
         }
-        assert _apply_enum_symbols({"tls": "skip"}) == {"tls": "skip"}
+        assert _apply_enum_symbols({"tls": "skip"}) == {"tls": "NETWORK_TLS_MODE_SKIP"}
+        assert _apply_enum_symbols({"custom": "skip"}) == {"custom": "skip"}
 
 
 class TestResolveLocalBinding:

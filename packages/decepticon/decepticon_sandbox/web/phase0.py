@@ -37,6 +37,10 @@ class _PhaseBlocked(Exception):
     as a failed attempt rather than crashing the router."""
 
 
+def _failure_note(error: Exception) -> str:
+    return str(error) if isinstance(error, _PhaseBlocked) else type(error).__name__
+
+
 # --- low-level helpers -------------------------------------------------------
 def _cffi_get(
     url: str,
@@ -45,30 +49,23 @@ def _cffi_get(
     timeout: int = 15,
     scope_check: Optional[Callable[[str], bool]] = None,
 ):
-    # Decepticon security adaptation: Phase-0 reaches THIRD-PARTY hosts
-    # (syndication CDNs, oEmbed). Gate every fetch by RoE scope (when supplied)
-    # and ALWAYS by SSRF safety so an attacker-influenced URL cannot pivot the
-    # sandbox onto internal/metadata addresses.
-    if scope_check is not None and not scope_check(url):
-        raise _PhaseBlocked(f"roe_out_of_scope:{url}")
-    from . import safety
+    from .transport import POOL
 
-    allowed, reason = safety.classify_url(url, allow_private=safety.allow_private_default())
-    if not allowed:
-        raise _PhaseBlocked(f"ssrf_blocked:{reason}")
-    from curl_cffi import requests as r  # lazy: engine works even if missing
-
-    return r.get(
+    resp, err = POOL.request(
         url,
-        impersonate=impersonate,  # type: ignore[arg-type]
+        impersonate=impersonate,
         timeout=timeout,
-        headers={
+        extra_headers={
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9,ko;q=0.8",
         },
-        allow_redirects=True,
-        http_version=safety.http_version_for(url),
+        scope_check=scope_check,
     )
+    if err is not None:
+        if err.startswith(("roe_", "ssrf_")):
+            raise _PhaseBlocked(err)
+        raise RuntimeError(err)
+    return resp
 
 
 def _host(url: str) -> str:
@@ -137,7 +134,7 @@ def _reddit(url: str, timeout: int, scope_check=None) -> dict:
                 "attempts": attempts,
             }
     except Exception as e:
-        attempts.append(_attempt("reddit", "rss", False, 0, "", f"{type(e).__name__}"))
+        attempts.append(_attempt("reddit", "rss", False, 0, "", _failure_note(e)))
 
     # Route 2: JSON via curl_cffi (often 403 now, but try — cheap).
     try:
@@ -163,7 +160,7 @@ def _reddit(url: str, timeout: int, scope_check=None) -> dict:
                 "attempts": attempts,
             }
     except Exception as e:
-        attempts.append(_attempt("reddit", "json", False, 0, "", f"{type(e).__name__}"))
+        attempts.append(_attempt("reddit", "json", False, 0, "", _failure_note(e)))
 
     return {
         "platform": "reddit",
@@ -213,7 +210,7 @@ def _x(url: str, timeout: int, scope_check=None) -> dict:
                     "attempts": attempts,
                 }
         except Exception as e:
-            attempts.append(_attempt("x", "tweet-result", False, 0, "", f"{type(e).__name__}"))
+            attempts.append(_attempt("x", "tweet-result", False, 0, "", _failure_note(e)))
         try:
             ourl = f"https://publish.twitter.com/oembed?url=https://twitter.com/i/status/{tid}&omit_script=1"
             x = _cffi_get(ourl, timeout=timeout, scope_check=scope_check)
@@ -239,7 +236,7 @@ def _x(url: str, timeout: int, scope_check=None) -> dict:
                     "attempts": attempts,
                 }
         except Exception as e:
-            attempts.append(_attempt("x", "oembed", False, 0, "", f"{type(e).__name__}"))
+            attempts.append(_attempt("x", "oembed", False, 0, "", _failure_note(e)))
     else:  # profile timeline → syndication (rate-limit-prone; retry once)
         handle = urlsplit(url).path.strip("/").split("/")[0]
         _reserved = {
@@ -285,7 +282,7 @@ def _x(url: str, timeout: int, scope_check=None) -> dict:
                             False,
                             0,
                             "",
-                            f"{type(e).__name__}",
+                            _failure_note(e),
                         )
                     )
 
@@ -302,6 +299,20 @@ def _x(url: str, timeout: int, scope_check=None) -> dict:
 # --- youtube -----------------------------------------------------------------
 def _youtube(url: str, timeout: int, scope_check=None) -> dict:
     attempts: list[dict] = []
+    from . import safety
+
+    if safety.public_web_session():
+        attempts.append(
+            _attempt("youtube", "yt-dlp", False, 0, "", "public_web_yt_dlp_unavailable")
+        )
+        return {
+            "platform": "youtube",
+            "ok": False,
+            "route": None,
+            "content": "",
+            "final_url": url,
+            "attempts": attempts,
+        }
     # yt-dlp fetches the raw URL itself — gate it (RoE + SSRF) before handing the
     # attacker-influenceable URL to the subprocess.
     if scope_check is not None and not scope_check(url):
@@ -314,8 +325,6 @@ def _youtube(url: str, timeout: int, scope_check=None) -> dict:
             "final_url": url,
             "attempts": attempts,
         }
-    from . import safety
-
     _allowed, _reason = safety.classify_url(url, allow_private=safety.allow_private_default())
     if not _allowed:
         attempts.append(_attempt("youtube", "yt-dlp", False, 0, "", f"ssrf_blocked:{_reason}"))
@@ -349,7 +358,7 @@ def _youtube(url: str, timeout: int, scope_check=None) -> dict:
     except FileNotFoundError:
         attempts.append(_attempt("youtube", "yt-dlp", False, 0, "", "yt-dlp not installed"))
     except Exception as e:
-        attempts.append(_attempt("youtube", "yt-dlp", False, 0, "", f"{type(e).__name__}"))
+        attempts.append(_attempt("youtube", "yt-dlp", False, 0, "", _failure_note(e)))
     return {
         "platform": "youtube",
         "ok": False,
@@ -424,7 +433,7 @@ def _github(url: str, timeout: int, scope_check=None) -> dict:
                 "attempts": attempts,
             }
     except Exception as e:
-        attempts.append(_attempt("github", "repos-api", False, 0, "", f"{type(e).__name__}"))
+        attempts.append(_attempt("github", "repos-api", False, 0, "", _failure_note(e)))
     return {
         "platform": "github",
         "ok": False,
@@ -485,7 +494,7 @@ def _npm(url: str, timeout: int, scope_check=None) -> dict:
                 "attempts": attempts,
             }
     except Exception as e:
-        attempts.append(_attempt("npm", "registry", False, 0, "", f"{type(e).__name__}"))
+        attempts.append(_attempt("npm", "registry", False, 0, "", _failure_note(e)))
     return {
         "platform": "npm",
         "ok": False,
@@ -536,7 +545,7 @@ def _pypi(url: str, timeout: int, scope_check=None) -> dict:
                 "attempts": attempts,
             }
     except Exception as e:
-        attempts.append(_attempt("pypi", "json-api", False, 0, "", f"{type(e).__name__}"))
+        attempts.append(_attempt("pypi", "json-api", False, 0, "", _failure_note(e)))
     return {
         "platform": "pypi",
         "ok": False,

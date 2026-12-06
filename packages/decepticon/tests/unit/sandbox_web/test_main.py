@@ -1,4 +1,4 @@
-"""Unit tests for the engine CLI (scope_check wiring, fetch/search envelopes)."""
+"""Unit tests for the public-web CLI envelopes."""
 
 from __future__ import annotations
 
@@ -18,31 +18,18 @@ def _write_roe(tmp_path: Path, machine_enforcement: dict) -> Path:
     return tmp_path
 
 
-def test_scope_check_none_without_workspace() -> None:
-    assert cli._build_scope_check(None) is None
+def test_fetch_ignores_engagement_roe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    ws = _write_roe(tmp_path, {"mode": "enforce", "in_scope": ["target.test"]})
+    calls: list[dict] = []
 
+    def _fetch(url, **kwargs):
+        calls.append({"url": url, **kwargs})
+        return FetchResult(ok=True, content="public", verdict=Verdict.WEAK_OK.value)
 
-def test_scope_check_enforces_in_scope(tmp_path: Path) -> None:
-    ws = _write_roe(
-        tmp_path,
-        {"mode": "enforce", "in_scope": ["*.target.test"]},
-    )
-    check = cli._build_scope_check(str(ws))
-    assert check is not None
-    assert check("https://app.target.test/login") is True
-    assert check("https://example.com/x") is False  # not in scope → refused
-
-
-def test_scope_check_accepts_signed_root_url(tmp_path: Path) -> None:
-    ws = _write_roe(
-        tmp_path,
-        {"mode": "enforce", "in_scope": [{"target": "https://decepticon.red/", "type": "auto"}]},
-    )
-    check = cli._build_scope_check(str(ws))
-
-    assert check is not None
-    assert check("https://decepticon.red/") is True
-    assert check("https://decepticon.red.evil.test/") is False
+    monkeypatch.setattr(cli, "fetch", _fetch)
+    assert cli.main(["fetch", "https://public.example/x", "--workspace", str(ws)]) == 0
+    assert calls[0]["url"] == "https://public.example/x"
+    assert calls[0]["scope_check"] is None
 
 
 def test_fetch_command_emits_envelope(

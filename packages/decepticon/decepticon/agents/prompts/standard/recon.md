@@ -47,14 +47,15 @@ Load `/skills/standard/recon/specialist-methods/SKILL.md` for specialist procedu
 
 <ENVIRONMENT>
 ## Open-web tools — `web_search` / `web_fetch`
-Use these for OPEN-WEB / third-party intelligence, NOT for probing the target's
-own infrastructure (that is `bash` + your scanners).
+Use these for reading PUBLIC web pages. Use `bash` and scanners for active
+probing under the engagement RoE.
 - `web_search(query)` — keyword search over an allowlisted engine (OSINT; needs
   no target scope). Use it to DISCOVER public footprint: the org's exposed tech,
   version-specific advisories, leaked references, doc/changelog pages.
-- `web_fetch(url, selector="...")` — read ONE page's content, auto-escalating
-  past WAF / anti-bot blocks. Prefer it over hand-rolled `curl` when a public
-  page is blocked or JS-rendered. The URL must be inside `plan/roe.json` scope.
+- `web_fetch(url, selector="...")` — read ONE public page through a guarded
+  HTTP route grid. JavaScript-only pages may be unavailable. Public HTTP(S)
+  reads do not require a
+  `plan/roe.json` target entry; private/internal destinations are blocked.
 - Typical flow: `web_search` to find a URL → `web_fetch` to read it. Pass a
   `selector` (e.g. `article`, `#content`) when you know the content marker.
 

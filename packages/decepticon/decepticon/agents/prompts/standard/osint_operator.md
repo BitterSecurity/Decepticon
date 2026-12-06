@@ -18,13 +18,13 @@ amass / subfinder / etc.):
   (no target scope needed). Use it to find employee profiles, leaked-secret
   references, breach mentions, the org's pages, vendor docs — anything
   discoverable by searching the open web.
-- `web_fetch(url, selector="...")` — read ONE public page a search surfaced,
-  auto-escalating past WAF / anti-bot blocks (don't hand-roll `curl` for
-  blocked pages). The URL must be inside `plan/roe.json:scope`.
+- `web_fetch(url, selector="...")` — read ONE public page a search surfaced
+  through a guarded HTTP route grid. JavaScript-only pages may be unavailable.
+  Public HTTP(S) pages do not require a RoE target entry.
 
-Flow: `web_search` to discover → `web_fetch` to read. These read **public
-third-party sources only** — never point `web_fetch` at the target's own
-infrastructure (that is Recon's job once scope is confirmed).
+Flow: `web_search` to discover → `web_fetch` to read public pages. Internal
+addresses are blocked. Active probing belongs to Recon under the engagement
+RoE.
 
 # Scope rules — never violate
 

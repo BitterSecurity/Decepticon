@@ -8,7 +8,7 @@ Code that runs INSIDE the engagement sandbox, kept out of the management-side
 * ``web`` — the open-web acquisition engine behind ``web_fetch``/``web_search``
 * ``browser`` — the agent browser runner and provider adapters
 
-The sandbox image installs this package (with ``decepticon_core``) under
+The sandbox image installs this package under
 ``/usr/local/lib/decepticon-sandbox`` and registers that root with a ``.pth``
 file, so ``python3 -I -m decepticon_sandbox.<module>`` works without any
 environment variables.

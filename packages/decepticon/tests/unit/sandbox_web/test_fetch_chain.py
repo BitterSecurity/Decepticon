@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from decepticon_sandbox.web import fetch_chain
-from decepticon_sandbox.web.fetch_chain import fetch
+from decepticon_sandbox.web.fetch_chain import Attempt, _give_up, fetch
 from decepticon_sandbox.web.validators import SMALL_BODY_THRESHOLD, Verdict
 
 
@@ -77,10 +77,69 @@ def test_input_url_out_of_scope_is_refused(monkeypatch: pytest.MonkeyPatch) -> N
     assert r.stop_reason == "roe_refused"
 
 
+def test_redirect_scope_refusal_preserves_grid_and_suppresses_browser_advice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    received: list[object] = []
+
+    def scope(u: str) -> bool:
+        return urlsplit(u).hostname == "example.com" and urlsplit(u).path != "/outside"
+
+    def probe(url: str, **kwargs):
+        received.append(kwargs.get("scope_check"))
+        return None, "roe_redirect_blocked:https://example.com/outside"
+
+    _patch_probe(monkeypatch, probe)
+    r = fetch(
+        "https://example.com/start",
+        scope_check=scope,
+        enable_phase0=False,
+        enable_learning=False,
+        enable_playwright=True,
+    )
+
+    assert len(received) > 1 and all(received_scope is scope for received_scope in received)
+    assert r.stop_reason == "roe_redirect_blocked"
+    assert r.untried_routes == []
+    assert not r.needs_agent_browser
+    assert any(a.phase == "grid" and a.executor == "curl_cffi" for a in r.trace)
+
+
+def test_safety_trace_suppresses_hints_even_with_stale_budget_reason() -> None:
+    trace = [
+        Attempt(
+            phase="grid",
+            executor="curl_cffi",
+            url="https://example.com/start",
+            url_transform="original",
+            impersonate="chrome",
+            referer="",
+            verdict=Verdict.CHALLENGE.value,
+            error="ssrf_redirect_blocked:ip_blocked:127.0.0.1" if i == 2 else None,
+        )
+        for i in range(3)
+    ]
+    result = _give_up(
+        trace,
+        "cloudflare_turnstile",
+        None,
+        trace[-1],
+        None,
+        planned=3,
+        executed=3,
+        grid_exhausted=False,
+        stop_reason="budget",
+    )
+
+    assert result.untried_routes == []
+    assert not result.needs_agent_browser
+    assert "browser_navigate" not in result.summary
+
+
 def test_challenge_then_grid_success(monkeypatch: pytest.MonkeyPatch) -> None:
     state = {"calls": 0}
 
-    def probe(url: str, *, impersonate: str, referer: str, timeout: int = 20):
+    def probe(url: str, *, impersonate: str, referer: str, timeout: int = 20, scope_check=None):
         state["calls"] += 1
         if state["calls"] == 1:
             return _FakeResp(text=_CHALLENGE_BODY, cookies={"_abck": "x"}), None
@@ -96,7 +155,7 @@ def test_challenge_then_grid_success(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_transform_hop_out_of_scope_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
     fetched_hosts: list[str] = []
 
-    def probe(url: str, *, impersonate: str, referer: str, timeout: int = 20):
+    def probe(url: str, *, impersonate: str, referer: str, timeout: int = 20, scope_check=None):
         fetched_hosts.append(urlsplit(url).hostname or "")
         return _FakeResp(text=_CHALLENGE_BODY, cookies={"_abck": "x"}), None
 

@@ -59,8 +59,9 @@ dependencies = [
     # Open-web engine (decepticon_sandbox/web) — runs inside the sandbox, which
     # mounts decepticon as /deps/decepticon, so its pure-Python parse deps ride
     # the main install set (same rationale as the FastAPI/uvicorn note below).
-    # The network tier (curl_cffi) is heavier and stays sandbox-image-only; unit
-    # tests mock it. beautifulsoup4 backs the validator's success_selector proof.
+    # The network tier (curl_cffi) stays out of production dependencies; the
+    # root dev group provides it for real loopback transport tests in CI.
+    # beautifulsoup4 backs the validator's success_selector proof.
     "beautifulsoup4>=4.12.0",
     "publicsuffixlist>=1.1.2.20261204,<2",
     # Sandbox HTTP daemon — the FastAPI app that ships inside the
@@ -118,10 +119,8 @@ blue = ["bs-autobot>=0.1.1"]
 # OpenShell kernel-boundary transport: the local admission resolver converts
 # the compiled RoE policy into the SDK's SandboxSpec proto and manages the
 # sandbox lifecycle. Without it the openshell provider stays unavailable.
-# Keep the SDK at or below the target gateway's minor version: a newer SDK
-# against an older gateway is unqualified skew (0.1.6 SDK → 0.1.5 gateway
-# shares protocol v1, but is not a tested pairing).
-openshell = ["openshell>=0.1.6,<0.2"]
+# Pin the SDK to the gateway's qualified release. The compose stack uses 0.1.11.
+openshell = ["openshell==0.1.11"]
 all = ["decepticon[neo4j,telemetry,mcp,blue,openshell]"]
 
 [project.scripts]
