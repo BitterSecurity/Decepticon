@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use decepticon_quantum_runtime::{
     AgentBuild,
@@ -6,7 +6,9 @@ use decepticon_quantum_runtime::{
     bash::admitted_bash_tools,
     build_agent, build_autohunt_agent, build_delegated_agent,
     model_override::ModelOverrideMiddleware,
-    operator_api, planning, roles,
+    operator_api, planning,
+    role_models::{RoleModelAssignment, RoleModelCatalog},
+    roles,
     run_controls::RunControlsMiddleware,
     sandbox::{
         backend::admitted_engagement_backend, local::LocalBindingResolver, roe::PolicyOptions,
@@ -22,15 +24,38 @@ use quantum_agent_harness::prelude::*;
 
 #[derive(Clone)]
 struct SpecialistEnvironment {
-    model: Arc<ChatOpenAi>,
-    model_info: ModelInfo,
-    model_config: OpenAiConfig,
-    model_name: String,
+    assignments: Arc<BTreeMap<String, RoleModelAssignment>>,
+    model_template: OpenAiConfig,
     language: String,
     backend: BackendRef,
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
+}
+
+fn role_model(
+    assignments: &BTreeMap<String, RoleModelAssignment>,
+    template: &OpenAiConfig,
+    role: &str,
+) -> Result<
+    (
+        Arc<ChatOpenAi>,
+        ModelInfo,
+        OpenAiConfig,
+        RoleModelAssignment,
+    ),
+    String,
+> {
+    let assignment = assignments
+        .get(role)
+        .ok_or_else(|| format!("no model assignment for role {role}"))?
+        .clone();
+    let mut config = template.clone();
+    config.model = assignment.primary.clone();
+    config.temperature = Some(assignment.temperature);
+    let model = Arc::new(ChatOpenAi::new(config.clone()).map_err(|error| error.to_string())?);
+    let info = ModelInfo::openai(&model, None);
+    Ok((model, info, config, assignment))
 }
 
 struct OpenShellGraphTools {
@@ -51,33 +76,37 @@ impl SpecialistEnvironment {
 
     fn build_with_mode(&self, name: &str, delegated: bool) -> Result<Graph, Fail> {
         let role = roles::graph_role(name);
+        let (model, model_info, model_config, assignment) =
+            role_model(&self.assignments, &self.model_template, role)
+                .map_err(|error| Fail::Py("ValueError", error))?;
         let has_bash = roles::has_bash(name) && !self.bash_tools.is_empty();
         let specialist_prompt = prompt::render_at(
             name,
             has_bash,
             chrono::Utc::now(),
             &self.language,
-            &self.model_name,
+            &assignment.primary,
             claude_compat_enabled(),
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
         let options = AgentBuild {
-            model: self.model.clone(),
+            model,
             role: role.into(),
             system_prompt: specialist_prompt,
             backend: self.backend.clone(),
             subagents: vec![],
             tools: roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend),
-            model_info: self.model_info.clone(),
+            model_info,
             step_budget: roles::default_step_budget(name),
             sandbox_notification: self.sandbox_notification.clone(),
             model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
                 role.into(),
-                self.model_config.clone(),
+                model_config.clone(),
             ))),
-            run_controls: Some(Arc::new(RunControlsMiddleware::openai(
+            run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
                 role.into(),
-                self.model_config.clone(),
+                model_config,
+                assignment.fallbacks,
             ))),
         };
         if delegated {
@@ -193,12 +222,35 @@ fn main() {
     quantum_agent_api::launch::main_with(|setup: &mut Setup| {
         setup.routes(operator_api::routes());
         let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
-        let model_name = required("DECEPTICON_QUANTUM_MODEL")?;
         let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
-        let prompt = system_prompt(&model_name)?;
-        let model_config = OpenAiConfig::new(base_url, model_name.clone()).api_key_file(key_file);
-        let model = Arc::new(ChatOpenAi::new(model_config.clone()).map_err(|e| e.to_string())?);
-        let model_info = ModelInfo::openai(&model, None);
+        if std::fs::read_to_string(&key_file)
+            .ok()
+            .is_none_or(|key| key.trim().is_empty())
+        {
+            return Err(format!(
+                "DECEPTICON_QUANTUM_MODEL_KEY_FILE is missing, unreadable or empty: {key_file}"
+            ));
+        }
+        if [
+            "DECEPTICON_FORCED_MODEL",
+            "DECEPTICON_DESKTOP_MODEL",
+            "DECEPTICON_QUANTUM_MODEL",
+        ]
+        .iter()
+        .all(|key| {
+            std::env::var(key)
+                .ok()
+                .is_none_or(|model| model.trim().is_empty())
+        }) && std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() != Ok("litellm")
+        {
+            return Err("role profile aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm with a LiteLLM proxy endpoint and registered routes".into());
+        }
+        let assignments =
+            Arc::new(RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?);
+        let template = OpenAiConfig::new(base_url, "unused-template-model").api_key_file(key_file);
+        let (model, model_info, model_config, coordinator_assignment) =
+            role_model(&assignments, &template, "decepticon")?;
+        let prompt = system_prompt(&coordinator_assignment.primary)?;
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
         let (backend, specialist_bash_tools, specialist_web_tools, sandbox_notification) =
             openshell_graph_tools()?
@@ -212,10 +264,8 @@ fn main() {
                 })
                 .unwrap_or_else(|| (Arc::new(StateBackend), Vec::new(), Vec::new(), None));
         let specialist_environment = SpecialistEnvironment {
-            model: model.clone(),
-            model_info: model_info.clone(),
-            model_config: model_config.clone(),
-            model_name: model_name.clone(),
+            assignments: assignments.clone(),
+            model_template: template.clone(),
             language: language.clone(),
             backend: backend.clone(),
             bash_tools: specialist_bash_tools,
@@ -224,12 +274,14 @@ fn main() {
         };
         let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")
             .unwrap_or_else(|_| "/workspace".into());
-        let planning_model = model.clone();
-        let planning_model_info = model_info.clone();
-        let planning_model_config = model_config.clone();
-        let planning_model_name = model_name.clone();
+        let planning_assignments = assignments.clone();
+        let planning_template = template.clone();
         let planning_language = language.clone();
         let planning_graph = move |graph_name: &'static str| {
+            let role = roles::graph_role(graph_name);
+            let (planning_model, planning_model_info, planning_model_config, planning_assignment) =
+                role_model(&planning_assignments, &planning_template, role)
+                    .map_err(|error| Fail::Py("ValueError", error))?;
             let (planning_backend, marker_backend) =
                 planning::local_backend::local_backends(&planning_root)
                     .map_err(|error| Fail::Py("ValueError", error))?;
@@ -238,13 +290,13 @@ fn main() {
                 false,
                 chrono::Utc::now(),
                 &planning_language,
-                &planning_model_name,
+                &planning_assignment.primary,
                 claude_compat_enabled(),
             )
             .map_err(|error| Fail::Py("ValueError", error))?;
             let options = AgentBuild {
                 model: planning_model.clone(),
-                role: "soundwave".into(),
+                role: role.into(),
                 system_prompt: planning_prompt,
                 backend: planning_backend.clone(),
                 subagents: vec![],
@@ -256,12 +308,13 @@ fn main() {
                 step_budget: Some(200),
                 sandbox_notification: None,
                 model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                    "soundwave".into(),
+                    role.into(),
                     planning_model_config.clone(),
                 ))),
-                run_controls: Some(Arc::new(RunControlsMiddleware::openai(
-                    "soundwave".into(),
-                    planning_model_config.clone(),
+                run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
+                    role.into(),
+                    planning_model_config,
+                    planning_assignment.fallbacks,
                 ))),
             };
             if graph_name == "autohunt" {
@@ -299,9 +352,10 @@ fn main() {
                     "decepticon".into(),
                     model_config.clone(),
                 ))),
-                run_controls: Some(Arc::new(RunControlsMiddleware::openai(
+                run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
                     "decepticon".into(),
                     model_config.clone(),
+                    coordinator_assignment.fallbacks.clone(),
                 ))),
             })
         })?;

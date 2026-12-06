@@ -71,10 +71,17 @@ fn graph(error: &'static str, seen: Calls) -> Graph {
             },
         ))
     });
-    graph_with_factory(error, seen, factory)
+    graph_with_factory(error, seen, factory, Vec::new())
 }
 
-fn graph_with_factory(error: &'static str, seen: Calls, factory: ModelFactory) -> Graph {
+fn graph_with_factory(
+    error: &'static str,
+    seen: Calls,
+    factory: ModelFactory,
+    defaults: Vec<String>,
+) -> Graph {
+    let mut middleware = RunControlsMiddleware::with_factory("decepticon".into(), factory);
+    middleware.default_fallbacks = defaults;
     build_agent(AgentBuild {
         model: Arc::new(ScriptedModel {
             name: "primary".into(),
@@ -90,10 +97,7 @@ fn graph_with_factory(error: &'static str, seen: Calls, factory: ModelFactory) -
         step_budget: None,
         sandbox_notification: None,
         model_override: None,
-        run_controls: Some(Arc::new(RunControlsMiddleware::with_factory(
-            "decepticon".into(),
-            factory,
-        ))),
+        run_controls: Some(Arc::new(middleware)),
     })
     .expect("graph")
 }
@@ -185,6 +189,7 @@ async fn failed_fallback_binding_advances_to_next_candidate() {
         "OpenAITimeoutError",
         seen.clone(),
         factory,
+        Vec::new(),
     ));
     graph
         .invoke(json!({
@@ -197,4 +202,54 @@ async fn failed_fallback_binding_advances_to_next_candidate() {
         *seen.lock().expect("calls"),
         [("primary".into(), None), ("working".into(), None)]
     );
+}
+
+#[tokio::test]
+async fn default_chain_is_used_only_without_an_explicit_model() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let fallback_seen = seen.clone();
+    let factory: ModelFactory = Arc::new(move |id| {
+        Ok((
+            Arc::new(ScriptedModel {
+                name: id.into(),
+                error: None,
+                seen: fallback_seen.clone(),
+            }),
+            ModelInfo {
+                name: Some(id.into()),
+                ..Default::default()
+            },
+        ))
+    });
+    let graph = Arc::new(graph_with_factory(
+        "OpenAITimeoutError",
+        seen.clone(),
+        factory,
+        vec!["profile/backup".into()],
+    ));
+    graph
+        .invoke(json!({"messages": [{"role": "user", "content": "continue"}]}))
+        .await
+        .expect("profile fallback response");
+    assert_eq!(
+        *seen.lock().expect("calls"),
+        [("primary".into(), None), ("profile/backup".into(), None)]
+    );
+    seen.lock().expect("calls").clear();
+    let result = invoke(
+        &graph,
+        &Saver::memory(),
+        "explicit-model",
+        Input::Value(json!({
+            "messages": [{"role": "user", "content": "continue"}]
+        })),
+        &RunOpts {
+            context: Some(json!({"model_override": "explicit/selected"})),
+            ..Default::default()
+        },
+        &mut |_| {},
+    )
+    .await;
+    assert!(result.is_err());
+    assert_eq!(*seen.lock().expect("calls"), [("primary".into(), None)]);
 }

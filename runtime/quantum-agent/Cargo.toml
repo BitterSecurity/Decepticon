@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 axum = "0.8"
-quantum-agent-harness = "=0.0.1"
+quantum-agent-harness = "=0.0.2"
 quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
 quantum-agent-sdk = "=0.0.1"
 openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b03ec2d43c574ebe8df85426ddb7ceb98fc50c2" }
