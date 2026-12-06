@@ -33,6 +33,16 @@ operations.
   The server check finished in 2m 16s, library and server Clippy passed with
   `-D warnings`, and Rust format and diff checks passed. Independent source
   review found and verified the fix for an enum-error detail that could have
-  echoed input. The release Docker image and live CLI flow are pending.
+  echoed input.
+- An opt-in cross-runtime test ran the actual Node.js 24 TypeScript CLI
+  `/scope import candidate.json --confirm` handler against the Rust Axum
+  route, without a mock validation server. It passed 1/1 in 0.30s after a
+  3.77s incremental compile. The handler installed the exact fixture bytes
+  into a unique temporary `plan/roe.json` and reported the existing success
+  event. The test's `operator_api` Clippy target passed with `-D warnings`.
+  The fixture has no `machine_enforcement`, so this verifies operator
+  preflight and import only; it does not grant target access or start an
+  OpenShell sandbox. A release Docker image and whole CLI/TUI app run remain
+  pending.
 - This work does not register the optional `vulnresearch` graphs, add bundle
   operations, change OpenShell admission or switch default Compose.

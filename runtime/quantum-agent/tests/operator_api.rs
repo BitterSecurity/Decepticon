@@ -1,10 +1,57 @@
 use decepticon_quantum_runtime::operator_api;
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use tokio::process::Command;
 
 const ROE_FIXTURE: &[u8] =
     include_bytes!("../../../clients/cli/src/commands/__fixtures__/roe.json");
 const MAX_ROE_BYTES: usize = 1_048_576;
+
+#[tokio::test]
+#[ignore = "requires Node.js 24 for the actual TypeScript CLI command"]
+async fn live_cli_scope_import_uses_rust_roe_preflight() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes()).await.unwrap();
+    });
+    let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    std::fs::write(workspace.path().join("candidate.json"), ROE_FIXTURE).unwrap();
+    let loader = workspace.path().join("ts-loader.mjs");
+    std::fs::write(
+        &loader,
+        "import { registerHooks } from 'node:module'; registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith('./') && specifier.endsWith('.js')) return nextResolve(`${specifier.slice(0, -3)}.ts`, context); return nextResolve(specifier, context); } });",
+    )
+    .unwrap();
+    let output = Command::new("node")
+        .arg("--experimental-strip-types")
+        .arg("--import")
+        .arg(&loader)
+        .arg("--input-type=module")
+        .arg("-e")
+        .arg("import { scope } from './clients/cli/src/commands/scope.ts'; const events = []; await scope.execute('import candidate.json --confirm', { addSystemEvent: value => events.push(value), clearEvents() {}, submit() {}, resume() {}, exit() {}, mutateWorkspace: async commit => { await commit(); return true; } }); if (events.at(-1) !== 'Scope imported to plan/roe.json. Red enforces this scope.') throw new Error(JSON.stringify(events));")
+        .current_dir(repository)
+        .env("DECEPTICON_API_URL", format!("http://{address}"))
+        .env("DECEPTICON_ENGAGEMENT", "synthetic-local-test")
+        .env("DECEPTICON_WORKSPACE_PATH", workspace.path())
+        .output()
+        .await
+        .unwrap();
+    server.abort();
+    assert!(
+        output.status.success(),
+        "CLI validation failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        std::fs::read(workspace.path().join("plan/roe.json")).unwrap(),
+        ROE_FIXTURE
+    );
+}
 
 #[tokio::test]
 async fn role_purpose_route_matches_the_existing_client_contract() {
