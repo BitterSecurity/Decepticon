@@ -30,6 +30,11 @@ services:
       context: .
       dockerfile: containers/quantum-agent.Dockerfile
     user: ${DECEPTICON_QUANTUM_UID:?set the host UID}:${DECEPTICON_QUANTUM_GID:?set the host GID}
+    env_file: !override []
+    volumes: !override
+      - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+    networks: !override
+      - decepticon-net
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |-
@@ -44,16 +49,29 @@ services:
           { echo 'OpsControl socket is inaccessible to the Quantum runtime user' >&2; exit 1; };
         fi;
         exec decepticon-quantum-server --host 0.0.0.0 --port 2024
-    environment:
+    environment: !override
       DECEPTICON_QUANTUM_MODEL_BASE_URL: http://litellm:4000/v1
       DECEPTICON_QUANTUM_MODEL: ${DECEPTICON_QUANTUM_MODEL:?choose a LiteLLM model alias}
       DECEPTICON_QUANTUM_MODEL_KEY_FILE: /run/secrets/decepticon_litellm_key
+      DECEPTICON_QUANTUM_MODEL_ROUTE_MODE: litellm
+      DECEPTICON_MODEL_PROFILE: ${DECEPTICON_MODEL_PROFILE:-eco}
+      DECEPTICON_AUTH_PRIORITY: ${DECEPTICON_AUTH_PRIORITY:-}
+      DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
+      DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
+      DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
+      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
+      DECEPTICON_OPENSHELL_ROE_PORTS: ${DECEPTICON_OPENSHELL_ROE_PORTS:-}
+      DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
+      DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}
       DATABASE_URI: postgresql://decepticon:${POSTGRES_PASSWORD:-decepticon}@quantum-postgres:5432/decepticon_quantum
       QUANTUM_AGENT_CLUSTER: "false"
       QUANTUM_AGENT_POSTGRES_POOL_MAX_SIZE: "10"
     secrets:
       - decepticon_litellm_key
-    depends_on:
+    depends_on: !override
+      litellm:
+        condition: service_healthy
       quantum-postgres:
         condition: service_healthy
     healthcheck:
@@ -68,6 +86,9 @@ services:
     entrypoint: ["decepticon-time-window-resume"]
     command: ["--watch", "--url", "http://langgraph:2024"]
     user: ${DECEPTICON_QUANTUM_UID:?set the host UID}:${DECEPTICON_QUANTUM_GID:?set the host GID}
+    environment: !override {}
+    healthcheck:
+      disable: true
 
 secrets:
   decepticon_litellm_key:
