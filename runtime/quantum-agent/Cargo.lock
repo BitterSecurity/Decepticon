@@ -786,6 +786,7 @@ dependencies = [
  "quantum-agent-sdk",
  "regex",
  "reqwest 0.13.5",
+ "rustix",
  "serde",
  "serde_json",
  "serde_yaml",

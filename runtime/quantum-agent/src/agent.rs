@@ -11,7 +11,7 @@ use quantum_agent_harness::middleware::PatchToolCallsMiddleware;
 use quantum_agent_harness::prelude::*;
 
 use crate::{
-    engagement, filesystem, hitl, prompt_injection_shield, skills, slots, step_budget,
+    engagement, event_log, filesystem, hitl, prompt_injection_shield, skills, slots, step_budget,
     subagent_transcript, time_window, untrusted_output, workflow,
 };
 
@@ -195,6 +195,9 @@ fn build_agent_named(
                     crate::opplan::runtime::OpplanStateMiddleware::default(),
                 ));
                 middleware.push(Arc::new(crate::opplan::guard::OpplanCallGuardMiddleware));
+            }
+            "event-log" => {
+                middleware.push(Arc::new(event_log::EventLogMiddleware::new(role.clone())))
             }
             "summarization" => middleware.push(Arc::new(
                 crate::run_controls::summarization::RunSummarizationMiddleware::new(
