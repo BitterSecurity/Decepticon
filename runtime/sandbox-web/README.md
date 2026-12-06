@@ -64,8 +64,11 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 The sandbox Dockerfile builds and installs this Rust command. The Quantum Agent
 OpenShell path executes it with a fixed argv and a dedicated public-web policy.
 The default Compose agent remains Python until the Rust runtime cutover.
-Browser fallback and a live OpenShell smoke test remain before claiming
-Python web behavior is fully replaced. The Rust transport checks
+Browser fallback and a live test of the final sandbox image remain before
+claiming Python web behavior is fully replaced. The temporary-image OpenShell
+smoke test is recorded in
+[the public-web verification note](../../docs/verification/rust-public-web-isolation-20261206.md).
+The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
 Its HTTP client disables automatic redirects. With the default unmanaged
 configuration, the client also rejects private address literals, filters
