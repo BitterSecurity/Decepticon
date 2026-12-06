@@ -12,7 +12,7 @@ use decepticon_quantum_runtime::{
         backend::admitted_engagement_backend, local::LocalBindingResolver, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    step_budget,
+    step_budget, verification,
     web::admitted_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
@@ -30,6 +30,7 @@ struct SpecialistEnvironment {
     backend: BackendRef,
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
+    verification_tool: Option<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
 }
 
@@ -37,6 +38,7 @@ struct OpenShellGraphTools {
     backend: BackendRef,
     bash: Vec<ToolRef>,
     web: Vec<ToolRef>,
+    verification: ToolRef,
     notification: MiddlewareRef,
 }
 
@@ -61,13 +63,18 @@ impl SpecialistEnvironment {
             claude_compat_enabled(),
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
+        let mut tools =
+            roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend);
+        if roles::has_workspace_verification(name) {
+            tools.extend(self.verification_tool.clone());
+        }
         let options = AgentBuild {
             model: self.model.clone(),
             role: role.into(),
             system_prompt: specialist_prompt,
             backend: self.backend.clone(),
             subagents: vec![],
-            tools: roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend),
+            tools,
             model_info: self.model_info.clone(),
             step_budget: roles::default_step_budget(name),
             sandbox_notification: self.sandbox_notification.clone(),
@@ -175,6 +182,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
         backend: admitted_engagement_backend(resolver.clone()),
         bash: admitted_bash_tools(resolver.clone()),
         web: admitted_web_tools(resolver.clone()),
+        verification: verification::admitted_tool(resolver.clone()),
         notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
     }))
 }
@@ -199,17 +207,23 @@ fn main() {
         let model = Arc::new(ChatOpenAi::new(model_config.clone()).map_err(|e| e.to_string())?);
         let model_info = ModelInfo::openai(&model, None);
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
-        let (backend, specialist_bash_tools, specialist_web_tools, sandbox_notification) =
-            openshell_graph_tools()?
-                .map(|tools| {
-                    (
-                        tools.backend,
-                        tools.bash,
-                        tools.web,
-                        Some(tools.notification),
-                    )
-                })
-                .unwrap_or_else(|| (Arc::new(StateBackend), Vec::new(), Vec::new(), None));
+        let (
+            backend,
+            specialist_bash_tools,
+            specialist_web_tools,
+            verification_tool,
+            sandbox_notification,
+        ) = openshell_graph_tools()?
+            .map(|tools| {
+                (
+                    tools.backend,
+                    tools.bash,
+                    tools.web,
+                    Some(tools.verification),
+                    Some(tools.notification),
+                )
+            })
+            .unwrap_or_else(|| (Arc::new(StateBackend), Vec::new(), Vec::new(), None, None));
         let specialist_environment = SpecialistEnvironment {
             model: model.clone(),
             model_info: model_info.clone(),
@@ -219,6 +233,7 @@ fn main() {
             backend: backend.clone(),
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
+            verification_tool,
             sandbox_notification: sandbox_notification.clone(),
         };
         let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")

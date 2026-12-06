@@ -1,0 +1,210 @@
+use super::*;
+use std::collections::VecDeque;
+use std::sync::Mutex;
+
+use crate::sandbox::client::SessionRequest;
+use quantum_agent_harness::agents::{AgentOpts, create_agent};
+use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, messages};
+
+const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
+
+struct FakeSession {
+    outputs: Mutex<VecDeque<Result<String, String>>>,
+    calls: Mutex<Vec<Value>>,
+}
+
+impl FakeSession {
+    fn new(outputs: impl IntoIterator<Item = Result<&'static str, &'static str>>) -> Self {
+        Self {
+            outputs: Mutex::new(
+                outputs
+                    .into_iter()
+                    .map(|result| result.map(str::to_owned).map_err(str::to_owned))
+                    .collect(),
+            ),
+            calls: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl SessionRequest for FakeSession {
+    fn request<'a>(
+        &'a self,
+        path: &'a str,
+        body: Value,
+        _timeout: f64,
+    ) -> Fut<'a, Result<Value, String>> {
+        assert_eq!(path, "/execute_tmux");
+        self.calls.lock().expect("calls").push(body);
+        let next = self
+            .outputs
+            .lock()
+            .expect("outputs")
+            .pop_front()
+            .expect("expected command");
+        Box::pin(async move { next.map(|output| json!({"output":output})) })
+    }
+}
+
+fn args() -> Map<String, Value> {
+    json!({
+        "finding_id":"FIND-001",
+        "poc_command":"positive",
+        "success_patterns":"EXPLOITED",
+        "negative_command":"baseline",
+        "negative_patterns":"DENIED",
+        "cvss_vector":VECTOR
+    })
+    .as_object()
+    .expect("arguments")
+    .clone()
+}
+
+async fn run(
+    outputs: impl IntoIterator<Item = Result<&'static str, &'static str>>,
+) -> (Value, Arc<FakeSession>) {
+    let fake = Arc::new(FakeSession::new(outputs));
+    let client = SandboxDaemonClient::with_request_transport(fake.clone());
+    let result = verify(
+        &client,
+        "/workspace/eng",
+        VerificationRequest::parse(&args()).expect("input"),
+    )
+    .await;
+    (serde_json::to_value(result).expect("outcome"), fake)
+}
+
+#[tokio::test]
+async fn validates_only_completed_positive_and_negative_control() {
+    let (result, fake) = run([
+        Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]"),
+        Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
+    ])
+    .await;
+    assert_eq!(result["validated"], true);
+    assert_eq!(result["vuln_id"], "FIND-001");
+    assert_eq!(result["success_signals"], json!(["EXPLOITED"]));
+    assert_eq!(result["negative_signals"], json!(["DENIED"]));
+    assert_eq!(result["cvss_score"], 9.8);
+    assert_eq!(result["severity"], "critical");
+    assert_eq!(result["exit_code"], 0);
+    assert_eq!(result["negative_exit_code"], 0);
+    let calls = fake.calls.lock().expect("calls");
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0]["command"], "positive");
+    assert_eq!(calls[1]["command"], "baseline");
+    assert_eq!(calls[0]["workspace_path"], "/workspace/eng");
+    assert_eq!(calls[1]["workspace_path"], "/workspace/eng");
+}
+
+#[tokio::test]
+async fn demotes_success_signal_present_in_baseline() {
+    let (result, _) = run([
+        Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]"),
+        Ok("DENIED EXPLOITED\n[DCPTN_COMPLETE exit=0]"),
+    ])
+    .await;
+    assert_eq!(result["validated"], false);
+    assert_eq!(result["success_signals"], json!([]));
+    assert_eq!(result["negative_signals"], json!(["DENIED"]));
+}
+
+#[tokio::test]
+async fn incomplete_or_failed_control_cannot_validate() {
+    let (incomplete, _) = run([Ok("EXPLOITED"), Ok("DENIED\n[DCPTN_COMPLETE exit=0]")]).await;
+    assert_eq!(incomplete["validated"], false);
+    assert_eq!(incomplete["exit_code"], -1);
+    assert!(
+        incomplete["stderr_excerpt"]
+            .as_str()
+            .unwrap()
+            .contains("POC_INCOMPLETE")
+    );
+
+    let (failed, _) = run([
+        Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]"),
+        Err("session lost"),
+    ])
+    .await;
+    assert_eq!(failed["validated"], false);
+    assert_eq!(failed["negative_exit_code"], -1);
+    assert!(
+        failed["negative_stderr_excerpt"]
+            .as_str()
+            .unwrap()
+            .contains("SANDBOX_ERROR")
+    );
+}
+
+#[tokio::test]
+async fn graph_tool_returns_python_json_string() {
+    let fake = Arc::new(FakeSession::new([
+        Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]"),
+        Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
+    ]));
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+    let resolver: ClientResolver = Arc::new(move |_| {
+        let client = client.clone();
+        Box::pin(async move { Ok(client) })
+    });
+    let model = Arc::new(GenericFakeChatModel::new([
+        messages::ai(
+            "",
+            None,
+            &[messages::ToolCall::new(
+                "validate_workspace_finding",
+                Value::Object(args()),
+                "tool-1",
+            )],
+        ),
+        messages::ai("done", None, &[]),
+    ]));
+    let graph = create_agent(
+        model,
+        AgentOpts {
+            name: Some("finding_verifier".into()),
+            tools: vec![tool_with_resolver(resolver)],
+            model_info: ModelInfo::default(),
+            ..Default::default()
+        },
+    )
+    .expect("graph");
+    let state = Arc::new(graph)
+        .invoke(json!({"messages":[{"role":"user","content":"check"}],"workspace_path":"/workspace/eng"}))
+        .await
+        .expect("invoke")
+        .value;
+    let tool_content = state["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .find(|message| messages::is_tool(message))
+        .map(messages::content_text)
+        .expect("tool response");
+    let result: Value = serde_json::from_str(&tool_content).expect("JSON string response");
+    assert_eq!(result["validated"], true);
+    assert_eq!(fake.calls.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn rejects_non_base_cvss_and_selects_only_python_verifier_roles() {
+    let mut missing = args();
+    missing.remove("poc_command");
+    let error = VerificationRequest::parse(&missing).expect_err("mandatory command");
+    assert_eq!(error["error"], "mandatory verification fields are missing");
+    assert!(
+        error["fields"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("poc_command"))
+    );
+    let mut input = args();
+    input.insert(
+        "cvss_vector".into(),
+        json!("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:F"),
+    );
+    assert!(VerificationRequest::parse(&input).is_err());
+    assert!(crate::roles::has_workspace_verification("verifier"));
+    assert!(crate::roles::has_workspace_verification("finding_verifier"));
+    assert!(!crate::roles::has_workspace_verification("recon"));
+}

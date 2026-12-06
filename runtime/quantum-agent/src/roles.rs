@@ -65,6 +65,11 @@ pub fn graph_role(name: &str) -> &str {
     }
 }
 
+/// The standard finding verifier wraps the plugin verifier factory.
+pub fn has_workspace_verification(name: &str) -> bool {
+    matches!(name, "verifier" | "finding_verifier")
+}
+
 /// Python's reporting specialist has no Bash tool; the other standard
 /// specialists declare `BASH_TOOLS` in their factories.
 pub fn has_bash(name: &str) -> bool {
