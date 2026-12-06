@@ -125,3 +125,14 @@ fn workload_path_cannot_escape_its_catalog_segment() {
         Some("direct")
     );
 }
+
+#[tokio::test]
+#[ignore = "requires a live Decepticon launcher daemon on DECEPTICON_OPSCONTROL_SOCK"]
+async fn live_launcher_daemon_read_only() {
+    let client = OpsClient::from_env().unwrap();
+    assert!(client.available());
+    let health = client.health().await.unwrap();
+    assert_eq!(health["ok"], true);
+    assert!(health["allowlist"].as_array().is_some());
+    client.profiles().await.unwrap();
+}

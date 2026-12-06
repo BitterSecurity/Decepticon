@@ -21,6 +21,14 @@ and tests with `-D warnings` passed. Cargo commands used the shared build
 coordinator with the existing target directory. `cargo fmt --check` and
 `git diff --check` passed.
 
+The installed Decepticon 2.0.0 launcher daemon was also started in an
+isolated `/tmp` home. The Rust client's ignored live test passed 1/1 by
+connecting to its Unix socket and reading `/v1/health` and `/v1/profiles`.
+No workload was started or stopped. The daemon exited normally and the
+isolated directory was removed. This confirms the read-only wire contract
+against a real launcher daemon, but not the current source build or a full
+agent run.
+
 ## Cutover gate
 
 The default Compose service still starts Python LangGraph. It does not mount
