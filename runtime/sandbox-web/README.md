@@ -48,9 +48,9 @@ store is `<workspace>/.scratch/web_learned.json`. `INSANE_LEARNED_PATH` can
 select an explicit path; `INSANE_LEARN=0`, `false`, or `no` disables learning.
 Without a workspace or explicit path, learning stays off so a standalone run
 does not write to an unowned home directory. The stored route is retried as
-the probe and promoted in the grid only when its profile and referer are
-recognized. A successful curl route is saved; a repeated real block strikes
-and eventually evicts the saved route.
+the probe and promoted in the grid only when its TLS identity, URL transform,
+and referer strategy are recognized. A successful curl route is saved; each
+real blocked failure adds one strike, and the second strike evicts the route.
 
 From the repository root, with Rust 1.100 installed:
 

@@ -1,6 +1,6 @@
 # Rust sandbox web CLI route learning verification — 2026-12-06
 
-Issue: [#1251](https://github.com/BitterSecurity/Decepticon/issues/1251). PR: pending.
+Issue: [#1251](https://github.com/BitterSecurity/Decepticon/issues/1251). PR: [#1252](https://github.com/BitterSecurity/Decepticon/pull/1252).
 
 ## Scope
 
