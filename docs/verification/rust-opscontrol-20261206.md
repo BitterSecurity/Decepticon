@@ -31,8 +31,9 @@ The focused OpsControl test run passed 3/3 after this change; the separate live
 daemon test remained ignored. Cargo reported one unused-field warning, which
 was removed after the run. That final warning-only edit has not been recompiled
 because C: free space fell below the shared focused-build threshold.
-`cargo +1.100 check --locked --lib --bins` and Clippy for library, binaries,
-and tests with `-D warnings` passed. Cargo commands used the shared build
+Before this socket-selection change, `cargo +1.100 check --locked --lib --bins`
+and Clippy for library, binaries, and tests with `-D warnings` passed. Cargo
+commands used the shared build
 coordinator with the existing target directory. `cargo fmt --check` and
 `git diff --check` passed.
 
