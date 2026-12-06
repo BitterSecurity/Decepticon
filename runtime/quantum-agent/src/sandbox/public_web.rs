@@ -260,5 +260,62 @@ mod tests {
                 .and_then(serde_json::Value::as_array)
                 .is_some()
         );
+        let blocked = sandbox
+            .execute(
+                local.path().to_str().expect("workspace path"),
+                &["fetch".into(), "http://127.0.0.1/".into()],
+                30,
+            )
+            .await
+            .expect("private address refusal envelope");
+        let blocked: serde_json::Value =
+            serde_json::from_str(blocked.trim()).expect("private address JSON envelope");
+        assert_eq!(blocked["ok"], false, "{blocked}");
+        assert!(
+            blocked["trace"]
+                .as_array()
+                .is_some_and(|trace| trace.iter().any(|attempt| {
+                    attempt["error"]
+                        .as_str()
+                        .is_some_and(|error| error.starts_with("ssrf_blocked:"))
+                })),
+            "{blocked}"
+        );
+
+        let name = sandbox_name(
+            local.path().to_str().expect("workspace path"),
+            &sandbox.policy.canonical_hash,
+            &sandbox.policy.canonical_hash,
+        )
+        .expect("sandbox name");
+        let mut request = fixed_exec_request(&name, &sandbox.workspace, &[], 15);
+        request.command = vec![
+            "/usr/bin/curl".into(),
+            "--max-time".into(),
+            "5".into(),
+            "https://example.com/".into(),
+        ];
+        request.environment.clear();
+        let mut grpc = sandbox
+            .client
+            .raw_grpc_fresh()
+            .await
+            .expect("gateway client");
+        let mut events = grpc
+            .exec_sandbox(request)
+            .await
+            .expect("unauthorized binary exec")
+            .into_inner();
+        let mut exit_code = None;
+        while let Some(event) = events.next().await {
+            let event = event.expect("exec event");
+            if let Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) = event.payload {
+                exit_code = Some(exit.exit_code);
+            }
+        }
+        assert!(
+            matches!(exit_code, Some(code) if code != 0),
+            "unauthorized curl reached the public web or had no exit event: {exit_code:?}"
+        );
     }
 }

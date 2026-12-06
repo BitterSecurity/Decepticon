@@ -54,8 +54,28 @@ With `DECEPTICON_MANAGED_SESSION=1` but no public-web marker, the CLI exited
 with status 2 before a request and reported that a public-web session is
 required.
 
+The OpenShell v0.1.11 gateway reported healthy. An ignored Rust integration
+test created a policy-bound sandbox from a temporary image derived from the
+previous published sandbox image. The temporary image adds the tested Rust
+binary and makes `/workspace` writable, matching the repository Dockerfile.
+The test fetched `https://example.com/`, searched DuckDuckGo, and refused
+`http://127.0.0.1/` inside that sandbox. The Rust host checked the effective
+policy and loaded acknowledgment around each Rust web CLI command. Gateway
+logs show the fixed `/usr/local/bin/decepticon-sandbox-web` argv for the fetch
+and search executions. This proves the SDK and OpenShell path. The temporary
+image does not prove the final Dockerfile builds.
+
+The same live test ran `/usr/bin/curl --max-time 5 https://example.com/`
+inside the public-web sandbox after the permitted Rust fetch succeeded. The
+command exited nonzero. That exit code alone does not identify the cause.
+Manual inspection of the supervisor log for that sandbox at
+`2026-12-06T13:34:24.513Z` found
+`DENIED /usr/bin/curl(168) -> example.com:443` with
+`reason:transparent_tcp_policy_denied`. The correlated log identifies the
+native process-specific network rule as the cause for this run.
+
 The full sandbox image build exposed a missing `git` in the new Rust build
 stage. The Dockerfile now installs it, but the retry is waiting for the shared
-build coordinator's 25 GiB C: minimum. A live OpenShell fetch/search run and
-the full Rust runtime verification remain pending. This change is not a
-default Compose cutover or a v3.0.0 release.
+build coordinator's 25 GiB C: minimum. The full Rust runtime verification also
+remains pending. This change is not a default Compose cutover or a v3.0.0
+release.
