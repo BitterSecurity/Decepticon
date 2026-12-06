@@ -1,0 +1,112 @@
+{
+  "files_scanned": 12,
+  "hits": [
+    {
+      "line": 1,
+      "path": "$ROOT/deserialize.py",
+      "score": 0.9,
+      "sink_kind": "deserialize",
+      "snippet": "pickle.loads(data)\nyaml.load_safe(data)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/os_exec.py",
+      "score": 0.85,
+      "sink_kind": "os_exec",
+      "snippet": "os.system(foo)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/ssti.py",
+      "score": 0.85,
+      "sink_kind": "ssti",
+      "snippet": "render_template_string(x)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/sql.py",
+      "score": 0.8,
+      "sink_kind": "sql",
+      "snippet": "query(\"SELECT x FROM y\")",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/ssti.py",
+      "score": 0.8,
+      "sink_kind": "xss",
+      "snippet": "render_template_string(x)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/secret_hardcode.py",
+      "score": 0.75,
+      "sink_kind": "secret_hardcode",
+      "snippet": "api_key=\"ABCDEFGHIJKLMNOP\"",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/xxe.py",
+      "score": 0.75,
+      "sink_kind": "xxe",
+      "snippet": "etree.parse(x)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/code_exec.py",
+      "score": 0.7,
+      "sink_kind": "code_exec",
+      "snippet": "eval(foo)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/path.py",
+      "score": 0.7,
+      "sink_kind": "path",
+      "snippet": "send_file(request.x)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/xss.py",
+      "score": 0.65,
+      "sink_kind": "xss",
+      "snippet": "element.innerHTML = x",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/auth.py",
+      "score": 0.6,
+      "sink_kind": "auth",
+      "snippet": "verify=False",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/ssrf.py",
+      "score": 0.55,
+      "sink_kind": "ssrf",
+      "snippet": "requests.get(url)",
+      "source_hits": []
+    },
+    {
+      "line": 1,
+      "path": "$ROOT/crypto.py",
+      "score": 0.35,
+      "sink_kind": "crypto",
+      "snippet": "MD5(x)",
+      "source_hits": []
+    }
+  ],
+  "hits_returned": 13,
+  "shard_idx": 0,
+  "shard_total": 1
+}
