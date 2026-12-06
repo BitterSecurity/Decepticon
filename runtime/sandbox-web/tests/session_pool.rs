@@ -63,9 +63,11 @@ async fn public_policy_rejects_cached_private_pool_before_dns() {
         FetchError::SsrfBlocked("public_web_transport_unvalidated".into())
     );
     assert_eq!(pool.stats().requests, 0);
-    assert!(!pool
-        .warmup(&policy, None, url, "safari", Duration::from_secs(1), 0)
-        .await);
+    assert!(
+        !pool
+            .warmup(&policy, None, url, "safari", Duration::from_secs(1), 0)
+            .await
+    );
     assert_eq!(pool.stats().warmed, 0);
 }
 
@@ -90,11 +92,16 @@ async fn public_pool_checks_raw_numeric_host_before_canonicalization() {
         .await
         .err()
         .expect("noncanonical address must fail");
-    assert_eq!(error, FetchError::SsrfBlocked("noncanonical_ip:0x08080808".into()));
+    assert_eq!(
+        error,
+        FetchError::SsrfBlocked("noncanonical_ip:0x08080808".into())
+    );
     assert_eq!(pool.stats().sessions, 0);
-    assert!(!pool
-        .warmup(&policy, None, url, "safari", Duration::from_secs(1), 0)
-        .await);
+    assert!(
+        !pool
+            .warmup(&policy, None, url, "safari", Duration::from_secs(1), 0)
+            .await
+    );
     assert_eq!(pool.stats().sessions, 0);
 }
 

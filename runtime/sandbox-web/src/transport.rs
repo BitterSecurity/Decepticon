@@ -58,6 +58,11 @@ pub(crate) fn error_text(error: FetchError) -> String {
 }
 
 pub trait HttpGet {
+    /// True only when DNS validation is tied to the address used for this connection.
+    fn public_web_dns_guarded(&self) -> bool {
+        false
+    }
+
     fn get<'a>(
         &'a self,
         url: &'a str,
@@ -77,6 +82,11 @@ pub async fn fetch_following<G: HttpGet, R: DnsResolver>(
 ) -> Result<FetchOutcome, FetchError> {
     if policy.is_public_web() {
         check_url(policy, None, url, false)?;
+        if !getter.public_web_dns_guarded() {
+            return Err(FetchError::SsrfBlocked(
+                "public_web_transport_unvalidated".to_owned(),
+            ));
+        }
     }
     let mut current = canonical_url(url)?;
     check_url(policy, scope_check, &current, false)?;
@@ -358,6 +368,10 @@ impl WreqHttpGet {
 }
 
 impl HttpGet for WreqHttpGet {
+    fn public_web_dns_guarded(&self) -> bool {
+        self.public_web
+    }
+
     fn get<'a>(
         &'a self,
         url: &'a str,
@@ -365,6 +379,9 @@ impl HttpGet for WreqHttpGet {
         timeout: Duration,
     ) -> Pin<Box<dyn Future<Output = Result<HttpResponse, String>> + Send + 'a>> {
         Box::pin(async move {
+            if public_web_session() && !self.public_web {
+                return Err("public_web_transport_unvalidated".to_owned());
+            }
             if self.public_web {
                 let (allowed, reason) = SafetyPolicy::public_web(SystemResolver).classify_url(url);
                 if !allowed {
@@ -417,7 +434,43 @@ impl HttpGet for WreqHttpGet {
 
 #[cfg(test)]
 mod tests {
-    use super::{BrowserCookie, GuardedResolver, Name, ResolutionMode, Resolve, WreqHttpGet};
+    use super::{
+        BrowserCookie, GuardedResolver, HttpGet, Name, ResolutionMode, Resolve, WreqHttpGet,
+    };
+    use std::process::Command;
+    use std::time::Duration;
+
+    #[test]
+    fn public_marker_rejects_a_client_cached_in_private_mode() {
+        if std::env::var("DECEPTICON_STALE_CLIENT_PROBE").as_deref() == Ok("1") {
+            let client = WreqHttpGet::with_private_addresses("safari", true).unwrap();
+            // This isolated child runs one test and creates no runtime threads before the switch.
+            unsafe { std::env::set_var("DECEPTICON_OPEN_WEB_SESSION", "1") };
+            let runtime = tokio::runtime::Runtime::new().unwrap();
+            let error = runtime
+                .block_on(client.get("http://127.0.0.1/", &[], Duration::from_secs(1)))
+                .err()
+                .expect("stale client must fail");
+            assert_eq!(error, "public_web_transport_unvalidated");
+            assert_eq!(client.requests_made(), 0);
+            return;
+        }
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "transport::tests::public_marker_rejects_a_client_cached_in_private_mode",
+            ])
+            .env("DECEPTICON_STALE_CLIENT_PROBE", "1")
+            .env("DECEPTICON_OPEN_WEB_SESSION", "0")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 
     #[tokio::test]
     async fn unmanaged_resolver_rejects_loopback_dns_answer() {

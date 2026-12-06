@@ -33,7 +33,7 @@ impl DnsResolver for SystemResolver {
 }
 
 /// The caller constructs this once from the sandbox's admitted session state.
-/// `allow_private` skips address checks but never the HTTP scheme check.
+/// Engagement `allow_private` skips address checks but never the HTTP scheme check.
 pub struct SafetyPolicy<R> {
     resolver: R,
     mode: SafetyMode,
@@ -125,7 +125,6 @@ impl<R: DnsResolver> SafetyPolicy<R> {
                     };
                 }
                 Some(url::Host::Domain(_)) => {
-                    // The production Wreq resolver checks DNS at connection time.
                     return (true, "public".to_owned());
                 }
                 None => return (false, "no_host".to_owned()),

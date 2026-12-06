@@ -40,6 +40,10 @@ impl FakeGet {
 }
 
 impl HttpGet for FakeGet {
+    fn public_web_dns_guarded(&self) -> bool {
+        true
+    }
+
     fn get<'a>(
         &'a self,
         url: &'a str,
@@ -148,6 +152,34 @@ async fn public_web_rejects_noncanonical_redirect_before_second_request() {
         FetchError::SsrfBlocked("noncanonical_ip:0x08080808".into())
     );
     assert!(getter.seen().is_empty());
+}
+
+#[tokio::test]
+async fn public_policy_rejects_direct_private_mode_client() {
+    if support::run_engagement_case_in_child_if_public(
+        "public_policy_rejects_direct_private_mode_client",
+    ) {
+        return;
+    }
+    let client = WreqHttpGet::with_private_addresses("safari", true).unwrap();
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let error = fetch_following(
+        &client,
+        &policy,
+        None,
+        "http://internal.example.invalid/",
+        &[],
+        Duration::from_secs(1),
+        0,
+    )
+    .await
+    .err()
+    .expect("unsafe public policy/client composition must fail");
+    assert_eq!(
+        error,
+        FetchError::SsrfBlocked("public_web_transport_unvalidated".into())
+    );
+    assert_eq!(client.requests_made(), 0);
 }
 
 #[tokio::test]
