@@ -1,6 +1,6 @@
 # Rust sandbox web CLI verification — 2026-12-06
 
-Issue: [#1249](https://github.com/BitterSecurity/Decepticon/issues/1249). PR: pending.
+Issue: [#1249](https://github.com/BitterSecurity/Decepticon/issues/1249). PR: [#1250](https://github.com/BitterSecurity/Decepticon/pull/1250).
 
 ## Scope and behavior
 
