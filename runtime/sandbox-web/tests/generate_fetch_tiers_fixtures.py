@@ -5,7 +5,6 @@ import types
 
 from decepticon_sandbox.web import fetch_chain, phase0
 
-
 transport = types.ModuleType("decepticon_sandbox.web.transport")
 transport.pool_enabled = lambda: False
 transport.POOL = None
@@ -22,14 +21,57 @@ PROFILES = {
 }
 
 CASES = [
-    dict(name="phase0_success", url="https://www.reddit.com/r/rust", phase0=[{"status": 200, "text": "<rss>한글</rss>"}], curl=[]),
-    dict(name="warning_then_success", url="https://www.reddit.com/r/rust", phase0=[{"status": 200, "text": "<rss>ok</rss>"}], curl=[], warning="fixture loader warning"),
-    dict(name="phase0_failure_probe_success", url="https://www.reddit.com/r/rust", phase0=[{"status": 403, "text": "denied"}, {"status": 403, "text": "denied"}], curl=["ok"]),
-    dict(name="phase0_failure_grid_success", url="https://www.reddit.com/r/rust", phase0=[{"status": 403, "text": "denied"}, {"status": 403, "text": "denied"}], curl=["blocked", "ok"]),
-    dict(name="warning_then_grid_failure", url="https://www.reddit.com/r/rust", phase0=[{"status": 403, "text": "denied"}, {"status": 403, "text": "denied"}], curl=["blocked", "blocked"], warning="fixture loader warning", max_attempts=2),
-    dict(name="phase0_exception", url="https://[x]/", phase0=[], curl=["ok"], referer_strategy="none"),
-    dict(name="entry_roe_refusal", url="https://www.reddit.com/r/rust", phase0=[], curl=[], scope="deny"),
-    dict(name="warning_entry_refusal", url="https://www.reddit.com/r/rust", phase0=[], curl=[], scope="deny", warning="fixture loader warning"),
+    dict(
+        name="phase0_success",
+        url="https://www.reddit.com/r/rust",
+        phase0=[{"status": 200, "text": "<rss>한글</rss>"}],
+        curl=[],
+    ),
+    dict(
+        name="warning_then_success",
+        url="https://www.reddit.com/r/rust",
+        phase0=[{"status": 200, "text": "<rss>ok</rss>"}],
+        curl=[],
+        warning="fixture loader warning",
+    ),
+    dict(
+        name="phase0_failure_probe_success",
+        url="https://www.reddit.com/r/rust",
+        phase0=[{"status": 403, "text": "denied"}, {"status": 403, "text": "denied"}],
+        curl=["ok"],
+    ),
+    dict(
+        name="phase0_failure_grid_success",
+        url="https://www.reddit.com/r/rust",
+        phase0=[{"status": 403, "text": "denied"}, {"status": 403, "text": "denied"}],
+        curl=["blocked", "ok"],
+    ),
+    dict(
+        name="warning_then_grid_failure",
+        url="https://www.reddit.com/r/rust",
+        phase0=[{"status": 403, "text": "denied"}, {"status": 403, "text": "denied"}],
+        curl=["blocked", "blocked"],
+        warning="fixture loader warning",
+        max_attempts=2,
+    ),
+    dict(
+        name="phase0_exception", url="https://[x]/", phase0=[], curl=["ok"], referer_strategy="none"
+    ),
+    dict(
+        name="entry_roe_refusal",
+        url="https://www.reddit.com/r/rust",
+        phase0=[],
+        curl=[],
+        scope="deny",
+    ),
+    dict(
+        name="warning_entry_refusal",
+        url="https://www.reddit.com/r/rust",
+        phase0=[],
+        curl=[],
+        scope="deny",
+        warning="fixture loader warning",
+    ),
     dict(name="unrecognized_host", url="https://example.test/page", phase0=[], curl=["ok"]),
 ]
 
@@ -62,7 +104,7 @@ def main():
             event = next(phase0_events)
             return Response(url, event["status"], event["text"])
 
-        def probe(url, *, impersonate, referer, timeout):
+        def probe(url, *, impersonate, referer, timeout, scope_check=None):
             curl_calls.append({"url": url, "impersonate": impersonate, "referer": referer})
             kind = next(curl_events)
             if kind == "ok":
@@ -88,7 +130,9 @@ def main():
         expected["content"] = result.content
         assert list(phase0_events) == [], case["name"]
         assert list(curl_events) == [], (case["name"], curl_calls, expected)
-        output.append({**case, "phase0_calls": phase0_calls, "curl_calls": curl_calls, "expected": expected})
+        output.append(
+            {**case, "phase0_calls": phase0_calls, "curl_calls": curl_calls, "expected": expected}
+        )
     print(json.dumps(output, indent=2, ensure_ascii=False))
 
 

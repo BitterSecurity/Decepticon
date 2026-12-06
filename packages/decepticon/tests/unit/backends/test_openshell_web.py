@@ -69,12 +69,9 @@ def test_public_web_policy_converts_with_actual_openshell_sdk() -> None:
     spec = _policy_spec(compiled)
     endpoint = spec.policy.network_policies["public_web"].endpoints[0]
     assert endpoint.allowed_ips == list(public_ipv4_cidrs())
-    assert (
-        endpoint.tls
-        == endpoint.DESCRIPTOR.fields_by_name["tls"]
-        .enum_type.values_by_name["NETWORK_TLS_MODE_SKIP"]
-        .number
-    )
+    tls_enum = endpoint.DESCRIPTOR.fields_by_name["tls"].enum_type
+    assert tls_enum is not None
+    assert endpoint.tls == tls_enum.values_by_name["NETWORK_TLS_MODE_SKIP"].number
     assert spec.policy.network_policies["public_web"].endpoints[1].host == _PUBLIC_DOH_HOST
 
 

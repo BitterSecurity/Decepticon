@@ -103,6 +103,25 @@ identical regenerated Phase 0 fixture, and Ruff check/format. The current
 broader command supersedes the earlier test totals; the fixture was not changed
 by the public web boundary edit.
 
+## CI failure corrections, 2026-12-06
+
+After the PR was retargeted from its merged stack base to `main`, reopening it
+started the first hosted CI run for this head. The Python lane exposed four
+repository-wide Ruff errors in the Rust comparison fixture generators and two
+type errors in this PR's tests. The audit lane reported 30 advisories for the
+locked `filelock` 4.2.4, all fixed by the available 4.3.0 release. The lock now
+resolves 4.3.3.
+
+Locally, `make ci-lint` passed with zero basedpyright errors, `uv lock --check`
+passed, and `pip-audit --disable-pip --no-deps` over every locked registry
+package reported no known vulnerabilities. The formatted Phase 0 and fetch-tier
+generators produced byte-identical existing fixtures; the reporting generator
+rewrote its fixture with no Git diff. The scheduler generator now accepts the
+transport's `scope_check` argument. Its one `ssrf_redirect` case records the
+new Python refusal stop reason and suppressed browser hints, whereas the
+checked-in Rust comparison fixture still describes the earlier behavior. That
+Rust parity update remains open before the Rust web command cutover.
+
 ## Limits
 
 No live OpenShell gateway or admitted sandbox was available for this work, so
