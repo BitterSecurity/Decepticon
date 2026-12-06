@@ -34,11 +34,12 @@ launcher revocation replaces historical approval. The local deconfliction
 reader accepts only a validated `/workspace` path; native browser startup
 and report scope context still need the Rust replacements.
 
-`opplan` now models the full objective and fact JSON records and validates
-dependency, parent, fact and completion graphs. Its ready-leaf order matches
-Python-recorded plans. It is a domain foundation for `commit_opplan`,
-`update_objective` and guarded `task()` dispatch; those tools, workflow pins
-and persistent plan loading are not yet attached to the server graph.
+`opplan` models objective and fact records, validates dependency and completion
+graphs, and matches Python-recorded ready-leaf order. The coordinator now
+mounts its read, commit, load, fact and objective-update tools, plus the
+OPPLAN-guarded `task()` dispatcher. Workflow middleware pins the selected
+execution contract. Live persistent-plan and CLI/TUI resume behavior still
+need end-to-end verification.
 
 `ModelOverrideMiddleware` is mounted in the model-override slot. It accepts
 the global `model_override` state/context value or a role entry in
