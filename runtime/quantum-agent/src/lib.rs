@@ -13,6 +13,7 @@ pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
 pub mod model_override;
+pub mod operator_api;
 pub mod opplan;
 pub mod planning;
 pub mod prompt_injection_shield;

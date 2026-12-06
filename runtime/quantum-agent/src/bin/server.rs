@@ -6,7 +6,7 @@ use decepticon_quantum_runtime::{
     bash::admitted_bash_tools,
     build_agent, build_autohunt_agent, build_delegated_agent,
     model_override::ModelOverrideMiddleware,
-    planning,
+    operator_api, planning,
     role_models::{RoleModelAssignment, RoleModelCatalog},
     roles,
     run_controls::RunControlsMiddleware,
@@ -220,6 +220,7 @@ fn main() {
         );
     }
     quantum_agent_api::launch::main_with(|setup: &mut Setup| {
+        setup.routes(operator_api::routes());
         let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
         let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
         if std::fs::read_to_string(&key_file)

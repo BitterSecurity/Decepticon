@@ -6,6 +6,7 @@ rust-version = "1.100"
 publish = false
 
 [dependencies]
+axum = "0.8"
 quantum-agent-harness = "=0.0.2"
 quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
 quantum-agent-sdk = "=0.0.1"
