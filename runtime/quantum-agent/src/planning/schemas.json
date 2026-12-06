@@ -1,0 +1,933 @@
+{
+  "abort.json": {
+    "$defs": {
+      "AbortTrigger": {
+        "description": "A single condition that, when matched, triggers the response_action.",
+        "properties": {
+          "auto_halt": {
+            "default": true,
+            "description": "Whether the agent halts itself on detection (True) or only flags the trigger and awaits operator decision (False)",
+            "title": "Auto Halt",
+            "type": "boolean"
+          },
+          "condition": {
+            "description": "Concrete condition, e.g. 'SOC issues real-incident alert', 'real production data observed in scan output', 'scope boundary violation detected'",
+            "title": "Condition",
+            "type": "string"
+          },
+          "response_action": {
+            "description": "Agent's mandated action, e.g. 'halt current objective, snapshot workspace, notify operator within 60s'",
+            "title": "Response Action",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/$defs/TriggerSeverity"
+          }
+        },
+        "required": [
+          "condition",
+          "severity",
+          "response_action"
+        ],
+        "title": "AbortTrigger",
+        "type": "object"
+      },
+      "TriggerSeverity": {
+        "description": "Severity tier for an abort trigger \u2014 drives the agent's response.",
+        "enum": [
+          "info",
+          "warning",
+          "critical",
+          "emergency"
+        ],
+        "title": "TriggerSeverity",
+        "type": "string"
+      }
+    },
+    "description": "Halt-trigger roster + AI-aware safety gates \u2014 ``plan/abort.json``.\n\nAI-specific fields (``hallucination_threshold``, ``destructive_action_gate``,\n``output_validation``) defend against the LLM-driven failure modes\ndocumented in OWASP Top 10 for Agentic Applications (2025.12).",
+    "properties": {
+      "abort_signal_channel": {
+        "default": "",
+        "description": "Operator-side mechanism to signal abort (file marker, HTTP endpoint, ask_user_question response). Empty = no out-of-band abort channel; operator pauses via CLI Ctrl+C only.",
+        "title": "Abort Signal Channel",
+        "type": "string"
+      },
+      "destructive_action_gate": {
+        "default": true,
+        "description": "If True, every command flagged as destructive (rm -rf, drop table, format, ...) must pass verify-before-run policy. Disable only for read-only engagements.",
+        "title": "Destructive Action Gate",
+        "type": "boolean"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "hallucination_threshold": {
+        "default": 3,
+        "description": "Count of consecutive unverified-success claims before the agent is forced into evidence-collection mode rather than progress",
+        "minimum": 1,
+        "title": "Hallucination Threshold",
+        "type": "integer"
+      },
+      "halt_triggers": {
+        "items": {
+          "$ref": "#/$defs/AbortTrigger"
+        },
+        "title": "Halt Triggers",
+        "type": "array"
+      },
+      "last_updated": {
+        "title": "Last Updated",
+        "type": "string"
+      },
+      "output_validation": {
+        "default": "verify-evidence-hash",
+        "description": "Method used to validate agent-reported successes: 'verify-evidence-hash' (sha256 every artifact), 'second-tool-confirm' (re-run with different tool), 'operator-spot-check' (ask_user_question)",
+        "title": "Output Validation",
+        "type": "string"
+      },
+      "recovery_procedure": {
+        "default": "After abort: snapshot workspace; export evidence with chain-of-custody; run cleanup.json removal commands; require operator approval before resume.",
+        "title": "Recovery Procedure",
+        "type": "string"
+      },
+      "version": {
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name"
+    ],
+    "title": "AbortPlan",
+    "type": "object"
+  },
+  "cleanup.json": {
+    "$defs": {
+      "CleanupArtifact": {
+        "description": "Single artifact the agent created on a target during the engagement.\n\nFilled in mostly during execution (by the operations agents) but\nSoundwave seeds the plan with the expected categories based on the\nCONOPS kill chain so each phase has a place to record what it\ntouched.",
+        "properties": {
+          "artifact_type": {
+            "description": "Category: beacon / account / file / scheduled-task / service / registry-key / persistence-mechanism / tool / network-rule",
+            "title": "Artifact Type",
+            "type": "string"
+          },
+          "created_by_objective": {
+            "default": "",
+            "description": "OPPLAN objective ID that created this artifact",
+            "title": "Created By Objective",
+            "type": "string"
+          },
+          "host": {
+            "description": "Hostname, IP, or asset identifier where the artifact lives",
+            "title": "Host",
+            "type": "string"
+          },
+          "path": {
+            "description": "File path, registry key, account name, or other concrete locator",
+            "title": "Path",
+            "type": "string"
+          },
+          "persistence_mech": {
+            "default": "",
+            "description": "If this is a persistence implant: which mech (scheduled-task, service, registry-run, cron, systemd-unit, ...)",
+            "title": "Persistence Mech",
+            "type": "string"
+          },
+          "removal_command": {
+            "description": "Concrete command to remove the artifact (idempotent if possible)",
+            "title": "Removal Command",
+            "type": "string"
+          },
+          "removed": {
+            "default": false,
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "removed_at": {
+            "default": "",
+            "description": "ISO 8601 timestamp of confirmed removal",
+            "title": "Removed At",
+            "type": "string"
+          },
+          "sha256": {
+            "default": "",
+            "description": "SHA-256 of the artifact when it's a file",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "verifier_command": {
+            "default": "",
+            "description": "Command whose zero exit confirms removal",
+            "title": "Verifier Command",
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_type",
+          "host",
+          "path",
+          "removal_command"
+        ],
+        "title": "CleanupArtifact",
+        "type": "object"
+      }
+    },
+    "description": "Post-engagement cleanup roster \u2014 ``plan/cleanup.json``.\n\nReplaces ``RoE.cleanup_required`` (deprecated bool flag). The\norchestrator and operations agents append to ``artifacts`` as they\ncreate persistent state on targets; the engagement is not \"complete\"\nuntil every artifact has ``removed=True`` or has an explicit\n``cancellation_reason`` recorded.",
+    "properties": {
+      "artifacts": {
+        "items": {
+          "$ref": "#/$defs/CleanupArtifact"
+        },
+        "title": "Artifacts",
+        "type": "array"
+      },
+      "completion_criteria": {
+        "default": "All listed artifacts have removed=True OR a documented cancellation_reason (e.g. operator decided to leave a honeyfile for blue team training).",
+        "title": "Completion Criteria",
+        "type": "string"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "last_updated": {
+        "title": "Last Updated",
+        "type": "string"
+      },
+      "pre_engagement_baseline": {
+        "default": "",
+        "description": "Reference to a pre-engagement system snapshot or backup (volume ID, snapshot timestamp, restore command) so the operator can roll back if cleanup is incomplete.",
+        "title": "Pre Engagement Baseline",
+        "type": "string"
+      },
+      "version": {
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name"
+    ],
+    "title": "CleanupPlan",
+    "type": "object"
+  },
+  "conops.json": {
+    "$defs": {
+      "KillChainPhase": {
+        "description": "A phase in the engagement kill chain.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "phase": {
+            "$ref": "#/$defs/ObjectivePhase"
+          },
+          "success_criteria": {
+            "default": "",
+            "title": "Success Criteria",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "phase",
+          "description"
+        ],
+        "title": "KillChainPhase",
+        "type": "object"
+      },
+      "ObjectivePhase": {
+        "enum": [
+          "recon",
+          "initial-access",
+          "post-exploit",
+          "c2",
+          "exfiltration",
+          "reporting"
+        ],
+        "title": "ObjectivePhase",
+        "type": "string"
+      },
+      "ThreatActor": {
+        "description": "Threat actor profile to emulate.",
+        "properties": {
+          "initial_access": {
+            "description": "Expected initial access techniques (MITRE IDs)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Initial Access",
+            "type": "array"
+          },
+          "motivation": {
+            "description": "financial, espionage, disruption, hacktivism",
+            "title": "Motivation",
+            "type": "string"
+          },
+          "name": {
+            "description": "Actor name or archetype, e.g. 'APT29', 'Opportunistic External'",
+            "title": "Name",
+            "type": "string"
+          },
+          "sophistication": {
+            "description": "low, medium, high, nation-state",
+            "title": "Sophistication",
+            "type": "string"
+          },
+          "ttps": {
+            "description": "Key MITRE ATT&CK technique IDs this actor uses",
+            "items": {
+              "type": "string"
+            },
+            "title": "Ttps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "sophistication",
+          "motivation"
+        ],
+        "title": "ThreatActor",
+        "type": "object"
+      }
+    },
+    "description": "Concept of Operations \u2014 strategic engagement overview.\n\nReadable by both technical operators and non-technical stakeholders.",
+    "properties": {
+      "attack_narrative": {
+        "default": "",
+        "description": "Story-form description of the simulated attack scenario",
+        "title": "Attack Narrative",
+        "type": "string"
+      },
+      "communication_plan": {
+        "default": "",
+        "description": "DEPRECATED one-liner \u2014 see plan/contact.json for the structured operator + escalation + abort channels.",
+        "title": "Communication Plan",
+        "type": "string"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "executive_summary": {
+        "description": "2-3 sentence overview a CEO could understand",
+        "title": "Executive Summary",
+        "type": "string"
+      },
+      "kill_chain": {
+        "items": {
+          "$ref": "#/$defs/KillChainPhase"
+        },
+        "title": "Kill Chain",
+        "type": "array"
+      },
+      "methodology": {
+        "default": "PTES + MITRE ATT&CK framework",
+        "title": "Methodology",
+        "type": "string"
+      },
+      "phases_timeline": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Phase name \u2192 date range mapping",
+        "title": "Phases Timeline",
+        "type": "object"
+      },
+      "success_criteria": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Success Criteria",
+        "type": "array"
+      },
+      "threat_actors": {
+        "items": {
+          "$ref": "#/$defs/ThreatActor"
+        },
+        "title": "Threat Actors",
+        "type": "array"
+      }
+    },
+    "required": [
+      "engagement_name",
+      "executive_summary"
+    ],
+    "title": "CONOPS",
+    "type": "object"
+  },
+  "contact.json": {
+    "$defs": {
+      "Contact": {
+        "description": "A single human contact reachable by the agent or operator.",
+        "properties": {
+          "availability": {
+            "default": "24/7",
+            "description": "Coverage window",
+            "title": "Availability",
+            "type": "string"
+          },
+          "channel": {
+            "description": "Resolvable channel: 'signal:+1234567890', 'email:soc@client.example', 'pagerduty:service-key', 'slack:#redteam-ops'",
+            "title": "Channel",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "description": "e.g. 'Primary Operator', 'Client SOC Lead', 'Engagement Owner'",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "channel"
+        ],
+        "title": "Contact",
+        "type": "object"
+      }
+    },
+    "description": "Operator + escalation + abort channels \u2014 ``plan/contact.json``.\n\nDesigned for autonomous-AI engagements where the agent itself is the\n\"red cell\" and only humans staff the white / blue cells. Full\nmulti-cell rosters belong in an external comms doc.",
+    "properties": {
+      "abort_signal_recipient": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Contact"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Who the agent pages on EMERGENCY-severity abort triggers"
+      },
+      "blackout_windows": {
+        "description": "ISO 8601 datetime ranges (e.g. '2026-05-21T22:00:00+09:00/PT8H') during which the agent must not run active operations",
+        "items": {
+          "type": "string"
+        },
+        "title": "Blackout Windows",
+        "type": "array"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "escalation_chain": {
+        "description": "Ordered list \u2014 agent escalates down this chain when the primary operator is unreachable past the abort_plan's response window.",
+        "items": {
+          "$ref": "#/$defs/Contact"
+        },
+        "title": "Escalation Chain",
+        "type": "array"
+      },
+      "external_soc_endpoint": {
+        "default": "",
+        "description": "Optional webhook the agent POSTs to before active scanning (deconfliction notice). Empty = no external SOC integration.",
+        "title": "External Soc Endpoint",
+        "type": "string"
+      },
+      "last_updated": {
+        "title": "Last Updated",
+        "type": "string"
+      },
+      "primary_operator": {
+        "$ref": "#/$defs/Contact"
+      },
+      "version": {
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name",
+      "primary_operator"
+    ],
+    "title": "ContactPlan",
+    "type": "object"
+  },
+  "data-handling.json": {
+    "$defs": {
+      "DataClass": {
+        "description": "A single category of data the agent may encounter or collect.",
+        "properties": {
+          "classification": {
+            "description": "public / internal / restricted / secret",
+            "title": "Classification",
+            "type": "string"
+          },
+          "encryption_at_rest": {
+            "default": true,
+            "title": "Encryption At Rest",
+            "type": "boolean"
+          },
+          "encryption_in_transit": {
+            "default": true,
+            "title": "Encryption In Transit",
+            "type": "boolean"
+          },
+          "handling_notes": {
+            "default": "",
+            "description": "Class-specific rules, e.g. 'redact PII before quoting in findings', 'never store cleartext credentials \u2014 hash with bcrypt before logging'",
+            "title": "Handling Notes",
+            "type": "string"
+          },
+          "name": {
+            "description": "e.g. 'credentials', 'pii', 'health-records', 'trade-secrets', 'source-code'",
+            "title": "Name",
+            "type": "string"
+          },
+          "retention_days": {
+            "description": "Days to keep collected evidence of this class before automatic purge",
+            "minimum": 0,
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "classification",
+          "retention_days"
+        ],
+        "title": "DataClass",
+        "type": "object"
+      }
+    },
+    "description": "Evidence storage + chain-of-custody \u2014 ``plan/data-handling.json``.\n\nDefault ``data_classes`` cover credentials / PII / source-code with\nconservative retention; engagements with compliance requirements\n(GDPR, HIPAA, PCI-DSS) override via the interview.",
+    "properties": {
+      "chain_of_custody": {
+        "default": true,
+        "description": "If True, every evidence file gets a SHA-256 hash recorded in the Finding",
+        "title": "Chain Of Custody",
+        "type": "boolean"
+      },
+      "compliance_frameworks": {
+        "description": "Frameworks that bind this engagement: GDPR / HIPAA / PCI-DSS / SOC2 / etc.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Compliance Frameworks",
+        "type": "array"
+      },
+      "data_classes": {
+        "items": {
+          "$ref": "#/$defs/DataClass"
+        },
+        "title": "Data Classes",
+        "type": "array"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "evidence_storage_path": {
+        "default": "/workspace/<engagement>/evidence/",
+        "description": "Engagement-workspace-relative path where collected evidence is stored",
+        "title": "Evidence Storage Path",
+        "type": "string"
+      },
+      "last_updated": {
+        "title": "Last Updated",
+        "type": "string"
+      },
+      "purge_after_days": {
+        "default": 90,
+        "description": "Hard cap \u2014 every artifact in evidence/ older than this is purged regardless of data_class.retention_days",
+        "minimum": 0,
+        "title": "Purge After Days",
+        "type": "integer"
+      },
+      "version": {
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name"
+    ],
+    "title": "DataHandlingPlan",
+    "type": "object"
+  },
+  "deconfliction.json": {
+    "$defs": {
+      "DeconflictionEntry": {
+        "description": "A deconfliction identifier for red team activity.",
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "type": {
+            "description": "source-ip, user-agent, tool-hash, time-window, etc.",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ],
+        "title": "DeconflictionEntry",
+        "type": "object"
+      }
+    },
+    "description": "Deconfliction plan \u2014 separating red team activity from real threats.",
+    "properties": {
+      "deconfliction_code": {
+        "default": "",
+        "description": "Shared secret code for real-time deconfliction calls",
+        "title": "Deconfliction Code",
+        "type": "string"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "identifiers": {
+        "items": {
+          "$ref": "#/$defs/DeconflictionEntry"
+        },
+        "title": "Identifiers",
+        "type": "array"
+      },
+      "notification_procedure": {
+        "default": "Red team lead notifies SOC 30 minutes before active scanning begins.",
+        "title": "Notification Procedure",
+        "type": "string"
+      },
+      "soc_contact": {
+        "default": "",
+        "title": "Soc Contact",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name"
+    ],
+    "title": "DeconflictionPlan",
+    "type": "object"
+  },
+  "roe.json": {
+    "$defs": {
+      "EngagementType": {
+        "enum": [
+          "external",
+          "internal",
+          "hybrid",
+          "assumed-breach",
+          "physical"
+        ],
+        "title": "EngagementType",
+        "type": "string"
+      },
+      "EscalationContact": {
+        "description": "Emergency or escalation contact.",
+        "properties": {
+          "available": {
+            "default": "24/7",
+            "description": "Availability window",
+            "title": "Available",
+            "type": "string"
+          },
+          "channel": {
+            "description": "Phone, email, Slack, etc.",
+            "title": "Channel",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "channel"
+        ],
+        "title": "EscalationContact",
+        "type": "object"
+      },
+      "ScopeEntry": {
+        "description": "A single in-scope or out-of-scope target.",
+        "properties": {
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "target": {
+            "description": "Domain, IP range (CIDR), or asset identifier",
+            "title": "Target",
+            "type": "string"
+          },
+          "type": {
+            "description": "domain, ip-range, cloud-resource, physical, etc.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "type"
+        ],
+        "title": "ScopeEntry",
+        "type": "object"
+      }
+    },
+    "description": "Rules of Engagement \u2014 legally binding scope and boundaries.\n\nChecked at the start of every ralph loop iteration as a guard rail.",
+    "properties": {
+      "authorization_reference": {
+        "default": "",
+        "description": "Reference to signed authorization letter or contract",
+        "title": "Authorization Reference",
+        "type": "string"
+      },
+      "cleanup_required": {
+        "default": true,
+        "description": "DEPRECATED flag \u2014 see plan/cleanup.json for the full artifact inventory and removal commands. Kept as a legacy opt-out switch.",
+        "title": "Cleanup Required",
+        "type": "boolean"
+      },
+      "client": {
+        "title": "Client",
+        "type": "string"
+      },
+      "data_handling": {
+        "default": "",
+        "description": "DEPRECATED summary \u2014 see plan/data-handling.json for structured fields. Kept as a one-line legacy summary.",
+        "title": "Data Handling",
+        "type": "string"
+      },
+      "end_date": {
+        "title": "End Date",
+        "type": "string"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "engagement_type": {
+        "$ref": "#/$defs/EngagementType"
+      },
+      "escalation_contacts": {
+        "items": {
+          "$ref": "#/$defs/EscalationContact"
+        },
+        "title": "Escalation Contacts",
+        "type": "array"
+      },
+      "in_scope": {
+        "items": {
+          "$ref": "#/$defs/ScopeEntry"
+        },
+        "title": "In Scope",
+        "type": "array"
+      },
+      "incident_procedure": {
+        "default": "Stop immediately, document the incident, notify engagement lead within 15 minutes.",
+        "description": "DEPRECATED one-liner \u2014 see plan/abort.json for structured halt-triggers.",
+        "title": "Incident Procedure",
+        "type": "string"
+      },
+      "last_updated": {
+        "title": "Last Updated",
+        "type": "string"
+      },
+      "out_of_scope": {
+        "items": {
+          "$ref": "#/$defs/ScopeEntry"
+        },
+        "title": "Out Of Scope",
+        "type": "array"
+      },
+      "permitted_actions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Permitted Actions",
+        "type": "array"
+      },
+      "prohibited_actions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Prohibited Actions",
+        "type": "array"
+      },
+      "start_date": {
+        "title": "Start Date",
+        "type": "string"
+      },
+      "testing_window": {
+        "description": "Authorized testing hours, e.g. 'Mon-Fri 09:00-18:00 KST'",
+        "title": "Testing Window",
+        "type": "string"
+      },
+      "version": {
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name",
+      "client",
+      "start_date",
+      "end_date",
+      "engagement_type",
+      "testing_window"
+    ],
+    "title": "RoE",
+    "type": "object"
+  },
+  "threat-profile.json": {
+    "$defs": {
+      "FindingConfidence": {
+        "description": "Confidence level for a finding \u2014 drives verification requirements.",
+        "enum": [
+          "verified",
+          "probable",
+          "unverified"
+        ],
+        "title": "FindingConfidence",
+        "type": "string"
+      },
+      "ThreatTier": {
+        "description": "Adversary tier \u2014 numeric grading aligned with the threat-profile\nskill (Tier 1\u20134). Distinct from ``ThreatActor.sophistication``,\nwhich stays as the free-form CONOPS embedded field.",
+        "enum": [
+          "tier-1",
+          "tier-2",
+          "tier-3",
+          "tier-4"
+        ],
+        "title": "ThreatTier",
+        "type": "string"
+      }
+    },
+    "description": "Adversary persona for emulation \u2014 stored at ``plan/threat-profile.json``.\n\nDistinct from ``CONOPS.threat_actors`` (embedded), this is the\nstandalone JSON the orchestrator's OPPLAN-builder consults to choose\nTTP sequences and the operations agents consult to bound tool\nselection. One profile per engagement; multi-actor scenarios should\npick the dominant emulation target.",
+    "properties": {
+      "actor_aliases": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Actor Aliases",
+        "type": "array"
+      },
+      "actor_name": {
+        "description": "Primary actor identifier, e.g. 'APT29-like (Cozy Bear)' or 'Custom \u2014 Insider'",
+        "title": "Actor Name",
+        "type": "string"
+      },
+      "confidence": {
+        "$ref": "#/$defs/FindingConfidence",
+        "default": "probable",
+        "description": "Confidence that the live actor matches this profile"
+      },
+      "engagement_name": {
+        "title": "Engagement Name",
+        "type": "string"
+      },
+      "group_id": {
+        "default": "",
+        "description": "MITRE Groups ID if known, e.g. 'G0050'",
+        "title": "Group Id",
+        "type": "string"
+      },
+      "infrastructure": {
+        "description": "C2 patterns, VPS providers, domain naming heuristics",
+        "items": {
+          "type": "string"
+        },
+        "title": "Infrastructure",
+        "type": "array"
+      },
+      "initial_access": {
+        "description": "MITRE ATT&CK initial-access technique IDs (TA0001)",
+        "items": {
+          "type": "string"
+        },
+        "title": "Initial Access",
+        "type": "array"
+      },
+      "key_ttps": {
+        "description": "Top 5\u201310 MITRE ATT&CK technique IDs this actor relies on",
+        "items": {
+          "type": "string"
+        },
+        "title": "Key Ttps",
+        "type": "array"
+      },
+      "last_updated": {
+        "title": "Last Updated",
+        "type": "string"
+      },
+      "motivation": {
+        "description": "espionage / financial / disruption / hacktivism / insider",
+        "title": "Motivation",
+        "type": "string"
+      },
+      "recent_cti_delta": {
+        "default": "",
+        "description": "Free-text summary of CTI deltas from the most recent 12 months",
+        "title": "Recent Cti Delta",
+        "type": "string"
+      },
+      "sophistication": {
+        "description": "low / medium / high / nation-state",
+        "title": "Sophistication",
+        "type": "string"
+      },
+      "tier": {
+        "$ref": "#/$defs/ThreatTier"
+      },
+      "tools": {
+        "description": "Realistic toolset for emulation (e.g. Cobalt Strike, Mimikatz, custom RAT)",
+        "items": {
+          "type": "string"
+        },
+        "title": "Tools",
+        "type": "array"
+      },
+      "version": {
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "engagement_name",
+      "actor_name",
+      "tier",
+      "sophistication",
+      "motivation"
+    ],
+    "title": "ThreatProfile",
+    "type": "object"
+  }
+}

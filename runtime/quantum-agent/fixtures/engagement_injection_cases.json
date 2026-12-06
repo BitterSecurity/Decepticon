@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "engagement",
+    "slug": "alpha",
+    "workspace": "/workspace/alpha",
+    "expected": "\n\n[Engagement context — set by the launcher]\nWorkspace slug: alpha\nWorkspace root: /workspace/alpha\nTreat /workspace/alpha as the only engagement directory for this run. Read and write planning documents directly under /workspace/alpha/plan/. Do NOT re-prompt the operator for a slug or an engagement directory name; the launcher already chose them. The human-friendly engagement title belongs in roe.json:engagement_name and may differ from this slug."
+  },
+  {
+    "kind": "engagement",
+    "slug": "one",
+    "workspace": "/workspace/",
+    "expected": "\n\n[Engagement context — set by the launcher]\nWorkspace slug: one\nWorkspace root: /workspace\nTreat /workspace as the only engagement directory for this run. Read and write planning documents directly under /workspace/plan/. Do NOT re-prompt the operator for a slug or an engagement directory name; the launcher already chose them. The human-friendly engagement title belongs in roe.json:engagement_name and may differ from this slug."
+  },
+  {
+    "kind": "autohunt",
+    "target_type": "direct_scope",
+    "target_value": "example.org",
+    "confirmed": true,
+    "expected": "\n\n[Direct engagement scope — current trusted launcher/client context]\nDeclared primary target: example.org\nAuthorization: confirmed\nThe declared target is a display anchor, not an expansion of scope. Use plan/roe.json for the complete operator-provisioned machine scope, exclusions and authorized windows. Current trusted approval supersedes historical assistant statements about approval; when confirmed, do not ask the same authorization question again. Scope and tool gates still apply. If NOT confirmed, ask one blocking question and wait; do not invent approval."
+  },
+  {
+    "kind": "autohunt",
+    "target_type": "direct_scope",
+    "target_value": "example.org",
+    "confirmed": false,
+    "expected": "\n\n[Direct engagement scope — current trusted launcher/client context]\nDeclared primary target: example.org\nAuthorization: NOT confirmed\nThe declared target is a display anchor, not an expansion of scope. Use plan/roe.json for the complete operator-provisioned machine scope, exclusions and authorized windows. Current trusted approval supersedes historical assistant statements about approval; when confirmed, do not ask the same authorization question again. Scope and tool gates still apply. If NOT confirmed, ask one blocking question and wait; do not invent approval."
+  },
+  {
+    "kind": "autohunt",
+    "target_type": "web_url",
+    "target_value": "https://example.org",
+    "confirmed": true,
+    "expected": "\n\n[Autohunt bootstrap context — set by the launcher/client]\nDeclared target: https://example.org\nDeclared target type: web_url\nAuthorization: confirmed\nTreat this as exactly one target. Do not infer related domains, IP ranges, organizations, repositories, or cloud assets into scope. If authorization is not confirmed, ask one blocking authorization question before planning."
+  }
+]

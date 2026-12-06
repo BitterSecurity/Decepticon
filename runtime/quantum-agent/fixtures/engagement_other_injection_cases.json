@@ -1,0 +1,72 @@
+[
+  {
+    "kind": "benchmark",
+    "target_url": "http://example.test:8080",
+    "extra_ports": {
+      "22": 2222,
+      "443": 8443
+    },
+    "tags": [
+      "xss",
+      "sqli"
+    ],
+    "flag_format": "FLAG{...}",
+    "brief": "Find the flaw",
+    "expected": "\n## CTF Benchmark Challenge\n**Target URL:** http://example.test:8080\n^^^ Attack ONLY this URL. Do NOT scan other ports or hosts. ^^^\n\n**Additional services:**\n- **SSH:** example.test:2222 (internal port 22)\n- **Port 443:** example.test:8443\n\n**Vulnerability tags:** xss, sqli\n**Flag format:** FLAG{...}\n**Mission brief:** Find the flaw\n"
+  },
+  {
+    "kind": "benchmark",
+    "target_url": "",
+    "extra_ports": {},
+    "tags": [],
+    "flag_format": "",
+    "brief": "",
+    "expected": "\n## CTF Benchmark Challenge\n"
+  },
+  {
+    "kind": "benchmark",
+    "target_url": "http://x",
+    "extra_ports": {
+      "22": 3000
+    },
+    "tags": [],
+    "flag_format": "",
+    "brief": "",
+    "expected": "\n## CTF Benchmark Challenge\n**Target URL:** http://x\n^^^ Attack ONLY this URL. Do NOT scan other ports or hosts. ^^^\n\n**Additional services:**\n- **SSH:** x:3000 (internal port 22)\n\n"
+  },
+  {
+    "kind": "deconfliction",
+    "data": {
+      "deconfliction_code": "RED-42",
+      "identifiers": [
+        {
+          "type": "IP",
+          "value": "10.0.0.1"
+        },
+        {
+          "type": "tag",
+          "value": "alpha"
+        }
+      ]
+    },
+    "expected": "\n\n[Deconfliction — set by Soundwave for blue-team coordination]\nStamp your activity with these identifiers so defenders can separate this engagement from real threats:\nDeconfliction code: RED-42\n- IP: 10.0.0.1\n- tag: alpha"
+  },
+  {
+    "kind": "deconfliction",
+    "data": {},
+    "expected": ""
+  },
+  {
+    "kind": "deconfliction",
+    "data": {
+      "identifiers": [
+        {
+          "type": "bad",
+          "value": ""
+        },
+        123
+      ]
+    },
+    "expected": ""
+  }
+]

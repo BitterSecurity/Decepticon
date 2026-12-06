@@ -1,0 +1,11 @@
+//! Local-only sandbox boundary: approved RoE and admitted OpenShell sessions.
+
+pub mod admission;
+pub mod backend;
+pub mod client;
+pub mod daemon;
+pub mod local;
+pub mod policy;
+pub mod provision;
+pub mod roe;
+pub mod transport;

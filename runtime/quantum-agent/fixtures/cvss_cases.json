@@ -1,0 +1,298 @@
+[
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "base_score": 9.8,
+      "base_severity": "Critical",
+      "environmental_score": 9.8,
+      "environmental_severity": "Critical",
+      "has_environmental": false,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "N",
+        "UI": "N",
+        "S": "U",
+        "C": "H",
+        "I": "H",
+        "A": "H"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "base_score": 7.5,
+      "base_severity": "High",
+      "environmental_score": 7.5,
+      "environmental_severity": "High",
+      "has_environmental": false,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "N",
+        "UI": "N",
+        "S": "U",
+        "C": "H",
+        "I": "N",
+        "A": "N"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "base_score": 0.0,
+      "base_severity": "None",
+      "environmental_score": 0.0,
+      "environmental_severity": "None",
+      "has_environmental": false,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "N",
+        "UI": "N",
+        "S": "U",
+        "C": "N",
+        "I": "N",
+        "A": "N"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "base_score": 4.3,
+      "base_severity": "Medium",
+      "environmental_score": 4.3,
+      "environmental_severity": "Medium",
+      "has_environmental": false,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "L",
+        "UI": "N",
+        "S": "U",
+        "C": "L",
+        "I": "N",
+        "A": "N"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+      "base_score": 9.6,
+      "base_severity": "Critical",
+      "environmental_score": 9.6,
+      "environmental_severity": "Critical",
+      "has_environmental": false,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "N",
+        "UI": "R",
+        "S": "C",
+        "C": "H",
+        "I": "H",
+        "A": "H"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.0/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "base_score": 4.3,
+      "base_severity": "Medium",
+      "environmental_score": 4.3,
+      "environmental_severity": "Medium",
+      "has_environmental": false,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "L",
+        "UI": "N",
+        "S": "U",
+        "C": "L",
+        "I": "N",
+        "A": "N"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/CR:L/IR:L/AR:L",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/CR:L/IR:L/AR:L",
+      "base_score": 9.8,
+      "base_severity": "Critical",
+      "environmental_score": 8.0,
+      "environmental_severity": "High",
+      "has_environmental": true,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "N",
+        "UI": "N",
+        "S": "U",
+        "C": "H",
+        "I": "H",
+        "A": "H",
+        "CR": "L",
+        "IR": "L",
+        "AR": "L"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N/CR:M/IR:H/AR:H",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N/CR:M/IR:H/AR:H",
+      "base_score": 4.3,
+      "base_severity": "Medium",
+      "environmental_score": 4.3,
+      "environmental_severity": "Medium",
+      "has_environmental": true,
+      "metrics": {
+        "AV": "N",
+        "AC": "L",
+        "PR": "L",
+        "UI": "N",
+        "S": "U",
+        "C": "L",
+        "I": "N",
+        "A": "N",
+        "CR": "M",
+        "IR": "H",
+        "AR": "H"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:A/AC:H/PR:H/UI:R/S:C/C:L/I:L/A:N/E:F/RL:T/RC:R/CR:H/IR:L/AR:M/MAV:P/MAC:L/MPR:L/MUI:N/MS:U/MC:H/MI:N/MA:L",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:A/AC:H/PR:H/UI:R/S:C/C:L/I:L/A:N/E:F/RL:T/RC:R/CR:H/IR:L/AR:M/MAV:P/MAC:L/MPR:L/MUI:N/MS:U/MC:H/MI:N/MA:L",
+      "base_score": 3.7,
+      "base_severity": "Low",
+      "environmental_score": 5.7,
+      "environmental_severity": "Medium",
+      "has_environmental": true,
+      "metrics": {
+        "AV": "A",
+        "AC": "H",
+        "PR": "H",
+        "UI": "R",
+        "S": "C",
+        "C": "L",
+        "I": "L",
+        "A": "N",
+        "E": "F",
+        "RL": "T",
+        "RC": "R",
+        "CR": "H",
+        "IR": "L",
+        "AR": "M",
+        "MAV": "P",
+        "MAC": "L",
+        "MPR": "L",
+        "MUI": "N",
+        "MS": "U",
+        "MC": "H",
+        "MI": "N",
+        "MA": "L"
+      }
+    }
+  },
+  {
+    "vector": "CVSS:3.1/S:U/A:N/I:N/C:L/UI:N/PR:L/AC:L/AV:N",
+    "expected": {
+      "valid": true,
+      "normalized_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "base_score": 4.3,
+      "base_severity": "Medium",
+      "environmental_score": 4.3,
+      "environmental_severity": "Medium",
+      "has_environmental": false,
+      "metrics": {
+        "S": "U",
+        "A": "N",
+        "I": "N",
+        "C": "L",
+        "UI": "N",
+        "PR": "L",
+        "AC": "L",
+        "AV": "N"
+      }
+    }
+  },
+  {
+    "vector": "",
+    "expected": {
+      "valid": false,
+      "error": "empty CVSS vector"
+    }
+  },
+  {
+    "vector": "AV:N/AC:L",
+    "expected": {
+      "valid": false,
+      "error": "vector must start with 'CVSS:3.0/' or 'CVSS:3.1/' (got 'AV:N')"
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:Z/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "expected": {
+      "valid": false,
+      "error": "illegal value 'Z' for metric 'AV'"
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H",
+    "expected": {
+      "valid": false,
+      "error": "missing mandatory base metric(s): A"
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/CR:H/cr:l",
+    "expected": {
+      "valid": false,
+      "error": "duplicate metric key 'CR'"
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:H/e:u",
+    "expected": {
+      "valid": false,
+      "error": "duplicate metric key 'E'"
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/",
+    "expected": {
+      "valid": false,
+      "error": "malformed metric '' (expected KEY:VALUE)"
+    }
+  },
+  {
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/MAV:N/MAV:P",
+    "expected": {
+      "valid": false,
+      "error": "duplicate metric key 'MAV'"
+    }
+  }
+]

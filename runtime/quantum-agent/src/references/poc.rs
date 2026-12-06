@@ -1,0 +1,595 @@
+//! Local CVE to proof-of-concept reference index.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::SystemTime;
+
+use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
+use regex::Regex;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use super::{confined_repo, default_cache_root};
+
+const TRICKEST: &str = "trickest-cve";
+const MRXN: &str = "penetration-testing-poc";
+const INDEX_FILE: &str = "poc_index.json";
+const MAX_MRXN_BYTES: u64 = 512 * 1024;
+
+static CVE_ID: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)CVE-[0-9]{4}-[0-9]{4,19}").expect("CVE ID regex"));
+static URL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)https?://[^\s)>\]"'`]+"#).expect("reference URL regex"));
+
+#[derive(Clone, Debug, Default)]
+struct UrlBucket {
+    ordered: Vec<String>,
+    seen: HashSet<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PoCIndex {
+    entries: BTreeMap<String, UrlBucket>,
+}
+
+impl PoCIndex {
+    pub fn add(&mut self, cve_id: &str, url: &str) {
+        let bucket = self.entries.entry(cve_id.to_ascii_uppercase()).or_default();
+        if bucket.seen.insert(url.to_owned()) {
+            bucket.ordered.push(url.to_owned());
+        }
+    }
+
+    pub fn lookup(&self, cve_id: &str) -> Vec<String> {
+        self.entries
+            .get(&cve_id.to_ascii_uppercase())
+            .map(|bucket| bucket.ordered.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn size(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn persisted(&self) -> Value {
+        let entries: BTreeMap<&str, &[String]> = self
+            .entries
+            .iter()
+            .map(|(id, bucket)| (id.as_str(), bucket.ordered.as_slice()))
+            .collect();
+        json!({"count":self.size(),"entries":entries})
+    }
+}
+
+fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut paths: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+    paths.sort();
+    paths
+}
+
+fn regular_file(path: &Path, root: &Path, max_bytes: Option<u64>) -> bool {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    metadata.is_file()
+        && max_bytes.is_none_or(|limit| metadata.len() <= limit)
+        && path.canonicalize().is_ok_and(|real| real.starts_with(root))
+}
+
+fn regular_dir(path: &Path, root: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
+        && path.canonicalize().is_ok_and(|real| real.starts_with(root))
+}
+
+fn urls(text: &str) -> Vec<String> {
+    let mut seen = HashSet::new();
+    URL.find_iter(text)
+        .map(|hit| hit.as_str().trim_end_matches(['.', ',', ';']))
+        .filter(|url| seen.insert((*url).to_owned()))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn cve_ids(text: &str) -> Vec<String> {
+    let mut seen = HashSet::new();
+    CVE_ID
+        .find_iter(text)
+        .map(|hit| hit.as_str().to_ascii_uppercase())
+        .filter(|id| seen.insert(id.clone()))
+        .collect()
+}
+
+fn ingest_trickest(repo: &Path, index: &mut PoCIndex) {
+    for year in sorted_entries(repo) {
+        let year_name = year.file_name().unwrap_or_default().to_string_lossy();
+        if year_name.len() != 4
+            || !year_name.bytes().all(|byte| byte.is_ascii_digit())
+            || !regular_dir(&year, repo)
+        {
+            continue;
+        }
+        for path in sorted_entries(&year) {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            if !name.starts_with("CVE-")
+                || path.extension().is_none_or(|extension| extension != "md")
+                || !regular_file(&path, repo, None)
+            {
+                continue;
+            }
+            let Ok(bytes) = fs::read(&path) else {
+                continue;
+            };
+            let text = String::from_utf8_lossy(&bytes);
+            let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+            let id = if CVE_ID
+                .find(&stem)
+                .is_some_and(|hit| hit.start() == 0 && hit.end() == stem.len())
+            {
+                Some(stem.to_ascii_uppercase())
+            } else {
+                cve_ids(&text).into_iter().next()
+            };
+            if let Some(id) = id {
+                for url in urls(&text) {
+                    index.add(&id, &url);
+                }
+            }
+        }
+    }
+}
+
+fn ingest_mrxn(repo: &Path, index: &mut PoCIndex) {
+    let mut directories = vec![repo.to_path_buf()];
+    let mut files = Vec::new();
+    while let Some(directory) = directories.pop() {
+        for path in sorted_entries(&directory) {
+            if regular_dir(&path, repo) {
+                directories.push(path);
+            } else if regular_file(&path, repo, Some(MAX_MRXN_BYTES))
+                && path.extension().is_some_and(|extension| {
+                    matches!(
+                        extension
+                            .to_str()
+                            .unwrap_or("")
+                            .to_ascii_lowercase()
+                            .as_str(),
+                        "md" | "txt" | "py"
+                    )
+                })
+            {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    for path in files {
+        let Ok(bytes) = fs::read(&path) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let mut ids = cve_ids(&name);
+        for id in cve_ids(&text) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let Ok(relative) = path.strip_prefix(repo) else {
+            continue;
+        };
+        let marker = format!("file://{}", relative.display());
+        let links = urls(&text);
+        for id in ids {
+            index.add(&id, &marker);
+            for url in &links {
+                index.add(&id, url);
+            }
+        }
+    }
+}
+
+pub fn build_index(root: Option<&Path>) -> PoCIndex {
+    let mut index = PoCIndex::default();
+    if let Some(repo) = confined_repo(root, TRICKEST) {
+        ingest_trickest(&repo, &mut index);
+    }
+    let base = root.map(Path::to_path_buf).or_else(default_cache_root);
+    let mirror_is_symlink = base.as_ref().is_some_and(|path| {
+        fs::symlink_metadata(path.join(MRXN))
+            .is_ok_and(|metadata| metadata.file_type().is_symlink())
+    });
+    if !mirror_is_symlink && let Some(repo) = confined_repo(root, MRXN) {
+        ingest_mrxn(&repo, &mut index);
+    }
+    index
+}
+
+fn index_file(root: &Path) -> PathBuf {
+    root.join(INDEX_FILE)
+}
+
+pub fn load_index(root: &Path) -> PoCIndex {
+    let Ok(root) = root.canonicalize() else {
+        return PoCIndex::default();
+    };
+    let path = index_file(&root);
+    if !regular_file(&path, &root, None) {
+        return PoCIndex::default();
+    }
+    let Ok(bytes) = fs::read(path) else {
+        return PoCIndex::default();
+    };
+    let Ok(data) = serde_json::from_slice::<Value>(&bytes) else {
+        return PoCIndex::default();
+    };
+    let Some(entries) = data.get("entries").and_then(Value::as_object) else {
+        return PoCIndex::default();
+    };
+    let mut index = PoCIndex::default();
+    for (id, values) in entries {
+        if let Some(values) = values.as_array() {
+            for url in values.iter().filter_map(Value::as_str) {
+                index.add(id, url);
+            }
+        }
+    }
+    index
+}
+
+pub fn save_index(index: &PoCIndex, root: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(root)?;
+    let root = root.canonicalize()?;
+    let path = index_file(&root);
+    let temp = root.join(format!("poc_index.{}.tmp", Uuid::new_v4()));
+    let mut file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temp)?;
+    let written = serde_json::to_writer(&mut file, &index.persisted())
+        .map_err(std::io::Error::other)
+        .and_then(|()| file.flush());
+    drop(file);
+    let result = written.and_then(|()| fs::rename(&temp, &path));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CacheStamp {
+    index: Option<SystemTime>,
+    trickest: Option<SystemTime>,
+    mrxn: Option<SystemTime>,
+}
+
+fn modified(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+}
+
+fn stamp(root: &Path) -> CacheStamp {
+    CacheStamp {
+        index: modified(&index_file(root)),
+        trickest: modified(&root.join(TRICKEST)),
+        mrxn: modified(&root.join(MRXN)),
+    }
+}
+
+type CachedIndexes = HashMap<PathBuf, (CacheStamp, Arc<PoCIndex>)>;
+static CACHE: LazyLock<Mutex<CachedIndexes>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn cached_index(root: Option<&Path>) -> Arc<PoCIndex> {
+    let Some(root) = root
+        .map(Path::to_path_buf)
+        .or_else(default_cache_root)
+        .and_then(|path| path.canonicalize().ok())
+    else {
+        return Arc::new(PoCIndex::default());
+    };
+    let current = stamp(&root);
+    let previous = CACHE
+        .lock()
+        .expect("PoC cache mutex")
+        .get(&root)
+        .map(|(stamp, index)| (*stamp, Arc::clone(index)));
+    if let Some((stamp, index)) = &previous
+        && *stamp == current
+    {
+        return Arc::clone(index);
+    }
+    let source_changed = previous
+        .is_some_and(|(old, _)| old.trickest != current.trickest || old.mrxn != current.mrxn);
+    let source_newer = source_changed
+        || [current.trickest, current.mrxn]
+            .into_iter()
+            .flatten()
+            .any(|modified| current.index.is_none_or(|persisted| modified >= persisted));
+    let mut rebuilt = source_newer;
+    let mut index = if source_newer {
+        build_index(Some(&root))
+    } else {
+        load_index(&root)
+    };
+    if index.size() == 0 {
+        index = build_index(Some(&root));
+        rebuilt = true;
+    }
+    if index.size() > 0 && rebuilt {
+        let _ = save_index(&index, &root);
+    }
+    let index = Arc::new(index);
+    CACHE
+        .lock()
+        .expect("PoC cache mutex")
+        .insert(root.clone(), (stamp(&root), Arc::clone(&index)));
+    index
+}
+
+pub fn lookup_poc(cve_id: &str, root: Option<&Path>) -> Vec<String> {
+    cached_index(root).lookup(cve_id)
+}
+
+pub fn invalidate_cache() {
+    CACHE.lock().expect("PoC cache mutex").clear();
+}
+
+fn tool_at(root: Option<PathBuf>) -> ToolRef {
+    tool_fn(
+        "cve_poc_lookup",
+        "Return known public PoC URLs for a CVE from locally cached references.",
+        json!({"type":"object","properties":{"cve_id":{"type":"string"}},"required":["cve_id"]}),
+        move |args, _runtime| {
+            let root = root.clone();
+            async move {
+                let cve_id = args.get("cve_id").and_then(Value::as_str).unwrap_or("");
+                let poc_urls = lookup_poc(cve_id, root.as_deref());
+                let output = json!({"cve_id":cve_id.to_ascii_uppercase(),"count":poc_urls.len(),"poc_urls":poc_urls});
+                Ok::<_, Fail>(json!(
+                    serde_json::to_string_pretty(&output).expect("serializable PoC lookup")
+                ))
+            }
+        },
+    )
+    .into_ref()
+}
+
+pub fn tool() -> ToolRef {
+    tool_at(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AgentBuild, build_agent};
+    use quantum_agent_harness::prelude::{
+        BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
+    };
+
+    fn fixture() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let trickest = root.path().join("trickest-cve/2024");
+        let mrxn = root.path().join("penetration-testing-poc/case");
+        fs::create_dir_all(&trickest).unwrap();
+        fs::create_dir_all(&mrxn).unwrap();
+        fs::write(
+            trickest.join("CVE-2024-12345.md"),
+            "https://example.test/one\nhttps://example.test/two.\nhttps://example.test/one\n",
+        )
+        .unwrap();
+        fs::write(
+            mrxn.join("CVE-2024-12345.py"),
+            "# CVE-2024-12345\nhttps://example.test/three",
+        )
+        .unwrap();
+        root
+    }
+
+    #[test]
+    fn builds_python_compatible_two_cache_index() {
+        let root = fixture();
+        let index = build_index(Some(root.path()));
+        assert_eq!(index.size(), 1);
+        assert_eq!(
+            index.lookup("cve-2024-12345"),
+            [
+                "https://example.test/one",
+                "https://example.test/two",
+                "file://case/CVE-2024-12345.py",
+                "https://example.test/three",
+            ]
+        );
+        assert!(index.lookup("CVE-2099-0001").is_empty());
+        save_index(&index, root.path()).unwrap();
+        assert_eq!(
+            load_index(root.path()).lookup("CVE-2024-12345"),
+            index.lookup("CVE-2024-12345")
+        );
+    }
+
+    #[test]
+    fn long_cve_id_in_cached_markdown_is_indexed() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("trickest-cve/2024");
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(
+            directory.join("CVE-2024-1234567890123456789.md"),
+            "https://example.test/long-id",
+        )
+        .unwrap();
+        assert_eq!(
+            build_index(Some(root.path())).lookup("CVE-2024-1234567890123456789"),
+            ["https://example.test/long-id"]
+        );
+    }
+
+    #[test]
+    fn absent_then_hydrated_cache_is_observed() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(lookup_poc("CVE-2024-12345", Some(root.path())).is_empty());
+        let trickest = root.path().join("trickest-cve/2024");
+        fs::create_dir_all(&trickest).unwrap();
+        fs::write(
+            trickest.join("CVE-2024-12345.md"),
+            "https://example.test/new",
+        )
+        .unwrap();
+        assert_eq!(
+            lookup_poc("CVE-2024-12345", Some(root.path())),
+            ["https://example.test/new"]
+        );
+        assert!(root.path().join(INDEX_FILE).is_file());
+        let mirror = root.path().join("penetration-testing-poc/case");
+        fs::create_dir_all(&mirror).unwrap();
+        fs::write(
+            mirror.join("CVE-2024-12345.py"),
+            "https://example.test/mirror",
+        )
+        .unwrap();
+        assert_eq!(
+            lookup_poc("CVE-2024-12345", Some(root.path())),
+            [
+                "https://example.test/new",
+                "file://case/CVE-2024-12345.py",
+                "https://example.test/mirror",
+            ]
+        );
+    }
+
+    #[test]
+    fn persisted_python_shape_is_read_without_source_repos() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join(INDEX_FILE), r#"{"count":1,"entries":{"CVE-2024-12345":["https://one","https://one","https://two"]}}"#).unwrap();
+        assert_eq!(
+            lookup_poc("cve-2024-12345", Some(root.path())),
+            ["https://one", "https://two"]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_descendants_and_index_cannot_escape_cache() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let trickest = root.path().join("trickest-cve/2024");
+        fs::create_dir_all(&trickest).unwrap();
+        fs::write(
+            outside.path().join("CVE-2024-12345.md"),
+            "https://outside.test",
+        )
+        .unwrap();
+        symlink(
+            outside.path().join("CVE-2024-12345.md"),
+            trickest.join("CVE-2024-12345.md"),
+        )
+        .unwrap();
+        symlink(outside.path(), root.path().join("penetration-testing-poc")).unwrap();
+        symlink(
+            outside.path().join("CVE-2024-12345.md"),
+            root.path().join(INDEX_FILE),
+        )
+        .unwrap();
+        assert!(lookup_poc("CVE-2024-12345", Some(root.path())).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mirror_rejects_symlinked_and_oversized_files() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let mirror = root.path().join(MRXN);
+        fs::create_dir(&mirror).unwrap();
+        fs::write(
+            outside.path().join("CVE-2024-12345.md"),
+            "https://outside.test",
+        )
+        .unwrap();
+        symlink(
+            outside.path().join("CVE-2024-12345.md"),
+            mirror.join("CVE-2024-12345.md"),
+        )
+        .unwrap();
+        fs::write(
+            mirror.join("CVE-2024-12345.txt"),
+            vec![b'x'; MAX_MRXN_BYTES as usize + 1],
+        )
+        .unwrap();
+        assert!(
+            build_index(Some(root.path()))
+                .lookup("CVE-2024-12345")
+                .is_empty()
+        );
+
+        let other = tempfile::tempdir().unwrap();
+        let internal = other.path().join("internal-mirror");
+        fs::create_dir(&internal).unwrap();
+        fs::write(internal.join("CVE-2024-12345.md"), "https://inside.test").unwrap();
+        symlink(&internal, other.path().join(MRXN)).unwrap();
+        assert!(
+            build_index(Some(other.path()))
+                .lookup("CVE-2024-12345")
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn exploit_graph_returns_poc_urls_as_untrusted_json() {
+        let root = fixture();
+        let backend: BackendRef = Arc::new(StateBackend);
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "cve_poc_lookup",
+                        json!({"cve_id":"cve-2024-12345"}),
+                        "poc-1",
+                    )],
+                ),
+                json!("Reference checked."),
+            ])),
+            role: "exploit".into(),
+            system_prompt: "Read PoC links as reference data.".into(),
+            backend,
+            subagents: vec![],
+            tools: vec![tool_at(Some(root.path().to_path_buf()))],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let state = Arc::new(graph)
+            .invoke(json!({"messages":[{"role":"user","content":"Find PoC links"}]}))
+            .await
+            .unwrap()
+            .value;
+        let reply = state["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id").and_then(Value::as_str) == Some("poc-1"))
+            .unwrap();
+        let text = messages::content_text(reply);
+        let body = text
+            .strip_prefix("<untrusted_tool_output>\n")
+            .and_then(|value| value.strip_suffix("\n</untrusted_tool_output>"))
+            .expect("Harness marks reference data as untrusted");
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(body["count"], 4);
+        assert_eq!(body["cve_id"], "CVE-2024-12345");
+        assert_eq!(body["poc_urls"][2], "file://case/CVE-2024-12345.py");
+    }
+}

@@ -1,0 +1,208 @@
+[
+  {
+    "name": "valid-legacy",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": []
+  },
+  {
+    "name": "missing-evidence",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [],
+    "expected": [
+      "missing evidence: findings/evidence/proof.txt"
+    ]
+  },
+  {
+    "name": "score-mismatch",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 8.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "CVSS score/version does not match the CVSS 3.1 vector"
+    ]
+  },
+  {
+    "name": "false-positive-scored",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: false_positive\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "negative/false-positive result must not carry a CVSS score"
+    ]
+  },
+  {
+    "name": "negative-no-score",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: negative_result\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": []
+  },
+  {
+    "name": "duplicate-frontmatter",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nid: FIND-002\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "invalid YAML frontmatter: frontmatter keys must be unique strings"
+    ]
+  },
+  {
+    "name": "invalid-path",
+    "path": "../FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "path must be findings/{severity}_{number}_{title}.md or legacy findings/FIND-NNN.md"
+    ]
+  },
+  {
+    "name": "absolute-path",
+    "path": "/workspace/findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "path must be findings/{severity}_{number}_{title}.md or legacy findings/FIND-NNN.md"
+    ]
+  },
+  {
+    "name": "missing-frontmatter",
+    "path": "findings/FIND-001.md",
+    "content": "# Finding\n## Summary\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "finding must have YAML frontmatter"
+    ]
+  },
+  {
+    "name": "missing-sections",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nOnly summary\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "missing ## Verification section",
+      "missing ## Impact section",
+      "missing ## Remediation section"
+    ]
+  },
+  {
+    "name": "bad-status-list",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: ['draft']\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "report_status must be draft or complete"
+    ]
+  },
+  {
+    "name": "bad-kind-map",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: {'x': 'vulnerability'}\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "result_kind is invalid",
+      "negative/false-positive result must not carry a CVSS score"
+    ]
+  },
+  {
+    "name": "no-pointer",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "vulnerability finding needs a saved evidence reference"
+    ]
+  },
+  {
+    "name": "bad-evidence-path",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: ../proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "evidence reference: path must be canonical and engagement-relative"
+    ]
+  },
+  {
+    "name": "readable-missing-uuid",
+    "path": "findings/high_01_cross-tenant-read.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "id must match canonical filename",
+      "readable finding requires a document_uuid",
+      "severity does not match computed CVSS score"
+    ]
+  },
+  {
+    "name": "readable-valid",
+    "path": "findings/high_01_cross-tenant-read.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\ndocument_uuid: 11111111-1111-4111-8111-111111111111\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "id must match canonical filename",
+      "severity does not match computed CVSS score"
+    ]
+  },
+  {
+    "name": "readable-severity-mismatch",
+    "path": "findings/low_01_cross-tenant-read.md",
+    "content": "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: low\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\ndocument_uuid: 11111111-1111-4111-8111-111111111111\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": [
+      "id must match canonical filename",
+      "severity does not match computed CVSS score"
+    ]
+  },
+  {
+    "name": "no-impact-for-observation",
+    "path": "findings/FIND-001.md",
+    "content": "---\nid: FIND-001\nresult_kind: observation\nseverity: high\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_version: 3.1\n---\n## Summary\nObservation\n## Verification\nNot verified\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": []
+  },
+  {
+    "name": "valid-readable",
+    "path": "findings/critical_01_cross-tenant-read.md",
+    "content": "---\nid: FIND-01\nresult_kind: vulnerability\nseverity: critical\ndocument_uuid: 11111111-1111-4111-8111-111111111111\nverification_status: verified\nverification_rationale: Positive differs from baseline\nreport_status: draft\nevidence_pointer: findings/evidence/proof.txt\ncvss_vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\ncvss_score: 9.8\ncvss_version: 3.1\n---\n## Summary\nObserved issue\n## Verification\nPositive and negative\n## Impact\nObserved impact\n## Remediation\nFix\n",
+    "existing": [
+      "findings/evidence/proof.txt"
+    ],
+    "expected": []
+  }
+]

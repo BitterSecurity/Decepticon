@@ -1,0 +1,484 @@
+{
+  "source_sha256": "eb5ed47c293bc6eda8b8e1a2f6f25d6cb036a132085cede304a5bf117831370e",
+  "normalize": [
+    {
+      "input": "reconnaissance",
+      "expected": "recon"
+    },
+    {
+      "input": "recon",
+      "expected": "recon"
+    },
+    {
+      "input": "osint",
+      "expected": "recon"
+    },
+    {
+      "input": "scanning",
+      "expected": "recon"
+    },
+    {
+      "input": "enumeration",
+      "expected": "recon"
+    },
+    {
+      "input": "weaponization",
+      "expected": "weaponization"
+    },
+    {
+      "input": "initial access",
+      "expected": "delivery"
+    },
+    {
+      "input": "delivery",
+      "expected": "delivery"
+    },
+    {
+      "input": "exploitation",
+      "expected": "exploitation"
+    },
+    {
+      "input": "exploit",
+      "expected": "exploitation"
+    },
+    {
+      "input": "persistence",
+      "expected": "persistence"
+    },
+    {
+      "input": "privilege escalation",
+      "expected": "privilege-escalation"
+    },
+    {
+      "input": "priv esc",
+      "expected": "privilege-escalation"
+    },
+    {
+      "input": "privesc",
+      "expected": "privilege-escalation"
+    },
+    {
+      "input": "defense evasion",
+      "expected": "defense-evasion"
+    },
+    {
+      "input": "evasion",
+      "expected": "defense-evasion"
+    },
+    {
+      "input": "credential access",
+      "expected": "credential-access"
+    },
+    {
+      "input": "credential dumping",
+      "expected": "credential-access"
+    },
+    {
+      "input": "password cracking",
+      "expected": "credential-access"
+    },
+    {
+      "input": "credentials",
+      "expected": "credential-access"
+    },
+    {
+      "input": "discovery",
+      "expected": "discovery"
+    },
+    {
+      "input": "internal recon",
+      "expected": "discovery"
+    },
+    {
+      "input": "lateral movement",
+      "expected": "lateral-movement"
+    },
+    {
+      "input": "lateral",
+      "expected": "lateral-movement"
+    },
+    {
+      "input": "pivoting",
+      "expected": "lateral-movement"
+    },
+    {
+      "input": "collection",
+      "expected": "collection"
+    },
+    {
+      "input": "command and control",
+      "expected": "command-and-control"
+    },
+    {
+      "input": "c2",
+      "expected": "command-and-control"
+    },
+    {
+      "input": "command & control",
+      "expected": "command-and-control"
+    },
+    {
+      "input": "exfiltration",
+      "expected": "exfiltration"
+    },
+    {
+      "input": "exfil",
+      "expected": "exfiltration"
+    },
+    {
+      "input": "impact",
+      "expected": "impact"
+    },
+    {
+      "input": "post exploitation",
+      "expected": "persistence"
+    },
+    {
+      "input": "C2",
+      "expected": "command-and-control"
+    },
+    {
+      "input": "Privilege Escalation",
+      "expected": "privilege-escalation"
+    },
+    {
+      "input": "Custom Weird Phase",
+      "expected": "custom-weird-phase"
+    },
+    {
+      "input": "",
+      "expected": "misc"
+    },
+    {
+      "input": "priv-esc",
+      "expected": "privilege-escalation"
+    },
+    {
+      "input": "Reconnaissance / OSINT",
+      "expected": "recon"
+    }
+  ],
+  "cases": [
+    {
+      "operation": "lookup",
+      "input": "recon",
+      "limit": 5,
+      "overlay": false,
+      "expected": [
+        {
+          "name": "amass",
+          "phase": "recon",
+          "description": "Attack surface mapping and external asset discovery.",
+          "url": "https://github.com/owasp-amass/amass",
+          "source": "fallback"
+        },
+        {
+          "name": "dnsx",
+          "phase": "recon",
+          "description": "Fast DNS resolver and brute-forcer.",
+          "url": "https://github.com/projectdiscovery/dnsx",
+          "source": "fallback"
+        },
+        {
+          "name": "fierce",
+          "phase": "recon",
+          "description": "DNS reconnaissance and subdomain sweeping.",
+          "url": "https://github.com/mschwager/fierce",
+          "source": "fallback"
+        },
+        {
+          "name": "httpx",
+          "phase": "recon",
+          "description": "Fast HTTP prober and fingerprinter.",
+          "url": "https://github.com/projectdiscovery/httpx",
+          "source": "fallback"
+        },
+        {
+          "name": "katana",
+          "phase": "recon",
+          "description": "Next-gen web crawler for attack surface discovery.",
+          "url": "https://github.com/projectdiscovery/katana",
+          "source": "fallback"
+        }
+      ]
+    },
+    {
+      "operation": "lookup",
+      "input": "c2",
+      "limit": 8,
+      "overlay": false,
+      "expected": [
+        {
+          "name": "havoc",
+          "phase": "command-and-control",
+          "description": "Modern and malleable C2 framework.",
+          "url": "https://github.com/HavocFramework/Havoc",
+          "source": "fallback"
+        },
+        {
+          "name": "mythic",
+          "phase": "command-and-control",
+          "description": "Collaborative multi-agent C2 framework.",
+          "url": "https://github.com/its-a-feature/Mythic",
+          "source": "fallback"
+        },
+        {
+          "name": "sliver",
+          "phase": "command-and-control",
+          "description": "Open-source cross-platform C2 framework.",
+          "url": "https://github.com/BishopFox/sliver",
+          "source": "fallback"
+        },
+        {
+          "name": "villain",
+          "phase": "command-and-control",
+          "description": "High-level stage-1 C2 with multi-session support.",
+          "url": "https://github.com/t3l3machus/Villain",
+          "source": "fallback"
+        }
+      ]
+    },
+    {
+      "operation": "lookup",
+      "input": "Custom Weird Phase",
+      "limit": 5,
+      "overlay": false,
+      "expected": []
+    },
+    {
+      "operation": "suggest",
+      "input": "dump kerberos tickets",
+      "limit": 7,
+      "overlay": false,
+      "expected": [
+        {
+          "name": "rubeus",
+          "phase": "privilege-escalation",
+          "description": "Kerberos interaction and abuses (tickets, S4U, PAC).",
+          "url": "https://github.com/GhostPack/Rubeus",
+          "source": "fallback"
+        },
+        {
+          "name": "impacket-GetNPUsers",
+          "phase": "credential-access",
+          "description": "AS-REP roasting of users without Kerberos pre-auth.",
+          "url": "https://github.com/fortra/impacket",
+          "source": "fallback"
+        },
+        {
+          "name": "impacket-GetUserSPNs",
+          "phase": "credential-access",
+          "description": "Kerberoasting — request SPN tickets for cracking.",
+          "url": "https://github.com/fortra/impacket",
+          "source": "fallback"
+        },
+        {
+          "name": "kerbrute",
+          "phase": "credential-access",
+          "description": "Kerberos username enumeration and brute-force.",
+          "url": "https://github.com/ropnop/kerbrute",
+          "source": "fallback"
+        },
+        {
+          "name": "adidnsdump",
+          "phase": "discovery",
+          "description": "Dumps Active Directory integrated DNS zones.",
+          "url": "https://github.com/dirkjanm/adidnsdump",
+          "source": "fallback"
+        },
+        {
+          "name": "mimikatz",
+          "phase": "collection",
+          "description": "Dumps Windows credentials from memory.",
+          "url": "https://github.com/gentilkiwi/mimikatz",
+          "source": "fallback"
+        }
+      ]
+    },
+    {
+      "operation": "suggest",
+      "input": "a b",
+      "limit": 5,
+      "overlay": false,
+      "expected": []
+    },
+    {
+      "operation": "lookup",
+      "input": "recon",
+      "limit": 20,
+      "overlay": true,
+      "expected": [
+        {
+          "name": "amass",
+          "phase": "recon",
+          "description": "Attack surface mapping and external asset discovery.",
+          "url": "https://github.com/owasp-amass/amass",
+          "source": "fallback"
+        },
+        {
+          "name": "dnsx",
+          "phase": "recon",
+          "description": "Fast DNS resolver and brute-forcer.",
+          "url": "https://github.com/projectdiscovery/dnsx",
+          "source": "fallback"
+        },
+        {
+          "name": "fierce",
+          "phase": "recon",
+          "description": "DNS reconnaissance and subdomain sweeping.",
+          "url": "https://github.com/mschwager/fierce",
+          "source": "fallback"
+        },
+        {
+          "name": "httpx",
+          "phase": "recon",
+          "description": "Fast HTTP prober and fingerprinter.",
+          "url": "https://github.com/projectdiscovery/httpx",
+          "source": "fallback"
+        },
+        {
+          "name": "katana",
+          "phase": "recon",
+          "description": "Next-gen web crawler for attack surface discovery.",
+          "url": "https://github.com/projectdiscovery/katana",
+          "source": "fallback"
+        },
+        {
+          "name": "masscan",
+          "phase": "recon",
+          "description": "Internet-scale asynchronous port scanner.",
+          "url": "https://github.com/robertdavidgraham/masscan",
+          "source": "fallback"
+        },
+        {
+          "name": "nmap",
+          "phase": "recon",
+          "description": "The canonical port scanner and service identifier.",
+          "url": "https://nmap.org",
+          "source": "fallback"
+        },
+        {
+          "name": "rustscan",
+          "phase": "recon",
+          "description": "Fast port scanner that hands off to nmap.",
+          "url": "https://github.com/RustScan/RustScan",
+          "source": "fallback"
+        },
+        {
+          "name": "shodan",
+          "phase": "recon",
+          "description": "Internet-wide search engine for services and banners.",
+          "url": "https://www.shodan.io",
+          "source": "fallback"
+        },
+        {
+          "name": "subfinder",
+          "phase": "recon",
+          "description": "Passive subdomain discovery from public sources.",
+          "url": "https://github.com/projectdiscovery/subfinder",
+          "source": "fallback"
+        },
+        {
+          "name": "theharvester",
+          "phase": "recon",
+          "description": "Emails, subdomains, and names from public sources.",
+          "url": "https://github.com/laramies/theHarvester",
+          "source": "fallback"
+        },
+        {
+          "name": "wafw00f",
+          "phase": "recon",
+          "description": "Detects WAFs in front of a target.",
+          "url": "https://github.com/EnableSecurity/wafw00f",
+          "source": "fallback"
+        },
+        {
+          "name": "whatweb",
+          "phase": "recon",
+          "description": "Identifies CMS, frameworks, and web technologies.",
+          "url": "https://github.com/urbanadventurer/WhatWeb",
+          "source": "fallback"
+        },
+        {
+          "name": "customreconthing",
+          "phase": "recon",
+          "description": "— does recon stuff",
+          "url": "https://example.com/crt",
+          "source": "redteam-tools"
+        }
+      ]
+    },
+    {
+      "operation": "lookup",
+      "input": "priv esc",
+      "limit": 10,
+      "overlay": true,
+      "expected": [
+        {
+          "name": "ad-miner",
+          "phase": "privilege-escalation",
+          "description": "AD attack path analysis against BloodHound data.",
+          "url": "https://github.com/Mazars-Tech/AD_Miner",
+          "source": "fallback"
+        },
+        {
+          "name": "linpeas",
+          "phase": "privilege-escalation",
+          "description": "Linux privilege escalation enumeration script.",
+          "url": "https://github.com/carlospolop/PEASS-ng",
+          "source": "fallback"
+        },
+        {
+          "name": "linux-exploit-suggester",
+          "phase": "privilege-escalation",
+          "description": "Suggests kernel exploits based on installed kernel.",
+          "url": "https://github.com/mzet-/linux-exploit-suggester",
+          "source": "fallback"
+        },
+        {
+          "name": "rubeus",
+          "phase": "privilege-escalation",
+          "description": "Kerberos interaction and abuses (tickets, S4U, PAC).",
+          "url": "https://github.com/GhostPack/Rubeus",
+          "source": "fallback"
+        },
+        {
+          "name": "windows-exploit-suggester",
+          "phase": "privilege-escalation",
+          "description": "Matches a Windows patch level to missing KB-level exploits.",
+          "url": "https://github.com/AonCyberLabs/Windows-Exploit-Suggester",
+          "source": "fallback"
+        },
+        {
+          "name": "winpeas",
+          "phase": "privilege-escalation",
+          "description": "Windows privilege escalation enumeration script.",
+          "url": "https://github.com/carlospolop/PEASS-ng",
+          "source": "fallback"
+        },
+        {
+          "name": "weirdprivesc",
+          "phase": "privilege-escalation",
+          "description": "— escalates weirdly",
+          "url": "https://example.com/wpe",
+          "source": "redteam-tools"
+        }
+      ]
+    },
+    {
+      "operation": "suggest",
+      "input": "customreconthing",
+      "limit": 5,
+      "overlay": true,
+      "expected": [
+        {
+          "name": "customreconthing",
+          "phase": "recon",
+          "description": "— does recon stuff",
+          "url": "https://example.com/crt",
+          "source": "redteam-tools"
+        }
+      ]
+    }
+  ]
+}

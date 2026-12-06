@@ -1,0 +1,294 @@
+# Quantum Agent runtime migration
+
+This crate is the first executable boundary for the ongoing Decepticon OSS Rust
+port. `agent` constructs a Quantum
+Agent Harness graph with a role prompt, backend, explicit tools and subagents.
+The `server` binary registers the `decepticon` assistant on the
+Quantum Agent API server, which implements the LangGraph SDK HTTP contract.
+The Rust server registers the coordinator, both planners and 18 standard
+specialists. Coordinator `task()` dispatch uses the same specialist builder as
+standalone registration. Selected domain tools and custom middleware are
+ported, but this graph does not yet replace the Python runtime.
+`bash_tools` now exposes the four Python Bash tool names through the admitted
+OpenShell daemon client. A scoped graph test covers command dispatch,
+background registration, completion/status and session kill. The helper is
+available for specialist graphs. When `DECEPTICON_OPENSHELL_ENDPOINT` is set,
+the Rust server connects through the official SDK and registers the per-run
+admitted Bash tools and filesystem backend.
+`admitted_bash_tools` resolves the approved binding on each call and retains
+each binding's background-job mirror across calls. A graph test confirms that
+two run workspaces reach separate daemon clients.
+`SandboxNotificationMiddleware` uses that mirror in specialist roles with the
+`sandbox-notification` slot. Before a model call it polls running jobs,
+retries failed log reads, adds completed output to the conversation once,
+and writes `background_complete` custom stream events. The server supplies
+it only with the admitted OpenShell binding; its current coordinator role
+does not declare this slot.
+`EngagementContextMiddleware` now declares the launcher and benchmark context
+channels, hydrates the run's engagement, workspace, language, target and
+current authorization into checkpoint state, and checks the optional
+`DECEPTICON_RUNTIME_ENGAGEMENT` binding before agent, model and tool work.
+It appends the same engagement, direct-scope, benchmark, deconfliction and
+language blocks as Python. A checkpoint resume test verifies that a current
+launcher revocation replaces historical approval. The local deconfliction
+reader accepts only a validated `/workspace` path; native browser startup
+and report scope context still need the Rust replacements.
+
+`opplan` now models the full objective and fact JSON records and validates
+dependency, parent, fact and completion graphs. Its ready-leaf order matches
+Python-recorded plans. It is a domain foundation for `commit_opplan`,
+`update_objective` and guarded `task()` dispatch; those tools, workflow pins
+and persistent plan loading are not yet attached to the server graph.
+
+`ModelOverrideMiddleware` is mounted in the model-override slot. It accepts
+the global `model_override` state/context value or a role entry in
+`model_overrides`, cloning the configured proxy model for that call. This
+keeps `/model` selection scoped to the run while preserving its key-file
+source and request settings. `RunControlsMiddleware` is mounted in the
+model-fallback slot. It validates and merges checkpoint state with per-run
+context, applies explicit effort to the model call, and tries up to eight
+session fallback models after a provider failure. The alternatives retain
+the configured local proxy and key-file source. Graph interrupts, RoE,
+approval and other non-provider failures propagate without trying another
+model. The summarization slot clones the Harness helper for each model call;
+an integer `autocompact` setting supplies its token trigger and 10% keep
+budget, with a 256-token floor. Python-recorded merge cases and scripted
+graph calls cover fallback and compaction behavior. The Python runtime
+status and event-log persistence, configured default fallback catalog,
+summary effort setting, compaction events and local API/CLI switching still
+need porting or end-to-end checks.
+The `budget` module ports the Python middleware's USD thresholds, spend-scope
+tags, bounded cache, warning events and price-preflight rejection. A configured
+cap is not active in the Rust server: every model route, including overrides
+and fallbacks, first needs verified proxy pricing, and the spend reader must
+query the same LiteLLM proxy identity used for completions. Graph tests cover
+the policy core. The proxy pricing and spend-reader connection remains to be
+implemented.
+`sandbox::roe` compiles the local RoE machine block into the deterministic
+OpenShell network and filesystem policy, including deny-overlap checks,
+OSINT allowance, pinned ports and binaries. It hashes the canonical policy
+and binds the workspace, policy and operator-approved RoE bytes into the
+sandbox identity. Twenty-eight recorded Python cases match the Rust output
+and hash. The optional Rust server path initializes the trusted host resolver.
+The gateway health and API registration were verified with v0.1.11; live
+RoE provisioning and admitted file/Bash execution still require validation.
+The cases in `fixtures/policy_compiler.jsonl` were recorded from OSS
+`6b15092d` using `policy_compiler.py` and `MachineEnforcement.from_dict`;
+each record carries its RoE input, environment overrides and Python result.
+`sandbox::policy` converts only the compiled policy's known fields into the
+official SDK protobuf and rejects a changed policy hash. Its effective-policy
+comparison allows only the supervisor's documented proxy baseline paths;
+network, process, landlock and all other policy fields must match exactly.
+`sandbox::provision` creates a sandbox with the compiled policy and full
+binding label in the initial SDK request, waits for readiness, and verifies
+the effective policy before returning it. Existing names are accepted only
+when their live policy and complete binding match. `sandbox::admission`
+performs authenticated SDK reads and verifies the
+effective policy, loaded ACK, full binding label and stable sandbox generation
+across a before/after read. Its local admission source attaches to a ready
+sandbox, rechecks the operator-owned RoE bytes and live gateway observations
+on each operation, and renews only the same binding and runtime generation.
+The transport awaits those checks before each session request. Local tests use
+synthetic gateway observations; a live OpenShell admission run is still
+required before server cutover. `sandbox::local` assembles the trusted
+local path: read approved RoE, create or verify the confined sandbox, start the
+retained daemon, check its exact readiness identity, attach the live admission
+source, then expose a transport that checks admission for every call. The
+local resolver shares one binding per complete workspace, policy and approval
+identity, rechecks the live binding on reuse, and closes the old transport
+when the approved RoE changes. This still uses the existing Python sandbox
+image; replacing that daemon and
+registering the per-run binding in the default server remain.
+`sandbox::backend` adapts that admitted binding to the Harness
+`SandboxTransport` so the same verified OpenShell session can back its remote
+filesystem tools. `admitted_engagement_backend` resolves the approved binding
+from each run's workspace state and applies Decepticon's virtual workspace
+scope; Plan mode requires its separate pre-approval backend. Without an
+OpenShell endpoint, the development server retains its state backend.
+The engagement backend also scopes binary uploads and rejects batches that
+would replace operator-owned RoE or approval files.
+The Rust builder now reads `slot_contract.json`, recorded from the current
+`decepticon_core.contracts.slots`, and places implemented middleware in the
+Python role's canonical order. Unsupported slots are still missing from the
+Rust stack. Unknown roles require a future explicit plugin slot contract and
+currently fail construction.
+The engagement backend now awaits its per-run resolver. A trusted host can
+provision and verify an OpenShell binding for a run before any filesystem
+operation uses that run's backend; the default server does not yet supply
+that resolver.
+The RoE time-window slot now checks before the agent starts and before each
+model call. It pauses a checkpointed graph for resume or ends a graph without
+a checkpointer. The Rust `time_window_resume` binary uses the pinned Quantum
+SDK to list interrupted threads and resume only due time-window pauses, with
+one-shot, list and watch modes. Four selection tests pass. Live one-shot and
+watch runs against the Rust API resumed due RoE pauses and saved assistant
+responses and checkpoints. A second one-shot pass selected no work. Docker
+sidecar replacement remains to be verified.
+The generic dangling-tool-call repair slot uses Harness's
+`PatchToolCallsMiddleware` and runs in Python's role order.
+The skill slot now reads the packaged local skill tree through Harness's
+filesystem backend, loads metadata into graph state, renders Decepticon's
+grouped catalog with MITRE tags and trigger text, and adds full-body
+`load_skill` lookup by path or slug. Role sources come from
+`skill_sources.json`; Docker copies the package tree to `/app/skills`.
+Local runs use the checked-out package tree unless
+`DECEPTICON_SKILLS_ROOT` is set. Dynamic external plugin sources and asset
+mounts still need a Rust extension contract.
+The untrusted-output slot now wraps selected tool results with provenance and
+heuristic risk, defangs chat-template literals, and adds the model policy
+block. The pattern and tool-name inventories were recorded from Python. The
+separate prompt-injection shield now wraps other tool results, flags its 13
+recorded patterns and emits a custom stream event. The role builder disables
+its optional policy block because the primary slot already adds one. Its
+detector matches 15 Python-recorded cases. Skill-loader names currently use
+Python's documented fallback set; live registry trust resolution remains pending.
+The opt-in HITL approval slot now matches the Python high-impact rules and
+uses `<workspace>/approvals/{requests,decisions}.jsonl`. It polls decisions
+asynchronously, denies high-impact calls on timeout,
+and supports operator redirects. The engagement filesystem reserves
+`approvals/` for operator writes. An end-to-end operator UI and sandbox
+access check is still needed before this gate can protect a live engagement.
+After the step-budget integration, a local server process answered `/ok` and
+`/assistants/search` with the `decepticon` graph using a disposable model key.
+With the Quantum API's Postgres feature enabled, a separate local test stored
+a thread and message checkpoint through the HTTP API, restarted the Rust
+server, and read back the same thread, message and checkpoint ID. The test
+used disposable Postgres and Redis containers and made no model request. A
+second local test retained a completed error-run record across a restart. A
+localhost mock then completed a real API run, retained its response and
+checkpoint after restart, continued the thread and emitted SSE message events;
+an RoE time-window interrupt also resumed after a restart. These are local
+development results; the production service still uses Python.
+
+The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL`,
+`DECEPTICON_QUANTUM_MODEL`, and `DECEPTICON_QUANTUM_MODEL_KEY_FILE`.
+It builds the coordinator prompt from the bundled OSS Markdown and shared
+fragments, including the current UTC date, `DECEPTICON_LANGUAGE`, and the
+selected model's Claude compatibility transform. Set
+`DECEPTICON_QUANTUM_PROMPT_FILE` only to replace the complete prompt during
+development. The server fails startup when a required model setting or an
+explicit prompt file is unavailable. Without `DATABASE_URI`, the API keeps
+its thread records, checkpoints and store in memory. The `postgres` feature
+is compiled in; set `DATABASE_URI` and `REDIS_URI` to use the upstream
+Postgres records, checkpointer and store with Redis cross-instance messages.
+The default OSS Compose stack still runs the Python server, and existing
+Python checkpoints have not been migrated.
+Set `DECEPTICON_OPENSHELL_ENDPOINT` to the local gateway host and port, such as
+`host.docker.internal:8080`, to opt into the admitted OpenShell file and Bash
+tools. The server accepts a full `http://` or `https://` URL as well. It uses
+`DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
+`DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
+the Python host. An invalid or unavailable configured gateway stops startup.
+The SDK must also report a healthy gateway before the graph is registered.
+The server reads `DECEPTICON_RECURSION_LIMIT` with the Python coordinator's
+default of 2000 and floor of 25, adds a Harness step-budget wrapper, and sets
+the Quantum API default graph recursion cap to the budget plus 50 steps.
+The wrapper also reads the graph task's `step` and `stop` counters. At 50 or
+fewer remaining supersteps, it clears the model's tool list and asks for a
+final answer, even if the per-turn message budget has not been reached.
+Run-level overrides and checkpoint resume still need parity validation.
+
+The runtime pins the public
+[`quantum-agent-harness`](https://github.com/BitterSecurity/quantum-agent-harness)
+and [`quantum-agent`](https://github.com/BitterSecurity/quantum-agent) sources in
+`Cargo.toml` and `Cargo.lock`. Rust 1.100 or newer is required.
+
+## Local Docker integration
+
+The current `docker-compose.yml` builds `containers/langgraph.Dockerfile` as
+the default `langgraph` service on port 2024. The launcher waits for its `/ok`
+healthcheck; the CLI uses LangGraph SDK thread and run routes. The Quantum API
+server answers `/ok` and registers an assistant through `/assistants/search`
+in a local process, but the existing Compose service, image build, persistent
+volume, sandbox network, and launcher still point at Python. The Quantum
+repositories do not currently contain a Dockerfile to reuse.
+
+`containers/quantum-agent.Dockerfile` is a multi-stage development image that
+fetches pinned public Quantum dependencies and includes both the server and
+Rust time-window resumer binaries. It has not replaced the default Compose
+service. The one-click migration requires the same
+localhost-only port binding, durable local checkpoint storage, sandbox access,
+workspace persistence, and the launcher's
+readiness contract. Switch the Compose service only after the domain tools,
+middleware, and API flow pass parity checks. At that point remove the Python
+LangGraph image, its runtime-only dependencies, and obsolete Compose settings
+in the same change, keeping the user workspace and checkpoint migration safe.
+
+## Existing Python runtime boundaries
+
+- `agents/standard/decepticon.py` builds the coordinator with LangChain
+  `create_agent`, Deep Agents `CompiledSubAgent`, Decepticon middleware and
+  callbacks. Other standard and plugin role factories follow the same pattern.
+- `agents/build.py` and `agents/middleware_slots.py` select per-role middleware,
+  tools and plugin overrides. The Rust runtime must preserve their ordering,
+  override behavior, and extension contract.
+- `middleware/` contains Decepticon-specific engagement, workflow pinning,
+  OPPLAN, approvals, model switching, streaming, and filesystem behavior. The
+  Harness ports generic Deep Agents behavior, not these policies.
+- `core/subagent_streaming.py` relies on LangGraph stream writers and state
+  forwarding. Quantum Agent streams and checkpoints need equivalent client
+  events and resume semantics.
+- The CLI, MCP server, launcher, clients, and deployment use LangGraph SDK or
+  LangGraph Platform endpoints. Their wire protocol and persistence contract
+  must be replaced or faithfully served before Python can be removed.
+- The default Python sandbox provider is OpenShell, selected in
+  `backends/providers.py`; its `OpenShellSandbox` uses an admitted session
+  bridge to the sandbox daemon. The former Rust HTTP-only tmux prototype was
+  removed because it did not implement that active execution path. The Rust
+  `sandbox` module uses the admitted SDK bridge transport on the pinned
+  official v0.1.11 SDK. `sandbox::client` maps execute, binary file
+  transfer, tmux, background jobs and session logs onto that transport and
+  keeps a workspace-scoped job mirror. Trusted local admission and the Harness
+  filesystem adapter are implemented. Gateway health and assistant registration
+  were verified locally; live admitted workload execution, Rust daemon
+  replacement and default Compose registration remain.
+- `src/filesystem.rs` wraps Harness filesystem middleware and removes its
+  generic `execute` and recursive `delete` tools, matching the Python tool
+  selection. Engagement path scoping and the OpenShell-backed filesystem adapter
+  are implemented; live workload verification remains.
+- `src/workspace.rs` ports engagement path validation and virtual/real path
+  mapping, including Plan-only paths and the read-only RoE file.
+- `src/engagement_backend.rs` maps Harness file operations through that scope
+  using the run's `workspace_path` (state before config), masks returned paths,
+  and can select a different backend for each run without shared mutation. It
+  uses the pinned Harness `BackendCx.state` addition and an admitted OpenShell
+  file transport.
+- `src/engagement.rs` declares the launcher and benchmark state channels,
+  hydrates trusted run context, refreshes approval on resume, and checks a
+  launcher-bound engagement before agent, model and tool calls.
+- `src/evidence_chain.rs` ports the deterministic SHA-256/HMAC primitives from
+  Python's evidence chain. `src/evidence.rs` appends and checks the existing
+  JSONL manifest format, including drift, missing files and broken links.
+  Python-derived hash/HMAC cases and local file tests pass. A scripted
+  Harness graph invokes both tools and verifies the resulting manifest.
+  Specialist graphs are registered; Asciicast export and the full HTTP/desktop
+  flow remain open.
+- `src/step_budget.rs` ports the Python coordinator's per-turn warning and
+  final-answer tool cutoff. It uses the latest human message as the turn
+  boundary so checkpointed earlier turns do not consume the new budget.
+  A separate graph-superstep reserve requests a final answer with 50 or fewer
+  supersteps remaining; a small Harness graph test exercises the transition
+  from tool calls to a final answer.
+  Harness omits `tool_choice` on a model request with no bound tools; the
+  observable final-answer cutoff is preserved by clearing that tool list.
+- `role_roster.json` and `src/roles.rs` preserve the 23 registered built-in
+  subagent descriptions, parent/bundle filters and priority ordering. The
+  server constructs the 18 standard specialists from this roster.
+- Harness `task()` invokes compiled specialists after OPPLAN admission checks.
+  Delegated runs emit Decepticon `subagent_*` custom events and append capped
+  transcripts to the coordinator checkpoint. Error and cancellation events,
+  reconnect behavior and desktop client rendering remain open.
+
+## Migration acceptance
+
+1. Port every production agent factory and Decepticon middleware/tool path to
+   the Rust runtime, including plugin extension behavior and role prompts.
+2. Preserve thread state, checkpoint resume, interrupt/approval, subagent
+   events, model selection, and sandbox isolation in executable parity tests.
+3. Run the real desktop CLI and affected API flow against the Rust service,
+   then remove Python LangGraph/Deep Agents runtime dependencies and container.
+4. Keep the pinned public Quantum revisions current and verify a clean build
+   for each dependency upgrade.
+
+Run the current boundary test with
+`cargo +1.100 test --manifest-path runtime/quantum-agent/Cargo.toml`.

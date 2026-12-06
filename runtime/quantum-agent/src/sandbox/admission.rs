@@ -1,0 +1,550 @@
+//! Read-only verification of a live OpenShell sandbox before execution.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use openshell_sdk::{OpenShellClient, raw};
+use raw::proto::sandbox::v1::{GetSandboxConfigRequest, GetSandboxConfigResponse, SandboxPolicy};
+use raw::proto::{
+    GetSandboxPolicyStatusRequest, GetSandboxPolicyStatusResponse, GetSandboxRequest, PolicyStatus,
+    Sandbox, SandboxPhase,
+};
+use sha2::{Digest, Sha256};
+
+use super::policy::{compiled_to_proto, effective_policy_matches};
+use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
+use super::transport::{AdmissionReader, OpenShellAdmission, OpenShellTransport};
+
+const BINDING_LABEL: &str = "decepticon-binding";
+const RPC_TIMEOUT: Duration = Duration::from_secs(30);
+const ADMISSION_TTL: Duration = Duration::from_secs(3600);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedRuntime {
+    pub sandbox_id: String,
+    pub runtime_generation: String,
+    pub policy_version: u32,
+    pub policy_hash: String,
+}
+
+fn generation(status: &raw::proto::SandboxStatus) -> Result<String, String> {
+    let started_ms = status
+        .main_process_started_time
+        .as_ref()
+        .map_or(0_i64, |stamp| {
+            stamp.seconds.saturating_mul(1000) + i64::from(stamp.nanos / 1_000_000)
+        });
+    if status.current_policy_version == 0 {
+        return Err("OpenShell sandbox has no loaded policy version".into());
+    }
+    Ok(format!(
+        "{}:{started_ms}:{}",
+        status.current_policy_version, status.restart_count
+    ))
+}
+
+fn identity(
+    sandbox: &Sandbox,
+    workspace: &str,
+    binding_digest: &str,
+) -> Result<(String, String, u32), String> {
+    let metadata = sandbox
+        .metadata
+        .as_ref()
+        .ok_or("OpenShell sandbox has no metadata")?;
+    let status = sandbox
+        .status
+        .as_ref()
+        .ok_or("OpenShell sandbox has no status")?;
+    if status.phase != SandboxPhase::Ready as i32 {
+        return Err("OpenShell sandbox is not ready".into());
+    }
+    if metadata.workspace != workspace {
+        return Err("OpenShell sandbox belongs to a different workspace".into());
+    }
+    if metadata.id.is_empty()
+        || binding_digest.is_empty()
+        || metadata.labels.get(BINDING_LABEL).map(String::as_str) != Some(binding_digest)
+    {
+        return Err("OpenShell binding does not match owned workspace and policy".into());
+    }
+    Ok((
+        metadata.id.clone(),
+        generation(status)?,
+        status.current_policy_version,
+    ))
+}
+
+/// Verify gateway observations on both sides of policy/ACK reads. This is an
+/// observation; the transport still rechecks a trusted current admission on
+/// every operation.
+pub fn verify_runtime_snapshot(
+    before: &Sandbox,
+    config: &GetSandboxConfigResponse,
+    policy_status: &GetSandboxPolicyStatusResponse,
+    after: &Sandbox,
+    workspace: &str,
+    binding_digest: &str,
+    compiled_policy: &SandboxPolicy,
+) -> Result<VerifiedRuntime, String> {
+    let (sandbox_id, runtime_generation, before_version) =
+        identity(before, workspace, binding_digest)?;
+    if config.version == 0 {
+        return Err("OpenShell sandbox config has no admitted policy".into());
+    }
+    let effective = config
+        .policy
+        .as_ref()
+        .ok_or("OpenShell sandbox config has no policy")?;
+    effective_policy_matches(effective, compiled_policy)?;
+    let revision = policy_status
+        .revision
+        .as_ref()
+        .ok_or("OpenShell policy has no loaded revision")?;
+    if revision.status != PolicyStatus::Loaded as i32
+        || revision.version != config.version
+        || policy_status.active_version != config.version
+        || config.policy_hash.is_empty()
+        || revision.policy_hash != config.policy_hash
+        || revision.policy.as_ref() != Some(effective)
+    {
+        return Err("OpenShell effective policy has no matching loaded acknowledgement".into());
+    }
+    let (after_id, after_generation, after_version) = identity(after, workspace, binding_digest)?;
+    if after_id != sandbox_id
+        || after_version != config.version
+        || before_version != config.version
+        || after_generation != runtime_generation
+    {
+        return Err("OpenShell runtime changed during policy verification".into());
+    }
+    Ok(VerifiedRuntime {
+        sandbox_id,
+        runtime_generation,
+        policy_version: config.version,
+        policy_hash: config.policy_hash.clone(),
+    })
+}
+
+async fn bounded<T, E: std::fmt::Display>(
+    future: impl std::future::Future<Output = Result<T, E>>,
+) -> Result<T, String> {
+    tokio::time::timeout(RPC_TIMEOUT, future)
+        .await
+        .map_err(|_| "OpenShell policy observation timed out".to_string())?
+        .map_err(|error| format!("OpenShell policy observation failed: {error}"))
+}
+
+/// Use the SDK's authenticated raw gRPC client because the curated SDK
+/// surface does not expose effective-policy or loaded-ACK reads.
+pub async fn verify_live_runtime(
+    client: &OpenShellClient,
+    name: &str,
+    workspace: &str,
+    binding_digest: &str,
+    compiled_policy: &SandboxPolicy,
+) -> Result<VerifiedRuntime, String> {
+    let selector = || Some(raw::proto::workspace_selector(workspace));
+    let mut grpc = client
+        .raw_grpc_fresh()
+        .await
+        .map_err(|_| "OpenShell policy observation authentication unavailable".to_string())?;
+    let get = || GetSandboxRequest {
+        workspace_scope: selector(),
+        name: name.into(),
+    };
+    let before = bounded(grpc.get_sandbox(get()))
+        .await?
+        .into_inner()
+        .sandbox
+        .ok_or("OpenShell sandbox is missing")?;
+    identity(&before, workspace, binding_digest)?;
+    let config = bounded(grpc.get_sandbox_config(GetSandboxConfigRequest {
+        workspace_scope: selector(),
+        name: name.into(),
+        supported_capabilities: Vec::new(),
+    }))
+    .await?
+    .into_inner();
+    if config.version == 0 {
+        return Err("OpenShell sandbox config has no admitted policy".into());
+    }
+    effective_policy_matches(
+        config
+            .policy
+            .as_ref()
+            .ok_or("OpenShell sandbox config has no policy")?,
+        compiled_policy,
+    )?;
+    let policy_status = bounded(
+        grpc.get_sandbox_policy_status(GetSandboxPolicyStatusRequest {
+            workspace_scope: selector(),
+            sandbox: name.into(),
+            version: config.version,
+            ..Default::default()
+        }),
+    )
+    .await?
+    .into_inner();
+    let after = bounded(grpc.get_sandbox(get()))
+        .await?
+        .into_inner()
+        .sandbox
+        .ok_or("OpenShell sandbox is missing")?;
+    verify_runtime_snapshot(
+        &before,
+        &config,
+        &policy_status,
+        &after,
+        workspace,
+        binding_digest,
+        compiled_policy,
+    )
+}
+
+/// Operator-owned admission state. Construct this only after the managed
+/// session daemon has passed readiness, then hand its readers to the transport.
+pub struct LocalAdmissionSource {
+    client: OpenShellClient,
+    name: String,
+    workspace: String,
+    roe_path: PathBuf,
+    binding_digest: String,
+    binding_id: String,
+    approval_hash: String,
+    compiled_hash: String,
+    compiled_policy: SandboxPolicy,
+    receipt: tokio::sync::Mutex<OpenShellAdmission>,
+}
+
+fn checked_expiry() -> Result<f64, String> {
+    Ok(SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| "OpenShell clock unavailable".to_string())?
+        .as_secs_f64()
+        + ADMISSION_TTL.as_secs_f64())
+}
+
+pub(crate) fn check_approval_hash(path: &Path, expected: &str) -> Result<(), String> {
+    let approved =
+        std::fs::read(path).map_err(|_| "OpenShell approved RoE is unavailable".to_string())?;
+    if format!("{:x}", Sha256::digest(approved)) != expected {
+        return Err("OpenShell approved RoE changed".into());
+    }
+    Ok(())
+}
+
+impl LocalAdmissionSource {
+    /// Attach to a sandbox that was provisioned with this exact compiled
+    /// policy. The constructor makes no network or policy mutation.
+    pub async fn attach(
+        client: OpenShellClient,
+        workspace: String,
+        policy: WorkspacePolicy,
+        binding_id: Option<String>,
+    ) -> Result<Arc<Self>, String> {
+        let path = policy
+            .workspace
+            .to_str()
+            .ok_or("OpenShell workspace path is not UTF-8")?;
+        let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)?;
+        let binding_digest =
+            sandbox_binding_digest(path, &policy.compiled.canonical_hash, &policy.approval_hash)?;
+        let compiled_policy = compiled_to_proto(&policy.compiled)?;
+        let roe_path = policy.workspace.join("plan/roe.json");
+        check_approval_hash(&roe_path, &policy.approval_hash)?;
+        let runtime = verify_live_runtime(
+            &client,
+            &name,
+            &workspace,
+            &binding_digest,
+            &compiled_policy,
+        )
+        .await?;
+        check_approval_hash(&roe_path, &policy.approval_hash)?;
+        let binding_id = binding_id
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(|| format!("local-{name}"));
+        let receipt = OpenShellAdmission {
+            binding_id: binding_id.clone(),
+            sandbox_id: runtime.sandbox_id,
+            workspace: workspace.clone(),
+            runtime_generation: runtime.runtime_generation,
+            approval_hash: policy.approval_hash.clone(),
+            effective_policy_hash: policy.compiled.canonical_hash.clone(),
+            expires_at: checked_expiry()?,
+            ready: true,
+        };
+        Ok(Arc::new(Self {
+            client,
+            name,
+            workspace,
+            roe_path,
+            binding_digest,
+            binding_id,
+            approval_hash: policy.approval_hash,
+            compiled_hash: policy.compiled.canonical_hash,
+            compiled_policy,
+            receipt: tokio::sync::Mutex::new(receipt),
+        }))
+    }
+
+    pub fn sandbox_name(&self) -> &str {
+        &self.name
+    }
+
+    pub async fn initial_receipt(&self) -> OpenShellAdmission {
+        self.receipt.lock().await.clone()
+    }
+
+    /// Recheck the approved bytes and gateway identity for a cached binding.
+    /// Receipt expiration is renewed by the transport before an operation.
+    pub async fn verify_current(&self) -> Result<(), String> {
+        let held = self.receipt.lock().await;
+        let live = self.verified_runtime().await?;
+        if live.sandbox_id != held.sandbox_id || live.runtime_generation != held.runtime_generation
+        {
+            return Err("OpenShell execution admission changed or was revoked".into());
+        }
+        Ok(())
+    }
+
+    /// Construct the session transport after the managed daemon passes
+    /// readiness. The transport verifies this source before it can run.
+    pub async fn transport(self: &Arc<Self>) -> Result<Arc<OpenShellTransport>, String> {
+        let transport = OpenShellTransport::new(
+            self.client.clone(),
+            self.name.clone(),
+            self.initial_receipt().await,
+            self.current_reader(),
+            Some(self.renew_reader()),
+        )
+        .await?;
+        Ok(Arc::new(transport))
+    }
+
+    async fn verified_runtime(&self) -> Result<VerifiedRuntime, String> {
+        check_approval_hash(&self.roe_path, &self.approval_hash)?;
+        let runtime = verify_live_runtime(
+            &self.client,
+            &self.name,
+            &self.workspace,
+            &self.binding_digest,
+            &self.compiled_policy,
+        )
+        .await?;
+        check_approval_hash(&self.roe_path, &self.approval_hash)?;
+        Ok(runtime)
+    }
+
+    async fn current(&self) -> Result<OpenShellAdmission, String> {
+        let held = self.receipt.lock().await;
+        let live = self.verified_runtime().await?;
+        if live.sandbox_id == held.sandbox_id && live.runtime_generation == held.runtime_generation
+        {
+            return Ok(held.clone());
+        }
+        let mut changed = held.clone();
+        changed.sandbox_id = live.sandbox_id;
+        changed.runtime_generation = live.runtime_generation;
+        Ok(changed)
+    }
+
+    async fn renew(&self) -> Result<OpenShellAdmission, String> {
+        let mut held = self.receipt.lock().await;
+        let live = self.verified_runtime().await?;
+        if live.sandbox_id != held.sandbox_id
+            || live.runtime_generation != held.runtime_generation
+            || held.binding_id != self.binding_id
+            || held.effective_policy_hash != self.compiled_hash
+        {
+            return Err("OpenShell execution admission changed or was revoked".into());
+        }
+        held.expires_at = checked_expiry()?;
+        Ok(held.clone())
+    }
+
+    pub fn current_reader(self: &Arc<Self>) -> AdmissionReader {
+        let source = self.clone();
+        Arc::new(move || {
+            let source = source.clone();
+            Box::pin(async move { source.current().await })
+        })
+    }
+
+    pub fn renew_reader(self: &Arc<Self>) -> AdmissionReader {
+        let source = self.clone();
+        Arc::new(move || {
+            let source = source.clone();
+            Box::pin(async move { source.renew().await })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openshell_sdk::raw::proto::{
+        FilesystemPolicy, ObjectMeta, SandboxPolicyRevision, SandboxStatus,
+    };
+    use prost_types::Timestamp;
+    use std::collections::HashMap;
+
+    #[test]
+    fn approved_roe_hash_is_checked_against_current_bytes() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let path = workspace.path().join("roe.json");
+        std::fs::write(&path, b"approved").expect("approved RoE");
+        let hash = format!("{:x}", Sha256::digest(b"approved"));
+        check_approval_hash(&path, &hash).expect("original approval");
+        std::fs::write(&path, b"changed").expect("changed RoE");
+        assert!(check_approval_hash(&path, &hash).is_err());
+        std::fs::remove_file(&path).expect("removed RoE");
+        assert!(check_approval_hash(&path, &hash).is_err());
+    }
+
+    fn fixture() -> (
+        Sandbox,
+        GetSandboxConfigResponse,
+        GetSandboxPolicyStatusResponse,
+        SandboxPolicy,
+    ) {
+        let compiled = SandboxPolicy {
+            version: 1,
+            filesystem: Some(FilesystemPolicy {
+                include_workdir: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let before = Sandbox {
+            metadata: Some(ObjectMeta {
+                id: "sandbox-id".into(),
+                workspace: "default".into(),
+                labels: HashMap::from([(BINDING_LABEL.into(), "full-binding".into())]),
+                ..Default::default()
+            }),
+            status: Some(SandboxStatus {
+                phase: SandboxPhase::Ready as i32,
+                current_policy_version: 1,
+                main_process_started_time: Some(Timestamp {
+                    seconds: 5,
+                    nanos: 200_000_000,
+                }),
+                restart_count: 2,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let config = GetSandboxConfigResponse {
+            version: 1,
+            policy: Some(compiled.clone()),
+            policy_hash: "effective-hash".into(),
+            ..Default::default()
+        };
+        let status = GetSandboxPolicyStatusResponse {
+            active_version: 1,
+            revision: Some(SandboxPolicyRevision {
+                status: PolicyStatus::Loaded as i32,
+                version: 1,
+                policy_hash: "effective-hash".into(),
+                policy: Some(compiled.clone()),
+                ..Default::default()
+            }),
+        };
+        (before, config, status, compiled)
+    }
+
+    #[test]
+    fn matching_loaded_policy_yields_stable_runtime_generation() {
+        let (before, config, status, policy) = fixture();
+        let result = verify_runtime_snapshot(
+            &before,
+            &config,
+            &status,
+            &before,
+            "default",
+            "full-binding",
+            &policy,
+        )
+        .expect("verified");
+        assert_eq!(result.sandbox_id, "sandbox-id");
+        assert_eq!(result.runtime_generation, "1:5200:2");
+    }
+
+    #[test]
+    fn missing_ack_and_runtime_change_fail_closed() {
+        let (before, config, mut status, policy) = fixture();
+        status.revision.as_mut().expect("revision").status = PolicyStatus::Pending as i32;
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+        status.revision.as_mut().expect("revision").status = PolicyStatus::Loaded as i32;
+        let mut after = before.clone();
+        after.status.as_mut().expect("status").restart_count += 1;
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &after,
+                "default",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn foreign_binding_and_policy_change_fail_closed() {
+        let (before, config, status, mut policy) = fixture();
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "other",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "different",
+                &policy
+            )
+            .is_err()
+        );
+        policy.version = 2;
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+    }
+}

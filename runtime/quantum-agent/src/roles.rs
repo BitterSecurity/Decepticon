@@ -1,0 +1,524 @@
+//! Built-in subagent metadata from the Python entry-point registry.
+
+use serde::Deserialize;
+use std::sync::Arc;
+
+use quantum_agent_harness::prelude::{BackendRef, CompiledSubAgent, Fail, Graph, ToolRef};
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct SubagentSpec {
+    pub name: String,
+    pub description: String,
+    pub parent_agents: Vec<String>,
+    pub bundle: Option<String>,
+    pub priority: i32,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Roster {
+    pub source_commit: String,
+    pub specs: Vec<SubagentSpec>,
+}
+
+pub fn builtin_roster() -> Roster {
+    serde_json::from_str(include_str!("../role_roster.json"))
+        .expect("built-in subagent roster is valid JSON")
+}
+
+/// Match the Python loader's parent/bundle filters and `(priority, name)` order.
+/// Additional installed-package specs can be passed alongside the built-ins.
+pub fn for_parent<'a>(
+    specs: &'a [SubagentSpec],
+    parent: &str,
+    enabled_bundles: &[&str],
+) -> Vec<&'a SubagentSpec> {
+    let wildcard = enabled_bundles.is_empty() || enabled_bundles.contains(&"*");
+    let mut matched: Vec<_> = specs
+        .iter()
+        .filter(|spec| {
+            spec.parent_agents
+                .iter()
+                .any(|candidate| candidate == parent)
+        })
+        .filter(|spec| {
+            wildcard
+                || spec
+                    .bundle
+                    .as_deref()
+                    .is_none_or(|bundle| enabled_bundles.contains(&bundle))
+        })
+        .collect();
+    matched.sort_by(|left, right| {
+        left.priority
+            .cmp(&right.priority)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    matched
+}
+
+/// The public `finding_verifier` entry point wraps the plugin verifier graph.
+pub fn graph_role(name: &str) -> &str {
+    if name == "finding_verifier" {
+        "verifier"
+    } else {
+        name
+    }
+}
+
+/// Python's reporting specialist has no Bash tool; the other standard
+/// specialists declare `BASH_TOOLS` in their factories.
+pub fn has_bash(name: &str) -> bool {
+    matches!(
+        name,
+        "recon"
+            | "osint_operator"
+            | "phisher"
+            | "exploit"
+            | "supply_chain_operator"
+            | "analyst"
+            | "reverser"
+            | "contract_auditor"
+            | "mobile_operator"
+            | "iot_operator"
+            | "cloud_hunter"
+            | "ad_operator"
+            | "postexploit"
+            | "wireless_operator"
+            | "ics_operator"
+            | "forensicator"
+            | "finding_verifier"
+    )
+}
+
+fn has_open_web(name: &str) -> bool {
+    matches!(name, "recon" | "analyst" | "phisher" | "osint_operator")
+}
+
+/// Defaults from the Python specialist factories. The coordinator's
+/// environment-configured budget is applied separately.
+pub fn default_step_budget(name: &str) -> Option<usize> {
+    Some(match name {
+        "recon" | "exploit" | "analyst" | "reverser" | "contract_auditor" | "cloud_hunter"
+        | "ad_operator" => 1000,
+        "postexploit" => 400,
+        "phisher"
+        | "supply_chain_operator"
+        | "mobile_operator"
+        | "iot_operator"
+        | "ics_operator"
+        | "forensicator" => 250,
+        "osint_operator" | "wireless_operator" => 200,
+        "finding_reporter" => 150,
+        "finding_verifier" => 2000,
+        _ => return None,
+    })
+}
+
+pub fn standard_tools(
+    name: &str,
+    admitted_bash: &[ToolRef],
+    admitted_web: &[ToolRef],
+    backend: &BackendRef,
+) -> Vec<ToolRef> {
+    let mut tools = if name == "finding_reporter" {
+        vec![
+            crate::reporting::cvss::tool(),
+            crate::reporting::quality::tool(backend.clone()),
+        ]
+    } else {
+        Vec::new()
+    };
+    if has_open_web(name) {
+        // Keep the Python factories' relative order for the tools ported so far.
+        if name == "analyst" {
+            tools.extend_from_slice(admitted_web);
+        }
+        if name == "osint_operator" {
+            tools.push(crate::research::lookup::tool());
+        }
+        tools.extend(crate::references::tools_for_role(name));
+        if name != "analyst" {
+            tools.extend_from_slice(admitted_web);
+        }
+        if has_bash(name) {
+            tools.extend_from_slice(admitted_bash);
+        }
+        return tools;
+    }
+    if has_bash(name) {
+        tools.extend_from_slice(admitted_bash);
+    }
+    tools.extend(crate::attack_lookup::tools_for_role(name));
+    tools.extend(crate::references::tools_for_role(name));
+    if matches!(
+        name,
+        "exploit"
+            | "supply_chain_operator"
+            | "mobile_operator"
+            | "iot_operator"
+            | "ics_operator"
+            | "forensicator"
+            | "cloud_hunter"
+    ) {
+        tools.push(crate::research::lookup::tool());
+    }
+    tools
+}
+
+pub fn compile_standard_subagents(
+    mut compile: impl FnMut(&SubagentSpec) -> Result<Graph, Fail>,
+) -> Result<Vec<CompiledSubAgent>, Fail> {
+    let roster = builtin_roster();
+    for_parent(&roster.specs, "decepticon", &["standard"])
+        .into_iter()
+        .map(|spec| {
+            let graph = compile(spec)?;
+            Ok(CompiledSubAgent::new(
+                spec.name.clone(),
+                spec.description.clone(),
+                Arc::new(graph),
+            ))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quantum_agent_harness::prelude::tool_fn;
+    use serde_json::json;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn standard_roster_covers_python_top_level_graph_ids() {
+        let source: serde_json::Value =
+            serde_json::from_str(include_str!("../../../langgraph.json")).unwrap();
+        let expected: BTreeSet<_> = source["graphs"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let roster = builtin_roster();
+        let mut actual: BTreeSet<_> = for_parent(&roster.specs, "decepticon", &["standard"])
+            .into_iter()
+            .map(|spec| spec.name.as_str())
+            .collect();
+        actual.extend(["decepticon", "soundwave", "autohunt"]);
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn builtins_match_python_entry_point_counts_and_dispatch_order() {
+        let roster = builtin_roster();
+        assert_eq!(roster.specs.len(), 23);
+        let standard = for_parent(&roster.specs, "decepticon", &["standard"]);
+        assert_eq!(standard.len(), 18);
+        let names: Vec<_> = standard.iter().map(|spec| spec.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "recon",
+                "osint_operator",
+                "phisher",
+                "exploit",
+                "supply_chain_operator",
+                "analyst",
+                "reverser",
+                "contract_auditor",
+                "mobile_operator",
+                "iot_operator",
+                "cloud_hunter",
+                "ad_operator",
+                "postexploit",
+                "wireless_operator",
+                "ics_operator",
+                "forensicator",
+                "finding_reporter",
+                "finding_verifier",
+            ]
+        );
+        let plugin = for_parent(&roster.specs, "vulnresearch", &["standard", "plugins"]);
+        let plugin_names: Vec<_> = plugin.iter().map(|spec| spec.name.as_str()).collect();
+        assert_eq!(
+            plugin_names,
+            ["scanner", "detector", "verifier", "patcher", "exploiter"]
+        );
+        assert!(for_parent(&roster.specs, "decepticon", &["plugins"]).is_empty());
+    }
+
+    #[test]
+    fn bundle_wildcard_and_plugin_specs_keep_stable_priority_order() {
+        let mut specs = builtin_roster().specs;
+        specs.push(SubagentSpec {
+            name: "custom".into(),
+            description: "External specialist".into(),
+            parent_agents: vec!["decepticon".into()],
+            bundle: Some("vendor".into()),
+            priority: 10,
+        });
+        let standard = for_parent(&specs, "decepticon", &["standard"]);
+        assert!(!standard.iter().any(|spec| spec.name == "custom"));
+        let all = for_parent(&specs, "decepticon", &[]);
+        assert_eq!(all[0].name, "custom");
+        assert_eq!(all[1].name, "recon");
+    }
+
+    #[test]
+    fn standard_role_graph_and_bash_selection_match_python_factories() {
+        let roster = builtin_roster();
+        let standard = for_parent(&roster.specs, "decepticon", &["standard"]);
+        assert_eq!(
+            standard.iter().filter(|spec| has_bash(&spec.name)).count(),
+            17
+        );
+        assert!(!has_bash("finding_reporter"));
+        assert!(!has_bash("decepticon"));
+        assert_eq!(graph_role("finding_verifier"), "verifier");
+        assert_eq!(graph_role("recon"), "recon");
+        assert!(
+            standard
+                .iter()
+                .all(|spec| default_step_budget(&spec.name).is_some())
+        );
+        assert_eq!(default_step_budget("finding_reporter"), Some(150));
+        assert_eq!(default_step_budget("finding_verifier"), Some(2000));
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        let web_tools: Vec<ToolRef> = ["web_search", "web_fetch"]
+            .into_iter()
+            .map(|name| {
+                tool_fn(
+                    name,
+                    "fake web tool",
+                    json!({"type":"object"}),
+                    |_, _| async { Ok::<_, Fail>(json!("")) },
+                )
+                .into_ref()
+            })
+            .collect();
+        for role in ["recon", "analyst", "phisher", "osint_operator"] {
+            let selected = standard_tools(role, &[], &web_tools, &backend);
+            let names: Vec<_> = selected.iter().map(|tool| tool.name()).collect();
+            assert!(
+                names
+                    .windows(2)
+                    .any(|pair| pair == ["web_search", "web_fetch"]),
+                "{role}"
+            );
+            assert_eq!(
+                names.iter().filter(|name| **name == "web_search").count(),
+                1
+            );
+            assert_eq!(names.iter().filter(|name| **name == "web_fetch").count(), 1);
+        }
+        for role in ["exploit", "finding_reporter", "decepticon"] {
+            let selected = standard_tools(role, &[], &web_tools, &backend);
+            assert!(
+                selected
+                    .iter()
+                    .all(|tool| !matches!(tool.name(), "web_search" | "web_fetch")),
+                "{role}"
+            );
+        }
+        let reporter_tools = standard_tools("finding_reporter", &[], &[], &backend);
+        assert_eq!(reporter_tools.len(), 5);
+        assert_eq!(reporter_tools[0].name(), "cvss_score");
+        assert_eq!(reporter_tools[1].name(), "check_finding_report");
+        assert_eq!(reporter_tools[2].name(), "mitre_lookup_technique");
+        assert_eq!(reporter_tools[3].name(), "mitre_lookup_tactic");
+        assert_eq!(reporter_tools[4].name(), "mitre_lookup_group");
+        let exploit_tools = standard_tools("exploit", &[], &[], &backend);
+        assert_eq!(exploit_tools.len(), 7);
+        assert_eq!(exploit_tools[0].name(), "mitre_lookup_technique");
+        assert_eq!(exploit_tools[3].name(), "cve_poc_lookup");
+        assert_eq!(exploit_tools[4].name(), "methodology_lookup");
+        assert_eq!(exploit_tools[5].name(), "payload_search");
+        assert_eq!(exploit_tools[6].name(), "cve_lookup");
+        for role in [
+            "exploit",
+            "osint_operator",
+            "supply_chain_operator",
+            "mobile_operator",
+            "iot_operator",
+            "ics_operator",
+            "forensicator",
+            "cloud_hunter",
+        ] {
+            assert!(
+                standard_tools(role, &[], &[], &backend)
+                    .iter()
+                    .any(|tool| tool.name() == "cve_lookup"),
+                "{role}"
+            );
+        }
+        for role in ["recon", "phisher", "contract_auditor", "finding_reporter"] {
+            assert!(
+                standard_tools(role, &[], &[], &backend)
+                    .iter()
+                    .all(|tool| tool.name() != "cve_lookup"),
+                "{role}"
+            );
+        }
+        for role in [
+            "exploit",
+            "phisher",
+            "osint_operator",
+            "supply_chain_operator",
+            "mobile_operator",
+            "iot_operator",
+            "ics_operator",
+            "forensicator",
+            "wireless_operator",
+        ] {
+            assert!(
+                standard_tools(role, &[], &[], &backend)
+                    .iter()
+                    .any(|tool| tool.name() == "methodology_lookup"),
+                "{role}"
+            );
+        }
+        for role in ["recon", "finding_reporter", "decepticon"] {
+            assert!(
+                standard_tools(role, &[], &[], &backend)
+                    .iter()
+                    .all(|tool| tool.name() != "methodology_lookup"),
+                "{role}"
+            );
+        }
+        for role in [
+            "exploit",
+            "phisher",
+            "osint_operator",
+            "supply_chain_operator",
+            "mobile_operator",
+            "iot_operator",
+            "ics_operator",
+            "forensicator",
+        ] {
+            assert!(
+                standard_tools(role, &[], &[], &backend)
+                    .iter()
+                    .any(|tool| tool.name() == "payload_search"),
+                "{role}"
+            );
+        }
+        for role in ["recon", "finding_reporter", "decepticon"] {
+            assert!(
+                standard_tools(role, &[], &[], &backend)
+                    .iter()
+                    .all(|tool| tool.name() != "payload_search"),
+                "{role}"
+            );
+        }
+        let recon_tools = standard_tools("recon", &[], &[], &backend);
+        assert_eq!(
+            recon_tools
+                .iter()
+                .map(|tool| tool.name())
+                .collect::<Vec<_>>(),
+            ["oneliner_search", "killchain_lookup"]
+        );
+        let analyst_references: Vec<_> = standard_tools("analyst", &[], &[], &backend)
+            .into_iter()
+            .map(|tool| tool.name().to_owned())
+            .collect();
+        assert_eq!(
+            analyst_references,
+            [
+                "ref_list",
+                "ref_suggest",
+                "ref_topic",
+                "ref_fetch",
+                "ref_status",
+                "ref_grep",
+                "payload_search",
+                "payload_classes",
+                "cve_poc_lookup",
+                "h1_search",
+                "oneliner_search",
+                "killchain_lookup",
+                "killchain_suggest",
+                "methodology_lookup",
+                "references_hydrate",
+            ]
+        );
+    }
+
+    #[test]
+    fn open_web_role_tools_keep_python_factory_order_for_ported_tools() {
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        let stub = |name| {
+            tool_fn(
+                name,
+                "admitted tool",
+                json!({"type":"object"}),
+                |_, _| async { Ok::<_, Fail>(json!("")) },
+            )
+            .into_ref()
+        };
+        let web_tools = [stub("web_search"), stub("web_fetch")];
+        let bash_tools = [stub("bash_stub")];
+        let cases: &[(&str, &[&str])] = &[
+            (
+                "recon",
+                &[
+                    "oneliner_search",
+                    "killchain_lookup",
+                    "web_search",
+                    "web_fetch",
+                    "bash_stub",
+                ],
+            ),
+            (
+                "phisher",
+                &[
+                    "payload_search",
+                    "methodology_lookup",
+                    "killchain_lookup",
+                    "web_search",
+                    "web_fetch",
+                    "bash_stub",
+                ],
+            ),
+            (
+                "osint_operator",
+                &[
+                    "cve_lookup",
+                    "payload_search",
+                    "methodology_lookup",
+                    "web_search",
+                    "web_fetch",
+                    "bash_stub",
+                ],
+            ),
+            (
+                "analyst",
+                &[
+                    "web_search",
+                    "web_fetch",
+                    "ref_list",
+                    "ref_suggest",
+                    "ref_topic",
+                    "ref_fetch",
+                    "ref_status",
+                    "ref_grep",
+                    "payload_search",
+                    "payload_classes",
+                    "cve_poc_lookup",
+                    "h1_search",
+                    "oneliner_search",
+                    "killchain_lookup",
+                    "killchain_suggest",
+                    "methodology_lookup",
+                    "references_hydrate",
+                    "bash_stub",
+                ],
+            ),
+        ];
+        for (role, expected) in cases {
+            let selected = standard_tools(role, &bash_tools, &web_tools, &backend);
+            let names: Vec<_> = selected.iter().map(|tool| tool.name()).collect();
+            assert_eq!(names.as_slice(), *expected, "{role}");
+        }
+    }
+}

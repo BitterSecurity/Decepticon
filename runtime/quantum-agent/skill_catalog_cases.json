@@ -1,0 +1,42 @@
+[
+  {
+    "skills": [],
+    "formatted": "(No skills loaded. Skill sources: `/skills/standard/recon/`, `/skills/shared/`)"
+  },
+  {
+    "skills": [
+      {
+        "name": "passive-recon",
+        "description": "Collect public intelligence",
+        "path": "/skills/standard/recon/passive-recon/SKILL.md",
+        "metadata": {
+          "subdomain": "reconnaissance",
+          "mitre_attack": "T1595, T1596",
+          "when_to_use": "osint, dns"
+        }
+      },
+      {
+        "name": "active-recon",
+        "description": "Probe hosts",
+        "path": "/skills/standard/recon/active-recon/SKILL.md",
+        "metadata": {
+          "subdomain": "reconnaissance",
+          "mitre_attack": [
+            "T1046",
+            "T1595"
+          ],
+          "when_to_use": "nmap"
+        }
+      },
+      {
+        "name": "opsec",
+        "description": "Reduce detection",
+        "path": "/skills/shared/opsec/SKILL.md",
+        "metadata": {
+          "subdomain": "general"
+        }
+      }
+    ],
+    "formatted": "#### General\n- **opsec**: Reduce detection\n  `load_skill(\"/skills/shared/opsec/SKILL.md\")`\n\n#### Reconnaissance\n- **active-recon**: Probe hosts [T1046, T1595]\n  triggers: nmap\n  `load_skill(\"/skills/standard/recon/active-recon/SKILL.md\")`\n- **passive-recon**: Collect public intelligence [T1595, T1596]\n  triggers: osint, dns\n  `load_skill(\"/skills/standard/recon/passive-recon/SKILL.md\")`\n"
+  }
+]

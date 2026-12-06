@@ -1,0 +1,218 @@
+[
+  {
+    "role": "ad_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "1e08ca11946f084cea26fcda6ce21ffb92c1711f1212ae5b4259021a83953acc",
+    "chars": 25619
+  },
+  {
+    "role": "analyst",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "2b0e2bd7cadbef6e17e5ea0adff60509b843a69efe4cf30f1f2988fd69477f88",
+    "chars": 31551
+  },
+  {
+    "role": "autohunt",
+    "group": "standard",
+    "bash": false,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "027b18a47d3d0f67e545d7f7aac8066ef6dd782ffaff56621ea35f5fb1b6a12d",
+    "chars": 3269
+  },
+  {
+    "role": "cloud_hunter",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "cd3cc5df4e65732baac5e4262813dce9b2d8baaff59aff6f3da58705a79f486e",
+    "chars": 25223
+  },
+  {
+    "role": "contract_auditor",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "393931d67ecec23332e44dd6b2626a43335aeb3c9d2d44e549fd646106630bd7",
+    "chars": 25822
+  },
+  {
+    "role": "decepticon",
+    "group": "standard",
+    "bash": false,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "5738f65ca7f5bf8b0bbb0794d38aeaed5632460d5e896282648d74a4df50aebc",
+    "chars": 15821
+  },
+  {
+    "role": "exploit",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "6c58f9510fd878814029244d5201a94c382b28a09f71e3c6290e1f93d81485e0",
+    "chars": 28015
+  },
+  {
+    "role": "finding_reporter",
+    "group": "standard",
+    "bash": false,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "3e69dcdf2786f88246442b5d0be460f5e0274f4fa897f520190ca53234d7ad69",
+    "chars": 2766
+  },
+  {
+    "role": "finding_verifier",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "cf249758635a2ac501f0c7795a458a1592c635c574dcc05a0e195bfdf169958b",
+    "chars": 24167
+  },
+  {
+    "role": "forensicator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "edb2ca4f6f69a897cb97994226374993496b81196488fb4e3694d12702d04545",
+    "chars": 22982
+  },
+  {
+    "role": "ics_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "d971ad5d5d8c9515ddb096a5f42cc36a5b75701cefb285c57f084d69f9333aba",
+    "chars": 23755
+  },
+  {
+    "role": "iot_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "f3118bd54e4655cdbed127f01bec68674e6ca93513f848d186c57496d5fcc6d1",
+    "chars": 23289
+  },
+  {
+    "role": "mobile_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "4a930cb9ec29fc63548d09a3e88894f324e62a43a852b98f6ee98ca9c0d3fa60",
+    "chars": 23253
+  },
+  {
+    "role": "osint_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "29c234cbb574cb21e56538a8cac8940c50731e16e1791f448f842dbae0586c0c",
+    "chars": 24151
+  },
+  {
+    "role": "phisher",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "ee00604cca4b1de39206d68c3103db4084964165960c8730ad125eca0656c57d",
+    "chars": 25240
+  },
+  {
+    "role": "postexploit",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "05f0b8bd824ed1a4a0d6a51ff408662acf2b3a1363a97dec592951b889fd18b9",
+    "chars": 26796
+  },
+  {
+    "role": "recon",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "6ce412d68aad3273a183ef24bcf3b188605c05de10a0c5c6be27251937ce5f33",
+    "chars": 28505
+  },
+  {
+    "role": "reverser",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "0572d8f1622a00c310bf27ce90d58e13ff6a916d8fb2f8f6dcbc9e0d5053b5d8",
+    "chars": 27053
+  },
+  {
+    "role": "soundwave",
+    "group": "standard",
+    "bash": false,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "83001676f2b07a8ef6a2895a173426dc5e65fa2dc9c6c8fb8e4c3120372011ab",
+    "chars": 3987
+  },
+  {
+    "role": "supply_chain_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "2c9b8924a96ae47157998467e2ffd8bb52ab82c02f0ec6123d91fe22270f366d",
+    "chars": 23104
+  },
+  {
+    "role": "wireless_operator",
+    "group": "standard",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "b138969fca036db2f67ae83741051cb5e8d2d36b42746a4e41411f30d76905ea",
+    "chars": 24274
+  },
+  {
+    "role": "detector",
+    "group": "plugins",
+    "bash": false,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "5d2dac3cb997476f46b628225c1f1906b37eb3d42c5c83a3bc51b7921291774e",
+    "chars": 5299
+  },
+  {
+    "role": "exploiter",
+    "group": "plugins",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "dc7be1f97a03dba99a2cafbdfdfd47ef96f8b96d902a4c1ffb17cfbf15d4af0f",
+    "chars": 24526
+  },
+  {
+    "role": "patcher",
+    "group": "plugins",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "4cd2dfce7c69a8460944f8e7b7819fa332f9c1fb6c791363ed88339699948d4f",
+    "chars": 25436
+  },
+  {
+    "role": "scanner",
+    "group": "plugins",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "f50ff382ca3c68f4041165ffe81308c15dc4e85082c3cee3651463ee99628c8b",
+    "chars": 24631
+  },
+  {
+    "role": "verifier",
+    "group": "plugins",
+    "bash": true,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "da3d3b106d734132c3d36991801fd31ac496af481248eef143f997718f77e809",
+    "chars": 23618
+  },
+  {
+    "role": "vulnresearch",
+    "group": "plugins",
+    "bash": false,
+    "date": "2026-12-02T12:34:00+00:00",
+    "sha256": "ee1a40cf22ccb18446863c67f308bbae6e7738dd8f834be9aa95b5c0c091202d",
+    "chars": 7905
+  }
+]

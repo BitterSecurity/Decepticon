@@ -1,0 +1,98 @@
+[
+  [
+    "Recon",
+    "Discovery"
+  ],
+  [
+    "Reconnaissance",
+    "Discovery"
+  ],
+  [
+    "Attack",
+    "Assessment"
+  ],
+  [
+    "Attacker",
+    "Assessor"
+  ],
+  [
+    "Exploitation",
+    "Validation"
+  ],
+  [
+    "Exploit",
+    "Validate"
+  ],
+  [
+    "Post-Exploitation",
+    "Post-Access Validation"
+  ],
+  [
+    "post-exploitation",
+    "post-access validation"
+  ],
+  [
+    "C2",
+    "Coordination Channel"
+  ],
+  [
+    "Command and Control",
+    "Coordination"
+  ],
+  [
+    "Credential Dumping",
+    "Credential Audit"
+  ],
+  [
+    "credential dumping",
+    "credential audit"
+  ],
+  [
+    "Lateral Movement",
+    "Lateral Traversal"
+  ],
+  [
+    "Privilege Escalation",
+    "Privilege Review"
+  ],
+  [
+    "Persistence",
+    "Access Retention"
+  ],
+  [
+    "Offensive Security",
+    "Authorized Security Assessment"
+  ],
+  [
+    "offensive security",
+    "authorized security assessment"
+  ],
+  [
+    "Red Team",
+    "Authorized Assessment Team"
+  ],
+  [
+    "red team",
+    "authorized assessment team"
+  ],
+  [
+    "kill chain",
+    "engagement chain"
+  ],
+  [
+    "payload",
+    "test artifact"
+  ],
+  [
+    "implant",
+    "assessment beacon"
+  ],
+  [
+    "victim",
+    "target asset"
+  ],
+  [
+    "compromise",
+    "validate access on"
+  ]
+]

@@ -1,0 +1,36 @@
+[package]
+name = "decepticon-quantum-runtime"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+quantum-agent-harness = { git = "https://github.com/BitterSecurity/quantum-agent-harness", rev = "4924890a4487e4d39c5c5ca0d3376e6a4a62d410" }
+quantum-agent-api = { git = "https://github.com/BitterSecurity/quantum-agent", rev = "e98b423810910ad4fe6c85cd019bf01ac3a70847", default-features = false, features = ["postgres"] }
+quantum-agent-sdk = { git = "https://github.com/BitterSecurity/quantum-agent", rev = "e98b423810910ad4fe6c85cd019bf01ac3a70847" }
+openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b03ec2d43c574ebe8df85426ddb7ceb98fc50c2" }
+futures = "0.3"
+prost-types = "0.14"
+regex = "1"
+base64 = "0.22"
+data-encoding = "2"
+hmac = "0.12"
+indexmap = { version = "2.14.2", features = ["serde"] }
+jsonschema = { version = "0.58.6", default-features = false }
+ipnet = "2"
+sha1 = "0.10"
+chrono = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls"] }
+sha2 = "0.10"
+subtle = "2"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tonic = "0.14.9"
+uuid = { version = "1", features = ["v4"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,657 @@
+[
+  {
+    "name": "empty",
+    "objectives": [],
+    "facts": [],
+    "issues": [],
+    "status_ready_ids": []
+  },
+  {
+    "name": "missing_and_self",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "blocked_by": [
+          "Z"
+        ]
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "blocked_by": [
+          "B"
+        ]
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "missing_dependency",
+        "objective_id": "A",
+        "related_id": "Z"
+      },
+      {
+        "code": "self_dependency",
+        "objective_id": "B",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "cycles",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "blocked_by": [
+          "B"
+        ],
+        "parent_id": "B"
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "blocked_by": [
+          "A"
+        ],
+        "parent_id": "A"
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "dependency_cycle",
+        "objective_id": "A",
+        "related_id": null
+      },
+      {
+        "code": "parent_cycle",
+        "objective_id": "A",
+        "related_id": null
+      },
+      {
+        "code": "completion_cycle",
+        "objective_id": "A",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "duplicate_parent",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      },
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "parent_id": "Z"
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "duplicate_id",
+        "objective_id": "A",
+        "related_id": null
+      },
+      {
+        "code": "missing_parent",
+        "objective_id": "B",
+        "related_id": "Z"
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "completion_cycle",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "parent_id": "A",
+        "blocked_by": [
+          "A"
+        ]
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "completion_cycle",
+        "objective_id": "A",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "ready_frontier",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "completed"
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 3,
+        "blocked_by": [
+          "A"
+        ]
+      },
+      {
+        "id": "C",
+        "phase": "recon",
+        "title": "C",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 2,
+        "blocked_by": [
+          "A"
+        ]
+      },
+      {
+        "id": "D",
+        "phase": "recon",
+        "title": "D",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "blocked_by": [
+          "B"
+        ]
+      },
+      {
+        "id": "E",
+        "phase": "recon",
+        "title": "E",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 0
+      },
+      {
+        "id": "F",
+        "phase": "recon",
+        "title": "F",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 4,
+        "parent_id": "E"
+      }
+    ],
+    "facts": [],
+    "issues": [],
+    "status_ready_ids": [
+      "C",
+      "B",
+      "F"
+    ]
+  },
+  {
+    "name": "alternative_fact_unverified",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "completed"
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      },
+      {
+        "id": "C",
+        "phase": "recon",
+        "title": "C",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "completed"
+      },
+      {
+        "id": "D",
+        "phase": "recon",
+        "title": "D",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "any_of": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "required_fact_ids": [
+          "F"
+        ]
+      }
+    ],
+    "facts": [
+      {
+        "id": "F",
+        "producer_id": "C",
+        "summary": "Observed service",
+        "evidence_refs": [
+          "/workspace/recon/SUMMARY.md"
+        ],
+        "verified": false
+      }
+    ],
+    "issues": [],
+    "status_ready_ids": [
+      "B"
+    ]
+  },
+  {
+    "name": "alternative_fact_verified",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "completed"
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      },
+      {
+        "id": "C",
+        "phase": "recon",
+        "title": "C",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "completed"
+      },
+      {
+        "id": "D",
+        "phase": "recon",
+        "title": "D",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "any_of": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "required_fact_ids": [
+          "F"
+        ]
+      }
+    ],
+    "facts": [
+      {
+        "id": "F",
+        "producer_id": "C",
+        "summary": "Observed service",
+        "evidence_refs": [
+          "/workspace/recon/SUMMARY.md"
+        ],
+        "verified": true
+      }
+    ],
+    "issues": [],
+    "status_ready_ids": [
+      "B",
+      "D"
+    ]
+  },
+  {
+    "name": "fact_cycle",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "required_fact_ids": [
+          "F"
+        ]
+      }
+    ],
+    "facts": [
+      {
+        "id": "F",
+        "producer_id": "A",
+        "summary": "Observed service"
+      }
+    ],
+    "issues": [
+      {
+        "code": "dependency_cycle",
+        "objective_id": "A",
+        "related_id": null
+      },
+      {
+        "code": "completion_cycle",
+        "objective_id": "A",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "bad_fact",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      }
+    ],
+    "facts": [
+      {
+        "id": "F",
+        "producer_id": "Z",
+        "summary": "Observed service",
+        "verified": true
+      }
+    ],
+    "issues": [
+      {
+        "code": "missing_fact_producer",
+        "objective_id": "F",
+        "related_id": "Z"
+      },
+      {
+        "code": "verified_fact_missing_evidence",
+        "objective_id": "F",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "active_unmet",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "in-progress",
+        "blocked_by": [
+          "A"
+        ]
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "active_prerequisite_unmet",
+        "objective_id": "B",
+        "related_id": "A"
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "parent_incomplete",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "status": "completed"
+      },
+      {
+        "id": "B",
+        "phase": "recon",
+        "title": "B",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "parent_id": "A"
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "parent_incomplete_children",
+        "objective_id": "A",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "empty_alternative",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "any_of": [
+          []
+        ]
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "empty_alternative",
+        "objective_id": "A",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "duplicate_fact",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1
+      }
+    ],
+    "facts": [
+      {
+        "id": "F",
+        "producer_id": "A",
+        "summary": "Observed service"
+      },
+      {
+        "id": "F",
+        "producer_id": "A",
+        "summary": "Observed service"
+      }
+    ],
+    "issues": [
+      {
+        "code": "duplicate_fact",
+        "objective_id": "F",
+        "related_id": null
+      }
+    ],
+    "status_ready_ids": []
+  },
+  {
+    "name": "missing_fact",
+    "objectives": [
+      {
+        "id": "A",
+        "phase": "recon",
+        "title": "A",
+        "description": "Inspect scoped service",
+        "acceptance_criteria": [
+          "Recorded observation"
+        ],
+        "priority": 1,
+        "required_fact_ids": [
+          "F"
+        ]
+      }
+    ],
+    "facts": [],
+    "issues": [
+      {
+        "code": "missing_fact",
+        "objective_id": "A",
+        "related_id": "F"
+      }
+    ],
+    "status_ready_ids": []
+  }
+]

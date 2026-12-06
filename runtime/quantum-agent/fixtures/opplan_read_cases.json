@@ -1,0 +1,800 @@
+{
+  "overview": [
+    {
+      "objectives": [],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": null,
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/0 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/0 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/0 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "pending",
+          "priority": 1
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": null,
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/1 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| OBJ-1 | recon | OBJ-1 | pending | 1 | - | - |\n\nNext: OBJ-1 — OBJ-1 (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "pending",
+          "priority": 1
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/1 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| OBJ-1 | recon | OBJ-1 | pending | 1 | - | - |\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "pending",
+          "priority": 1
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [
+        "OBJ-1"
+      ],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/1 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| OBJ-1 | recon | OBJ-1 | pending | 1 | - | - |\n\nNext: OBJ-1 — OBJ-1 (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "completed",
+          "priority": 1
+        },
+        {
+          "id": "OBJ-2",
+          "phase": "recon",
+          "title": "OBJ-2",
+          "status": "blocked",
+          "priority": 3
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": null,
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 1/2 completed, 1 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| OBJ-1 | recon | OBJ-1 | completed | 1 | - | - |\n| OBJ-2 | recon | OBJ-2 | blocked | 3 | - | - |\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "completed",
+          "priority": 1
+        },
+        {
+          "id": "OBJ-2",
+          "phase": "recon",
+          "title": "OBJ-2",
+          "status": "blocked",
+          "priority": 3
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 1/2 completed, 1 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| OBJ-1 | recon | OBJ-1 | completed | 1 | - | - |\n| OBJ-2 | recon | OBJ-2 | blocked | 3 | - | - |\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "completed",
+          "priority": 1
+        },
+        {
+          "id": "OBJ-2",
+          "phase": "recon",
+          "title": "OBJ-2",
+          "status": "blocked",
+          "priority": 3
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [
+        "OBJ-1"
+      ],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 1/2 completed, 1 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| OBJ-1 | recon | OBJ-1 | completed | 1 | - | - |\n| OBJ-2 | recon | OBJ-2 | blocked | 3 | - | - |\n\nNext: OBJ-1 — OBJ-1 (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "root",
+          "phase": "recon",
+          "title": "Root",
+          "status": "pending",
+          "priority": 2
+        },
+        {
+          "id": "child",
+          "phase": "recon",
+          "title": "Child",
+          "status": "in-progress",
+          "priority": 1,
+          "parent_id": "root"
+        },
+        {
+          "id": "leaf",
+          "phase": "recon",
+          "title": "Leaf",
+          "status": "completed",
+          "priority": 3,
+          "parent_id": "child"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": null,
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 1/3 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| child | recon | ↳ Child | in-progress | 1 | - | - |\n| root | recon | Root | pending | 2 | - | - |\n| leaf | recon | ↳ Leaf | completed | 3 | - | - |\n\n## Task Tree\n- [ ] root Root (pending)\n  - [~] child Child (in-progress)\n    - [x] leaf Leaf (completed)\n\nNext: child — Child (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "root",
+          "phase": "recon",
+          "title": "Root",
+          "status": "pending",
+          "priority": 2
+        },
+        {
+          "id": "child",
+          "phase": "recon",
+          "title": "Child",
+          "status": "in-progress",
+          "priority": 1,
+          "parent_id": "root"
+        },
+        {
+          "id": "leaf",
+          "phase": "recon",
+          "title": "Leaf",
+          "status": "completed",
+          "priority": 3,
+          "parent_id": "child"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 1/3 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| child | recon | ↳ Child | in-progress | 1 | - | - |\n| root | recon | Root | pending | 2 | - | - |\n| leaf | recon | ↳ Leaf | completed | 3 | - | - |\n\n## Task Tree\n- [ ] root Root (pending)\n  - [~] child Child (in-progress)\n    - [x] leaf Leaf (completed)\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "root",
+          "phase": "recon",
+          "title": "Root",
+          "status": "pending",
+          "priority": 2
+        },
+        {
+          "id": "child",
+          "phase": "recon",
+          "title": "Child",
+          "status": "in-progress",
+          "priority": 1,
+          "parent_id": "root"
+        },
+        {
+          "id": "leaf",
+          "phase": "recon",
+          "title": "Leaf",
+          "status": "completed",
+          "priority": 3,
+          "parent_id": "child"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [
+        "root"
+      ],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 1/3 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| child | recon | ↳ Child | in-progress | 1 | - | - |\n| root | recon | Root | pending | 2 | - | - |\n| leaf | recon | ↳ Leaf | completed | 3 | - | - |\n\n## Task Tree\n- [ ] root Root (pending)\n  - [~] child Child (in-progress)\n    - [x] leaf Leaf (completed)\n\nNext: root — Root (phase: recon, priority: 2)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "a",
+          "phase": "recon",
+          "title": "a",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "b"
+        },
+        {
+          "id": "b",
+          "phase": "recon",
+          "title": "b",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "a"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": null,
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/2 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| a | recon | ↳ a | pending | 1 | - | - |\n| b | recon | ↳ b | pending | 1 | - | - |\n\n## Task Tree\n\nNext: a — a (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "a",
+          "phase": "recon",
+          "title": "a",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "b"
+        },
+        {
+          "id": "b",
+          "phase": "recon",
+          "title": "b",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "a"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/2 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| a | recon | ↳ a | pending | 1 | - | - |\n| b | recon | ↳ b | pending | 1 | - | - |\n\n## Task Tree\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "a",
+          "phase": "recon",
+          "title": "a",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "b"
+        },
+        {
+          "id": "b",
+          "phase": "recon",
+          "title": "b",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "a"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [
+        "a"
+      ],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/2 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| a | recon | ↳ a | pending | 1 | - | - |\n| b | recon | ↳ b | pending | 1 | - | - |\n\n## Task Tree\n\nNext: a — a (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "x",
+          "phase": "recon",
+          "title": "x",
+          "status": "pending",
+          "priority": 1,
+          "mitre": [
+            "T1001"
+          ],
+          "acceptance_criteria": [
+            "Read evidence"
+          ],
+          "blocked_by": [
+            "p"
+          ],
+          "any_of": [
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "required_fact_ids": [
+            "f"
+          ],
+          "description": "Desc",
+          "opsec": "quiet",
+          "c2_tier": "long-haul",
+          "owner": "operator",
+          "notes": "note",
+          "opsec_notes": "careful",
+          "concessions": [
+            "one"
+          ],
+          "evidence_refs": [
+            "/workspace/evidence/a"
+          ],
+          "outcome": "finding"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": null,
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/1 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| x | recon | x | pending | 1 | operator | p |\n\nNext: x — x (phase: recon, priority: 1)"
+    },
+    {
+      "objectives": [
+        {
+          "id": "x",
+          "phase": "recon",
+          "title": "x",
+          "status": "pending",
+          "priority": 1,
+          "mitre": [
+            "T1001"
+          ],
+          "acceptance_criteria": [
+            "Read evidence"
+          ],
+          "blocked_by": [
+            "p"
+          ],
+          "any_of": [
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "required_fact_ids": [
+            "f"
+          ],
+          "description": "Desc",
+          "opsec": "quiet",
+          "c2_tier": "long-haul",
+          "owner": "operator",
+          "notes": "note",
+          "opsec_notes": "careful",
+          "concessions": [
+            "one"
+          ],
+          "evidence_refs": [
+            "/workspace/evidence/a"
+          ],
+          "outcome": "finding"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/1 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| x | recon | x | pending | 1 | operator | p |\n\nNo actionable objectives — review blocked items for retry."
+    },
+    {
+      "objectives": [
+        {
+          "id": "x",
+          "phase": "recon",
+          "title": "x",
+          "status": "pending",
+          "priority": 1,
+          "mitre": [
+            "T1001"
+          ],
+          "acceptance_criteria": [
+            "Read evidence"
+          ],
+          "blocked_by": [
+            "p"
+          ],
+          "any_of": [
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "required_fact_ids": [
+            "f"
+          ],
+          "description": "Desc",
+          "opsec": "quiet",
+          "c2_tier": "long-haul",
+          "owner": "operator",
+          "notes": "note",
+          "opsec_notes": "careful",
+          "concessions": [
+            "one"
+          ],
+          "evidence_refs": [
+            "/workspace/evidence/a"
+          ],
+          "outcome": "finding"
+        }
+      ],
+      "engagement_name": "demo",
+      "threat_profile": "apt-x",
+      "status_ready_ids": [
+        "x"
+      ],
+      "expected": "# OPPLAN: demo\nThreat Profile: apt-x\nProgress: 0/1 completed, 0 blocked\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked By |\n|---|---|---|---|---|---|---|\n| x | recon | x | pending | 1 | operator | p |\n\nNext: x — x (phase: recon, priority: 1)"
+    }
+  ],
+  "detail": [
+    {
+      "objectives": [],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "missing",
+      "expected": "Objective 'missing' not found. Available: none (use commit_opplan first)",
+      "error": true
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "pending",
+          "priority": 1
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "OBJ-1",
+      "expected": "## OBJ-1 [PENDING]\nTitle: OBJ-1\nPhase: recon | Priority: 1\nOPSEC: standard | C2: interactive\nDescription: ",
+      "error": false
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "pending",
+          "priority": 1
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "missing",
+      "expected": "Objective 'missing' not found. Available: OBJ-1",
+      "error": true
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "completed",
+          "priority": 1
+        },
+        {
+          "id": "OBJ-2",
+          "phase": "recon",
+          "title": "OBJ-2",
+          "status": "blocked",
+          "priority": 3
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "OBJ-1",
+      "expected": "## OBJ-1 [COMPLETED]\nTitle: OBJ-1\nPhase: recon | Priority: 1\nOPSEC: standard | C2: interactive\nDescription: ",
+      "error": false
+    },
+    {
+      "objectives": [
+        {
+          "id": "OBJ-1",
+          "phase": "recon",
+          "title": "OBJ-1",
+          "status": "completed",
+          "priority": 1
+        },
+        {
+          "id": "OBJ-2",
+          "phase": "recon",
+          "title": "OBJ-2",
+          "status": "blocked",
+          "priority": 3
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "missing",
+      "expected": "Objective 'missing' not found. Available: OBJ-1, OBJ-2",
+      "error": true
+    },
+    {
+      "objectives": [
+        {
+          "id": "root",
+          "phase": "recon",
+          "title": "Root",
+          "status": "pending",
+          "priority": 2
+        },
+        {
+          "id": "child",
+          "phase": "recon",
+          "title": "Child",
+          "status": "in-progress",
+          "priority": 1,
+          "parent_id": "root"
+        },
+        {
+          "id": "leaf",
+          "phase": "recon",
+          "title": "Leaf",
+          "status": "completed",
+          "priority": 3,
+          "parent_id": "child"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "root",
+      "expected": "## root [PENDING]\nTitle: Root\nPhase: recon | Priority: 2\nOPSEC: standard | C2: interactive\nDescription: \nChildren: child",
+      "error": false
+    },
+    {
+      "objectives": [
+        {
+          "id": "root",
+          "phase": "recon",
+          "title": "Root",
+          "status": "pending",
+          "priority": 2
+        },
+        {
+          "id": "child",
+          "phase": "recon",
+          "title": "Child",
+          "status": "in-progress",
+          "priority": 1,
+          "parent_id": "root"
+        },
+        {
+          "id": "leaf",
+          "phase": "recon",
+          "title": "Leaf",
+          "status": "completed",
+          "priority": 3,
+          "parent_id": "child"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "missing",
+      "expected": "Objective 'missing' not found. Available: root, child, leaf",
+      "error": true
+    },
+    {
+      "objectives": [
+        {
+          "id": "a",
+          "phase": "recon",
+          "title": "a",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "b"
+        },
+        {
+          "id": "b",
+          "phase": "recon",
+          "title": "b",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "a"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "a",
+      "expected": "## a [PENDING]\nTitle: a\nPhase: recon | Priority: 1\nOPSEC: standard | C2: interactive\nDescription: \nParent: b\nChildren: b",
+      "error": false
+    },
+    {
+      "objectives": [
+        {
+          "id": "a",
+          "phase": "recon",
+          "title": "a",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "b"
+        },
+        {
+          "id": "b",
+          "phase": "recon",
+          "title": "b",
+          "status": "pending",
+          "priority": 1,
+          "parent_id": "a"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "missing",
+      "expected": "Objective 'missing' not found. Available: a, b",
+      "error": true
+    },
+    {
+      "objectives": [
+        {
+          "id": "x",
+          "phase": "recon",
+          "title": "x",
+          "status": "pending",
+          "priority": 1,
+          "mitre": [
+            "T1001"
+          ],
+          "acceptance_criteria": [
+            "Read evidence"
+          ],
+          "blocked_by": [
+            "p"
+          ],
+          "any_of": [
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "required_fact_ids": [
+            "f"
+          ],
+          "description": "Desc",
+          "opsec": "quiet",
+          "c2_tier": "long-haul",
+          "owner": "operator",
+          "notes": "note",
+          "opsec_notes": "careful",
+          "concessions": [
+            "one"
+          ],
+          "evidence_refs": [
+            "/workspace/evidence/a"
+          ],
+          "outcome": "finding"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "x",
+      "expected": "## x [PENDING]\nTitle: x\nPhase: recon | Priority: 1\nOPSEC: quiet | C2: long-haul\nDescription: Desc\nLegacy ATT&CK IDs requiring catalog review: T1001\nAcceptance Criteria:\n  - [ ] Read evidence\nBlocked By: p\nAny Of: a, b\nRequired Fact: f (Declared; waiting)\nOwner: operator\nOutcome: finding\nEvidence: /workspace/evidence/a\nOPSEC Notes: careful\nConcessions:\n  - one\nNotes: note",
+      "error": false
+    },
+    {
+      "objectives": [
+        {
+          "id": "x",
+          "phase": "recon",
+          "title": "x",
+          "status": "pending",
+          "priority": 1,
+          "mitre": [
+            "T1001"
+          ],
+          "acceptance_criteria": [
+            "Read evidence"
+          ],
+          "blocked_by": [
+            "p"
+          ],
+          "any_of": [
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "required_fact_ids": [
+            "f"
+          ],
+          "description": "Desc",
+          "opsec": "quiet",
+          "c2_tier": "long-haul",
+          "owner": "operator",
+          "notes": "note",
+          "opsec_notes": "careful",
+          "concessions": [
+            "one"
+          ],
+          "evidence_refs": [
+            "/workspace/evidence/a"
+          ],
+          "outcome": "finding"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f",
+          "summary": "Declared",
+          "verified": false
+        }
+      ],
+      "objective_id": "missing",
+      "expected": "Objective 'missing' not found. Available: x",
+      "error": true
+    }
+  ]
+}

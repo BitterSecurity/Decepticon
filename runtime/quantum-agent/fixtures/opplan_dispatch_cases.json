@@ -1,0 +1,773 @@
+[
+  {
+    "name": "empty_plan",
+    "objectives": [],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": "OPPLAN required before task delegation"
+  },
+  {
+    "name": "stale_revision",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 2,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": "stale OPPLAN revision: selected 2, current 1"
+  },
+  {
+    "name": "invalid_graph",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "ghost"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": "invalid OPPLAN graph: missing_dependency: target → ghost"
+  },
+  {
+    "name": "unknown_task",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "ghost",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": "unknown OPPLAN objective ghost"
+  },
+  {
+    "name": "parent_task",
+    "objectives": [
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "child",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "child",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reverser",
+        "parent_id": "target"
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "reverser",
+    "workflow_source": null,
+    "expected": "objective target is not a leaf"
+  },
+  {
+    "name": "completed_task",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "producer",
+    "role": "reverser",
+    "workflow_source": null,
+    "expected": "objective producer is not executable (completed)"
+  },
+  {
+    "name": "blocked_task",
+    "objectives": [
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": null
+  },
+  {
+    "name": "blocked_status",
+    "objectives": [
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "blocked",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": "objective target is not executable (blocked)"
+  },
+  {
+    "name": "wrong_owner",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "phisher",
+    "workflow_source": null,
+    "expected": "objective target is owned by finding_verifier, not phisher"
+  },
+  {
+    "name": "waiting_prerequisite",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": "objective target is waiting for prerequisites"
+  },
+  {
+    "name": "ready_after_proof",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": null
+  },
+  {
+    "name": "active_after_proof",
+    "objectives": [
+      {
+        "id": "producer",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "producer",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "completed",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [
+          "/workspace/evidence/proof.md"
+        ],
+        "owner": "reverser",
+        "parent_id": null
+      },
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "verify",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "in-progress",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [
+          "producer"
+        ],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "finding_verifier",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "finding_verifier",
+    "workflow_source": null,
+    "expected": null
+  },
+  {
+    "name": "workflow_ready",
+    "objectives": [
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "reverser",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "reverser",
+    "workflow_source": "---\nid: sweep\nversion: '1'\ndescription: Independent stages\nstages:\n  - id: analyze\n    specialist: reverser\n  - id: verify\n    specialist: finding_verifier\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "expected": null
+  },
+  {
+    "name": "workflow_wrong_specialist",
+    "objectives": [
+      {
+        "id": "target",
+        "phase": "recon",
+        "workflow_stage": "analyze",
+        "title": "target",
+        "description": "Inspect authorized input",
+        "acceptance_criteria": [
+          "proof"
+        ],
+        "priority": 1,
+        "status": "pending",
+        "mitre": [],
+        "attack": null,
+        "opsec": "standard",
+        "opsec_notes": "",
+        "c2_tier": "interactive",
+        "concessions": [],
+        "notes": "",
+        "blocked_by": [],
+        "any_of": [],
+        "required_fact_ids": [],
+        "outcome": null,
+        "evidence_refs": [],
+        "owner": "",
+        "parent_id": null
+      }
+    ],
+    "facts": [],
+    "revision": 1,
+    "selected": 1,
+    "task_id": "target",
+    "role": "phisher",
+    "workflow_source": "---\nid: sweep\nversion: '1'\ndescription: Independent stages\nstages:\n  - id: analyze\n    specialist: reverser\n  - id: verify\n    specialist: finding_verifier\n---\n## Common\nUse supplied source or PoC directly for analysis.\n",
+    "expected": "workflow stage analyze requires specialist reverser"
+  }
+]
