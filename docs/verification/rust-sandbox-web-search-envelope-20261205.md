@@ -14,6 +14,15 @@ Two shapes were considered. A pure envelope function accepting an already fetche
 - Six Rust integration tests compare those results and the typed callback request. `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --test search_envelope -q` passed **6/6**. The all-target crate suite passed **96/96** after review corrections.
 - `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` passed. Cargo tests and Clippy used `/home/catow/.local/bin/with-build-slot` and the existing shared target. C: retained about 2.4 GiB free; no fresh build target or Docker image was created.
 
+## Public-web restack, 2026-12-06
+
+The search envelope was rebased on #1235, #1234's public-web yt-dlp guard, and
+#1233's dedicated public-web boundary. The envelope source is unchanged. Rust
+format and `git diff --check` passed after rebase. The earlier 96/96 crate
+result predates this restack; the shared build coordinator requires 25 GiB of
+free C: space and deferred the focused #1234 Cargo gate at 6.6 GiB, so the
+restacked crate has not yet passed its required local Cargo gate.
+
 ## Limits
 
-The callback is a testable boundary, not the network adapter. Its `SearchScope::ProviderAllowlist` marker requires a future caller to use no per-target RoE predicate while keeping the closed provider allowlist and admitted OpenShell policy. This unit does not add a Rust binary, argument parser, workspace RoE loader, Playwright fallback or Docker cutover. The active `/execute` command remains Python. JSON object values match the source cases; byte-for-byte key order must be checked when the command writer is added. No live provider network request was made. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
+The callback is a testable boundary, not the network adapter. Its `SearchScope::ProviderAllowlist` marker requires a future caller to use no per-target RoE predicate while keeping the closed provider allowlist and admitted OpenShell policy. A future public-web caller must disable Playwright and use the guarded, address-pinned HTTP adapter; this unit only forwards its `enable_playwright` option. It does not add a Rust binary, argument parser, Playwright fallback or Docker cutover. The active `/execute` command remains Python. JSON object values match the source cases; byte-for-byte key order must be checked when the command writer is added. No live provider network request was made. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
