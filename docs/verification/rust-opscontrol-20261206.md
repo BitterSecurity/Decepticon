@@ -27,3 +27,11 @@ together. This port is not evidence of full Python-to-Rust parity or a v3.0.0
 release. The full production Docker build was not run because the shared
 build coordinator required at least 25 GiB free on C: and the machine had
 about 20 GiB free at this check.
+
+The local launcher socket at `$HOME/.decepticon/run/ops.sock` was a stale
+inode: `stat` reported mode `0600`, owner UID/GID `1000:1000`, and `nc -zU`
+returned connection refused. The Rust image runs as UID/GID `10001:10001`.
+The launcher overlay currently mounts this socket into the `langgraph`
+service only. A cutover must preserve the socket's owner-only grant while
+making it reachable by the non-root Rust container; this PR does not change
+the launcher overlay or the socket's permissions.
