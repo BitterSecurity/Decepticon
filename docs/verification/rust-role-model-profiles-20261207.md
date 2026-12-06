@@ -1,6 +1,6 @@
 # Rust role model profiles: local verification
 
-This proposed change ports the Python `AGENT_TIERS`, `AGENT_TEMPERATURES`,
+This change ports the Python `AGENT_TIERS`, `AGENT_TEMPERATURES`,
 `METHOD_MODELS`, credential priority, profile, and role override selection into
 the Rust Quantum runtime. The Python source remains the fixture oracle; Rust
 does not execute Python at runtime.
