@@ -16,9 +16,9 @@ separate test source files.
 
 In a local checkout, prepare an ignored `.env` with working LiteLLM provider
 credentials, a non-default `LITELLM_MASTER_KEY`, and a non-default
-`POSTGRES_PASSWORD` containing only URI-safe characters. Select an alias
-present in `config/litellm.yaml`, then use the host account that owns the
-engagement workspace and OpsControl socket:
+`POSTGRES_PASSWORD` containing only URI-safe characters. Select an alias from
+`config/litellm.yaml` or one registered by an enabled subscription route. Use
+the host account that owns the engagement workspace and OpsControl socket:
 
 ```sh
 export DECEPTICON_QUANTUM_UID="$(id -u)"
@@ -31,6 +31,14 @@ docker compose -f docker-compose.yml -f docker-compose.quantum.yml \
 docker compose -f docker-compose.yml -f docker-compose.quantum.yml \
   --env-file .env --profile cli run --rm cli
 ```
+
+For a Codex login instead of an Anthropic API key, set
+`DECEPTICON_AUTH_CHATGPT=true` in `.env`, export
+`CODEX_AUTH_VOLUME="$HOME/.codex/auth.json"`, and select
+`DECEPTICON_QUANTUM_MODEL=auth/gpt-6.1-sol`. The file must contain a valid
+login. The base Compose file mounts it into LiteLLM, whose startup registers
+the `auth/gpt-6.1-sol` route when that flag is enabled. This route has not yet
+completed a live Rust agent run in this preview.
 
 Stop the preview with both Compose files so its dedicated database service is
 included. This retains the checkpoint volume:
