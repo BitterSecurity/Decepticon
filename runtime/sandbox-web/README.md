@@ -23,6 +23,7 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `pooled_phase0` | Session-pool HTTP adapter with checked redirects and yt-dlp execution gated by the managed-session marker and disabled in public-web sessions; the caller supplies actual OpenShell policy |
 | `yt_dlp` | Fixed-argument subprocess output, timeout and error translation for the Phase 0 media route |
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
+| `fetch_envelope` | Fetch result JSON, Unicode-aware inline limit, optional complete-body scratch file and exit status |
 
 From the repository root, with Rust 1.100 installed:
 
@@ -33,8 +34,9 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
 The current sandbox image still executes the Python web engine. Integrating
-this library requires the fetch chain, command envelope and browser fallback
-before removing Python code or image dependencies. The Rust transport checks
+this library requires a Rust binary, fetch and search command parsing, workspace
+RoE loading, browser fallback and image wiring before removing Python code or
+image dependencies. The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
 Its HTTP client disables automatic redirects. With the default unmanaged
 configuration, the client also rejects private address literals, filters
