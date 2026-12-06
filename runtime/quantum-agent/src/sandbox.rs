@@ -7,5 +7,7 @@ pub mod daemon;
 pub mod local;
 pub mod policy;
 pub mod provision;
+pub mod public_web;
+pub mod public_web_policy;
 pub mod roe;
 pub mod transport;
