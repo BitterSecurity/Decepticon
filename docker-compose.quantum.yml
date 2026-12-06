@@ -10,6 +10,8 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |-
+        test ${DECEPTICON_QUANTUM_UID:?set the host UID} -ne 0 ||
+        { echo 'Quantum preview must run as a non-root host user' >&2; exit 1; };
         test -r /run/secrets/decepticon_litellm_key ||
         { echo 'Quantum model key is unreadable' >&2; exit 1; };
         if test -e /var/run/decepticon-ops.sock; then
