@@ -45,7 +45,8 @@ detach the mirror. GitHub remains the upstream source and protection authority.
 Trails group intent, branches, captured sessions and review evidence; a
 GitHub-backed change uses a linked GitHub PR for CI/merging. Trail and GitHub
 approvals are separate. Follow both sets of applicable gates without force or
-bypass. Hosted Actions remain unavailable; retain actual local verification.
+bypass. Hosted Actions may be unavailable; retain actual local verification and
+report the observed hosted-check status.
 
 ## Historical local installation, 2026-11-15
 
