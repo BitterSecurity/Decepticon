@@ -59,8 +59,8 @@ dependencies = [
     # Open-web engine (decepticon_sandbox/web) — runs inside the sandbox, which
     # mounts decepticon as /deps/decepticon, so its pure-Python parse deps ride
     # the main install set (same rationale as the FastAPI/uvicorn note below).
-    # The network tier (curl_cffi) stays sandbox-image-only; CI installs the
-    # verified version with uv --with for real loopback transport tests.
+    # The network tier (curl_cffi) stays out of production dependencies; the
+    # root dev group provides it for real loopback transport tests in CI.
     # beautifulsoup4 backs the validator's success_selector proof.
     "beautifulsoup4>=4.12.0",
     "publicsuffixlist>=1.1.2.20261204,<2",

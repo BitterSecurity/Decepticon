@@ -56,6 +56,8 @@ dev = [
     "pytest-xdist>=3.6.0",
     "ruff>=0.4.0",
     "basedpyright>=1.37.0",
+    # The sandbox transport is dev-only for real loopback web tests in CI.
+    "curl-cffi==0.15.0",
     "harbor>=0.17.1,<0.18",
 ]
 lint = [

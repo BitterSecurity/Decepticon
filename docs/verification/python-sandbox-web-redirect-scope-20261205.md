@@ -129,12 +129,16 @@ body. Regenerating the dump changed one `open-web` node line; local
 `make check-skill-graph` now passes with 2,140 nodes and 5,763 edges.
 
 The following hosted Python lane passed lint, typing and the graph check, then
-failed 12 tests because CI's default virtual environment omits the sandbox-only
-`curl_cffi` transport. The three Makefile pytest targets now add the same pinned
-0.15.0 version used by the sandbox image and local transport regression tests;
-the package remains outside the management application's normal dependencies.
-The corrected `uv run --with curl-cffi==0.15.0 --extra mcp` invocation passed
-the 21 redirect and public-web transport tests locally.
+failed 12 tests because CI's default virtual environment omitted the
+sandbox-only `curl_cffi` transport. The root development dependency group now
+pins 0.15.0, matching the sandbox image while keeping it out of the management
+application's production dependencies. The equivalent explicit
+`uv run --with curl-cffi==0.15.0 --extra mcp` invocation passed the 21 redirect
+and public-web transport tests locally. A Makefile-only correction also
+triggered the unrelated telemetry audit lane, which found a pre-existing `ws`
+advisory; the final correction leaves the Makefile test targets unchanged.
+With the development dependency in the lock, `uv sync --dev --locked` followed
+by the CI-style `uv run --extra mcp pytest` command passed the same 21 tests.
 
 ## Limits
 
