@@ -43,6 +43,25 @@ class _Entry:
     warmed: bool = False
     injected_ua: Optional[str] = None
     requests_made: int = 0
+    request_lock: Any = field(default_factory=threading.Lock)
+
+
+def _curl_options(pin: str) -> dict:
+    from curl_cffi import CurlOpt
+
+    return {CurlOpt.RESOLVE: [pin], CurlOpt.PROXY: ""}
+
+
+def _session_get(ent: _Entry, url: str, pin: str | None, **kwargs):
+    if pin is None:
+        return ent.session.get(url, **kwargs)
+    with ent.request_lock:
+        original = ent.session.curl_options
+        ent.session.curl_options = {**original, **_curl_options(pin)}
+        try:
+            return ent.session.get(url, **kwargs)
+        finally:
+            ent.session.curl_options = original
 
 
 @dataclass
@@ -102,9 +121,11 @@ class SessionPool:
             return False
         ent.warmed = True  # mark first to avoid duplicate warmups under race
 
-        def _do_get(u):
-            return ent.session.get(
+        def _do_get(u, pin):
+            return _session_get(
+                ent,
                 u,
+                pin,
                 timeout=timeout,
                 allow_redirects=False,
                 http_version=safety.http_version_for(u),
@@ -244,7 +265,7 @@ class SessionPool:
             except ImportError:
                 return None, "curl_cffi not installed"
 
-            def _oneshot_get(u):
+            def _oneshot_get(u, pin):
                 return cffi_requests.get(
                     u,
                     impersonate=impersonate,
@@ -252,6 +273,7 @@ class SessionPool:
                     timeout=timeout,
                     allow_redirects=False,
                     http_version=safety.http_version_for(u),
+                    **({"curl_options": _curl_options(pin)} if pin else {}),
                 )
 
             return self._fetch_following(
@@ -261,9 +283,11 @@ class SessionPool:
         if ent.injected_ua:
             headers.setdefault("User-Agent", ent.injected_ua)
 
-        def _do_get(u):
-            return ent.session.get(
+        def _do_get(u, pin):
+            return _session_get(
+                ent,
                 u,
+                pin,
                 headers=headers,
                 timeout=timeout,
                 allow_redirects=False,
@@ -292,12 +316,12 @@ class SessionPool:
             if scope_check is not None and not scope_check(cur):
                 prefix = "roe_out_of_scope" if hop == 0 else "roe_redirect_blocked"
                 return None, f"{prefix}:{cur}"
-            ok, reason = safety.classify_url(cur, allow_private=allow_private)
+            ok, reason, pin = safety.classify_url_with_pin(cur, allow_private=allow_private)
             if not ok:
                 prefix = "ssrf_blocked" if hop == 0 else "ssrf_redirect_blocked"
                 return None, f"{prefix}:{reason}"
             try:
-                resp = do_get(cur)
+                resp = do_get(cur, pin)
             except Exception as e:
                 return None, f"{type(e).__name__}:{str(e)[:200]}"
             if ent is not None:

@@ -299,6 +299,20 @@ def _x(url: str, timeout: int, scope_check=None) -> dict:
 # --- youtube -----------------------------------------------------------------
 def _youtube(url: str, timeout: int, scope_check=None) -> dict:
     attempts: list[dict] = []
+    from . import safety
+
+    if safety.public_web_session():
+        attempts.append(
+            _attempt("youtube", "yt-dlp", False, 0, "", "public_web_yt_dlp_unavailable")
+        )
+        return {
+            "platform": "youtube",
+            "ok": False,
+            "route": None,
+            "content": "",
+            "final_url": url,
+            "attempts": attempts,
+        }
     # yt-dlp fetches the raw URL itself — gate it (RoE + SSRF) before handing the
     # attacker-influenceable URL to the subprocess.
     if scope_check is not None and not scope_check(url):
@@ -311,8 +325,6 @@ def _youtube(url: str, timeout: int, scope_check=None) -> dict:
             "final_url": url,
             "attempts": attempts,
         }
-    from . import safety
-
     _allowed, _reason = safety.classify_url(url, allow_private=safety.allow_private_default())
     if not _allowed:
         attempts.append(_attempt("youtube", "yt-dlp", False, 0, "", f"ssrf_blocked:{_reason}"))

@@ -52,10 +52,6 @@ def test_public_web_policy_excludes_non_public_addresses() -> None:
     assert "host" not in endpoint
     assert policy["network_policies"]["public_web"]["binaries"] == [
         {"path": "/usr/bin/python3.*"},
-        {"path": "/usr/local/bin/yt-dlp"},
-        {"path": "/usr/bin/node"},
-        {"path": "/usr/bin/chromium"},
-        {"path": "/usr/lib/chromium/chromium"},
     ]
 
 

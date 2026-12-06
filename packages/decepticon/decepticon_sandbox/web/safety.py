@@ -49,6 +49,10 @@ def kernel_enforced() -> bool:
     return os.environ.get("DECEPTICON_MANAGED_SESSION") == "1"
 
 
+def public_web_session() -> bool:
+    return os.environ.get("DECEPTICON_OPEN_WEB_SESSION") == "1"
+
+
 def allow_private_default() -> bool:
     """Skip the private/reserved address refusal (schemes are still checked).
 
@@ -101,19 +105,29 @@ def _ip_blocked(ip_str: str) -> bool:
 def classify_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
     """(is_safe, reason). Blocks non-http(s) schemes and hosts that are — or
     DNS-resolve to — private/loopback/link-local/reserved/metadata addresses."""
+    allowed, reason, _pin = classify_url_with_pin(url, allow_private)
+    return allowed, reason
+
+
+def classify_url_with_pin(url: str, allow_private: bool = False) -> tuple[bool, str, str | None]:
+    """Classify a URL and return the DNS mapping curl must use for public web."""
     try:
         p = urlsplit(url)
     except Exception as e:
-        return False, f"parse_error:{e}"
+        return False, f"parse_error:{e}", None
     if p.scheme not in ALLOWED_SCHEMES:
-        return False, f"scheme:{p.scheme or 'none'}"
+        return False, f"scheme:{p.scheme or 'none'}", None
     host = p.hostname
     if not host:
-        return False, "no_host"
-    if os.environ.get("DECEPTICON_OPEN_WEB_SESSION") == "1":
+        return False, "no_host", None
+    if public_web_session():
         normalized_host = host.rstrip(".")
         if normalized_host == "localhost" or normalized_host.endswith(".localhost"):
-            return False, f"host_blocked:{host}"
+            return False, f"host_blocked:{host}", None
+        try:
+            port = p.port or (443 if p.scheme == "https" else 80)
+        except ValueError:
+            return False, "resolve_failed_blocked", None
         try:
             literal = ipaddress.ip_address(normalized_host)
         except ValueError:
@@ -123,29 +137,39 @@ def classify_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
                 literal = None
         if literal is not None:
             if _ip_blocked(str(literal)):
-                return False, f"ip_blocked:{host}"
-            return True, "public_ip"
+                return False, f"ip_blocked:{host}", None
+            if not isinstance(literal, ipaddress.IPv4Address) or normalized_host != str(literal):
+                return False, f"noncanonical_ip:{host}", None
+            return True, "public_ip", f"{host}:{port}:{literal}"
         try:
-            port = p.port or (443 if p.scheme == "https" else 80)
             infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
-            ips = {ipaddress.ip_address(info[4][0]) for info in infos}
+            ips = [ipaddress.ip_address(info[4][0]) for info in infos]
         except (OSError, ValueError, IndexError):
-            return False, "resolve_failed_blocked"
+            return False, "resolve_failed_blocked", None
         if not ips:
-            return False, "resolve_failed_blocked"
+            return False, "resolve_failed_blocked", None
         for ip in ips:
             if kernel_enforced() and ip in _OPENSHELL_DNS_PLACEHOLDER:
                 continue
             if _ip_blocked(str(ip)):
-                return False, f"resolves_internal:{host}->{ip}"
-        return True, "public"
+                return False, f"resolves_internal:{host}->{ip}", None
+        selected_ip = next((ip for ip in ips if isinstance(ip, ipaddress.IPv4Address)), None)
+        if selected_ip is None:
+            return False, "ipv6_not_supported", None
+        try:
+            curl_host = host.encode("idna").decode("ascii")
+        except UnicodeError:
+            return False, "invalid_idna_host", None
+        return True, "public", f"{curl_host}:{port}:{selected_ip}"
     if allow_private:
-        return True, "allow_private"
+        return True, "allow_private", None
 
     # IP literal host → check directly (covers cloud metadata, loopback, …)  # NOTE-BIAS-OK
     try:
         ipaddress.ip_address(host)
-        return (False, f"ip_blocked:{host}") if _ip_blocked(host) else (True, "public_ip")
+        return (
+            (False, f"ip_blocked:{host}", None) if _ip_blocked(host) else (True, "public_ip", None)
+        )
     except ValueError:
         pass
 
@@ -160,12 +184,12 @@ def classify_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
         # This also closes the DNS-rebinding gap where the classifier resolves
         # one way and the fetcher another. Opt out with INSANE_RESOLVE_FAIL_OPEN=1.
         if _resolve_fail_open():
-            return True, "resolve_failed_allow"
-        return False, "resolve_failed_blocked"
+            return True, "resolve_failed_allow", None
+        return False, "resolve_failed_blocked", None
     for ip in ips:
         if _ip_blocked(str(ip)):
-            return False, f"resolves_internal:{host}->{ip}"
-    return True, "public"
+            return False, f"resolves_internal:{host}->{ip}", None
+    return True, "public", None
 
 
 def location_of(resp) -> str | None:

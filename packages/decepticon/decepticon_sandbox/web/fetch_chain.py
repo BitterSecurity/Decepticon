@@ -38,6 +38,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Optional
 
+from . import safety
 from .url_transforms import iter_transformed
 from .validators import TERMINAL_NONSUCCESS, Verdict, validate
 from .waf_detector import _load_profiles, detect, last_load_error, load_profile
@@ -715,7 +716,7 @@ def _fetch_core(
         stop_reason = "exhausted"
 
     # If a terminal-nonsuccess (404/auth/429) stopped us, browser won't help.
-    skip_browser = stop_reason in _TERMINAL_NONSUCCESS_VALUES
+    skip_browser = safety.public_web_session() or stop_reason in _TERMINAL_NONSUCCESS_VALUES
     # A Phase 0 or curl route refused an RoE/SSRF destination. Preserve the
     # in-scope grid attempts, but do not advise a browser retry after failure.
     refusal = _safety_refusal(trace)
@@ -811,6 +812,10 @@ def _untried_routes(stop_reason, grid_exhausted) -> tuple[list[str], bool]:
     Returns (untried_routes, needs_agent_browser).
     """
     routes: list[str] = []
+    if safety.public_web_session():
+        if stop_reason == "budget" or not grid_exhausted:
+            routes.append("generic-grid: NOT exhausted — re-run fetch() with max_attempts=None")
+        return routes, False
     if stop_reason in {prefix[:-1] for prefix in _SAFETY_PREFIXES} or stop_reason == "roe_refused":
         return routes, False
     # 429 is TRANSIENT, not a wall — exclude it from terminal so the gate still

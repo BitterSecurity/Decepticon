@@ -79,11 +79,12 @@ async def web_fetch(
     device: str = "auto",
     config: RunnableConfig | None = None,
 ) -> str:
-    """Fetch a URL's content, escalating past WAF/anti-bot defenses if needed.
+    """Fetch a public URL with a validated HTTP route grid.
 
     Runs the sandbox-side open-web engine: a curl-impersonation grid that only
     declares success after a 4-layer validation (an HTTP 200 challenge page is
-    NOT success), falling back to a headless browser on JS challenges. Public
+    NOT success). The public web sandbox does not run browser or yt-dlp fallback,
+    so JavaScript-only pages and YouTube metadata may be unavailable. Public
     HTTP(S) pages are independent of engagement RoE; private destinations are
     refused by the web sandbox policy.
 
@@ -109,9 +110,8 @@ async def web_fetch(
         # "a give-up is not exhaustion" discipline (see the open-web skill):
         # only a TERMINAL stop_reason (auth_required / not_found / paywall) is a
         # real wall — everything else (challenge, blocked, rate_limited, a
-        # non-exhausted grid) still has escalation left. The local browser tier
-        # has already run inside the sandbox, so the next move is the agent's
-        # own retry, not an out-of-band MCP browser.
+        # non-exhausted grid) can still be retried. The public web sandbox has
+        # no browser tier, and its result does not imply a browser retry.
         stop = data.get("stop_reason", "")
         exhausted = data.get("grid_exhausted", False)
         msg = [

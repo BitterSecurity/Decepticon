@@ -26,10 +26,14 @@ untrusted content. This policy supports IPv4 destinations only; IPv6-only sites
 and ports other than 80/443 are unavailable. An OpenShell gateway is required.
 
 For a fetch, the engine probes with curl impersonation, validates content beyond
-the HTTP status, tries a WAF-informed route grid, and may fall back to a
-headless browser. Pass a CSS `selector` when the site has a known content
-element. The engine records attempts in its trace. It never hardcodes a target
-site; the `bias_check` gate checks that rule.
+the HTTP status, and tries a WAF-informed route grid. It binds each HTTP request
+to the address checked by its SSRF guard and ignores environment HTTP proxies.
+The public web sandbox does not run browser or yt-dlp fallback because those
+processes can make requests that the engine cannot inspect before connecting.
+JavaScript-only pages and YouTube metadata may therefore be unavailable. Pass a
+CSS `selector` when the site has a known content element. The engine records
+attempts in its trace. It never hardcodes a target site; the `bias_check` gate
+checks that rule.
 
 See [ADR-0020](../adr/0020-public-web-openshell-boundary.md) for the current
 network decision. [ADR-0010](../adr/0010-open-web-acquisition.md) records the

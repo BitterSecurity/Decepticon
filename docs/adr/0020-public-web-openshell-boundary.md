@@ -26,12 +26,14 @@ and after execution.
 The policy has one hostless read-only REST endpoint: TCP ports 80 and 443 to an
 explicit complement of non-public IPv4 ranges. It excludes private, loopback,
 link-local, metadata, carrier NAT, documentation, benchmark, multicast, and
-reserved ranges. It is scoped to the web engine's Python executable and the
-installed yt-dlp, Node, and Chromium executables used by its fetch tiers. The
-application checks URL scheme, local DNS answers, and each redirect. OpenShell
-constrains external connections, while sandbox-local loopback bypasses its
-network policy; the URL check therefore rejects loopback aliases before dispatch.
-The OpenShell synthetic DNS range is accepted only for hostnames. Search
+reserved ranges. It is scoped to the web engine's Python executable. The
+application checks URL scheme and DNS answers before each HTTP request and
+redirect, then pins curl to the checked address with environment proxies
+disabled. OpenShell constrains external connections, while sandbox-local
+loopback bypasses its network policy; the URL check therefore rejects loopback
+aliases before dispatch. The OpenShell synthetic DNS range is accepted only
+for hostnames. Browser and yt-dlp fallback are disabled in this sandbox because
+their internal requests cannot yet be checked before connecting. Search
 providers remain allowlisted, and tool output remains untrusted.
 
 The engagement sandbox policy contains only approved RoE destinations. Its
@@ -48,6 +50,8 @@ sandbox cannot be reused as a current engagement binding.
 - The explicit network policy supports IPv4 and ports 80/443. IPv6-only sites
   and arbitrary ports are unavailable. Sites requiring write HTTP methods may
   be denied by OpenShell's read-only access mode.
+- JavaScript-only pages and YouTube metadata extraction may be unavailable
+  until browser and yt-dlp traffic have a verified request boundary.
 - Offline policy lint and SDK conversion validate syntax and policy wiring;
   live kernel admission and egress behavior still require a working gateway
   host. [Local verification](../verification/python-sandbox-web-redirect-scope-20261205.md)

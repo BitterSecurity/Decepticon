@@ -27,7 +27,12 @@ In the dedicated web session, URL classification resolves hostnames before the
 managed-session bypass. It rejects private, loopback, link-local, metadata,
 malformed and unresolved destinations. The OpenShell synthetic DNS range
 `198.18.0.0/15` is accepted only for a hostname; a direct URL to that range is
-refused. This check also runs for each redirect hop.
+refused. This check also runs for each redirect hop. The checked IPv4 address is
+bound to curl with `CurlOpt.RESOLVE` for that request, and `CurlOpt.PROXY=""`
+prevents an environment proxy from bypassing that binding. Public web sessions
+do not run Playwright or yt-dlp: their internal requests and redirects cannot
+currently be checked before connecting, and OpenShell does not restrict local
+loopback inside a sandbox.
 
 ## Local evidence
 
@@ -50,12 +55,23 @@ uv run --locked --extra openshell --with curl-cffi==0.15.0 pytest \
   packages/decepticon/tests/unit/tools/web/test_search.py -q
 ```
 
-Result: **193 passed**, three existing import deprecation warnings, no skips.
+Result: **206 passed**, three existing import deprecation warnings, no skips.
 Tests cover the explicit public CIDR complement, policy conversion through the
 actual OpenShell SDK 0.1.11, fixed argument vector, sandbox identity checks,
 absence of RoE loading, private/metadata URL refusal, four live-resolved
 loopback aliases, private and mixed DNS answers, malformed/unresolved destinations,
-the synthetic DNS placeholder, and the redirect cases.
+the synthetic DNS placeholder, and the redirect cases. New transport tests
+cover DNS pinning on each redirect and root warmup, one-shot requests, IDNA
+host normalization, proxy suppression, the five HTTP Phase 0 routes, and
+browser/yt-dlp refusal in public web sessions.
+
+Before the pinning fix, an independent local HTTP server received a request
+when Python's DNS preflight was mocked to a public address but curl resolved the
+same hostname to loopback. With `CurlOpt.RESOLVE`, the server received no
+request; a local fake environment proxy also received no request after
+`CurlOpt.PROXY=""`. These checks exercised curl_cffi 0.15.0 directly outside
+OpenShell. A separate curl_cffi probe showed that a Unicode URL hostname needs
+the IDNA form in `CurlOpt.RESOLVE`; the public-web classifier now supplies it.
 Ruff check and format check passed for the changed Python files;
 `git diff --check` passed.
 
@@ -79,8 +95,9 @@ build was deferred while the shared machine's C: drive had limited free space.
 `docker compose config --quiet` also requires the repository's absent local
 `.env` file. A temporary empty file was created for the check and removed
 afterward; `OPENSHELL_GATEWAY_TAG=0.1.11 docker compose --profile openshell
-config --quiet` exited zero. The policy supports public IPv4
-on ports 80/443 only. The browser and yt-dlp tiers retain their own subprocess
-paths; live admission is needed to prove every tier uses the intended OpenShell
-egress boundary. [ADR-0020](../adr/0020-public-web-openshell-boundary.md)
+config --quiet` exited zero. The policy supports public IPv4 on ports 80/443
+only. JavaScript-only pages and YouTube metadata may be unavailable without
+browser or yt-dlp fallback. Live admission is still needed to prove the HTTP
+path uses the intended OpenShell egress boundary.
+[ADR-0020](../adr/0020-public-web-openshell-boundary.md)
 describes the intended boundary and remaining compatibility limits.

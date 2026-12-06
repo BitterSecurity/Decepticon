@@ -167,6 +167,13 @@ def run_playwright_fallback(
         referer="",
     )
 
+    from . import safety
+
+    if safety.public_web_session():
+        att.error = "ssrf_blocked:public_web_browser_unavailable"
+        att.verdict = Verdict.BLOCKED.value
+        return att, ""
+
     if not _chrome_channel_available():
         att.error = "node/npx not available for local Playwright template"
         att.verdict = Verdict.UNKNOWN.value
@@ -183,8 +190,6 @@ def run_playwright_fallback(
         att.verdict = Verdict.UNKNOWN.value
         att.elapsed_s = round(time.time() - t0, 3)
         return att, ""
-
-    from . import safety
 
     args: dict = {
         "url": url,
