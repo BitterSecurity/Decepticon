@@ -3,9 +3,10 @@
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use fancy_regex::RegexBuilder;
 use quantum_agent_harness::backends::Fut;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
-use regex::{Regex, RegexBuilder};
+use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sha1::{Digest, Sha1};
@@ -61,10 +62,10 @@ impl VerificationRequest {
         let cvss = read("cvss_vector");
         if !cvss.starts_with("CVSS:3.1/")
             || cvss.split('/').count() != 9
-            || cvss.split('/').skip(1).any(|part| {
-                !["AV", "AC", "PR", "UI", "S", "C", "I", "A"]
-                    .contains(&part.split(':').next().unwrap_or_default())
-            })
+            || cvss
+                .split('/')
+                .skip(1)
+                .any(|part| !strict_base_metric(part))
         {
             return Err(
                 json!({"error":"bad CVSS vector: expected a complete CVSS:3.1 base vector"}),
@@ -104,6 +105,22 @@ impl VerificationRequest {
             severity,
         })
     }
+}
+
+fn strict_base_metric(part: &str) -> bool {
+    let Some((key, value)) = part.split_once(':') else {
+        return false;
+    };
+    let choices = match key {
+        "AV" => "NALP",
+        "AC" => "LH",
+        "PR" => "NLH",
+        "UI" => "NR",
+        "S" => "UC",
+        "C" | "I" | "A" => "HLN",
+        _ => return false,
+    };
+    value.len() == 1 && choices.contains(value)
 }
 
 fn patterns(raw: &str) -> Vec<String> {
@@ -195,9 +212,10 @@ fn matched_signals(output: &str, patterns: &[String]) -> Vec<String> {
             match RegexBuilder::new(pattern)
                 .case_insensitive(true)
                 .dot_matches_new_line(true)
+                .backtrack_limit(100_000)
                 .build()
             {
-                Ok(regex) => regex.is_match(output),
+                Ok(regex) => regex.is_match(output).unwrap_or(false),
                 Err(_) => output
                     .to_ascii_lowercase()
                     .contains(&pattern.to_ascii_lowercase()),

@@ -204,7 +204,53 @@ fn rejects_non_base_cvss_and_selects_only_python_verifier_roles() {
         json!("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:F"),
     );
     assert!(VerificationRequest::parse(&input).is_err());
+    for vector in [
+        "CVSS:3.1/AV:n/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "CVSS:3.1/AV:N/AC:l/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:h",
+    ] {
+        input.insert("cvss_vector".into(), json!(vector));
+        assert!(VerificationRequest::parse(&input).is_err(), "{vector}");
+    }
     assert!(crate::roles::has_workspace_verification("verifier"));
     assert!(crate::roles::has_workspace_verification("finding_verifier"));
     assert!(!crate::roles::has_workspace_verification("recon"));
+}
+
+#[tokio::test]
+async fn python_lookahead_signal_matches_without_literal_fallback() {
+    let mut input = args();
+    input.insert("success_patterns".into(), json!("EXPLOITED(?=\\s+token)"));
+    let fake = Arc::new(FakeSession::new([
+        Ok("EXPLOITED token\n[DCPTN_COMPLETE exit=0]"),
+        Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
+    ]));
+    let client = SandboxDaemonClient::with_request_transport(fake);
+    let result = verify(
+        &client,
+        "/workspace/eng",
+        VerificationRequest::parse(&input).expect("input"),
+    )
+    .await;
+    assert!(result.validated);
+    assert_eq!(result.success_signals, ["EXPLOITED(?=\\s+token)"]);
+}
+
+#[tokio::test]
+async fn invalid_regex_uses_python_literal_fallback() {
+    let mut input = args();
+    input.insert("success_patterns".into(), json!("[broken"));
+    let fake = Arc::new(FakeSession::new([
+        Ok("[broken\n[DCPTN_COMPLETE exit=0]"),
+        Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
+    ]));
+    let client = SandboxDaemonClient::with_request_transport(fake);
+    let result = verify(
+        &client,
+        "/workspace/eng",
+        VerificationRequest::parse(&input).expect("input"),
+    )
+    .await;
+    assert!(result.validated);
+    assert_eq!(result.success_signals, ["[broken"]);
 }
