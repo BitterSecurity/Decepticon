@@ -56,12 +56,12 @@ pub fn for_parent<'a>(
     matched
 }
 
-/// The public `finding_verifier` entry point wraps the plugin verifier graph.
+/// These graph entry points use another agent's role contract.
 pub fn graph_role(name: &str) -> &str {
-    if name == "finding_verifier" {
-        "verifier"
-    } else {
-        name
+    match name {
+        "finding_verifier" => "verifier",
+        "autohunt" => "soundwave",
+        _ => name,
     }
 }
 
@@ -275,6 +275,7 @@ mod tests {
         assert!(!has_bash("finding_reporter"));
         assert!(!has_bash("decepticon"));
         assert_eq!(graph_role("finding_verifier"), "verifier");
+        assert_eq!(graph_role("autohunt"), "soundwave");
         assert_eq!(graph_role("recon"), "recon");
         assert!(
             standard
