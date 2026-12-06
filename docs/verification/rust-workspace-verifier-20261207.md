@@ -2,6 +2,8 @@
 
 The #1263 focused Rust test run used `cargo +1.100 test --locked --lib verification::tests` from `runtime/quantum-agent` on 2026-12-07. It completed 11 tests successfully; the live OpenShell test was ignored as designed. `cargo +1.100 fmt --all -- --check` and `git diff --check` passed. This is compile and unit evidence, not a live sandbox result.
 
+After merging `main` at `a7c18310caa5347fd0df6d7e66bf1fe64dd6fb4b`, the server check passed. Harness 0.0.2 renamed the test helper to `create_quantum_agent`; the first library test compilation exposed the old name, which was corrected. The rerun passed 11 focused tests with the live test ignored; the full library run passed 300 tests with 2 ignored. Library Clippy with `-D warnings`, format, and diff checks passed. An isolated OpenShell gateway returned a healthy HTTP 200 response with version 0.1.11 on its local health endpoint. No sandbox has been admitted in this run yet.
+
 To run the opt-in test against a local gateway, make the Decepticon sandbox image available to that gateway and run:
 
 ```sh

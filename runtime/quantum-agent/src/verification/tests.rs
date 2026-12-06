@@ -8,7 +8,7 @@ use tokio::sync::Notify;
 use crate::sandbox::client::SessionRequest;
 use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
 use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
-use quantum_agent_harness::agents::{AgentOpts, create_agent};
+use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
 use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, messages};
 
 const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
@@ -195,7 +195,7 @@ async fn graph_tool_returns_python_json_string() {
         ),
         messages::ai("done", None, &[]),
     ]));
-    let graph = create_agent(
+    let graph = create_quantum_agent(
         model,
         AgentOpts {
             name: Some("finding_verifier".into()),
