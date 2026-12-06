@@ -281,6 +281,28 @@ async fn explicit_public_policy_never_dispatches_ytdlp() {
 }
 
 #[tokio::test]
+async fn explicit_public_policy_never_dispatches_unprotected_http_client() {
+    let client = MockClient::default();
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let outcome = route(
+        &client,
+        &policy,
+        None,
+        "https://www.reddit.com/r/rust/",
+        Duration::from_secs(12),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(!outcome.ok);
+    assert_eq!(outcome.attempts.len(), 2);
+    assert!(outcome.attempts.iter().all(|attempt| {
+        attempt.note == "ssrf_blocked:public_web_transport_unvalidated"
+    }));
+    assert!(client.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn public_marker_never_dispatches_ytdlp_with_stale_engagement_policy() {
     if std::env::var("DECEPTICON_PHASE0_PUBLIC_PROBE").as_deref() != Ok("1") {
         let output = Command::new(std::env::current_exe().unwrap())
