@@ -1,7 +1,7 @@
 # Rust role-purpose API: local verification
 
-This proposed change restores the read-only role-purpose response the existing
-CLI/TUI checks before a turn. The current Rust Quantum image returns 404 for
+This change restores the read-only role-purpose response the existing
+CLI/TUI checks before a turn. The baseline Rust Quantum image returned 404 for
 `GET /_decepticon/roles/decepticon/purpose`, so the client stops before calling
 the model. The Python server returns `{ "role": "decepticon", "purpose":
 "execution" }` for that request.
@@ -32,6 +32,13 @@ The route reports purpose and does not grant a sandbox session or target access.
   seconds. These durations include dependency compilation and do not measure
   request latency.
 - A release-image measurement has not yet run for this branch.
+- The role route was merged locally with `origin/main`
+  `f196dd292844fe237ae825e7ca999c2fa460c0f5`, which includes role profiles
+  and public Quantum Harness 0.0.2. Merge head
+  `652b12b3a1d74e7130d47cb86cae2ff7bffc0c60` passed the same locked HTTP
+  test 1/1 in 56.53 seconds, the locked server check in 9.93 seconds, library
+  Clippy with `-D warnings` in 7.38 seconds, and format and diff checks. These
+  times include compilation or cache reuse; they are not request latency.
 - The unchanged CLI/TUI has not yet sent a turn through this new route. The
   RoE validation and bundle routes still return 404 in the baseline Rust image.
   This first unit does not change OpenShell admission, the Python default
