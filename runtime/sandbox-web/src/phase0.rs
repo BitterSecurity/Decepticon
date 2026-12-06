@@ -12,7 +12,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::safety::{DnsResolver, SafetyPolicy};
+use crate::safety::{DnsResolver, SafetyPolicy, public_web_session};
 use crate::url_parts::{UrlParts, normalized_urlsplit_input};
 use crate::validators::parse_python_json;
 
@@ -453,6 +453,17 @@ async fn youtube<C: Phase0Client, R: DnsResolver + Sync>(
             0,
             "",
             "roe_out_of_scope",
+        ));
+        return failed(platform, url, attempts);
+    }
+    if gate.policy.is_public_web() || public_web_session() {
+        attempts.push(attempt(
+            platform,
+            "yt-dlp",
+            false,
+            0,
+            "",
+            "yt-dlp is unavailable in public web sessions",
         ));
         return failed(platform, url, attempts);
     }

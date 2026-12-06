@@ -1,9 +1,12 @@
 use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+mod support;
 
 use decepticon_sandbox_web::phase0::{
     HttpRequest, HttpResponse, Phase0Client, YtDlpError, YtDlpOutput, YtDlpRequest, route,
@@ -99,6 +102,9 @@ impl DnsResolver for PublicDns {
 
 #[tokio::test]
 async fn python_route_cases_match() {
+    if support::run_engagement_case_in_child_if_public("python_route_cases_match") {
+        return;
+    }
     let fixtures: Value = serde_json::from_str(include_str!("fixtures/phase0.json")).unwrap();
     let policy = SafetyPolicy::new(PublicDns, true, false);
     for case in fixtures["routes"].as_array().unwrap() {
@@ -215,6 +221,11 @@ async fn roe_precedes_ssrf_and_neither_calls_http() {
 
 #[tokio::test]
 async fn youtube_is_gated_before_subprocess_callback() {
+    if support::run_engagement_case_in_child_if_public(
+        "youtube_is_gated_before_subprocess_callback",
+    ) {
+        return;
+    }
     let calls = Arc::new(AtomicUsize::new(0));
     let policy = SafetyPolicy::new(
         CountDns {
@@ -251,6 +262,46 @@ async fn explicit_public_policy_never_dispatches_ytdlp() {
         ..MockClient::default()
     };
     let policy = SafetyPolicy::public_web(PublicDns);
+    let outcome = route(
+        &client,
+        &policy,
+        None,
+        "https://youtube.com/watch?v=abc",
+        Duration::from_secs(12),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(outcome.attempts.len(), 1);
+    assert_eq!(
+        outcome.attempts[0].note,
+        "yt-dlp is unavailable in public web sessions"
+    );
+    assert!(client.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn public_marker_never_dispatches_ytdlp_with_stale_engagement_policy() {
+    if std::env::var("DECEPTICON_PHASE0_PUBLIC_PROBE").as_deref() != Ok("1") {
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "public_marker_never_dispatches_ytdlp_with_stale_engagement_policy",
+            ])
+            .env("DECEPTICON_PHASE0_PUBLIC_PROBE", "1")
+            .env("DECEPTICON_OPEN_WEB_SESSION", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let client = MockClient::default();
+    let policy = SafetyPolicy::new(PublicDns, true, false);
     let outcome = route(
         &client,
         &policy,
