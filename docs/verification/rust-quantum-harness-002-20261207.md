@@ -23,9 +23,26 @@ Commands ran in the shared build slot with the existing Cargo target:
 - `cargo +1.100 clippy --manifest-path runtime/quantum-agent/Cargo.toml --locked --all-targets -- -D warnings`: passed.
 - `cargo +1.100 fmt --manifest-path runtime/quantum-agent/Cargo.toml --all -- --check` and `git diff --check`: passed.
 
-The public-dependency Docker release build remains to be run before this PR
-is marked ready. The default Compose stack is still Python, so these checks
-do not establish CLI/TUI or provider-backed runtime parity. GitHub Actions
-are not assumed to run because the account has reported billing limits.
+After #1264 merged, branch `04ac10e7cc4df2ae921493140d8d4e0aaf7cca11`
+merged the new `main` without rewriting history. The combined server passed
+the locked package check, 289 library tests with one ignored and no failures,
+and all-targets Clippy with `-D warnings`. An independent review found no
+duplicate Quantum crate version or preset constructor call.
+
+The public-dependency Docker release build passed in 15 minutes 58 seconds.
+Image `sha256:7c9dbba90b51274554e02351ef96c1f6db26e4982c50adc1c234fd8e2b134d51`
+has the exact branch revision label and runs as the non-root `decepticon` user.
+With the `eco` role profile and a local LiteLLM proxy using a temporary copy
+of an existing Codex OAuth credential, the image returned `/ok` HTTP 200 and
+registered 21 assistants. `/runs/wait` returned HTTP 200 and an AI message
+for `recon` in 1.78 seconds with response model `auth/gpt-6-luna`. The same
+API returned HTTP 200 and an AI message for `decepticon` in 2.48 seconds
+with response model `auth/gpt-6-astra`. No credential content was logged.
+
+This smoke used in-memory checkpoints. The default Compose stack still runs
+Python; CLI/TUI, persisted resume, OpenShell admission, and every provider
+route remain outside this PR's measured scope. GitHub's Docker matrix skipped
+on the code head, so the local image build supplies that evidence. The PR
+records the final head's hosted check status before merge.
 
 Source API: [Quantum Agent Harness v0.0.2](https://github.com/BitterSecurity/quantum-agent-harness/releases/tag/v0.0.2).
