@@ -33,8 +33,10 @@ docker compose -f docker-compose.yml -f docker-compose.quantum.yml \
 
 The preview uses the existing LiteLLM service at `http://litellm:4000/v1`.
 Compose sources the key from `.env` and mounts it at
-`/run/secrets/decepticon_litellm_key`; only that path reaches the Rust model
-configuration. The server container checks that the secret is readable and,
+`/run/secrets/decepticon_litellm_key`; the Rust model reads that file path.
+The base Compose service also passes its existing `.env` entries and legacy
+proxy-key environment variable into the container. The server container checks
+that the secret is readable and,
 when mounted, that `/var/run/decepticon-ops.sock` is a readable Unix socket
 before starting. The explicit UID/GID avoids running as root and lets a Linux
 host user read a mode-0600 socket owned by that account. The launcher still
