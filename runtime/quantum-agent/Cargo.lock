@@ -285,6 +285,7 @@ dependencies = [
  "tower",
  "tower-layer",
  "tower-service",
+ "tracing",
 ]
 
 [[package]]
@@ -303,6 +304,7 @@ dependencies = [
  "sync_wrapper",
  "tower-layer",
  "tower-service",
+ "tracing",
 ]
 
 [[package]]
@@ -771,6 +773,7 @@ dependencies = [
 name = "decepticon-quantum-runtime"
 version = "0.0.0"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "chrono",
  "data-encoding",

@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust role-purpose metadata for the Quantum API ([#1267](https://github.com/BitterSecurity/Decepticon/issues/1267)): expose the existing CLI/TUI preflight response for Soundwave, Blue Cell and unknown roles through a local Axum route. Invalid role names return 422; unknown roles retain the execution purpose. Plugin-declared purposes, RoE input validation, bundle operations, and live CLI/TUI parity remain open. Default Python Compose is unchanged; no OSS release or deployment. [Verification and limits](docs/verification/rust-role-purpose-api-20261207.md).
+
 - Proposed Rust event-log middleware ([#1258](https://github.com/BitterSecurity/Decepticon/pull/1258)): record Quantum Agent model and tool activity in the existing engagement `events.jsonl` format, with redacted tool arguments and locked writes. The default Python service remains active; optional research telemetry and live CLI/TUI parity remain open. No OSS release or deployment. [Local verification and limits](docs/verification/rust-event-log-20261206.md).
 
 - Proposed local developer-tooling cleanup ([#1256](https://github.com/BitterSecurity/Decepticon/pull/1256)): stop tracking `.entire/` and `.codex/`, ignore both in Git and Docker build contexts, and make Entire setup optional and local to each clone. Existing local settings and records can be preserved; a fresh clone must opt in to Entire. No application behavior, OSS release, or deployment change. [Local setup](docs/operations/entire-native-development-20261115.md).
