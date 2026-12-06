@@ -128,6 +128,14 @@ checked-in Skillogy Cypher dump still contained the previous open-web skill
 body. Regenerating the dump changed one `open-web` node line; local
 `make check-skill-graph` now passes with 2,140 nodes and 5,763 edges.
 
+The following hosted Python lane passed lint, typing and the graph check, then
+failed 12 tests because CI's default virtual environment omits the sandbox-only
+`curl_cffi` transport. The three Makefile pytest targets now add the same pinned
+0.15.0 version used by the sandbox image and local transport regression tests;
+the package remains outside the management application's normal dependencies.
+The corrected `uv run --with curl-cffi==0.15.0 --extra mcp` invocation passed
+the 21 redirect and public-web transport tests locally.
+
 ## Limits
 
 No live OpenShell gateway or admitted sandbox was available for this work, so
