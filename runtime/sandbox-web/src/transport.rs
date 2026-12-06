@@ -12,9 +12,10 @@ use wreq::dns::{Addrs, Name, Resolve, Resolving};
 use wreq::redirect::Policy as RedirectPolicy;
 use wreq_util::{Emulation, Platform, Profile};
 
+use crate::public_dns::{DohClient, select_public_system_address};
 use crate::safety::{
-    DnsResolver, SafetyPolicy, allow_private_default, force_http_1_1, ip_blocked, is_redirect,
-    location_of, resolve_redirect,
+    DnsResolver, SafetyPolicy, SystemResolver, allow_private_default, force_http_1_1, ip_blocked,
+    is_redirect, kernel_enforced, location_of, public_web_session, resolve_redirect,
 };
 
 pub struct HttpResponse {
@@ -74,6 +75,9 @@ pub async fn fetch_following<G: HttpGet, R: DnsResolver>(
     timeout: Duration,
     max_redirects: usize,
 ) -> Result<FetchOutcome, FetchError> {
+    if policy.is_public_web() {
+        check_url(policy, None, url, false)?;
+    }
     let mut current = canonical_url(url)?;
     check_url(policy, scope_check, &current, false)?;
     for request_index in 0..=max_redirects {
@@ -85,6 +89,18 @@ pub async fn fetch_following<G: HttpGet, R: DnsResolver>(
             && let Some(location) =
                 location_of(&response.headers).filter(|location| !location.is_empty())
         {
+            if policy.is_public_web() && location.starts_with("//") {
+                let scheme = url::Url::parse(&current)
+                    .map_err(|error| FetchError::InvalidUrl(error.to_string()))?;
+                check_url(
+                    policy,
+                    None,
+                    &format!("{}:{location}", scheme.scheme()),
+                    true,
+                )?;
+            } else if policy.is_public_web() && url::Url::parse(location).is_ok() {
+                check_url(policy, None, location, true)?;
+            }
             let next = resolve_redirect(&current, location)
                 .map_err(|error| FetchError::InvalidRedirect(error.to_string()))?;
             let next = canonical_url(&next)?;
@@ -136,6 +152,7 @@ pub struct WreqHttpGet {
     jar: Arc<wreq::cookie::Jar>,
     requests_made: AtomicUsize,
     allow_private: bool,
+    public_web: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -151,26 +168,53 @@ pub struct BrowserCookie {
 }
 
 struct GuardedResolver {
-    allow_private: bool,
+    mode: ResolutionMode,
+}
+
+#[derive(Clone)]
+enum ResolutionMode {
+    PrivateAllowed,
+    SystemChecked,
+    PublicSystem,
+    PublicDoh(DohClient),
 }
 
 impl Resolve for GuardedResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let host = name.as_str().to_owned();
-        let allow_private = self.allow_private;
+        let mode = self.mode.clone();
         Box::pin(async move {
-            let addresses = tokio::task::spawn_blocking(move || {
-                (host.as_str(), 0)
-                    .to_socket_addrs()
-                    .map(|addresses| addresses.collect::<Vec<_>>())
-            })
-            .await
-            .map_err(std::io::Error::other)??;
-            if !allow_private && addresses.iter().any(|address| ip_blocked(address.ip())) {
-                return Err(
-                    std::io::Error::other("resolved address is private or reserved").into(),
-                );
-            }
+            let addresses = match mode {
+                ResolutionMode::PublicDoh(client) => {
+                    vec![client.resolve(&host).await.map_err(std::io::Error::other)?]
+                }
+                mode => {
+                    let addresses = tokio::task::spawn_blocking(move || {
+                        (host.as_str(), 0)
+                            .to_socket_addrs()
+                            .map(|addresses| addresses.collect::<Vec<_>>())
+                    })
+                    .await
+                    .map_err(std::io::Error::other)??;
+                    match mode {
+                        ResolutionMode::PrivateAllowed => addresses,
+                        ResolutionMode::SystemChecked => {
+                            if addresses.iter().any(|address| ip_blocked(address.ip())) {
+                                return Err(std::io::Error::other(
+                                    "resolved address is private or reserved",
+                                )
+                                .into());
+                            }
+                            addresses
+                        }
+                        ResolutionMode::PublicSystem => vec![
+                            select_public_system_address(addresses)
+                                .map_err(std::io::Error::other)?,
+                        ],
+                        ResolutionMode::PublicDoh(_) => unreachable!(),
+                    }
+                }
+            };
             Ok(Box::new(addresses.into_iter()) as Addrs)
         })
     }
@@ -182,6 +226,19 @@ impl WreqHttpGet {
     }
 
     pub fn with_private_addresses(impersonate: &str, allow_private: bool) -> Result<Self, String> {
+        let public_web = public_web_session();
+        let allow_private = allow_private && !public_web;
+        let mode = if public_web {
+            if kernel_enforced() {
+                ResolutionMode::PublicDoh(DohClient::new()?)
+            } else {
+                ResolutionMode::PublicSystem
+            }
+        } else if allow_private {
+            ResolutionMode::PrivateAllowed
+        } else {
+            ResolutionMode::SystemChecked
+        };
         let (profile, platform) = match impersonate {
             "safari" => (Profile::Safari26_4, Platform::MacOS),
             "safari_ios" => (Profile::SafariIos26_2, Platform::IOS),
@@ -200,7 +257,7 @@ impl WreqHttpGet {
             .emulation(emulation)
             .cookie_provider(Arc::clone(&jar))
             .redirect(RedirectPolicy::none())
-            .dns_resolver(GuardedResolver { allow_private });
+            .dns_resolver(GuardedResolver { mode });
         if !allow_private {
             builder = builder.no_proxy();
         }
@@ -210,6 +267,7 @@ impl WreqHttpGet {
             jar,
             requests_made: AtomicUsize::new(0),
             allow_private,
+            public_web,
         })
     }
 
@@ -307,6 +365,12 @@ impl HttpGet for WreqHttpGet {
         timeout: Duration,
     ) -> Pin<Box<dyn Future<Output = Result<HttpResponse, String>> + Send + 'a>> {
         Box::pin(async move {
+            if self.public_web {
+                let (allowed, reason) = SafetyPolicy::public_web(SystemResolver).classify_url(url);
+                if !allowed {
+                    return Err(reason);
+                }
+            }
             let parsed = url::Url::parse(url).map_err(|error| error.to_string())?;
             if !self.allow_private
                 && match parsed.host() {
@@ -353,12 +417,12 @@ impl HttpGet for WreqHttpGet {
 
 #[cfg(test)]
 mod tests {
-    use super::{BrowserCookie, GuardedResolver, Name, Resolve, WreqHttpGet};
+    use super::{BrowserCookie, GuardedResolver, Name, ResolutionMode, Resolve, WreqHttpGet};
 
     #[tokio::test]
     async fn unmanaged_resolver_rejects_loopback_dns_answer() {
         let error = GuardedResolver {
-            allow_private: false,
+            mode: ResolutionMode::SystemChecked,
         }
         .resolve(Name::from("localhost"))
         .await

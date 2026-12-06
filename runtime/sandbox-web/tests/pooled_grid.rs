@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+mod support;
+
 use decepticon_sandbox_web::pooled_grid::{run_pooled_fetch_tiers, run_pooled_grid};
 use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
 use decepticon_sandbox_web::scheduler::GridOptions;
@@ -44,6 +46,11 @@ fn options(root_warmup: bool) -> GridOptions<'static> {
 
 #[tokio::test]
 async fn warmup_and_probe_use_one_session_with_raw_size_and_cookie() {
+    if support::run_engagement_case_in_child_if_public(
+        "warmup_and_probe_use_one_session_with_raw_size_and_cookie",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -99,6 +106,11 @@ async fn warmup_and_probe_use_one_session_with_raw_size_and_cookie() {
 
 #[tokio::test]
 async fn refused_redirects_never_reach_second_hop_or_browser() {
+    if support::run_engagement_case_in_child_if_public(
+        "refused_redirects_never_reach_second_hop_or_browser",
+    ) {
+        return;
+    }
     for (location, expected_error) in [
         ("http://outside.invalid/", "roe_redirect_blocked:"),
         ("file:///etc/passwd", "ssrf_redirect_blocked:"),
@@ -152,6 +164,11 @@ async fn refused_redirects_never_reach_second_hop_or_browser() {
 
 #[tokio::test]
 async fn response_bytes_and_set_cookie_feed_validation_and_detection() {
+    if support::run_engagement_case_in_child_if_public(
+        "response_bytes_and_set_cookie_feed_validation_and_detection",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -180,6 +197,11 @@ async fn response_bytes_and_set_cookie_feed_validation_and_detection() {
 
 #[tokio::test]
 async fn pooled_fetch_tiers_routes_unknown_host_to_real_grid() {
+    if support::run_engagement_case_in_child_if_public(
+        "pooled_fetch_tiers_routes_unknown_host_to_real_grid",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {

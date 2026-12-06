@@ -4,7 +4,9 @@ use std::pin::Pin;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
+mod support;
+
+use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy, public_web_session};
 use decepticon_sandbox_web::transport::{
     FetchError, HttpGet, HttpResponse, WreqHttpGet, fetch_following,
 };
@@ -104,6 +106,48 @@ async fn refuses_private_redirect_before_second_request() {
     .expect("private redirect must fail");
     assert!(matches!(error, FetchError::SsrfRedirectBlocked(_)));
     assert_eq!(getter.seen(), ["https://in.example/start"]);
+}
+
+#[tokio::test]
+async fn public_web_rejects_noncanonical_redirect_before_second_request() {
+    let getter = FakeGet::new(vec![response(302, Some("HTTP://0x08080808/"))]);
+    let policy = SafetyPolicy::public_web(PublicDns);
+    let error = fetch_following(
+        &getter,
+        &policy,
+        None,
+        "https://public.example/start",
+        &[],
+        Duration::from_secs(5),
+        10,
+    )
+    .await
+    .err()
+    .expect("noncanonical literal redirect must fail");
+    assert_eq!(
+        error,
+        FetchError::SsrfRedirectBlocked("noncanonical_ip:0x08080808".into())
+    );
+    assert_eq!(getter.seen(), ["https://public.example/start"]);
+
+    let getter = FakeGet::new(vec![]);
+    let error = fetch_following(
+        &getter,
+        &policy,
+        None,
+        "http://0x08080808/",
+        &[],
+        Duration::from_secs(5),
+        0,
+    )
+    .await
+    .err()
+    .expect("noncanonical initial URL must fail");
+    assert_eq!(
+        error,
+        FetchError::SsrfBlocked("noncanonical_ip:0x08080808".into())
+    );
+    assert!(getter.seen().is_empty());
 }
 
 #[tokio::test]
@@ -223,6 +267,11 @@ fn browser_profile_names_are_explicit() {
 
 #[tokio::test]
 async fn wreq_client_follows_checked_loopback_redirect_and_keeps_cookie() {
+    if support::run_engagement_case_in_child_if_public(
+        "wreq_client_follows_checked_loopback_redirect_and_keeps_cookie",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind loopback server");
@@ -320,7 +369,12 @@ async fn unmanaged_wreq_client_rejects_private_literal_without_dns() {
         .await
         .err()
         .expect("private literal must fail");
-    assert_eq!(error, "literal address is private or reserved");
+    let expected = if public_web_session() {
+        "ip_blocked:127.0.0.1"
+    } else {
+        "literal address is private or reserved"
+    };
+    assert_eq!(error, expected);
     assert!(
         tokio::time::timeout(Duration::from_millis(100), listener.accept())
             .await

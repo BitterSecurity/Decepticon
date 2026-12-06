@@ -2,8 +2,8 @@
 //!
 //! Managed engagement sessions rely on their admitted OpenShell policy for
 //! network scope. Public-web sessions have a different destination policy;
-//! their future Rust HTTP adapter must perform public-address checks and pin
-//! each resolved address before making a request.
+//! the Rust HTTP adapter validates DNS answers and gives only a checked
+//! address to the connection resolver.
 
 use std::collections::HashSet;
 use std::env;
@@ -36,17 +36,38 @@ impl DnsResolver for SystemResolver {
 /// `allow_private` skips address checks but never the HTTP scheme check.
 pub struct SafetyPolicy<R> {
     resolver: R,
-    allow_private: bool,
-    resolve_fail_open: bool,
+    mode: SafetyMode,
+}
+
+#[derive(Clone, Copy)]
+enum SafetyMode {
+    Engagement {
+        allow_private: bool,
+        resolve_fail_open: bool,
+    },
+    PublicWeb,
 }
 
 impl<R: DnsResolver> SafetyPolicy<R> {
     pub fn new(resolver: R, allow_private: bool, resolve_fail_open: bool) -> Self {
         Self {
             resolver,
-            allow_private,
-            resolve_fail_open,
+            mode: SafetyMode::Engagement {
+                allow_private,
+                resolve_fail_open,
+            },
         }
+    }
+
+    pub fn public_web(resolver: R) -> Self {
+        Self {
+            resolver,
+            mode: SafetyMode::PublicWeb,
+        }
+    }
+
+    pub(crate) fn is_public_web(&self) -> bool {
+        matches!(self.mode, SafetyMode::PublicWeb)
     }
 
     /// Preserve Python's `(allowed, reason)` contract for the transport layer.
@@ -76,7 +97,47 @@ impl<R: DnsResolver> SafetyPolicy<R> {
         if host.is_empty() {
             return (false, "no_host".to_owned());
         }
-        if self.allow_private {
+        if matches!(self.mode, SafetyMode::PublicWeb) {
+            let normalized_host = host.trim_end_matches('.').to_ascii_lowercase();
+            if normalized_host == "localhost" || normalized_host.ends_with(".localhost") {
+                return (false, format!("host_blocked:{host}"));
+            }
+            let parsed = match url::Url::parse(&normalized) {
+                Ok(parsed) => parsed,
+                Err(_) => return (false, "resolve_failed_blocked".to_owned()),
+            };
+            match parsed.host() {
+                Some(url::Host::Ipv4(ip)) => {
+                    if normalized_host != ip.to_string() || host != normalized_host {
+                        return (false, format!("noncanonical_ip:{host}"));
+                    }
+                    return if ip_blocked(ip.into()) {
+                        (false, format!("ip_blocked:{host}"))
+                    } else {
+                        (true, "public_ip".to_owned())
+                    };
+                }
+                Some(url::Host::Ipv6(ip)) => {
+                    return if ip_blocked(ip.into()) {
+                        (false, format!("ip_blocked:{host}"))
+                    } else {
+                        (false, "ipv6_not_supported".to_owned())
+                    };
+                }
+                Some(url::Host::Domain(_)) => {
+                    // The production Wreq resolver checks DNS at connection time.
+                    return (true, "public".to_owned());
+                }
+                None => return (false, "no_host".to_owned()),
+            }
+        }
+        if matches!(
+            self.mode,
+            SafetyMode::Engagement {
+                allow_private: true,
+                ..
+            }
+        ) {
             return (true, "allow_private".to_owned());
         }
 
@@ -107,7 +168,13 @@ impl<R: DnsResolver> SafetyPolicy<R> {
     }
 
     fn resolution_failure(&self) -> (bool, String) {
-        if self.resolve_fail_open {
+        if matches!(
+            self.mode,
+            SafetyMode::Engagement {
+                resolve_fail_open: true,
+                ..
+            }
+        ) {
             (true, "resolve_failed_allow".to_owned())
         } else {
             (false, "resolve_failed_blocked".to_owned())
@@ -118,7 +185,11 @@ impl<R: DnsResolver> SafetyPolicy<R> {
 impl SafetyPolicy<SystemResolver> {
     /// Read the same opt-in environment as the Python sandbox command.
     pub fn from_environment() -> Self {
-        Self::new(SystemResolver, allow_private_default(), resolve_fail_open())
+        if public_web_session() {
+            Self::public_web(SystemResolver)
+        } else {
+            Self::new(SystemResolver, allow_private_default(), resolve_fail_open())
+        }
     }
 }
 

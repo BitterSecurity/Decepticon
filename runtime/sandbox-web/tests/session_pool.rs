@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+mod support;
+
 use decepticon_sandbox_web::safety::{DnsResolver, SafetyPolicy};
 use decepticon_sandbox_web::session_pool::{PoolStats, RequestSpec, SessionPool};
 use decepticon_sandbox_web::transport::BrowserCookie;
@@ -29,6 +31,11 @@ async fn read_request(stream: &mut tokio::net::TcpStream) -> String {
 
 #[tokio::test]
 async fn warmup_and_browser_bridge_reuse_host_profile_session() {
+    if support::run_engagement_case_in_child_if_public(
+        "warmup_and_browser_bridge_reuse_host_profile_session",
+    ) {
+        return;
+    }
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind local HTTP server");
