@@ -210,3 +210,31 @@ fn invalid_utf8_is_ignored_and_snippet_cap_counts_code_points() {
     assert!(!response.hits[0].snippet.contains('\u{fffd}'));
     assert_eq!(response.hits[0].score, 0.95);
 }
+
+#[test]
+fn universal_newlines_preserve_python_line_numbers_and_snippets() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "api/cr_only.py",
+        b"os.system(1)\ros.system(2)\r",
+    );
+    write(
+        root.path(),
+        "api/crlf.py",
+        b"os.system(3)\r\nos.system(4)\r\n",
+    );
+
+    let response = scan_shard(&options(root.path())).unwrap();
+    assert_eq!(response.hits.len(), 4);
+    for name in ["cr_only.py", "crlf.py"] {
+        let hits: Vec<_> = response
+            .hits
+            .iter()
+            .filter(|hit| hit.path.ends_with(name))
+            .collect();
+        assert_eq!(hits.iter().map(|hit| hit.line).collect::<Vec<_>>(), [1, 2]);
+        assert!(hits.iter().all(|hit| !hit.snippet.contains('\r')));
+        assert!(hits.iter().all(|hit| hit.snippet.contains('\n')));
+    }
+}

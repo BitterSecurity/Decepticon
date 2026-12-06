@@ -345,7 +345,9 @@ fn scan_one(path: &Path) -> Vec<Hit> {
     let Ok(bytes) = fs::read(path) else {
         return Vec::new();
     };
-    let text = decode_utf8_ignoring_errors(&bytes);
+    let text = decode_utf8_ignoring_errors(&bytes)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
     if text.chars().take(2048).any(|ch| ch == '\0') {
         return Vec::new();
     }

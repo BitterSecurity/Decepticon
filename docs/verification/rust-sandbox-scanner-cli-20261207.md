@@ -4,7 +4,7 @@ This unit ports `scan_shard` from `packages/decepticon/decepticon/tools/research
 
 ## Behavior contract
 
-The Rust CLI accepts a root path and the Python tool's shard, extension, and limit options. On valid positive limits, it preserves the Python walk order, noise-directory pruning, cap-before-shard behavior, source and sink pattern order, one candidate per sink kind and line, score formula, stable score ordering, 400-character snippets, and JSON response fields. The scanner is a prefilter; it does not decide whether a hit is a vulnerability.
+The Rust CLI accepts a root path and the Python tool's shard, extension, and limit options. On valid positive limits, it preserves the Python walk order, noise-directory pruning, cap-before-shard behavior, source and sink pattern order, one candidate per sink kind and line, score formula, stable score ordering, 400-character snippets, and JSON response fields. It also converts CR and CRLF line endings to LF as Python `Path.read_text()` does. The scanner is a prefilter; it does not decide whether a hit is a vulnerability.
 
 The CLI deliberately rejects zero or negative `max_files` and `max_hits` with a JSON error and nonzero exit. Python accepts those values with unintuitive results, including reading one file when `max_files` is zero. Invalid shard and missing-root cases also return JSON errors and nonzero exit. Valid positive-limit results are the parity target. The CLI does not itself restrict a root to an engagement workspace. The later Quantum tool adapter must validate the root against its admitted workspace and execute through `SandboxDaemonClient`, not call this library in the management server.
 
@@ -17,7 +17,7 @@ The Python source SHA-256 was `2f59d2633900169df39a243614521e3b35822ef83dc6582d3
 ## Local verification
 
 - `cargo +1.100 check --manifest-path runtime/sandbox-scanner/Cargo.toml --locked --lib --bin decepticon-sandbox-scanner`: passed.
-- `cargo +1.100 test --manifest-path runtime/sandbox-scanner/Cargo.toml --locked --test cli`: seven passed, zero failed. This includes the actual binary output, four Python oracle envelopes, all twelve sink keys, six source keys, sharding cap order, symlink handling, invalid UTF-8, and zero-limit JSON errors.
+- `cargo +1.100 test --manifest-path runtime/sandbox-scanner/Cargo.toml --locked --test cli`: eight passed, zero failed after an independent review found and prompted a fix for Python universal-newline normalization. Tests cover the actual binary output, four Python oracle envelopes, all twelve sink keys, six source keys, sharding cap order, symlink handling, invalid UTF-8, CR-only and CRLF files, and zero-limit JSON errors.
 - `cargo +1.100 clippy --manifest-path runtime/sandbox-scanner/Cargo.toml --locked --lib --tests -- -D warnings`: passed.
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-scanner/Cargo.toml --all -- --check` and `git diff --check`: passed on the final source.
 
