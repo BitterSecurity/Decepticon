@@ -3325,9 +3325,9 @@ dependencies = [
 
 [[package]]
 name = "quantum-agent-harness"
-version = "0.0.1"
+version = "0.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f28d868fe53d52203b0155773ab51efaf0433aeba5dc0e8af370cfe97da365ee"
+checksum = "255457687fa1d5318303930b3c40905a9a3420b8d205f817fac8d60c090b36a1"
 dependencies = [
  "base64 0.22.1",
  "futures-util",

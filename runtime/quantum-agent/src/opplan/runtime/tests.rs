@@ -1,5 +1,5 @@
 use super::*;
-use quantum_agent_harness::agents::{AgentOpts, HookOut, create_agent};
+use quantum_agent_harness::agents::{AgentOpts, HookOut, create_quantum_agent};
 use quantum_agent_harness::prelude::{ChatModel, messages};
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::runtime::NodeCtx;
@@ -55,7 +55,7 @@ impl ChatModel for CapturingModel {
 #[tokio::test]
 async fn protected_plan_state_adds_live_status_to_model_turn() {
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let graph = create_agent(
+    let graph = create_quantum_agent(
         Arc::new(CapturingModel(seen.clone())),
         AgentOpts {
             middleware: vec![
