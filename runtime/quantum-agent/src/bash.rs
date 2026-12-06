@@ -396,7 +396,7 @@ fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quantum_agent_harness::agents::{AgentOpts, create_agent};
+    use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
     use quantum_agent_harness::backends::Fut;
     use std::sync::Mutex;
 
@@ -441,7 +441,7 @@ mod tests {
             messages::ai("", None, &[messages::ToolCall::new(name, args, "tool-1")]),
             messages::ai("complete", None, &[]),
         ]));
-        let graph = create_agent(
+        let graph = create_quantum_agent(
             model,
             AgentOpts {
                 name: Some("recon".into()),

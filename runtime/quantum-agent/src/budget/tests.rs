@@ -1,7 +1,7 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use quantum_agent_harness::agents::{AgentOpts, MiddlewareRef, create_agent};
+use quantum_agent_harness::agents::{AgentOpts, MiddlewareRef, create_quantum_agent};
 use quantum_agent_harness::prelude::*;
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
@@ -59,7 +59,7 @@ fn test_graph_with_budget(
     ));
     let middleware: MiddlewareRef = budget.clone();
     let graph = Arc::new(
-        create_agent(
+        create_quantum_agent(
             Arc::new(CapturingModel { calls, settings }),
             AgentOpts {
                 name: Some("recon".into()),
