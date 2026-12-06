@@ -90,6 +90,14 @@ against the final image.
 - The updated overlay parses with the dedicated PostgreSQL service, private
   network, named volume, health dependency, and single-instance Quantum API
   environment. No PostgreSQL container was started for this change.
+- After merging `main` at `a7c18310caa5347fd0df6d7e66bf1fe64dd6fb4b`,
+  a fresh synthetic `.env` and UID/GID `1000:1000` passed `docker compose
+  config --quiet`. The rendered JSON retained one server shell command,
+  model alias `auth/gpt-6-luna`, `QUANTUM_AGENT_CLUSTER=false`, the dedicated
+  database and volume, `service_healthy` dependency, Rust resumer entrypoint,
+  and the `LITELLM_MASTER_KEY` environment-backed secret. The synthetic
+  `.env` was removed. This is configuration evidence only; no model or
+  PostgreSQL request ran in this check.
 
 An actual provider-backed completion, PostgreSQL checkpoint restart and
 resume, OpenShell workload, CLI/TUI session, Docker build from this head,

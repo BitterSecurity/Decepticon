@@ -10,7 +10,7 @@ use quantum_agent_harness::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::model_override::instantiate_openai;
+use crate::model_override::{instantiate_openai, selected_model};
 
 type ModelFactory =
     Arc<dyn Fn(&str) -> Result<(Arc<dyn ChatModel>, ModelInfo), Fail> + Send + Sync>;
@@ -114,6 +114,7 @@ fn provider_failure(error: &Fail) -> bool {
 pub struct RunControlsMiddleware {
     role: String,
     factory: ModelFactory,
+    default_fallbacks: Vec<String>,
 }
 
 impl RunControlsMiddleware {
@@ -122,12 +123,30 @@ impl RunControlsMiddleware {
             let (model, info) = instantiate_openai(&template, id)?;
             Ok((Arc::new(model), info))
         });
-        Self { role, factory }
+        Self {
+            role,
+            factory,
+            default_fallbacks: Vec::new(),
+        }
+    }
+
+    pub fn openai_with_defaults(
+        role: String,
+        template: OpenAiConfig,
+        default_fallbacks: Vec<String>,
+    ) -> Self {
+        let mut middleware = Self::openai(role, template);
+        middleware.default_fallbacks = default_fallbacks;
+        middleware
     }
 
     #[cfg(test)]
     fn with_factory(role: String, factory: ModelFactory) -> Self {
-        Self { role, factory }
+        Self {
+            role,
+            factory,
+            default_fallbacks: Vec::new(),
+        }
     }
 }
 
@@ -167,11 +186,21 @@ impl Middleware for RunControlsMiddleware {
                     .model_settings
                     .insert("reasoning_effort".into(), json!(effort));
             }
-            let fallbacks = controls
-                .get("fallback_models")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
+            let fallbacks = if controls.contains_key("fallback_models") {
+                controls
+                    .get("fallback_models")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+            } else if selected_model(&request, &self.role).is_some() {
+                Vec::new()
+            } else {
+                self.default_fallbacks
+                    .iter()
+                    .cloned()
+                    .map(Value::String)
+                    .collect()
+            };
             let mut result = next.run(request.clone()).await;
             for (index, model_id) in fallbacks.iter().enumerate() {
                 let Err(error) = &result else { break };
