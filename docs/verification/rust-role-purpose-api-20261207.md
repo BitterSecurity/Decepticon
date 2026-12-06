@@ -31,7 +31,33 @@ The route reports purpose and does not grant a sandbox session or target access.
   minutes 53 seconds on a cold target; the test compile took 4 minutes 39
   seconds. These durations include dependency compilation and do not measure
   request latency.
-- A release-image measurement has not yet run for this branch.
+- A release Docker build of `containers/quantum-agent.Dockerfile` passed
+  through the shared build slot on 2026-12-07 KST. Cargo reported 16m 00s.
+  Image `quantum-decepticon-role-purpose-live:20261207` has ID
+  `sha256:5dce7e880a48e8c217ff8e2f0fb22d6829f2a8a3a995b5f4eb648de2c9423fe6`
+  and revision label `da532090adc59d7d75df4825901435b7d7b3b2d7`.
+  The image runs as the `decepticon` user. Its container was healthy and
+  `/ok` returned HTTP 200. `/assistants/search` returned 21 assistants with
+  an explicit limit of 100.
+- Against that running container, role-purpose requests for `soundwave`,
+  `blue_cell`, `autohunt`, and an unknown role returned HTTP 200 with the
+  expected `planning`, `observation`, `execution`, and `execution` values.
+  A role containing a space returned HTTP 422. The unchanged bundle GET and
+  RoE validation POST routes returned HTTP 404.
+- A real provider-backed `recon` `/runs/wait` request returned HTTP 200 in
+  1.70 seconds, with an AI message `I can respond.` from
+  `auth/gpt-6-luna` through the local LiteLLM proxy. This measured one
+  model route, not every profile or provider fallback.
+- `npm ci --ignore-scripts --prefer-offline --no-audit --no-fund` installed
+  221 packages from the repository lockfile. Both the shared streaming
+  package and the current CLI built successfully with TypeScript. The CLI/TUI
+  ran against the new Rust container with `DECEPTICON_ASSISTANT_ID=soundwave`
+  and an initial message. It displayed `Mode PLAN`, submitted the message,
+  and rendered `I can respond.` from the model. A pre-existing root-owned
+  `~/.decepticon/composer` directory caused a local EACCES warning in the
+  first attempt; a second run used an isolated `DECEPTICON_STATE_DIR` in
+  `/dev/shm`, saved composer state, and showed the response without that
+  warning. The user's existing state directory was not modified.
 - The role route was merged locally with `origin/main`
   `f196dd292844fe237ae825e7ca999c2fa460c0f5`, which includes role profiles
   and public Quantum Harness 0.0.2. Merge head
@@ -39,8 +65,9 @@ The route reports purpose and does not grant a sandbox session or target access.
   test 1/1 in 56.53 seconds, the locked server check in 9.93 seconds, library
   Clippy with `-D warnings` in 7.38 seconds, and format and diff checks. These
   times include compilation or cache reuse; they are not request latency.
-- The unchanged CLI/TUI has not yet sent a turn through this new route. The
-  RoE validation and bundle routes still return 404 in the baseline Rust image.
+- This one-turn CLI/TUI smoke does not establish resume, bundle operations,
+  RoE input validation, checkpoint parity, or a target execution flow. The
+  RoE validation and bundle routes still return 404 in the new Rust image.
   This first unit does not change OpenShell admission, the Python default
   Compose service, or checkpoint data.
 
