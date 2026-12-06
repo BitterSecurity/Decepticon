@@ -1,5 +1,3 @@
-//! Workspace finding verification through an admitted OpenShell session.
-
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 

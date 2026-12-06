@@ -65,7 +65,6 @@ pub fn graph_role(name: &str) -> &str {
     }
 }
 
-/// The standard finding verifier wraps the plugin verifier factory.
 pub fn has_workspace_verification(name: &str) -> bool {
     matches!(name, "verifier" | "finding_verifier")
 }

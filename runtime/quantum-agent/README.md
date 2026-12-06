@@ -19,7 +19,8 @@ admitted Bash tools and filesystem backend.
 each binding's background-job mirror across calls. A graph test confirms that
 two run workspaces reach separate daemon clients.
 The Rust `validate_workspace_finding` tool uses the same admitted binding for
-the standard `finding_verifier` and opt-in plugin `verifier` roles. It executes
+the registered `finding_verifier` role. Its selector also covers the plugin
+`verifier` role, which the server does not register yet. The tool executes
 a positive PoC and mandatory negative control in the sandbox, accepts only a
 terminal completion marker with exit code zero, and returns the Python JSON
 result fields. It rejects a missing or incomplete CVSS 3.1 base vector. The
