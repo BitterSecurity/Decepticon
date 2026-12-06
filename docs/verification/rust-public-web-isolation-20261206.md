@@ -74,8 +74,15 @@ Manual inspection of the supervisor log for that sandbox at
 `reason:transparent_tcp_policy_denied`. The correlated log identifies the
 native process-specific network rule as the cause for this run.
 
-The full sandbox image build exposed a missing `git` in the new Rust build
-stage. The Dockerfile now installs it, but the retry is waiting for the shared
-build coordinator's 25 GiB C: minimum. The full Rust runtime verification also
-remains pending. This change is not a default Compose cutover or a v3.0.0
-release.
+The first full sandbox image build exposed a missing `git` in the Rust build
+stage; the Dockerfile now installs it. GitHub's sandbox Docker build passed on
+PR head `dcc3cd8d` in [the Docker job](https://github.com/BitterSecurity/Decepticon/actions/runs/47658789610/job/146111345909).
+After merging the latest main, the Rust public-web tests passed 2/2, web graph
+tests passed 7/7, the public policy test passed 1/1, and Clippy for the runtime
+library and binaries passed with `-D warnings`. One live test remained ignored
+in the focused suites because its temporary gateway and image had been cleaned
+up after the earlier measurement. The production Dockerfile build and full
+runtime test suite remain unverified locally: the shared build coordinator
+requires at least 25 GiB free on C:, while the machine had about 20 GiB. A
+hosted Docker pass does not replace those local gates. This change is not a
+default Compose cutover or a v3.0.0 release.
