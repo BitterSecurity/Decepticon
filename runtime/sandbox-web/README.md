@@ -1,9 +1,9 @@
 # Sandbox web policy core (Rust)
 
 This standalone crate ports the generic policy and parsing parts of
-`decepticon_sandbox.web`. It has no process entry point.
-Its functions operate on caller-provided URLs, response data, DNS answers and
-the bundled WAF profile catalog. The OSS application remains local-only.
+`decepticon_sandbox.web` and provides a preparatory `decepticon-sandbox-web`
+command. It uses the session pool, bundled WAF profiles and guarded Phase 0 and
+curl routes. The OSS application remains local-only.
 
 | Module | Responsibility |
 | --- | --- |
@@ -25,6 +25,25 @@ the bundled WAF profile catalog. The OSS application remains local-only.
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 | `fetch_envelope` | Fetch result JSON, Unicode-aware inline limit, optional complete-body scratch file and exit status |
 | `search_envelope` | Provider gate before fetch, provider-only request marker, parsed search JSON and exit status |
+| `main` | Typed `fetch`/`search` command parsing and guarded pooled execution |
+
+The command accepts common options after the subcommand, like the Python CLI:
+
+```sh
+cargo +1.100 run --locked --manifest-path runtime/sandbox-web/Cargo.toml -- fetch https://example.com --json
+cargo +1.100 run --locked --manifest-path runtime/sandbox-web/Cargo.toml -- search 'rust security' --provider duckduckgo --json
+```
+
+In an OpenShell managed session, `DECEPTICON_MANAGED_SESSION=1` requires
+`DECEPTICON_OPEN_WEB_SESSION=1`; an engagement session is refused before any
+request. Unmanaged invocations retain the existing address policy. Public web
+search and fetch do not load engagement RoE. Search rejects an unlisted provider
+before calling the fetch path. The CLI bounds `--timeout` to 1–300 seconds and
+`--max-attempts` to 1–1000; values outside these limits are parser errors.
+`--no-playwright` and `--json` remain accepted for argument compatibility, but
+the Rust command always emits JSON and has no browser fallback. `--no-phase0`
+skips the optional Phase 0 HTTP routes. The Rust command does not yet use the
+route-learning store, so learned-route behavior differs from Python.
 
 From the repository root, with Rust 1.100 installed:
 
@@ -34,10 +53,10 @@ cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --al
 cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 ```
 
-The current sandbox image still executes the Python web engine. Integrating
-this library requires a Rust binary, fetch and search command parsing, workspace
-RoE loading, browser fallback and image wiring before removing Python code or
-image dependencies. The Rust transport checks
+The current sandbox image and Quantum Agent OpenShell command still execute
+the Python web engine. Browser fallback, route learning, image wiring and
+an end-to-end OpenShell smoke test remain before switching the active command
+or removing Python image dependencies. The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
 Its HTTP client disables automatic redirects. With the default unmanaged
 configuration, the client also rejects private address literals, filters
@@ -93,5 +112,5 @@ one RoE predicate. Its [local verification](../../docs/verification/rust-sandbox
 covers the grid path and an entry refusal. The active `/execute` command still
 uses Python, and browser fallback remains separate.
 The [search envelope verification](../../docs/verification/rust-sandbox-web-search-envelope-20261205.md)
-records the provider gate and JSON contract. Its fetch callback still needs
-an admitted network adapter before the Rust command can replace Python.
+records the provider gate and JSON contract. The standalone CLI connects that
+callback to the guarded session pool; see the [CLI verification](../../docs/verification/rust-sandbox-web-cli-20261206.md).
