@@ -47,15 +47,16 @@ keeps `/model` selection scoped to the run while preserving its key-file
 source and request settings. `RunControlsMiddleware` is mounted in the
 model-fallback slot. It validates and merges checkpoint state with per-run
 context, applies explicit effort to the model call, and tries up to eight
-session fallback models after a provider failure. The alternatives retain
+session fallback models after a provider failure. Role profiles also supply
+ordered defaults when no per-run model is selected. The alternatives retain
 the configured local proxy and key-file source. Graph interrupts, RoE,
 approval and other non-provider failures propagate without trying another
 model. The summarization slot clones the Harness helper for each model call;
 an integer `autocompact` setting supplies its token trigger and 10% keep
 budget, with a 256-token floor. Python-recorded merge cases and scripted
-graph calls cover fallback and compaction behavior. The Python runtime
-status persistence, configured default fallback catalog, summary effort
-setting, compaction events and local API/CLI switching still need porting or
+graph calls cover fallback and compaction behavior. Python runtime status
+persistence, summary effort settings, compaction events and local API/CLI
+switching still need porting or
 end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
 research telemetry and live CLI/TUI flow remain unverified.
