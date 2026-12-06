@@ -220,12 +220,14 @@ default Compose file still starts Python. The preview requires an existing
 path to the real `ChatOpenAi` model. It rejects an unreadable key or mounted
 OpsControl socket at startup. See
 [`docs/verification/rust-quantum-compose-preview-20261206.md`](../../docs/verification/rust-quantum-compose-preview-20261206.md)
-for the exact local command and measured limits. This preview has no configured
-`DATABASE_URI`, so checkpoints are lost when the Rust API container restarts.
-The one-click migration requires the same
-localhost-only port binding, durable local checkpoint storage, sandbox access,
-workspace persistence, and the launcher's
-readiness contract. Switch the Compose service only after the domain tools,
+for the exact local command and measured limits. The preview now supplies a
+dedicated PostgreSQL service and named volume to Quantum API through
+`DATABASE_URI`. It disables cross-instance clustering for one local server and
+limits the pool to 10 connections. Checkpoint persistence across restart is
+configured but still needs an end-to-end test. The one-click migration requires
+the same localhost-only port binding, durable local checkpoint storage,
+sandbox access, workspace persistence, and the launcher's readiness contract.
+Switch the Compose service only after the domain tools,
 middleware, and API flow pass parity checks. At that point remove the Python
 LangGraph image, its runtime-only dependencies, and obsolete Compose settings
 in the same change, keeping the user workspace and checkpoint migration safe.

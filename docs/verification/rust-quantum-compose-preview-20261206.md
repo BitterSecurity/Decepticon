@@ -15,9 +15,10 @@ override and fallback middleware clone that same proxy and key-file setup.
 separate test source files.
 
 In a local checkout, prepare an ignored `.env` with working LiteLLM provider
-credentials and a non-default `LITELLM_MASTER_KEY`. Select an alias present in
-`config/litellm.yaml`, then use the host account that owns the engagement
-workspace and OpsControl socket:
+credentials, a non-default `LITELLM_MASTER_KEY`, and a non-default
+`POSTGRES_PASSWORD` containing only URI-safe characters. Select an alias
+present in `config/litellm.yaml`, then use the host account that owns the
+engagement workspace and OpsControl socket:
 
 ```sh
 export DECEPTICON_QUANTUM_UID="$(id -u)"
@@ -46,15 +47,32 @@ the same `langgraph` service name if included in a manual Compose file chain.
 Windows and macOS socket ownership behavior has not been measured for this
 preview.
 
+## Local checkpoint storage
+
+The overlay adds a dedicated `quantum-postgres` service and the
+`quantum_postgres_data` named volume. The Rust API receives `DATABASE_URI`,
+selecting Quantum Agent API's PostgreSQL records, checkpointer, and store.
+`QUANTUM_AGENT_CLUSTER=false` disables the cross-instance channel for this
+single local API instance, so the preview does not need Redis. The pool is
+limited to 10 connections. The database has no published host port.
+
+The Quantum database is separate from LiteLLM's `postgres_data` volume. A
+normal Compose restart or `down` retains its named volume; `down --volumes`
+deletes it. Existing Python LangGraph checkpoints are not migrated. Durable
+thread and checkpoint behavior still needs a create, restart, and resume test
+against the final image.
+
 ## Local evidence
 
 - `docker compose -f docker-compose.yml -f docker-compose.quantum.yml --env-file .env config --quiet` passed with a temporary copy of `.env.example`, explicit host UID/GID and a listed model alias. The temporary file was removed. The rendered service used `containers/quantum-agent.Dockerfile`, the Rust server and resumer commands, a single shell command argument, and a file secret sourced from `LITELLM_MASTER_KEY`.
 - With the shell variable `LITELLM_MASTER_KEY` unset and a throwaway Compose `.env`, a Debian container running as UID 10001 read the expected test key from `/run/secrets/model_key`. No key value was logged. The throwaway container and network were removed.
 - A pre-existing local image `quantum-decepticon-registry-smoke:20261206` ran through the preview overlay as UID 1000 with a Compose secret and required model settings. `docker compose up -d --no-build --wait langgraph` reported `running healthy` after the Rust `/ok` healthcheck. The container and network were removed. No model completion was requested in this smoke check.
+- The updated overlay parses with the dedicated PostgreSQL service, private
+  network, named volume, health dependency, and single-instance Quantum API
+  environment. No PostgreSQL container was started for this change.
 
-The current preview does not configure `DATABASE_URI`, so API checkpoints are
-in memory and disappear when its container restarts. An actual provider-backed
-completion, OpenShell workload, CLI/TUI session, Docker build from this head,
+An actual provider-backed completion, PostgreSQL checkpoint restart and
+resume, OpenShell workload, CLI/TUI session, Docker build from this head,
 cross-platform socket mapping, and checkpoint migration remain to be measured
 before switching the installed stack. The shared build coordinator refused
 new large builds while Windows C: free space was below its 25 GiB threshold;
