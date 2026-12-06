@@ -47,10 +47,11 @@ service account.
   startup with `graph autohunt: ValueError('Autohunt requires the Soundwave
   planning role')`. The role profile selection passed `autohunt` as the
   internal planning-agent role, while `build_autohunt_agent` requires the
-  Soundwave planning role. The correction keeps `autohunt` for model selection,
-  prompt rendering, and run middleware, and passes `soundwave` only to the
-  planning agent builder. A new image and the real server API must pass before
-  this correction is qualified.
+  Soundwave planning role. The Python autohunt factory also chooses the
+  Soundwave model, fallbacks, and middleware role. The correction maps the
+  autohunt graph to the Soundwave role for those paths and retains its own
+  prompt and graph identifier. A new image and the real server API must pass
+  before this correction is qualified.
 - An ignored Rust integration test in `runtime/quantum-agent/tests/live_model.rs`
   sends a real `ChatOpenAi` request and requires a nonempty assistant response.
   An explicit model can use any working OpenAI-compatible endpoint and a local

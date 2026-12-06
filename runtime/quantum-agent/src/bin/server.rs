@@ -277,8 +277,9 @@ fn main() {
         let planning_template = template.clone();
         let planning_language = language.clone();
         let planning_graph = move |graph_name: &'static str| {
+            let role = roles::graph_role(graph_name);
             let (planning_model, planning_model_info, planning_model_config, planning_assignment) =
-                role_model(&planning_assignments, &planning_template, graph_name)
+                role_model(&planning_assignments, &planning_template, role)
                     .map_err(|error| Fail::Py("ValueError", error))?;
             let (planning_backend, marker_backend) =
                 planning::local_backend::local_backends(&planning_root)
@@ -294,7 +295,7 @@ fn main() {
             .map_err(|error| Fail::Py("ValueError", error))?;
             let options = AgentBuild {
                 model: planning_model.clone(),
-                role: "soundwave".into(),
+                role: role.into(),
                 system_prompt: planning_prompt,
                 backend: planning_backend.clone(),
                 subagents: vec![],
@@ -306,11 +307,11 @@ fn main() {
                 step_budget: Some(200),
                 sandbox_notification: None,
                 model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                    graph_name.into(),
+                    role.into(),
                     planning_model_config.clone(),
                 ))),
                 run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                    graph_name.into(),
+                    role.into(),
                     planning_model_config,
                     planning_assignment.fallbacks,
                 ))),
