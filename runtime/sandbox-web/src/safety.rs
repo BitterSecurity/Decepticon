@@ -131,11 +131,11 @@ pub fn public_web_session() -> bool {
 }
 
 pub fn allow_private_default() -> bool {
-    kernel_enforced() || env_true("INSANE_ALLOW_PRIVATE")
+    !public_web_session() && (kernel_enforced() || env_true("INSANE_ALLOW_PRIVATE"))
 }
 
 pub fn resolve_fail_open() -> bool {
-    env_true("INSANE_RESOLVE_FAIL_OPEN")
+    !public_web_session() && env_true("INSANE_RESOLVE_FAIL_OPEN")
 }
 
 fn env_true(name: &str) -> bool {
