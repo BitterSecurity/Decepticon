@@ -13,6 +13,9 @@ real HTTP requests on a temporary Unix socket. It checked the start route,
 encoded engagement query, `starting` to `running` to `stopped` reminders,
 deduplication, and isolation from another engagement's workload. The
 existing `agent::tests` suite passed 16/16 after the graph builder change.
+The tool obtains its engagement tag from the run's `configurable` context,
+with the Python-compatible operator environment fallback. It does not read
+the agent's checkpoint state to choose the tag.
 `cargo +1.100 check --locked --lib --bins` and Clippy for library, binaries,
 and tests with `-D warnings` passed. Cargo commands used the shared build
 coordinator with the existing target directory. `cargo fmt --check` and

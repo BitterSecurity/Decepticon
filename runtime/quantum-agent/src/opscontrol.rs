@@ -114,20 +114,25 @@ impl OpsClient {
     }
 }
 
-fn engagement(context: Option<&Value>, state: Option<&Map<String, Value>>) -> Option<String> {
+fn engagement(context: Option<&Value>) -> Option<String> {
     let config = context.and_then(Value::as_object).and_then(|value| {
         value
             .get("configurable")
             .map(Value::as_object)
             .unwrap_or(Some(value))
     });
-    config
+    let configured = config
         .and_then(|value| value.get("engagement_name"))
-        .or_else(|| state.and_then(|state| state.get("engagement_name")))
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(str::to_owned)
+        .map(str::to_owned);
+    configured.or_else(|| {
+        std::env::var("DECEPTICON_ENGAGEMENT")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    })
 }
 
 fn workload(args: &Map<String, Value>) -> Result<&str, String> {
@@ -171,7 +176,7 @@ pub fn tools(client: Arc<OpsClient>) -> Vec<ToolRef> {
             let client = start_client.clone();
             async move {
                 let result = match workload(&args) {
-                    Ok(name) => client.start(name, engagement(runtime.ctx.context(), runtime.state.as_object()).as_deref()).await,
+                    Ok(name) => client.start(name, engagement(runtime.ctx.context()).as_deref()).await,
                     Err(error) => Err(error),
                 };
                 Ok::<_, Fail>(output("ops_start", result))
@@ -199,7 +204,7 @@ pub fn tools(client: Arc<OpsClient>) -> Vec<ToolRef> {
         move |_args, runtime| {
             let client = cleanup_client.clone();
             async move {
-                let result = match engagement(runtime.ctx.context(), runtime.state.as_object()) {
+                let result = match engagement(runtime.ctx.context()) {
                     Some(name) => client.cleanup(&name).await,
                     None => Err(
                         "missing_engagement_id: the launcher must set configurable.engagement_name"
@@ -300,11 +305,11 @@ impl Middleware for OpsNotificationMiddleware {
 
     fn before_model<'a>(
         &'a self,
-        state: &'a Map<String, Value>,
+        _state: &'a Map<String, Value>,
         ctx: &'a NodeCtx,
     ) -> Fut<'a, Result<HookOut, Fail>> {
         Box::pin(async move {
-            let Some(engagement) = engagement(ctx.context(), Some(state)) else {
+            let Some(engagement) = engagement(ctx.context()) else {
                 return Ok(None);
             };
             Ok(self

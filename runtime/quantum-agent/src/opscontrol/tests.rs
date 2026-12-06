@@ -116,17 +116,12 @@ fn workload_path_cannot_escape_its_catalog_segment() {
     assert!(workload(&serde_json::from_value(json!({"workload":"../health"})).unwrap()).is_err());
     assert!(workload(&serde_json::from_value(json!({"workload":"-ad"})).unwrap()).is_err());
     assert!(workload(&serde_json::from_value(json!({"workload":"c2-havoc"})).unwrap()).is_ok());
-    let state = serde_json::from_value(json!({"engagement_name":"stale"})).unwrap();
     assert_eq!(
-        engagement(
-            Some(&json!({"configurable":{"engagement_name":"current"}})),
-            Some(&state)
-        )
-        .as_deref(),
+        engagement(Some(&json!({"configurable":{"engagement_name":"current"}}))).as_deref(),
         Some("current")
     );
     assert_eq!(
-        engagement(Some(&json!({"engagement_name":"direct"})), Some(&state)).as_deref(),
+        engagement(Some(&json!({"engagement_name":"direct"}))).as_deref(),
         Some("direct")
     );
 }
