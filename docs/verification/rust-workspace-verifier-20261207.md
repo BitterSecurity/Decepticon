@@ -16,3 +16,22 @@ cargo +1.100 test --locked --lib live_openshell_workspace_verifier -- --ignored
 The test creates a unique temporary host workspace with `192.0.2.1/32` as its approved RoE scope and no OSINT hosts. It makes no target network probe. It uses a real `LocalBindingResolver` admission, runs `printf EXPLOITED` and the mandatory `printf DENIED` control in the managed sandbox, checks complete CVSS and distinct signals, and requires the verifier's `/kill_session` cleanup to succeed. It then deletes only the fixture's derived sandbox name through the OpenShell SDK and waits for deletion, including when provisioning or verification fails.
 
 The temporary host workspace cannot be `/workspace` on this WSL host. This test therefore calls the private verifier with its admitted daemon binding; it does not exercise the full `admitted_tool` host `/workspace` path mapping. That path still needs a container run with a mounted `/workspace` fixture before #1263 is considered end-to-end verified.
+
+The exact #1263 release API image built locally as
+`sha256:41c2fe894609ad9f36d3e0602626b22e2738884d33af30512763e5d9b7bc4182`
+from revision `fd21d39e`; it runs as a non-root user and returned HTTP 200
+from `/ok`. Its assistant list registered `finding_verifier` once. The API
+container used a local OpenShell 0.1.11 gateway and a synthetic TEST-NET RoE.
+
+The published sandbox image at digest
+`sha256:1a0413a7f741b3e476a22dbfa82145b6ea604cb793028432cf6e94f81a255bff`
+failed live admission because its OCI `/workspace` is root-owned mode `0755`.
+The current source Dockerfile sets mode `1777`. A local copy with only that
+mode corrected passed admission, but the managed daemon command failed: the
+published image does not contain
+`/usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/managed_start.py`.
+The current source tree and Dockerfile do contain and copy that script. The
+test deleted each failed sandbox and waited for deletion. The obsolete test
+images were removed after diagnosis. A fresh image built from the current
+sandbox Dockerfile and a passing live verifier run are still required; the
+published image is not evidence of #1263 end-to-end parity.
