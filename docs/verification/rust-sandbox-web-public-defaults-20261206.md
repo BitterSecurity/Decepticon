@@ -1,10 +1,10 @@
 # Rust sandbox web public-session defaults verification
 
-Proposed fix for [#1245](https://github.com/BitterSecurity/Decepticon/issues/1245); PR link pending. Verified on 2026-12-06 against `main` commit `8ecd999e5197008ec87c7551b1f8aa0f99f28194`. This change is not merged, released or deployed.
+Proposed fix for [#1245](https://github.com/BitterSecurity/Decepticon/issues/1245) in [#1246](https://github.com/BitterSecurity/Decepticon/pull/1246). Verified on 2026-12-06 against `main` commit `8ecd999e5197008ec87c7551b1f8aa0f99f28194`. This change is not merged, released or deployed.
 
 ## Behavior
 
-`DECEPTICON_OPEN_WEB_SESSION=1` now makes the Rust sandbox web policy and HTTP pool disable private-address access and resolver fail-open, even if a managed session and the corresponding developer opt-ins are also present. The shared defaults still allow those opt-ins for engagement sessions without the public-web marker. The integration test runs each environment in a separate process to avoid concurrent test environment changes.
+`DECEPTICON_OPEN_WEB_SESSION=1` now makes the Rust sandbox web policy and HTTP pool default constructors disable private-address access and resolver fail-open, even if a managed session and the corresponding developer opt-ins are also present. The shared defaults still allow those opt-ins for engagement sessions without the public-web marker. The integration test runs each environment in a separate process to avoid concurrent test environment changes.
 
 The active Python classifier already rejects `http://127.0.0.1/` under the combined markers. Its source probe returned `True (False, 'ip_blocked:127.0.0.1', None)`: the private-address default is true, but the classifier has a separate public-web guard. The Rust policy did not have that separate guard, so its shared defaults must close for public-web sessions.
 
