@@ -34,8 +34,40 @@ service account.
 - Rust fixtures recorded from `LLMModelMapping.from_credentials_and_profile`
   cover `eco`, `max`, and `test` profiles with coordinator, detector and recon
   assignments. They include method priority and tiers with missing model slots.
-- Focused tests and package check results are recorded in the PR. A provider
-  credential-backed model response has not been measured here.
+- Focused tests and package check results are recorded in the PR. On
+  2026-12-07 KST, the local LiteLLM proxy routed `auth/gpt-6.1-sol` through
+  an existing Codex OAuth credential. The ignored Rust test returned a
+  nonempty assistant response in both profile-selected `detector`/`eco` mode
+  (1/1 passed, 2.04 seconds) and explicit single-model mode (1/1 passed,
+  1.64 seconds). Both used `ChatOpenAi`, a key file, and the same local
+  `http://127.0.0.1:4009/v1` endpoint. No token or key was printed. This is
+  direct client evidence; the latest Rust server API and CLI/TUI were not
+  exercised by these two calls.
+- An ignored Rust integration test in `runtime/quantum-agent/tests/live_model.rs`
+  sends a real `ChatOpenAi` request and requires a nonempty assistant response.
+  An explicit model can use any working OpenAI-compatible endpoint and a local
+  key file:
+
+  ```sh
+  DECEPTICON_LIVE_MODEL_BASE_URL=http://127.0.0.1:4000/v1 \
+  DECEPTICON_LIVE_MODEL_MODEL=auth/gpt-6.1-sol \
+  DECEPTICON_LIVE_MODEL_KEY_FILE=/path/to/proxy-key-file \
+  bash /home/catow/.local/bin/with-build-slot --focused \
+    cargo +1.100 test --manifest-path runtime/quantum-agent/Cargo.toml \
+    --locked --test live_model -- --ignored --nocapture
+  ```
+
+  Omit `DECEPTICON_LIVE_MODEL_MODEL` to exercise selection from the configured
+  role profile and credential inventory. This mode requires a LiteLLM proxy
+  with the selected alias registered. For example, an operator with a valid
+  Codex credential file can set `DECEPTICON_AUTH_CHATGPT=true`,
+  `CODEX_AUTH_PATH=/path/to/auth.json`, and
+  `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm` before running the same command.
+  `DECEPTICON_LIVE_MODEL_ROLE` optionally selects another catalog role.
+  The test ignores desktop/forced model environment values to keep these two
+  modes explicit. A missing endpoint, key file, or profile route fails clearly.
+  Compilation or an ignored result does not establish provider access. This
+  direct client request does not verify the Rust server API or CLI/TUI flow.
 - A role profile requires `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm` and an
   operator-managed LiteLLM proxy endpoint with registered aliases and
   credentials. The Rust server does not configure LiteLLM routes or translate
