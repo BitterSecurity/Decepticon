@@ -1,6 +1,9 @@
 use super::*;
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use tokio::sync::Notify;
 
 use crate::sandbox::client::SessionRequest;
 use quantum_agent_harness::agents::{AgentOpts, create_agent};
@@ -79,9 +82,9 @@ async fn run(
     outputs: impl IntoIterator<Item = Result<&'static str, &'static str>>,
 ) -> (Value, Arc<FakeSession>) {
     let fake = Arc::new(FakeSession::new(outputs));
-    let client = SandboxDaemonClient::with_request_transport(fake.clone());
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
     let result = verify(
-        &client,
+        client,
         "/workspace/eng",
         VerificationRequest::parse(&args()).expect("input"),
     )
@@ -256,9 +259,9 @@ async fn python_lookahead_signal_matches_without_literal_fallback() {
         Ok("EXPLOITED token\n[DCPTN_COMPLETE exit=0]"),
         Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
     ]));
-    let client = SandboxDaemonClient::with_request_transport(fake);
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake));
     let result = verify(
-        &client,
+        client,
         "/workspace/eng",
         VerificationRequest::parse(&input).expect("input"),
     )
@@ -275,9 +278,9 @@ async fn invalid_regex_uses_python_literal_fallback() {
         Ok("[broken\n[DCPTN_COMPLETE exit=0]"),
         Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
     ]));
-    let client = SandboxDaemonClient::with_request_transport(fake);
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake));
     let result = verify(
-        &client,
+        client,
         "/workspace/eng",
         VerificationRequest::parse(&input).expect("input"),
     )
@@ -298,9 +301,9 @@ async fn baseline_regex_limit_cannot_promote_a_finding() {
         Ok("EXPLOITED\n[DCPTN_COMPLETE exit=0]".into()),
         Ok(baseline),
     ]));
-    let client = SandboxDaemonClient::with_request_transport(fake.clone());
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
     let result = verify(
-        &client,
+        client,
         "/workspace/eng",
         VerificationRequest::parse(&input).expect("input"),
     )
@@ -322,9 +325,9 @@ async fn cleanup_failure_is_reported_and_cannot_validate() {
         Ok("DENIED\n[DCPTN_COMPLETE exit=0]"),
     ]));
     *fake.kill_error.lock().unwrap() = Some("daemon lost session".into());
-    let client = SandboxDaemonClient::with_request_transport(fake.clone());
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
     let result = verify(
-        &client,
+        client,
         "/workspace/eng",
         VerificationRequest::parse(&args()).expect("input"),
     )
@@ -338,4 +341,89 @@ async fn cleanup_failure_is_reported_and_cannot_validate() {
     );
     assert_eq!(result.success_signals, ["EXPLOITED"]);
     assert_eq!(fake.calls.lock().unwrap()[2].0, "/kill_session");
+}
+
+struct BlockingSession {
+    block_at: usize,
+    executed: AtomicUsize,
+    entered: Notify,
+    release: Notify,
+    killed: Notify,
+    calls: Mutex<Vec<(String, Value)>>,
+}
+
+impl BlockingSession {
+    fn new(block_at: usize) -> Self {
+        Self {
+            block_at,
+            executed: AtomicUsize::new(0),
+            entered: Notify::new(),
+            release: Notify::new(),
+            killed: Notify::new(),
+            calls: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl SessionRequest for BlockingSession {
+    fn request<'a>(
+        &'a self,
+        path: &'a str,
+        body: Value,
+        _timeout: f64,
+    ) -> Fut<'a, Result<Value, String>> {
+        self.calls.lock().unwrap().push((path.into(), body));
+        Box::pin(async move {
+            match path {
+                "/execute_tmux" => {
+                    let index = self.executed.fetch_add(1, Ordering::SeqCst);
+                    if index == self.block_at {
+                        self.entered.notify_one();
+                        self.release.notified().await;
+                    }
+                    let output = if index == 0 {
+                        "EXPLOITED\n[DCPTN_COMPLETE exit=0]"
+                    } else {
+                        "DENIED\n[DCPTN_COMPLETE exit=0]"
+                    };
+                    Ok(json!({"output":output}))
+                }
+                "/kill_session" => {
+                    self.killed.notify_one();
+                    Ok(json!({"ok":true}))
+                }
+                _ => panic!("unexpected route {path}"),
+            }
+        })
+    }
+}
+
+async fn assert_cancel_kills_session(block_at: usize) {
+    let fake = Arc::new(BlockingSession::new(block_at));
+    let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+    let request = VerificationRequest::parse(&args()).expect("input");
+    let task = tokio::spawn(verify(client, "/workspace/eng", request));
+    tokio::time::timeout(std::time::Duration::from_secs(2), fake.entered.notified())
+        .await
+        .expect("command entered sandbox");
+    task.abort();
+    assert!(task.await.expect_err("canceled verify").is_cancelled());
+    tokio::time::timeout(std::time::Duration::from_secs(2), fake.killed.notified())
+        .await
+        .expect("sandbox session terminated after cancellation");
+    let calls = fake.calls.lock().unwrap();
+    assert_eq!(calls.len(), block_at + 2);
+    assert_eq!(calls.last().unwrap().0, "/kill_session");
+    assert_eq!(calls.last().unwrap().1["workspace_path"], "/workspace/eng");
+    assert_eq!(calls.last().unwrap().1["session"], calls[0].1["session"]);
+}
+
+#[tokio::test]
+async fn canceling_positive_command_kills_its_session_without_running_baseline() {
+    assert_cancel_kills_session(0).await;
+}
+
+#[tokio::test]
+async fn canceling_negative_command_kills_the_same_session() {
+    assert_cancel_kills_session(1).await;
 }

@@ -27,7 +27,8 @@ result fields. It rejects a missing or incomplete CVSS 3.1 base vector. The
 tool closes its tmux session after command execution. A failed session close or
 regex evaluation returns `validated=false` with an error in the result. The
 tool skips the baseline and closes the session if the positive command has no
-verified terminal completion; the result records `neg_ran=False`. The
+verified terminal completion; the result records `neg_ran=False`. Cancellation
+schedules session closure when the tool future is dropped. The
 other `vulnresearch` plugin graphs are not registered in the Rust server yet.
 `SandboxNotificationMiddleware` uses that mirror in specialist roles with the
 `sandbox-notification` slot. Before a model call it polls running jobs,

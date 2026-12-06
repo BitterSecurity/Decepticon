@@ -263,21 +263,80 @@ struct VerificationOutcome {
     duration_seconds: f64,
 }
 
+struct SessionCleanup {
+    client: Arc<SandboxDaemonClient>,
+    runtime: tokio::runtime::Handle,
+    session: String,
+    workspace: String,
+    armed: bool,
+}
+
+impl SessionCleanup {
+    fn new(client: Arc<SandboxDaemonClient>, workspace: &str) -> Self {
+        Self {
+            client,
+            runtime: tokio::runtime::Handle::current(),
+            session: format!("poc-{}", Uuid::new_v4().simple()),
+            workspace: workspace.into(),
+            armed: true,
+        }
+    }
+
+    fn session(&self) -> &str {
+        &self.session
+    }
+
+    async fn close(&mut self) -> Result<(), String> {
+        let result = self
+            .client
+            .kill_session(&self.session, Some(&self.workspace))
+            .await;
+        if result.is_ok() {
+            self.armed = false;
+        }
+        result
+    }
+}
+
+impl Drop for SessionCleanup {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let client = self.client.clone();
+        let session = self.session.clone();
+        let workspace = self.workspace.clone();
+        self.runtime.spawn(async move {
+            if let Err(error) = client.kill_session(&session, Some(&workspace)).await {
+                eprintln!("workspace verifier could not close canceled sandbox session: {error}");
+            }
+        });
+    }
+}
+
 async fn verify(
-    client: &SandboxDaemonClient,
+    client: Arc<SandboxDaemonClient>,
     workspace: &str,
     request: VerificationRequest,
 ) -> VerificationOutcome {
-    let session = format!("poc-{}", Uuid::new_v4().simple());
+    let mut cleanup = SessionCleanup::new(client.clone(), workspace);
     let started = Instant::now();
-    let positive = run_command(client, &request.poc_command, &session, workspace).await;
+    let positive = run_command(&client, &request.poc_command, cleanup.session(), workspace).await;
     let duration_seconds = (started.elapsed().as_secs_f64() * 1000.0).round() / 1000.0;
     let negative = if positive.code < 0 {
         None
     } else {
-        Some(run_command(client, &request.negative_command, &session, workspace).await)
+        Some(
+            run_command(
+                &client,
+                &request.negative_command,
+                cleanup.session(),
+                workspace,
+            )
+            .await,
+        )
     };
-    let cleanup = client.kill_session(&session, Some(workspace)).await;
+    let cleanup_result = cleanup.close().await;
     let positive_blob = format!("{}\n{}", positive.stdout, positive.stderr);
     let negative_blob = negative
         .as_ref()
@@ -300,7 +359,7 @@ async fn verify(
             (Vec::new(), Vec::new(), Vec::new())
         }
     };
-    if let Err(error) = cleanup {
+    if let Err(error) = cleanup_result {
         errors.push(format!("sandbox session cleanup failed: {error}"));
     }
     if !baseline_success.is_empty() {
@@ -369,7 +428,7 @@ fn tool_with_resolver(client: ClientResolver) -> ToolRef {
                         Err(error) => json!({"error":error}),
                         Ok(workspace) => match client(workspace.clone()).await {
                             Err(error) => json!({"error":format!("sandbox unavailable: {error}")}),
-                            Ok(client) => serde_json::to_value(verify(&client, &workspace, request).await)
+                            Ok(client) => serde_json::to_value(verify(client, &workspace, request).await)
                                 .map_err(|error| Fail::Py("RuntimeError", error.to_string()))?,
                         },
                     },
