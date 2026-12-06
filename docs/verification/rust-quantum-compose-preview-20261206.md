@@ -32,6 +32,18 @@ docker compose -f docker-compose.yml -f docker-compose.quantum.yml \
   --env-file .env --profile cli run --rm cli
 ```
 
+Stop the preview with both Compose files so its dedicated database service is
+included. This retains the checkpoint volume:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.quantum.yml \
+  --env-file .env down
+```
+
+The default launcher's `stop` and `remove` commands do not include this
+optional overlay. Do not use `down --volumes` if you need the preview's
+checkpoints.
+
 The preview uses the existing LiteLLM service at `http://litellm:4000/v1`.
 Compose sources the key from `.env` and mounts it at
 `/run/secrets/decepticon_litellm_key`; the Rust model reads that file path.
