@@ -14,6 +14,15 @@ Two shapes were considered. A single `fetch_envelope` module can own the JSON pr
 - Six Rust integration tests cover both exit statuses, the Unicode boundary, absent or empty workspace, complete-body file content, 12-digit decimal tag truncation and an offload write error. `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --test fetch_envelope -q` passed **6/6** after the empty-workspace correction.
 - The all-target crate suite passed **90/90** after the correction. `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` also passed. Cargo tests and Clippy used `/home/catow/.local/bin/with-build-slot` and the existing shared target with the previously extracted libclang bundle; no fresh build target or Docker image was created.
 
+## Public-web restack, 2026-12-06
+
+The fetch envelope was rebased on #1234 after its public-web yt-dlp guard and
+#1233's dedicated public-web boundary. The envelope source is unchanged. Rust
+format and `git diff --check` passed after rebase. The earlier 90/90 crate
+result predates this restack; the shared build coordinator requires 25 GiB of
+free C: space and deferred a focused #1234 Cargo gate at 6.6 GiB, so the
+restacked crate has not yet passed its required local Cargo gate.
+
 ## Limits
 
-This unit does not add a Rust binary, argument parser, workspace RoE loader, search command, browser fallback or Docker cutover. The active OpenShell `/execute` command remains Python. Python's process-salted `hash(url)` is not reproduced; the future caller must supply a numeric tag, and this module applies Python's first-12-decimal-digits rule. Empty workspace paths are treated as absent, matching the Python CLI. Other file writes follow Python's best-effort behavior, including symlink following and same-tag overwrite; the caller must provide an approved workspace path. No live OpenShell or end-to-end command flow was run. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
+This unit does not add a Rust binary, argument parser, search command, browser fallback or Docker cutover. The active OpenShell `/execute` command remains Python. Python's process-salted `hash(url)` is not reproduced; the future caller must supply a numeric tag, and this module applies Python's first-12-decimal-digits rule. Empty workspace paths are treated as absent, matching the Python CLI. Other file writes follow Python's best-effort behavior, including symlink following and same-tag overwrite; the caller must provide an approved workspace path. No live OpenShell or end-to-end command flow was run. GitHub Actions are unavailable due to account billing limits; no CI result is claimed.
