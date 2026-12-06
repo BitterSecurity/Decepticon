@@ -13,6 +13,8 @@ real HTTP requests on a temporary Unix socket. It checked the start route,
 encoded engagement query, `starting` to `running` to `stopped` reminders,
 deduplication, and isolation from another engagement's workload. The
 existing `agent::tests` suite passed 16/16 after the graph builder change.
+The server now shares one notification middleware across graph recompiles;
+the socket test exercises deduplication through a cloned middleware handle.
 The tool obtains its engagement tag from the run's `configurable` context,
 with the Python-compatible operator environment fallback. It does not read
 the agent's checkpoint state to choose the tag.
@@ -42,6 +44,12 @@ about 20 GiB free at this check.
 The local launcher socket at `$HOME/.decepticon/run/ops.sock` was a stale
 inode: `stat` reported mode `0600`, owner UID/GID `1000:1000`, and `nc -zU`
 returned connection refused. The Rust image runs as UID/GID `10001:10001`.
+An existing non-root Rust image mounted this socket read-only. Inside the
+container, `stat` still reported `0600 1000:1000`, and `test -r` returned
+`denied` under UID/GID `10001:10001`.
+Running that same image with `--user 1000:1000` returned `readable`. This
+supports a runtime UID mapping for the Linux launcher, but it does not prove
+the corresponding macOS or Windows Docker Desktop behavior.
 The launcher overlay currently mounts this socket into the `langgraph`
 service only. A cutover must preserve the socket's owner-only grant while
 making it reachable by the non-root Rust container; this PR does not change

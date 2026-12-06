@@ -237,7 +237,7 @@ pub fn tools(client: Arc<OpsClient>) -> Vec<ToolRef> {
 
 #[derive(Default)]
 struct TransitionState {
-    last: HashMap<(String, String), String>,
+    last: HashMap<String, (String, String)>,
 }
 
 pub struct OpsNotificationMiddleware {
@@ -267,8 +267,10 @@ impl OpsNotificationMiddleware {
             if record.get("engagement_id").and_then(Value::as_str) != Some(engagement) {
                 continue;
             }
-            let key = (engagement.to_owned(), name.to_owned());
-            let previous = transitions.last.insert(key, state.to_owned());
+            let previous = transitions
+                .last
+                .insert(name.to_owned(), (engagement.to_owned(), state.to_owned()))
+                .and_then(|(owner, previous)| (owner == engagement).then_some(previous));
             if previous.as_deref() == Some(state)
                 || !matches!(state, "running" | "stopped" | "unknown")
             {

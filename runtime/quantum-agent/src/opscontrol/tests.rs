@@ -74,8 +74,9 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
     assert_eq!(client.health().await.unwrap()["backend"], "test");
     client.stop("ad").await.unwrap();
     client.cleanup("eng 1").await.unwrap();
-    let notification = OpsNotificationMiddleware::new(client);
-    assert_eq!(notification.poll("eng-1").await, None);
+    let notification = Arc::new(OpsNotificationMiddleware::new(client));
+    let reused_graph_notification = notification.clone();
+    assert_eq!(reused_graph_notification.poll("eng-1").await, None);
     let ready = notification.poll("eng-1").await.unwrap();
     assert!(ready.contains("starting->running"));
     assert!(!ready.contains("c2-havoc"));
@@ -87,6 +88,7 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
             .unwrap()
             .contains("running->stopped")
     );
+    assert_eq!(notification.transitions.lock().unwrap().last.len(), 1);
     assert!(
         requests
             .lock()

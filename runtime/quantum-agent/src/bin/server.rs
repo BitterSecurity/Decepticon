@@ -287,6 +287,12 @@ fn main() {
             setup.graph(&graph_id, move || environment.build(&role_name))?;
             setup.describe(&graph_id, &spec.description);
         }
+        #[cfg(unix)]
+        let ops_notification = opscontrol.as_ref().map(|client| {
+            Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
+        });
+        #[cfg(not(unix))]
+        let ops_notification: Option<MiddlewareRef> = None;
         setup.graph("decepticon", move || {
             let subagents = roles::compile_standard_subagents(|spec| {
                 specialist_environment.build_delegated(&spec.name)
@@ -298,12 +304,6 @@ fn main() {
                 .unwrap_or_default();
             #[cfg(not(unix))]
             let ops_tools = Vec::new();
-            #[cfg(unix)]
-            let ops_notification = opscontrol.as_ref().map(|client| {
-                Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
-            });
-            #[cfg(not(unix))]
-            let ops_notification = None;
             let mut coordinator_tools =
                 decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
             coordinator_tools.extend(ops_tools);
@@ -327,7 +327,7 @@ fn main() {
                         model_config.clone(),
                     ))),
                 },
-                ops_notification,
+                ops_notification.clone(),
             )
         })?;
         Ok(())
