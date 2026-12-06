@@ -1,6 +1,6 @@
 # Public repository file audit — 2026-12-06
 
-PR: pending.
+PR: [#1255](https://github.com/BitterSecurity/Decepticon/pull/1255).
 
 ## Scope and decision
 
