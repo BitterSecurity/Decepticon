@@ -39,14 +39,13 @@ that every Codex hook was discovered or approved.
 
 ## Source and reviews
 
-Use the existing Entire GitHub mirror as `origin`, with `github` retained for
-GitHub inspection. The two remote main refs were compared before setup. Do not
-detach the mirror. GitHub remains the upstream source and protection authority.
-Trails group intent, branches, captured sessions and review evidence; a
-GitHub-backed change uses a linked GitHub PR for CI/merging. Trail and GitHub
-approvals are separate. Follow both sets of applicable gates without force or
-bypass. Hosted Actions may be unavailable; retain actual local verification and
-report the observed hosted-check status.
+If using Entire, preserve the configured mirror and its Trail review gate;
+Trails group intent, branches, captured sessions and review evidence. The
+earlier setup used an Entire GitHub mirror as `origin` and retained `github`
+for inspection. GitHub remains the upstream source and protection authority
+for every contributor. Use linked GitHub PRs and follow applicable review
+gates without force or bypass. Hosted Actions may be unavailable; retain
+actual local verification and report the observed hosted-check status.
 
 ## Historical local installation, 2026-11-15
 
@@ -132,9 +131,8 @@ does not erase historical commits.
 indexing, query latency, coverage and remaining rollout checks. These are local
 observations from the earlier setup, not a performance improvement claim. Graph
 queries returned source locations; the source anchors are checked separately.
-Parser limitations remain
-visible. Runtime tests and production builds are unnecessary for this config-only
-change; no application code is modified.
+Parser limitations remain visible. Runtime tests and production builds are
+unnecessary for this config-only change; no application code is modified.
 
 ## Official references
 

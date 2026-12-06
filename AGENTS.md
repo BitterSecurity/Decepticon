@@ -51,12 +51,12 @@ Use Axum when adding or porting Rust HTTP server code.
 
 Use the official Entire skills when Entire is enabled locally. See
 [setup and qualification](docs/operations/entire-native-development-20261115.md).
-Keep GitHub-backed mirrors and both review gates; do not detach or bypass gates.
-Keep Brain local-only with `ENTIRE_BRAIN_NO_EGRESS=1` in the operator's environment.
-Before opening or updating
-a PR, update the single root CHAGELOG.md and link it from the PR description.
-Keep checkpoint uploads disabled for public source; do not attach sessions
-containing private work.
+If using Entire, preserve its configured mirror and Trail review gate; do not
+detach or bypass them. Every PR still follows the repository's GitHub review
+protections. Keep Brain local-only with `ENTIRE_BRAIN_NO_EGRESS=1` in the
+operator's environment. Before opening or updating a PR, update the single
+root CHAGELOG.md and link it from the PR description. Keep checkpoint uploads
+disabled for public source; do not attach sessions containing private work.
 
 # Model credential binding
 
