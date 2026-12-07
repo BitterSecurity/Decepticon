@@ -121,6 +121,16 @@ pub fn standard_tools(
     admitted_web: &[ToolRef],
     backend: &BackendRef,
 ) -> Vec<ToolRef> {
+    if name == "exploit" {
+        let mut tools = vec![
+            crate::references::poc::tool(),
+            crate::research::lookup::tool(),
+            crate::references::payloads::tool(),
+            crate::references::methodology::tool(),
+        ];
+        tools.extend_from_slice(admitted_bash);
+        return tools;
+    }
     let mut tools = if name == "finding_reporter" {
         vec![
             crate::reporting::cvss::tool(),
@@ -359,12 +369,18 @@ mod tests {
         assert_eq!(reporter_tools[3].name(), "mitre_lookup_tactic");
         assert_eq!(reporter_tools[4].name(), "mitre_lookup_group");
         let exploit_tools = standard_tools("exploit", &[], &[], &backend);
-        assert_eq!(exploit_tools.len(), 7);
-        assert_eq!(exploit_tools[0].name(), "mitre_lookup_technique");
-        assert_eq!(exploit_tools[3].name(), "cve_poc_lookup");
-        assert_eq!(exploit_tools[4].name(), "methodology_lookup");
-        assert_eq!(exploit_tools[5].name(), "payload_search");
-        assert_eq!(exploit_tools[6].name(), "cve_lookup");
+        assert_eq!(
+            exploit_tools
+                .iter()
+                .map(|tool| tool.name())
+                .collect::<Vec<_>>(),
+            [
+                "cve_poc_lookup",
+                "cve_lookup",
+                "payload_search",
+                "methodology_lookup"
+            ]
+        );
         for role in [
             "exploit",
             "osint_operator",
@@ -471,6 +487,37 @@ mod tests {
                 "killchain_suggest",
                 "methodology_lookup",
                 "references_hydrate",
+            ]
+        );
+    }
+
+    #[test]
+    fn exploit_tools_match_python_factory_without_extra_killchain_tools() {
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        let bash_tools: Vec<ToolRef> = ["bash", "bash_output", "bash_kill", "bash_status"]
+            .into_iter()
+            .map(|name| {
+                tool_fn(
+                    name,
+                    "admitted tool",
+                    json!({"type":"object"}),
+                    |_, _| async { Ok::<_, Fail>(json!("")) },
+                )
+                .into_ref()
+            })
+            .collect();
+        let selected = standard_tools("exploit", &bash_tools, &[], &backend);
+        assert_eq!(
+            selected.iter().map(|tool| tool.name()).collect::<Vec<_>>(),
+            [
+                "cve_poc_lookup",
+                "cve_lookup",
+                "payload_search",
+                "methodology_lookup",
+                "bash",
+                "bash_output",
+                "bash_kill",
+                "bash_status",
             ]
         );
     }
