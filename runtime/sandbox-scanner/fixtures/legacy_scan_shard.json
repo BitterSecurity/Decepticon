@@ -1,0 +1,128 @@
+{
+  "all": {
+    "files_scanned": 5,
+    "hits": [
+      {
+        "line": 5,
+        "path": "$ROOT/routes/app.py",
+        "score": 1.0,
+        "sink_kind": "os_exec",
+        "snippet": "    host = request.args.get('host')\n    os.system(f'ping -c 1 {host}')",
+        "source_hits": [
+          "http_param"
+        ]
+      },
+      {
+        "line": 2,
+        "path": "$ROOT/src/env.js",
+        "score": 1.0,
+        "sink_kind": "code_exec",
+        "snippet": "const apiKey = process.env.API_KEY;\nchild_process.exec(apiKey);",
+        "source_hits": [
+          "env"
+        ]
+      },
+      {
+        "line": 2,
+        "path": "$ROOT/src/env.js",
+        "score": 1.0,
+        "sink_kind": "os_exec",
+        "snippet": "const apiKey = process.env.API_KEY;\nchild_process.exec(apiKey);",
+        "source_hits": [
+          "env"
+        ]
+      },
+      {
+        "line": 3,
+        "path": "$ROOT/routes/search.py",
+        "score": 0.9,
+        "sink_kind": "sql",
+        "snippet": "def search(q, cursor):\n    cursor.execute(\"SELECT * FROM products WHERE name='\" + q + \"'\")",
+        "source_hits": []
+      }
+    ],
+    "hits_returned": 4,
+    "shard_idx": 0,
+    "shard_total": 1
+  },
+  "maxhits2": {
+    "files_scanned": 5,
+    "hits": [
+      {
+        "line": 5,
+        "path": "$ROOT/routes/app.py",
+        "score": 1.0,
+        "sink_kind": "os_exec",
+        "snippet": "    host = request.args.get('host')\n    os.system(f'ping -c 1 {host}')",
+        "source_hits": [
+          "http_param"
+        ]
+      },
+      {
+        "line": 3,
+        "path": "$ROOT/routes/search.py",
+        "score": 0.9,
+        "sink_kind": "sql",
+        "snippet": "def search(q, cursor):\n    cursor.execute(\"SELECT * FROM products WHERE name='\" + q + \"'\")",
+        "source_hits": []
+      }
+    ],
+    "hits_returned": 2,
+    "shard_idx": 0,
+    "shard_total": 1
+  },
+  "shard0": {
+    "files_scanned": 3,
+    "hits": [
+      {
+        "line": 5,
+        "path": "$ROOT/routes/app.py",
+        "score": 1.0,
+        "sink_kind": "os_exec",
+        "snippet": "    host = request.args.get('host')\n    os.system(f'ping -c 1 {host}')",
+        "source_hits": [
+          "http_param"
+        ]
+      }
+    ],
+    "hits_returned": 1,
+    "shard_idx": 0,
+    "shard_total": 2
+  },
+  "shard1": {
+    "files_scanned": 2,
+    "hits": [
+      {
+        "line": 2,
+        "path": "$ROOT/src/env.js",
+        "score": 1.0,
+        "sink_kind": "code_exec",
+        "snippet": "const apiKey = process.env.API_KEY;\nchild_process.exec(apiKey);",
+        "source_hits": [
+          "env"
+        ]
+      },
+      {
+        "line": 2,
+        "path": "$ROOT/src/env.js",
+        "score": 1.0,
+        "sink_kind": "os_exec",
+        "snippet": "const apiKey = process.env.API_KEY;\nchild_process.exec(apiKey);",
+        "source_hits": [
+          "env"
+        ]
+      },
+      {
+        "line": 3,
+        "path": "$ROOT/routes/search.py",
+        "score": 0.9,
+        "sink_kind": "sql",
+        "snippet": "def search(q, cursor):\n    cursor.execute(\"SELECT * FROM products WHERE name='\" + q + \"'\")",
+        "source_hits": []
+      }
+    ],
+    "hits_returned": 3,
+    "shard_idx": 1,
+    "shard_total": 2
+  }
+}
