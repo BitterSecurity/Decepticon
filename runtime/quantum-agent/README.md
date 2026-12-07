@@ -48,9 +48,13 @@ and report scope context still need the Rust replacements.
 
 `opplan` models the full objective and fact JSON records and validates
 dependency, parent, fact and completion graphs. Its ready-leaf order matches
-Python-recorded plans. The Rust graph now registers its plan tools, persistent
-loading, workflow pins, and guarded `task()` dispatch. Live CLI/TUI parity is
-still unverified.
+Python-recorded plans. The coordinator registers `commit_opplan`,
+`update_objective`, guarded `task()` dispatch, workflow pins, and persistent
+plan loading. Live CLI/TUI parity remains a v3 gate.
+The `search` module ports the Python search session and receipt checkpoint
+records, task-event merge rules, plan review, and objective readiness. The
+coordinator does not yet register the SearchRuntime middleware or artifact
+tools. These records do not make Python checkpoints resumable in Rust.
 
 `ModelOverrideMiddleware` is mounted in the model-override slot. It accepts
 the global `model_override` state/context value or a role entry in
