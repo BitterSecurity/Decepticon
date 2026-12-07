@@ -27,6 +27,9 @@ Windows C: was approximately 19.8 GiB free during these checks.
 | `cargo check --locked --all-targets` | Passed. |
 | Standard role slot test | 1 passed; exactly Analyst, Contract Auditor and AD Operator receive `kg`. |
 | Live Quantum graph with Neo4j 5.26.28 | 1 passed. Analyst called real `kg_record`, created one Host scoped to engagement A, kept engagement B empty, and persisted trusted `created_by=analyst` and `source_episode_id=kg-live-1`. The next graph invocation exposed the refreshed one-node summary to the model. |
+| Local server without Neo4j settings | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with the default in-memory API store. |
+| Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
+| Partial Neo4j settings | A server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. |
 | Full `cargo test --locked --all-targets` | 317 library, 2 reference binary, 1 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
 | `cargo clippy --locked --all-targets -- -D warnings` | Passed. |
 | Rustfmt and `git diff --check` | Passed. |
