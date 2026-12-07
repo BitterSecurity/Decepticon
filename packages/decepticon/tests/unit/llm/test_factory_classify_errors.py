@@ -115,6 +115,23 @@ class TestActionableMessageFatalLabel:
         # Existing remediation text preserved (regression).
         assert "rejected the request (400)" in msg
 
+    def test_proxy_model_not_found_is_not_reported_as_transport_failure(self):
+        exc = _exc_with_status(
+            "ProxyModelNotFoundError", 400,
+            "Error code: 400 - Invalid model name passed in model=custom/missing. "
+            "Call /v1/models on the proxy.",
+        )
+        with pytest.raises(RuntimeError) as info:
+            _reraise_with_actionable_message(exc, "custom/missing")
+        assert "not available through the LiteLLM proxy" in str(info.value)
+        assert "LLM proxy unreachable" not in str(info.value)
+
+    def test_connect_error_still_reports_unreachable_proxy(self):
+        with pytest.raises(RuntimeError, match="LLM proxy unreachable"):
+            _reraise_with_actionable_message(
+                httpx.ConnectError("connection refused"), "custom/missing"
+            )
+
     def test_400_invalid_model_names_static_and_dynamic_proxy_configuration(self):
         exc = _exc_with_status(
             "BadRequestError",
