@@ -66,9 +66,13 @@ approval and other non-provider failures propagate without trying another
 model. The summarization slot clones the Harness helper for each model call;
 an integer `autocompact` setting supplies its token trigger and 10% keep
 budget, with a 256-token floor. Python-recorded merge cases and scripted
-graph calls cover fallback and compaction behavior. Python runtime status
-persistence, summary effort settings, compaction events and local API/CLI
-switching still need porting or
+graph calls cover fallback and compaction behavior. The Rust model-fallback
+slot emits a `runtime_status` custom event before each model attempt, including
+the effective route, effort, autocompact setting, approximate context tokens
+and any known model context window. It emits `model_fallback_engaged` after
+the fallback status so the current CLI retains the fallback attempt number.
+Runtime status event-log persistence, summary effort settings, compaction
+events and local API/CLI switching still need porting or
 end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
 research telemetry and live CLI/TUI flow remain unverified.
