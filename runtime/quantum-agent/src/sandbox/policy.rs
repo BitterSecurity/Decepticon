@@ -4,8 +4,8 @@
 use std::collections::{HashMap, HashSet};
 
 use openshell_sdk::raw::proto::{
-    FilesystemPolicy, NetworkAccessPreset, NetworkBinary, NetworkEndpoint, NetworkEnforcementMode,
-    NetworkPolicyRule, SandboxPolicy,
+    FilesystemPolicy, LandlockPolicy, NetworkAccessPreset, NetworkBinary, NetworkEndpoint,
+    NetworkEnforcementMode, NetworkPolicyRule, ProcessPolicy, SandboxPolicy,
 };
 use serde::Deserialize;
 
@@ -27,7 +27,22 @@ const BASELINE_READ_WRITE: &[&str] = &["/tmp", "/dev/null"];
 struct PolicyWire {
     version: u32,
     filesystem_policy: FilesystemWire,
+    landlock: LandlockWire,
+    process: ProcessWire,
     network_policies: HashMap<String, RuleWire>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LandlockWire {
+    compatibility: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProcessWire {
+    run_as_user: String,
+    run_as_group: String,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +93,12 @@ pub fn compiled_to_proto(compiled: &CompiledRoePolicy) -> Result<SandboxPolicy, 
     if wire.version != 1 || !wire.filesystem_policy.include_workdir {
         return Err("Unsupported RoE OpenShell policy version or filesystem scope".into());
     }
+    if wire.landlock.compatibility != "hard_requirement" {
+        return Err("OpenShell RoE requires fail-closed Landlock".into());
+    }
+    if wire.process.run_as_user != "1000" || wire.process.run_as_group != "1000" {
+        return Err("OpenShell RoE requires workload UID:GID 1000:1000".into());
+    }
     let mut network_policies = HashMap::new();
     for (key, rule) in wire.network_policies {
         let mut endpoints = Vec::with_capacity(rule.endpoints.len());
@@ -126,6 +147,13 @@ pub fn compiled_to_proto(compiled: &CompiledRoePolicy) -> Result<SandboxPolicy, 
             include_workdir: wire.filesystem_policy.include_workdir,
             read_only: wire.filesystem_policy.read_only,
             read_write: wire.filesystem_policy.read_write,
+        }),
+        landlock: Some(LandlockPolicy {
+            compatibility: wire.landlock.compatibility,
+        }),
+        process: Some(ProcessPolicy {
+            run_as_user: wire.process.run_as_user,
+            run_as_group: wire.process.run_as_group,
         }),
         network_policies,
         ..Default::default()
@@ -206,6 +234,7 @@ mod tests {
     use super::super::roe::{PolicyOptions, compile_openshell_policy};
     use super::*;
     use serde_json::json;
+    use sha2::Digest;
 
     fn policy() -> SandboxPolicy {
         let options = PolicyOptions::from_values(&HashMap::new()).expect("options");
@@ -220,6 +249,18 @@ mod tests {
     fn compiled_policy_preserves_enforced_host_and_cidr_endpoints() {
         let policy = policy();
         assert_eq!(policy.version, 1);
+        assert_eq!(
+            policy.landlock.as_ref().expect("landlock").compatibility,
+            "hard_requirement"
+        );
+        assert_eq!(
+            policy.process.as_ref().expect("process").run_as_user,
+            "1000"
+        );
+        assert_eq!(
+            policy.process.as_ref().expect("process").run_as_group,
+            "1000"
+        );
         assert_eq!(
             policy.filesystem.as_ref().expect("filesystem").read_write,
             ["/dev/ptmx", "/dev/tty", "/dev/pts"]
@@ -294,14 +335,38 @@ mod tests {
     fn changed_process_and_workdir_policy_are_rejected() {
         let compiled = policy();
         let mut effective = compiled.clone();
-        effective.process = Some(Default::default());
-        assert!(effective_policy_matches(&effective, &compiled).is_err());
         effective.process = None;
+        assert!(effective_policy_matches(&effective, &compiled).is_err());
+        effective = compiled.clone();
+        effective.landlock = None;
+        assert!(effective_policy_matches(&effective, &compiled).is_err());
+        effective = compiled.clone();
         effective
             .filesystem
             .as_mut()
             .expect("filesystem")
             .include_workdir = false;
         assert!(effective_policy_matches(&effective, &compiled).is_err());
+    }
+
+    #[test]
+    fn weakened_native_startup_policy_is_refused_even_with_a_matching_hash() {
+        let options = PolicyOptions::from_values(&HashMap::new()).expect("options");
+        let mut compiled = compile_openshell_policy(&json!({"in_scope":["example.com"]}), &options);
+        for (field, value) in [
+            ("landlock", json!({"compatibility":"best_effort"})),
+            ("process", json!({"run_as_user":"0","run_as_group":"0"})),
+        ] {
+            let original = compiled.policy[field].clone();
+            compiled.policy[field] = value;
+            compiled.canonical_hash = format!(
+                "{:x}",
+                sha2::Sha256::digest(
+                    super::super::roe::python_canonical(&compiled.policy).unwrap()
+                )
+            );
+            assert!(compiled_to_proto(&compiled).is_err());
+            compiled.policy[field] = original;
+        }
     }
 }

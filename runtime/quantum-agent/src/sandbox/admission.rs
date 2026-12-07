@@ -76,6 +76,45 @@ fn identity(
     ))
 }
 
+fn verify_workload_identity(sandbox: &Sandbox, policy: &SandboxPolicy) -> Result<(), String> {
+    let Some(process) = policy.process.as_ref() else {
+        return Ok(());
+    };
+    for selector in [&process.run_as_user, &process.run_as_group] {
+        if selector
+            .parse::<u32>()
+            .ok()
+            .filter(|value| *value > 0)
+            .is_none()
+        {
+            return Err("OpenShell workload policy must select a nonroot numeric identity".into());
+        }
+    }
+    let expected = format!(
+        "Resolved workload UID:GID is {}:{}",
+        process.run_as_user, process.run_as_group
+    );
+    let status = sandbox
+        .status
+        .as_ref()
+        .ok_or("OpenShell sandbox has no status")?;
+    let mut conditions = status
+        .conditions
+        .iter()
+        .filter(|condition| condition.r#type == "WorkloadIdentity");
+    let condition = conditions
+        .next()
+        .ok_or("OpenShell workload identity was not reported")?;
+    if conditions.next().is_some()
+        || condition.status != "True"
+        || condition.reason != "DriverResolved"
+        || condition.message != expected
+    {
+        return Err("OpenShell workload identity does not match compiled policy".into());
+    }
+    Ok(())
+}
+
 /// Verify gateway observations on both sides of policy/ACK reads. This is an
 /// observation; the transport still rechecks a trusted current admission on
 /// every operation.
@@ -90,6 +129,7 @@ pub fn verify_runtime_snapshot(
 ) -> Result<VerifiedRuntime, String> {
     let (sandbox_id, runtime_generation, before_version) =
         identity(before, workspace, binding_digest)?;
+    verify_workload_identity(before, compiled_policy)?;
     if config.version == 0 {
         return Err("OpenShell sandbox config has no admitted policy".into());
     }
@@ -112,6 +152,7 @@ pub fn verify_runtime_snapshot(
         return Err("OpenShell effective policy has no matching loaded acknowledgement".into());
     }
     let (after_id, after_generation, after_version) = identity(after, workspace, binding_digest)?;
+    verify_workload_identity(after, compiled_policy)?;
     if after_id != sandbox_id
         || after_version != config.version
         || before_version != config.version
@@ -386,7 +427,8 @@ impl LocalAdmissionSource {
 mod tests {
     use super::*;
     use openshell_sdk::raw::proto::{
-        FilesystemPolicy, ObjectMeta, SandboxPolicyRevision, SandboxStatus,
+        FilesystemPolicy, ObjectMeta, ProcessPolicy, SandboxCondition, SandboxPolicyRevision,
+        SandboxStatus,
     };
     use prost_types::Timestamp;
     use std::collections::HashMap;
@@ -416,6 +458,10 @@ mod tests {
                 include_workdir: true,
                 ..Default::default()
             }),
+            process: Some(ProcessPolicy {
+                run_as_user: "1000".into(),
+                run_as_group: "1000".into(),
+            }),
             ..Default::default()
         };
         let before = Sandbox {
@@ -427,6 +473,13 @@ mod tests {
             }),
             status: Some(SandboxStatus {
                 phase: SandboxPhase::Ready as i32,
+                conditions: vec![SandboxCondition {
+                    r#type: "WorkloadIdentity".into(),
+                    status: "True".into(),
+                    reason: "DriverResolved".into(),
+                    message: "Resolved workload UID:GID is 1000:1000".into(),
+                    ..Default::default()
+                }],
                 current_policy_version: 1,
                 main_process_started_time: Some(Timestamp {
                     seconds: 5,
@@ -534,6 +587,48 @@ mod tests {
             .is_err()
         );
         policy.version = 2;
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn missing_or_root_workload_identity_fails_admission() {
+        let (mut before, config, status, policy) = fixture();
+        before.status.as_mut().unwrap().conditions.clear();
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+        before
+            .status
+            .as_mut()
+            .unwrap()
+            .conditions
+            .push(SandboxCondition {
+                r#type: "WorkloadIdentity".into(),
+                status: "True".into(),
+                reason: "DriverResolved".into(),
+                message: "Resolved workload UID:GID is 0:0".into(),
+                ..Default::default()
+            });
         assert!(
             verify_runtime_snapshot(
                 &before,

@@ -15,7 +15,9 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed changelog status correction ([PR #1308](https://github.com/BitterSecurity/Decepticon/pull/1308)): reconcile 16 entries with their already merged pull requests. This changes release records only; it does not release a package or change runtime behavior.
+- Proposed native OpenShell startup confinement ([#1270](https://github.com/BitterSecurity/Decepticon/pull/1270), [issue #1266](https://github.com/BitterSecurity/Decepticon/issues/1266)): require Landlock `hard_requirement` and workload UID:GID 1000:1000 in the Rust engagement policy. The changed policy hash creates a new sandbox binding; admission checks the resolved identity. The legacy Python Compose service keeps its root-run entrypoint behavior. The current-source image and live OpenShell checks remain pending, so this is not an OSS release or deployment. [Verification and limits](docs/verification/rust-openshell-native-startup-policy-20261207.md).
+
+- Merged changelog status correction ([PR #1308](https://github.com/BitterSecurity/Decepticon/pull/1308)): reconcile 16 entries with their already merged pull requests. This changes release records only; it does not release a package or change runtime behavior.
 
 - Merged Quantum compaction event-log parity ([PR #1307](https://github.com/BitterSecurity/Decepticon/pull/1307), [issue #1305](https://github.com/BitterSecurity/Decepticon/issues/1305)): persist `compact.start`, `compact.end`, and `compact.summarization_skipped` in the engagement `events.jsonl` alongside the existing custom stream. Reuse the locked, symlink-safe writer; missing or unwritable workspaces do not stop a run. Local Rust tests and mock-model API flows passed. The default Python service is unchanged; final Docker, provider-backed, OpenShell, and checkpoint parity remain under #1254. [Local measurements](docs/verification/quantum-compaction-event-log-20261208.md).
 
