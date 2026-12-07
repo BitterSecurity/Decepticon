@@ -40,8 +40,10 @@ selects the admitted OpenShell session.
 
 ## Verification and limits
 
-Checks on isolated branch `feat/quantum-browser-tool-bridge`, integrated with
-`origin/main` `77981e7c69e4e3053ce9b133a8b725de4d3cc079`:
+Checks on isolated branch `feat/quantum-browser-tool-bridge`, based on
+`origin/main` `77981e7c69e4e3053ce9b133a8b725de4d3cc079` and stacked on
+draft PR #1285's Exploit and OSINT role changes. The measured Cargo results
+below predate this stack merge and do not validate its combined source:
 
 | Check | Result |
 | --- | --- |
@@ -86,7 +88,9 @@ including `verifier`, remain unregistered; only the standard
 evidence of end-to-end browser parity or v3.0.0 readiness. No real browser,
 OpenShell session, CLI, or TUI was exercised here.
 
-Draft PR #1285 separately addresses the Rust `exploit` and `osint_operator`
-non-browser tool order. `finding_verifier` also lacks the workspace
-validation tool tracked by draft PR #1263. This change preserves the browser
-group's placement, not the complete role tool contracts.
+Draft PR #1285 supplies the Rust `exploit` and `osint_operator` non-browser
+tool order beneath this branch. The combined `exploit` role selects its four
+reference tools, then admitted Bash, then admitted browser tools. A final-source
+Cargo rerun is required to verify the combined role wiring. `finding_verifier`
+also lacks the workspace validation tool tracked by draft PR #1263. The
+browser group's placement does not establish complete role parity.
