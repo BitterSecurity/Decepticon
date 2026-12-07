@@ -34,3 +34,11 @@ and `git diff --check` passed. This does not execute the KG tools.
 Windows C: free space was 5,261,754,368 bytes after those checks, below the
 user-set 5 GiB build admission. Current-head Cargo tests/Clippy, live
 Neo4j isolation, final image, and CLI/TUI behavior remain unmeasured.
+
+## Stacked browser-source verification (2026-12-08)
+
+On #1286 code head `63171564`, which includes updated #1285, the focused
+`kg_compat::tests` passed 5/5 and the serial Rust library suite passed 378
+with seven existing environment-dependent ignores. Library/binary Clippy
+passed with `-D warnings`. The exact #1285 standalone head still needs its
+own Cargo run; live Neo4j isolation remains unmeasured.
