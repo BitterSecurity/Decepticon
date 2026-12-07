@@ -169,5 +169,25 @@ An OpenShell workload, time-window interruption/resumption, CLI/TUI session,
 Docker build from this head, cross-platform socket mapping, and Python-to-Rust
 checkpoint migration remain to be measured before switching the installed
 stack. The shared build coordinator refused
-new large builds while Windows C: free space was below its 25 GiB threshold;
-no gate was bypassed.
+new large builds while Windows C: free space was below the then configured
+25 GiB threshold; no gate was bypassed.
+
+
+## Latest main configuration verification (2026-12-08)
+
+A clean verification worktree merged PR #1260 with remote main
+`75e3f1ddf7b928fa3d05ddd511999d7600badfc8` without rewriting history.
+Only `CHAGELOG.md` conflicted; the proposed preview entry and newer merged
+entries were retained. On the combined source, Docker Compose rendered the
+base plus Quantum overlay with a disposable `.env` copied from `.env.example`.
+The JSON output confirmed UID:GID `1000:1000`, the chosen `zai/glm-5.3`
+LiteLLM alias, default browser provider `obscura`, no inherited `env_file`
+or master-key environment variable, only the management network, healthy
+LiteLLM/Neo4j/Quantum PostgreSQL dependencies, and a disabled resumer
+healthcheck. The temporary `.env` and JSON render were removed; the worktree
+is clean.
+
+Windows C: free space was 5,312,421,888 bytes after the render, below the
+current user-set 5 GiB build admission. This is a configuration measurement
+only. A current-source image, real model run, OpenShell workload, time-window
+resumption, and CLI/TUI session remain unmeasured.
