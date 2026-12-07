@@ -184,9 +184,11 @@ mod tests {
 
     #[test]
     fn recorded_tool_list_includes_file_and_browser_sources() {
-        assert_eq!(tool_names().len(), 55);
+        assert_eq!(tool_names().len(), 57);
         assert!(tool_names().contains("read_file"));
         assert!(tool_names().contains("browser_snapshot"));
+        assert!(tool_names().contains("kg_add_candidate"));
+        assert!(tool_names().contains("kg_record"));
         assert!(!tool_names().contains("write_file"));
     }
 }

@@ -50,3 +50,8 @@ operations.
   Rust format and `git diff --check` passed. This source-only check does not
   replace the earlier HTTP tests or a final-image CLI/TUI run. The shared
   focused-build admission was still unavailable below 10 GiB C: free.
+- After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
+  the RoE route and CLI integration remain source-only until focused Cargo,
+  Clippy, and the actual current-image CLI/TUI flow are rerun. This human
+  document preflight returns validation and a digest; OpenShell still owns
+  execution admission and target policy.
