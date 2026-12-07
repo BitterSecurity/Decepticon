@@ -212,7 +212,6 @@ const model: Command = {
     const epoch = ++commandEpoch;
     const arg = args.trim();
 
-    // No arg → list only local candidates registered on the live proxy.
     if (arg === "") {
       const current = getModelOverride();
       const env = modelEnvironment();
@@ -278,7 +277,7 @@ const model: Command = {
     const env = modelEnvironment();
     const available = Object.values(configuredModelGroups(SUPPORTED_MODELS, env)).flat();
     if (!available.includes(arg)) {
-      ctx.addSystemEvent(`Model '${arg}' has no configured route for this installation. Use /model to list available candidates.`);
+      ctx.addSystemEvent(`Model '${arg}' has no configured route for this installation. Use /model to list registered routes.`);
       return;
     }
     let registered: Set<string>;
