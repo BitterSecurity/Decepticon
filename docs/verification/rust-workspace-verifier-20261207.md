@@ -38,3 +38,8 @@ test deleted each failed sandbox and waited for deletion. The obsolete test
 images were removed after diagnosis. A fresh image built from the current
 sandbox Dockerfile and a passing live verifier run are still required; the
 published image is not evidence of #1263 end-to-end parity.
+
+After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+Rust format and `git diff --check` passed. This source-only check does not
+replace the earlier focused/full library results or the missing current-source
+OpenShell sandbox run. C: remained below the 25 GiB full-image admission.
