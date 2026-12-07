@@ -31,7 +31,22 @@ it("offers only the configured provider in the picker and completion", () => {
   expect(model.complete?.("openai/")).toEqual([]);
 });
 
-it("keeps manual IDs and clear available for BYOK routes", () => {
+it("rejects unconfigured IDs without replacing the active model", () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  vi.stubEnv("DECEPTICON_AUTH_CLAUDE_CODE", "true");
+  setModelOverride("openai/gpt-5.4");
+  for (const id of ["unknown/not-registered", "custom/new-model", "openai/gpt-5.5", "auth/claude-not-registered"]) {
+    expect(run(id).events.at(-1)).toContain("no configured route");
+    expect(getModelOverride()).toBe("openai/gpt-5.4");
+  }
+});
+
+it("keeps explicitly configured dynamic IDs and clear available", () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_LITELLM_MODELS", "custom/new-model");
+  vi.stubEnv("CUSTOM_OPENAI_API_BASE", "http://localhost:8000/v1");
+  vi.stubEnv("CUSTOM_OPENAI_API_KEY", "x".repeat(24));
   const events = run("custom/new-model").events;
   expect(events.at(-1)).toContain("Model override set: custom/new-model");
   expect(getModelOverride()).toBe("custom/new-model");

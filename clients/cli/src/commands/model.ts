@@ -16,7 +16,7 @@
 import type { Command } from "./types.js";
 import { setModelOverride, getModelOverride } from "./modelOverride.js";
 import { CURRENT_PROD_MODELS } from "./currentProdModels.js";
-import { configuredModelGroups, isConfiguredModel, modelEnvironment } from "./modelAvailability.js";
+import { configuredModelGroups, modelEnvironment } from "./modelAvailability.js";
 
 const SUPPORTED_MODELS: Record<string, string[]> = {
   // Cloud Anthropic
@@ -178,18 +178,6 @@ const SUPPORTED_MODELS: Record<string, string[]> = {
   ...CURRENT_PROD_MODELS,
 };
 
-function flatten(): string[] {
-  return [...new Set(Object.values(SUPPORTED_MODELS).flat())];
-}
-
-function isKnown(id: string): boolean {
-  // Exact match against the catalog. Local placeholders are skipped
-  // because they carry "<your ...>" hints, not real ids — users with
-  // local models should pass the resolved id (ollama_chat/foo etc.).
-  const exact = flatten().filter((m) => !m.includes("<"));
-  return exact.includes(id);
-}
-
 const model: Command = {
   name: "model",
   description: "Show or change the LLM model for this session",
@@ -232,7 +220,7 @@ const model: Command = {
           listed.add(id);
         }
       }
-      if (!configured.length) lines.push("  No configured routes found. Check the local .env or enter a custom model ID manually.");
+      if (!configured.length) lines.push("  No configured routes found. Check the local .env or configure a custom model route.");
       lines.push("");
       lines.push("Usage:");
       lines.push("  /model <id>     Switch the primary model for the next message");
@@ -248,17 +236,10 @@ const model: Command = {
       return;
     }
 
-    // Set
-    if (!isKnown(arg)) {
-      // Allow unknown ids — user may want to test a brand-new model
-      // not yet in the catalog. Surface a soft warning instead of
-      // refusing so the operator stays in control.
-      ctx.addSystemEvent(
-        `Note: '${arg}' is not in the built-in catalog. Sending anyway — ` +
-          `the model call will fail with a clear 404 if LiteLLM does not know it.`,
-      );
-    } else if (!isConfiguredModel(arg, modelEnvironment())) {
-      ctx.addSystemEvent(`Note: '${arg}' is in the catalog but has no configured route for this installation. The next model call may fail.`);
+    const available = Object.values(configuredModelGroups(SUPPORTED_MODELS, modelEnvironment())).flat();
+    if (!available.includes(arg)) {
+      ctx.addSystemEvent(`Model '${arg}' has no configured route for this installation. Use /model to list available candidates.`);
+      return;
     }
     setModelOverride(arg);
     ctx.addSystemEvent(
