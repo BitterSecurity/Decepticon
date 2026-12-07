@@ -440,6 +440,17 @@ fn explicit_url_port(target: &str) -> Option<u16> {
     host_port.rsplit_once(':')?.1.parse().ok()
 }
 
+fn python_url_hostname(raw_url: &str) -> Option<String> {
+    let authority = raw_url.split_once("://")?.1.split(['/', '?', '#']).next()?;
+    let host_port = authority.rsplit('@').next()?;
+    let host = if let Some(bracketed) = host_port.strip_prefix('[') {
+        bracketed.split_once(']')?.0
+    } else {
+        host_port.split(':').next()?
+    };
+    (!host.is_empty()).then(|| host.to_lowercase())
+}
+
 fn nuclei(text: &str) -> ParsedScan {
     let mut observations = Vec::new();
     let (mut parsed, mut skipped) = (0, 0);
@@ -473,7 +484,7 @@ fn nuclei(text: &str) -> ParsedScan {
             && url.has_host()
         {
             observations.push(json!({"kind":"Entrypoint","key":format!("entrypoint::{target}"),"label":target,
-                "props":{"scheme":url.scheme(),"host":url.host_str().unwrap_or(""),"port":explicit_url_port(&target),"source":"nuclei"},
+                "props":{"scheme":url.scheme(),"host":python_url_hostname(&target).unwrap_or_default(),"port":explicit_url_port(&target),"source":"nuclei"},
                 "edges_out":[edge(&key,"HAS_VULN",0.4)]}));
         }
     }
@@ -508,12 +519,13 @@ fn httpx(text: &str) -> ParsedScan {
             continue;
         }
         let parsed_url = Url::parse(raw_url).ok();
-        let host = fallback(
-            field(&row, "host"),
-            parsed_url.as_ref().and_then(Url::host_str).unwrap_or(""),
-        )
-        .trim()
-        .to_ascii_lowercase();
+        let url_hostname = parsed_url
+            .as_ref()
+            .and_then(|_| python_url_hostname(raw_url))
+            .unwrap_or_default();
+        let host = fallback(field(&row, "host"), &url_hostname)
+            .trim()
+            .to_lowercase();
         if host.is_empty() {
             skipped += 1;
             continue;
@@ -750,6 +762,68 @@ mod tests {
                 "{target}"
             );
         }
+    }
+
+    #[test]
+    fn nuclei_uses_python_url_hostname_for_ipv6_and_unicode() {
+        for (target, host, port) in [
+            ("https://[::1]:443/path", "::1", json!(443)),
+            ("https://[::1]/path", "::1", Value::Null),
+            (
+                "https://USER:PASS@[2001:DB8::1]:8443/path",
+                "2001:db8::1",
+                json!(8443),
+            ),
+            (
+                "https://User@BÜCHER.example/path",
+                "bücher.example",
+                Value::Null,
+            ),
+        ] {
+            let result = scan(
+                ScannerKind::NucleiJsonl,
+                &json!({"matched-at":target}).to_string(),
+            );
+            let entrypoint = node(&result, "Entrypoint");
+            assert_eq!(entrypoint["props"]["host"], host, "{target}");
+            assert_eq!(entrypoint["props"]["port"], port, "{target}");
+        }
+    }
+
+    #[test]
+    fn httpx_url_hostname_fallback_preserves_python_ipv6_keys_and_ports() {
+        for (url, host, port) in [
+            ("https://[::1]:443/path", "::1", 443),
+            ("https://[::1]/path", "::1", 443),
+            ("http://USER@[2001:DB8::1]:8080/path", "2001:db8::1", 8080),
+            ("https://User@BÜCHER.example/path", "bücher.example", 443),
+        ] {
+            let result = scan(ScannerKind::HttpxJsonl, &json!({"url":url}).to_string());
+            assert_eq!(
+                node(&result, "Host")["key"],
+                format!("host::{host}"),
+                "{url}"
+            );
+            assert_eq!(
+                node(&result, "Service")["key"],
+                format!("service::{host}:{port}"),
+                "{url}"
+            );
+            assert_eq!(node(&result, "Entrypoint")["props"]["host"], host, "{url}");
+        }
+        let provided = scan(
+            ScannerKind::HttpxJsonl,
+            r#"{"url":"https://[::1]/","host":"[::1]"}"#,
+        );
+        assert_eq!(node(&provided, "Host")["key"], "host::[::1]");
+        let provided_unicode = scan(
+            ScannerKind::HttpxJsonl,
+            r#"{"url":"https://example.com/","host":"BÜCHER.example"}"#,
+        );
+        assert_eq!(
+            node(&provided_unicode, "Host")["key"],
+            "host::bücher.example"
+        );
     }
 
     #[test]
