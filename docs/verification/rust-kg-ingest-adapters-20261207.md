@@ -10,13 +10,13 @@ The Rust observations use the same `kind`, deterministic `key`, `label`, `props`
 
 On the isolated task branch from `origin/main` `5ed3cffe04f178171ec4353907ff3b649ff5bf1c`, with Rust 1.100, `CARGO_BUILD_JOBS=2`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, and a task-owned target:
 
-- Focused `cargo test --locked --lib research::kg_ingest::tests`: 12 passed. The earlier parity fix had 10 passed; before that fix, three regressions failed (7 passed, 3 failed). Before the IPv6 hostname fix, its two new regressions failed (10 passed, 2 failed).
-- Full `cargo test --locked --lib`: 329 passed, 6 ignored.
+- Focused `cargo test --locked --lib research::kg_ingest::tests`: 13 passed. The earlier parity fix had 10 passed; before that fix, three regressions failed (7 passed, 3 failed). Before the IPv6 hostname fix, its two new regressions failed (10 passed, 2 failed). The raw HTTPX path regression failed before its fix (0 passed, 1 failed) and passed afterward (1 passed).
+- Full `cargo test --locked --lib`: 330 passed, 6 ignored.
 - `cargo check --locked --lib`: passed.
 - `cargo clippy --locked --lib -- -D warnings`: passed.
 - `cargo fmt --all -- --check` and `git diff --check`: passed.
 
-The tests use representative inputs from the Python KG ingest unit fixtures and assert counts, keys, edges, severity, falsey fallback values, and AI evidence semantics. They also check DTD rejection, malformed tags and attributes, reject multiple XML roots and text outside the root, and ignore hosts nested below the `nmaprun` root. Nuclei and httpx tests distinguish explicit default ports from omitted ports, and check Python-compatible bracket removal, userinfo, case, and Unicode hostnames. A Python `urllib.parse` probe confirmed those expected host values and that row-provided httpx hosts retain their bracket form. All Cargo gates used the shared build coordinator. No live Neo4j or active scanner run was performed because this unit has no I/O or writer integration.
+The tests use representative inputs from the Python KG ingest unit fixtures and assert counts, keys, edges, severity, falsey fallback values, and AI evidence semantics. They also check DTD rejection, malformed tags and attributes, reject multiple XML roots and text outside the root, and ignore hosts nested below the `nmaprun` root. Nuclei and httpx tests distinguish explicit default ports from omitted ports, and check Python-compatible bracket removal, userinfo, case, Unicode hostnames, and raw URL paths with dot segments or percent encoding. A Python `urllib.parse` probe confirmed those expected host and path values and that row-provided httpx hosts retain their bracket form. All Cargo gates used the shared build coordinator. No live Neo4j or active scanner run was performed because this unit has no I/O or writer integration.
 
 ## Limits
 
