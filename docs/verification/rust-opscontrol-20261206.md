@@ -97,3 +97,18 @@ the role selector also includes the merged plugin contracts. Rust format and
 diff checks passed on this combined source. Cargo tests and Clippy must be
 rerun when C: reaches the shared 10 GiB threshold; the current-source image
 and CLI/TUI flow still require the 25 GiB image gate.
+
+On 2026-12-08, branch commit `e515071d` merged main `299db997` with only
+`CHAGELOG.md` in conflict; both the OpsControl proposal and newer main
+history were retained. The focused OpsControl tests passed 3/3 with one
+live-daemon test ignored. A parallel full run passed 356 library tests but
+failed the unrelated `references::hydrate` cache invalidation test: the
+assertion expected the old chapter but saw the new chapter. This is
+consistent with another test clearing the shared methodology cache, though
+the exact concurrent caller was not observed. That test passed alone. The
+full locked offline all-targets run with `--test-threads=1` passed 357 library
+tests with seven ignored, plus two server, four time-window and one operator
+API tests; one live-model test remained ignored. All-targets Clippy with
+`-D warnings` passed. The parallel failure remains a test-isolation concern,
+not a clean parallel-suite result. Current-source launcher/model/CLI/TUI and
+final image measurements still remain open.
