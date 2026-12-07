@@ -6,6 +6,11 @@ Python sidecar. The default `docker-compose.yml` remains the installed Python
 stack. This is an integration path for local measurements, not the v3.0.0
 cutover.
 
+The overlay forwards `DECEPTICON_BROWSER_PROVIDER` to the Rust server using
+the base service's `obscura` default and preserving an explicit `none`. The
+browser tool implementation is still on a separate unmerged branch, so this
+Compose check establishes environment forwarding, not a working browser flow.
+
 ## Real model configuration
 
 The Rust server constructs `ChatOpenAi` during startup. It requires a LiteLLM
@@ -134,6 +139,13 @@ has not been built.
   `.env.example`, UID/GID `1000:1000`, and model alias `auth/gpt-6-luna`.
   The temporary `.env` was removed. This checked the updated Compose source;
   it did not rebuild the Rust image or repeat the provider-backed run.
+- Docker Compose v5.3.1 rendered the current overlay twice with a temporary,
+  ignored copy of `.env.example`, UID/GID `1000:1000`, and synthetic model
+  settings. With `DECEPTICON_BROWSER_PROVIDER` unset, the Rust service's
+  rendered value was `obscura`; with it set to `none`, the value was `none`.
+  Both renderings had no inherited `SANDBOX_URL`, LiteLLM master key in the
+  Rust environment, or inherited `env_file`. The temporary `.env` was removed.
+  No image, browser, or OpenShell execution was performed for this check.
 
 An OpenShell workload, time-window interruption/resumption, CLI/TUI session,
 Docker build from this head, cross-platform socket mapping, and Python-to-Rust
