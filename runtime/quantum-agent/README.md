@@ -172,6 +172,16 @@ server then reads `DECEPTICON_MODEL_PROFILE` (`eco`, `max`, or `test`),
 `DECEPTICON_AUTH_PRIORITY`, detected credential environment variables, and
 `DECEPTICON_MODEL_<ROLE>` overrides. It selects per-role primary models,
 ordered fallbacks, and temperatures from `role_model_catalog.json`. The
+model request also applies the Python factory's output-token policy to each
+selected route: a positive `DECEPTICON_LLM_MAX_TOKENS` wins, then an explicit
+caller cap, then the reviewed route default. Local and custom providers omit
+the cap when neither override is set. The policy is recalculated for each
+primary, per-run override, and fallback. Z.AI routes send `max_tokens` through
+the OpenAI-compatible proxy request body; other routes send
+`max_completion_tokens`. The active proxy must accept the selected route and
+its request fields. Rust unit and loopback request tests were added for this
+mapping; they and live provider output remain to be measured before switching
+the default.
 proxy must have corresponding routes and credentials; this Rust server does
 not configure LiteLLM or implement direct provider OAuth. Missing model
 credentials fail startup instead of selecting unconfigured provider aliases.
