@@ -44,3 +44,10 @@ with `-D warnings`, Rustfmt and `git diff --check` passed.
 A current-image build, a real priced LiteLLM proxy with working spend storage,
 and a live CLI/TUI budget flow remain unmeasured. This evidence does not
 establish v3.0.0 parity.
+
+On 2026-12-08, the branch merged main `b7af821d` (model output-cap parity)
+in commit `a40de25d`. The budget server wiring and model factory changes
+merged without a source conflict; only `CHAGELOG.md` required a resolution.
+Rustfmt and diff checks pass on this head. The combined-source Cargo tests
+and Clippy remain unrun because C: free was 9.62 GiB, below the shared
+build admission threshold.
