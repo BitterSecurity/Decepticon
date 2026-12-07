@@ -175,7 +175,7 @@ impl SpecialistEnvironment {
             specialist_prompt.push_str(notice);
         }
         let mut tools =
-            roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend);
+            roles::tools_for_role(name, &self.bash_tools, &self.web_tools, &self.backend);
         let kg_context = if let Some(kg) = &self.kg {
             let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
             for kind in manifest {
@@ -209,7 +209,11 @@ impl SpecialistEnvironment {
             tools,
             model_info,
             step_budget: roles::default_step_budget(name),
-            sandbox_notification: self.sandbox_notification.clone(),
+            sandbox_notification: if name == "detector" {
+                None
+            } else {
+                self.sandbox_notification.clone()
+            },
             model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
                 role.into(),
                 model_config.clone(),

@@ -65,8 +65,7 @@ pub fn graph_role(name: &str) -> &str {
     }
 }
 
-/// Python's reporting specialist has no Bash tool; the other standard
-/// specialists declare `BASH_TOOLS` in their factories.
+/// Built-in roles whose Python factories declare `BASH_TOOLS`.
 pub fn has_bash(name: &str) -> bool {
     matches!(
         name,
@@ -87,6 +86,8 @@ pub fn has_bash(name: &str) -> bool {
             | "ics_operator"
             | "forensicator"
             | "finding_verifier"
+            | "patcher"
+            | "exploiter"
     )
 }
 
@@ -109,7 +110,7 @@ pub fn default_step_budget(name: &str) -> Option<usize> {
         | "forensicator" => 250,
         "osint_operator" | "wireless_operator" => 200,
         "finding_reporter" => 150,
-        "finding_verifier" => 2000,
+        "finding_verifier" | "detector" | "patcher" | "exploiter" => 2000,
         _ => return None,
     })
 }
@@ -163,6 +164,34 @@ pub fn standard_tools(
         tools.push(crate::research::lookup::tool());
     }
     tools
+}
+
+/// Select the tools of a built-in role. Plugin specialists keep their own
+/// tool surface instead of inheriting the standard specialists' registry.
+pub fn tools_for_role(
+    name: &str,
+    admitted_bash: &[ToolRef],
+    admitted_web: &[ToolRef],
+    backend: &BackendRef,
+) -> Vec<ToolRef> {
+    match name {
+        "detector" => vec![
+            crate::research::lookup::tool(),
+            crate::research::package::tool(),
+        ],
+        "patcher" => admitted_bash.to_vec(),
+        "exploiter" => {
+            let mut tools = vec![
+                crate::references::poc::tool(),
+                crate::research::lookup::tool(),
+                crate::research::package::tool(),
+                crate::references::payloads::tool(),
+            ];
+            tools.extend_from_slice(admitted_bash);
+            tools
+        }
+        _ => standard_tools(name, admitted_bash, admitted_web, backend),
+    }
 }
 
 pub fn compile_standard_subagents(
@@ -520,6 +549,84 @@ mod tests {
             let selected = standard_tools(role, &bash_tools, &web_tools, &backend);
             let names: Vec<_> = selected.iter().map(|tool| tool.name()).collect();
             assert_eq!(names.as_slice(), *expected, "{role}");
+        }
+    }
+
+    #[test]
+    fn detector_uses_only_its_python_intelligence_tools() {
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        let bash = vec![
+            tool_fn(
+                "bash",
+                "admitted shell",
+                json!({"type":"object"}),
+                |_, _| async { Ok::<_, Fail>(json!("")) },
+            )
+            .into_ref(),
+        ];
+        let web = vec![
+            tool_fn(
+                "web_search",
+                "public web",
+                json!({"type":"object"}),
+                |_, _| async { Ok::<_, Fail>(json!("")) },
+            )
+            .into_ref(),
+        ];
+        let selected = tools_for_role("detector", &bash, &web, &backend);
+        let names: Vec<_> = selected.iter().map(|tool| tool.name()).collect();
+        assert_eq!(names, ["cve_lookup", "cve_by_package"]);
+        assert!(!has_bash("detector"));
+        assert_eq!(default_step_budget("detector"), Some(2000));
+    }
+
+    #[test]
+    fn patcher_and_exploiter_keep_python_tool_order() {
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        let bash_names = ["bash", "bash_output", "bash_kill", "bash_status"];
+        let bash: Vec<ToolRef> = bash_names
+            .into_iter()
+            .map(|name| {
+                tool_fn(
+                    name,
+                    "admitted shell",
+                    json!({"type":"object"}),
+                    |_, _| async { Ok::<_, Fail>(json!("")) },
+                )
+                .into_ref()
+            })
+            .collect();
+        let web = vec![
+            tool_fn(
+                "web_search",
+                "public web",
+                json!({"type":"object"}),
+                |_, _| async { Ok::<_, Fail>(json!("")) },
+            )
+            .into_ref(),
+        ];
+        let patcher = tools_for_role("patcher", &bash, &web, &backend);
+        assert_eq!(
+            patcher.iter().map(|tool| tool.name()).collect::<Vec<_>>(),
+            bash_names
+        );
+        let exploiter = tools_for_role("exploiter", &bash, &web, &backend);
+        assert_eq!(
+            exploiter.iter().map(|tool| tool.name()).collect::<Vec<_>>(),
+            [
+                "cve_poc_lookup",
+                "cve_lookup",
+                "cve_by_package",
+                "payload_search",
+                "bash",
+                "bash_output",
+                "bash_kill",
+                "bash_status",
+            ]
+        );
+        for role in ["patcher", "exploiter"] {
+            assert!(has_bash(role));
+            assert_eq!(default_step_budget(role), Some(2000));
         }
     }
 }
