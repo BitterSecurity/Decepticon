@@ -673,6 +673,37 @@ mod tests {
     }
 
     #[test]
+    fn nmap_requires_one_root_and_only_reads_direct_hosts() {
+        let host = r#"<host><address addr="10.0.0.7" addrtype="ipv4"/></host>"#;
+        assert!(parse(ScannerKind::NmapXml, format!("<nmaprun>{host}</nmaprun><nmaprun/>").as_bytes()).is_err());
+        assert!(parse(ScannerKind::NmapXml, format!("<nmaprun>{host}</nmaprun>trailing").as_bytes()).is_err());
+        assert_eq!(scan(ScannerKind::NmapXml, &format!("<outer><nmaprun>{host}</nmaprun></outer>")).summary["hosts"], 0);
+        assert_eq!(scan(ScannerKind::NmapXml, &format!("<nmaprun><nested>{host}</nested></nmaprun>")).summary["hosts"], 0);
+        assert_eq!(scan(ScannerKind::NmapXml, &format!("<nmaprun>{host}</nmaprun>")).summary["hosts"], 1);
+    }
+
+    #[test]
+    fn nuclei_preserves_explicit_url_ports_only() {
+        for (target, port) in [
+            ("https://target.example:443/path", json!(443)),
+            ("https://target.example/path", Value::Null),
+            ("http://[::1]:80/path", json!(80)),
+            ("http://[::1]/path", Value::Null),
+        ] {
+            let result = scan(ScannerKind::NucleiJsonl, &json!({"matched-at":target}).to_string());
+            assert_eq!(node(&result, "Entrypoint")["props"]["port"], port, "{target}");
+        }
+    }
+
+    #[test]
+    fn empty_json_containers_use_python_falsey_fallback() {
+        let nuclei = scan(ScannerKind::NucleiJsonl, r#"{"template-id":[],"matched-at":{},"host":"https://target.example"}"#);
+        assert_eq!(node(&nuclei, "Vulnerability")["key"], "vuln::nuclei::unknown-template::https://target.example");
+        let httpx = scan(ScannerKind::HttpxJsonl, r#"{"url":[],"input":"http://target.example"}"#);
+        assert_eq!(node(&httpx, "Entrypoint")["key"], "entrypoint::http://target.example");
+    }
+
+    #[test]
     fn nuclei_preserves_valid_lines_and_has_vuln_edge() {
         let result = scan(
             ScannerKind::NucleiJsonl,
