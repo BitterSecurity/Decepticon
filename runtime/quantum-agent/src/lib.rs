@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod attack_lookup;
 pub mod bash;
+pub mod browser;
 pub mod budget;
 pub mod engagement;
 pub mod engagement_backend;
