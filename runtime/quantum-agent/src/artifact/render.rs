@@ -47,10 +47,12 @@ fn canonical_json(value: &Value, output: &mut String) {
 }
 
 fn python_number(number: &serde_json::Number) -> String {
-    let source = number.to_string();
     if !number.is_f64() {
-        return source;
+        return number.to_string();
     }
+    let source =
+        serde_json::to_string(&number.as_f64().expect("finite JSON floating-point number"))
+            .expect("finite JSON floating-point number serializes");
     let (negative, unsigned) = source
         .strip_prefix('-')
         .map_or((false, source.as_str()), |rest| (true, rest));

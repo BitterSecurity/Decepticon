@@ -236,7 +236,7 @@ fn python_float_metadata_bytes_match_canonical_and_markdown() {
         serde_json::from_str(include_str!("../../fixtures/artifact_numeric_cases.json"))
             .expect("Python numeric artifact fixture");
     let mut draft: ArtifactDraft = field(&cases, "draft");
-    draft.metadata = field(&numeric, "metadata");
+    draft.metadata = serde_json::from_str(numeric["metadata_raw"].as_str().unwrap()).unwrap();
     let canonical = String::from_utf8(canonical_content(&draft).unwrap()).unwrap();
     assert_eq!(canonical, numeric["canonical_utf8"]);
     assert_eq!(
