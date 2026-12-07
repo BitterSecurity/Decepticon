@@ -135,6 +135,7 @@ pub fn standard_tools(
             tools.extend_from_slice(admitted_web);
         }
         if name == "osint_operator" {
+            tools.extend(crate::research::kg_compat::tools());
             tools.push(crate::research::lookup::tool());
         }
         tools.extend(crate::references::tools_for_role(name));
@@ -513,6 +514,11 @@ mod tests {
             (
                 "osint_operator",
                 &[
+                    "kg_add_node",
+                    "kg_add_edge",
+                    "kg_query",
+                    "kg_neighbors",
+                    "kg_stats",
                     "cve_lookup",
                     "payload_search",
                     "methodology_lookup",

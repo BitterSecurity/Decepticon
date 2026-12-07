@@ -1,0 +1,754 @@
+//! OSINT's legacy graph tool contract on the engagement-scoped Neo4j store.
+//!
+//! The model may choose values, but never supplies Cypher or an engagement.
+
+use std::sync::Arc;
+
+use neo4rs::{BoltType, ConfigBuilder, Graph, Row, query};
+use quantum_agent_harness::backends::Fut;
+use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
+use serde_json::{Map, Value, json};
+use sha1::{Digest, Sha1};
+use tokio::sync::OnceCell;
+
+use super::kg_candidate::engagement;
+use super::kg_record::{
+    CANONICAL_EDGE_KINDS, CANONICAL_KINDS, Neo4jObservationStore, flatten_props, legacy_id,
+};
+
+const GUIDANCE: &str = "The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).";
+const NODE_RESERVED: &[&str] = &[
+    "engagement",
+    "label",
+    "firstseen",
+    "lastupdated",
+    "created_by",
+    "source_episode_id",
+    "_legacy_id",
+];
+
+fn unavailable(detail: String) -> Value {
+    json!({"error":"knowledge_graph_unavailable","detail":detail,"guidance":GUIDANCE})
+}
+
+fn required<'a>(args: &'a Map<String, Value>, name: &str) -> Result<&'a str, String> {
+    args.get(name)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{name} must be a string"))
+}
+
+fn optional<'a>(
+    args: &'a Map<String, Value>,
+    name: &str,
+    default: &'a str,
+) -> Result<&'a str, String> {
+    match args.get(name) {
+        Some(value) => value
+            .as_str()
+            .ok_or_else(|| format!("{name} must be a string")),
+        None => Ok(default),
+    }
+}
+
+fn python_string(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::Null => "None".into(),
+        _ => value.to_string(),
+    }
+}
+
+fn edge_id(src: &str, kind: &str, dst: &str) -> String {
+    let digest = Sha1::digest(format!("{src}->{kind}->{dst}::").as_bytes());
+    digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[derive(Clone, Debug)]
+enum Operation {
+    AddNode {
+        kind: String,
+        label: String,
+        key: String,
+        id: String,
+        props: Map<String, Value>,
+    },
+    AddEdge {
+        src: String,
+        dst: String,
+        kind: String,
+        id: String,
+        weight: f64,
+    },
+    Query {
+        kind: String,
+        min_severity: String,
+        limit: i64,
+    },
+    Neighbors {
+        id: String,
+        direction: String,
+        edge_kind: String,
+    },
+    Stats,
+}
+
+fn parse(name: &str, args: &Map<String, Value>) -> Result<Result<Operation, Value>, String> {
+    let op = match name {
+        "kg_add_node" => {
+            let kind = required(args, "kind")?;
+            if !CANONICAL_KINDS.contains(&kind) {
+                return Ok(Err(
+                    json!({"error":format!("unknown kind: {kind}"),"valid":CANONICAL_KINDS}),
+                ));
+            }
+            let label = required(args, "label")?.to_owned();
+            let raw = optional(args, "props", "{}")?;
+            let props: Value = if raw.is_empty() {
+                json!({})
+            } else {
+                serde_json::from_str(raw)
+                    .map_err(|error| format!("props must be valid JSON: {error}"))?
+            };
+            let Value::Object(props) = props else {
+                return Err("props must be a JSON object".into());
+            };
+            let key = props
+                .get("key")
+                .map(python_string)
+                .unwrap_or_else(|| label.clone());
+            let id = legacy_id(kind, &key);
+            Operation::AddNode {
+                kind: kind.into(),
+                label,
+                key,
+                id,
+                props: flatten_props(Some(&Value::Object(props)), false),
+            }
+        }
+        "kg_add_edge" => {
+            let src = required(args, "src")?.to_owned();
+            let dst = required(args, "dst")?.to_owned();
+            let kind = required(args, "kind")?;
+            if !CANONICAL_EDGE_KINDS.contains(&kind) {
+                return Ok(Err(
+                    json!({"error":format!("unknown edge kind: {kind}"),"valid":CANONICAL_EDGE_KINDS}),
+                ));
+            }
+            let weight = match args.get("weight") {
+                None => 1.0,
+                Some(value) => value.as_f64().ok_or("weight must be a number")?,
+            };
+            if !weight.is_finite() {
+                return Err("weight must be finite".into());
+            }
+            let id = edge_id(&src, kind, &dst);
+            Operation::AddEdge {
+                src,
+                dst,
+                kind: kind.into(),
+                id,
+                weight,
+            }
+        }
+        "kg_query" => {
+            let kind = optional(args, "kind", "")?;
+            let min_severity = optional(args, "min_severity", "")?;
+            if !min_severity.is_empty()
+                && !["info", "low", "medium", "high", "critical"]
+                    .contains(&min_severity.to_ascii_lowercase().as_str())
+            {
+                return Ok(Err(
+                    json!({"error":format!("bad severity: {min_severity}")}),
+                ));
+            }
+            if min_severity.is_empty() && !kind.is_empty() && !CANONICAL_KINDS.contains(&kind) {
+                return Ok(Err(json!({"error":format!("unknown kind: {kind}")})));
+            }
+            let limit = args
+                .get("limit")
+                .map(Value::as_i64)
+                .unwrap_or(Some(25))
+                .ok_or("limit must be an integer")?;
+            Operation::Query {
+                kind: kind.into(),
+                min_severity: min_severity.to_ascii_lowercase(),
+                limit,
+            }
+        }
+        "kg_neighbors" => {
+            let id = required(args, "node_id")?.to_owned();
+            let direction = optional(args, "direction", "out")?;
+            if !["out", "in", "both"].contains(&direction) {
+                return Err("direction must be out/in/both".into());
+            }
+            let edge_kind = optional(args, "edge_kind", "")?;
+            Operation::Neighbors {
+                id,
+                direction: direction.into(),
+                edge_kind: edge_kind.into(),
+            }
+        }
+        "kg_stats" => Operation::Stats,
+        _ => return Err(format!("unsupported KG tool: {name}")),
+    };
+    Ok(Ok(op))
+}
+
+trait Store: Send + Sync {
+    fn execute<'a>(
+        &'a self,
+        engagement: &'a str,
+        operation: &'a Operation,
+    ) -> Fut<'a, Result<Value, String>>;
+}
+
+#[derive(Default)]
+struct Neo4jStore {
+    graph: OnceCell<Graph>,
+}
+
+impl Neo4jStore {
+    async fn graph(&self) -> Result<&Graph, String> {
+        self.graph
+            .get_or_try_init(|| async {
+                let required = |key: &str| {
+                    std::env::var(key)
+                        .ok()
+                        .filter(|value| !value.trim().is_empty())
+                        .ok_or_else(|| format!("missing required {key}"))
+                };
+                let config = ConfigBuilder::default()
+                    .uri(required("DECEPTICON_NEO4J_URI")?)
+                    .user(required("DECEPTICON_NEO4J_USER")?)
+                    .password(required("DECEPTICON_NEO4J_PASSWORD")?)
+                    .db(std::env::var("DECEPTICON_NEO4J_DATABASE")
+                        .ok()
+                        .filter(|value| !value.trim().is_empty())
+                        .unwrap_or_else(|| "neo4j".into()))
+                    .build()
+                    .map_err(|error| error.to_string())?;
+                let graph = Graph::connect(config)
+                    .await
+                    .map_err(|error| format!("Neo4j connection failed: {error}"))?;
+                Neo4jObservationStore::from_graph(graph.clone()).await?;
+                Ok(graph)
+            })
+            .await
+    }
+}
+
+async fn rows(graph: &Graph, statement: neo4rs::Query) -> Result<Vec<Row>, String> {
+    let mut stream = graph
+        .execute(statement)
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut result = Vec::new();
+    while let Some(row) = stream.next().await.map_err(|error| error.to_string())? {
+        result.push(row);
+    }
+    Ok(result)
+}
+
+async fn one(graph: &Graph, statement: neo4rs::Query) -> Result<Row, String> {
+    rows(graph, statement)
+        .await?
+        .into_iter()
+        .next()
+        .ok_or("KG query returned no row".into())
+}
+
+fn field<T: serde::de::DeserializeOwned>(row: &Row, key: &str) -> Result<T, String> {
+    row.get(key).map_err(|error| format!("KG {key}: {error}"))
+}
+
+async fn stats(graph: &Graph, engagement: &str) -> Result<Value, String> {
+    let mut value = json!({"nodes":0,"edges":0});
+    for row in rows(graph, query("MATCH (n) WHERE n.engagement = $engagement RETURN head(labels(n)) AS kind, count(n) AS count")
+        .param("engagement", engagement)).await? {
+        let kind: String = field(&row, "kind")?;
+        let count: i64 = field(&row, "count")?;
+        value["nodes"] = json!(value["nodes"].as_i64().unwrap_or(0) + count);
+        value[format!("node.{kind}")] = json!(count);
+    }
+    for row in rows(graph, query("MATCH (s)-[r]->(d) WHERE s.engagement = $engagement AND r.engagement = $engagement AND d.engagement = $engagement RETURN type(r) AS kind, count(r) AS count")
+        .param("engagement", engagement)).await? {
+        let kind: String = field(&row, "kind")?;
+        let count: i64 = field(&row, "count")?;
+        value["edges"] = json!(value["edges"].as_i64().unwrap_or(0) + count);
+        value[format!("edge.{kind}")] = json!(count);
+    }
+    Ok(value)
+}
+
+fn node_props(row: &Row) -> Result<Value, String> {
+    let mut props: Value = field(row, "props")?;
+    let map = props
+        .as_object_mut()
+        .ok_or("KG node properties were not an object")?;
+    for name in NODE_RESERVED {
+        map.remove(*name);
+    }
+    Ok(props)
+}
+
+fn edge_weight(row: &Row) -> Result<f64, String> {
+    let value: Value = field(row, "weight")?;
+    value
+        .as_f64()
+        .ok_or_else(|| "KG edge weight was not numeric".into())
+}
+
+fn effective_id(row: &Row, kind_key: &str, key_key: &str, id_key: &str) -> Result<String, String> {
+    let kind: String = field(row, kind_key)?;
+    let key: String = field(row, key_key)?;
+    let stored: Option<String> = field(row, id_key)?;
+    Ok(stored
+        .filter(|id| !id.is_empty())
+        .unwrap_or_else(|| legacy_id(&kind, &key)))
+}
+
+#[derive(Clone)]
+struct NodeRef {
+    kind: String,
+    key: String,
+}
+
+async fn resolve_node(
+    graph: &Graph,
+    engagement: &str,
+    id: &str,
+) -> Result<Option<NodeRef>, String> {
+    // The Python adapter computes a legacy ID when older nodes lack _legacy_id.
+    // Scan only the current engagement, then derive the same ID locally.
+    for row in rows(graph, query("MATCH (n) WHERE n.engagement = $engagement RETURN head(labels(n)) AS kind, n.key AS key, n._legacy_id AS id")
+        .param("engagement", engagement)).await? {
+        if effective_id(&row, "kind", "key", "id")? == id {
+            return Ok(Some(NodeRef { kind: field(&row,"kind")?, key: field(&row,"key")? }));
+        }
+    }
+    Ok(None)
+}
+
+impl Store for Neo4jStore {
+    fn execute<'a>(
+        &'a self,
+        engagement: &'a str,
+        operation: &'a Operation,
+    ) -> Fut<'a, Result<Value, String>> {
+        Box::pin(async move {
+            let graph = self.graph().await?;
+            match operation {
+                Operation::AddNode {
+                    kind,
+                    label,
+                    key,
+                    id,
+                    props,
+                } => {
+                    let cypher = format!(
+                        "MERGE (n:{kind} {{key: $key, engagement: $engagement}}) ON CREATE SET n.firstseen = $now SET n.label = $label, n.lastupdated = $now, n.created_by = 'legacy_shim', n.source_episode_id = 'legacy', n += $props, n._legacy_id = $id RETURN n._legacy_id AS id, n.label AS label"
+                    );
+                    let props = BoltType::try_from(Value::Object(props.clone()))
+                        .map_err(|error| error.to_string())?;
+                    let row = one(
+                        graph,
+                        query(&cypher)
+                            .param("key", key.as_str())
+                            .param("engagement", engagement)
+                            .param("now", chrono::Utc::now().timestamp_millis() as f64 / 1000.0)
+                            .param("label", label.as_str())
+                            .param("props", props)
+                            .param("id", id.as_str()),
+                    )
+                    .await?;
+                    Ok(
+                        json!({"id":field::<String>(&row,"id")?,"kind":kind,"label":field::<String>(&row,"label")?,"stats":stats(graph, engagement).await?}),
+                    )
+                }
+                Operation::AddEdge {
+                    src,
+                    dst,
+                    kind,
+                    id,
+                    weight,
+                } => {
+                    let source = resolve_node(graph, engagement, src).await?;
+                    let destination = resolve_node(graph, engagement, dst).await?;
+                    if source.is_none() || destination.is_none() {
+                        return Ok(
+                            json!({"error":"src or dst not in graph","src_present":source.is_some(),"dst_present":destination.is_some()}),
+                        );
+                    }
+                    let source = source.expect("checked above");
+                    let destination = destination.expect("checked above");
+                    let cypher = format!(
+                        "MATCH (s) WHERE s.engagement = $engagement AND s.key = $src_key AND $src_kind IN labels(s) MATCH (d) WHERE d.engagement = $engagement AND d.key = $dst_key AND $dst_kind IN labels(d) MERGE (s)-[r:{kind} {{key: $id, engagement: $engagement}}]->(d) ON CREATE SET r.firstseen = $now, r.created_by = 'legacy_shim', r.source_episode_id = 'legacy' SET r.lastupdated = $now, r.weight = $weight RETURN r.key AS id"
+                    );
+                    let row = one(
+                        graph,
+                        query(&cypher)
+                            .param("engagement", engagement)
+                            .param("src_key", source.key.as_str())
+                            .param("src_kind", source.kind.as_str())
+                            .param("dst_key", destination.key.as_str())
+                            .param("dst_kind", destination.kind.as_str())
+                            .param("id", id.as_str())
+                            .param("now", chrono::Utc::now().timestamp_millis() as f64 / 1000.0)
+                            .param("weight", *weight),
+                    )
+                    .await?;
+                    Ok(
+                        json!({"id":field::<String>(&row,"id")?,"kind":kind,"stats":stats(graph, engagement).await?}),
+                    )
+                }
+                Operation::Query {
+                    kind,
+                    min_severity,
+                    limit,
+                } => {
+                    let cypher = if !min_severity.is_empty() {
+                        "MATCH (n:Vulnerability) WHERE n.engagement = $engagement AND CASE toLower(coalesce(n.severity, 'info')) WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END >= $rank RETURN n._legacy_id AS id, n.key AS key, head(labels(n)) AS kind, n.label AS label, properties(n) AS props ORDER BY CASE toLower(coalesce(n.severity, 'info')) WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END DESC, n.firstseen ASC".to_owned()
+                    } else if !kind.is_empty() {
+                        format!(
+                            "MATCH (n:{kind}) WHERE n.engagement = $engagement RETURN n._legacy_id AS id, n.key AS key, head(labels(n)) AS kind, n.label AS label, properties(n) AS props ORDER BY n.firstseen ASC"
+                        )
+                    } else {
+                        "MATCH (n) WHERE n.engagement = $engagement RETURN n._legacy_id AS id, n.key AS key, head(labels(n)) AS kind, n.label AS label, properties(n) AS props ORDER BY n.firstseen ASC".to_owned()
+                    };
+                    let rank = match min_severity.as_str() {
+                        "critical" => 4,
+                        "high" => 3,
+                        "medium" => 2,
+                        "low" => 1,
+                        _ => 0,
+                    };
+                    let mut result = Vec::new();
+                    for row in rows(
+                        graph,
+                        query(&cypher)
+                            .param("engagement", engagement)
+                            .param("rank", rank),
+                    )
+                    .await?
+                    {
+                        result.push(json!({"id":effective_id(&row,"kind","key","id")?,"kind":field::<String>(&row,"kind")?,"label":field::<String>(&row,"label")?,"props":node_props(&row)?}));
+                    }
+                    let total = result.len();
+                    let cap = if *limit < 0 {
+                        total.saturating_sub(limit.unsigned_abs() as usize)
+                    } else {
+                        (*limit as usize).min(total)
+                    };
+                    result.truncate(cap);
+                    Ok(json!({"total":total,"returned":(*limit).min(total as i64),"nodes":result}))
+                }
+                Operation::Neighbors {
+                    id,
+                    direction,
+                    edge_kind,
+                } => {
+                    let Some(node) = resolve_node(graph, engagement, id).await? else {
+                        return Ok(json!({"error":"node not found","id":id}));
+                    };
+                    if !edge_kind.is_empty() && !CANONICAL_EDGE_KINDS.contains(&edge_kind.as_str())
+                    {
+                        return Ok(json!({"error":format!("unknown edge kind: {edge_kind}")}));
+                    }
+                    let mut answer = Vec::new();
+                    for outgoing in [true, false] {
+                        if (outgoing && direction == "in") || (!outgoing && direction == "out") {
+                            continue;
+                        }
+                        let cypher = if outgoing {
+                            "MATCH (n)-[r]->(m) WHERE n.engagement = $engagement AND n.key = $key AND $kind IN labels(n) AND r.engagement = $engagement AND m.engagement = $engagement AND ($edge_kind = '' OR type(r) = $edge_kind) RETURN type(r) AS kind, coalesce(r.weight, 1.0) AS weight, m._legacy_id AS id, m.key AS node_key, head(labels(m)) AS node_kind, m.label AS label ORDER BY r.firstseen ASC"
+                        } else {
+                            "MATCH (m)-[r]->(n) WHERE n.engagement = $engagement AND n.key = $key AND $kind IN labels(n) AND r.engagement = $engagement AND m.engagement = $engagement AND ($edge_kind = '' OR type(r) = $edge_kind) RETURN type(r) AS kind, coalesce(r.weight, 1.0) AS weight, m._legacy_id AS id, m.key AS node_key, head(labels(m)) AS node_kind, m.label AS label ORDER BY r.firstseen ASC"
+                        };
+                        for row in rows(
+                            graph,
+                            query(cypher)
+                                .param("engagement", engagement)
+                                .param("key", node.key.as_str())
+                                .param("kind", node.kind.as_str())
+                                .param("edge_kind", edge_kind.as_str()),
+                        )
+                        .await?
+                        {
+                            answer.push(json!({"edge_kind":field::<String>(&row,"kind")?,"edge_weight":edge_weight(&row)?,"neighbor_id":effective_id(&row,"node_kind","node_key","id")?,"neighbor_kind":field::<String>(&row,"node_kind")?,"neighbor_label":field::<String>(&row,"label")?}));
+                        }
+                    }
+                    Ok(json!(answer))
+                }
+                Operation::Stats => {
+                    let mut result = stats(graph, engagement).await?;
+                    result["backend"] = json!("neo4j");
+                    Ok(result)
+                }
+            }
+        })
+    }
+}
+
+fn tool_with_store(
+    name: &'static str,
+    description: &'static str,
+    schema: Value,
+    store: Arc<dyn Store>,
+) -> ToolRef {
+    tool_fn(name, description, schema, move |args, runtime| {
+        let store = store.clone();
+        async move {
+            let engagement =
+                engagement(&runtime.state).map_err(|error| Fail::Py("ValueError", error))?;
+            let result = match parse(name, &args).map_err(|error| Fail::Py("ValueError", error))? {
+                Ok(operation) => store
+                    .execute(engagement, &operation)
+                    .await
+                    .unwrap_or_else(unavailable),
+                Err(response) => response,
+            };
+            Ok::<_, Fail>(Value::String(
+                serde_json::to_string_pretty(&result).unwrap_or_else(|_| result.to_string()),
+            ))
+        }
+    })
+    .into_ref()
+}
+
+fn tools_with_store(store: Arc<dyn Store>) -> Vec<ToolRef> {
+    vec![
+        tool_with_store(
+            "kg_add_node",
+            "Insert or update an engagement graph node. Kind uses canonical PascalCase; props is JSON with optional deterministic key.",
+            json!({"type":"object","properties":{"kind":{"type":"string"},"label":{"type":"string"},"props":{"type":"string","default":"{}"}},"required":["kind","label"]}),
+            store.clone(),
+        ),
+        tool_with_store(
+            "kg_add_edge",
+            "Connect two graph node IDs with a canonical UPPER_CASE edge kind and traversal weight.",
+            json!({"type":"object","properties":{"src":{"type":"string"},"dst":{"type":"string"},"kind":{"type":"string"},"weight":{"type":"number","default":1.0}},"required":["src","dst","kind"]}),
+            store.clone(),
+        ),
+        tool_with_store(
+            "kg_query",
+            "Read engagement graph nodes by kind or minimum vulnerability severity.",
+            json!({"type":"object","properties":{"kind":{"type":"string","default":""},"min_severity":{"type":"string","default":""},"limit":{"type":"integer","default":25}}}),
+            store.clone(),
+        ),
+        tool_with_store(
+            "kg_neighbors",
+            "Read one-hop incoming or outgoing engagement graph neighbors.",
+            json!({"type":"object","properties":{"node_id":{"type":"string"},"direction":{"type":"string","default":"out"},"edge_kind":{"type":"string","default":""}},"required":["node_id"]}),
+            store.clone(),
+        ),
+        tool_with_store(
+            "kg_stats",
+            "Read engagement graph counts by node and edge kind.",
+            json!({"type":"object","properties":{}}),
+            store,
+        ),
+    ]
+}
+
+/// Always register OSINT's five KG tools; unavailable Neo4j degrades at call time.
+pub fn tools() -> Vec<ToolRef> {
+    tools_with_store(Arc::new(Neo4jStore::default()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct FakeStore(Mutex<Vec<(String, String)>>);
+    impl Store for FakeStore {
+        fn execute<'a>(
+            &'a self,
+            engagement: &'a str,
+            operation: &'a Operation,
+        ) -> Fut<'a, Result<Value, String>> {
+            Box::pin(async move {
+                self.0
+                    .lock()
+                    .unwrap()
+                    .push((engagement.into(), format!("{operation:?}")));
+                Ok(json!({"backend":"fake"}))
+            })
+        }
+    }
+
+    #[test]
+    fn legacy_ids_and_kind_validation() {
+        let args = serde_json::from_value(
+            json!({"kind":"Host","label":"example","props":"{\"key\":\"example.test\"}"}),
+        )
+        .unwrap();
+        let Ok(Operation::AddNode { id, key, .. }) = parse("kg_add_node", &args).unwrap() else {
+            panic!("node");
+        };
+        assert_eq!(key, "example.test");
+        assert_eq!(id, legacy_id("Host", "example.test"));
+        assert_eq!(edge_id("abc", "HAS_VULN", "def"), "0b87f2f0d363af71");
+        let args =
+            serde_json::from_value(json!({"kind":"Host; DETACH DELETE n","label":"bad"})).unwrap();
+        assert!(parse("kg_add_node", &args).unwrap().is_err());
+        let args =
+            serde_json::from_value(json!({"src":"abc","dst":"def","kind":"HAS_VULN","weight":0.3}))
+                .unwrap();
+        let Ok(Operation::AddEdge { id, weight, .. }) = parse("kg_add_edge", &args).unwrap() else {
+            panic!("edge")
+        };
+        assert_eq!(id, "0b87f2f0d363af71");
+        assert_eq!(weight, 0.3);
+        let args =
+            serde_json::from_value(json!({"kind":"not-a-kind","min_severity":"HIGH","limit":2}))
+                .unwrap();
+        let Ok(Operation::Query {
+            kind,
+            min_severity,
+            limit,
+        }) = parse("kg_query", &args).unwrap()
+        else {
+            panic!("severity query")
+        };
+        assert_eq!(
+            (kind.as_str(), min_severity.as_str(), limit),
+            ("not-a-kind", "high", 2)
+        );
+    }
+
+    #[test]
+    fn all_five_tools_are_registered_in_python_order() {
+        let names: Vec<_> = tools_with_store(Arc::new(FakeStore::default()))
+            .iter()
+            .map(|tool| tool.name().to_owned())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "kg_add_node",
+                "kg_add_edge",
+                "kg_query",
+                "kg_neighbors",
+                "kg_stats"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn fake_store_receives_only_the_trusted_engagement() {
+        let store = FakeStore::default();
+        let operation = Operation::Stats;
+        let state = json!({"engagement_name":"alpha","kg_engagement":"alpha"});
+        store
+            .execute(engagement(&state).unwrap(), &operation)
+            .await
+            .unwrap();
+        assert_eq!(
+            store.0.lock().unwrap().as_slice(),
+            &[("alpha".into(), "Stats".into())]
+        );
+        let foreign = json!({"engagement_name":"alpha","kg_engagement":"beta"});
+        assert!(engagement(&foreign).is_err());
+        assert_eq!(store.0.lock().unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires DECEPTICON_NEO4J_* and an isolated live Neo4j database"]
+    async fn two_engagements_cannot_read_or_link_each_others_ids() {
+        let store = Neo4jStore::default();
+        let suffix = uuid::Uuid::new_v4().simple().to_string();
+        let left = format!("kg-compat-left-{suffix}");
+        let right = format!("kg-compat-right-{suffix}");
+        let args: Map<String, Value> = serde_json::from_value(
+            json!({"kind":"Host","label":"same host","props":"{\"key\":\"same-host\"}"}),
+        )
+        .unwrap();
+        let Ok(node) = parse("kg_add_node", &args).unwrap() else {
+            panic!("node")
+        };
+        let left_node = store.execute(&left, &node).await.unwrap();
+        let right_node = store.execute(&right, &node).await.unwrap();
+        assert_eq!(left_node["id"], right_node["id"]);
+        assert_eq!(left_node["stats"]["nodes"], 1);
+        assert_eq!(right_node["stats"]["nodes"], 1);
+
+        let foreign_id = legacy_id("Host", "right-only");
+        let right_only = Operation::AddNode {
+            kind: "Host".into(),
+            label: "right only".into(),
+            key: "right-only".into(),
+            id: foreign_id.clone(),
+            props: Map::new(),
+        };
+        store.execute(&right, &right_only).await.unwrap();
+        let edge = Operation::AddEdge {
+            src: left_node["id"].as_str().unwrap().into(),
+            dst: foreign_id.clone(),
+            kind: "REACHES".into(),
+            id: edge_id(left_node["id"].as_str().unwrap(), "REACHES", &foreign_id),
+            weight: 1.0,
+        };
+        let denied = store.execute(&left, &edge).await.unwrap();
+        assert_eq!(denied["error"], "src or dst not in graph");
+        assert_eq!(denied["src_present"], true);
+        assert_eq!(denied["dst_present"], false);
+        let neighbors = store
+            .execute(
+                &left,
+                &Operation::Neighbors {
+                    id: foreign_id,
+                    direction: "both".into(),
+                    edge_kind: "".into(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(neighbors["error"], "node not found");
+        let left_query = store
+            .execute(
+                &left,
+                &Operation::Query {
+                    kind: "".into(),
+                    min_severity: "".into(),
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(left_query["total"], 1);
+        let right_query = store
+            .execute(
+                &right,
+                &Operation::Query {
+                    kind: "".into(),
+                    min_severity: "".into(),
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(right_query["total"], 2);
+
+        let graph = store.graph().await.unwrap();
+        graph
+            .run(
+                query("MATCH (n) WHERE n.engagement IN [$left, $right] DETACH DELETE n")
+                    .param("left", left.as_str())
+                    .param("right", right.as_str()),
+            )
+            .await
+            .unwrap();
+    }
+}
