@@ -74,16 +74,19 @@ response limit for that route, but it is not included in this unit and needs
 its own current-source image measurement.
 
 The full Docker image build remains a required integration gate before a PR
-can be called ready. It was not started because Windows C: was below the
-25 GiB admission threshold. The parent migration task owns the image and
-end-to-end API gate after this source unit is integrated.
+can be called ready. It was not started with 9.86 GiB free on C: because the
+final image's disk growth has not been measured. The parent migration task
+owns the image and end-to-end API gate after this source unit is integrated.
 
 On 2026-12-08, the branch merged main `b7af821d` (model output-cap parity)
 in commit `5dd26294`. The KG server and model factory changes merged without
 a source conflict; only `CHAGELOG.md` required a resolution. Rustfmt and diff
-checks pass on this head. Its Cargo tests, Clippy, Docker image and live
-OpenShell ingest have not been rerun after that merge: C: free was 9.62 GiB,
-below the shared Cargo and Docker build admission thresholds.
+checks pass on this head. The shared build policy now admits work with at
+least 5 GiB free on C:. At branch head `168505ac`, seven KG context tests
+passed and one disposable Neo4j test was ignored. Locked
+`cargo +1.100 test --all-targets -- --test-threads=1` passed, including the
+partial Neo4j startup test. All-targets Clippy with `-D warnings` passed.
+The final Docker image and live OpenShell ingest remain unmeasured.
 
 ## Compatibility limits
 
