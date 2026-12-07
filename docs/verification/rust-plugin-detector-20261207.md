@@ -18,18 +18,21 @@ runtime/quantum-agent/Cargo.toml --lib
 roles::tests::detector_uses_only_its_python_intelligence_tools -- --exact`
 compiled dependencies and reached the runtime crate, then failed with E0716
 because the new test borrowed a tool name from a temporary vector. The test
-now retains that vector before collecting names.
+now retains that vector before collecting names. The corrected source passed
+all seven `roles::tests` in the shared build slot.
 
-After the `patcher` and `exploiter` additions, the corrected source passed
-`cargo +1.100 test --locked --manifest-path runtime/quantum-agent/Cargo.toml
---lib roles::tests:: -- --nocapture` through the shared build slot: 7 passed,
-0 failed, 352 filtered out. This compiled the library, not the server binary.
-`cargo +1.100 fmt --manifest-path
-runtime/quantum-agent/Cargo.toml --all -- --check` and `git diff --check`
-passed on the three-role source. C: free space fell from 10,916,384,768 to
-9,943,367,680 bytes during the focused run. The shared coordinator's 10 GiB
-admission therefore prevents another Cargo check or Clippy run. The server
-binary, real model, OpenShell and CLI/TUI integration remain unverified.
+After the `patcher` and `exploiter` additions, `cargo +1.100 test --locked
+--manifest-path runtime/quantum-agent/Cargo.toml -p
+decepticon-quantum-runtime --lib --quiet` passed on the same source: 353
+passed, 0 failed, 6 ignored. `cargo +1.100 check --locked --manifest-path
+runtime/quantum-agent/Cargo.toml -p decepticon-quantum-runtime --bin server`
+passed. Library and server `cargo +1.100 clippy --locked --manifest-path
+runtime/quantum-agent/Cargo.toml -p decepticon-quantum-runtime --lib --bin
+server -- -D warnings` passed. Each Cargo command used the shared build slot.
+Rustfmt and `git diff --check` passed. C: free space was 11,012,460,544 bytes
+after these checks. The server binary has been checked but not run with this
+unregistered plugin role. Real model, OpenShell and CLI/TUI plugin flows remain
+unverified.
 
 ## Remaining parity work
 
