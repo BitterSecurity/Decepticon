@@ -9,9 +9,9 @@ agent does not register it or expose KG write tools yet.
 The middleware reads one engagement through `KgSummaryStore`. It uses
 `engagement_name` as the read scope, which the launcher binding validates when
 active. It derives `kg_engagement` from that name and writes `kg_revision`
-and `kg_summary` into Quantum state. The `kg_engagement` channel remains owned
-by `EngagementContextMiddleware`. The summary is
-rebuilt when the revision changes, the state is missing, or a KG write tool
+and `kg_summary` into Quantum state. `EngagementContextMiddleware` still owns
+the `kg_engagement` channel. The summary is rebuilt when the revision changes,
+the state is missing, or a KG write tool
 marks the revision dirty. A failed read clears cached summary state so the
 model does not see stale graph data as current.
 
