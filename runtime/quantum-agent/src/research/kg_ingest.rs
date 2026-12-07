@@ -55,6 +55,8 @@ fn field(value: &Value, key: &str) -> String {
     match value {
         Value::String(value) => value.clone(),
         Value::Null | Value::Bool(false) => String::new(),
+        Value::Array(value) if value.is_empty() => String::new(),
+        Value::Object(value) if value.is_empty() => String::new(),
         Value::Number(value) if value.as_f64() == Some(0.0) => String::new(),
         _ => value.to_string(),
     }
@@ -255,7 +257,7 @@ fn nmap(text: &str) -> Result<ParsedScan, String> {
     let mut port: Option<NmapPort> = None;
     let mut observations = Vec::new();
     let (mut hosts, mut services, mut entrypoints) = (0, 0, 0);
-    let mut saw_element = false;
+    let mut saw_root = false;
     loop {
         let event = reader
             .read_event()
@@ -264,11 +266,16 @@ fn nmap(text: &str) -> Result<ParsedScan, String> {
         match event {
             Event::DocType(_) => return Err("nmap xml parse failed: DTD is forbidden".into()),
             Event::Start(e) | Event::Empty(e) => {
-                saw_element = true;
+                if stack.is_empty() {
+                    if saw_root {
+                        return Err("nmap xml parse failed: multiple roots".into());
+                    }
+                    saw_root = true;
+                }
                 let name = e.name().as_ref().to_owned();
                 let parent = stack.last().map(String::as_str);
                 match name.as_str() {
-                    "host" if parent == Some("nmaprun") => {
+                    "host" if stack.len() == 1 && parent == Some("nmaprun") => {
                         host = Some(NmapHost {
                             up: true,
                             ..Default::default()
@@ -393,11 +400,19 @@ fn nmap(text: &str) -> Result<ParsedScan, String> {
                     hosts += 1;
                 }
             }
+            Event::Text(e)
+                if stack.is_empty() && !e.as_ref().bytes().all(|b| b.is_ascii_whitespace()) =>
+            {
+                return Err("nmap xml parse failed: text outside root".into());
+            }
+            Event::CData(_) if stack.is_empty() => {
+                return Err("nmap xml parse failed: CDATA outside root".into());
+            }
             Event::Eof => break,
             _ => {}
         }
     }
-    if !saw_element || !stack.is_empty() {
+    if !saw_root || !stack.is_empty() {
         return Err("nmap xml parse failed: unclosed tag".into());
     }
     if hosts == 0 {
@@ -417,6 +432,12 @@ fn jsonl(text: &str) -> impl Iterator<Item = Result<Value, ()>> + '_ {
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(|line| serde_json::from_str(line).map_err(|_| ()))
+}
+
+fn explicit_url_port(target: &str) -> Option<u16> {
+    let authority = target.split_once("://")?.1.split(['/', '?', '#']).next()?;
+    let host_port = authority.rsplit('@').next()?;
+    host_port.rsplit_once(':')?.1.parse().ok()
 }
 
 fn nuclei(text: &str) -> ParsedScan {
@@ -452,7 +473,7 @@ fn nuclei(text: &str) -> ParsedScan {
             && url.has_host()
         {
             observations.push(json!({"kind":"Entrypoint","key":format!("entrypoint::{target}"),"label":target,
-                "props":{"scheme":url.scheme(),"host":url.host_str().unwrap_or(""),"port":url.port(),"source":"nuclei"},
+                "props":{"scheme":url.scheme(),"host":url.host_str().unwrap_or(""),"port":explicit_url_port(&target),"source":"nuclei"},
                 "edges_out":[edge(&key,"HAS_VULN",0.4)]}));
         }
     }
@@ -675,11 +696,40 @@ mod tests {
     #[test]
     fn nmap_requires_one_root_and_only_reads_direct_hosts() {
         let host = r#"<host><address addr="10.0.0.7" addrtype="ipv4"/></host>"#;
-        assert!(parse(ScannerKind::NmapXml, format!("<nmaprun>{host}</nmaprun><nmaprun/>").as_bytes()).is_err());
-        assert!(parse(ScannerKind::NmapXml, format!("<nmaprun>{host}</nmaprun>trailing").as_bytes()).is_err());
-        assert_eq!(scan(ScannerKind::NmapXml, &format!("<outer><nmaprun>{host}</nmaprun></outer>")).summary["hosts"], 0);
-        assert_eq!(scan(ScannerKind::NmapXml, &format!("<nmaprun><nested>{host}</nested></nmaprun>")).summary["hosts"], 0);
-        assert_eq!(scan(ScannerKind::NmapXml, &format!("<nmaprun>{host}</nmaprun>")).summary["hosts"], 1);
+        assert!(
+            parse(
+                ScannerKind::NmapXml,
+                format!("<nmaprun>{host}</nmaprun><nmaprun/>").as_bytes()
+            )
+            .is_err()
+        );
+        assert!(
+            parse(
+                ScannerKind::NmapXml,
+                format!("<nmaprun>{host}</nmaprun>trailing").as_bytes()
+            )
+            .is_err()
+        );
+        assert_eq!(
+            scan(
+                ScannerKind::NmapXml,
+                &format!("<outer><nmaprun>{host}</nmaprun></outer>")
+            )
+            .summary["hosts"],
+            0
+        );
+        assert_eq!(
+            scan(
+                ScannerKind::NmapXml,
+                &format!("<nmaprun><nested>{host}</nested></nmaprun>")
+            )
+            .summary["hosts"],
+            0
+        );
+        assert_eq!(
+            scan(ScannerKind::NmapXml, &format!("<nmaprun>{host}</nmaprun>")).summary["hosts"],
+            1
+        );
     }
 
     #[test]
@@ -690,17 +740,36 @@ mod tests {
             ("http://[::1]:80/path", json!(80)),
             ("http://[::1]/path", Value::Null),
         ] {
-            let result = scan(ScannerKind::NucleiJsonl, &json!({"matched-at":target}).to_string());
-            assert_eq!(node(&result, "Entrypoint")["props"]["port"], port, "{target}");
+            let result = scan(
+                ScannerKind::NucleiJsonl,
+                &json!({"matched-at":target}).to_string(),
+            );
+            assert_eq!(
+                node(&result, "Entrypoint")["props"]["port"],
+                port,
+                "{target}"
+            );
         }
     }
 
     #[test]
     fn empty_json_containers_use_python_falsey_fallback() {
-        let nuclei = scan(ScannerKind::NucleiJsonl, r#"{"template-id":[],"matched-at":{},"host":"https://target.example"}"#);
-        assert_eq!(node(&nuclei, "Vulnerability")["key"], "vuln::nuclei::unknown-template::https://target.example");
-        let httpx = scan(ScannerKind::HttpxJsonl, r#"{"url":[],"input":"http://target.example"}"#);
-        assert_eq!(node(&httpx, "Entrypoint")["key"], "entrypoint::http://target.example");
+        let nuclei = scan(
+            ScannerKind::NucleiJsonl,
+            r#"{"template-id":[],"matched-at":{},"host":"https://target.example"}"#,
+        );
+        assert_eq!(
+            node(&nuclei, "Vulnerability")["key"],
+            "vuln::nuclei::unknown-template::https://target.example"
+        );
+        let httpx = scan(
+            ScannerKind::HttpxJsonl,
+            r#"{"url":[],"input":"http://target.example"}"#,
+        );
+        assert_eq!(
+            node(&httpx, "Entrypoint")["key"],
+            "entrypoint::http://target.example"
+        );
     }
 
     #[test]

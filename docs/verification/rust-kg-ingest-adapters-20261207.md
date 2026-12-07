@@ -10,13 +10,13 @@ The Rust observations use the same `kind`, deterministic `key`, `label`, `props`
 
 On the isolated task branch from `origin/main` `5ed3cffe04f178171ec4353907ff3b649ff5bf1c`, with Rust 1.100, `CARGO_BUILD_JOBS=2`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, and a task-owned target:
 
-- Focused `cargo test --locked --lib research::kg_ingest::tests`: 7 passed.
-- Full `cargo test --locked --lib`: 324 passed, 6 ignored.
+- Focused `cargo test --locked --lib research::kg_ingest::tests`: 10 passed. Before the fix, the three new parity regressions failed (7 passed, 3 failed).
+- Full `cargo test --locked --lib`: 327 passed, 6 ignored.
 - `cargo check --locked --lib`: passed.
 - `cargo clippy --locked --lib -- -D warnings`: passed.
 - `cargo fmt --all -- --check` and `git diff --check`: passed.
 
-The tests use representative inputs from the Python KG ingest unit fixtures and assert counts, keys, edges, severity, falsey fallback values, and AI evidence semantics. They also check DTD rejection, malformed tags and attributes. All Cargo gates used the shared build coordinator. No live Neo4j or active scanner run was performed because this unit has no I/O or writer integration.
+The tests use representative inputs from the Python KG ingest unit fixtures and assert counts, keys, edges, severity, falsey fallback values, and AI evidence semantics. They also check DTD rejection, malformed tags and attributes, reject multiple XML roots and text outside the root, and ignore hosts nested below the `nmaprun` root. Nuclei tests distinguish explicit default ports from omitted ports, including bracketed IPv6. All Cargo gates used the shared build coordinator. No live Neo4j or active scanner run was performed because this unit has no I/O or writer integration.
 
 ## Limits
 
