@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed legacy checkpoint preflight (PR pending, [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)): add a read-only Rust command that inventories Python thread status and unsupported state key names against the running Quantum schema without exposing checkpoint values or changing either service. It does not migrate or resume threads. The runtime README now states the published Harness 0.0.3 dependency. Default Compose and the OSS version remain unchanged.
+
 - Proposed changelog status correction ([PR #1308](https://github.com/BitterSecurity/Decepticon/pull/1308)): reconcile 16 entries with their already merged pull requests. This changes release records only; it does not release a package or change runtime behavior.
 
 - Merged Quantum compaction event-log parity ([PR #1307](https://github.com/BitterSecurity/Decepticon/pull/1307), [issue #1305](https://github.com/BitterSecurity/Decepticon/issues/1305)): persist `compact.start`, `compact.end`, and `compact.summarization_skipped` in the engagement `events.jsonl` alongside the existing custom stream. Reuse the locked, symlink-safe writer; missing or unwritable workspaces do not stop a run. Local Rust tests and mock-model API flows passed. The default Python service is unchanged; final Docker, provider-backed, OpenShell, and checkpoint parity remain under #1254. [Local measurements](docs/verification/quantum-compaction-event-log-20261208.md).
