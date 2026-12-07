@@ -4,7 +4,7 @@ pub mod summarization;
 
 use std::{collections::HashSet, sync::Arc};
 
-use quantum_agent_harness::agents::{Fut, Middleware, ModelCall, ModelResult, Next};
+use quantum_agent_harness::agents::{Fut, Middleware, ModelCall, ModelResult, Next, messages};
 use quantum_agent_harness::prelude::{
     CVal, Channel, ChatModel, Fail, ModelInfo, OpenAiConfig, StateKey,
 };
@@ -99,6 +99,33 @@ pub(crate) fn read(request: &ModelCall) -> Result<Map<String, Value>, Fail> {
         .unwrap_or(&Value::Null);
     let merged = merge(state, context)?;
     Ok(merged.as_object().expect("merge returns an object").clone())
+}
+
+fn emit_status(request: &ModelCall, role: &str, controls: &Map<String, Value>) {
+    let Some(model) = request.model_info.name.as_deref() else {
+        return;
+    };
+    let effort = request
+        .model_settings
+        .get("reasoning_effort")
+        .and_then(Value::as_str)
+        .unwrap_or("provider default");
+    let context_window = request
+        .model_info
+        .profile
+        .as_ref()
+        .and_then(|profile| profile.get("max_input_tokens"))
+        .and_then(Value::as_i64)
+        .filter(|tokens| *tokens > 0);
+    request.ctx.write(json!({
+        "type": "runtime_status",
+        "agent": role,
+        "model": model,
+        "effort": effort,
+        "autocompact": controls.get("autocompact").cloned().unwrap_or_else(|| json!("auto")),
+        "context_tokens": messages::count_tokens_approximately(request.messages.as_slice(), None, false),
+        "context_window": context_window,
+    }));
 }
 
 fn provider_failure(error: &Fail) -> bool {
@@ -201,6 +228,7 @@ impl Middleware for RunControlsMiddleware {
                     .map(Value::String)
                     .collect()
             };
+            emit_status(&request, &self.role, &controls);
             let mut result = next.run(request.clone()).await;
             for (index, model_id) in fallbacks.iter().enumerate() {
                 let Err(error) = &result else { break };
@@ -219,6 +247,7 @@ impl Middleware for RunControlsMiddleware {
                 let mut attempt = request.clone();
                 attempt.model = model;
                 attempt.model_info = info;
+                emit_status(&attempt, &self.role, &controls);
                 attempt.ctx.write(json!({
                     "type": "model_fallback_engaged",
                     "agent": self.role,
