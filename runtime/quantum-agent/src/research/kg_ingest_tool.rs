@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use super::kg_candidate::engagement;
 use super::kg_ingest::{self, ParsedScan, ScannerKind};
 use super::kg_record::{IngestWriter, Neo4jObservationStore};
+use crate::workspace::WorkspaceScope;
 
 const MAX_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
 const AVAILABLE: &[&str] = &[
@@ -169,7 +170,26 @@ async fn ingest(
         Ok(path) => path,
         Err(error) => return self::error(scanner_kind, path, error),
     };
-    let (parent, _) = path.rsplit_once('/').expect("validated absolute file path");
+    let scope = match WorkspaceScope::new(
+        cx.state.get("workspace_path").and_then(Value::as_str),
+        false,
+    ) {
+        Ok(scope) => scope,
+        Err(error) => return self::error(scanner_kind, path, error),
+    };
+    // The Backend exposes virtual paths even when the caller supplied the
+    // accepted already-scoped absolute form.
+    let virtual_path = match scope
+        .real(Some(path))
+        .ok()
+        .and_then(|real| scope.virtual_path(&real))
+    {
+        Some(virtual_path) => virtual_path,
+        None => return self::error(scanner_kind, path, "invalid workspace artifact path"),
+    };
+    let (parent, _) = virtual_path
+        .rsplit_once('/')
+        .expect("validated absolute file path");
     let listing = match backend.ls(cx, parent).await {
         Ok(listing) => listing,
         Err(error) => {
@@ -191,7 +211,7 @@ async fn ingest(
         .entries
         .unwrap_or_default()
         .into_iter()
-        .find(|entry| entry.path == path && !entry.is_dir)
+        .find(|entry| entry.path == virtual_path && !entry.is_dir)
     else {
         return json!({"error":format!("file not found: {path}"),"scanner":scanner_kind});
     };
@@ -202,7 +222,7 @@ async fn ingest(
             format!("artifact exceeds the {max_bytes}-byte limit"),
         );
     }
-    let requested = [path.to_owned()];
+    let requested = [virtual_path.clone()];
     let downloaded = backend.download_files(cx, &requested).await;
     if downloaded.len() != 1 {
         return self::error(
@@ -215,7 +235,7 @@ async fn ingest(
         .into_iter()
         .next()
         .expect("checked response count");
-    let content = match downloaded_content(response, path, max_bytes) {
+    let content = match downloaded_content(response, &virtual_path, max_bytes) {
         Ok(content) => content,
         Err(error) => return self::error(scanner_kind, path, error),
     };

@@ -32,8 +32,8 @@ shared build coordinator (Windows C: approximately 16.5 GiB free):
 
 | Check | Result |
 | --- | --- |
-| `cargo test --locked --lib research::kg_ --quiet` | 45 passed, 3 opt-in tests ignored. |
-| `cargo test --locked --all-targets --quiet` | 349 library, 2 reference binary, 4 time-window binary, and 1 operator API test passed; 7 opt-in tests ignored across targets. |
+| `cargo test --locked --lib research::kg_ --quiet` | 47 passed, 3 opt-in tests ignored. |
+| `cargo test --locked --all-targets --quiet` | 351 library, 2 reference binary, 4 time-window binary, and 1 operator API test passed; 7 opt-in tests ignored across targets. |
 | `cargo check --locked --lib` | Passed. |
 | `cargo clippy --locked --all-targets -- -D warnings` | Passed, including the new tests. |
 | `cargo fmt --all -- --check` and `git diff --check` | Passed. |
@@ -56,10 +56,21 @@ and was rejected afterward. The focused tests also cover conflicting
 run-config fields, a missing name, malformed scope values, and no write on
 rejection.
 
+A later review found that an already-scoped absolute path such as
+`/workspace/eng-a/scan.xml` passed the path validator but appeared as
+`/workspace/scan.xml` in Backend listings, causing a false file-not-found
+response. Its focused Rust regression failed before the fix (0 passed,
+1 failed) and passed after canonicalizing the Backend request to the virtual
+workspace path. The result still reports the caller's supplied path. Another
+regression confirms that an input naming `/workspace/eng-b/scan.xml` under
+engagement A cannot read B's workspace file.
+
 ## Compatibility and limits
 
-Unlike the Python dispatcher, this Rust tool requires a canonical absolute
-path under `/workspace` and limits artifacts to 16 MiB. It checks Backend
+Unlike the Python dispatcher, this Rust tool requires an absolute path under
+`/workspace` and limits artifacts to 16 MiB. It accepts both a virtual path
+(`/workspace/scan.xml`) and the current engagement's already-scoped path
+(`/workspace/eng-a/scan.xml`) and maps both through `WorkspaceScope`. It checks Backend
 metadata before download and the actual byte length afterward. The metadata
 check does not prevent a file from growing between listing and download, and
 symlinks may report the link's size rather than the target's size. The actual
