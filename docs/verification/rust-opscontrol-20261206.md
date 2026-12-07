@@ -112,3 +112,14 @@ API tests; one live-model test remained ignored. All-targets Clippy with
 `-D warnings` passed. The parallel failure remains a test-isolation concern,
 not a clean parallel-suite result. Current-source launcher/model/CLI/TUI and
 final image measurements still remain open.
+
+On 2026-12-08, branch commit `414d0435` merged main `b7af821d` after the
+model output-cap change. At this combined code head, three focused
+OpsControl tests passed and one live-daemon test was ignored. Locked
+`cargo +1.100 test --all-targets --quiet -- --test-threads=1` passed 361
+library tests with seven ignored, plus two server, four time-window and one
+operator API tests. All-targets Clippy with `-D warnings`, Rustfmt and diff
+check passed. The shared build policy admitted the run with about 9.85 GiB
+free on C:. The live launcher socket, model, CLI/TUI flow and final image
+remain unmeasured. The earlier parallel test failure still needs an
+independent test-isolation fix.
