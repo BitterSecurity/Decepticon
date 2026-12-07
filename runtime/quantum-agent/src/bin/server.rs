@@ -4,6 +4,7 @@ use decepticon_quantum_runtime::{
     AgentBuild,
     agent::prompt,
     bash::admitted_bash_tools,
+    browser::admitted_browser_tools,
     build_agent, build_autohunt_agent, build_delegated_agent,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
@@ -31,6 +32,7 @@ struct SpecialistEnvironment {
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
     verification_tool: Option<ToolRef>,
+    browser_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
 }
 
@@ -64,6 +66,7 @@ struct OpenShellGraphTools {
     bash: Vec<ToolRef>,
     web: Vec<ToolRef>,
     verification: ToolRef,
+    browser: Vec<ToolRef>,
     notification: MiddlewareRef,
 }
 
@@ -91,11 +94,17 @@ impl SpecialistEnvironment {
             claude_compat_enabled(),
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
-        let mut tools =
-            roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend);
+        let mut tools = Vec::new();
         if roles::has_workspace_verification(name) {
             tools.extend(self.verification_tool.clone());
         }
+        tools.extend(roles::tools_for_role(
+            name,
+            &self.bash_tools,
+            &self.web_tools,
+            &self.browser_tools,
+            &self.backend,
+        ));
         let options = AgentBuild {
             model,
             role: role.into(),
@@ -105,7 +114,11 @@ impl SpecialistEnvironment {
             tools,
             model_info,
             step_budget: roles::default_step_budget(name),
-            sandbox_notification: self.sandbox_notification.clone(),
+            sandbox_notification: if name == "detector" {
+                None
+            } else {
+                self.sandbox_notification.clone()
+            },
             model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
                 role.into(),
                 model_config.clone(),
@@ -212,6 +225,10 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
         bash: admitted_bash_tools(resolver.clone()),
         web: admitted_web_tools(resolver.clone()),
         verification: verification::admitted_tool(resolver.clone()),
+        browser: admitted_browser_tools(
+            resolver.clone(),
+            &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
+        ),
         notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
     }))
 }
@@ -265,6 +282,7 @@ fn main() {
             specialist_bash_tools,
             specialist_web_tools,
             verification_tool,
+            specialist_browser_tools,
             sandbox_notification,
         ) = openshell_graph_tools()?
             .map(|tools| {
@@ -273,10 +291,20 @@ fn main() {
                     tools.bash,
                     tools.web,
                     Some(tools.verification),
+                    tools.browser,
                     Some(tools.notification),
                 )
             })
-            .unwrap_or_else(|| (Arc::new(StateBackend), Vec::new(), Vec::new(), None, None));
+            .unwrap_or_else(|| {
+                (
+                    Arc::new(StateBackend),
+                    Vec::new(),
+                    Vec::new(),
+                    None,
+                    Vec::new(),
+                    None,
+                )
+            });
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
             model_template: template.clone(),
@@ -285,6 +313,7 @@ fn main() {
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
             verification_tool,
+            browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
         };
         let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")

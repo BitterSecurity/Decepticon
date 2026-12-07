@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod attack_lookup;
 pub mod bash;
+pub mod browser;
 pub mod budget;
 pub mod engagement;
 pub mod engagement_backend;
@@ -12,6 +13,7 @@ pub mod evidence_chain;
 pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
+pub mod kg_context;
 pub mod model_override;
 pub mod operator_api;
 pub mod opplan;

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
+import sys
 from importlib.metadata import EntryPoint
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from decepticon_sandbox.browser import provider as registry
 from decepticon_sandbox.browser.__main__ import main
 from decepticon_sandbox.browser.contract import (
     ACTIONS,
+    MAX_REQUEST_BYTES,
     BrowserContractError,
     BrowserRequest,
     BrowserResult,
@@ -138,6 +141,30 @@ def test_runner_requires_engagement_workspace(
 
 def test_runner_rejects_non_base64(capsys: pytest.CaptureFixture[str]) -> None:
     rc = main(["call", "--workspace", "/workspace/eng", "--request-b64", "%%%"])
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert rc == 1 and out["error_code"] == "invalid_request"
+
+
+def test_runner_reads_large_stdin_request_with_existing_contract(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(registry, "entry_points", _entry_points_with_echo)
+    template = {"action": "navigate", "args": {"url": "https://a.example/", "padding": ""}}
+    padding = "x" * (MAX_REQUEST_BYTES - len(json.dumps(template).encode()))
+    request = json.dumps(
+        {"action": "navigate", "args": {"url": "https://a.example/", "padding": padding}}
+    ).encode()
+    assert len(request) == MAX_REQUEST_BYTES
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(request)))
+    rc = main(
+        ["call", "--workspace", "/workspace/eng", "--provider", "echo", "--request-stdin"]
+    )
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert rc == 0 and out["ok"] and out["text"] == "https://a.example/"
+
+    too_large = b"x" * (MAX_REQUEST_BYTES + 1)
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(too_large)))
+    rc = main(["call", "--workspace", "/workspace/eng", "--request-stdin"])
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert rc == 1 and out["error_code"] == "invalid_request"
 

@@ -232,7 +232,9 @@ class SandboxKernel:
         """Concrete transports provide the existing file-transfer surface."""
         raise NotImplementedError
 
-    def execute(self, command: str, *, timeout: int | None = None) -> ExecutionResult:
+    def execute(
+        self, command: str, *, timeout: int | None = None, stdin: str | None = None
+    ) -> ExecutionResult:
         """Simple docker exec — used by BaseSandbox for file operations."""
         effective = timeout if timeout is not None else self._default_timeout
         try:
@@ -240,6 +242,7 @@ class SandboxKernel:
                 [*self._exec_prefix, "sh", "-c", command],
                 capture_output=True,
                 text=True,
+                input=stdin,
                 timeout=effective,
                 encoding="utf-8",
                 errors="replace",

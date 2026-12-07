@@ -410,7 +410,7 @@ mod tests {
             system_prompt: "Use the local kill-chain catalog.".into(),
             backend: backend.clone(),
             subagents: vec![],
-            tools: roles::standard_tools("recon", &[], &[], &backend),
+            tools: roles::standard_tools("recon", &[], &[], &[], &backend),
             model_info: ModelInfo::default(),
             step_budget: None,
             sandbox_notification: None,

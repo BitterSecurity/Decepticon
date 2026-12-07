@@ -43,3 +43,9 @@ After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
 Rust format and `git diff --check` passed. This source-only check does not
 replace the earlier focused/full library results or the missing current-source
 OpenShell sandbox run. C: remained below the 25 GiB full-image admission.
+
+The branch now stacks on draft PR #1286 (which stacks on #1285). The merged
+server selects the workspace verification tool before the admitted Bash and
+browser groups for `finding_verifier` and the optional `verifier` role. This
+combined source has passed Rust format and diff checks only; focused Cargo,
+Clippy, a current-source sandbox image, and a live verifier run remain pending.
