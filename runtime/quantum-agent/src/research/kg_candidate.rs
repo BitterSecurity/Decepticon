@@ -208,55 +208,76 @@ impl CandidateStore for Neo4jCandidateStore {
         episode: &'a str,
     ) -> Fut<'a, Result<CandidateResult, String>> {
         Box::pin(async move {
-            let now = chrono::Utc::now().timestamp();
-            let statement = query(UPSERT_CANDIDATE)
-                .param("engagement", engagement)
-                .param("key", candidate.key.as_str())
-                .param("now", now)
-                .param("created_by", "scanner")
-                .param("episode", episode)
-                .param("id", candidate.id.as_str())
-                .param("label", candidate.label.as_str())
-                .param("path", candidate.path.as_str())
-                .param("line", candidate.line)
-                .param("sink_kind", candidate.sink_kind.as_str())
-                .param("score", candidate.score)
-                .param("severity", candidate.severity)
-                .param("reason", candidate.reason.as_str())
-                .param("repo", candidate.repo.as_str())
-                .param("edge_key", candidate.edge_key.as_str());
-            let mut stream = self
-                .graph
-                .execute(statement)
-                .await
-                .map_err(|error| format!("candidate write failed: {error}"))?;
-            let row = stream
-                .next()
-                .await
-                .map_err(|error| format!("candidate response failed: {error}"))?
-                .ok_or("candidate write returned no row")?;
-            if stream
-                .next()
-                .await
-                .map_err(|error| format!("candidate completion failed: {error}"))?
-                .is_some()
-            {
-                return Err("candidate write returned multiple rows".into());
+            let mut retries = 0u32;
+            loop {
+                let result: Result<CandidateResult, String> = async {
+                    let now = chrono::Utc::now().timestamp();
+                    let statement = query(UPSERT_CANDIDATE)
+                        .param("engagement", engagement)
+                        .param("key", candidate.key.as_str())
+                        .param("now", now)
+                        .param("created_by", "scanner")
+                        .param("episode", episode)
+                        .param("id", candidate.id.as_str())
+                        .param("label", candidate.label.as_str())
+                        .param("path", candidate.path.as_str())
+                        .param("line", candidate.line)
+                        .param("sink_kind", candidate.sink_kind.as_str())
+                        .param("score", candidate.score)
+                        .param("severity", candidate.severity)
+                        .param("reason", candidate.reason.as_str())
+                        .param("repo", candidate.repo.as_str())
+                        .param("edge_key", candidate.edge_key.as_str());
+                    let mut stream = self
+                        .graph
+                        .execute(statement)
+                        .await
+                        .map_err(|error| format!("candidate write failed: {error}"))?;
+                    let row = stream
+                        .next()
+                        .await
+                        .map_err(|error| format!("candidate response failed: {error}"))?
+                        .ok_or("candidate write returned no row")?;
+                    if stream
+                        .next()
+                        .await
+                        .map_err(|error| format!("candidate completion failed: {error}"))?
+                        .is_some()
+                    {
+                        return Err("candidate write returned multiple rows".into());
+                    }
+                    let nodes: i64 = row.get("nodes").map_err(|error| error.to_string())?;
+                    let edges: i64 = row.get("edges").map_err(|error| error.to_string())?;
+                    let node_rows: Vec<StatRow> =
+                        row.get("node_rows").map_err(|error| error.to_string())?;
+                    let edge_rows: Vec<StatRow> =
+                        row.get("edge_rows").map_err(|error| error.to_string())?;
+                    let mut stats =
+                        BTreeMap::from([("nodes".into(), nodes), ("edges".into(), edges)]);
+                    for StatRow { kind, count } in node_rows {
+                        stats.insert(format!("node.{kind}"), count);
+                    }
+                    for StatRow { kind, count } in edge_rows {
+                        stats.insert(format!("edge.{kind}"), count);
+                    }
+                    Ok(CandidateResult { stats })
+                }
+                .await;
+                match result {
+                    Ok(value) => return Ok(value),
+                    Err(error)
+                        if retries < 6
+                            && error
+                                .contains("Neo.TransientError.Transaction.DeadlockDetected") =>
+                    {
+                        let delay_ms = (25u64 << retries)
+                            + u64::from(episode.as_bytes().last().copied().unwrap_or(0) % 17);
+                        tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                        retries += 1;
+                    }
+                    Err(error) => return Err(error),
+                }
             }
-            let nodes: i64 = row.get("nodes").map_err(|error| error.to_string())?;
-            let edges: i64 = row.get("edges").map_err(|error| error.to_string())?;
-            let node_rows: Vec<StatRow> =
-                row.get("node_rows").map_err(|error| error.to_string())?;
-            let edge_rows: Vec<StatRow> =
-                row.get("edge_rows").map_err(|error| error.to_string())?;
-            let mut stats = BTreeMap::from([("nodes".into(), nodes), ("edges".into(), edges)]);
-            for StatRow { kind, count } in node_rows {
-                stats.insert(format!("node.{kind}"), count);
-            }
-            for StatRow { kind, count } in edge_rows {
-                stats.insert(format!("edge.{kind}"), count);
-            }
-            Ok(CandidateResult { stats })
         })
     }
 }
@@ -448,5 +469,158 @@ mod tests {
         assert!(engagement(&json!({})).is_err());
         assert!(engagement(&json!({"kg_engagement":"bad/label"})).is_err());
         assert_eq!(engagement(&json!({"engagement_name":"eng.1"})), Ok("eng.1"));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an isolated local Neo4j instance and DECEPTICON_KG_LIVE_TEST=1"]
+    async fn live_neo4j_candidate_write_is_scoped_and_concurrent() {
+        assert_eq!(std::env::var("DECEPTICON_KG_LIVE_TEST").as_deref(), Ok("1"));
+        let uri = std::env::var("DECEPTICON_NEO4J_URI").unwrap();
+        let port = uri
+            .strip_prefix("bolt://localhost:")
+            .or_else(|| uri.strip_prefix("bolt://127.0.0.1:"))
+            .expect("live test requires an exact loopback Bolt host");
+        assert!(port.parse::<u16>().is_ok());
+        let store = Arc::new(Neo4jCandidateStore::from_env().await.unwrap());
+        let unique = format!(
+            "kg-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_millis()
+        );
+        let foreign = format!("{unique}-foreign");
+        let repo_id = format!("{unique}-repo");
+        store
+            .graph
+            .run(
+                query("CREATE (:Repository {_legacy_id: $id, engagement: $engagement})")
+                    .param("id", repo_id.as_str())
+                    .param("engagement", foreign.as_str()),
+            )
+            .await
+            .unwrap();
+        let args = json!({"path":format!("/workspace/{unique}/app.py"),
+            "line":17,"score":0.85,"sink_kind":"sql","repo":repo_id});
+        let candidate = Candidate::from_args(args.as_object().unwrap()).unwrap();
+
+        let first = store.upsert(&unique, &candidate, "live-1").await.unwrap();
+        assert_eq!(first.stats["nodes"], 1);
+        assert_eq!(first.stats["edges"], 0);
+        store
+            .graph
+            .run(
+                query("CREATE (:Repository {_legacy_id: $id, engagement: $engagement})")
+                    .param("id", repo_id.as_str())
+                    .param("engagement", unique.as_str()),
+            )
+            .await
+            .unwrap();
+
+        let (a, b, c, d) = tokio::join!(
+            store.upsert(&unique, &candidate, "live-2"),
+            store.upsert(&unique, &candidate, "live-3"),
+            store.upsert(&unique, &candidate, "live-4"),
+            store.upsert(&unique, &candidate, "live-5"),
+        );
+        for result in [a, b, c, d] {
+            let result = result.unwrap();
+            assert_eq!(result.stats["nodes"], 2);
+            assert_eq!(result.stats["edges"], 1);
+        }
+        let mut rows = store
+            .graph
+            .execute(
+                query(
+                    "MATCH (n:Candidate {key: $key, engagement: $engagement}) \
+                     OPTIONAL MATCH (n)-[r:DEFINED_IN]->(repo) \
+                     RETURN count(DISTINCT n) AS candidates, count(r) AS edges, \
+                     collect(DISTINCT repo.engagement) AS targets",
+                )
+                .param("key", candidate.key.as_str())
+                .param("engagement", unique.as_str()),
+            )
+            .await
+            .unwrap();
+        let row = rows.next().await.unwrap().unwrap();
+        assert_eq!(row.get::<i64>("candidates").unwrap(), 1);
+        assert_eq!(row.get::<i64>("edges").unwrap(), 1);
+        assert_eq!(
+            row.get::<Vec<String>>("targets").unwrap(),
+            vec![unique.clone()]
+        );
+
+        let graph_args = json!({"path":format!("/workspace/{unique}/graph.py"),
+            "line":23,"score":0.7,"sink_kind":"xss","repo":repo_id});
+        let graph_candidate = Candidate::from_args(graph_args.as_object().unwrap()).unwrap();
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "kg_add_candidate",
+                        graph_args,
+                        "live-graph-1",
+                    )],
+                ),
+                json!("Saved."),
+            ])),
+            role: "scanner".into(),
+            system_prompt: "Save candidate.".into(),
+            backend: Arc::new(StateBackend) as BackendRef,
+            subagents: vec![],
+            tools: vec![neo4j_tool(store.clone())],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let graph_result = Arc::new(graph)
+            .invoke(
+                json!({"messages":[{"role":"user","content":"Save candidate"}],
+                "kg_engagement":unique}),
+            )
+            .await
+            .unwrap()
+            .value;
+        assert!(
+            graph_result["messages"]
+                .to_string()
+                .contains("UNTRUSTED_TOOL_OUTPUT")
+        );
+        assert!(
+            graph_result["messages"]
+                .to_string()
+                .contains("node.Candidate")
+        );
+        let mut rows = store
+            .graph
+            .execute(
+                query(
+                    "MATCH (n:Candidate {_legacy_id: $id, engagement: $engagement}) \
+                     RETURN n.source_episode_id AS episode, n.created_by AS creator, \
+                     n.severity AS severity",
+                )
+                .param("id", graph_candidate.id.as_str())
+                .param("engagement", unique.as_str()),
+            )
+            .await
+            .unwrap();
+        let row = rows.next().await.unwrap().unwrap();
+        assert_eq!(row.get::<String>("episode").unwrap(), "live-graph-1");
+        assert_eq!(row.get::<String>("creator").unwrap(), "scanner");
+        assert_eq!(row.get::<String>("severity").unwrap(), "medium");
+
+        for engagement in [&unique, &foreign] {
+            store
+                .graph
+                .run(
+                    query("MATCH (n {engagement: $engagement}) DETACH DELETE n")
+                        .param("engagement", engagement.as_str()),
+                )
+                .await
+                .unwrap();
+        }
     }
 }
