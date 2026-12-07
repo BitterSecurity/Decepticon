@@ -10,6 +10,7 @@ The CLI `/model` command accepted IDs outside its configured route candidates. A
 - `npm run test --workspace=@decepticon/cli -- src/commands/model.test.ts src/commands/model-catalog.test.ts src/commands/modelAvailability.test.ts`: 3 files and 9 tests passed. The workspace packages were installed from the existing lockfile; one package missing from the local npm cache was fetched.
 - `npm run build --workspace=@decepticon/streaming` and `npm run typecheck --workspace=@decepticon/cli`: passed. The shared package build was needed because the CLI type checker reads its generated declarations.
 - `PYTHONPATH=packages/decepticon:packages/decepticon-core /home/catow/GIT/decepticon-quantum-kg-ingest-envelope/.venv/bin/pytest -c /dev/null -q packages/decepticon/tests/unit/llm/test_factory_classify_errors.py`: 31 passed. The reused virtual environment's package imports resolved to this worktree's source.
+- Ruff 0.15.14 check and format check passed for the two changed Python files after matching the repository's formatter.
 - Directly invoking the base and changed error functions with a 400 `ProxyModelNotFoundError` changed the result from `LLM proxy unreachable` to the missing-route message. A real `httpx.ConnectError` still reported an unreachable proxy.
 - `git diff --check`: passed.
 

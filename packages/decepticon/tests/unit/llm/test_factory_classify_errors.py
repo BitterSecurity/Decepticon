@@ -117,7 +117,8 @@ class TestActionableMessageFatalLabel:
 
     def test_proxy_model_not_found_is_not_reported_as_transport_failure(self):
         exc = _exc_with_status(
-            "ProxyModelNotFoundError", 400,
+            "ProxyModelNotFoundError",
+            400,
             "Error code: 400 - Invalid model name passed in model=custom/missing. "
             "Call /v1/models on the proxy.",
         )
