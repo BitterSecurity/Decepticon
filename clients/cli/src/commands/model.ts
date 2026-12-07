@@ -2,7 +2,7 @@
  * /model — runtime LLM swap for the current REPL session.
  *
  * Usage:
- *   /model              List configured routes for this installation
+ *   /model              List locally configured routes registered on LiteLLM
  *   /model <id>         Set the override (e.g. /model groq/llama-3.3-70b-versatile)
  *   /model clear        Drop the override and resume the credentials-priority chain
  *
@@ -16,7 +16,35 @@
 import type { Command } from "./types.js";
 import { setModelOverride, getModelOverride } from "./modelOverride.js";
 import { CURRENT_PROD_MODELS } from "./currentProdModels.js";
-import { configuredModelGroups, isConfiguredModel, modelEnvironment } from "./modelAvailability.js";
+import { configuredModelGroups, modelEnvironment } from "./modelAvailability.js";
+
+async function registeredModels(env: ReturnType<typeof modelEnvironment>): Promise<Set<string>> {
+  const key = env.LITELLM_MASTER_KEY?.trim();
+  if (!key) throw new Error("LITELLM_MASTER_KEY is required for LiteLLM route lookup");
+  const base = env.DECEPTICON_LITELLM_URL || env.DECEPTICON_LLM__PROXY_URL
+    || `http://127.0.0.1:${env.LITELLM_PORT || "4000"}`;
+  const response = await fetch(`${base.replace(/\/$/, "")}/v1/models`, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`LiteLLM route lookup returned HTTP ${response.status}`);
+  const body: unknown = await response.json();
+  if (!body || typeof body !== "object" || !("data" in body) || !Array.isArray(body.data)) {
+    throw new Error("LiteLLM route lookup returned an invalid model list");
+  }
+  return new Set(body.data.map((item: unknown) =>
+    item && typeof item === "object" && "id" in item && typeof item.id === "string" ? item.id : "",
+  ).filter(Boolean));
+}
+
+function lookupError(error: unknown): string {
+  if (error instanceof Error && error.message === "LITELLM_MASTER_KEY is required for LiteLLM route lookup") return error.message;
+  if (error instanceof Error && /^LiteLLM route lookup returned HTTP \d{3}$/.test(error.message)) return error.message;
+  if (error instanceof Error && error.message === "LiteLLM route lookup returned an invalid model list") return error.message;
+  return "network or timeout error";
+}
+
+let commandEpoch = 0;
 
 const SUPPORTED_MODELS: Record<string, string[]> = {
   // Cloud Anthropic
@@ -178,34 +206,35 @@ const SUPPORTED_MODELS: Record<string, string[]> = {
   ...CURRENT_PROD_MODELS,
 };
 
-function flatten(): string[] {
-  return [...new Set(Object.values(SUPPORTED_MODELS).flat())];
-}
-
-function isKnown(id: string): boolean {
-  // Exact match against the catalog. Local placeholders are skipped
-  // because they carry "<your ...>" hints, not real ids — users with
-  // local models should pass the resolved id (ollama_chat/foo etc.).
-  const exact = flatten().filter((m) => !m.includes("<"));
-  return exact.includes(id);
-}
-
 const model: Command = {
   name: "model",
   description: "Show or change the LLM model for this session",
   argumentHint: "[<model-id> | clear]",
   complete: (args) => ["clear", ...Object.values(configuredModelGroups(SUPPORTED_MODELS, modelEnvironment())).flat()].filter((id) => id.startsWith(args)),
-  execute(args, ctx) {
+  async execute(args, ctx) {
+    const epoch = ++commandEpoch;
     const arg = args.trim();
 
-    // No arg → list only routes backed by this installation's configuration.
     if (arg === "") {
       const current = getModelOverride();
-      const groups = configuredModelGroups(SUPPORTED_MODELS, modelEnvironment());
+      const env = modelEnvironment();
+      let registered: Set<string>;
+      try { registered = await registeredModels(env); }
+      catch (error) {
+        if (epoch === commandEpoch) ctx.addSystemEvent(`Unable to check registered LiteLLM routes: ${lookupError(error)}. Current model is unchanged.`);
+        return;
+      }
+      if (epoch !== commandEpoch) return;
+      const groups = configuredModelGroups(SUPPORTED_MODELS, env);
+      for (const [group, ids] of Object.entries(groups)) {
+        const matches = ids.filter((id) => registered.has(id));
+        if (matches.length) groups[group] = matches;
+        else delete groups[group];
+      }
       const configured = Object.values(groups).flat();
       if (ctx.openPicker) {
         ctx.openPicker({
-          title: `Configured routes · entitlement unverified (current: ${current || "default"})`,
+          title: `Registered LiteLLM routes · provider entitlement unverified (current: ${current || "default"})`,
           options: [
             { label: "Default credential chain", value: "clear" },
             ...configured.map((id) => ({ label: id, value: id })),
@@ -221,7 +250,7 @@ const model: Command = {
           : "No override active — using the credentials-priority chain from .env",
       );
       lines.push("");
-      lines.push("Configured route candidates (credentials and provider entitlement are not verified):");
+      lines.push("Registered LiteLLM routes (provider entitlement is not verified):");
       const listed = new Set<string>();
       for (const [group, ids] of Object.entries(groups)) {
         const fresh = ids.filter((id) => !listed.has(id));
@@ -232,7 +261,7 @@ const model: Command = {
           listed.add(id);
         }
       }
-      if (!configured.length) lines.push("  No configured routes found. Check the local .env or enter a custom model ID manually.");
+      if (!configured.length) lines.push("  No locally configured routes are registered on LiteLLM. Check the proxy and local .env.");
       lines.push("");
       lines.push("Usage:");
       lines.push("  /model <id>     Switch the primary model for the next message");
@@ -248,17 +277,22 @@ const model: Command = {
       return;
     }
 
-    // Set
-    if (!isKnown(arg)) {
-      // Allow unknown ids — user may want to test a brand-new model
-      // not yet in the catalog. Surface a soft warning instead of
-      // refusing so the operator stays in control.
-      ctx.addSystemEvent(
-        `Note: '${arg}' is not in the built-in catalog. Sending anyway — ` +
-          `the model call will fail with a clear 404 if LiteLLM does not know it.`,
-      );
-    } else if (!isConfiguredModel(arg, modelEnvironment())) {
-      ctx.addSystemEvent(`Note: '${arg}' is in the catalog but has no configured route for this installation. The next model call may fail.`);
+    const env = modelEnvironment();
+    const available = Object.values(configuredModelGroups(SUPPORTED_MODELS, env)).flat();
+    if (!available.includes(arg)) {
+      ctx.addSystemEvent(`Model '${arg}' has no configured route for this installation. Use /model to list registered routes.`);
+      return;
+    }
+    let registered: Set<string>;
+    try { registered = await registeredModels(env); }
+    catch (error) {
+      if (epoch === commandEpoch) ctx.addSystemEvent(`Unable to check registered LiteLLM routes: ${lookupError(error)}. Current model is unchanged.`);
+      return;
+    }
+    if (epoch !== commandEpoch) return;
+    if (!registered.has(arg)) {
+      ctx.addSystemEvent(`Model '${arg}' is not registered on the LiteLLM proxy. Use /model to list registered routes. Current model is unchanged.`);
+      return;
     }
     setModelOverride(arg);
     ctx.addSystemEvent(
