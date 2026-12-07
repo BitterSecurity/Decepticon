@@ -39,6 +39,7 @@
   "browser_wait",
   "http_history",
   "http_request",
+  "kg_add_candidate",
   "kg_backend_health",
   "kg_neighbors",
   "kg_query",
