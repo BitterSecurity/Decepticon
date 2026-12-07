@@ -116,3 +116,13 @@ engagement-bound Bash backend. `cargo +1.100 fmt --all -- --check` and
 `git diff --check` passed on this source. No Cargo compile, final Docker build,
 or live OpenShell rerun was performed after this merge; C: free space was
 about 7.43 GiB, below the shared focused and full-build admission thresholds.
+
+On 2026-12-08, branch commit `3972d25f` merged main `b7af821d` with only
+`CHAGELOG.md` in conflict. The current code head passed two focused
+`sandbox::public_web::tests`; the live OpenShell search test was ignored
+because it needs a gateway and a sandbox image containing the Rust web
+binary. Rustfmt and diff check passed. The shared build policy was changed
+to require 5 GiB free on C:. A serial all-targets Rust test was queued, then
+cancelled before admission when a separate Windows build reduced C: free
+space to 5.47 GiB and was still growing. Full tests, Clippy, the final
+sandbox image and a live public-web run remain unmeasured on this head.
