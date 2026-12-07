@@ -2024,6 +2024,10 @@ class LLMFactory:
             # accounting intact.
             "stream_usage": not disable_streaming,
         }
+        if model.lower().startswith("zai/"):
+            cap = kwargs.pop("max_tokens")
+            if cap is not None:
+                kwargs["extra_body"] = {"max_tokens": cap}
         if model.lower().startswith("ollama_chat/"):
             # LiteLLM <= 1.89 loses the ``tool_calls`` finish reason when
             # Ollama emits tool calls before its final streaming chunk. Buffer
