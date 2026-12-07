@@ -25,6 +25,7 @@ pub mod roles;
 pub mod run_controls;
 pub mod sandbox;
 pub mod sandbox_notification;
+pub mod sandbox_scanner;
 pub mod skills;
 pub mod slots;
 pub mod step_budget;
