@@ -158,6 +158,12 @@ has not been built.
   username, and password, remained only on `decepticon-net`, and added a
   `neo4j: service_healthy` dependency alongside LiteLLM and Quantum PostgreSQL.
   This is a Compose configuration check, not a Neo4j tool execution.
+- After merging main `77981e7c` into this draft branch, a fresh Compose render
+  with synthetic settings again returned `true` for the Neo4j URL/user/password,
+  browser-provider default, all three healthy dependencies, management-only
+  network, and absent inherited `env_file`. The temporary `.env` was removed.
+  This merge brought newer Rust source into the branch; the reused image tests
+  above do not validate the merged source or its final image.
 
 An OpenShell workload, time-window interruption/resumption, CLI/TUI session,
 Docker build from this head, cross-platform socket mapping, and Python-to-Rust
