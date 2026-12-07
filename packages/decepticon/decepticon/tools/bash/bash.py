@@ -400,12 +400,7 @@ async def _offload_large_output(
     workspace_path: str = "/workspace",
     sandbox: BashSandboxProtocol | None = None,
 ) -> str:
-    """Save large output to scratch file in sandbox, return compact reference.
-
-    Implements the filesystem-context "scratch pad" pattern:
-    - Write full output to <engagement>/.scratch/ for later retrieval
-    - Return preview (head 2K + tail 1K) + file path reference
-    - Agent can use read_file or grep to access specific parts later
+    """Return a scratch-file reference on success or the full output on upload failure.
 
     ``sandbox`` is the already-resolved per-engagement client from the caller,
     so the offload writes into the right tenant's sandbox.
@@ -432,9 +427,15 @@ async def _offload_large_output(
     filename = f"{workspace_path}/.scratch/{session}_{ts}_{uuid4().hex}.txt"
 
     await to_thread.run_sync(partial(sandbox.execute, f"mkdir -p {workspace_path}/.scratch"))
-    await to_thread.run_sync(partial(sandbox.upload_files, [(filename, output.encode("utf-8"))]))
+    uploads = await to_thread.run_sync(
+        partial(sandbox.upload_files, [(filename, output.encode("utf-8"))])
+    )
+    if len(uploads) != 1 or uploads[0].path != filename or uploads[0].error is not None:
+        error = (
+            uploads[0].error if len(uploads) == 1 and uploads[0].error else "unexpected_response"
+        )
+        return f"[Output offload failed: {error}]\n{output}"
 
-    # Build compact summary with generous preview (Claude Code: ~10KB preview)
     line_count = output.count("\n") + 1
     char_count = len(output)
     head_preview = output[:2000].strip()
