@@ -132,6 +132,65 @@ async fn records_scoped_artifact_with_trusted_provenance() {
 }
 
 #[tokio::test]
+async fn already_scoped_absolute_path_reads_the_same_engagement_file() {
+    let writer = RecordingWriter::default();
+    let mut cx = cx(
+        "/workspace/eng-a/scan.xml",
+        "<nmaprun><host><address addr='192.0.2.11' addrtype='ipv4'/></host></nmaprun>",
+    );
+    let path = "/workspace/eng-a/scan.xml";
+    let output = ingest(
+        "nmap_xml",
+        path,
+        &backend(),
+        &writer,
+        &mut cx,
+        TrustedProvenance {
+            role: "analyst",
+            episode: "call-scoped",
+        },
+        MAX_ARTIFACT_BYTES,
+    )
+    .await;
+    assert_eq!(output["path"], path);
+    assert_eq!(output["records"]["created"], 1, "{output}");
+    let writes = writer.0.lock().unwrap();
+    assert_eq!(writes.len(), 1);
+    assert_eq!(writes[0].1, "eng-a");
+    assert_eq!(writes[0].0[0]["key"], "host::192.0.2.11");
+}
+
+#[tokio::test]
+async fn absolute_other_engagement_path_cannot_read_other_workspace() {
+    let writer = RecordingWriter::default();
+    let state = json!({
+        "engagement_name":"eng-a",
+        "workspace_path":"/workspace/eng-a",
+        "files":{
+            "/workspace/eng-b/scan.xml":{
+                "content":"<nmaprun><host><address addr='192.0.2.12' addrtype='ipv4'/></host></nmaprun>"
+            }
+        }
+    });
+    let mut cx = BackendCx::new(&state, None, None);
+    let output = ingest(
+        "nmap_xml",
+        "/workspace/eng-b/scan.xml",
+        &backend(),
+        &writer,
+        &mut cx,
+        TrustedProvenance {
+            role: "analyst",
+            episode: "call-other",
+        },
+        MAX_ARTIFACT_BYTES,
+    )
+    .await;
+    assert!(output.get("error").is_some(), "{output}");
+    assert!(writer.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn api_spec_keeps_workspace_filename_and_source_key() {
     let writer = RecordingWriter::default();
     let spec = r#"{"openapi":"3.0.0","paths":{"/health":{"get":{}}}}"#;
