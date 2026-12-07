@@ -8,6 +8,11 @@ existing `kg_record` observation writer. Its host supplies both a Backend and
 the Neo4j store. The tool derives engagement from trusted run state and takes
 the role from its constructor and the episode ID from the runtime tool call.
 Model arguments contain only the scanner kind and artifact path.
+Before any file access it requires an untrimmed, valid `engagement_name`, an
+equal optional `kg_engagement`, a state workspace of `/workspace` or
+`/workspace/{engagement_name}`, and agreement with any explicit run-config
+values. The scoped Backend checks the real download response path before
+mapping it back to the caller's virtual path.
 
 Two contracts were considered. The selected tool performs workspace read,
 parse, batch validation and one atomic graph write in a single call. A model
@@ -27,8 +32,8 @@ shared build coordinator (Windows C: approximately 16.5 GiB free):
 
 | Check | Result |
 | --- | --- |
-| `cargo test --locked --lib research::kg_ --quiet` | 43 passed, 3 opt-in tests ignored. |
-| `cargo test --locked --all-targets --quiet` | 347 library, 2 reference binary, 4 time-window binary, and 1 operator API test passed; 7 opt-in tests ignored across targets. |
+| `cargo test --locked --lib research::kg_ --quiet` | 45 passed, 3 opt-in tests ignored. |
+| `cargo test --locked --all-targets --quiet` | 349 library, 2 reference binary, 4 time-window binary, and 1 operator API test passed; 7 opt-in tests ignored across targets. |
 | `cargo check --locked --lib` | Passed. |
 | `cargo clippy --locked --all-targets -- -D warnings` | Passed, including the new tests. |
 | `cargo fmt --all -- --check` and `git diff --check` | Passed. |
@@ -42,14 +47,26 @@ separate writer bridge test verifies canonical batch validation and removal of
 model-supplied provenance before the atomic store call. No live Neo4j or
 OpenShell gateway was used in this source unit.
 
+Independent review found that `engagement_name=A` with workspace B could read
+B's artifact and write it under A. A Rust regression demonstrated that write
+before the fix (0 passed, 1 failed); it passed after the owned-scope check.
+A malicious sandbox transport that returned B's path for A's request likewise
+produced a record before the Backend response-path check (0 passed, 1 failed)
+and was rejected afterward. The focused tests also cover conflicting
+run-config fields, a missing name, malformed scope values, and no write on
+rejection.
+
 ## Compatibility and limits
 
 Unlike the Python dispatcher, this Rust tool requires a canonical absolute
 path under `/workspace` and limits artifacts to 16 MiB. It checks Backend
 metadata before download and the actual byte length afterward. The metadata
-check does not prevent a file from growing between listing and download; a
-future bounded transport response would close that memory window. Large Nmap
-or SARIF artifacts need real-world sizing in the v3.0.0 qualification.
+check does not prevent a file from growing between listing and download, and
+symlinks may report the link's size rather than the target's size. The actual
+byte check prevents an oversized record but cannot bound transfer memory; a
+future bounded transport response must close that window before production
+registration. Large Nmap or SARIF artifacts need real-world sizing in the
+v3.0.0 qualification.
 
 The tool is exported but not registered in any production role in this unit.
 The default Python CLI/TUI and service remain unchanged. This unit does not

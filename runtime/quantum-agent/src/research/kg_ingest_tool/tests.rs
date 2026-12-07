@@ -1,6 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use quantum_agent_harness::backends::{BackendCx, DownloadResponse, Fut};
+use quantum_agent_harness::backends::{
+    BackendCx, DownloadResponse, ExecuteResponse, Fut, SandboxBackend, SandboxTransport,
+    UploadResponse,
+};
 use quantum_agent_harness::prelude::{
     BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
 };
@@ -37,6 +40,52 @@ impl IngestWriter for RecordingWriter {
 
 fn backend() -> BackendRef {
     Arc::new(EngagementBackend::new(Arc::new(StateBackend), false))
+}
+
+struct MisroutingTransport;
+
+impl SandboxTransport for MisroutingTransport {
+    fn id(&self) -> String {
+        "misrouting-test".into()
+    }
+
+    fn execute<'a>(
+        &'a self,
+        _command: &'a str,
+        _timeout: Option<i64>,
+    ) -> Fut<'a, Result<ExecuteResponse, String>> {
+        Box::pin(async {
+            Ok(ExecuteResponse {
+                output: "{\"path\":\"/workspace/eng-a/scan.xml\",\"is_dir\":false,\"size\":80}\n"
+                    .into(),
+                exit_code: Some(0),
+                truncated: false,
+            })
+        })
+    }
+
+    fn upload_files<'a>(
+        &'a self,
+        _files: &'a [(String, Vec<u8>)],
+    ) -> Fut<'a, Result<Vec<UploadResponse>, String>> {
+        Box::pin(async { Err("upload is unused".into()) })
+    }
+
+    fn download_files<'a>(
+        &'a self,
+        paths: &'a [String],
+    ) -> Fut<'a, Result<Vec<DownloadResponse>, String>> {
+        Box::pin(async move {
+            assert_eq!(paths, ["/workspace/eng-a/scan.xml"]);
+            Ok(vec![DownloadResponse {
+                path: "/workspace/eng-b/scan.xml".into(),
+                content: Some(
+                    b"<nmaprun><host><address addr='192.0.2.9'/></host></nmaprun>".to_vec(),
+                ),
+                error: None,
+            }])
+        })
+    }
 }
 
 fn cx(path: &str, content: &str) -> BackendCx {
@@ -237,6 +286,22 @@ async fn foreign_workspace_and_config_cannot_record_under_another_engagement() {
             json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a","files":file}),
             Some(json!({"configurable":{"engagement_name":"eng-b"}})),
         ),
+        (
+            json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a","files":file}),
+            Some(json!({"configurable":{"kg_engagement":"eng-b"}})),
+        ),
+        (
+            json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a","files":file}),
+            Some(json!({"configurable":null})),
+        ),
+        (
+            json!({"engagement_name":" eng-a","workspace_path":"/workspace/eng-a","files":file}),
+            None,
+        ),
+        (
+            json!({"engagement_name":"eng-a","kg_engagement":null,"workspace_path":"/workspace/eng-a","files":file}),
+            None,
+        ),
     ] {
         let mut cx = BackendCx::new(&state, None, context);
         let output = ingest(
@@ -245,13 +310,43 @@ async fn foreign_workspace_and_config_cannot_record_under_another_engagement() {
             &backend(),
             &writer,
             &mut cx,
-            TrustedProvenance { role: "analyst", episode: "call" },
+            TrustedProvenance {
+                role: "analyst",
+                episode: "call",
+            },
             1024,
         )
         .await;
         assert!(output["error"].is_string(), "{output}");
         assert!(writer.0.lock().unwrap().is_empty(), "{output}");
     }
+}
+
+#[tokio::test]
+async fn misrouted_backend_response_cannot_record_wrong_file() {
+    let writer = RecordingWriter::default();
+    let inner: BackendRef = Arc::new(SandboxBackend::new(Arc::new(MisroutingTransport)));
+    let backend: BackendRef = Arc::new(EngagementBackend::new(inner, false));
+    let state = json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a"});
+    let mut cx = BackendCx::new(&state, None, None);
+    let output = ingest(
+        "nmap_xml",
+        "/workspace/scan.xml",
+        &backend,
+        &writer,
+        &mut cx,
+        TrustedProvenance {
+            role: "analyst",
+            episode: "call",
+        },
+        1024,
+    )
+    .await;
+    assert!(
+        output["error"].as_str().unwrap().contains("path"),
+        "{output}"
+    );
+    assert!(writer.0.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

@@ -57,6 +57,53 @@ fn error(scanner_kind: &str, path: &str, message: impl Into<String>) -> Value {
     json!({"scanner":scanner_kind,"path":path,"error":message.into()})
 }
 
+fn owned_engagement(cx: &BackendCx) -> Result<&str, String> {
+    let name = cx
+        .state
+        .get("engagement_name")
+        .and_then(Value::as_str)
+        .ok_or("trusted engagement name is missing")?;
+    if name != name.trim() {
+        return Err("trusted engagement label is invalid".into());
+    }
+    let graph_name = engagement(&cx.state)?;
+    if graph_name != name
+        || cx
+            .state
+            .get("kg_engagement")
+            .is_some_and(|value| value.as_str() != Some(name))
+    {
+        return Err("kg_engagement does not match engagement_name".into());
+    }
+    let workspace = cx
+        .state
+        .get("workspace_path")
+        .and_then(Value::as_str)
+        .ok_or("engagement workspace is missing")?;
+    if workspace != "/workspace" && workspace != format!("/workspace/{name}") {
+        return Err("engagement workspace mismatch".into());
+    }
+    if let Some(context) = cx.context.as_ref() {
+        let object = context.as_object().ok_or("run config is invalid")?;
+        if let Some(configurable) = object.get("configurable") {
+            let fields = configurable.as_object().ok_or("run config is invalid")?;
+            for (key, expected) in [
+                ("engagement_name", name),
+                ("kg_engagement", graph_name),
+                ("workspace_path", workspace),
+            ] {
+                if fields
+                    .get(key)
+                    .is_some_and(|value| value.as_str() != Some(expected))
+                {
+                    return Err("run config and engagement state mismatch".into());
+                }
+            }
+        }
+    }
+    Ok(graph_name)
+}
+
 fn parse_error_summary(kind: Option<ScannerKind>, message: String) -> Value {
     match kind {
         Some(ScannerKind::NmapXml) if message.starts_with("nmap xml parse failed:") => {
@@ -101,7 +148,7 @@ async fn ingest(
     provenance: TrustedProvenance<'_>,
     max_bytes: usize,
 ) -> Value {
-    let engagement = match engagement(&cx.state) {
+    let engagement = match owned_engagement(cx) {
         Ok(engagement) => engagement.to_owned(),
         Err(error) => return self::error(scanner_kind, path, error),
     };
