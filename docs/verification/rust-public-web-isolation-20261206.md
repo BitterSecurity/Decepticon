@@ -133,3 +133,15 @@ tests passed and seven were ignored, followed by two server, four time-window
 and one operator API tests. The live-model test was ignored. All-targets
 Clippy with `-D warnings` passed. The sandbox image and live public-web run
 remain unmeasured, so this PR is still a draft.
+
+## Latest main source integration (2026-12-08)
+
+A clean verification worktree merged PR #1257 with remote main
+`75e3f1ddf7b928fa3d05ddd511999d7600badfc8` without rewriting history.
+Only `CHAGELOG.md` conflicted; the newer merged entries and the proposed
+public-web entry were retained. The combined source passed
+`cargo +1.100 fmt --all -- --check` and `git diff --check`.
+
+Windows C: had 5,308,047,360 bytes free after the source checks, below the
+user-set 5 GiB build admission. Current-head Cargo, final sandbox image and
+live OpenShell search/fetch remain unmeasured. The PR remains a draft.
