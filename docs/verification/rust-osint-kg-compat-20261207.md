@@ -1,6 +1,6 @@
 # Rust OSINT knowledge-graph compatibility (2026-12-07)
 
-Issue: [#1284](https://github.com/BitterSecurity/Decepticon/issues/1284). PR pending.
+Issue: [#1284](https://github.com/BitterSecurity/Decepticon/issues/1284). Draft PR: [#1285](https://github.com/BitterSecurity/Decepticon/pull/1285).
 
 ## Contract and implementation
 
