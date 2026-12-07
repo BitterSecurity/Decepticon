@@ -31,6 +31,7 @@ import re
 import time
 from collections import OrderedDict
 from functools import partial
+from uuid import uuid4
 
 from anyio import to_thread
 from decepticon_sandbox.kernel.base import SandboxBase
@@ -429,8 +430,7 @@ async def _offload_large_output(
 
     # Generate unique filename
     ts = int(time.time())
-    cmd_hash = hashlib.md5(command.encode(), usedforsecurity=False).hexdigest()[:6]
-    filename = f"{workspace_path}/.scratch/{session}_{ts}_{cmd_hash}.txt"
+    filename = f"{workspace_path}/.scratch/{session}_{ts}_{uuid4().hex}.txt"
 
     # Write via upload_files (docker cp) to avoid shell injection from output content
     await to_thread.run_sync(partial(sandbox.execute, f"mkdir -p {workspace_path}/.scratch"))
