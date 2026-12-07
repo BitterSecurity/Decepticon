@@ -93,7 +93,11 @@ fn graph_with_factory(
         backend: Arc::new(StateBackend),
         subagents: vec![],
         tools: vec![],
-        model_info: ModelInfo::default(),
+        model_info: ModelInfo {
+            name: Some("primary".into()),
+            profile: Some(serde_json::from_value(json!({"max_input_tokens": 8192})).unwrap()),
+            ..Default::default()
+        },
         step_budget: None,
         sandbox_notification: None,
         model_override: None,
@@ -120,6 +124,64 @@ async fn provider_failure_uses_session_fallback_and_effort() {
             ("backup/model".into(), Some(json!("high"))),
         ]
     );
+}
+
+#[tokio::test]
+async fn runtime_status_precedes_each_model_attempt_and_preserves_fallback_count() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(graph("OpenAIConnectionError", seen));
+    let mut events = Vec::new();
+    invoke(
+        &graph,
+        &Saver::memory(),
+        "runtime-status",
+        Input::Value(json!({
+            "messages": [{"role": "user", "content": "continue"}],
+            "run_controls": {
+                "fallback_models": ["backup/model"],
+                "effort": "high",
+                "autocompact": 4096
+            }
+        })),
+        &RunOpts::default(),
+        &mut |event| {
+            if let Event::Custom(value) = event {
+                events.push(value.clone());
+            }
+        },
+    )
+    .await
+    .expect("fallback response");
+
+    let relevant: Vec<_> = events
+        .iter()
+        .filter(|event| {
+            matches!(
+                event["type"].as_str(),
+                Some("runtime_status" | "model_fallback_engaged")
+            )
+        })
+        .collect();
+    assert_eq!(
+        relevant
+            .iter()
+            .map(|event| event["type"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["runtime_status", "runtime_status", "model_fallback_engaged"]
+    );
+    assert_eq!(relevant[0]["agent"], "decepticon");
+    assert_eq!(relevant[0]["model"], "primary");
+    assert_eq!(relevant[0]["effort"], "high");
+    assert_eq!(relevant[0]["autocompact"], 4096);
+    assert_eq!(relevant[0]["context_window"], 8192);
+    assert!(
+        relevant[0]["context_tokens"]
+            .as_i64()
+            .is_some_and(|count| count > 0)
+    );
+    assert_eq!(relevant[1]["model"], "backup/model");
+    assert_eq!(relevant[1]["context_window"], Value::Null);
+    assert_eq!(relevant[2]["attempt"], 1);
 }
 
 #[tokio::test]
