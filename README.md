@@ -122,7 +122,7 @@ codex mcp add decepticon -- decepticon mcp serve
 Use the command for the coding agent you have installed, then run
 `decepticon skill install` to add the operator guide to both agents. See the
 [external agent guide](docs/integrations/external-agents.md) for the Agent Skill,
-tool workflow, and source installation path.
+tool workflow, and source installation path. Operators who also want live CVE and CISA KEV lookups in the same session can connect the free zero-key [CISA KEV and NVD CVE Vulnerability MCP](https://mcpstamp.com/free-servers/cisa-kev-nvd-cve-vulnerability-mcp/) ([source](https://github.com/theluckystrike/cisa-kev-nvd-cve-vulnerability-mcp)).
 
 ### Use as a library (pip)
 
