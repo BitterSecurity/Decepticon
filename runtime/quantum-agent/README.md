@@ -54,9 +54,13 @@ approval and other non-provider failures propagate without trying another
 model. The summarization slot clones the Harness helper for each model call;
 an integer `autocompact` setting supplies its token trigger and 10% keep
 budget, with a 256-token floor. Python-recorded merge cases and scripted
-graph calls cover fallback and compaction behavior. Python runtime status
-persistence, summary effort settings, compaction events and local API/CLI
-switching still need porting or
+graph calls cover fallback and compaction behavior. The Rust model-fallback
+slot emits a `runtime_status` custom event before each model attempt, including
+the effective route, effort, autocompact setting, approximate context tokens
+and any known model context window. It emits `model_fallback_engaged` after
+the fallback status so the current CLI retains the fallback attempt number.
+Runtime status event-log persistence, summary effort settings, compaction
+events and local API/CLI switching still need porting or
 end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
 research telemetry and live CLI/TUI flow remain unverified.
@@ -172,7 +176,17 @@ server then reads `DECEPTICON_MODEL_PROFILE` (`eco`, `max`, or `test`),
 `DECEPTICON_AUTH_PRIORITY`, detected credential environment variables, and
 `DECEPTICON_MODEL_<ROLE>` overrides. It selects per-role primary models,
 ordered fallbacks, and temperatures from `role_model_catalog.json`. The
-proxy must have corresponding routes and credentials; this Rust server does
+model request also applies the Python factory's output-token policy to each
+selected route: a positive `DECEPTICON_LLM_MAX_TOKENS` wins, then an explicit
+caller cap, then the reviewed route default. Local and custom providers omit
+the cap when neither override is set. The policy is recalculated for each
+primary, per-run override, and fallback. On the current Chat Completions
+transport, Z.AI routes send `max_tokens` and other routes send
+`max_completion_tokens`. The active proxy must accept the selected route and
+its request fields. Rust unit and loopback request tests pass; live provider
+output remains unmeasured. The Python factory's Responses API behavior for
+prefixed GPT-6 routes is a separate parity gap. The proxy must have
+corresponding routes and credentials; this Rust server does
 not configure LiteLLM or implement direct provider OAuth. Missing model
 credentials fail startup instead of selecting unconfigured provider aliases.
 An explicit per-run model override does not inherit an unrelated role's
