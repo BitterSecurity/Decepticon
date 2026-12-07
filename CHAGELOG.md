@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed live CLI model-route check ([issue #1288](https://github.com/BitterSecurity/Decepticon/issues/1288); PR pending): `/model` lists and selects only configured routes returned by the active LiteLLM `/v1/models` endpoint. A failed lookup or a missing route leaves the current override unchanged. The CLI uses the same Compose-resolved proxy key as LiteLLM and a bounded request. This does not verify provider entitlement or change the default Python service. [Local checks and limits](docs/verification/cli-live-model-routes-20261207.md).
+- Proposed live CLI model-route check ([PR #1299](https://github.com/BitterSecurity/Decepticon/pull/1299), [issue #1288](https://github.com/BitterSecurity/Decepticon/issues/1288)): `/model` lists and selects only configured routes returned by the active LiteLLM `/v1/models` endpoint. A failed lookup or a missing route leaves the current override unchanged. The CLI uses the same Compose-resolved proxy key as LiteLLM and a bounded request. This does not verify provider entitlement or change the default Python service. [Local checks and limits](docs/verification/cli-live-model-routes-20261207.md).
 
 - Merged Bash output offload error handling ([PR #1297](https://github.com/BitterSecurity/Decepticon/pull/1297), [issue #1296](https://github.com/BitterSecurity/Decepticon/issues/1296)): report a failed scratch upload explicitly and return the complete command output instead of advertising an unreadable saved-file path. Successful uploads keep their existing file reference; no OSS release or default runtime change.
 
