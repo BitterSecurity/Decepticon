@@ -1,6 +1,8 @@
 """bash_output / bash_kill / bash_status tool unit tests."""
 
 import asyncio
+import importlib
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 from decepticon_sandbox.kernel import BackgroundJobTracker
@@ -161,3 +163,38 @@ def test_large_output_without_engagement_workspace_does_not_create_root_scratch(
     assert "/workspace/.scratch" not in result
     assert "not written" in result
     sandbox.execute.assert_not_called()
+
+
+def test_large_outputs_from_same_command_keep_both_scratch_files(tmp_path, monkeypatch):
+    sandbox = _fake_sandbox()
+    first_output = "a" * 15_001
+    second_output = "b" * 15_001
+    sandbox.execute_tmux_async = AsyncMock(side_effect=[first_output, second_output])
+    written_paths = []
+
+    def upload_files(files):
+        for path, content in files:
+            written_paths.append(path)
+            (tmp_path / Path(path).name).write_bytes(content)
+
+    sandbox.upload_files.side_effect = upload_files
+    set_sandbox(sandbox)
+    bash_module = importlib.import_module("decepticon.tools.bash.bash")
+    monkeypatch.setattr(bash_module.time, "time", lambda: 1_000_000)
+
+    async def run_twice():
+        return [
+            await bash.ainvoke(
+                {"command": "cat big.txt", "session": "scan", "description": "Read large output"},
+                config={"configurable": {"workspace_path": "/workspace/engagement"}},
+            )
+            for _ in range(2)
+        ]
+
+    results = asyncio.run(run_twice())
+
+    assert len(set(written_paths)) == 2
+    assert all(path.startswith("/workspace/engagement/.scratch/") for path in written_paths)
+    assert all(path in result for path, result in zip(written_paths, results))
+    assert (tmp_path / Path(written_paths[0]).name).read_bytes() == first_output.encode()
+    assert (tmp_path / Path(written_paths[1]).name).read_bytes() == second_output.encode()
