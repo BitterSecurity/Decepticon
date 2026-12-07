@@ -49,7 +49,7 @@ operations.
 - After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
   Rust format and `git diff --check` passed. This source-only check does not
   replace the earlier HTTP tests or a final-image CLI/TUI run. The shared
-  focused-build admission was still unavailable below 10 GiB C: free.
+  focused-build admission was unavailable under the prior local storage gate.
 - After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
   the RoE route and CLI integration remain source-only until focused Cargo,
   Clippy, and the actual current-image CLI/TUI flow are rerun. This human
@@ -64,3 +64,10 @@ operations.
   refused it before compilation because C: had 4.4 GiB free, below the user's
   5 GiB threshold. Current-head Cargo, final-image, and whole CLI/TUI checks
   therefore remain pending; this PR stays draft.
+
+- The clean verification worktree also merged main after PR #1308 at
+  `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`, preserving both changelog
+  entries. `git diff --check` passed; no Rust source changed in this merge.
+  C: measured 4.61 GiB at 2026-12-08 03:15 KST, below the current 5 GiB
+  build admission. The final current-head Cargo, Clippy, image, and live
+  OpenShell/CLI/TUI measurements are still required before review readiness.
