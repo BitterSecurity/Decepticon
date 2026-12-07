@@ -20,7 +20,10 @@ The server does not expose `kg_ingest` or activate the six plugin graphs.
 
 Tests used Rust 1.100, locked public registry dependencies, an isolated
 on-disk Cargo target, two Cargo jobs and the shared build coordinator.
-Windows C: was approximately 19.8 GiB free during these checks.
+Windows C: was approximately 19.8 GiB free during the original checks and
+16.5 GiB during the post-merge checks. The latter used `main` at
+`17c01ac026f13abdb099b997f6e505ea6000c52a`, including the merged Rust
+scanner-output parsers from PR #1280.
 
 | Check | Result |
 | --- | --- |
@@ -31,9 +34,9 @@ Windows C: was approximately 19.8 GiB free during these checks.
 | Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
 | Analyst HTTP API run with Neo4j 5.26.28 and a local mock OpenAI model | `/runs/wait` returned HTTP 200 with four messages, including a `kg_record` tool result. The mock saw `kg_record` in both model requests. Neo4j returned one Host with `engagement=kg-api-a`, `created_by=analyst`, and `source_episode_id=kg-api-1`. The disposable model and Bolt servers were stopped after the probe. |
 | Partial Neo4j settings | A server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. |
-| Full `cargo test --locked --all-targets` | 317 library, 2 reference binary, 1 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
-| `cargo clippy --locked --all-targets -- -D warnings` | Passed. |
-| Rustfmt and `git diff --check` | Passed. |
+| Full `cargo test --locked --all-targets` | Passed again after merging `main`: 330 library, 2 reference binary, 1 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
+| `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed again after merging `main`. |
+| Rustfmt and `git diff --check` | Passed again after merging `main`. |
 
 The live test used the cached `neo4j:5.26.28-community` image in a disposable
 loopback-only container on Bolt port 17692, with tmpfs data/logs and a 2 GiB
