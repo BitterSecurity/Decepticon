@@ -48,6 +48,11 @@ establish v3.0.0 parity.
 On 2026-12-08, the branch merged main `b7af821d` (model output-cap parity)
 in commit `a40de25d`. The budget server wiring and model factory changes
 merged without a source conflict; only `CHAGELOG.md` required a resolution.
-Rustfmt and diff checks pass on this head. The combined-source Cargo tests
-and Clippy remain unrun because C: free was 9.62 GiB, below the shared
-build admission threshold.
+The shared build policy now admits work with at least 5 GiB free on C:.
+At branch head `78c826cf`, the six proxy tests passed. Locked
+`cargo +1.100 test --all-targets -- --test-threads=1`, all-targets Clippy
+with `-D warnings`, Rustfmt and `git diff --check` also passed. The test
+run included the partial Neo4j startup test. Tests requiring a live model
+or disposable Neo4j were ignored. C: had 9.86 GiB free after these checks.
+The real priced LiteLLM spend backend, live CLI/TUI budget flow and final
+Docker image remain unmeasured.
