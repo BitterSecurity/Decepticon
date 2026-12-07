@@ -7,6 +7,15 @@ it("separates selected model, observed route, requested effort and context state
   const frame = view.lastFrame();
   expect(frame).toContain("RED"); expect(frame).toContain("auth/gpt-5.6-sol"); expect(frame).toContain("Route auth/gpt-6-astra");
   expect(frame).toContain("Effort provider default (requested)"); expect(frame).toContain("Context ≈4,091");
+  expect(frame).toContain("Compact auto · checked");
   expect(frame).toContain("follow-up to continue"); expect(frame).toContain("/resume sessions");
+  view.unmount();
+});
+
+it("shows a skipped compaction without claiming the context was checked", () => {
+  const view = render(<SessionFooter runState="idle" runtime={{agent:"decepticon",route:"smoke/model",effort:"provider default",contextTokens:1200,estimated:true,autocompact:1024,compaction:"skipped",fallbackAttempt:0}} />);
+  const frame = view.lastFrame();
+  expect(frame).toContain("Compact 1024 · skipped");
+  expect(frame).not.toContain("Compact 1024 · checked");
   view.unmount();
 });
