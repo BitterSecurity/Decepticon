@@ -191,3 +191,22 @@ Windows C: free space was 5,312,421,888 bytes after the render, below the
 current user-set 5 GiB build admission. This is a configuration measurement
 only. A current-source image, real model run, OpenShell workload, time-window
 resumption, and CLI/TUI session remain unmeasured.
+
+## Current PR head configuration check (2026-12-08)
+
+The task branch fast-forwarded to its published head `106cdc82`, then merged
+`main` `7dc600e21ab1c95def03165ef12342174da5e8f2` as `5872cf57`.
+The README conflict preserved both the registered OPPLAN tools and the new
+unregistered search session module. Rustfmt, locked offline Cargo metadata,
+and diff checks passed on the combined source.
+
+Docker Compose rendered the base and Quantum overlay with a disposable copy
+of `.env.example`, UID:GID `1000:1000`, model alias `auth/gpt-6-luna`, and a
+placeholder proxy key. Six assertions passed for the non-root server and
+resumer, Quantum PostgreSQL dependency, selected model, absence of inherited
+Python `env_file`, and absence of the master key from server environment.
+The disposable `.env` was removed. This did not build an image or call a model.
+
+Windows C: had about 4.80 GiB free, below the 5 GiB build admission. The
+current-head image, real model, OpenShell, time-window resume, CLI/TUI, and
+legacy checkpoint migration gates remain open.
