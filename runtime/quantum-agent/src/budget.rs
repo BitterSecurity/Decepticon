@@ -434,23 +434,13 @@ pub fn tag_settings(
     agent: &str,
 ) -> Result<Map<String, Value>, Fail> {
     let mut tagged = settings.clone();
-    let mut extra = match tagged.remove("extra_body") {
+    let mut metadata = match tagged.remove("metadata") {
         None | Some(Value::Null) => Map::new(),
         Some(Value::Object(map)) => map,
         _ => {
             return Err(Fail::Py(
                 "ValueError",
-                "model_settings.extra_body must be an object".into(),
-            ));
-        }
-    };
-    let mut metadata = match extra.remove("metadata") {
-        None | Some(Value::Null) => Map::new(),
-        Some(Value::Object(map)) => map,
-        _ => {
-            return Err(Fail::Py(
-                "ValueError",
-                "model_settings.extra_body.metadata must be an object".into(),
+                "model_settings.metadata must be an object".into(),
             ));
         }
     };
@@ -460,7 +450,7 @@ pub fn tag_settings(
         _ => {
             return Err(Fail::Py(
                 "ValueError",
-                "model_settings.extra_body.metadata.tags must be a string array".into(),
+                "model_settings.metadata.tags must be a string array".into(),
             ));
         }
     };
@@ -476,8 +466,7 @@ pub fn tag_settings(
         }
     }
     metadata.insert("tags".into(), json!(tags));
-    extra.insert("metadata".into(), Value::Object(metadata));
-    tagged.insert("extra_body".into(), Value::Object(extra));
+    tagged.insert("metadata".into(), Value::Object(metadata));
     Ok(tagged)
 }
 

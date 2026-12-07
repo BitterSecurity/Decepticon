@@ -1,5 +1,3 @@
-//! LiteLLM pricing and spend reads for capped Quantum model calls.
-
 use std::{
     collections::HashMap,
     path::PathBuf,

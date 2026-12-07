@@ -69,7 +69,8 @@ possible fallbacks must have nonzero input and output token prices in the
 proxy's current inventory. Missing, wildcard-only or zero-priced routes block
 capped model calls; the proxy inventory is refreshed after one minute. A spend
 query error skips that turn's cap check, matching the Python middleware. No
-cap leaves calls unchanged. Mock-proxy and graph tests cover this source path;
+cap leaves calls unchanged. Source tests were added for the mock proxy, graph,
+and real `ChatOpenAi` request body, but they have not run for this branch;
 the current image and live CLI/TUI are not yet measured.
 `sandbox::roe` compiles the local RoE machine block into the deterministic
 OpenShell network and filesystem policy, including deny-overlap checks,

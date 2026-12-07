@@ -25,6 +25,8 @@ contents were recorded.
 The source tests use a loopback Axum proxy with a positively priced model,
 an unpriced fallback, and tagged spend rows. They cover a below-cap model
 call, a spend-at-cap rejection, and a price rejection before spend/model work.
+An additional test uses the published Quantum `ChatOpenAi` to assert that
+budget tags reach the HTTP request as top-level `metadata.tags`.
 One regression explicitly records the inherited fail-open behavior when the
 mock `/spend/tags` returns HTTP 500.
 Rustfmt, manifest metadata and whitespace checks passed. Cargo tests, Clippy,

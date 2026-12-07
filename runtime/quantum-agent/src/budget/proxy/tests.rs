@@ -5,12 +5,13 @@ use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
-    routing::get,
+    routing::{get, post},
 };
 use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
 use quantum_agent_harness::prelude::*;
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
+use quantum_agent_harness::quantum_agent_llm::openai::Streaming;
 use serde_json::json;
 
 use crate::budget::{BudgetLimits, BudgetMiddleware};
@@ -20,6 +21,7 @@ struct MockProxy {
     spend_unavailable: bool,
     inventory_calls: AtomicUsize,
     spend_calls: AtomicUsize,
+    completions: Mutex<Vec<Value>>,
 }
 
 fn authorized(headers: &HeaderMap) -> bool {
@@ -69,6 +71,28 @@ async fn spend_tags(
     )
 }
 
+async fn chat_completion(
+    State(proxy): State<Arc<MockProxy>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> (StatusCode, Json<Value>) {
+    if !authorized(&headers) {
+        return (StatusCode::UNAUTHORIZED, Json(json!({})));
+    }
+    proxy.completions.lock().await.push(body);
+    (
+        StatusCode::OK,
+        Json(json!({
+            "id":"chatcmpl-budget-test",
+            "object":"chat.completion",
+            "created":0,
+            "model":"priced/primary",
+            "choices":[{"index":0,"message":{"role":"assistant","content":"done"},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}
+        })),
+    )
+}
+
 async fn mock_proxy(
     spend: f64,
     spend_unavailable: bool,
@@ -78,10 +102,12 @@ async fn mock_proxy(
         spend_unavailable,
         inventory_calls: AtomicUsize::new(0),
         spend_calls: AtomicUsize::new(0),
+        completions: Mutex::new(Vec::new()),
     });
     let app = Router::new()
         .route("/model/info", get(model_info))
         .route("/spend/tags", get(spend_tags))
+        .route("/v1/chat/completions", post(chat_completion))
         .with_state(proxy.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -182,7 +208,7 @@ async fn priced_route_below_cap_tags_the_model_request() {
         .expect("spend below cap permits model");
     assert_eq!(model_calls.load(Ordering::SeqCst), 1);
     assert_eq!(
-        settings.lock().await[0]["extra_body"]["metadata"]["tags"],
+        settings.lock().await[0]["metadata"]["tags"],
         json!([
             "engagement:default-engagement",
             "agent:default-engagement:recon"
@@ -190,6 +216,55 @@ async fn priced_route_below_cap_tags_the_model_request() {
     );
     assert_eq!(proxy.inventory_calls.load(Ordering::SeqCst), 1);
     assert_eq!(proxy.spend_calls.load(Ordering::SeqCst), 2);
+    server.abort();
+}
+
+#[tokio::test]
+async fn capped_chat_openai_sends_budget_tags_at_top_level() {
+    let temp = tempfile::tempdir().expect("key directory");
+    let key_file = temp.path().join("proxy-key");
+    std::fs::write(&key_file, "local-test-key").expect("key file");
+    let (base, proxy, server) = mock_proxy(2.0, false).await;
+    let source = ProxyBudgetClient::new(&base, key_file.clone()).expect("budget source");
+    let model = Arc::new(
+        ChatOpenAi::new(
+            OpenAiConfig::new(&base, "priced/primary")
+                .api_key_file(key_file)
+                .streaming(Streaming::Never)
+                .max_retries(0),
+        )
+        .expect("real Quantum ChatOpenAi"),
+    );
+    let graph = create_quantum_agent(
+        model,
+        AgentOpts {
+            name: Some("recon".into()),
+            middleware: vec![Arc::new(BudgetMiddleware::new(
+                BudgetLimits::new(10.0, 0.0, 0.7, 5.0),
+                "recon".into(),
+                "priced/primary".into(),
+                vec![],
+                source.spend_reader(),
+                source.pricing_verifier(),
+            ))],
+            ..Default::default()
+        },
+    )
+    .expect("budget graph");
+    graph
+        .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
+        .await
+        .expect("priced and below-cap model call");
+    let requests = proxy.completions.lock().await;
+    assert_eq!(requests.len(), 1);
+    assert_eq!(
+        requests[0]["metadata"]["tags"],
+        json!([
+            "engagement:default-engagement",
+            "agent:default-engagement:recon"
+        ])
+    );
+    assert!(requests[0].get("extra_body").is_none());
     server.abort();
 }
 

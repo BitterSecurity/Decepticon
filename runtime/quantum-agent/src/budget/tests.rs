@@ -174,21 +174,18 @@ fn cache_expires_and_evicts_oldest_scope() {
 
 #[test]
 fn tagging_preserves_existing_settings_and_is_idempotent() {
-    let original = json!({"max_tokens":64,"extra_body":{"thinking":{"type":"enabled"},"metadata":{"tags":["custom-tag"],"trace_id":"t-1"}}}).as_object().unwrap().clone();
+    let original = json!({"max_tokens":64,"extra_body":{"thinking":{"type":"enabled"}},"metadata":{"tags":["custom-tag"],"trace_id":"t-1"}}).as_object().unwrap().clone();
     let first = tag_settings(&original, "test", "recon").unwrap();
     let second = tag_settings(&first, "test", "recon").unwrap();
     assert_eq!(first, second);
     assert_eq!(first["max_tokens"], 64);
     assert_eq!(first["extra_body"]["thinking"]["type"], "enabled");
-    assert_eq!(first["extra_body"]["metadata"]["trace_id"], "t-1");
+    assert_eq!(first["metadata"]["trace_id"], "t-1");
     assert_eq!(
-        first["extra_body"]["metadata"]["tags"],
+        first["metadata"]["tags"],
         json!(["custom-tag", "engagement:test", "agent:test:recon"])
     );
-    assert_eq!(
-        original["extra_body"]["metadata"]["tags"],
-        json!(["custom-tag"])
-    );
+    assert_eq!(original["metadata"]["tags"], json!(["custom-tag"]));
 }
 
 #[tokio::test]
@@ -218,7 +215,7 @@ async fn disabled_budget_passes_without_price_or_spend_calls() {
         .expect("disabled budget permits call");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(spend_calls.load(Ordering::SeqCst), 0);
-    assert!(settings.lock().await[0].get("extra_body").is_none());
+    assert!(settings.lock().await[0].get("metadata").is_none());
 }
 
 #[tokio::test]
@@ -460,7 +457,7 @@ async fn over_cap_blocks_model_and_provider_failure_skips_this_turn() {
         .expect("provider exception skips one turn");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(
-        settings.lock().await[0]["extra_body"]["metadata"]["tags"],
+        settings.lock().await[0]["metadata"]["tags"],
         json!(["engagement:test", "agent:test:recon"])
     );
 }
