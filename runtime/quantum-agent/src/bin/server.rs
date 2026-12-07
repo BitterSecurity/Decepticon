@@ -4,9 +4,11 @@ use decepticon_quantum_runtime::{
     AgentBuild,
     agent::prompt,
     bash::admitted_bash_tools,
-    build_agent, build_autohunt_agent, build_delegated_agent,
+    build_agent, build_agent_with_kg, build_autohunt_agent, build_delegated_agent_with_kg,
+    kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
+    research::kg_record::{self, Neo4jObservationStore},
     role_models::{RoleModelAssignment, RoleModelCatalog},
     roles,
     run_controls::RunControlsMiddleware,
@@ -14,7 +16,7 @@ use decepticon_quantum_runtime::{
         backend::admitted_engagement_backend, local::LocalBindingResolver, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    step_budget,
+    slots, step_budget,
     web::admitted_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
@@ -31,6 +33,39 @@ struct SpecialistEnvironment {
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
+    kg: Option<Arc<KgGraphServices>>,
+}
+
+struct KgGraphServices {
+    context: MiddlewareRef,
+    writer: Arc<Neo4jObservationStore>,
+}
+
+fn has_kg_slot(role: &str) -> bool {
+    slots::builtin_slot_contract()
+        .for_role(role)
+        .is_some_and(|role_slots| role_slots.iter().any(|slot| slot == "kg"))
+}
+
+fn kg_graph_services() -> Result<Option<Arc<KgGraphServices>>, String> {
+    let configured = [
+        "DECEPTICON_NEO4J_URI",
+        "DECEPTICON_NEO4J_USER",
+        "DECEPTICON_NEO4J_PASSWORD",
+        "DECEPTICON_NEO4J_DATABASE",
+    ]
+    .iter()
+    .any(|name| std::env::var_os(name).is_some());
+    if !configured {
+        return Ok(None);
+    }
+    tokio::task::block_in_place(|| {
+        tokio::runtime::Handle::current().block_on(async {
+            let writer = Arc::new(Neo4jObservationStore::from_env().await?);
+            let context = Arc::new(KgContextMiddleware::from_env().await?);
+            Ok(Some(Arc::new(KgGraphServices { context, writer })))
+        })
+    })
 }
 
 fn role_model(
@@ -89,13 +124,28 @@ impl SpecialistEnvironment {
             claude_compat_enabled(),
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
+        let mut tools =
+            roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend);
+        let kg_context = if has_kg_slot(role) {
+            if let Some(kg) = &self.kg {
+                tools.push(
+                    kg_record::neo4j_tool(kg.writer.clone(), role.to_owned())
+                        .map_err(|error| Fail::Py("ValueError", error))?,
+                );
+                Some(kg.context.clone())
+            } else {
+                None
+            }
+        } else {
+            None
+        };
         let options = AgentBuild {
             model,
             role: role.into(),
             system_prompt: specialist_prompt,
             backend: self.backend.clone(),
             subagents: vec![],
-            tools: roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend),
+            tools,
             model_info,
             step_budget: roles::default_step_budget(name),
             sandbox_notification: self.sandbox_notification.clone(),
@@ -110,9 +160,9 @@ impl SpecialistEnvironment {
             ))),
         };
         if delegated {
-            build_delegated_agent(options, name)
+            build_delegated_agent_with_kg(options, name, kg_context)
         } else {
-            build_agent(options)
+            build_agent_with_kg(options, kg_context)
         }
     }
 }
@@ -263,6 +313,7 @@ fn main() {
                     )
                 })
                 .unwrap_or_else(|| (Arc::new(StateBackend), Vec::new(), Vec::new(), None));
+        let kg = kg_graph_services()?;
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
             model_template: template.clone(),
@@ -271,6 +322,7 @@ fn main() {
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
             sandbox_notification: sandbox_notification.clone(),
+            kg,
         };
         let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")
             .unwrap_or_else(|_| "/workspace".into());
@@ -361,4 +413,25 @@ fn main() {
         })?;
         Ok(())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_kg_slot;
+
+    #[test]
+    fn only_standard_kg_roles_receive_the_slot() {
+        for role in ["analyst", "contract_auditor", "ad_operator"] {
+            assert!(has_kg_slot(role), "missing KG slot for {role}");
+        }
+        for role in [
+            "decepticon",
+            "recon",
+            "soundwave",
+            "scanner",
+            "vulnresearch",
+        ] {
+            assert!(!has_kg_slot(role), "unexpected KG slot for {role}");
+        }
+    }
 }

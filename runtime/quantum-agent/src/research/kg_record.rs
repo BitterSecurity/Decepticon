@@ -657,7 +657,7 @@ fn tool_with_store(
     ).into_ref())
 }
 
-/// Build a dormant KG writer with a trusted role supplied by the host.
+/// Build a KG writer with a trusted role supplied by the host.
 pub fn neo4j_tool(store: Arc<Neo4jObservationStore>, role: String) -> Result<ToolRef, String> {
     tool_with_store(store, role)
 }

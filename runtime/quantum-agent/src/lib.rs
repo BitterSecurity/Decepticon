@@ -37,4 +37,7 @@ pub mod web;
 pub mod workflow;
 pub mod workspace;
 
-pub use agent::{AgentBuild, build_agent, build_autohunt_agent, build_delegated_agent};
+pub use agent::{
+    AgentBuild, build_agent, build_agent_with_kg, build_autohunt_agent, build_delegated_agent,
+    build_delegated_agent_with_kg,
+};

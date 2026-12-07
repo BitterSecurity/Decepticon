@@ -31,13 +31,30 @@ pub struct AgentBuild {
 
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None)
+    build_agent_named(options, name, true, None, None)
+}
+
+/// Build a role graph with KG context in its declared middleware slot.
+pub fn build_agent_with_kg(
+    options: AgentBuild,
+    kg_context: Option<MiddlewareRef>,
+) -> Result<Graph, Fail> {
+    let name = options.role.clone();
+    build_agent_named(options, name, true, None, kg_context)
 }
 
 /// Build a specialist for delegation, with its invocation transcript in graph state.
 pub fn build_delegated_agent(options: AgentBuild, name: &str) -> Result<Graph, Fail> {
+    build_delegated_agent_with_kg(options, name, None)
+}
+
+pub fn build_delegated_agent_with_kg(
+    options: AgentBuild,
+    name: &str,
+    kg_context: Option<MiddlewareRef>,
+) -> Result<Graph, Fail> {
     let role = options.role.clone();
-    let mut graph = build_agent_named(options, role, true, Some(name.to_owned()))?;
+    let mut graph = build_agent_named(options, role, true, Some(name.to_owned()), kg_context)?;
     // The parent checkpoint already has prior transcript entries. A child must
     // return only events from this invocation or the parent append reducer
     // would copy the old entries a second time.
@@ -56,7 +73,7 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
             "Autohunt requires the Soundwave planning role".into(),
         ));
     }
-    build_agent_named(options, "autohunt".into(), false, None)
+    build_agent_named(options, "autohunt".into(), false, None, None)
 }
 
 fn build_agent_named(
@@ -64,6 +81,7 @@ fn build_agent_named(
     name: String,
     planning_workflow: bool,
     delegated_name: Option<String>,
+    kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
     let AgentBuild {
         model,
@@ -198,6 +216,11 @@ fn build_agent_named(
             }
             "event-log" => {
                 middleware.push(Arc::new(event_log::EventLogMiddleware::new(role.clone())))
+            }
+            "kg" => {
+                if let Some(context) = &kg_context {
+                    middleware.push(context.clone());
+                }
             }
             "summarization" => middleware.push(Arc::new(
                 crate::run_controls::summarization::RunSummarizationMiddleware::new(

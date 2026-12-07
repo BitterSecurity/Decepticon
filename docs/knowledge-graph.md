@@ -43,6 +43,11 @@ with the KG slot. The standard slot map enables it for Analyst, AD Operator and
 Contract Auditor; store configuration failures can cause that conditional slot
 to be skipped with a warning. Inspect the live role before assuming availability.
 
+The Rust Quantum API uses the same three standard KG slot roles when Neo4j is
+configured. It currently exposes `kg_record` and an engagement-scoped summary;
+`kg_ingest` and the plugin graphs remain on the Python path. A partial or
+invalid Rust Neo4j configuration fails API startup rather than skipping KG.
+
 Older docs listed `kg_create_node`, `kg_query_nodes`, `kg_query_paths`,
 `critical_path_score`, `promote_chain`, `ingest_sarif` and `ingest_scan_output`.
 Those are not the current registered research-tool names. Use the signatures

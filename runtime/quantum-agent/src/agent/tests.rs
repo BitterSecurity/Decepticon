@@ -8,6 +8,31 @@ use std::sync::Mutex;
 
 struct CapturingModel(Arc<Mutex<Vec<String>>>);
 
+struct KgLiveModel(Arc<Mutex<Vec<Vec<serde_json::Value>>>>);
+
+impl ChatModel for KgLiveModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<serde_json::Value, Fail>> {
+        let seen = self.0.clone();
+        Box::pin(async move {
+            let mut calls = seen.lock().expect("KG capture lock");
+            calls.push(request.messages);
+            if calls.len() == 1 {
+                Ok(messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "kg_record",
+                        json!({"observations":"[{\"kind\":\"Host\",\"key\":\"live-host\"}]"}),
+                        "kg-live-1",
+                    )],
+                ))
+            } else {
+                Ok(messages::ai("done", None, &[]))
+            }
+        })
+    }
+}
+
 struct MessageCapturingModel(Arc<Mutex<Vec<serde_json::Value>>>);
 
 struct PolicyCapturingModel(Arc<Mutex<Vec<Vec<serde_json::Value>>>>);
@@ -105,6 +130,118 @@ async fn invokes_quantum_graph() {
     assert_eq!(
         messages::content_text(messages.last().expect("reply")),
         "ready"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires DECEPTICON_KG_SLOT_LIVE_TEST=1 and disposable loopback Neo4j"]
+async fn live_kg_slot_records_and_hydrates_the_next_quantum_invocation() {
+    assert_eq!(
+        std::env::var("DECEPTICON_KG_SLOT_LIVE_TEST").as_deref(),
+        Ok("1")
+    );
+    let uri = std::env::var("DECEPTICON_NEO4J_URI").expect("Bolt URI");
+    assert!(
+        ["bolt://127.0.0.1:", "bolt://localhost:"]
+            .iter()
+            .filter_map(|prefix| uri.strip_prefix(prefix))
+            .any(|port| port.parse::<u16>().is_ok()),
+        "live KG test requires a disposable loopback Neo4j"
+    );
+    let writer = Arc::new(
+        crate::research::kg_record::Neo4jObservationStore::from_env()
+            .await
+            .expect("writer"),
+    );
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(
+        build_agent_with_kg(
+            AgentBuild {
+                model: Arc::new(KgLiveModel(seen.clone())),
+                role: "analyst".into(),
+                system_prompt: "Record the observation.".into(),
+                backend: Arc::new(StateBackend),
+                subagents: vec![],
+                tools: vec![
+                    crate::research::kg_record::neo4j_tool(writer, "analyst".into())
+                        .expect("KG tool"),
+                ],
+                model_info: ModelInfo::default(),
+                step_budget: None,
+                sandbox_notification: None,
+                model_override: None,
+                run_controls: None,
+            },
+            Some(Arc::new(
+                crate::kg_context::KgContextMiddleware::from_env()
+                    .await
+                    .expect("KG context"),
+            )),
+        )
+        .expect("analyst graph"),
+    );
+    let engagement = format!("kg-slot-{}", uuid::Uuid::new_v4().simple());
+    let foreign = format!("{engagement}-foreign");
+    let first = graph
+        .invoke(json!({"engagement_name":engagement,"kg_engagement":foreign,"messages":[messages::human("Record a host", None)]}))
+        .await
+        .expect("KG write invocation");
+    assert_eq!(first.value["kg_engagement"], engagement);
+    let snapshot = crate::research::kg_summary::KgSummaryStore::from_env()
+        .await
+        .expect("summary reader");
+    assert_eq!(
+        snapshot
+            .snapshot(&foreign)
+            .await
+            .expect("foreign snapshot")
+            .nodes,
+        0
+    );
+    let snapshot = snapshot
+        .snapshot(&engagement)
+        .await
+        .expect("recorded snapshot");
+    assert_eq!(snapshot.nodes, 1);
+    let config = neo4rs::ConfigBuilder::default()
+        .uri(uri)
+        .user("neo4j")
+        .password(std::env::var("DECEPTICON_NEO4J_PASSWORD").expect("password"))
+        .db("neo4j")
+        .build()
+        .expect("Neo4j config");
+    let neo = neo4rs::Graph::connect(config)
+        .await
+        .expect("Neo4j connection");
+    let mut rows = neo
+        .execute(
+            neo4rs::query(
+                "MATCH (n:Host {key: 'live-host', engagement: $engagement}) \
+                 RETURN n.created_by AS role, n.source_episode_id AS episode",
+            )
+            .param("engagement", engagement.as_str()),
+        )
+        .await
+        .expect("provenance query");
+    let row = rows
+        .next()
+        .await
+        .expect("row fetch")
+        .expect("recorded host");
+    assert_eq!(row.get::<String>("role").expect("role"), "analyst");
+    assert_eq!(row.get::<String>("episode").expect("episode"), "kg-live-1");
+    let second = graph.invoke(first.value).await.expect("summary invocation");
+    assert!(
+        second.value["kg_summary"]
+            .as_str()
+            .is_some_and(|summary| summary.contains("**Nodes**: 1"))
+    );
+    let calls = seen.lock().expect("capture lock");
+    assert!(calls.len() >= 3);
+    assert!(
+        calls[2]
+            .iter()
+            .any(|message| messages::content_text(message).contains("**Nodes**: 1"))
     );
 }
 
