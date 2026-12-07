@@ -21,3 +21,19 @@ The pinned LiteLLM base image also lacks `yaml`, which `litellm_dynamic_config.p
 The Python agent sends its configured per-request output cap as `max_tokens`. A different client that sends only `max_completion_tokens` has that field dropped by the Z.AI proxy route and loses its cap. The rebuilt proxy, real Z.AI response, and Rust preview's Z.AI request shape have not been measured.
 
 The changed Decepticon LiteLLM image has not been rebuilt or exercised through the full proxy route. A real Z.AI credential was unavailable, so no provider-backed completion was measured. These gates remain open for a merge-ready PR.
+
+## Latest main integration (2026-12-08)
+
+A clean verification worktree merged PR #1291 with remote main
+`75e3f1ddf7b928fa3d05ddd511999d7600badfc8` without rewriting the PR.
+Only `CHAGELOG.md` conflicted; both the newer main entries and the proposed
+Z.AI entry are retained. On the combined source, catalog generation remained
+clean, all 12 catalog tests passed, all 238 model-factory tests passed, and
+all 327 dynamic LiteLLM config tests passed. Ruff check and format check
+passed for the changed Python files, as did `git diff --check`. The full
+factory and config suites used an existing local Python virtual environment;
+no new dependency installation was needed for those suites.
+
+C: had 5,312,749,568 bytes free after these tests, below the user-set 5 GiB
+full-build admission. The changed LiteLLM image, full proxy route, and real
+Z.AI response remain unmeasured. This PR remains a draft.
