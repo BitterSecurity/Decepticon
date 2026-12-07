@@ -450,6 +450,11 @@ impl Backend for EngagementBackend {
                 .enumerate()
                 .map(|(index, mut response)| {
                     if let Some(requested) = paths.get(index) {
+                        if real_paths.get(index) != Some(&response.path) {
+                            response.content = None;
+                            response.error =
+                                Some("workspace backend returned a different path".into());
+                        }
                         response.path = requested.clone();
                     }
                     response

@@ -39,6 +39,10 @@ Python Compose service keeps its root-run entrypoint path and `umask 0000`.
 - After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
   the entrypoint `bash -n`, Rust format check, and `git diff --check` passed.
   This was a source check; the Rust tests and Clippy above predate that merge.
+- After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
+  Rust format, entrypoint syntax, and diff checks passed. Cargo tests and
+  Clippy on the combined source remain pending because C: was about 7.4 GiB,
+  below the shared 10 GiB Cargo threshold.
 
 ## Remaining measurements
 
