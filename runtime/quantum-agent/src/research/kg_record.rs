@@ -279,6 +279,10 @@ impl ObservationBatch {
         let items = value
             .as_array()
             .ok_or("observations must be a JSON list of observation dicts")?;
+        Self::from_items(items)
+    }
+
+    fn from_items(items: &[Value]) -> Result<Self, String> {
         let mut batch = Self::default();
         for item in items {
             let Some(obs) = item.as_object() else {
@@ -369,8 +373,52 @@ trait ObservationStore: Send + Sync {
     ) -> Fut<'a, Result<RecordResult, String>>;
 }
 
+/// Internal bridge for parser results. The Neo4j store still owns batch
+/// validation and the single transaction; callers cannot supply provenance.
+pub(super) trait IngestWriter: Send + Sync {
+    fn record_parsed<'a>(
+        &'a self,
+        observations: &'a [Value],
+        engagement: &'a str,
+        created_by: &'a str,
+        episode: &'a str,
+    ) -> Fut<'a, Result<Value, String>>;
+}
+
 pub struct Neo4jObservationStore {
     graph: Graph,
+}
+
+impl IngestWriter for Neo4jObservationStore {
+    fn record_parsed<'a>(
+        &'a self,
+        observations: &'a [Value],
+        engagement: &'a str,
+        created_by: &'a str,
+        episode: &'a str,
+    ) -> Fut<'a, Result<Value, String>> {
+        Box::pin(record_parsed_with_store(
+            self,
+            observations,
+            engagement,
+            created_by,
+            episode,
+        ))
+    }
+}
+
+async fn record_parsed_with_store(
+    store: &dyn ObservationStore,
+    observations: &[Value],
+    engagement: &str,
+    created_by: &str,
+    episode: &str,
+) -> Result<Value, String> {
+    let batch = ObservationBatch::from_items(observations)?;
+    let result = store
+        .record(&batch, engagement, created_by, episode)
+        .await?;
+    serde_json::to_value(result).map_err(|error| format!("KG result serialization failed: {error}"))
 }
 
 impl Neo4jObservationStore {
@@ -708,6 +756,47 @@ mod tests {
                 })
             })
         }
+    }
+
+    #[tokio::test]
+    async fn ingest_bridge_validates_batch_and_preserves_trusted_provenance() {
+        let store = RecordingStore::default();
+        let observations = vec![json!({
+            "kind":"Host","key":"host::1","props":{
+                "created_by":"forged","engagement":"foreign"
+            }
+        })];
+        let result = record_parsed_with_store(
+            &store,
+            &observations,
+            "eng-a",
+            "trusted-analyst",
+            "ingest-1",
+        )
+        .await
+        .unwrap();
+        assert_eq!(result["created"], 1);
+        {
+            let calls = store.0.lock().unwrap();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].1, "eng-a");
+            assert_eq!(calls[0].2, "trusted-analyst");
+            assert_eq!(calls[0].3, "ingest-1");
+            assert!(!calls[0].0.nodes["Host"][0].props.contains_key("created_by"));
+            assert!(!calls[0].0.nodes["Host"][0].props.contains_key("engagement"));
+        }
+        assert!(
+            record_parsed_with_store(
+                &store,
+                &[json!({"kind":"invalid","key":"bad"})],
+                "eng-a",
+                "trusted-analyst",
+                "ingest-2",
+            )
+            .await
+            .is_err()
+        );
+        assert_eq!(store.0.lock().unwrap().len(), 1);
     }
 
     #[test]
