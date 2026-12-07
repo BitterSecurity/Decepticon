@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Rust runtime status visibility ([PR #1302](https://github.com/BitterSecurity/Decepticon/pull/1302)): the Quantum model-fallback slot emits the CLI/TUI `runtime_status` event for effective model route, effort, autocompact and estimated context before model calls, including fallback attempts. It does not change the default Python service or claim live CLI/TUI parity; current-head Cargo and API measurement remain pending.
+- Proposed Rust runtime status visibility ([PR #1302](https://github.com/BitterSecurity/Decepticon/pull/1302)): the Quantum model-fallback slot emits the CLI/TUI `runtime_status` event for effective model route, effort, autocompact and estimated context before model calls, including fallback attempts. The current-head Rust suite and a local API SSE run passed; CLI/TUI display remains unmeasured. The default Python service is unchanged. [Local evidence](docs/verification/quantum-runtime-status-20261207.md).
 
 - Proposed live CLI model-route check ([PR #1299](https://github.com/BitterSecurity/Decepticon/pull/1299), [issue #1288](https://github.com/BitterSecurity/Decepticon/issues/1288)): `/model` lists and selects only configured routes returned by the active LiteLLM `/v1/models` endpoint. A failed lookup, missing route, or missing proxy key leaves the current override unchanged; a missing key is reported without contacting LiteLLM. The CLI uses the same Compose-resolved proxy key as LiteLLM and a bounded request. This does not verify provider entitlement or change the default Python service. [Local checks and limits](docs/verification/cli-live-model-routes-20261207.md).
 
