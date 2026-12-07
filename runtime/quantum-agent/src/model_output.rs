@@ -1,5 +1,3 @@
-//! Output-token policy for OpenAI-compatible model routes.
-
 use std::sync::OnceLock;
 
 use quantum_agent_harness::prelude::OpenAiConfig;
@@ -89,7 +87,7 @@ pub(crate) fn resolve_cap(
     env_override: Option<&str>,
 ) -> Option<u32> {
     if let Some(cap) = env_override
-        .and_then(|raw| raw.parse::<u32>().ok())
+        .and_then(|raw| raw.trim().parse::<u32>().ok())
         .filter(|cap| *cap > 0)
     {
         return Some(cap);
@@ -112,15 +110,16 @@ pub(crate) fn resolve_cap(
 }
 
 pub(crate) fn configure_cap(config: &mut OpenAiConfig, cap: Option<u32>) {
+    for key in ["max_tokens", "max_completion_tokens"] {
+        config.extra_body.remove(key);
+        config.model_kwargs.remove(key);
+    }
     if config.model.to_ascii_lowercase().starts_with("zai/") {
         config.max_tokens = None;
-        config.extra_body.remove("max_completion_tokens");
-        config.extra_body.remove("max_tokens");
         if let Some(cap) = cap {
             config.extra_body.insert("max_tokens".into(), json!(cap));
         }
     } else {
-        config.extra_body.remove("max_tokens");
         config.max_tokens = cap;
     }
 }
@@ -158,6 +157,10 @@ mod tests {
             Some(8192)
         );
         assert_eq!(
+            resolve_cap("anthropic/claude-opus-4-8", None, Some(" 8192 ")),
+            Some(8192)
+        );
+        assert_eq!(
             resolve_cap("anthropic/claude-opus-4-8", Some(4096), None),
             Some(4096)
         );
@@ -176,13 +179,26 @@ mod tests {
     #[test]
     fn zai_cap_uses_extra_body_without_completion_token_field() {
         let mut zai = OpenAiConfig::new("http://127.0.0.1:1/v1", "zai/GLM-4.7");
+        zai.model_kwargs
+            .insert("max_completion_tokens".into(), json!(4096));
+        zai.extra_body
+            .insert("max_completion_tokens".into(), json!(4096));
+        zai.model_kwargs.insert("max_tokens".into(), json!(4096));
         configure_cap(&mut zai, Some(64_000));
         assert_eq!(zai.max_tokens, None);
         assert_eq!(zai.extra_body.get("max_tokens"), Some(&json!(64_000)));
+        assert!(!zai.extra_body.contains_key("max_completion_tokens"));
+        assert!(!zai.model_kwargs.contains_key("max_completion_tokens"));
+        assert!(!zai.model_kwargs.contains_key("max_tokens"));
 
         let mut other = OpenAiConfig::new("http://127.0.0.1:1/v1", "anthropic/claude-opus-4-8");
+        other
+            .model_kwargs
+            .insert("max_completion_tokens".into(), json!(4096));
+        other.extra_body.insert("max_tokens".into(), json!(4096));
         configure_cap(&mut other, Some(128_000));
         assert_eq!(other.max_tokens, Some(128_000));
         assert!(!other.extra_body.contains_key("max_tokens"));
+        assert!(!other.model_kwargs.contains_key("max_completion_tokens"));
     }
 }
