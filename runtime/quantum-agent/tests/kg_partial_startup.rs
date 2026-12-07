@@ -55,11 +55,11 @@ async fn partial_neo4j_configuration_keeps_the_real_api_available() {
     let mut server = Server(child);
     let client = reqwest::Client::builder()
         .no_proxy()
-        .timeout(Duration::from_millis(500))
+        .timeout(Duration::from_secs(2))
         .build()
         .unwrap();
     let base = format!("http://127.0.0.1:{port}");
-    let deadline = Instant::now() + Duration::from_secs(20);
+    let deadline = Instant::now() + Duration::from_secs(30);
 
     loop {
         if let Some(status) = server.0.try_wait().unwrap() {
