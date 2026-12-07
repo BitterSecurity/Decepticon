@@ -5,8 +5,9 @@
 The Quantum API server now creates an optional KG service bundle when any
 `DECEPTICON_NEO4J_*` setting is present. It initializes the canonical Neo4j
 writer schema and the summary reader before constructing role graphs. Missing
-credentials or a failed Neo4j connection fail server startup visibly. With no
-KG settings, the existing role graphs compile without KG tools or context.
+required credentials or a failed Neo4j connection fail server startup visibly.
+An empty `DECEPTICON_NEO4J_DATABASE` selects the `neo4j` default. With no KG
+settings, the existing role graphs compile without KG tools or context.
 
 The standard role contract gives the `kg` slot to `analyst`,
 `contract_auditor`, and `ad_operator`. Those roles receive the existing
