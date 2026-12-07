@@ -44,20 +44,20 @@ PRs #1280–#1282.
 | Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
 | Analyst HTTP API run with Neo4j 5.26.28 and a local mock OpenAI model | `/runs/wait` returned HTTP 200 with four messages, including a `kg_record` tool result. The mock saw `kg_record` in both model requests. Neo4j returned one Host with `engagement=kg-api-a`, `created_by=analyst`, and `source_episode_id=kg-api-1`. The disposable model and Bolt servers were stopped after the probe. |
 | Partial Neo4j settings | Before the optional-KG correction, a server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. The corrected current source has not yet been measured on a running server. |
-| Partial Neo4j server integration test | Added `runtime/quantum-agent/tests/kg_partial_startup.rs`. It launches the actual `server` binary with only the Neo4j URI, an isolated model key, a forced model, and an in-memory API on a loopback port. It checks `/ok`, Analyst registration through `/assistants/search`, and one bounded missing-user diagnostic. It does not invoke an Analyst run or inspect the model tool inventory. This test has not been run on this head because the local build admission remains unmet. |
+| Partial Neo4j server integration test | `runtime/quantum-agent/tests/kg_partial_startup.rs` passed on the current merged source. It launches the actual `server` binary with only the Neo4j URI, an isolated model key, a forced model, and an in-memory API on a loopback port. It checks `/ok`, Analyst registration through `/assistants/search`, and one bounded missing-user diagnostic. It does not invoke an Analyst run or inspect the model tool inventory. |
 | Full `cargo test --locked --all-targets` | Passed on the `fabb4193`-based source: 351 library, 2 reference binary, 2 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
 | `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed on the `fabb4193`-based source. |
 | Rustfmt and `git diff --check` | Passed on the `fabb4193`-based source. |
 
-The branch merged `main` at `69fd2b053d672dce5f9e471ef153f36da587029e`
-in commit `8bee9fbb`. Its plugin role tool selection now calls
-`roles::tools_for_role`; a read-only review found no obvious plugin tool
-regression. Rustfmt and `git diff --check` passed after the merge. Full Cargo
-tests, Check and Clippy have not been rerun on this head because C: free space
-was approximately 7.5 GiB, below the shared 10 GiB focused-build admission.
-The optional-KG correction was added after that measurement. Its focused Rust
-test and the new partial-configuration server integration test are pending the
-same build gate.
+The branch merged `main` at `69fd2b05` in commit `8bee9fbb`, then merged
+`main` at `299db997` in commit `7426c60c`. Its plugin role tool selection
+calls `roles::tools_for_role`; a read-only review found no obvious plugin tool
+regression. On the second merged source, locked offline `cargo test
+--all-targets --quiet` passed 354 library tests with seven ignored, two
+server, three reference, four time-window, one partial Neo4j startup and one
+operator API test. All-targets Clippy with `-D warnings` passed. Rustfmt and
+`git diff --check` passed after the merge. The optional-KG correction and
+partial-configuration server test are included in these results.
 
 The live test used the cached `neo4j:5.26.28-community` image in a disposable
 loopback-only container on Bolt port 17692, with tmpfs data/logs and a 2 GiB
