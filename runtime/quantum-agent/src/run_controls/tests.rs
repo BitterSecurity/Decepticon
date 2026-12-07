@@ -95,6 +95,7 @@ fn graph_with_factory(
         tools: vec![],
         model_info: ModelInfo::default(),
         step_budget: None,
+        budget: None,
         sandbox_notification: None,
         model_override: None,
         run_controls: Some(Arc::new(middleware)),

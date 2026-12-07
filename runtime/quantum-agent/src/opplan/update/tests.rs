@@ -262,6 +262,7 @@ async fn graph_updates_status_and_persists_each_revision() {
         tools: vec![],
         model_info: ModelInfo::default(),
         step_budget: None,
+        budget: None,
         sandbox_notification: None,
         model_override: None,
         run_controls: None,

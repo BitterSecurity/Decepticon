@@ -51,6 +51,7 @@ async fn explicit_token_threshold_compacts_only_the_selected_run() {
             tools: vec![],
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: Some(Arc::new(RunControlsMiddleware::openai(

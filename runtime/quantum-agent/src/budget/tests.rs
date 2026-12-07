@@ -13,6 +13,21 @@ struct CapturingModel {
 
 struct TestEngagementState;
 
+struct TestSelectionState;
+
+impl Middleware for TestSelectionState {
+    fn name(&self) -> String {
+        "TestSelectionState".into()
+    }
+
+    fn channels(&self) -> Vec<(String, StateKey)> {
+        ["model_override", "model_overrides", "run_controls"]
+            .into_iter()
+            .map(|key| (key.into(), Channel::LastValue.into()))
+            .collect()
+    }
+}
+
 impl Middleware for TestEngagementState {
     fn name(&self) -> String {
         "TestEngagementState".into()
@@ -54,6 +69,8 @@ fn test_graph_with_budget(
     let budget = Arc::new(BudgetMiddleware::new(
         limits,
         "recon".into(),
+        "priced-primary".into(),
+        vec![],
         spend,
         verifier,
     ));
@@ -73,7 +90,7 @@ fn test_graph_with_budget(
 }
 
 fn allowed() -> PricingVerifier {
-    Arc::new(|_| Ok(()))
+    Arc::new(|_| -> BoxFuture<'static, Result<(), PricingRejection>> { Box::pin(async { Ok(()) }) })
 }
 
 fn constant_spend(amount: f64) -> SpendReader {
@@ -184,7 +201,10 @@ async fn disabled_budget_passes_without_price_or_spend_calls() {
         count.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { Ok(10_000.0) })
     });
-    let verifier: PricingVerifier = Arc::new(|_| Err(PricingRejection::InventoryUnavailable));
+    let verifier: PricingVerifier =
+        Arc::new(|_| -> BoxFuture<'static, Result<(), PricingRejection>> {
+            Box::pin(async { Err(PricingRejection::InventoryUnavailable) })
+        });
     let graph = test_graph(
         BudgetLimits::new(0.0, 0.0, 0.7, 5.0),
         spend,
@@ -211,7 +231,10 @@ async fn pricing_failure_blocks_before_spend_and_model() {
         count.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { Ok(0.0) })
     });
-    let verifier: PricingVerifier = Arc::new(|_| Err(PricingRejection::InventoryUnavailable));
+    let verifier: PricingVerifier =
+        Arc::new(|_| -> BoxFuture<'static, Result<(), PricingRejection>> {
+            Box::pin(async { Err(PricingRejection::InventoryUnavailable) })
+        });
     let graph = test_graph(
         BudgetLimits::new(10.0, 0.0, 0.7, 5.0),
         spend,
@@ -229,6 +252,121 @@ async fn pricing_failure_blocks_before_spend_and_model() {
 }
 
 #[tokio::test]
+async fn unpriced_default_fallback_blocks_before_spend_and_model() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let spend_calls = Arc::new(AtomicUsize::new(0));
+    let counted = spend_calls.clone();
+    let spend: SpendReader = Arc::new(move |_| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { Ok(0.0) })
+    });
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let captured = seen.clone();
+    let verifier: PricingVerifier = Arc::new(
+        move |routes| -> BoxFuture<'static, Result<(), PricingRejection>> {
+            let captured = captured.clone();
+            Box::pin(async move {
+                *captured.lock().await = routes.clone();
+                Err(PricingRejection::Untracked(vec![
+                    "unpriced/fallback".into(),
+                ]))
+            })
+        },
+    );
+    let budget = Arc::new(BudgetMiddleware::new(
+        BudgetLimits::new(10.0, 0.0, 0.7, 5.0),
+        "recon".into(),
+        "priced/primary".into(),
+        vec!["unpriced/fallback".into()],
+        spend,
+        verifier,
+    ));
+    let graph = create_quantum_agent(
+        Arc::new(CapturingModel {
+            calls: calls.clone(),
+            settings: Arc::new(Mutex::new(Vec::new())),
+        }),
+        AgentOpts {
+            name: Some("recon".into()),
+            middleware: vec![Arc::new(TestEngagementState), budget],
+            ..Default::default()
+        },
+    )
+    .expect("budget graph");
+    graph
+        .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
+        .await
+        .expect_err("unpriced fallback must block");
+    assert_eq!(
+        *seen.lock().await,
+        vec!["priced/primary".to_owned(), "unpriced/fallback".to_owned()]
+    );
+    assert_eq!(spend_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn route_chain_uses_context_override_and_explicit_fallbacks() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let captured = seen.clone();
+    let verifier: PricingVerifier = Arc::new(
+        move |routes| -> BoxFuture<'static, Result<(), PricingRejection>> {
+            let captured = captured.clone();
+            Box::pin(async move {
+                *captured.lock().await = routes;
+                Err(PricingRejection::Untracked(vec!["context/backup".into()]))
+            })
+        },
+    );
+    let budget = Arc::new(BudgetMiddleware::new(
+        BudgetLimits::new(10.0, 0.0, 0.7, 5.0),
+        "recon".into(),
+        "default/primary".into(),
+        vec!["default/backup".into()],
+        constant_spend(0.0),
+        verifier,
+    ));
+    let graph = Arc::new(
+        create_quantum_agent(
+            Arc::new(CapturingModel {
+                calls: Arc::new(AtomicUsize::new(0)),
+                settings: Arc::new(Mutex::new(Vec::new())),
+            }),
+            AgentOpts {
+                name: Some("recon".into()),
+                middleware: vec![Arc::new(TestSelectionState), budget],
+                ..Default::default()
+            },
+        )
+        .expect("budget graph"),
+    );
+    invoke(
+        &graph,
+        &Saver::memory(),
+        "route-chain",
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"continue"}],
+            "model_override":"state/selected",
+            "run_controls":{"fallback_models":["state/backup"]}
+        })),
+        &RunOpts {
+            context: Some(json!({
+                "model_override":"context/selected",
+                "run_controls":{"fallback_models":["context/backup"]}
+            })),
+            ..Default::default()
+        },
+        &mut |_| {},
+    )
+    .await
+    .expect_err("unpriced context fallback must block");
+    assert_eq!(
+        *seen.lock().await,
+        vec!["context/selected".to_owned(), "context/backup".to_owned()]
+    );
+}
+
+#[tokio::test]
 async fn untracked_pricing_emits_one_graph_event_with_methods() {
     let calls = Arc::new(AtomicUsize::new(0));
     let spend_calls = Arc::new(AtomicUsize::new(0));
@@ -237,13 +375,16 @@ async fn untracked_pricing_emits_one_graph_event_with_methods() {
         count.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { Ok(0.0) })
     });
-    let verifier: PricingVerifier = Arc::new(|_| {
-        Err(PricingRejection::Untracked(vec![
-            "kimi_api".into(),
-            "cheaper_inference_api".into(),
-            "kimi_api".into(),
-        ]))
-    });
+    let verifier: PricingVerifier =
+        Arc::new(|_| -> BoxFuture<'static, Result<(), PricingRejection>> {
+            Box::pin(async {
+                Err(PricingRejection::Untracked(vec![
+                    "kimi_api".into(),
+                    "cheaper_inference_api".into(),
+                    "kimi_api".into(),
+                ]))
+            })
+        });
     let graph = test_graph(
         BudgetLimits::new(10.0, 0.0, 0.7, 5.0),
         spend,
