@@ -8,4 +8,5 @@ pub mod local;
 pub mod policy;
 pub mod provision;
 pub mod roe;
+pub(crate) mod shell;
 pub mod transport;
