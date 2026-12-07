@@ -229,7 +229,7 @@ async fn finding_reporter_scores_cvss_with_its_registered_tool() {
         system_prompt: "Report verified findings.".into(),
         backend: backend.clone(),
         subagents: vec![],
-        tools: crate::roles::standard_tools("finding_reporter", &[], &[], &backend),
+        tools: crate::roles::standard_tools("finding_reporter", &[], &[], &[], &backend),
         model_info: ModelInfo::default(),
         step_budget: None,
         sandbox_notification: None,

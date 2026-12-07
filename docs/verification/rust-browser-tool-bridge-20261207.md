@@ -11,6 +11,16 @@ OpenShell `/execute` route. The sandbox-side Python browser implementation and
 OpenShell network and filesystem policy remain the execution boundary. The
 bridge does not add a second target-scope policy.
 
+When the Quantum server has an OpenShell endpoint, it creates the browser
+tools with the same local binding resolver as Bash and the public web tools.
+The server reads `DECEPTICON_BROWSER_PROVIDER`; an unset or empty value uses
+`obscura`, and `none` exposes no browser tools. Role selection attaches the
+group after Bash for `recon`, `osint_operator`, `exploit`, and
+`finding_verifier` (the Rust graph name for Python `verifier`). The plugin
+graph name `verifier` uses the same role contract if registered later. The
+coordinator, analyst, phisher, and the other plugin roles do not receive the
+browser group.
+
 Two shapes were considered: one generic browser tool carrying an action name,
 and a declarative list of individual Quantum tools backed by one runner adapter.
 The latter preserves the model-visible Python tool names and argument contracts.
@@ -36,9 +46,10 @@ Checks on isolated branch `feat/quantum-browser-tool-bridge`, integrated with
 | Python source AST/Pydantic extraction | 33 tool schemas captured in the JSON snapshot. |
 | `cargo +1.100 fmt --all -- --check` | Passed. |
 | `git diff --check` | Passed. |
-| `cargo +1.100 test --locked --lib browser::tests` | 6 passed before the last recursive-null restoration; final source rerun pending. |
-| `cargo +1.100 test --locked --quiet` | 359 library, 2 server, 4 API, and 1 other test passed before the last recursive-null restoration; 7 environment-gated tests ignored. |
-| `cargo +1.100 clippy --locked --all-targets -- -D warnings` | Passed before the last recursive-null restoration; final source rerun pending. |
+| `cargo +1.100 test --locked --lib browser::tests` | 6 passed before the last recursive-null restoration and role wiring; final source rerun pending. |
+| `cargo +1.100 test --locked --quiet` | 359 library, 2 server, 4 API, and 1 other test passed before the last recursive-null restoration and role wiring; 7 environment-gated tests ignored. |
+| `cargo +1.100 clippy --locked --all-targets -- -D warnings` | Passed before the last recursive-null restoration and role wiring; final source rerun pending. |
+| Final focused Cargo admission | Deferred by the shared coordinator at 7.5 GiB C: free; 10 GiB required. No final-source test was started. |
 | Current-source image and live OpenShell browser flow | Not run; C: was 8.7 GiB after the full Rust suite, below the 25 GiB Docker admission. |
 
 Rust tests use a fake `SessionRequest` behind the real `SandboxDaemonClient`.
@@ -51,11 +62,20 @@ Pydantic recursively removes nested `None` values. The Rust adapter now
 mirrors that behavior, but the last patch still requires a Cargo rerun once
 the machine has at least 10 GiB free on C:.
 
+The role-selection test covers the four Python browser roles, the verifier
+alias, Bash-before-browser ordering, and exclusion from unrelated standard
+and plugin roles. It is source-only until the same Cargo gate can run.
+
 Linux limits a single argv string to roughly 128 KiB, so the adapter caps its
 pre-Base64 JSON document at 95 KiB. The Python runner itself allows 256 KiB.
 Large expressions or form payloads accepted by Python therefore need a future
 stdin or file transport. Quantum's schema validator coerces values and drops
 unknown properties even where Pydantic `extra=forbid` rejects them; that input
-error difference remains. The bridge is not yet registered in verifier or
-plugin graphs, so it is not evidence of end-to-end browser parity or v3.0.0
-readiness. No real browser, OpenShell session, CLI, or TUI was exercised here.
+error difference remains. Python's plugin-provided replacement of the entire
+OSS browser tool group has not been ported. The draft Quantum Compose preview
+does not pass `DECEPTICON_BROWSER_PROVIDER` to the Rust service, so its explicit
+provider setting still needs integration. The optional six plugin graphs,
+including `verifier`, remain unregistered; only the standard
+`finding_verifier` role can receive the browser group today. This is not
+evidence of end-to-end browser parity or v3.0.0 readiness. No real browser,
+OpenShell session, CLI, or TUI was exercised here.
