@@ -18,17 +18,18 @@ runtime/quantum-agent/Cargo.toml --lib
 roles::tests::detector_uses_only_its_python_intelligence_tools -- --exact`
 compiled dependencies and reached the runtime crate, then failed with E0716
 because the new test borrowed a tool name from a temporary vector. The test
-now retains that vector before collecting names. This correction has not been
-compiled or run yet.
+now retains that vector before collecting names.
 
-The first focused run predates the `patcher` and `exploiter` additions. After
-that run, the shared build coordinator's 10 GiB admission prevented another
-Cargo check, test or Clippy run. C: free space was 10,532,872,192 bytes
-(9.81 GiB) at the final check. `cargo +1.100 fmt --manifest-path
+After the `patcher` and `exploiter` additions, the corrected source passed
+`cargo +1.100 test --locked --manifest-path runtime/quantum-agent/Cargo.toml
+--lib roles::tests:: -- --nocapture` through the shared build slot: 7 passed,
+0 failed, 352 filtered out. This compiled the library, not the server binary.
+`cargo +1.100 fmt --manifest-path
 runtime/quantum-agent/Cargo.toml --all -- --check` and `git diff --check`
-passed on the final three-role source. It is not compiled or
-integration-verified, so no server binary, real model, OpenShell or CLI/TUI
-parity claim is made.
+passed on the three-role source. C: free space fell from 10,916,384,768 to
+9,943,367,680 bytes during the focused run. The shared coordinator's 10 GiB
+admission therefore prevents another Cargo check or Clippy run. The server
+binary, real model, OpenShell and CLI/TUI integration remain unverified.
 
 ## Remaining parity work
 
