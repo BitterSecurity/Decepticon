@@ -126,3 +126,10 @@ to require 5 GiB free on C:. A serial all-targets Rust test was queued, then
 cancelled before admission when a separate Windows build reduced C: free
 space to 5.47 GiB and was still growing. Full tests, Clippy, the final
 sandbox image and a live public-web run remain unmeasured on this head.
+
+After C: free space recovered above 5 GiB, the same code head passed locked
+`cargo +1.100 test --all-targets --quiet -- --test-threads=1`: 356 library
+tests passed and seven were ignored, followed by two server, four time-window
+and one operator API tests. The live-model test was ignored. All-targets
+Clippy with `-D warnings` passed. The sandbox image and live public-web run
+remain unmeasured, so this PR is still a draft.
