@@ -1,5 +1,20 @@
 # Quantum Agent runtime migration
 
+The `artifact` module now contains the pure document registry and revision
+transitions that mirror the Python search coordinator. Rust fixtures record actual
+Python create, commit, rename, reporter edit, and pinned link results. The
+module does not register tools or materialize files in OpenShell. The Python
+search coordinator remains the only active artifact writer until the Rust
+search middleware, admitted file backend, and checkpoint migration pass the
+v3.0.0 release gates.
+
+Artifact metadata uses insertion order for Python-compatible Markdown bytes,
+including nested JSON objects. The crate enables `serde_json/preserve_order`
+and `arbitrary_precision` to retain Python's wide metadata integers. Since
+these features also change JSON value behavior in other runtime modules, full
+runtime and JSON projection regression checks are
+required before integrating this module into the live search path.
+
 This crate is the first executable boundary for the ongoing Decepticon OSS Rust
 port. `agent` constructs a Quantum
 Agent Harness graph with a role prompt, backend, explicit tools and subagents.

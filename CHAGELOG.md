@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust artifact registry core (PR pending, [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): port checkpointed document identities, revisions, pinned links, idempotent create and commit transitions, verdict preservation, canonical hashes and Markdown projections from Python. The module is not registered as an agent tool and does not write files. Python remains the default runtime; OpenShell materialization and live API parity remain v3 gates.
+
 - Proposed changelog status correction ([PR #1308](https://github.com/BitterSecurity/Decepticon/pull/1308)): reconcile 16 entries with their already merged pull requests. This changes release records only; it does not release a package or change runtime behavior.
 
 - Merged Quantum compaction event-log parity ([PR #1307](https://github.com/BitterSecurity/Decepticon/pull/1307), [issue #1305](https://github.com/BitterSecurity/Decepticon/issues/1305)): persist `compact.start`, `compact.end`, and `compact.summarization_skipped` in the engagement `events.jsonl` alongside the existing custom stream. Reuse the locked, symlink-safe writer; missing or unwritable workspaces do not stop a run. Local Rust tests and mock-model API flows passed. The default Python service is unchanged; final Docker, provider-backed, OpenShell, and checkpoint parity remain under #1254. [Local measurements](docs/verification/quantum-compaction-event-log-20261208.md).
