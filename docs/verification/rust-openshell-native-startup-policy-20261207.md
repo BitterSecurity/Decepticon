@@ -63,10 +63,23 @@ this is not a v3.0.0 release.
   `CHAGELOG.md` conflicted; both entries were retained. Rustfmt, entrypoint
   shell syntax, and `git diff --check` pass. Source review found a fail-open
   helper path when the compiled policy lacks `process`; the candidate now
-  rejects that state and tests it directly. Current-head Cargo/Clippy and a
-  live OpenShell v0.1.11 admission remain pending at 4.92 GiB C: free.
+  rejects that state and tests it directly. Cargo and Clippy were pending
+  at that point because C: was 4.92 GiB free.
 
 - On source head `8262e707`, the actual entrypoint ran locally under UID:GID
   1000:1000 with `SANDBOX_DAEMON=0` and printed `uid=1000 gid=1000
   home=/workspace umask=0022`. This checks host entrypoint behavior only; it
   does not measure the final image or kernel Landlock enforcement.
+
+## Current-source Rust verification
+
+- The focused missing/root workload-identity regression passed 1/1 on code
+  head `8262e707`. The broader `sandbox::` suite passed 27/27.
+- The serial library suite passed 368 tests with six existing tests
+  explicitly ignored. `cargo +1.100 clippy --locked -p
+  decepticon-quantum-runtime --lib --bins -- -D warnings` passed in 1m 37s.
+  All Cargo commands used the shared build coordinator and a RAM target.
+- Later PR commits only updated this evidence; the Rust source, lockfile,
+  and sandbox entrypoint are unchanged. C: fell to 5,313,736,704 bytes
+  after Clippy, below the 5 GiB admission. The final image and live
+  OpenShell policy measurements remain open.
