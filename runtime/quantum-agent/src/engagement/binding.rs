@@ -52,6 +52,15 @@ fn assert_binding(
             "Session does not belong to the launcher runtime engagement",
         ));
     }
+    if [state, config]
+        .into_iter()
+        .filter_map(|source| field(source, "kg_engagement"))
+        .any(|value| value != active)
+    {
+        return Err(invalid(
+            "KG engagement does not belong to the launcher runtime engagement",
+        ));
+    }
     let active_path = format!("/workspace/{active}");
     for source in [state, config] {
         if let Some(path) = field(source, "workspace_path")
@@ -100,7 +109,28 @@ mod tests {
             )
             .is_ok()
         );
+        let matching_kg = serde_json::json!({
+            "engagement_name":"owned-case",
+            "kg_engagement":"owned-case",
+            "workspace_path":"/workspace"
+        });
+        assert!(
+            assert_binding(
+                matching_kg.as_object().unwrap(),
+                config.as_object().unwrap(),
+                "owned-case"
+            )
+            .is_ok()
+        );
         for (state, config) in [
+            (
+                serde_json::json!({"engagement_name":"owned-case", "kg_engagement":"sibling"}),
+                serde_json::json!({"engagement_name":"owned-case"}),
+            ),
+            (
+                serde_json::json!({"engagement_name":"owned-case"}),
+                serde_json::json!({"engagement_name":"owned-case", "kg_engagement":"sibling"}),
+            ),
             (
                 serde_json::json!({"engagement_name":"sibling"}),
                 serde_json::json!({"engagement_name":"owned-case"}),

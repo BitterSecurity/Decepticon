@@ -91,3 +91,9 @@ Rust format and `git diff --check` passed. The merged source includes newer
 scanner tools; the earlier full package results do not cover this final head.
 The current-source image, live launcher socket and CLI/TUI cutover still need
 measurement before the draft can be marked ready.
+
+After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
+the role selector also includes the merged plugin contracts. Rust format and
+diff checks passed on this combined source. Cargo tests and Clippy must be
+rerun when C: reaches the shared 10 GiB threshold; the current-source image
+and CLI/TUI flow still require the 25 GiB image gate.
