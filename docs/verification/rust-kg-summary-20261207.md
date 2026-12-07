@@ -55,6 +55,13 @@ exact loopback Bolt URI in `DECEPTICON_KG_SUMMARY_TEST_BOLT`, and
 
 ## Remaining release work
 
-Quantum KG state hydration, prompt injection, tool registration, `kg_ingest`,
+Quantum KG state hydration, model-context insertion, tool registration, `kg_ingest`,
 and CLI/TUI end-to-end flows remain separate. This module does not switch the
 default Python service or qualify a v3.0.0 release by itself.
+
+Graph labels and keys can contain target-controlled text. The current reader
+renders them verbatim, and `UntrustedOutputMiddleware` does not guard content
+inserted directly into a system message. Before agent wiring, the KG middleware
+must treat the rendered summary as untrusted data and pass a malicious-label
+test. The Python revision token also ignores edge-only writes; middleware
+refresh must account for them separately.
