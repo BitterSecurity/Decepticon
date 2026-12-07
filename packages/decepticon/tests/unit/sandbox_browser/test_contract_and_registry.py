@@ -156,9 +156,7 @@ def test_runner_reads_large_stdin_request_with_existing_contract(
     ).encode()
     assert len(request) == MAX_REQUEST_BYTES
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(request)))
-    rc = main(
-        ["call", "--workspace", "/workspace/eng", "--provider", "echo", "--request-stdin"]
-    )
+    rc = main(["call", "--workspace", "/workspace/eng", "--provider", "echo", "--request-stdin"])
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert rc == 0 and out["ok"] and out["text"] == "https://a.example/"
 

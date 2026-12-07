@@ -143,9 +143,7 @@ def test_execute_passes_valid_utf8_stdin_and_rejects_invalid_base64() -> None:
             "/execute",
             json={"command": "cat", "stdin_b64": "eyJhY3Rpb24iOiJiYWNrIn0="},
         )
-        invalid = client.post(
-            "/execute", json={"command": "cat", "stdin_b64": "%%%"}
-        )
+        invalid = client.post("/execute", json={"command": "cat", "stdin_b64": "%%%"})
         too_large = client.post(
             "/execute",
             json={
@@ -154,9 +152,7 @@ def test_execute_passes_valid_utf8_stdin_and_rejects_invalid_base64() -> None:
             },
         )
     assert response.status_code == 200
-    backend.execute.assert_called_once_with(
-        "cat", timeout=None, stdin='{"action":"back"}'
-    )
+    backend.execute.assert_called_once_with("cat", timeout=None, stdin='{"action":"back"}')
     assert invalid.status_code == 422
     assert too_large.status_code == 413
 
