@@ -1,14 +1,18 @@
-//! Pure parsers for four legacy Python KG scanner-output formats.
+//! Pure parsers for legacy Python KG scanner outputs and API documents.
 //!
 //! Callers own artifact access, engagement authorization, and the atomic
 //! `kg_record` write. No scanner command or graph connection is opened here.
 
 use std::collections::HashSet;
+use std::path::Path;
 use std::str::FromStr;
 
+use indexmap::IndexMap;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
+use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use url::Url;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -48,6 +52,262 @@ pub fn parse(kind: ScannerKind, artifact: &[u8]) -> Result<ParsedScan, String> {
         ScannerKind::HttpxJsonl => Ok(httpx(text)),
         ScannerKind::Sarif => sarif(text),
     }
+}
+
+#[derive(Deserialize)]
+struct ApiDocument {
+    #[serde(default)]
+    paths: Option<ApiPaths>,
+    #[serde(flatten)]
+    fields: IndexMap<String, Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ApiPaths {
+    Routes(IndexMap<String, ApiRoute>),
+    #[allow(dead_code)] // Accept unsupported `paths` values without rejecting a Postman document.
+    Other(Value),
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ApiRoute {
+    Methods(IndexMap<String, Value>),
+    #[allow(dead_code)] // Python ignores route entries that are not objects.
+    Other(Value),
+}
+
+fn has_external_ref(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            (key == "$ref" && value.as_str().is_some_and(is_external_ref))
+                || has_external_ref(value)
+        }),
+        Value::Array(items) => items.iter().any(has_external_ref),
+        _ => false,
+    }
+}
+
+fn is_external_ref(reference: &str) -> bool {
+    if reference.starts_with("//") {
+        return true;
+    }
+    let Some((scheme, _)) = reference.split_once(':') else {
+        return false;
+    };
+    let mut chars = scheme.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+}
+
+fn api_document(text: &str, is_yaml: bool) -> Result<ApiDocument, String> {
+    let parse_error = |error: String| format!("API document parse failed: {error}");
+    let plain: Value = if is_yaml {
+        serde_yaml::from_str(text).map_err(|error| parse_error(error.to_string()))?
+    } else {
+        serde_json::from_str(text).map_err(|error| parse_error(error.to_string()))?
+    };
+    if !plain.is_object() {
+        return Err(parse_error("API document must be an object".into()));
+    }
+    if has_external_ref(&plain) {
+        return Err(parse_error("external $ref is not supported".into()));
+    }
+    if is_yaml {
+        serde_yaml::from_str(text).map_err(|error| parse_error(error.to_string()))
+    } else {
+        serde_json::from_str(text).map_err(|error| parse_error(error.to_string()))
+    }
+}
+
+fn python_string(value: &Value) -> String {
+    match value {
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::String(value) => value.clone(),
+        _ => value.to_string(),
+    }
+}
+
+fn postman_url(request: &Value) -> String {
+    let url = &request["url"];
+    if let Some(raw) = url.as_str() {
+        return raw.into();
+    }
+    let Some(url) = url.as_object() else {
+        return String::new();
+    };
+    if let Some(raw) = url.get("raw").and_then(Value::as_str) {
+        return raw.into();
+    }
+    let join = |value: Option<&Value>, separator: &str| -> String {
+        match value {
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(python_string)
+                .collect::<Vec<_>>()
+                .join(separator),
+            Some(value) => python_string(value),
+            None => String::new(),
+        }
+    };
+    let host = join(url.get("host"), ".");
+    let path = join(url.get("path"), "/");
+    let protocol = match url.get("protocol") {
+        Some(Value::Null | Value::Bool(false)) | None => "https".into(),
+        Some(Value::String(value)) if value.is_empty() => "https".into(),
+        Some(Value::Number(value)) if value.as_f64() == Some(0.0) => "https".into(),
+        Some(Value::Array(value)) if value.is_empty() => "https".into(),
+        Some(Value::Object(value)) if value.is_empty() => "https".into(),
+        Some(value) => python_string(value),
+    };
+    if host.is_empty() {
+        format!("/{path}")
+    } else {
+        format!("{protocol}://{host}/{path}")
+    }
+}
+
+fn postman_operations(items: &Value, operations: &mut Vec<(String, String, String, Value)>) {
+    let Some(items) = items.as_array() else {
+        return;
+    };
+    for item in items {
+        let Some(item) = item.as_object() else {
+            continue;
+        };
+        postman_operations(item.get("item").unwrap_or(&Value::Null), operations);
+        let request = item.get("request").unwrap_or(&Value::Null);
+        if !request.is_object() {
+            continue;
+        }
+        let raw_url = postman_url(request);
+        if raw_url.is_empty() {
+            continue;
+        }
+        let method = fallback(field(request, "method"), "GET").to_uppercase();
+        let route = fallback(raw_url_path(&raw_url).into(), "/");
+        operations.push((method, route, raw_url, json!({})));
+    }
+}
+
+/// Parse an OpenAPI or Postman artifact without reading the filesystem or contacting targets.
+/// The caller supplies the filename for format selection and the SourceFile label.
+pub fn parse_api_spec(source_file_name: &str, artifact: &[u8]) -> Result<ParsedScan, String> {
+    let text = std::str::from_utf8(artifact)
+        .map_err(|error| format!("API document parse failed: invalid UTF-8: {error}"))?;
+    let path = Path::new(source_file_name);
+    let filename = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
+    let is_yaml = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("yaml") || extension.eq_ignore_ascii_case("yml")
+        });
+    let document = api_document(text, is_yaml)?;
+    let source_hash = format!("{:x}", Sha256::digest(artifact))[..16].to_owned();
+    let source_key = format!("api-spec::{source_hash}");
+    let mut operations: Vec<(String, String, String, Value)> = Vec::new();
+    let source = if let Some(ApiPaths::Routes(paths)) = document.paths.as_ref() {
+        if document.fields.contains_key("openapi") || document.fields.contains_key("swagger") {
+            let base_url = document
+                .fields
+                .get("servers")
+                .and_then(Value::as_array)
+                .and_then(|servers| servers.first())
+                .and_then(|server| server.get("url"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            for (route, item) in paths {
+                if let ApiRoute::Methods(methods) = item {
+                    for (method, operation) in methods {
+                        if matches!(
+                            method.to_ascii_lowercase().as_str(),
+                            "delete"
+                                | "get"
+                                | "head"
+                                | "options"
+                                | "patch"
+                                | "post"
+                                | "put"
+                                | "trace"
+                        ) && operation.is_object()
+                        {
+                            operations.push((
+                                method.to_uppercase(),
+                                route.clone(),
+                                base_url.into(),
+                                operation.clone(),
+                            ));
+                        }
+                    }
+                }
+            }
+            "openapi"
+        } else if document.fields.get("info").is_some_and(Value::is_object)
+            && document.fields.contains_key("item")
+        {
+            postman_operations(&document.fields["item"], &mut operations);
+            "postman"
+        } else {
+            return Ok(ParsedScan {
+                observations: Vec::new(),
+                summary: json!({"error":"unsupported API document: expected OpenAPI or Postman collection","operations":0}),
+            });
+        }
+    } else if document.fields.get("info").is_some_and(Value::is_object)
+        && document.fields.contains_key("item")
+    {
+        postman_operations(&document.fields["item"], &mut operations);
+        "postman"
+    } else {
+        return Ok(ParsedScan {
+            observations: Vec::new(),
+            summary: json!({"error":"unsupported API document: expected OpenAPI or Postman collection","operations":0}),
+        });
+    };
+    let mut observations = Vec::new();
+    let mut operation_keys = Vec::new();
+    for (method, route, base_url, operation) in operations {
+        let key = format!("{source_key}::{method}::{route}");
+        operation_keys.push(key.clone());
+        observations.push(json!({
+            "kind":"Entrypoint",
+            "key":key,
+            "label":format!("{method} {route}"),
+            "props":{
+                "api_operation":true,
+                "method":method,
+                "path":route,
+                "base_url":base_url,
+                "operation_id":operation.get("operationId").and_then(Value::as_str).unwrap_or(""),
+                "parameter_count":operation.get("parameters").and_then(Value::as_array).map_or(0, Vec::len),
+                "source":source,
+                "execution_state":"imported",
+                "requires_roe":true,
+            }
+        }));
+    }
+    if observations.is_empty() {
+        return Ok(ParsedScan {
+            observations,
+            summary: json!({"source":source,"operations":0,"records":{"created":0,"merged":0,"edges":0}}),
+        });
+    }
+    observations.push(json!({
+        "kind":"SourceFile", "key":source_key, "label":filename,
+        "props":{"source":source,"sha256":source_hash},
+        "edges_out":operation_keys.iter().map(|key| edge(key,"CONTAINS",1.0)).collect::<Vec<_>>()
+    }));
+    Ok(ParsedScan {
+        observations,
+        summary: json!({"source":source,"operations":operation_keys.len()}),
+    })
 }
 
 fn field(value: &Value, key: &str) -> String {
@@ -978,5 +1238,132 @@ mod tests {
             scan(ScannerKind::Sarif, "{\"runs\":[]}").summary,
             json!({"results_processed":0,"ingested":0})
         );
+    }
+}
+
+#[cfg(test)]
+mod api_spec_tests {
+    use super::*;
+
+    #[test]
+    fn openapi_yaml_preserves_route_and_method_order() {
+        let source = b"openapi: 3.0.0\nservers:\n  - url: https://api.example.test/v1\npaths:\n  /z:\n    post:\n      operationId: createZ\n    get:\n      parameters:\n        - name: q\n  /a:\n    get: {}\n";
+        let parsed = parse_api_spec("/workspace/spec/openapi.YAML", source).unwrap();
+        assert_eq!(parsed.summary, json!({"source":"openapi","operations":3}));
+        let labels: Vec<_> = parsed
+            .observations
+            .iter()
+            .map(|item| item["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(labels, ["POST /z", "GET /z", "GET /a", "openapi.YAML"]);
+        assert_eq!(parsed.observations[0]["props"]["operation_id"], "createZ");
+        assert_eq!(parsed.observations[1]["props"]["parameter_count"], 1);
+        assert_eq!(
+            parsed.observations[2]["props"]["base_url"],
+            "https://api.example.test/v1"
+        );
+        assert_eq!(parsed.observations[0]["props"]["requires_roe"], true);
+        let hash = format!("{:x}", Sha256::digest(source));
+        let key = format!("api-spec::{}", &hash[..16]);
+        assert_eq!(parsed.observations[3]["key"], key);
+        assert_eq!(
+            parsed.observations[3]["edges_out"][0]["to_key"],
+            format!("{key}::POST::/z")
+        );
+        assert_eq!(
+            parsed.observations[3]["edges_out"][2]["to_key"],
+            format!("{key}::GET::/a")
+        );
+    }
+
+    #[test]
+    fn openapi_json_preserves_input_order_without_global_json_feature() {
+        let source = br#"{"openapi":"3.1.0","paths":{"/second":{"post":{},"get":{}},"/first":{"delete":{}}}}"#;
+        let parsed = parse_api_spec("api.json", source).unwrap();
+        let labels: Vec<_> = parsed.observations[..3]
+            .iter()
+            .map(|item| item["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(labels, ["POST /second", "GET /second", "DELETE /first"]);
+    }
+
+    #[test]
+    fn postman_nested_items_precede_parent_and_keep_raw_urls() {
+        let source = br#"{"info":{},"item":[{"item":[{"request":{"url":{"host":["api","example","test"],"path":["v1","./models"]},"method":"get"}}],"request":{"url":"https://api.example.test/parent?a=1","method":"post"}}]}"#;
+        let parsed = parse_api_spec("collection.json", source).unwrap();
+        assert_eq!(parsed.summary, json!({"source":"postman","operations":2}));
+        assert_eq!(parsed.observations[0]["label"], "GET /v1/./models");
+        assert_eq!(
+            parsed.observations[0]["props"]["base_url"],
+            "https://api.example.test/v1/./models"
+        );
+        assert_eq!(parsed.observations[1]["label"], "POST /parent");
+        assert_eq!(
+            parsed.observations[1]["props"]["base_url"],
+            "https://api.example.test/parent?a=1"
+        );
+    }
+
+    #[test]
+    fn external_refs_are_rejected_before_observations() {
+        for external in [
+            "https://example.test/x",
+            "//example.test/x",
+            "mailto:admin@example.test",
+        ] {
+            let source = format!(
+                r##"{{"openapi":"3.0.0","paths":{{"/x":{{"get":{{"schema":{{"$ref":"{external}"}}}}}}}}}}"##
+            );
+            let error = parse_api_spec("api.json", source.as_bytes()).unwrap_err();
+            assert!(error.contains("external $ref is not supported"));
+        }
+        let local = br##"{"openapi":"3.0.0","paths":{"/x":{"get":{"schema":{"$ref":"#/components/schemas/X"}}}}}"##;
+        assert_eq!(
+            parse_api_spec("api.json", local).unwrap().summary["operations"],
+            1
+        );
+    }
+
+    #[test]
+    fn unsupported_and_empty_documents_do_not_emit_source_file() {
+        let unsupported = parse_api_spec("none.json", br#"{"paths":{}}"#).unwrap();
+        assert!(unsupported.observations.is_empty());
+        assert_eq!(
+            unsupported.summary,
+            json!({"error":"unsupported API document: expected OpenAPI or Postman collection","operations":0})
+        );
+        let empty = parse_api_spec("empty.yml", b"openapi: 3.0.0\npaths: {}\n").unwrap();
+        assert!(empty.observations.is_empty());
+        assert_eq!(
+            empty.summary,
+            json!({"source":"openapi","operations":0,"records":{"created":0,"merged":0,"edges":0}})
+        );
+    }
+
+    #[test]
+    fn malformed_documents_report_parse_failure() {
+        assert!(
+            parse_api_spec("api.json", b"[")
+                .unwrap_err()
+                .starts_with("API document parse failed:")
+        );
+        assert!(
+            parse_api_spec("api.yml", b"- item\n")
+                .unwrap_err()
+                .contains("API document must be an object")
+        );
+        assert!(
+            parse_api_spec("api.json", &[0xff])
+                .unwrap_err()
+                .contains("invalid UTF-8")
+        );
+    }
+
+    #[test]
+    fn dotfile_name_has_no_yaml_suffix_like_python_path() {
+        let source = br#"{"openapi":"3.0.0","paths":{"/x":{"get":{}}}}"#;
+        let parsed = parse_api_spec("/workspace/.yaml", source).unwrap();
+        assert_eq!(parsed.summary["operations"], 1);
+        assert_eq!(parsed.observations[1]["label"], ".yaml");
     }
 }
