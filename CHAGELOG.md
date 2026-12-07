@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Bash output offload error handling ([PR pending], [issue #1296](https://github.com/BitterSecurity/Decepticon/issues/1296)): report a failed scratch upload explicitly and return the complete command output instead of advertising an unreadable saved-file path. Successful uploads keep their existing file reference; no OSS release or default runtime change.
+- Proposed Bash output offload error handling ([PR #1297](https://github.com/BitterSecurity/Decepticon/pull/1297), [issue #1296](https://github.com/BitterSecurity/Decepticon/issues/1296)): report a failed scratch upload explicitly and return the complete command output instead of advertising an unreadable saved-file path. Successful uploads keep their existing file reference; no OSS release or default runtime change.
 
 - Proposed Bash output offload fix ([PR #1295](https://github.com/BitterSecurity/Decepticon/pull/1295), [issue #1294](https://github.com/BitterSecurity/Decepticon/issues/1294)): use a unique identifier in each engagement-scoped scratch filename so repeated large outputs from the same command and session retain separate files. A successful upload returns a reference to its distinct file. All 67 Bash unit tests pass with a temporary-file upload simulation; no live sandbox was run. No OSS release or deployment.
 
