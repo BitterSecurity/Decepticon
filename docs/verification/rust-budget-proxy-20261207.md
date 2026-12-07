@@ -33,3 +33,10 @@ Rustfmt, manifest metadata and whitespace checks passed. Cargo tests, Clippy,
 a current-image build, and a live spend-backed run have **not** run for this
 branch because C: had about 7.4 GiB free, below the shared 10 GiB Cargo
 admission. This evidence does not establish CLI/TUI or v3.0.0 parity.
+
+The branch merged `main` at `69fd2b053d672dce5f9e471ef153f36da587029e`
+in commit `78f4837c`. Only `CHAGELOG.md` conflicted; both entries were
+preserved, and the already merged CLI route entry was corrected to "Merged".
+Rustfmt, locked offline Cargo metadata, and `git diff --check` passed after
+this merge. Full Cargo tests, Clippy, Docker and spend-backed measurements
+remain pending on the merged source.
