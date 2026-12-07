@@ -1,0 +1,57 @@
+# Rust operator RoE preflight
+
+The existing CLI sends the original RoE JSON bytes to
+`POST /_decepticon/roe/validate` and checks that the server returns their
+SHA-256 digest. The Python route validates the human-readable document without
+writing a workspace or approving a target. The Rust route preserves that
+client contract: it limits the body to 1 MiB, checks the required document
+fields and nested types, and returns the digest of the exact submitted bytes
+and the engagement name. Extra document fields remain accepted.
+Malformed document responses use a fixed message so submitted field values
+are not echoed. The deprecated `cleanup_required` field accepts the boolean,
+numeric and short string forms accepted by the Python validator.
+
+This route does not compile an OpenShell network policy. The existing CLI
+fixture and Python RoE template omit `machine_enforcement`, and preflight
+success must not authorize target execution. The Rust `LocalBindingResolver`
+separately requires a materialized `plan/roe.json`, compiles its
+`machine_enforcement` block, and rechecks the approved bytes before admitted
+operations.
+
+## Verification status
+
+- Source inspection compared the Python `validate_operator_roe` and `RoE`
+  schema with the CLI's `validateRoe` and the checked-in CLI RoE fixture.
+- Rust loopback HTTP tests cover the exact fixture hash, extension field,
+  1 MiB boundary, malformed or oversized bodies, missing and malformed
+  fields, nonempty authorization and target scope, and the existing
+  role-purpose route. They also cover nonreflection of invalid enum values and
+  legacy boolean forms. The locked focused Cargo run passed 2/2 tests on
+  2026-12-07 KST; its cold compile took 5m 22s and the test body took 0.33s.
+  A later source-only Clippy correction was followed by a locked focused rerun:
+  2/2 HTTP tests passed in 0.17s after a 27.81s incremental compile.
+  The server check finished in 2m 16s, library and server Clippy passed with
+  `-D warnings`, and Rust format and diff checks passed. Independent source
+  review found and verified the fix for an enum-error detail that could have
+  echoed input.
+- An opt-in cross-runtime test ran the actual Node.js 24 TypeScript CLI
+  `/scope import candidate.json --confirm` handler against the Rust Axum
+  route, without a mock validation server. It passed 1/1 in 0.30s after a
+  3.77s incremental compile. The handler installed the exact fixture bytes
+  into a unique temporary `plan/roe.json` and reported the existing success
+  event. The test's `operator_api` Clippy target passed with `-D warnings`.
+  The fixture has no `machine_enforcement`, so this verifies operator
+  preflight and import only; it does not grant target access or start an
+  OpenShell sandbox. A release Docker image and whole CLI/TUI app run remain
+  pending.
+- This work does not register the optional `vulnresearch` graphs, add bundle
+  operations, change OpenShell admission or switch default Compose.
+- After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+  Rust format and `git diff --check` passed. This source-only check does not
+  replace the earlier HTTP tests or a final-image CLI/TUI run. The shared
+  focused-build admission was still unavailable below 10 GiB C: free.
+- After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
+  the RoE route and CLI integration remain source-only until focused Cargo,
+  Clippy, and the actual current-image CLI/TUI flow are rerun. This human
+  document preflight returns validation and a digest; OpenShell still owns
+  execution admission and target policy.
