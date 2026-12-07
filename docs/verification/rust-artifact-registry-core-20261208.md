@@ -32,6 +32,14 @@ created, committed, renamed draft, renamed commit, reporter edit, and pinned
 linked creation. This verifies the reference fixture against current Python
 source; it does not establish that the Rust implementation passes its tests.
 
+Four direct Pydantic `model_validate` probes rejected an unpaired pinned
+link, a finding without severity, an empty title, and an empty actor. The
+Rust decode-boundary patch routes `ArtifactLink`, `ArtifactDraft`, and
+`ActorContext` through their existing validators during deserialization;
+negative Rust tests cover these inputs, an invalid hash, and a malformed
+nested registry. Independent static correctness and no-comments reviews
+passed. These Rust tests have not executed yet.
+
 ## Pending Rust gates
 
 `cargo +1.100 fmt --all -- --check`, locked offline Cargo metadata, and
@@ -40,7 +48,7 @@ rechecked fixes for nested schema constraints, float formatting, and wide
 integer preservation. This is not a Rust test or runtime pass.
 
 The shared build coordinator requires at least 5 GiB free on Windows C:.
-The last measured free space was 4.86 GiB, so Cargo check, focused tests,
+The last measured free space was 4.83 GiB, so Cargo check, focused tests,
 full library regression, and Clippy have not run on this branch. Both
 `serde_json/preserve_order` and `arbitrary_precision` are crate-wide feature
 changes; the full library suite and representative API serialization must

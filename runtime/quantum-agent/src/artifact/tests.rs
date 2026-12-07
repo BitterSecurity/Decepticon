@@ -230,6 +230,41 @@ fn nested_checkpoint_constraints_reject_invalid_history() {
 }
 
 #[test]
+fn checkpoint_decode_rejects_invalid_drafts_links_and_actors() {
+    let cases = cases();
+    let valid_link = cases["hypothesis_draft"]["links"][0].clone();
+    assert!(serde_json::from_value::<ArtifactLink>(valid_link.clone()).is_ok());
+    assert!(serde_json::from_value::<ArtifactDraft>(cases["draft"].clone()).is_ok());
+    assert!(serde_json::from_value::<ActorContext>(cases["actor"].clone()).is_ok());
+
+    let mut link = valid_link.clone();
+    link.as_object_mut().unwrap().remove("content_hash");
+    assert!(serde_json::from_value::<ArtifactLink>(link).is_err());
+    let mut link = valid_link;
+    link["content_hash"] = "not-a-sha256".into();
+    assert!(serde_json::from_value::<ArtifactLink>(link).is_err());
+
+    let mut draft = cases["draft"].clone();
+    draft["severity"] = Value::Null;
+    assert!(serde_json::from_value::<ArtifactDraft>(draft).is_err());
+    let mut draft = cases["draft"].clone();
+    draft["title"] = "".into();
+    assert!(serde_json::from_value::<ArtifactDraft>(draft).is_err());
+
+    let mut actor = cases["actor"].clone();
+    actor["actor"] = "".into();
+    assert!(serde_json::from_value::<ActorContext>(actor).is_err());
+
+    let mut registry = cases["linked_registry"].clone();
+    let hypothesis_key = cases["hypothesis_uuid"].as_str().unwrap();
+    registry["artifacts"][hypothesis_key]["draft"]["links"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("content_hash");
+    assert!(serde_json::from_value::<ArtifactRegistry>(registry).is_err());
+}
+
+#[test]
 fn python_float_metadata_bytes_match_canonical_and_markdown() {
     let cases = cases();
     let numeric: Value =

@@ -119,14 +119,38 @@ impl Severity {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "ArtifactLinkWire")]
 pub struct ArtifactLink {
     pub relation: ArtifactRelation,
     pub document_uuid: Uuid,
-    #[serde(default, deserialize_with = "optional_positive")]
     pub revision: Option<u64>,
-    #[serde(default)]
     pub content_hash: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArtifactLinkWire {
+    relation: ArtifactRelation,
+    document_uuid: Uuid,
+    #[serde(default, deserialize_with = "optional_positive")]
+    revision: Option<u64>,
+    #[serde(default)]
+    content_hash: Option<String>,
+}
+
+impl TryFrom<ArtifactLinkWire> for ArtifactLink {
+    type Error = ArtifactError;
+
+    fn try_from(value: ArtifactLinkWire) -> Result<Self, Self::Error> {
+        let link = Self {
+            relation: value.relation,
+            document_uuid: value.document_uuid,
+            revision: value.revision,
+            content_hash: value.content_hash,
+        };
+        link.validate()?;
+        Ok(link)
+    }
 }
 
 impl ArtifactLink {
@@ -152,18 +176,48 @@ impl ArtifactLink {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "ArtifactDraftWire")]
 pub struct ArtifactDraft {
     pub kind: ArtifactKind,
     pub title: String,
     pub slug: String,
     pub body: String,
-    #[serde(default)]
     pub severity: Option<Severity>,
-    #[serde(default)]
     pub metadata: IndexMap<String, Value>,
-    #[serde(default)]
     pub links: Vec<ArtifactLink>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArtifactDraftWire {
+    kind: ArtifactKind,
+    title: String,
+    slug: String,
+    body: String,
+    #[serde(default)]
+    severity: Option<Severity>,
+    #[serde(default)]
+    metadata: IndexMap<String, Value>,
+    #[serde(default)]
+    links: Vec<ArtifactLink>,
+}
+
+impl TryFrom<ArtifactDraftWire> for ArtifactDraft {
+    type Error = ArtifactError;
+
+    fn try_from(value: ArtifactDraftWire) -> Result<Self, Self::Error> {
+        let draft = Self {
+            kind: value.kind,
+            title: value.title,
+            slug: value.slug,
+            body: value.body,
+            severity: value.severity,
+            metadata: value.metadata,
+            links: value.links,
+        };
+        draft.validate()?;
+        Ok(draft)
+    }
 }
 
 impl ArtifactDraft {
@@ -194,12 +248,34 @@ impl ArtifactDraft {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "ActorContextWire")]
 pub struct ActorContext {
     pub actor: String,
     pub role: String,
-    #[serde(default)]
     pub objective_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActorContextWire {
+    actor: String,
+    role: String,
+    #[serde(default)]
+    objective_id: Option<String>,
+}
+
+impl TryFrom<ActorContextWire> for ActorContext {
+    type Error = ArtifactError;
+
+    fn try_from(value: ActorContextWire) -> Result<Self, Self::Error> {
+        let context = Self {
+            actor: value.actor,
+            role: value.role,
+            objective_id: value.objective_id,
+        };
+        context.validate()?;
+        Ok(context)
+    }
 }
 
 impl ActorContext {
