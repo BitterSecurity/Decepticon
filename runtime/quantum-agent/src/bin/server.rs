@@ -80,7 +80,7 @@ fn kg_prompt_notice(
         None
     } else if !kg_configured {
         Some(
-            "<RUNTIME_TOOL_AVAILABILITY>KG context, kg_record, and kg_ingest are unavailable because Neo4j is not configured. Do not claim that graph observations were saved.</RUNTIME_TOOL_AVAILABILITY>",
+            "<RUNTIME_TOOL_AVAILABILITY>KG context, kg_record, and kg_ingest are unavailable because Neo4j is unavailable. Do not claim that graph observations were saved.</RUNTIME_TOOL_AVAILABILITY>",
         )
     } else if !admitted_backend {
         Some(
@@ -110,6 +110,24 @@ fn kg_graph_services() -> Result<Option<Arc<KgGraphServices>>, String> {
             Ok(Some(Arc::new(KgGraphServices { context, writer })))
         })
     })
+}
+
+fn optional_kg<T>(result: Result<Option<T>, String>) -> Option<T> {
+    match result {
+        Ok(kg) => kg,
+        Err(error) => {
+            let reason = match error.as_str() {
+                "missing required DECEPTICON_NEO4J_URI" => "DECEPTICON_NEO4J_URI is missing",
+                "missing required DECEPTICON_NEO4J_USER" => "DECEPTICON_NEO4J_USER is missing",
+                "missing required DECEPTICON_NEO4J_PASSWORD" => {
+                    "DECEPTICON_NEO4J_PASSWORD is missing"
+                }
+                _ => "Neo4j initialization failed",
+            };
+            eprintln!("KG slot skipped: {reason}");
+            None
+        }
+    }
 }
 
 fn role_model(
@@ -384,7 +402,7 @@ fn main() {
                 )
             })
             .unwrap_or_else(|| (Arc::new(StateBackend), None, Vec::new(), Vec::new(), None));
-        let kg = kg_graph_services()?;
+        let kg = optional_kg(kg_graph_services());
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
             model_template: template.clone(),
@@ -489,7 +507,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest};
+    use super::{KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, optional_kg};
 
     #[test]
     fn only_standard_kg_roles_receive_the_slot() {
@@ -538,6 +556,20 @@ mod tests {
         ] {
             assert!(kg_tool_manifest(role, true, true).is_empty());
             assert!(kg_prompt_notice(role, true, true).is_none());
+        }
+    }
+
+    #[test]
+    fn unavailable_neo4j_omits_kg_tools_and_context_for_slot_roles() {
+        let kg = optional_kg::<()>(Err("missing required DECEPTICON_NEO4J_USER".into()));
+        assert!(kg.is_none());
+        for role in ["analyst", "contract_auditor", "ad_operator"] {
+            assert!(kg_tool_manifest(role, kg.is_some(), true).is_empty());
+            assert!(
+                kg_prompt_notice(role, kg.is_some(), true)
+                    .unwrap()
+                    .contains("Neo4j is unavailable")
+            );
         }
     }
 }

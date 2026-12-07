@@ -49,8 +49,9 @@ registers `kg_ingest` when an OpenShell workspace resolver is configured;
 the resolver checks each run's admission when the tool reads the artifact.
 The in-memory fallback cannot read scanner files and does not expose that tool.
 The plugin graphs remain on the Python path. Missing or invalid required Rust
-Neo4j credentials and connection failures stop API startup rather than skipping
-KG. An empty `DECEPTICON_NEO4J_DATABASE` uses `neo4j`.
+Neo4j credentials and connection failures skip the entire KG bundle with one
+warning; the API still starts without KG tools or context. An empty
+`DECEPTICON_NEO4J_DATABASE` uses `neo4j`.
 
 Older docs listed `kg_create_node`, `kg_query_nodes`, `kg_query_paths`,
 `critical_path_score`, `promote_chain`, `ingest_sarif` and `ingest_scan_output`.

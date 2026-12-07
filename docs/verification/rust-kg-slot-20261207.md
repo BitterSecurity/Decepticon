@@ -5,10 +5,11 @@
 The Quantum API server now creates an optional KG service bundle when any
 `DECEPTICON_NEO4J_*` setting is present. It initializes the canonical Neo4j
 writer schema and the summary reader before constructing role graphs. Missing
-required credentials or a failed Neo4j connection fail server startup visibly.
-An empty `DECEPTICON_NEO4J_DATABASE` selects the `neo4j` default. With no KG
-settings, the role graphs compile without KG tools or context and the KG slot
-prompts state that those capabilities are unavailable.
+required credentials or a failed Neo4j connection now emit one bounded warning
+and omit the entire KG bundle. An empty `DECEPTICON_NEO4J_DATABASE` selects the
+`neo4j` default. Without an available KG bundle, the role graphs compile
+without KG tools or context and the KG slot prompts state that those
+capabilities are unavailable.
 
 The standard role contract gives the `kg` slot to `analyst`,
 `contract_auditor`, and `ad_operator`. Those roles receive the existing
@@ -42,7 +43,7 @@ PRs #1280–#1282.
 | Local server without Neo4j settings | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with the default in-memory API store. |
 | Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
 | Analyst HTTP API run with Neo4j 5.26.28 and a local mock OpenAI model | `/runs/wait` returned HTTP 200 with four messages, including a `kg_record` tool result. The mock saw `kg_record` in both model requests. Neo4j returned one Host with `engagement=kg-api-a`, `created_by=analyst`, and `source_episode_id=kg-api-1`. The disposable model and Bolt servers were stopped after the probe. |
-| Partial Neo4j settings | A server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. |
+| Partial Neo4j settings | Before the optional-KG correction, a server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. The corrected current source has not yet been measured on a running server. |
 | Full `cargo test --locked --all-targets` | Passed on the `fabb4193`-based source: 351 library, 2 reference binary, 2 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
 | `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed on the `fabb4193`-based source. |
 | Rustfmt and `git diff --check` | Passed on the `fabb4193`-based source. |
@@ -53,6 +54,8 @@ in commit `8bee9fbb`. Its plugin role tool selection now calls
 regression. Rustfmt and `git diff --check` passed after the merge. Full Cargo
 tests, Check and Clippy have not been rerun on this head because C: free space
 was approximately 7.5 GiB, below the shared 10 GiB focused-build admission.
+The optional-KG correction was added after that measurement. Its focused Rust
+test and partial-configuration server repro are pending the same build gate.
 
 The live test used the cached `neo4j:5.26.28-community` image in a disposable
 loopback-only container on Bolt port 17692, with tmpfs data/logs and a 2 GiB
