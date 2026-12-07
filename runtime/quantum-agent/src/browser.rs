@@ -2,7 +2,6 @@
 
 use std::sync::{Arc, OnceLock};
 
-use base64::{Engine, engine::general_purpose::URL_SAFE};
 use quantum_agent_harness::backends::Fut;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde::Deserialize;
@@ -15,8 +14,7 @@ use crate::sandbox::shell::shell_quote;
 const RUNNER: &str = "python3 -I -m decepticon_sandbox.browser call";
 const DEFAULT_PROVIDER: &str = "obscura";
 const BASE_TIMEOUT_S: i64 = 90;
-// Linux limits one argv entry to 131071 bytes. Base64 expands the request by 4/3.
-const MAX_WIRE_JSON_BYTES: usize = 95 * 1024;
+const MAX_REQUEST_BYTES: usize = 256 * 1024;
 
 type ClientResolver =
     Arc<dyn Fn(String) -> Fut<'static, Result<Arc<SandboxDaemonClient>, String>> + Send + Sync>;
@@ -58,7 +56,7 @@ struct BrowserCall {
     action: String,
     provider: String,
     workspace: String,
-    request_b64: String,
+    request: Vec<u8>,
     timeout: i64,
 }
 
@@ -102,26 +100,25 @@ impl BrowserCall {
         }
         let request = serde_json::to_vec(&json!({"action": action, "args": args}))
             .map_err(|error| format!("invalid browser request: {error}"))?;
-        if request.len() > MAX_WIRE_JSON_BYTES {
+        if request.len() > MAX_REQUEST_BYTES {
             return Err(format!(
-                "browser request exceeds the {MAX_WIRE_JSON_BYTES}-byte command argument limit"
+                "browser request exceeds the {MAX_REQUEST_BYTES}-byte runner limit"
             ));
         }
         Ok(Self {
             action: action.into(),
             provider: provider.into(),
             workspace,
-            request_b64: URL_SAFE.encode(request),
+            request,
             timeout,
         })
     }
 
     fn command(&self) -> String {
         format!(
-            "{RUNNER} --workspace {} --provider {} --request-b64 {}",
+            "{RUNNER} --workspace {} --provider {} --request-stdin",
             shell_quote(&self.workspace),
-            shell_quote(&self.provider),
-            self.request_b64
+            shell_quote(&self.provider)
         )
     }
 
@@ -130,7 +127,10 @@ impl BrowserCall {
             Ok(client) => client,
             Err(error) => return format!("[browser {}] ERROR no_sandbox: {error}", self.action),
         };
-        let result = match client.execute(&self.command(), Some(self.timeout)).await {
+        let result = match client
+            .execute_with_stdin(&self.command(), Some(self.timeout), &self.request)
+            .await
+        {
             Ok(result) => result,
             Err(error) => return format!("[browser {}] ERROR transport: {error}", self.action),
         };
@@ -274,6 +274,7 @@ mod tests {
     use super::*;
     use crate::sandbox::client::SessionRequest;
     use crate::{AgentBuild, build_agent};
+    use base64::{Engine, engine::general_purpose::STANDARD};
     use quantum_agent_harness::prelude::{
         BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
     };
@@ -390,9 +391,16 @@ mod tests {
         assert_eq!(calls[0].1["timeout"], 90);
         assert_eq!(calls[0].2, 100.0);
         let command = calls[0].1["command"].as_str().expect("command");
-        let encoded = command.strip_prefix("python3 -I -m decepticon_sandbox.browser call --workspace /workspace/eng --provider obscura --request-b64 ").expect("fixed runner command");
-        let request: Value = serde_json::from_slice(&URL_SAFE.decode(encoded).expect("base64"))
-            .expect("JSON request");
+        assert_eq!(
+            command,
+            "python3 -I -m decepticon_sandbox.browser call --workspace /workspace/eng --provider obscura --request-stdin"
+        );
+        let request: Value = serde_json::from_slice(
+            &STANDARD
+                .decode(calls[0].1["stdin_b64"].as_str().expect("stdin"))
+                .expect("base64"),
+        )
+        .expect("JSON request");
         assert_eq!(
             request,
             json!({"action":"screenshot","args":{"width":1200}})
@@ -496,7 +504,17 @@ mod tests {
                 .is_err()
             );
         }
-        let oversized = json!({"expression":"x".repeat(MAX_WIRE_JSON_BYTES)});
+        let accepted = json!({"expression":"x".repeat(MAX_REQUEST_BYTES - 64)});
+        assert!(
+            BrowserCall::parse(
+                "evaluate",
+                "obscura",
+                accepted.as_object().expect("args").clone(),
+                &json!({"workspace_path":"/workspace/eng"})
+            )
+            .is_ok()
+        );
+        let oversized = json!({"expression":"x".repeat(MAX_REQUEST_BYTES)});
         assert!(
             BrowserCall::parse(
                 "evaluate",
@@ -514,10 +532,7 @@ mod tests {
             "fill_form",
             json!({"fields":[{"ref":null,"selector":"#email","value":"a@example.com"}],"submit_ref":null}),
         );
-        let command = call.command();
-        let encoded = command.split(" --request-b64 ").nth(1).expect("request");
-        let request: Value = serde_json::from_slice(&URL_SAFE.decode(encoded).expect("base64"))
-            .expect("JSON request");
+        let request: Value = serde_json::from_slice(&call.request).expect("JSON request");
         assert!(request["args"]["fields"][0].get("ref").is_none());
         assert!(request["args"].get("submit_ref").is_none());
     }

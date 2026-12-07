@@ -6,8 +6,8 @@ The Rust Quantum runtime exports `admitted_browser_tools(resolver, provider)` wi
 descriptions, and Pydantic JSON schemas from the Python `agent_browser_tools()` surface.
 Provider `none` returns no tools. Each call reads the trusted engagement `workspace_path`,
 resolves its current `LocalBindingResolver` policy binding, and sends a fixed
-`python3 -I -m decepticon_sandbox.browser call` command through the admitted
-OpenShell `/execute` route. The sandbox-side Python browser implementation and
+`python3 -I -m decepticon_sandbox.browser call --request-stdin` command with
+bounded JSON stdin through the admitted OpenShell `/execute` route. The sandbox-side Python browser implementation and
 OpenShell network and filesystem policy remain the execution boundary. The
 bridge does not add a second target-scope policy.
 
@@ -29,7 +29,7 @@ The checked-in JSON snapshot was extracted from the Python Pydantic schemas and
 
 The adapter omits null arguments recursively, matching the Python tool's
 Pydantic `model_dump(exclude_none=True)`. It validates URL schemes before
-transport, uses compact JSON and URL-safe Base64, computes the Python timeout
+transport, uses compact JSON in the route's optional Base64-encoded stdin, computes the Python timeout
 formula, parses the final JSON object in runner output, and formats success,
 artifacts, and structured errors for the model. A missing or malformed trusted
 workspace is refused before policy resolution. The exact `/workspace` default
@@ -46,10 +46,13 @@ Checks on isolated branch `feat/quantum-browser-tool-bridge`, integrated with
 | Python source AST/Pydantic extraction | 33 tool schemas captured in the JSON snapshot. |
 | `cargo +1.100 fmt --all -- --check` | Passed. |
 | `git diff --check` | Passed. |
+| Current-source Python browser runner test | 20 passed with system Python and `PYTHONPATH`; system pytest warned that `asyncio_mode` is unknown. An exact 256 KiB stdin request and runner oversize rejection passed. |
+| Current-source sandbox kernel subprocess stdin | Direct `SandboxKernel().execute("cat", stdin=...)` returned the exact JSON input and exit 0. |
+| Current-source FastAPI `/execute` tests | Not run: system Python lacks `fastapi`; collection of the server test failed. An offline install into `/dev/shm` failed for insufficient tmpfs space and the partial directory was removed. No project dependency store or C: target was changed. |
 | `cargo +1.100 test --locked --lib browser::tests` | 6 passed before the last recursive-null restoration and role wiring; final source rerun pending. |
 | `cargo +1.100 test --locked --quiet` | 359 library, 2 server, 4 API, and 1 other test passed before the last recursive-null restoration and role wiring; 7 environment-gated tests ignored. |
 | `cargo +1.100 clippy --locked --all-targets -- -D warnings` | Passed before the last recursive-null restoration and role wiring; final source rerun pending. |
-| Final focused Cargo admission | Deferred by the shared coordinator at 7.5 GiB C: free; 10 GiB required. No final-source test was started. |
+| Final focused Cargo admission | Deferred by the shared coordinator at 7.5 GiB C: free; 10 GiB required. No final-source test was started, including the new stdin path. |
 | Current-source image and live OpenShell browser flow | Not run; C: was 8.7 GiB after the full Rust suite, below the 25 GiB Docker admission. |
 
 Rust tests use a fake `SessionRequest` behind the real `SandboxDaemonClient`.
@@ -59,28 +62,29 @@ default, nested null removal, and rejection of bad workspace, URL, and oversize
 request. The reviewer found the initial rejection of `/workspace`; it was
 corrected before the measured suite. A later independent review found that
 Pydantic recursively removes nested `None` values. The Rust adapter now
-mirrors that behavior, but the last patch still requires a Cargo rerun once
+mirrors that behavior, and its final stdin path still requires a Cargo rerun once
 the machine has at least 10 GiB free on C:.
 
 The role-selection test covers the four Python browser roles, the verifier
 alias, Bash-before-browser ordering, and exclusion from unrelated standard
 and plugin roles. It is source-only until the same Cargo gate can run.
 
-Linux limits a single argv string to roughly 128 KiB, so the adapter caps its
-pre-Base64 JSON document at 95 KiB. The Python runner itself allows 256 KiB.
-Large expressions or form payloads accepted by Python therefore need a future
-stdin or file transport. Quantum's schema validator coerces values and drops
+The adapter now accepts the Python runner's full 256 KiB request limit. Its
+short fixed command uses `--request-stdin`; the `/execute` route validates and
+forwards UTF-8 stdin without temporary files. The previous `--request-b64`
+runner argument remains available to existing clients. The Rust client and
+Python daemon must be built together before a live request can use the new
+route. Quantum's schema validator coerces values and drops
 unknown properties even where Pydantic `extra=forbid` rejects them; that input
 error difference remains. Python's plugin-provided replacement of the entire
 OSS browser tool group has not been ported. The draft Quantum Compose preview
-does not pass `DECEPTICON_BROWSER_PROVIDER` to the Rust service, so its explicit
-provider setting still needs integration. The optional six plugin graphs,
+now forwards `DECEPTICON_BROWSER_PROVIDER`. The optional six plugin graphs,
 including `verifier`, remain unregistered; only the standard
 `finding_verifier` role can receive the browser group today. This is not
 evidence of end-to-end browser parity or v3.0.0 readiness. No real browser,
 OpenShell session, CLI, or TUI was exercised here.
 
-The Rust `exploit` and `osint_operator` roles still differ from Python in the
-order of some non-browser tools. `finding_verifier` also lacks the workspace
+Draft PR #1285 separately addresses the Rust `exploit` and `osint_operator`
+non-browser tool order. `finding_verifier` also lacks the workspace
 validation tool tracked by draft PR #1263. This change preserves the browser
 group's placement, not the complete role tool contracts.

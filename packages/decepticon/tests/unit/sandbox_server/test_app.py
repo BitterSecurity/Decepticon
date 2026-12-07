@@ -136,6 +136,31 @@ def test_execute_timeout_defaults_to_none() -> None:
     backend.execute.assert_called_once_with("echo hi", timeout=None)
 
 
+def test_execute_passes_valid_utf8_stdin_and_rejects_invalid_base64() -> None:
+    backend = _make_backend()
+    with _client(backend) as client:
+        response = client.post(
+            "/execute",
+            json={"command": "cat", "stdin_b64": "eyJhY3Rpb24iOiJiYWNrIn0="},
+        )
+        invalid = client.post(
+            "/execute", json={"command": "cat", "stdin_b64": "%%%"}
+        )
+        too_large = client.post(
+            "/execute",
+            json={
+                "command": "cat",
+                "stdin_b64": base64.b64encode(b"x" * (256 * 1024 + 1)).decode(),
+            },
+        )
+    assert response.status_code == 200
+    backend.execute.assert_called_once_with(
+        "cat", timeout=None, stdin='{"action":"back"}'
+    )
+    assert invalid.status_code == 422
+    assert too_large.status_code == 413
+
+
 def test_execute_missing_command_is_422() -> None:
     backend = _make_backend()
     with _client(backend) as client:
