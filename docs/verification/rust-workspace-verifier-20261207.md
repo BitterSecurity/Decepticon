@@ -42,10 +42,16 @@ published image is not evidence of #1263 end-to-end parity.
 After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
 Rust format and `git diff --check` passed. This source-only check does not
 replace the earlier focused/full library results or the missing current-source
-OpenShell sandbox run. C: remained below the 25 GiB full-image admission.
+OpenShell sandbox run. No current-source sandbox image was built in that pass.
 
 The branch now stacks on draft PR #1286 (which stacks on #1285). The merged
 server selects the workspace verification tool before the admitted Bash and
 browser groups for `finding_verifier` and the optional `verifier` role. This
-combined source has passed Rust format and diff checks only; focused Cargo,
-Clippy, a current-source sandbox image, and a live verifier run remain pending.
+At combined code head `3be8ddd9`, 11 focused verifier tests passed and one
+live OpenShell test was ignored. Locked `cargo +1.100 test --all-targets
+--quiet -- --test-threads=1` passed 382 library tests with eight ignored,
+plus two server, four time-window and one operator API tests. All-targets
+Clippy with `-D warnings`, Rustfmt and diff check passed. The shared build
+policy admitted these checks with 9.86 GiB free on C:; the final source image
+and a live verifier run remain unmeasured. The combined test covers the #1285
+and #1286 source in this stack, but does not verify their separate PR heads.
