@@ -96,3 +96,12 @@ shared coordinator still could not admit a full local sandbox image build:
 the measured Windows C: free space after those checks was 21,017,026,560
 bytes, below its 25 GiB requirement. The final image and default CLI/TUI
 integration remain unmeasured, so this PR remains a draft.
+
+The branch then merged `main` at
+`3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`. The only code conflict
+was `web.rs`: main had moved the old shell quoting helper for the admitted
+scanner, while this branch already replaced that web command path with an
+argument vector. The merged tree keeps the public-web argument vector and
+main's shared shell helper for `scan_shard`. Rust format and `git diff --check`
+passed on this merged source. The earlier Rust and OpenShell measurements do
+not cover this final head; a local image build and repeat live test remain.
