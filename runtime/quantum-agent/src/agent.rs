@@ -217,7 +217,8 @@ fn build_agent_named(
             "summarization" => middleware.push(Arc::new(
                 crate::run_controls::summarization::RunSummarizationMiddleware::new(
                     SummarizationMiddleware::for_model(backend.clone(), &model_info),
-                ),
+                )
+                .with_event_log(event_log::EventLogMiddleware::new(role.clone())),
             )),
             "patch-tool-calls" => middleware.push(Arc::new(PatchToolCallsMiddleware)),
             _ => {}
