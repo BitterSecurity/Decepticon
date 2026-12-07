@@ -52,10 +52,20 @@ impl EventLogMiddleware {
         path.starts_with(root).then(|| path.join("events.jsonl"))
     }
 
-    async fn append(&self, state: &Value, kind: &'static str, payload: Value) {
+    #[cfg(test)]
+    pub(crate) fn for_root(role: String, allowed_root: PathBuf) -> Self {
+        Self { role, allowed_root }
+    }
+
+    fn prepared_event(
+        &self,
+        state: &Value,
+        kind: &'static str,
+        payload: Value,
+    ) -> Option<(PathBuf, Vec<u8>)> {
         let Some(path) = self.event_path(state) else {
             eprintln!("EventLogMiddleware: workspace unavailable; {kind} event skipped");
-            return;
+            return None;
         };
         let mut event = Map::from_iter([
             (
@@ -73,7 +83,23 @@ impl EventLogMiddleware {
                 bytes.push(b'\n');
                 bytes
             }
-            Err(_) => return,
+            Err(_) => return None,
+        };
+        Some((path, line))
+    }
+
+    pub(crate) fn append_sync(&self, state: &Value, kind: &'static str, payload: Value) {
+        let Some((path, line)) = self.prepared_event(state, kind, payload) else {
+            return;
+        };
+        if append_line(&path, &line).is_err() {
+            eprintln!("EventLogMiddleware: failed to append {kind} event; continuing");
+        }
+    }
+
+    async fn append(&self, state: &Value, kind: &'static str, payload: Value) {
+        let Some((path, line)) = self.prepared_event(state, kind, payload) else {
+            return;
         };
         if !matches!(
             tokio::task::spawn_blocking(move || append_line(&path, &line)).await,
@@ -371,6 +397,62 @@ mod tests {
             .collect();
         indexes.sort_unstable();
         assert_eq!(indexes, (0..32).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn compact_events_keep_the_envelope_and_engagements_separate() {
+        let root = tempfile::tempdir().unwrap();
+        let first = root.path().join("first");
+        let second = root.path().join("second");
+        std::fs::create_dir(&first).unwrap();
+        std::fs::create_dir(&second).unwrap();
+        let middleware = EventLogMiddleware::for_root("recon".into(), root.path().into());
+        thread::scope(|scope| {
+            for workspace in [&first, &second] {
+                let middleware = &middleware;
+                scope.spawn(move || {
+                    let state = json!({"workspace_path": workspace});
+                    for index in 0..16 {
+                        middleware.append_sync(
+                            &state,
+                            "compact.start",
+                            json!({"detail": "checking compaction threshold", "index": index}),
+                        );
+                    }
+                });
+            }
+        });
+        for workspace in [&first, &second] {
+            let contents = std::fs::read_to_string(workspace.join("events.jsonl")).unwrap();
+            let events: Vec<Value> = contents
+                .lines()
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
+            assert_eq!(events.len(), 16);
+            for (index, event) in events.iter().enumerate() {
+                assert_eq!(event["type"], "compact.start");
+                assert_eq!(event["agent"], "recon");
+                assert!(event["ts"].as_f64().unwrap() > 0.0);
+                assert_eq!(event["payload"]["index"], json!(index));
+            }
+        }
+    }
+
+    #[test]
+    fn compact_append_failure_is_nonfatal() {
+        let root = tempfile::tempdir().unwrap();
+        let middleware = EventLogMiddleware::for_root("recon".into(), root.path().into());
+        middleware.append_sync(
+            &json!({"workspace_path": root.path().join("missing")}),
+            "compact.start",
+            json!({"detail": "checking compaction threshold"}),
+        );
+        std::fs::create_dir(root.path().join("events.jsonl")).unwrap();
+        middleware.append_sync(
+            &json!({"workspace_path": root.path()}),
+            "compact.start",
+            json!({"detail": "checking compaction threshold"}),
+        );
     }
 
     #[cfg(unix)]

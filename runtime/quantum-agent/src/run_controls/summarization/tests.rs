@@ -76,6 +76,15 @@ impl ChatModel for ScriptedModel {
 }
 
 fn summary_graph(trigger: Size, model: Arc<dyn ChatModel>, fail_summary: bool) -> Arc<Graph> {
+    summary_graph_with_log(trigger, model, fail_summary, None)
+}
+
+fn summary_graph_with_log(
+    trigger: Size,
+    model: Arc<dyn ChatModel>,
+    fail_summary: bool,
+    event_log: Option<EventLogMiddleware>,
+) -> Arc<Graph> {
     let mut summarizer =
         SummarizationMiddleware::new(Arc::new(StateBackend), trigger, Size::Messages(1));
     if fail_summary {
@@ -83,17 +92,40 @@ fn summary_graph(trigger: Size, model: Arc<dyn ChatModel>, fail_summary: bool) -
             Box::pin(async { Err(Fail::Py("TestSummaryError", "summary failed".into())) })
         }));
     }
-    let middleware = RunSummarizationMiddleware::new(summarizer);
+    let with_log = event_log.is_some();
+    let mut middleware = RunSummarizationMiddleware::new(summarizer);
+    if let Some(log) = event_log {
+        middleware = middleware.with_event_log(log);
+    }
+    let mut stack: Vec<Arc<dyn Middleware>> = Vec::new();
+    if with_log {
+        stack.push(Arc::new(crate::engagement::EngagementContextMiddleware));
+    }
+    stack.push(Arc::new(middleware));
     Arc::new(
         create_quantum_agent(
             model,
             AgentOpts {
-                middleware: vec![Arc::new(middleware)],
+                middleware: stack,
                 ..Default::default()
             },
         )
         .expect("summary graph"),
     )
+}
+
+fn logged_compact_types(workspace: &std::path::Path) -> Vec<String> {
+    std::fs::read_to_string(workspace.join("events.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let event: Value = serde_json::from_str(line).unwrap();
+            assert_eq!(event["agent"], "recon");
+            assert!(event["ts"].as_f64().unwrap() > 0.0);
+            assert!(event["payload"]["detail"].as_str().is_some());
+            event["type"].as_str().unwrap().to_owned()
+        })
+        .collect()
 }
 
 async fn custom_events(graph: &Arc<Graph>, input: Value) -> (bool, Vec<Value>) {
@@ -244,4 +276,69 @@ async fn concurrent_runs_keep_separate_compaction_streams() {
     for events in [&first_events, &second_events] {
         assert_eq!(compact_types(events), ["compact.start", "compact.end"]);
     }
+}
+
+#[tokio::test]
+async fn compaction_stream_and_workspace_log_agree() {
+    let root = tempfile::tempdir().unwrap();
+    let success_workspace = root.path().join("success");
+    let skipped_workspace = root.path().join("skipped");
+    std::fs::create_dir(&success_workspace).unwrap();
+    std::fs::create_dir(&skipped_workspace).unwrap();
+
+    for (workspace, fail_summary, expected_stream, expected_log) in [
+        (
+            &success_workspace,
+            false,
+            vec!["compact.start", "compact.end"],
+            vec!["compact.start", "compact.end"],
+        ),
+        (
+            &skipped_workspace,
+            true,
+            vec!["compact.start", "summarization_skipped"],
+            vec!["compact.start", "compact.summarization_skipped"],
+        ),
+    ] {
+        let graph = summary_graph_with_log(
+            Size::Messages(2),
+            Arc::new(CountingModel(Arc::new(AtomicUsize::new(0)))),
+            fail_summary,
+            Some(EventLogMiddleware::for_root(
+                "recon".into(),
+                root.path().into(),
+            )),
+        );
+        let (success, events) = custom_events(
+            &graph,
+            json!({"messages": long_history(), "workspace_path": workspace}),
+        )
+        .await;
+        assert!(success);
+        assert_eq!(compact_types(&events), expected_stream);
+        assert_eq!(logged_compact_types(workspace), expected_log);
+    }
+}
+
+#[tokio::test]
+async fn unavailable_workspace_does_not_stop_compaction() {
+    let root = tempfile::tempdir().unwrap();
+    let missing = root.path().join("missing");
+    let graph = summary_graph_with_log(
+        Size::Messages(100),
+        Arc::new(CountingModel(Arc::new(AtomicUsize::new(0)))),
+        false,
+        Some(EventLogMiddleware::for_root(
+            "recon".into(),
+            root.path().into(),
+        )),
+    );
+    let (success, events) = custom_events(
+        &graph,
+        json!({"messages": long_history(), "workspace_path": missing}),
+    )
+    .await;
+    assert!(success);
+    assert_eq!(compact_types(&events), ["compact.start", "compact.end"]);
+    assert!(!missing.exists());
 }
