@@ -55,8 +55,12 @@ fn role_model(
     let mut config = template.clone();
     config.model = assignment.primary.clone();
     config.temperature = Some(assignment.temperature);
-    let model = Arc::new(ChatOpenAi::new(config.clone()).map_err(|error| error.to_string())?);
-    let info = ModelInfo::openai(&model, None);
+    let (model, info) = decepticon_quantum_runtime::model_override::instantiate_openai(
+        &config,
+        &assignment.primary,
+    )
+    .map_err(|error| error.to_string())?;
+    let model = Arc::new(model);
     Ok((model, info, config, assignment))
 }
 
