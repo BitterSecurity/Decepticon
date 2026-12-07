@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Z.AI endpoint setup guidance ([issue #1289](https://github.com/BitterSecurity/Decepticon/issues/1289); PR link pending): document optional `ZAI_API_BASE` for LiteLLM container egress paths where `api.z.ai` rejects the source IP, with the alternate endpoint's credential requirement. No runtime behavior, OSS version, or deployment change.
+- Proposed Z.AI endpoint setup guidance ([PR #1292](https://github.com/BitterSecurity/Decepticon/pull/1292), [issue #1289](https://github.com/BitterSecurity/Decepticon/issues/1289)): document optional `ZAI_API_BASE` for LiteLLM container egress paths where `api.z.ai` rejects the source IP, with the alternate endpoint's credential requirement. No runtime behavior, OSS version, or deployment change.
 
 - Proposed Rust plugin specialist tool contracts ([PR #1283](https://github.com/BitterSecurity/Decepticon/pull/1283), [issue #1261](https://github.com/BitterSecurity/Decepticon/issues/1261)): select the Python `detector`, `patcher` and `exploiter` tool lists in order, including Bash only for the latter two, and set their 2,000-step budgets. The six plugin graphs and `/plugins` runtime toggles remain unregistered, so the default CLI/TUI and Python service are unchanged. No OSS version change. [Verification and limits](docs/verification/rust-plugin-detector-20261207.md).
 
