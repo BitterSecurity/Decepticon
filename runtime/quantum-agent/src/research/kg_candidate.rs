@@ -122,7 +122,7 @@ impl Candidate {
     }
 }
 
-fn engagement(state: &Value) -> Result<&str, String> {
+pub(crate) fn engagement(state: &Value) -> Result<&str, String> {
     let label = state
         .get("kg_engagement")
         .and_then(Value::as_str)
