@@ -29,14 +29,18 @@ An additional test uses the published Quantum `ChatOpenAi` to assert that
 budget tags reach the HTTP request as top-level `metadata.tags`.
 One regression explicitly records the inherited fail-open behavior when the
 mock `/spend/tags` returns HTTP 500.
-Rustfmt, manifest metadata and whitespace checks passed. Cargo tests, Clippy,
-a current-image build, and a live spend-backed run have **not** run for this
-branch because C: had about 7.4 GiB free, below the shared 10 GiB Cargo
-admission. This evidence does not establish CLI/TUI or v3.0.0 parity.
 
-The branch merged `main` at `69fd2b053d672dce5f9e471ef153f36da587029e`
-in commit `78f4837c`. Only `CHAGELOG.md` conflicted; both entries were
-preserved, and the already merged CLI route entry was corrected to "Merged".
-Rustfmt, locked offline Cargo metadata, and `git diff --check` passed after
-this merge. Full Cargo tests, Clippy, Docker and spend-backed measurements
-remain pending on the merged source.
+The branch first merged `main` at `69fd2b05` in commit `78f4837c`, then
+merged `main` at `299db997` in commit `2228b424`. The second merge conflicted
+only in `CHAGELOG.md`; the budget proposal and merged runtime-status/CLI
+entries were preserved. The first isolated Cargo attempt exposed five tests
+calling `Graph::invoke` without `Arc<Graph>`. After fixing them, the six
+proxy-specific tests passed. On the second merged source, locked offline
+`cargo test --all-targets --quiet` passed 362 library tests with six ignored,
+plus two server, four time-window and one operator API tests; the live-model
+test was ignored because this run had no provider key. All-targets Clippy
+with `-D warnings`, Rustfmt and `git diff --check` passed.
+
+A current-image build, a real priced LiteLLM proxy with working spend storage,
+and a live CLI/TUI budget flow remain unmeasured. This evidence does not
+establish v3.0.0 parity.
