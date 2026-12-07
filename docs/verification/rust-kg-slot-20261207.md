@@ -21,20 +21,20 @@ The server does not expose `kg_ingest` or activate the six plugin graphs.
 Tests used Rust 1.100, locked public registry dependencies, an isolated
 on-disk Cargo target, two Cargo jobs and the shared build coordinator.
 Windows C: was approximately 19.8 GiB free during the original checks and
-16.5 GiB during the post-merge checks. The latter used `main` at
-`17c01ac026f13abdb099b997f6e505ea6000c52a`, including the merged Rust
-scanner-output parsers from PR #1280.
+16.5 GiB during the latest post-merge checks. The latest checks used `main` at
+`fabb41931e6eb6abffed58c717ae97c53029b6d7`, including the merged Rust
+scanner-output parsers, API document parser and unregistered ingest tool from
+PRs #1280–#1282.
 
 | Check | Result |
 | --- | --- |
-| `cargo check --locked --all-targets` | Passed. |
 | Standard role slot test | 1 passed; exactly Analyst, Contract Auditor and AD Operator receive `kg`. |
 | Live Quantum graph with Neo4j 5.26.28 | 1 passed. Analyst called real `kg_record`, created one Host scoped to engagement A, kept engagement B empty, and persisted trusted `created_by=analyst` and `source_episode_id=kg-live-1`. The next graph invocation exposed the refreshed one-node summary to the model. |
 | Local server without Neo4j settings | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with the default in-memory API store. |
 | Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
 | Analyst HTTP API run with Neo4j 5.26.28 and a local mock OpenAI model | `/runs/wait` returned HTTP 200 with four messages, including a `kg_record` tool result. The mock saw `kg_record` in both model requests. Neo4j returned one Host with `engagement=kg-api-a`, `created_by=analyst`, and `source_episode_id=kg-api-1`. The disposable model and Bolt servers were stopped after the probe. |
 | Partial Neo4j settings | A server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. |
-| Full `cargo test --locked --all-targets` | Passed again after merging `main`: 330 library, 2 reference binary, 1 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
+| Full `cargo test --locked --all-targets` | Passed again after merging `main`: 351 library, 2 reference binary, 1 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
 | `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed again after merging `main`. |
 | Rustfmt and `git diff --check` | Passed again after merging `main`. |
 
