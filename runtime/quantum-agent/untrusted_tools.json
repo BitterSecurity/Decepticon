@@ -43,6 +43,7 @@
   "kg_backend_health",
   "kg_neighbors",
   "kg_query",
+  "kg_record",
   "kg_stats",
   "proxy_list_requests",
   "proxy_list_sitemap",
