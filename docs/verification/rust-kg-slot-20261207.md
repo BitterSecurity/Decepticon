@@ -28,7 +28,7 @@ graphs remain inactive.
 Tests used Rust 1.100, locked public registry dependencies, the existing Cargo
 target, two Cargo jobs and the shared build coordinator.
 Windows C: was approximately 19.8 GiB free during the original checks and
-16.5 GiB during the latest post-merge checks. The latest checks used `main` at
+16.5 GiB during the previous post-merge checks. Those checks used `main` at
 `fabb41931e6eb6abffed58c717ae97c53029b6d7`, including the merged Rust
 scanner-output parsers, API document parser and unregistered ingest tool from
 PRs #1280–#1282.
@@ -43,9 +43,16 @@ PRs #1280–#1282.
 | Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
 | Analyst HTTP API run with Neo4j 5.26.28 and a local mock OpenAI model | `/runs/wait` returned HTTP 200 with four messages, including a `kg_record` tool result. The mock saw `kg_record` in both model requests. Neo4j returned one Host with `engagement=kg-api-a`, `created_by=analyst`, and `source_episode_id=kg-api-1`. The disposable model and Bolt servers were stopped after the probe. |
 | Partial Neo4j settings | A server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. |
-| Full `cargo test --locked --all-targets` | Passed on current source: 351 library, 2 reference binary, 2 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
-| `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed on current source. |
-| Rustfmt and `git diff --check` | Passed on current source. |
+| Full `cargo test --locked --all-targets` | Passed on the `fabb4193`-based source: 351 library, 2 reference binary, 2 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
+| `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed on the `fabb4193`-based source. |
+| Rustfmt and `git diff --check` | Passed on the `fabb4193`-based source. |
+
+The branch merged `main` at `69fd2b053d672dce5f9e471ef153f36da587029e`
+in commit `8bee9fbb`. Its plugin role tool selection now calls
+`roles::tools_for_role`; a read-only review found no obvious plugin tool
+regression. Rustfmt and `git diff --check` passed after the merge. Full Cargo
+tests, Check and Clippy have not been rerun on this head because C: free space
+was approximately 7.5 GiB, below the shared 10 GiB focused-build admission.
 
 The live test used the cached `neo4j:5.26.28-community` image in a disposable
 loopback-only container on Bolt port 17692, with tmpfs data/logs and a 2 GiB

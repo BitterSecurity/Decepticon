@@ -34,7 +34,6 @@ pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
     build_agent_named(options, name, true, None, None)
 }
 
-/// Build a role graph with KG context in its declared middleware slot.
 pub fn build_agent_with_kg(
     options: AgentBuild,
     kg_context: Option<MiddlewareRef>,
