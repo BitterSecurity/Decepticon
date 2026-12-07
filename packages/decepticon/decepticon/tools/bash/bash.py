@@ -432,7 +432,14 @@ async def _offload_large_output(
     filename = f"{workspace_path}/.scratch/{session}_{ts}_{uuid4().hex}.txt"
 
     await to_thread.run_sync(partial(sandbox.execute, f"mkdir -p {workspace_path}/.scratch"))
-    await to_thread.run_sync(partial(sandbox.upload_files, [(filename, output.encode("utf-8"))]))
+    uploads = await to_thread.run_sync(
+        partial(sandbox.upload_files, [(filename, output.encode("utf-8"))])
+    )
+    if len(uploads) != 1 or uploads[0].path != filename or uploads[0].error is not None:
+        error = (
+            uploads[0].error if len(uploads) == 1 and uploads[0].error else "unexpected_response"
+        )
+        return f"[Output offload failed: {error}]\n{output}"
 
     # Build compact summary with generous preview (Claude Code: ~10KB preview)
     line_count = output.count("\n") + 1

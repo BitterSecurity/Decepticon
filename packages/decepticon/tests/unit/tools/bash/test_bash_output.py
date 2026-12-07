@@ -195,9 +195,12 @@ def test_large_outputs_from_same_command_keep_both_scratch_files(tmp_path, monke
     written_paths = []
 
     def upload_files(files):
+        responses = []
         for path, content in files:
             written_paths.append(path)
             (tmp_path / Path(path).name).write_bytes(content)
+            responses.append(FileUploadResponse(path=path))
+        return responses
 
     sandbox.upload_files.side_effect = upload_files
     set_sandbox(sandbox)
