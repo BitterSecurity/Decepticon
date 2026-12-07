@@ -1,8 +1,9 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import model from "./model.js";
 import { getModelOverride, setModelOverride } from "./modelOverride.js";
 import type { ChoicePickerRequest, CommandContext } from "./types.js";
 
+beforeEach(() => { vi.stubEnv("LITELLM_MASTER_KEY", "fixture-master-key"); });
 afterEach(() => { setModelOverride(""); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 function inventory(...ids: string[]): Response {
@@ -84,6 +85,23 @@ it("keeps the active model when the proxy cannot return its inventory", async ()
   const result = await run("auth/gpt-6.1-sol");
   expect(result.events.at(-1)).toContain("HTTP 503");
   expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("does not contact LiteLLM or change the override when the master key is missing", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("LITELLM_MASTER_KEY", "   ");
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  setModelOverride("auth/gpt-6-astra");
+  for (const arg of ["", "auth/gpt-6.1-sol"]) {
+    const result = await run(arg);
+    expect(result.events.at(-1)).toContain("LITELLM_MASTER_KEY is required for LiteLLM route lookup");
+    expect(result.events.at(-1)).toContain("Current model is unchanged");
+    expect(result.picker).toBeUndefined();
+    expect(getModelOverride()).toBe("auth/gpt-6-astra");
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it("rejects an invalid proxy inventory without changing the model", async () => {

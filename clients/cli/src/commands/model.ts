@@ -19,10 +19,12 @@ import { CURRENT_PROD_MODELS } from "./currentProdModels.js";
 import { configuredModelGroups, modelEnvironment } from "./modelAvailability.js";
 
 async function registeredModels(env: ReturnType<typeof modelEnvironment>): Promise<Set<string>> {
+  const key = env.LITELLM_MASTER_KEY?.trim();
+  if (!key) throw new Error("LITELLM_MASTER_KEY is required for LiteLLM route lookup");
   const base = env.DECEPTICON_LITELLM_URL || env.DECEPTICON_LLM__PROXY_URL
     || `http://127.0.0.1:${env.LITELLM_PORT || "4000"}`;
   const response = await fetch(`${base.replace(/\/$/, "")}/v1/models`, {
-    headers: { Authorization: `Bearer ${env.LITELLM_MASTER_KEY || "sk-decepticon-master"}` },
+    headers: { Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error(`LiteLLM route lookup returned HTTP ${response.status}`);
@@ -36,6 +38,7 @@ async function registeredModels(env: ReturnType<typeof modelEnvironment>): Promi
 }
 
 function lookupError(error: unknown): string {
+  if (error instanceof Error && error.message === "LITELLM_MASTER_KEY is required for LiteLLM route lookup") return error.message;
   if (error instanceof Error && /^LiteLLM route lookup returned HTTP \d{3}$/.test(error.message)) return error.message;
   if (error instanceof Error && error.message === "LiteLLM route lookup returned an invalid model list") return error.message;
   return "network or timeout error";
