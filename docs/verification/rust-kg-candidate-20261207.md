@@ -35,11 +35,17 @@ activation.
 
 Source formatting, JSON validation, and diff checks passed. Online
 `cargo +1.100 metadata --format-version 1` resolved the new dependency and
-updated `Cargo.lock` without compiling; C: free remained about 3.5 GiB.
-Cargo check, tests, and Clippy have **not** run: C: fell to about 1.6 GiB while
-the check was waiting for the shared build slot, so that queued check was
-cancelled without compilation. Those gates require at least 10 GiB free and must use the
-shared coordinator with the existing `/dev/shm/decepticon-scanner-ranker-target`
-target. No real Neo4j instance or release Docker image was available for this
-task. A live transaction, optional edge lookup, concurrent retries, and
-CLI/TUI parity must be measured before activation.
+updated `Cargo.lock`. After C: free recovered to about 10.8 GiB, the existing
+`/dev/shm/decepticon-scanner-ranker-target` and shared build coordinator were
+used for the following gates:
+
+- `cargo +1.100 check --locked --lib`: passed.
+- `cargo +1.100 test --locked --lib research::kg_candidate::tests`: 4 passed.
+- `cargo +1.100 test --locked --lib`: 301 passed, 2 ignored. The first full
+  run found the old hard-coded untrusted tool-list count; it was updated to
+  include this tool, and the complete rerun passed.
+- `cargo +1.100 clippy --locked --lib -- -D warnings`: passed.
+
+No real Neo4j instance or release Docker image was available for this task.
+A live transaction, optional edge lookup, concurrent writes, and CLI/TUI
+parity must be measured before activation. The tool remains unregistered.

@@ -7,7 +7,7 @@ use neo4rs::{ConfigBuilder, Graph, query};
 use quantum_agent_harness::backends::Fut;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use sha1::{Digest, Sha1};
 
 const CANDIDATE_CONSTRAINT: &str = "CREATE CONSTRAINT candidate_key_engagement IF NOT EXISTS \
@@ -64,7 +64,7 @@ struct Candidate {
 }
 
 impl Candidate {
-    fn from_args(args: &Value) -> Result<Self, String> {
+    fn from_args(args: &Map<String, Value>) -> Result<Self, String> {
         let required_string = |key: &str| {
             args.get(key)
                 .and_then(Value::as_str)
@@ -345,26 +345,34 @@ mod tests {
     fn candidate_matches_python_id_and_severity_buckets() {
         let fixture = json!({"path":"/workspace/repo/app.py","line":17,
             "score":0.85,"sink_kind":"sql","reason":"tainted"});
-        let candidate = Candidate::from_args(&fixture).unwrap();
+        let candidate = Candidate::from_args(fixture.as_object().unwrap()).unwrap();
         assert_eq!(candidate.key, "/workspace/repo/app.py:17:sql");
         assert_eq!(candidate.id, "330b8d305e9d46f1");
         assert_eq!(candidate.label, "sql@app.py:17");
         assert_eq!(candidate.severity, "high");
         assert_eq!(candidate.reason, "tainted");
-        let linked = Candidate::from_args(&json!({"path":"/workspace/repo/app.py",
-            "line":17,"score":0.85,"sink_kind":"sql","repo":"abc123"}))
-        .unwrap();
+        let linked_args = json!({"path":"/workspace/repo/app.py",
+            "line":17,"score":0.85,"sink_kind":"sql","repo":"abc123"});
+        let linked = Candidate::from_args(linked_args.as_object().unwrap()).unwrap();
         assert_eq!(linked.edge_key, "9a61ce61096df9a1");
         assert_eq!(
-            Candidate::from_args(&json!({"score":0.60,"path":"a","line":1,"sink_kind":"xss"}))
-                .unwrap()
-                .severity,
+            Candidate::from_args(
+                json!({"score":0.60,"path":"a","line":1,"sink_kind":"xss"})
+                    .as_object()
+                    .unwrap()
+            )
+            .unwrap()
+            .severity,
             "medium"
         );
         assert_eq!(
-            Candidate::from_args(&json!({"score":0.59,"path":"a","line":1,"sink_kind":"xss"}))
-                .unwrap()
-                .severity,
+            Candidate::from_args(
+                json!({"score":0.59,"path":"a","line":1,"sink_kind":"xss"})
+                    .as_object()
+                    .unwrap()
+            )
+            .unwrap()
+            .severity,
             "low"
         );
     }
