@@ -44,9 +44,7 @@ def test_zai_routes_drop_only_the_unsupported_completion_cap() -> None:
     zai = [route for route in routes if route["model_name"].startswith("zai/")]
     assert len(zai) == 6
     for route in zai:
-        assert route["litellm_params"]["additional_drop_params"] == [
-            "max_completion_tokens"
-        ]
+        assert route["litellm_params"]["additional_drop_params"] == ["max_completion_tokens"]
 
 
 def test_opencode_go_budget_prices_cover_published_conditional_rates() -> None:
