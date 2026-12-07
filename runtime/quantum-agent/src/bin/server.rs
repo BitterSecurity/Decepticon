@@ -95,10 +95,14 @@ impl SpecialistEnvironment {
             system_prompt: specialist_prompt,
             backend: self.backend.clone(),
             subagents: vec![],
-            tools: roles::standard_tools(name, &self.bash_tools, &self.web_tools, &self.backend),
+            tools: roles::tools_for_role(name, &self.bash_tools, &self.web_tools, &self.backend),
             model_info,
             step_budget: roles::default_step_budget(name),
-            sandbox_notification: self.sandbox_notification.clone(),
+            sandbox_notification: if name == "detector" {
+                None
+            } else {
+                self.sandbox_notification.clone()
+            },
             model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
                 role.into(),
                 model_config.clone(),
