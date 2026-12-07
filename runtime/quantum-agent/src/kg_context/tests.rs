@@ -13,6 +13,7 @@ struct FakeReader {
     snapshot: Mutex<KgSnapshot>,
     snapshots: AtomicUsize,
     unavailable: AtomicBool,
+    requests: Mutex<Vec<String>>,
 }
 
 impl FakeReader {
@@ -21,13 +22,15 @@ impl FakeReader {
             snapshot: Mutex::new(snapshot),
             snapshots: AtomicUsize::new(0),
             unavailable: AtomicBool::new(false),
+            requests: Mutex::new(Vec::new()),
         }
     }
 }
 
 impl KgSummaryReader for FakeReader {
-    fn revision<'a>(&'a self, _engagement: &'a str) -> Fut<'a, Result<String, String>> {
+    fn revision<'a>(&'a self, engagement: &'a str) -> Fut<'a, Result<String, String>> {
         Box::pin(async move {
+            self.requests.lock().unwrap().push(engagement.into());
             if self.unavailable.load(Ordering::SeqCst) {
                 return Err("Neo4j unavailable".into());
             }
@@ -35,8 +38,9 @@ impl KgSummaryReader for FakeReader {
         })
     }
 
-    fn snapshot<'a>(&'a self, _engagement: &'a str) -> Fut<'a, Result<KgSnapshot, String>> {
+    fn snapshot<'a>(&'a self, engagement: &'a str) -> Fut<'a, Result<KgSnapshot, String>> {
         Box::pin(async move {
+            self.requests.lock().unwrap().push(engagement.into());
             self.snapshots.fetch_add(1, Ordering::SeqCst);
             Ok(self.snapshot.lock().unwrap().clone())
         })
@@ -229,6 +233,62 @@ async fn quantum_graph_keeps_malicious_kg_labels_out_of_system_instructions() {
 }
 
 #[tokio::test]
+async fn quantum_graph_ignores_foreign_kg_engagement_input() {
+    let reader = Arc::new(FakeReader::new(snapshot("alpha", "Trusted finding")));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = graph(reader.clone(), seen.clone());
+    let result = Arc::new(graph)
+        .invoke(json!({
+            "messages": [messages::human("inspect", None)],
+            "engagement_name": "alpha",
+            "kg_engagement": "beta"
+        }))
+        .await
+        .unwrap();
+    assert_eq!(result.value["kg_engagement"], "alpha");
+    assert_eq!(result.value["kg_revision"], "rev-alpha-42");
+    assert!(
+        result.value["kg_summary"]
+            .as_str()
+            .unwrap()
+            .contains("Trusted finding")
+    );
+    assert!(
+        reader
+            .requests
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|value| value == "alpha")
+    );
+    let captured = seen.lock().unwrap();
+    assert!(messages::content_text(&captured[1]).contains("Trusted finding"));
+}
+
+#[tokio::test]
+async fn quantum_graph_does_not_read_with_only_a_kg_engagement_input() {
+    let reader = Arc::new(FakeReader::new(snapshot("beta", "Foreign finding")));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = graph(reader.clone(), seen.clone());
+    let result = Arc::new(graph)
+        .invoke(json!({
+            "messages": [messages::human("inspect", None)],
+            "kg_engagement": "beta"
+        }))
+        .await
+        .unwrap();
+    assert!(reader.requests.lock().unwrap().is_empty());
+    assert!(result.value.get("kg_summary").is_none());
+    assert_eq!(result.value["kg_engagement"], "");
+    let captured = seen.lock().unwrap();
+    assert!(
+        !captured
+            .iter()
+            .any(|message| messages::content_text(message).contains("Foreign finding"))
+    );
+}
+
+#[tokio::test]
 async fn quantum_after_model_marks_revision_dirty_after_a_kg_write_call() {
     let reader = Arc::new(FakeReader::new(snapshot("alpha", "RCE")));
     let calls = Arc::new(AtomicUsize::new(0));
@@ -315,9 +375,10 @@ async fn live_quantum_graph_receives_only_its_engagement_summary() {
         seen.clone(),
     );
     let result = Arc::new(agent)
-        .invoke(json!({"messages": [messages::human("inspect", None)], "engagement_name": alpha}))
+        .invoke(json!({"messages": [messages::human("inspect", None)], "engagement_name": alpha, "kg_engagement": beta}))
         .await
         .unwrap();
+    assert_eq!(result.value["kg_engagement"], alpha);
     assert_eq!(result.value["kg_revision"], format!("rev-{alpha}-42"));
     let summary = result.value["kg_summary"].as_str().unwrap();
     assert!(summary.contains("**Nodes**: 1 · **Edges**: 0"));

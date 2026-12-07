@@ -47,7 +47,14 @@ impl KgContextMiddleware {
 
     async fn hydrate(&self, state: &Map<String, Value>) -> HookOut {
         let Some(engagement) = engagement(state) else {
-            let updates = clear_values(state);
+            let mut updates = clear_values(state);
+            if state
+                .get("kg_engagement")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+            {
+                updates.push(("kg_engagement".into(), json!("")));
+            }
             return (!updates.is_empty()).then_some(updates);
         };
         let mut updates = Vec::new();
@@ -83,15 +90,9 @@ impl KgContextMiddleware {
 
 fn engagement(state: &Map<String, Value>) -> Option<&str> {
     state
-        .get("kg_engagement")
+        .get("engagement_name")
         .and_then(Value::as_str)
         .filter(|value| !value.trim().is_empty())
-        .or_else(|| {
-            state
-                .get("engagement_name")
-                .and_then(Value::as_str)
-                .filter(|value| !value.trim().is_empty())
-        })
 }
 
 fn clear_values(state: &Map<String, Value>) -> Vec<(String, Value)> {
@@ -141,6 +142,9 @@ fn inject_context(request: &mut ModelCall) {
     let Some(engagement) = engagement(&request.state) else {
         return;
     };
+    if request.state.get("kg_engagement").and_then(Value::as_str) != Some(engagement) {
+        return;
+    }
     let Some(revision) = request.state.get("kg_revision").and_then(Value::as_str) else {
         return;
     };

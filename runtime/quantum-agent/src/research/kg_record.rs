@@ -673,6 +673,15 @@ mod tests {
     use super::*;
     use crate::{AgentBuild, build_agent};
 
+    #[test]
+    fn writer_rejects_foreign_kg_scope_before_database_access() {
+        assert!(engagement(&json!({"engagement_name":"owned","kg_engagement":"foreign"})).is_err());
+        assert_eq!(
+            engagement(&json!({"kg_engagement":"standalone"})),
+            Ok("standalone")
+        );
+    }
+
     #[derive(Default)]
     struct RecordingStore(Mutex<Vec<(ObservationBatch, String, String, String)>>);
 
@@ -854,6 +863,50 @@ mod tests {
         let invalid_text = messages::content_text(invalid);
         assert!(invalid_text.contains("\"error\""));
         assert!(invalid_text.contains("JSON"));
+    }
+
+    #[tokio::test]
+    async fn quantum_tool_rejects_foreign_kg_scope_before_recording() {
+        let store = Arc::new(RecordingStore::default());
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "kg_record",
+                        json!({"observations":"[{\"kind\":\"Host\",\"key\":\"host::1\"}]"}),
+                        "kg-foreign",
+                    )],
+                ),
+                json!("done"),
+            ])),
+            role: "analyst".into(),
+            system_prompt: "Record.".into(),
+            backend: Arc::new(StateBackend) as BackendRef,
+            subagents: vec![],
+            tools: vec![tool_with_store(store.clone(), "trusted-analyst".into()).unwrap()],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let result = Arc::new(graph)
+            .invoke(json!({
+                "messages":[{"role":"user","content":"Save"}],
+                "engagement_name":"owned","kg_engagement":"foreign"
+            }))
+            .await
+            .unwrap()
+            .value;
+        assert!(store.0.lock().unwrap().is_empty());
+        assert!(
+            result["messages"]
+                .to_string()
+                .contains("kg_engagement does not match engagement_name")
+        );
     }
 
     #[tokio::test]
