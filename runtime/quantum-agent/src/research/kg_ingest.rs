@@ -1305,6 +1305,22 @@ mod api_spec_tests {
     }
 
     #[test]
+    fn postman_paths_match_python_urlparse_for_relative_queries_and_params() {
+        for (raw, expected) in [
+            ("/users?return=http://x", "/users"),
+            ("{{baseUrl}}/users?next=a:b", "{{baseUrl}}/users"),
+            ("/users#x:y", "/users"),
+            ("https://h/users;v=1?x=2", "/users"),
+            ("https://h/a;b/c;d?x=2", "/a;b/c"),
+            ("mailto:x;y", "x;y"),
+        ] {
+            let source = json!({"info":{},"item":[{"request":{"url":raw}}]}).to_string();
+            let parsed = parse_api_spec("postman.json", source.as_bytes()).unwrap();
+            assert_eq!(parsed.observations[0]["props"]["path"], expected, "{raw}");
+        }
+    }
+
+    #[test]
     fn external_refs_are_rejected_before_observations() {
         for external in [
             "https://example.test/x",
@@ -1322,6 +1338,22 @@ mod api_spec_tests {
             parse_api_spec("api.json", local).unwrap().summary["operations"],
             1
         );
+    }
+
+    #[test]
+    fn external_refs_follow_python_urlparse_control_character_cleanup() {
+        for external in [
+            " https://evil.test/x",
+            "\nhttps://evil.test/x",
+            "\0https://evil.test/x",
+            "ht\ntps://evil.test/x",
+            "ht\ttps://evil.test/x",
+            "\r\n//evil.test/x",
+        ] {
+            let source = json!({"openapi":"3.0.0","paths":{"/x":{"get":{"$ref":external}}}}).to_string();
+            let error = parse_api_spec("api.json", source.as_bytes()).unwrap_err();
+            assert!(error.contains("external $ref is not supported"), "{external:?}: {error}");
+        }
     }
 
     #[test]
