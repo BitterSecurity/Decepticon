@@ -123,3 +123,17 @@ check passed. The shared build policy admitted the run with about 9.85 GiB
 free on C:. The live launcher socket, model, CLI/TUI flow and final image
 remain unmeasured. The earlier parallel test failure still needs an
 independent test-isolation fix.
+
+## Latest main source integration (2026-12-08)
+
+Merged remote main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`
+into the existing clean #1259 task branch without rewriting history. Only
+`CHAGELOG.md` conflicted; the proposed OpsControl entry and newer merged
+history were retained. On combined code head `5992836d`, Rustfmt, locked
+Cargo metadata without dependency builds, and `git diff --check` passed.
+The previous Rust test and Clippy results predate this merge.
+
+Windows C: free space was 5,356,646,400 bytes after source checks, below
+the user-set 5 GiB build admission. Current-source Cargo, a real launcher
+socket and model turn, final image, and CLI/TUI behavior remain unmeasured.
+This PR remains a draft.
