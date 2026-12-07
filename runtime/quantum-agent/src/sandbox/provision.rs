@@ -128,11 +128,27 @@ pub async fn ensure_policy_sandbox(
     let compiled = compiled_to_proto(&policy.compiled)?;
     let roe_path = policy.workspace.join("plan/roe.json");
     check_approval_hash(&roe_path, &policy.approval_hash)?;
-    if get_sandbox(client, &name, workspace).await?.is_none() {
+    let verified =
+        ensure_bound_sandbox(client, &name, workspace, &digest, image, &compiled).await?;
+    check_approval_hash(&roe_path, &policy.approval_hash)?;
+    Ok((name, verified))
+}
+
+/// Create a policy-bound sandbox from birth, or verify an existing one.
+/// The caller supplies its policy and any required approval binding.
+pub(crate) async fn ensure_bound_sandbox(
+    client: &OpenShellClient,
+    name: &str,
+    workspace: &str,
+    binding_digest: &str,
+    image: Option<&str>,
+    compiled: &SandboxPolicy,
+) -> Result<VerifiedRuntime, String> {
+    if get_sandbox(client, name, workspace).await?.is_none() {
         let request = create_request(
-            &name,
+            name,
             workspace,
-            &digest,
+            binding_digest,
             image
                 .filter(|value| !value.is_empty())
                 .unwrap_or(DEFAULT_IMAGE),
@@ -148,12 +164,9 @@ pub async fn ensure_policy_sandbox(
                 "OpenShell sandbox creation timed out; outcome may be unknown".to_string()
             })?
             .map_err(|status| format!("OpenShell sandbox creation failed: {status}"))?;
-        await_ready(client, &name, workspace).await?;
+        await_ready(client, name, workspace).await?;
     }
-    check_approval_hash(&roe_path, &policy.approval_hash)?;
-    let verified = verify_live_runtime(client, &name, workspace, &digest, &compiled).await?;
-    check_approval_hash(&roe_path, &policy.approval_hash)?;
-    Ok((name, verified))
+    verify_live_runtime(client, name, workspace, binding_digest, compiled).await
 }
 
 #[cfg(test)]
