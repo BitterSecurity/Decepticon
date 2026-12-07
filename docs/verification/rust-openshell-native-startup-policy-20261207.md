@@ -65,3 +65,8 @@ this is not a v3.0.0 release.
   helper path when the compiled policy lacks `process`; the candidate now
   rejects that state and tests it directly. Current-head Cargo/Clippy and a
   live OpenShell v0.1.11 admission remain pending at 4.92 GiB C: free.
+
+- On source head `8262e707`, the actual entrypoint ran locally under UID:GID
+  1000:1000 with `SANDBOX_DAEMON=0` and printed `uid=1000 gid=1000
+  home=/workspace umask=0022`. This checks host entrypoint behavior only; it
+  does not measure the final image or kernel Landlock enforcement.
