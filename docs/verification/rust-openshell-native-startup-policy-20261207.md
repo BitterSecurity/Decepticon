@@ -36,6 +36,9 @@ Python Compose service keeps its root-run entrypoint path and `umask 0000`.
   manifest. `openshell policy lint` accepted a JSON policy built from the
   Python-recorded fixture plus the two new Rust startup fields. Offline lint
   does not check the image, gateway, or driver.
+- After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+  the entrypoint `bash -n`, Rust format check, and `git diff --check` passed.
+  This was a source check; the Rust tests and Clippy above predate that merge.
 
 ## Remaining measurements
 
@@ -45,6 +48,8 @@ image must be built before a v0.1.11 sandbox can confirm `id -u`, the gateway
 `WorkloadIdentity`, allowed workspace writes, denied outside writes, and
 allowed and denied network destinations. The shared build coordinator requires
 25 GiB free on Windows C: for a full image build. The measured free space
-after these checks was 20,037,484,544 bytes. No final image build or live
+after the original checks was 20,037,484,544 bytes. The latest-main source
+check occurred while C: remained below the 25 GiB full-image admission.
+No final image build or live
 policy claim is made here. The default Compose service still runs Python, and
 this is not a v3.0.0 release.
