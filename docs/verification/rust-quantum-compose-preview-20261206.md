@@ -128,6 +128,12 @@ has not been built.
   created, so automatic resumption remains unmeasured. An inherited API
   healthcheck initially marked the running resumer unhealthy; disabling that
   healthcheck in the overlay fixed the container status.
+- After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+  `docker compose -f docker-compose.yml -f docker-compose.quantum.yml
+  --env-file .env config --quiet` passed with a temporary copy of
+  `.env.example`, UID/GID `1000:1000`, and model alias `auth/gpt-6-luna`.
+  The temporary `.env` was removed. This checked the updated Compose source;
+  it did not rebuild the Rust image or repeat the provider-backed run.
 
 An OpenShell workload, time-window interruption/resumption, CLI/TUI session,
 Docker build from this head, cross-platform socket mapping, and Python-to-Rust
