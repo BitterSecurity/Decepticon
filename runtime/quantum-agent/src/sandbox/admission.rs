@@ -77,9 +77,10 @@ fn identity(
 }
 
 fn verify_workload_identity(sandbox: &Sandbox, policy: &SandboxPolicy) -> Result<(), String> {
-    let Some(process) = policy.process.as_ref() else {
-        return Ok(());
-    };
+    let process = policy
+        .process
+        .as_ref()
+        .ok_or("OpenShell workload policy has no process identity")?;
     for selector in [&process.run_as_user, &process.run_as_group] {
         if selector
             .parse::<u32>()
@@ -604,6 +605,9 @@ mod tests {
     #[test]
     fn missing_or_root_workload_identity_fails_admission() {
         let (mut before, config, status, policy) = fixture();
+        let mut missing_process = policy.clone();
+        missing_process.process = None;
+        assert!(verify_workload_identity(&before, &missing_process).is_err());
         before.status.as_mut().unwrap().conditions.clear();
         assert!(
             verify_runtime_snapshot(

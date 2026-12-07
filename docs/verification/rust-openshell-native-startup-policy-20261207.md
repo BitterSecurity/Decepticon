@@ -42,7 +42,7 @@ Python Compose service keeps its root-run entrypoint path and `umask 0000`.
 - After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
   Rust format, entrypoint syntax, and diff checks passed. Cargo tests and
   Clippy on the combined source remain pending because C: was about 7.4 GiB,
-  below the shared 10 GiB Cargo threshold.
+  below the then-current shared Cargo threshold.
 
 ## Remaining measurements
 
@@ -50,10 +50,18 @@ The current published sandbox image is stale. Prior live work found a
 root-owned `/workspace` and missing managed startup script. A current-source
 image must be built before a v0.1.11 sandbox can confirm `id -u`, the gateway
 `WorkloadIdentity`, allowed workspace writes, denied outside writes, and
-allowed and denied network destinations. The shared build coordinator requires
-25 GiB free on Windows C: for a full image build. The measured free space
-after the original checks was 20,037,484,544 bytes. The latest-main source
-check occurred while C: remained below the 25 GiB full-image admission.
-No final image build or live
-policy claim is made here. The default Compose service still runs Python, and
+allowed and denied network destinations. The shared build coordinator currently requires 5 GiB free on Windows C:
+for Cargo and full image builds, as requested by the user on 2026-12-08.
+The earlier measured free space was 20,037,484,544 bytes under the previous
+25 GiB full-image threshold. Current C: measured 4.92 GiB after merging
+main through PR #1308, below the new 5 GiB threshold. No final image
+build or live policy claim is made here. The default Compose service still runs Python, and
 this is not a v3.0.0 release.
+
+- On current main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`, a clean
+  verification worktree merged this PR branch without rewriting it. Only
+  `CHAGELOG.md` conflicted; both entries were retained. Rustfmt, entrypoint
+  shell syntax, and `git diff --check` pass. Source review found a fail-open
+  helper path when the compiled policy lacks `process`; the candidate now
+  rejects that state and tests it directly. Current-head Cargo/Clippy and a
+  live OpenShell v0.1.11 admission remain pending at 4.92 GiB C: free.
