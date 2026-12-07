@@ -7,14 +7,16 @@ The Quantum API server now creates an optional KG service bundle when any
 writer schema and the summary reader before constructing role graphs. Missing
 required credentials or a failed Neo4j connection fail server startup visibly.
 An empty `DECEPTICON_NEO4J_DATABASE` selects the `neo4j` default. With no KG
-settings, the existing role graphs compile without KG tools or context.
+settings, the role graphs compile without KG tools or context and the KG slot
+prompts state that those capabilities are unavailable.
 
 The standard role contract gives the `kg` slot to `analyst`,
 `contract_auditor`, and `ad_operator`. Those roles receive the existing
 `KgContextMiddleware` in contract order and the `kg_record` tool with a role
 name supplied by the server. The tool derives engagement scope from trusted
-run state. When the server also has an admitted OpenShell workspace backend,
+run state. When the server also has an OpenShell workspace resolver configured,
 the same roles receive `kg_ingest` for workspace scanner artifacts. The
+resolver checks admission for each run when the tool accesses the backend. The
 StateBackend fallback does not expose this file tool. When Neo4j is configured
 without OpenShell, those roles retain `kg_record` and KG context. The rendered
 prompt states tool availability in either partial configuration. Other standard
@@ -34,7 +36,7 @@ PRs #1280–#1282.
 | Check | Result |
 | --- | --- |
 | Standard role slot test | 1 passed; exactly Analyst, Contract Auditor and AD Operator receive `kg`. |
-| Server KG registration selection test | 1 passed. The production `build_with_mode` selection function chooses `kg_record` and `kg_ingest` for exactly those three roles only when Neo4j and an admitted OpenShell backend are present; with Neo4j alone it chooses only `kg_record`, and with no Neo4j it chooses neither. This checks role selection, not a live OpenShell file transfer. |
+| Server KG registration selection test | 1 passed. The production `build_with_mode` selection function chooses `kg_record` and `kg_ingest` for exactly those three roles only when Neo4j and an OpenShell resolver are configured; with Neo4j alone it chooses only `kg_record`, and with no Neo4j it chooses neither. This checks role selection, not per-run admission or a live OpenShell file transfer. |
 | Rust `kg_ingest` tool Quantum graph test from PR #1282 | The existing test exercises a constructed tool through a Quantum graph and checks its `kg_ingest` tool call. This checks tool execution separately from this server's role registration. |
 | Live Quantum graph with Neo4j 5.26.28 | 1 passed. Analyst called real `kg_record`, created one Host scoped to engagement A, kept engagement B empty, and persisted trusted `created_by=analyst` and `source_episode_id=kg-live-1`. The next graph invocation exposed the refreshed one-node summary to the model. |
 | Local server without Neo4j settings | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with the default in-memory API store. |

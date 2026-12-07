@@ -45,8 +45,9 @@ to be skipped with a warning. Inspect the live role before assuming availability
 
 The Rust Quantum API uses the same three standard KG slot roles when Neo4j is
 configured. It exposes `kg_record` and an engagement-scoped summary. It also
-registers `kg_ingest` when an admitted OpenShell workspace backend is configured;
-the in-memory fallback cannot read scanner files and does not expose that tool.
+registers `kg_ingest` when an OpenShell workspace resolver is configured;
+the resolver checks each run's admission when the tool reads the artifact.
+The in-memory fallback cannot read scanner files and does not expose that tool.
 The plugin graphs remain on the Python path. Missing or invalid required Rust
 Neo4j credentials and connection failures stop API startup rather than skipping
 KG. An empty `DECEPTICON_NEO4J_DATABASE` uses `neo4j`.
