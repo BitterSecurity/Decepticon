@@ -1,5 +1,7 @@
 # Rust browser tool bridge — 2026-12-07
 
+Draft PR: [#1286](https://github.com/BitterSecurity/Decepticon/pull/1286). Parity issue: [#1261](https://github.com/BitterSecurity/Decepticon/issues/1261).
+
 ## Scope and design
 
 The Rust Quantum runtime exports `admitted_browser_tools(resolver, provider)` with all 33 names,
