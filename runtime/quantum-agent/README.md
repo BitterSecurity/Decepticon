@@ -241,7 +241,10 @@ for the exact local command and measured limits. The preview now supplies a
 dedicated PostgreSQL service and named volume to Quantum API through
 `DATABASE_URI`. It disables cross-instance clustering for one local server and
 limits the pool to 10 connections. Checkpoint persistence across restart is
-configured but still needs an end-to-end test. The one-click migration requires
+measured with a reused local Rust image; the image from this branch head still
+needs that end-to-end test. The overlay also forwards the existing Neo4j
+connection and waits for its health before exposing the Rust KG tools. The
+one-click migration requires
 the same localhost-only port binding, durable local checkpoint storage,
 sandbox access, workspace persistence, and the launcher's readiness contract.
 Switch the Compose service only after the domain tools,
