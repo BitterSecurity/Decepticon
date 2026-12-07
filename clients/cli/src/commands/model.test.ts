@@ -1,40 +1,176 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import model from "./model.js";
 import { getModelOverride, setModelOverride } from "./modelOverride.js";
 import type { ChoicePickerRequest, CommandContext } from "./types.js";
 
-afterEach(() => { setModelOverride(""); vi.unstubAllEnvs(); });
+beforeEach(() => { vi.stubEnv("LITELLM_MASTER_KEY", "fixture-master-key"); });
+afterEach(() => { setModelOverride(""); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-function run(args: string): { events: string[]; picker?: ChoicePickerRequest } {
+function inventory(...ids: string[]): Response {
+  return new Response(JSON.stringify({ data: ids.map((id) => ({ id })) }), { status: 200 });
+}
+
+function stubInventory(...ids: string[]): void {
+  vi.stubGlobal("fetch", vi.fn(async () => inventory(...ids)));
+}
+
+async function run(args: string): Promise<{ events: string[]; picker?: ChoicePickerRequest }> {
   const result: { events: string[]; picker?: ChoicePickerRequest } = { events: [] };
   const ctx: CommandContext = {
     addSystemEvent: (text) => result.events.push(text), clearEvents() {}, submit() {}, resume() {}, exit() {},
     openPicker: (request) => { result.picker = request; },
   };
-  model.execute(args, ctx);
+  await model.execute(args, ctx);
   return result;
 }
 
-it("does not show the whole catalogue without configured providers", () => {
+it("does not show the whole catalogue without configured providers", async () => {
   vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
-  const picker = run("").picker;
+  stubInventory();
+  const picker = (await run("")).picker;
   expect(picker?.options).toEqual([{ label: "Default credential chain", value: "clear" }]);
 });
 
-it("offers only the configured provider in the picker and completion", () => {
+it("offers only registered configured routes in the picker", async () => {
   vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
   vi.stubEnv("ANTHROPIC_API_KEY", `sk-ant-${"a".repeat(40)}`);
-  const choices = run("").picker?.options.map((option) => option.value) ?? [];
+  stubInventory("anthropic/claude-sonnet-4-6");
+  const choices = (await run("")).picker?.options.map((option) => option.value) ?? [];
   expect(choices).toContain("anthropic/claude-sonnet-4-6");
+  expect(choices).not.toContain("anthropic/claude-opus-4-7");
   expect(choices).not.toContain("openai/gpt-5.5");
   expect(model.complete?.("anthropic/claude-sonnet")).toContain("anthropic/claude-sonnet-4-6");
   expect(model.complete?.("openai/")).toEqual([]);
 });
 
-it("keeps manual IDs and clear available for BYOK routes", () => {
-  const events = run("custom/new-model").events;
+it("rejects unconfigured IDs without replacing the active model", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  vi.stubEnv("DECEPTICON_AUTH_CLAUDE_CODE", "true");
+  setModelOverride("openai/gpt-5.4");
+  for (const id of ["unknown/not-registered", "custom/new-model", "openai/gpt-5.5", "auth/claude-not-registered"]) {
+    expect((await run(id)).events.at(-1)).toContain("no configured route");
+    expect(getModelOverride()).toBe("openai/gpt-5.4");
+  }
+});
+
+it("keeps explicitly configured dynamic IDs and clear available", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_LITELLM_MODELS", "custom/new-model");
+  vi.stubEnv("CUSTOM_OPENAI_API_BASE", "http://localhost:8000/v1");
+  vi.stubEnv("CUSTOM_OPENAI_API_KEY", "x".repeat(24));
+  stubInventory("custom/new-model");
+  const events = (await run("custom/new-model")).events;
   expect(events.at(-1)).toContain("Model override set: custom/new-model");
   expect(getModelOverride()).toBe("custom/new-model");
-  run("clear");
+  await run("clear");
   expect(getModelOverride()).toBe("");
+});
+
+it("rejects a locally configured model absent from the live proxy", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  stubInventory("auth/gpt-6-astra");
+  setModelOverride("auth/gpt-6-astra");
+  const result = await run("auth/gpt-6.1-sol");
+  expect(result.events.at(-1)).toContain("not registered on the LiteLLM proxy");
+  expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("keeps the active model when the proxy cannot return its inventory", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("unavailable", { status: 503 })));
+  setModelOverride("auth/gpt-6-astra");
+  const result = await run("auth/gpt-6.1-sol");
+  expect(result.events.at(-1)).toContain("HTTP 503");
+  expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("does not contact LiteLLM or change the override when the master key is missing", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("LITELLM_MASTER_KEY", "   ");
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  setModelOverride("auth/gpt-6-astra");
+  for (const arg of ["", "auth/gpt-6.1-sol"]) {
+    const result = await run(arg);
+    expect(result.events.at(-1)).toContain("LITELLM_MASTER_KEY is required for LiteLLM route lookup");
+    expect(result.events.at(-1)).toContain("Current model is unchanged");
+    expect(result.picker).toBeUndefined();
+    expect(getModelOverride()).toBe("auth/gpt-6-astra");
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("rejects an invalid proxy inventory without changing the model", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ models: ["auth/gpt-6.1-sol"] }), { status: 200 })));
+  setModelOverride("auth/gpt-6-astra");
+  const result = await run("auth/gpt-6.1-sol");
+  expect(result.events.at(-1)).toContain("invalid model list");
+  expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("does not print a network error that might contain credentials", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("secret-test-key"); }));
+  const result = await run("auth/gpt-6-astra");
+  expect(result.events.at(-1)).toContain("network or timeout error");
+  expect(result.events.join("\n")).not.toContain("secret-test-key");
+  expect(getModelOverride()).toBe("");
+});
+
+it("uses the configured proxy URL and master key for the registered route lookup", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("DECEPTICON_LITELLM_URL", "http://127.0.0.1:9400");
+  vi.stubEnv("LITELLM_MASTER_KEY", "fixture-master-key");
+  stubInventory("auth/gpt-6-astra");
+  await run("auth/gpt-6-astra");
+  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:9400/v1/models", expect.objectContaining({
+    headers: { Authorization: "Bearer fixture-master-key" },
+    signal: expect.any(AbortSignal),
+  }));
+  expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("uses the host LiteLLM port when the CLI runs outside Compose", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("DECEPTICON_LITELLM_URL", "");
+  vi.stubEnv("DECEPTICON_LLM__PROXY_URL", "");
+  vi.stubEnv("LITELLM_PORT", "4400");
+  stubInventory("auth/gpt-6-astra");
+  await run("auth/gpt-6-astra");
+  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:4400/v1/models", expect.any(Object));
+});
+
+it("does not restore a stale selection after clear", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => { resolve = done; })));
+  const pending = run("auth/gpt-6-astra");
+  await run("clear");
+  resolve(inventory("auth/gpt-6-astra"));
+  await pending;
+  expect(getModelOverride()).toBe("");
+});
+
+it("does not apply a slower selection over a newer one", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  const responses: Array<(response: Response) => void> = [];
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => { responses.push(done); })));
+  const first = run("auth/gpt-6-astra");
+  const second = run("auth/gpt-6.1-sol");
+  responses[1]!(inventory("auth/gpt-6.1-sol"));
+  await second;
+  responses[0]!(inventory("auth/gpt-6-astra"));
+  await first;
+  expect(getModelOverride()).toBe("auth/gpt-6.1-sol");
 });
