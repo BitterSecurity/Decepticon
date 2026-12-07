@@ -17,7 +17,7 @@ The server reads `DECEPTICON_BROWSER_PROVIDER`; an unset or empty value uses
 `obscura`, and `none` exposes no browser tools. Role selection attaches the
 group after Bash for `recon`, `osint_operator`, `exploit`, and
 `finding_verifier` (the Rust graph name for Python `verifier`). The plugin
-graph name `verifier` uses the same role contract if registered later. The
+graph name `verifier` selects the same browser group if registered later. The
 coordinator, analyst, phisher, and the other plugin roles do not receive the
 browser group.
 
@@ -79,3 +79,8 @@ including `verifier`, remain unregistered; only the standard
 `finding_verifier` role can receive the browser group today. This is not
 evidence of end-to-end browser parity or v3.0.0 readiness. No real browser,
 OpenShell session, CLI, or TUI was exercised here.
+
+The Rust `exploit` and `osint_operator` roles still differ from Python in the
+order of some non-browser tools. `finding_verifier` also lacks the workspace
+validation tool tracked by draft PR #1263. This change preserves the browser
+group's placement, not the complete role tool contracts.
