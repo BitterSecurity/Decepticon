@@ -31,6 +31,7 @@ export function SessionFooter({ assistantId = "decepticon", activeAgent, engagem
       <Action label={runtime.servedModel ? "Served" : "Route"}>{runtime.servedModel || runtime.route}</Action>
       <Action label="Effort">{runtime.effort} (requested)</Action>
       <Action label="Context">{runtime.contextTokens === null ? "not reported" : runtime.contextWindow ? `${runtime.contextTokens.toLocaleString("en-US")}/${runtime.contextWindow.toLocaleString("en-US")} (${Math.round(runtime.contextTokens / runtime.contextWindow * 100)}%)` : `${runtime.estimated ? "≈" : ""}${runtime.contextTokens.toLocaleString("en-US")}`}</Action>
+      <Action label="Compact">{runtime.autocompact} · {runtime.compaction}</Action>
       {runtime.fallbackAttempt > 0 && <Action label="Fallback">{runtime.fallbackAttempt}</Action>}
     </Box>}
     {budget && <Text color={PALETTE.text}>Budget <Text color={PALETTE.text} bold>{budget.pct}%</Text> · ${budget.spent} / ${budget.cap}</Text>}

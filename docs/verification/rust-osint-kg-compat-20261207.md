@@ -22,3 +22,15 @@ Independent source review found observable edge cases. The Rust parser now separ
 ## Follow-up gates
 
 After C: free space meets the build admission threshold, run focused `kg_compat` and OSINT role tests, then full runtime tests and Clippy under `/home/catow/.local/bin/with-build-slot`. Run the ignored live test against an isolated Neo4j database and inspect node, edge, severity-query, neighbor, and stats envelopes in two engagements. Re-test a real Quantum OSINT turn through the Rust API and CLI/TUI as part of the broader v3.0.0 parity gate. Record actual outputs and failures here before the PR is considered mergeable.
+
+## Latest main source integration (2026-12-08)
+
+A clean verification worktree merged PR #1285 with remote main
+`75e3f1ddf7b928fa3d05ddd511999d7600badfc8` without force push. Only
+`CHAGELOG.md` conflicted; both proposed entries and the newer merged history
+were retained. Current-source Rustfmt, locked Cargo metadata without builds,
+and `git diff --check` passed. This does not execute the KG tools.
+
+Windows C: free space was 5,261,754,368 bytes after those checks, below the
+user-set 5 GiB build admission. Current-head Cargo tests/Clippy, live
+Neo4j isolation, final image, and CLI/TUI behavior remain unmeasured.
