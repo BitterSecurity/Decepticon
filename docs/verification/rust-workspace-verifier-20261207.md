@@ -55,3 +55,18 @@ Clippy with `-D warnings`, Rustfmt and diff check passed. The shared build
 policy admitted these checks with 9.86 GiB free on C:; the final source image
 and a live verifier run remain unmeasured. The combined test covers the #1285
 and #1286 source in this stack, but does not verify their separate PR heads.
+
+## Updated stacked-base source check (2026-12-08)
+
+Merged updated #1286 head `3809916d`, including #1285 and main
+`75e3f1ddf7b928fa3d05ddd511999d7600badfc8`, without force push.
+The merge completed without conflicts. On combined code head `7908932c`,
+Rustfmt, locked Cargo metadata without dependency builds, and
+`git diff --check` passed. The 378-library-test and Clippy result recorded
+for #1286 does not include this branch's finding verifier, so it cannot
+verify the new combined head.
+
+Windows C: free space was 5,357,617,152 bytes after these source checks,
+below the user-set 5 GiB build admission. Current-source Cargo, final
+sandbox image, and a live admitted `/workspace` finding-verifier flow
+remain unmeasured. This PR remains a draft.
