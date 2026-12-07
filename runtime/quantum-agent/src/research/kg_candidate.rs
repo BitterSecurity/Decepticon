@@ -123,11 +123,21 @@ impl Candidate {
 }
 
 pub(crate) fn engagement(state: &Value) -> Result<&str, String> {
-    let label = state
+    let kg_label = state
         .get("kg_engagement")
         .and_then(Value::as_str)
-        .filter(|label| !label.is_empty())
-        .or_else(|| state.get("engagement_name").and_then(Value::as_str))
+        .filter(|label| !label.is_empty());
+    let name = state
+        .get("engagement_name")
+        .and_then(Value::as_str)
+        .filter(|label| !label.is_empty());
+    if let (Some(kg_label), Some(name)) = (kg_label, name)
+        && kg_label != name
+    {
+        return Err("kg_engagement does not match engagement_name".into());
+    }
+    let label = name
+        .or(kg_label)
         .ok_or("kg_engagement is not set on agent state")?;
     let label = label.trim();
     let bytes = label.as_bytes();
@@ -464,11 +474,55 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn quantum_tool_rejects_foreign_kg_scope_before_upsert() {
+        let store = Arc::new(RecordingStore::default());
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "kg_add_candidate",
+                        json!({"path":"/workspace/app.py","line":1,"score":0.8,"sink_kind":"sql"}),
+                        "candidate-foreign",
+                    )],
+                ),
+                json!("done"),
+            ])),
+            role: "scanner".into(),
+            system_prompt: "Save candidate.".into(),
+            backend: Arc::new(StateBackend) as BackendRef,
+            subagents: vec![],
+            tools: vec![tool_with_store(store.clone())],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let error = Arc::new(graph)
+            .invoke(json!({
+                "messages":[{"role":"user","content":"Save candidate"}],
+                "engagement_name":"owned","kg_engagement":"foreign"
+            }))
+            .await
+            .expect_err("foreign KG scope is rejected");
+        assert!(store.0.lock().unwrap().is_empty());
+        assert!(format!("{error:?}").contains("kg_engagement does not match engagement_name"));
+    }
+
     #[test]
     fn rejects_missing_or_malformed_trusted_scope() {
         assert!(engagement(&json!({})).is_err());
         assert!(engagement(&json!({"kg_engagement":"bad/label"})).is_err());
         assert_eq!(engagement(&json!({"engagement_name":"eng.1"})), Ok("eng.1"));
+        assert!(engagement(&json!({"engagement_name":"eng.1","kg_engagement":"foreign"})).is_err());
+        assert_eq!(
+            engagement(&json!({"kg_engagement":"standalone"})),
+            Ok("standalone")
+        );
     }
 
     #[tokio::test]
