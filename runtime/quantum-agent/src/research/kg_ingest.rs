@@ -90,15 +90,71 @@ fn has_external_ref(value: &Value) -> bool {
 }
 
 fn is_external_ref(reference: &str) -> bool {
-    if reference.starts_with("//") {
-        return true;
-    }
-    let Some((scheme, _)) = reference.split_once(':') else {
-        return false;
+    let cleaned = python_url_clean(reference);
+    let (scheme, rest) = python_scheme_and_rest(&cleaned);
+    !scheme.is_empty()
+        || rest
+            .strip_prefix("//")
+            .is_some_and(|authority| authority.find(['/', '?', '#']).unwrap_or(authority.len()) > 0)
+}
+
+fn python_url_clean(value: &str) -> String {
+    value
+        .trim_start_matches(|ch: char| (ch as u32) <= 0x20)
+        .chars()
+        .filter(|ch| !matches!(ch, '\t' | '\r' | '\n'))
+        .collect()
+}
+
+fn python_scheme_and_rest(value: &str) -> (&str, &str) {
+    let Some((candidate, rest)) = value.split_once(':') else {
+        return ("", value);
     };
-    let mut chars = scheme.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    let mut chars = candidate.chars();
+    if chars.next().is_some_and(|ch| ch.is_ascii_alphabetic())
+        && chars.all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '+' | '-' | '.'))
+    {
+        (candidate, rest)
+    } else {
+        ("", value)
+    }
+}
+
+fn postman_url_path(raw_url: &str) -> String {
+    let cleaned = python_url_clean(raw_url);
+    let (scheme, rest) = python_scheme_and_rest(&cleaned);
+    let path_and_query = if let Some(authority) = rest.strip_prefix("//") {
+        let end = authority.find(['/', '?', '#']).unwrap_or(authority.len());
+        &authority[end..]
+    } else {
+        rest
+    };
+    let path = path_and_query.split(['?', '#']).next().unwrap_or("");
+    let scheme_uses_params = matches!(
+        scheme.to_ascii_lowercase().as_str(),
+        "" | "ftp"
+            | "hdl"
+            | "prospero"
+            | "http"
+            | "imap"
+            | "https"
+            | "shttp"
+            | "rtsp"
+            | "rtsps"
+            | "rtspu"
+            | "sip"
+            | "sips"
+            | "mms"
+            | "sftp"
+            | "tel"
+    );
+    if scheme_uses_params {
+        let final_segment = path.rfind('/').map_or(0, |slash| slash + 1);
+        if let Some(params) = path[final_segment..].find(';') {
+            return path[..final_segment + params].into();
+        }
+    }
+    path.into()
 }
 
 fn api_document(text: &str, is_yaml: bool) -> Result<ApiDocument, String> {
@@ -188,7 +244,7 @@ fn postman_operations(items: &Value, operations: &mut Vec<(String, String, Strin
             continue;
         }
         let method = fallback(field(request, "method"), "GET").to_uppercase();
-        let route = fallback(raw_url_path(&raw_url).into(), "/");
+        let route = fallback(postman_url_path(&raw_url), "/");
         operations.push((method, route, raw_url, json!({})));
     }
 }
@@ -1350,9 +1406,24 @@ mod api_spec_tests {
             "ht\ttps://evil.test/x",
             "\r\n//evil.test/x",
         ] {
-            let source = json!({"openapi":"3.0.0","paths":{"/x":{"get":{"$ref":external}}}}).to_string();
+            let source =
+                json!({"openapi":"3.0.0","paths":{"/x":{"get":{"$ref":external}}}}).to_string();
             let error = parse_api_spec("api.json", source.as_bytes()).unwrap_err();
-            assert!(error.contains("external $ref is not supported"), "{external:?}: {error}");
+            assert!(
+                error.contains("external $ref is not supported"),
+                "{external:?}: {error}"
+            );
+        }
+        for local in ["///relative/path", "//?query=relative"] {
+            let source =
+                json!({"openapi":"3.0.0","paths":{"/x":{"get":{"$ref":local}}}}).to_string();
+            assert_eq!(
+                parse_api_spec("api.json", source.as_bytes())
+                    .unwrap()
+                    .summary["operations"],
+                1,
+                "{local:?}"
+            );
         }
     }
 

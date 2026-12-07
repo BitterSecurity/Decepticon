@@ -14,6 +14,9 @@ keys, `CONTAINS` edges, empty-result summary, and external `$ref` rejection.
 OpenAPI route and method iteration preserve source order without enabling
 `serde_json`'s global `preserve_order` feature. The `requires_roe` observation
 property is legacy data parity; this parser does not enforce target policy.
+Postman routes use Python-compatible URL preprocessing and final-segment
+parameter handling; external `$ref` detection follows the same leading-control
+and embedded-tab/newline cleanup used by Python `urlparse`.
 
 ## Measured local checks
 
@@ -23,15 +26,16 @@ incremental compilation disabled, and the shared build coordinator:
 
 | Check | Result |
 | --- | --- |
-| `cargo test --locked --lib research::kg_ingest::api_spec_tests` | 7 passed. The first run exposed and reproduced a missing Postman `request` map panic (5 passed, 1 failed), then passed after the fix. |
-| `cargo test --locked --lib` | 337 passed, 6 opt-in tests ignored. |
+| `cargo test --locked --lib research::kg_ingest::api_spec_tests` | 9 passed. The first run exposed and reproduced a missing Postman `request` map panic (5 passed, 1 failed), then passed after the fix. Two URL parity regressions failed before their fix (7 passed, 2 failed), then all 9 passed. A further local-reference case failed before the netloc correction and passed afterward. |
+| `cargo test --locked --lib` | 339 passed, 6 opt-in tests ignored. |
 | `cargo check --locked --lib` | Passed. |
 | `cargo clippy --locked --lib -- -D warnings` | Passed. |
 | `cargo fmt --all -- --check` and `git diff --check` | Passed. |
 
 The Rust tests cover JSON and YAML OpenAPI order, byte hash and edge keys,
-Postman nested item order and structured URLs, internal versus external
-references, unsupported and empty documents, invalid input, and a dotfile
+Postman nested item order and structured URLs, relative URL queries and
+fragments, semicolon parameters, internal versus external references with
+control characters, unsupported and empty documents, invalid input, and a dotfile
 whose name is `.yaml` but whose Python `Path.suffix` is empty.
 
 ## Remaining integration
