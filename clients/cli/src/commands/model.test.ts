@@ -86,6 +86,51 @@ it("keeps the active model when the proxy cannot return its inventory", async ()
   expect(getModelOverride()).toBe("auth/gpt-6-astra");
 });
 
+it("rejects an invalid proxy inventory without changing the model", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ models: ["auth/gpt-6.1-sol"] }), { status: 200 })));
+  setModelOverride("auth/gpt-6-astra");
+  const result = await run("auth/gpt-6.1-sol");
+  expect(result.events.at(-1)).toContain("invalid model list");
+  expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("does not print a network error that might contain credentials", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("secret-test-key"); }));
+  const result = await run("auth/gpt-6-astra");
+  expect(result.events.at(-1)).toContain("network or timeout error");
+  expect(result.events.join("\n")).not.toContain("secret-test-key");
+  expect(getModelOverride()).toBe("");
+});
+
+it("uses the configured proxy URL and master key for the registered route lookup", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("DECEPTICON_LITELLM_URL", "http://127.0.0.1:9400");
+  vi.stubEnv("LITELLM_MASTER_KEY", "fixture-master-key");
+  stubInventory("auth/gpt-6-astra");
+  await run("auth/gpt-6-astra");
+  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:9400/v1/models", expect.objectContaining({
+    headers: { Authorization: "Bearer fixture-master-key" },
+    signal: expect.any(AbortSignal),
+  }));
+  expect(getModelOverride()).toBe("auth/gpt-6-astra");
+});
+
+it("uses the host LiteLLM port when the CLI runs outside Compose", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("DECEPTICON_LITELLM_URL", "");
+  vi.stubEnv("DECEPTICON_LLM__PROXY_URL", "");
+  vi.stubEnv("LITELLM_PORT", "4400");
+  stubInventory("auth/gpt-6-astra");
+  await run("auth/gpt-6-astra");
+  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:4400/v1/models", expect.any(Object));
+});
+
 it("does not restore a stale selection after clear", async () => {
   vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
   vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
@@ -96,4 +141,18 @@ it("does not restore a stale selection after clear", async () => {
   resolve(inventory("auth/gpt-6-astra"));
   await pending;
   expect(getModelOverride()).toBe("");
+});
+
+it("does not apply a slower selection over a newer one", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  const responses: Array<(response: Response) => void> = [];
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => { responses.push(done); })));
+  const first = run("auth/gpt-6-astra");
+  const second = run("auth/gpt-6.1-sol");
+  responses[1]!(inventory("auth/gpt-6.1-sol"));
+  await second;
+  responses[0]!(inventory("auth/gpt-6-astra"));
+  await first;
+  expect(getModelOverride()).toBe("auth/gpt-6.1-sol");
 });
