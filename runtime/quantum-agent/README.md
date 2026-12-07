@@ -176,13 +176,13 @@ model request also applies the Python factory's output-token policy to each
 selected route: a positive `DECEPTICON_LLM_MAX_TOKENS` wins, then an explicit
 caller cap, then the reviewed route default. Local and custom providers omit
 the cap when neither override is set. The policy is recalculated for each
-primary, per-run override, and fallback. Z.AI routes send `max_tokens` through
-the OpenAI-compatible proxy request body; other routes send
+primary, per-run override, and fallback. On the current Chat Completions
+transport, Z.AI routes send `max_tokens` and other routes send
 `max_completion_tokens`. The active proxy must accept the selected route and
-its request fields. Rust unit and loopback request tests were added for this
-mapping; they and live provider output remain to be measured before switching
-the default.
-proxy must have corresponding routes and credentials; this Rust server does
+its request fields. Rust unit and loopback request tests pass; live provider
+output remains unmeasured. The Python factory's Responses API behavior for
+prefixed GPT-6 routes is a separate parity gap. The proxy must have
+corresponding routes and credentials; this Rust server does
 not configure LiteLLM or implement direct provider OAuth. Missing model
 credentials fail startup instead of selecting unconfigured provider aliases.
 An explicit per-run model override does not inherit an unrelated role's
