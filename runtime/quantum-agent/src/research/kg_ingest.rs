@@ -906,6 +906,24 @@ mod tests {
     }
 
     #[test]
+    fn httpx_does_not_normalize_ai_paths() {
+        for url in [
+            "http://h/v1/./models",
+            "http://h/v1/../v1/models",
+            "http://h/v1/%2e/models",
+        ] {
+            let result = scan(
+                ScannerKind::HttpxJsonl,
+                &format!(r#"{{"url":"{url}","status-code":200}}"#),
+            );
+            assert!(
+                !result.observations.iter().any(|o| o["kind"] == "Technology"),
+                "unexpected AI technology for {url}"
+            );
+        }
+    }
+
+    #[test]
     fn falsey_scanner_fields_and_port_follow_python_fallbacks() {
         let nuclei = scan(
             ScannerKind::NucleiJsonl,
