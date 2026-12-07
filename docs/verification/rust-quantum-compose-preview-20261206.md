@@ -11,6 +11,13 @@ the base service's `obscura` default and preserving an explicit `none`. The
 browser tool implementation is still on a separate unmerged branch, so this
 Compose check establishes environment forwarding, not a working browser flow.
 
+The overlay also passes the existing `neo4j` service's Bolt URL, user, and
+password to the Rust server, retains only the management `decepticon-net`
+network, and waits for Neo4j health. This is needed by the Rust OSINT `kg_*`
+tools being ported separately. The rendered configuration alone does not
+prove a live KG tool call, and the new environment variables have not been
+validated with a rebuilt Rust image.
+
 ## Real model configuration
 
 The Rust server constructs `ChatOpenAi` during startup. It requires a LiteLLM
@@ -146,6 +153,11 @@ has not been built.
   Both renderings had no inherited `SANDBOX_URL`, LiteLLM master key in the
   Rust environment, or inherited `env_file`. The temporary `.env` was removed.
   No image, browser, or OpenShell execution was performed for this check.
+- After adding Neo4j forwarding, Docker Compose v5.3.1 rendered the overlay
+  with synthetic settings. The Rust server received the expected Bolt URL,
+  username, and password, remained only on `decepticon-net`, and added a
+  `neo4j: service_healthy` dependency alongside LiteLLM and Quantum PostgreSQL.
+  This is a Compose configuration check, not a Neo4j tool execution.
 
 An OpenShell workload, time-window interruption/resumption, CLI/TUI session,
 Docker build from this head, cross-platform socket mapping, and Python-to-Rust

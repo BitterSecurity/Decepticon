@@ -59,6 +59,9 @@ services:
       DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
       DECEPTICON_BROWSER_PROVIDER: ${DECEPTICON_BROWSER_PROVIDER:-obscura}
       DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      DECEPTICON_NEO4J_URI: bolt://neo4j:7687
+      DECEPTICON_NEO4J_USER: neo4j
+      DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:-decepticon-graph}
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
       DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
@@ -74,6 +77,8 @@ services:
       litellm:
         condition: service_healthy
       quantum-postgres:
+        condition: service_healthy
+      neo4j:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "decepticon-quantum-server", "healthcheck"]
