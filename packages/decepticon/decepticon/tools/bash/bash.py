@@ -400,12 +400,7 @@ async def _offload_large_output(
     workspace_path: str = "/workspace",
     sandbox: BashSandboxProtocol | None = None,
 ) -> str:
-    """Save large output to scratch file in sandbox, return compact reference.
-
-    Implements the filesystem-context "scratch pad" pattern:
-    - Write full output to <engagement>/.scratch/ for later retrieval
-    - Return preview (head 2K + tail 1K) + file path reference
-    - Agent can use read_file or grep to access specific parts later
+    """Return a scratch-file reference on success or the full output on upload failure.
 
     ``sandbox`` is the already-resolved per-engagement client from the caller,
     so the offload writes into the right tenant's sandbox.
@@ -441,7 +436,6 @@ async def _offload_large_output(
         )
         return f"[Output offload failed: {error}]\n{output}"
 
-    # Build compact summary with generous preview (Claude Code: ~10KB preview)
     line_count = output.count("\n") + 1
     char_count = len(output)
     head_preview = output[:2000].strip()
