@@ -26,6 +26,12 @@ The raw fixture includes exponent thresholds, negative zero, integers above
 test reads the same raw JSON so that the parser behavior is exercised, not
 only values already rounded by Python.
 
+The actual Python `artifacts/registry.py` transitions were also replayed with
+the fixture's fixed UUIDs. Full model dumps matched all six stored stages:
+created, committed, renamed draft, renamed commit, reporter edit, and pinned
+linked creation. This verifies the reference fixture against current Python
+source; it does not establish that the Rust implementation passes its tests.
+
 ## Pending Rust gates
 
 `cargo +1.100 fmt --all -- --check`, locked offline Cargo metadata, and
