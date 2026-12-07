@@ -8,17 +8,31 @@ use quantum_agent_harness::prelude::{
 };
 use serde_json::{Map, Value};
 
+use crate::model_output::{configure_cap, resolve_cap};
+
 type ModelFactory =
     Arc<dyn Fn(&str) -> Result<(Arc<dyn ChatModel>, ModelInfo), Fail> + Send + Sync>;
 
-pub(crate) fn instantiate_openai(
+pub fn instantiate_openai(
     template: &OpenAiConfig,
     model_id: &str,
 ) -> Result<(ChatOpenAi, ModelInfo), Fail> {
+    let override_value = std::env::var("DECEPTICON_LLM_MAX_TOKENS").ok();
+    instantiate_openai_with_override(template, model_id, override_value.as_deref())
+}
+
+fn instantiate_openai_with_override(
+    template: &OpenAiConfig,
+    model_id: &str,
+    override_value: Option<&str>,
+) -> Result<(ChatOpenAi, ModelInfo), Fail> {
     let mut config = template.clone();
     config.model = model_id.into();
+    let cap = resolve_cap(model_id, template.max_tokens, override_value);
+    configure_cap(&mut config, cap);
     let model = ChatOpenAi::new(config)?;
-    let info = ModelInfo::openai(&model, None);
+    let mut info = ModelInfo::openai(&model, None);
+    info.max_output_tokens = cap.map(i64::from);
     Ok((model, info))
 }
 
@@ -124,6 +138,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
+    use axum::{Json, Router, routing::post};
     use quantum_agent_harness::prelude::*;
     use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
     use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
@@ -245,8 +260,8 @@ mod tests {
         template.max_tokens = Some(2048);
         template.max_retries = 5;
         template.default_headers = vec![("X-Test-Proxy".into(), "local".into())];
-        let (model, info) =
-            instantiate_openai(&template, "provider/new-model").expect("selected model");
+        let (model, info) = instantiate_openai_with_override(&template, "provider/new-model", None)
+            .expect("selected model");
         assert_eq!(info.name.as_deref(), Some("provider/new-model"));
         assert_eq!(info.max_output_tokens, Some(2048));
         assert!(info.openai_compatible);
@@ -259,5 +274,88 @@ mod tests {
         assert_eq!(actual.default_headers[0].0, "X-Test-Proxy");
         assert!(matches!(&actual.api_key, ApiKey::File(path) if path == &key_file));
         assert_eq!(template.model, "default");
+    }
+
+    #[test]
+    fn selected_routes_recompute_caps_from_clean_template() {
+        let directory = tempfile::tempdir().expect("key directory");
+        let key_file = directory.path().join("key");
+        std::fs::write(&key_file, "local-test-key").expect("key file");
+        let template =
+            OpenAiConfig::new("http://127.0.0.1:9999/v1", "unused").api_key_file(key_file);
+        let (primary, primary_info) =
+            instantiate_openai_with_override(&template, "anthropic/claude-opus-4-8", None)
+                .expect("primary");
+        let (fallback, fallback_info) =
+            instantiate_openai_with_override(&template, "groq/llama-3.3-70b-versatile", None)
+                .expect("fallback");
+        let (local, local_info) = instantiate_openai_with_override(&template, "custom/local", None)
+            .expect("runtime-defined model");
+        assert_eq!(primary.config().max_tokens, Some(128_000));
+        assert_eq!(primary_info.max_output_tokens, Some(128_000));
+        assert_eq!(fallback.config().max_tokens, Some(32_768));
+        assert_eq!(fallback_info.max_output_tokens, Some(32_768));
+        assert_eq!(local.config().max_tokens, None);
+        assert_eq!(local_info.max_output_tokens, None);
+        assert_eq!(template.max_tokens, None);
+    }
+
+    #[tokio::test]
+    async fn output_cap_uses_provider_specific_wire_field() {
+        let bodies = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let observed = bodies.clone();
+        let app = Router::new().route(
+            "/v1/chat/completions",
+            post(move |Json(body): Json<Value>| {
+                observed.lock().expect("request bodies").push(body);
+                async {
+                    Json(json!({
+                        "id": "chatcmpl-local",
+                        "object": "chat.completion",
+                        "created": 0,
+                        "model": "test",
+                        "choices": [{
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "ok"},
+                            "finish_reason": "stop"
+                        }],
+                        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+                    }))
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("loopback listener");
+        let endpoint = format!(
+            "http://{}/v1",
+            listener.local_addr().expect("loopback address")
+        );
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let directory = tempfile::tempdir().expect("key directory");
+        let key_file = directory.path().join("key");
+        std::fs::write(&key_file, "local-test-key").expect("key file");
+        let template = OpenAiConfig::new(endpoint, "unused").api_key_file(key_file);
+
+        for route in ["zai/GLM-4.7", "anthropic/claude-opus-4-8"] {
+            let (model, info) = instantiate_openai_with_override(&template, route, Some("8192"))
+                .expect("selected model");
+            assert_eq!(info.max_output_tokens, Some(8192));
+            model
+                .invoke(ModelRequest::new(
+                    vec![messages::human("hello", None)],
+                    vec![],
+                ))
+                .await
+                .expect("loopback model response");
+        }
+        server.abort();
+
+        let bodies = bodies.lock().expect("request bodies");
+        assert_eq!(bodies.len(), 2);
+        assert_eq!(bodies[0]["max_tokens"], 8192);
+        assert!(bodies[0].get("max_completion_tokens").is_none());
+        assert_eq!(bodies[1]["max_completion_tokens"], 8192);
+        assert!(bodies[1].get("max_tokens").is_none());
     }
 }
