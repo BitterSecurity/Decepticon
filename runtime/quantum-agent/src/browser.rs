@@ -37,23 +37,6 @@ fn specs() -> &'static [BrowserSpec] {
     })
 }
 
-fn strip_nulls(value: &mut Value) {
-    match value {
-        Value::Object(fields) => {
-            fields.retain(|_, value| !value.is_null());
-            for value in fields.values_mut() {
-                strip_nulls(value);
-            }
-        }
-        Value::Array(items) => {
-            for item in items {
-                strip_nulls(item);
-            }
-        }
-        _ => {}
-    }
-}
-
 struct BrowserCall {
     action: String,
     provider: String,
@@ -74,8 +57,7 @@ impl BrowserCall {
             .and_then(Value::as_str)
             .ok_or("browser tools require an explicit workspace_path")?;
         let workspace = normalize_workspace(Some(raw_workspace));
-        if workspace == "/workspace"
-            || workspace != raw_workspace
+        if workspace != raw_workspace
             || workspace.split('/').any(|part| part == "." || part == "..")
         {
             return Err("browser tools require a canonical engagement workspace".into());
@@ -87,18 +69,16 @@ impl BrowserCall {
             .and_then(Value::as_f64)
             .unwrap_or(0.0);
         let timeout = BASE_TIMEOUT_S + (timeout_s + timeout_ms / 1000.0) as i64;
-        let mut args_value = Value::Object(std::mem::take(&mut args));
-        strip_nulls(&mut args_value);
-        let args = args_value.as_object().expect("object remains an object");
-        if matches!(action, "navigate" | "tab_new") {
-            if let Some(url) = args.get("url") {
-                let valid = url.as_str().is_some_and(|url| {
-                    url.to_ascii_lowercase().starts_with("http://")
-                        || url.to_ascii_lowercase().starts_with("https://")
-                });
-                if !valid {
-                    return Err("url must be an absolute http(s) URL".into());
-                }
+        args.retain(|_, value| !value.is_null());
+        if matches!(action, "navigate" | "tab_new")
+            && let Some(url) = args.get("url")
+        {
+            let valid = url.as_str().is_some_and(|url| {
+                url.to_ascii_lowercase().starts_with("http://")
+                    || url.to_ascii_lowercase().starts_with("https://")
+            });
+            if !valid {
+                return Err("url must be an absolute http(s) URL".into());
             }
         }
         let request = serde_json::to_vec(&json!({"action": action, "args": args}))
@@ -477,7 +457,16 @@ mod tests {
             )
             .is_err()
         );
-        for workspace in ["/workspace", "/workspace/eng/../other", "/tmp/eng"] {
+        assert!(
+            BrowserCall::parse(
+                "back",
+                "obscura",
+                Map::new(),
+                &json!({"workspace_path":"/workspace"})
+            )
+            .is_ok()
+        );
+        for workspace in ["/workspace/eng/../other", "/tmp/eng"] {
             assert!(
                 BrowserCall::parse(
                     "back",
@@ -498,5 +487,19 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn preserves_nested_nulls_in_form_fields_like_python_runner() {
+        let call = call(
+            "fill_form",
+            json!({"fields":[{"ref":null,"selector":"#email","value":"a@example.com"}],"submit_ref":null}),
+        );
+        let command = call.command();
+        let encoded = command.split(" --request-b64 ").nth(1).expect("request");
+        let request: Value = serde_json::from_slice(&URL_SAFE.decode(encoded).expect("base64"))
+            .expect("JSON request");
+        assert_eq!(request["args"]["fields"][0]["ref"], Value::Null);
+        assert!(request["args"].get("submit_ref").is_none());
     }
 }

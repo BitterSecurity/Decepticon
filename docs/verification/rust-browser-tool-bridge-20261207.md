@@ -17,30 +17,36 @@ The latter preserves the model-visible Python tool names and argument contracts.
 The checked-in JSON snapshot was extracted from the Python Pydantic schemas and
 `_SPECS` table. It must be refreshed when that Python contract changes.
 
-The adapter omits null arguments recursively, validates URL schemes before
+The adapter omits top-level null arguments, matching the Python agent tool, and
+preserves nested null form-field values. It validates URL schemes before
 transport, uses compact JSON and URL-safe Base64, computes the Python timeout
 formula, parses the final JSON object in runner output, and formats success,
 artifacts, and structured errors for the model. A missing or malformed trusted
-workspace is refused before policy resolution. The supplied resolver alone
+workspace is refused before policy resolution. The exact `/workspace` default
+is accepted. The supplied resolver alone
 selects the admitted OpenShell session.
 
 ## Verification and limits
 
-Source checks on isolated branch `feat/quantum-browser-tool-bridge` from
-`origin/main` `fabb41931e6eb6abffed58c717ae97c53029b6d7`:
+Checks on isolated branch `feat/quantum-browser-tool-bridge`, integrated with
+`origin/main` `77981e7c69e4e3053ce9b133a8b725de4d3cc079`:
 
 | Check | Result |
 | --- | --- |
 | Python source AST/Pydantic extraction | 33 tool schemas captured in the JSON snapshot. |
-| `cargo +1.100 fmt --manifest-path runtime/quantum-agent/Cargo.toml --all -- --check` | Passed. |
+| `cargo +1.100 fmt --all -- --check` | Passed. |
 | `git diff --check` | Passed. |
-| Cargo tests, Clippy, live image/OpenShell flow | Pending shared build admission and parent integration review. |
+| `cargo +1.100 test --locked --lib browser::tests` | 6 passed. |
+| `cargo +1.100 test --locked --quiet` | 359 library, 2 server, 4 API, and 1 other test passed; 7 environment-gated tests ignored. |
+| `cargo +1.100 clippy --locked --all-targets -- -D warnings` | Passed. |
+| Current-source image and live OpenShell browser flow | Not run; C: was 8.7 GiB after the full Rust suite, below the 25 GiB Docker admission. |
 
 Rust tests use a fake `SessionRequest` behind the real `SandboxDaemonClient`.
 They cover the 33 names, provider disabling, actual command and decoded
-request, timeout, artifact formatting, error-exit JSON, and rejection of bad
-workspace, URL, and oversize request. These tests were written but not run
-because machine storage admission was below 10 GiB during implementation.
+request, timeout, artifact formatting, error-exit JSON, the valid `/workspace`
+default, nested null fields, and rejection of bad workspace, URL, and oversize
+request. The reviewer found the initial rejection of `/workspace`; it was
+corrected before the final suite.
 
 Linux limits a single argv string to roughly 128 KiB, so the adapter caps its
 pre-Base64 JSON document at 95 KiB. The Python runner itself allows 256 KiB.
