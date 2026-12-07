@@ -94,3 +94,20 @@ reference tools, then admitted Bash, then admitted browser tools. A final-source
 Cargo rerun is required to verify the combined role wiring. `finding_verifier`
 also lacks the workspace validation tool tracked by draft PR #1263. The
 browser group's placement does not establish complete role parity.
+
+## Current stacked-source Rust verification (2026-12-08)
+
+Merged updated #1285 head `6446025b` into #1286 without rewriting history.
+The merge retained the proposed browser entry, current main history, and both
+OSINT/Exploit evidence additions. On code head `63171564`, the Python browser
+contract suite passed 20/20, Rust `kg_compat::tests` passed 5/5, and Rust
+`browser::tests` passed 6/6. The serial full Rust library suite passed 378
+with seven existing environment-dependent tests ignored. Library/binary
+Clippy with `-D warnings`, Rustfmt, locked Cargo metadata, and diff check
+passed. Cargo commands used the shared build coordinator and a RAM target.
+
+An all-targets test command was submitted after the library suite, but the
+shared coordinator returned 75 before starting it because Windows C: free
+space fell below the user-set 5 GiB admission while another task used the
+slot. It is unmeasured. The final image, FastAPI route, and live OpenShell
+browser flow also remain unmeasured; this PR stays draft.
