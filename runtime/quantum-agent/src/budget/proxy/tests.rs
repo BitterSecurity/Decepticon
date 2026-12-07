@@ -163,6 +163,7 @@ async fn priced_route_reads_real_mock_spend_and_blocks_at_cap() {
         },
     )
     .expect("budget graph");
+    let graph = Arc::new(graph);
     let error = graph
         .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
         .await
@@ -202,6 +203,7 @@ async fn priced_route_below_cap_tags_the_model_request() {
         },
     )
     .expect("budget graph");
+    let graph = Arc::new(graph);
     graph
         .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
         .await
@@ -251,6 +253,7 @@ async fn capped_chat_openai_sends_budget_tags_at_top_level() {
         },
     )
     .expect("budget graph");
+    let graph = Arc::new(graph);
     graph
         .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
         .await
@@ -295,6 +298,7 @@ async fn spend_query_failure_keeps_python_fail_open_behavior() {
         },
     )
     .expect("budget graph");
+    let graph = Arc::new(graph);
     graph
         .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
         .await

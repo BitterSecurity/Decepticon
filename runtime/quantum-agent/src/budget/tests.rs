@@ -290,6 +290,7 @@ async fn unpriced_default_fallback_blocks_before_spend_and_model() {
         },
     )
     .expect("budget graph");
+    let graph = Arc::new(graph);
     graph
         .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
         .await
