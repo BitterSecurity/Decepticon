@@ -94,3 +94,17 @@ This wires the Rust Quantum API graph only. The current default Python
 LangGraph service and CLI/TUI path are not switched by this unit. Plugin-specific
 KG graph tools remain pending. This unit does not establish v3.0.0 CLI/TUI parity
 or qualify a release.
+
+## Latest main source integration (2026-12-08)
+
+Merged remote main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`
+into the clean #1300 task branch without force push. Only `CHAGELOG.md`
+conflicted; the proposed KG entry and newer merged history were retained.
+On combined code head `7e40f685`, Rustfmt, locked Cargo metadata without
+builds, and `git diff --check` passed. Earlier Cargo and Clippy results
+predate this merge.
+
+Windows C: free space was 5,234,475,008 bytes after the source checks,
+below the user-set 5 GiB build admission. Current-source Cargo, live
+Neo4j/OpenShell ingest, final image, and CLI/TUI behavior remain
+unmeasured. This PR remains a draft.
