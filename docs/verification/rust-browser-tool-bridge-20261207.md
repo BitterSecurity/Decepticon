@@ -17,8 +17,8 @@ The latter preserves the model-visible Python tool names and argument contracts.
 The checked-in JSON snapshot was extracted from the Python Pydantic schemas and
 `_SPECS` table. It must be refreshed when that Python contract changes.
 
-The adapter omits top-level null arguments, matching the Python agent tool, and
-preserves nested null form-field values. It validates URL schemes before
+The adapter omits null arguments recursively, matching the Python tool's
+Pydantic `model_dump(exclude_none=True)`. It validates URL schemes before
 transport, uses compact JSON and URL-safe Base64, computes the Python timeout
 formula, parses the final JSON object in runner output, and formats success,
 artifacts, and structured errors for the model. A missing or malformed trusted
@@ -36,17 +36,20 @@ Checks on isolated branch `feat/quantum-browser-tool-bridge`, integrated with
 | Python source AST/Pydantic extraction | 33 tool schemas captured in the JSON snapshot. |
 | `cargo +1.100 fmt --all -- --check` | Passed. |
 | `git diff --check` | Passed. |
-| `cargo +1.100 test --locked --lib browser::tests` | 6 passed. |
-| `cargo +1.100 test --locked --quiet` | 359 library, 2 server, 4 API, and 1 other test passed; 7 environment-gated tests ignored. |
-| `cargo +1.100 clippy --locked --all-targets -- -D warnings` | Passed. |
+| `cargo +1.100 test --locked --lib browser::tests` | 6 passed before the last recursive-null restoration; final source rerun pending. |
+| `cargo +1.100 test --locked --quiet` | 359 library, 2 server, 4 API, and 1 other test passed before the last recursive-null restoration; 7 environment-gated tests ignored. |
+| `cargo +1.100 clippy --locked --all-targets -- -D warnings` | Passed before the last recursive-null restoration; final source rerun pending. |
 | Current-source image and live OpenShell browser flow | Not run; C: was 8.7 GiB after the full Rust suite, below the 25 GiB Docker admission. |
 
 Rust tests use a fake `SessionRequest` behind the real `SandboxDaemonClient`.
 They cover the 33 names, provider disabling, actual command and decoded
 request, timeout, artifact formatting, error-exit JSON, the valid `/workspace`
-default, nested null fields, and rejection of bad workspace, URL, and oversize
+default, nested null removal, and rejection of bad workspace, URL, and oversize
 request. The reviewer found the initial rejection of `/workspace`; it was
-corrected before the final suite.
+corrected before the measured suite. A later independent review found that
+Pydantic recursively removes nested `None` values. The Rust adapter now
+mirrors that behavior, but the last patch still requires a Cargo rerun once
+the machine has at least 10 GiB free on C:.
 
 Linux limits a single argv string to roughly 128 KiB, so the adapter caps its
 pre-Base64 JSON document at 95 KiB. The Python runner itself allows 256 KiB.

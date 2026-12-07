@@ -37,6 +37,23 @@ fn specs() -> &'static [BrowserSpec] {
     })
 }
 
+fn strip_nulls(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            fields.retain(|_, value| !value.is_null());
+            for value in fields.values_mut() {
+                strip_nulls(value);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                strip_nulls(item);
+            }
+        }
+        _ => {}
+    }
+}
+
 struct BrowserCall {
     action: String,
     provider: String,
@@ -69,7 +86,9 @@ impl BrowserCall {
             .and_then(Value::as_f64)
             .unwrap_or(0.0);
         let timeout = BASE_TIMEOUT_S + (timeout_s + timeout_ms / 1000.0) as i64;
-        args.retain(|_, value| !value.is_null());
+        let mut args_value = Value::Object(std::mem::take(&mut args));
+        strip_nulls(&mut args_value);
+        let args = args_value.as_object().expect("object remains an object");
         if matches!(action, "navigate" | "tab_new")
             && let Some(url) = args.get("url")
         {
@@ -490,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn preserves_nested_nulls_in_form_fields_like_python_runner() {
+    fn removes_nested_nulls_in_form_fields_like_python_model_dump() {
         let call = call(
             "fill_form",
             json!({"fields":[{"ref":null,"selector":"#email","value":"a@example.com"}],"submit_ref":null}),
@@ -499,7 +518,7 @@ mod tests {
         let encoded = command.split(" --request-b64 ").nth(1).expect("request");
         let request: Value = serde_json::from_slice(&URL_SAFE.decode(encoded).expect("base64"))
             .expect("JSON request");
-        assert_eq!(request["args"]["fields"][0]["ref"], Value::Null);
+        assert!(request["args"]["fields"][0].get("ref").is_none());
         assert!(request["args"].get("submit_ref").is_none());
     }
 }
