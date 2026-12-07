@@ -451,6 +451,17 @@ fn python_url_hostname(raw_url: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.to_lowercase())
 }
 
+fn raw_url_path(raw_url: &str) -> &str {
+    let after_scheme = raw_url.split_once(':').map_or(raw_url, |(_, rest)| rest);
+    let path = if let Some(authority) = after_scheme.strip_prefix("//") {
+        let end = authority.find(['/', '?', '#']).unwrap_or(authority.len());
+        &authority[end..]
+    } else {
+        after_scheme
+    };
+    path.split(['?', '#']).next().unwrap_or("")
+}
+
 fn nuclei(text: &str) -> ParsedScan {
     let mut observations = Vec::new();
     let (mut parsed, mut skipped) = (0, 0);
@@ -545,7 +556,7 @@ fn httpx(text: &str) -> ParsedScan {
             &mut observations,
             &mut service,
             [
-                path_technology(parsed_url.as_ref().map_or("", Url::path), status.as_i64()),
+                path_technology(raw_url_path(raw_url), status.as_i64()),
                 title_technology(row["title"].as_str().unwrap_or("")),
                 header_technology(&row["header"]),
             ],
@@ -917,7 +928,10 @@ mod tests {
                 &format!(r#"{{"url":"{url}","status-code":200}}"#),
             );
             assert!(
-                !result.observations.iter().any(|o| o["kind"] == "Technology"),
+                !result
+                    .observations
+                    .iter()
+                    .any(|o| o["kind"] == "Technology"),
                 "unexpected AI technology for {url}"
             );
         }
