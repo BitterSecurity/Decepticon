@@ -71,3 +71,12 @@ operations.
   C: measured 4.61 GiB at 2026-12-08 03:15 KST, below the current 5 GiB
   build admission. The final current-head Cargo, Clippy, image, and live
   OpenShell/CLI/TUI measurements are still required before review readiness.
+
+- On current PR head `ba1ec33a5129ced9aadae71baba9ea5ce5a8f63a`, the
+  shared-slot RAM-target focused HTTP test compiled in 2m 16s and passed
+  2/2 (one opt-in Node test ignored). The immediately compiled test binary
+  then ran that opt-in actual Node.js 24 CLI import path directly: 1/1 passed
+  in 0.60s, including the exact-file install. A subsequent Cargo invocation
+  was refused by the coordinator before compilation at 4.9 GiB C: free; the
+  direct execution did not rebuild. Current-head Clippy, production image,
+  and OpenShell admission remain pending.
