@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 from decepticon_sandbox.kernel import BackgroundJobTracker
+from decepticon_sandbox.kernel.protocol import FileUploadResponse
 
 from decepticon.tools.bash.bash import (
     bash,
@@ -163,6 +164,27 @@ def test_large_output_without_engagement_workspace_does_not_create_root_scratch(
     assert "/workspace/.scratch" not in result
     assert "not written" in result
     sandbox.execute.assert_not_called()
+
+
+def test_large_output_upload_error_returns_unsaved_output():
+    output = "x" * 15_001
+    sandbox = _fake_sandbox()
+    sandbox.execute_tmux_async = AsyncMock(return_value=output)
+    sandbox.upload_files = MagicMock(
+        side_effect=lambda files: [FileUploadResponse(path=files[0][0], error="permission_denied")]
+    )
+    set_sandbox(sandbox)
+
+    result = asyncio.run(
+        bash.ainvoke(
+            {"command": "big", "description": "Produce large output"},
+            config={"configurable": {"workspace_path": "/workspace/test"}},
+        )
+    )
+
+    assert result.startswith("[Output offload failed: permission_denied]")
+    assert output in result
+    assert "[Full output:" not in result
 
 
 def test_large_outputs_from_same_command_keep_both_scratch_files(tmp_path, monkeypatch):
