@@ -428,11 +428,9 @@ async def _offload_large_output(
             f"...{tail_preview}"
         )
 
-    # Generate unique filename
     ts = int(time.time())
     filename = f"{workspace_path}/.scratch/{session}_{ts}_{uuid4().hex}.txt"
 
-    # Write via upload_files (docker cp) to avoid shell injection from output content
     await to_thread.run_sync(partial(sandbox.execute, f"mkdir -p {workspace_path}/.scratch"))
     await to_thread.run_sync(partial(sandbox.upload_files, [(filename, output.encode("utf-8"))]))
 
