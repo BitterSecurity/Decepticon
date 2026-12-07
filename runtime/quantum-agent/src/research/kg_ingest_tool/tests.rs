@@ -213,6 +213,48 @@ async fn missing_workspace_or_foreign_kg_scope_refuses_ingest() {
 }
 
 #[tokio::test]
+async fn foreign_workspace_and_config_cannot_record_under_another_engagement() {
+    let writer = RecordingWriter::default();
+    let file = json!({
+        "/workspace/eng-b/scan.xml": {
+            "content":"<nmaprun><host><address addr='192.0.2.9'/></host></nmaprun>"
+        }
+    });
+    for (state, context) in [
+        (
+            json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-b","files":file}),
+            None,
+        ),
+        (
+            json!({"kg_engagement":"eng-b","workspace_path":"/workspace/eng-b","files":file}),
+            None,
+        ),
+        (
+            json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a","files":file}),
+            Some(json!({"configurable":{"workspace_path":"/workspace/eng-b"}})),
+        ),
+        (
+            json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a","files":file}),
+            Some(json!({"configurable":{"engagement_name":"eng-b"}})),
+        ),
+    ] {
+        let mut cx = BackendCx::new(&state, None, context);
+        let output = ingest(
+            "nmap_xml",
+            "/workspace/scan.xml",
+            &backend(),
+            &writer,
+            &mut cx,
+            TrustedProvenance { role: "analyst", episode: "call" },
+            1024,
+        )
+        .await;
+        assert!(output["error"].is_string(), "{output}");
+        assert!(writer.0.lock().unwrap().is_empty(), "{output}");
+    }
+}
+
+#[tokio::test]
 async fn missing_oversize_invalid_and_empty_artifacts_never_write() {
     let writer = RecordingWriter::default();
     let backend = backend();
