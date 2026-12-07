@@ -56,3 +56,17 @@ run included the partial Neo4j startup test. Tests requiring a live model
 or disposable Neo4j were ignored. C: had 9.86 GiB free after these checks.
 The real priced LiteLLM spend backend, live CLI/TUI budget flow and final
 Docker image remain unmeasured.
+
+## Latest main source integration (2026-12-08)
+
+Merged remote main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`
+into the clean #1298 task branch without force push. Only `CHAGELOG.md`
+conflicted; the proposed budget entry and newer merged history were kept.
+On combined code head `a83cc458`, Rustfmt, locked Cargo metadata without
+dependency builds, and `git diff --check` passed. Earlier Cargo and Clippy
+results predate this merge.
+
+Windows C: free space was 5,356,576,768 bytes after these source checks,
+below the user-set 5 GiB build admission. Current-source Cargo, priced
+LiteLLM `/spend/tags`, final image, and live CLI/TUI cap behavior remain
+unmeasured. This PR remains a draft.
