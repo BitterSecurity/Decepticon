@@ -8,11 +8,14 @@ The Python OSINT factory installs five `kg_*` tools in this order before `cve_lo
 
 Node IDs use the legacy first 16 SHA-1 hex digits of `kind::key`. Existing nodes without `_legacy_id` use the Python adapter's computed-ID fallback. Edges use the first 16 hex digits of `src->KIND->dst::` and MERGE with that key and engagement, matching the Python `Edge.make` plus KG shim path. Every Neo4j value is passed as a parameter; only kinds from the fixed allowlists are interpolated as labels or relationship types. Queries read the graph directly. This intentionally avoids the legacy Python `graph_transaction` side effect that resaved all graph content on a read.
 
+Independent source review found observable edge cases. The Rust parser now separates Python's legacy ID key from its persisted key when `props.key` is falsy, rejects an empty persisted key, and renders array/object keys with Python-style spacing, quoting, and insertion order. The `serde_json` `preserve_order` feature is enabled for this crate so that composite keys retain input object order; this feature also changes JSON object iteration order elsewhere in the runtime. The Rust tool also reproduces the Python adapter's `0.0`-to-`1.0` weight readback and the immediate input-label response even if `props.label` later overrides the stored value. It serializes the five compatibility tools within this Rust process so a tool response's counts cannot interleave with another compatibility-tool write. Other KG writers and external Neo4j clients do not share this process lock. Python's `direction="both"` neighbor order depends on the order Neo4j returns edges without an `ORDER BY`; exact array order across implementations is not guaranteed. Python may briefly report two in-memory nodes after a falsy-key write followed by a default-key write, even though both merge to one stored Neo4j node. Rust reports the stored count directly. Composite keys containing control characters or floating-point exponent notation may still yield a different Python string representation; ordinary deterministic string keys avoid this case.
+
 ## Verification record
 
 - Source comparison: Python `tools/research/tools.py`, `_state.py`, `decepticon_core/types/kg.py`, `reporting/kg_adapter.py`; Rust `kg_record`, `kg_candidate`, `roles`.
-- `cargo +1.100 fmt --all`: passed.
+- `cargo +1.100 fmt --all -- --check` from `runtime/quantum-agent`: passed after the review fixes.
 - `git diff --check`: passed.
+- Independent source review: no cross-engagement read or Cypher identifier injection found; three edge cases above were identified and corrected. The revised source has not yet received a second independent verdict.
 - Focused Rust tests, full tests, Clippy, and ignored live two-engagement Neo4j test: **not run**. The shared machine C: free space was about 7.4 GiB when this source-only change was prepared, below the 10 GiB build admission threshold. These are mandatory before this PR can be marked ready for review.
 - No Docker image, API, CLI or TUI turn was run for this change. This implementation does not switch the default Python service and does not claim product parity or a v3.0.0 release.
 

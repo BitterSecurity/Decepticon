@@ -9,7 +9,7 @@ use quantum_agent_harness::backends::Fut;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 use sha1::{Digest, Sha1};
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell};
 
 use super::kg_candidate::engagement;
 use super::kg_record::{
@@ -17,6 +17,7 @@ use super::kg_record::{
 };
 
 const GUIDANCE: &str = "The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).";
+static KG_TOOL_LOCK: Mutex<()> = Mutex::const_new(());
 const NODE_RESERVED: &[&str] = &[
     "engagement",
     "label",
@@ -56,8 +57,55 @@ fn python_string(value: &Value) -> String {
         Value::Bool(true) => "True".into(),
         Value::Bool(false) => "False".into(),
         Value::Null => "None".into(),
-        _ => value.to_string(),
+        Value::Array(values) => format!(
+            "[{}]",
+            values
+                .iter()
+                .map(python_repr)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Value::Object(values) => format!(
+            "{{{}}}",
+            values
+                .iter()
+                .map(|(key, value)| format!("{}: {}", python_quote(key), python_repr(value)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Value::Number(_) => value.to_string(),
     }
+}
+
+fn python_repr(value: &Value) -> String {
+    match value {
+        Value::String(value) => python_quote(value),
+        _ => python_string(value),
+    }
+}
+
+fn python_quote(value: &str) -> String {
+    let quote = if value.contains('\'') && !value.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut result = String::from(quote);
+    for character in value.chars() {
+        match character {
+            '\\' => result.push_str("\\\\"),
+            '\n' => result.push_str("\\n"),
+            '\r' => result.push_str("\\r"),
+            '\t' => result.push_str("\\t"),
+            character if character == quote => {
+                result.push('\\');
+                result.push(character);
+            }
+            character => result.push(character),
+        }
+    }
+    result.push(quote);
+    result
 }
 
 fn edge_id(src: &str, kind: &str, dst: &str) -> String {
@@ -122,10 +170,20 @@ fn parse(name: &str, args: &Map<String, Value>) -> Result<Result<Operation, Valu
                 .map(python_string)
                 .unwrap_or_else(|| label.clone());
             let id = legacy_id(kind, &key);
+            let stored_key = props
+                .get("key")
+                .filter(|value| python_truthy(value))
+                .map(python_string)
+                .unwrap_or_else(|| label.clone());
+            if stored_key.is_empty() {
+                return Err(format!(
+                    "observation kind={kind:?} missing mandatory 'key' (deterministic dedup)"
+                ));
+            }
             Operation::AddNode {
                 kind: kind.into(),
                 label,
-                key,
+                key: stored_key,
                 id,
                 props: flatten_props(Some(&Value::Object(props)), false),
             }
@@ -300,7 +358,23 @@ fn edge_weight(row: &Row) -> Result<f64, String> {
     let value: Value = field(row, "weight")?;
     value
         .as_f64()
+        .map(python_loaded_weight)
         .ok_or_else(|| "KG edge weight was not numeric".into())
+}
+
+fn python_loaded_weight(weight: f64) -> f64 {
+    if weight == 0.0 { 1.0 } else { weight }
+}
+
+fn python_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(false) => false,
+        Value::Number(number) => number.as_f64().is_some_and(|number| number != 0.0),
+        Value::String(value) => !value.is_empty(),
+        Value::Array(value) => !value.is_empty(),
+        Value::Object(value) => !value.is_empty(),
+        Value::Bool(true) => true,
+    }
 }
 
 fn effective_id(row: &Row, kind_key: &str, key_key: &str, id_key: &str) -> Result<String, String> {
@@ -367,7 +441,7 @@ impl Store for Neo4jStore {
                     )
                     .await?;
                     Ok(
-                        json!({"id":field::<String>(&row,"id")?,"kind":kind,"label":field::<String>(&row,"label")?,"stats":stats(graph, engagement).await?}),
+                        json!({"id":field::<String>(&row,"id")?,"kind":kind,"label":label,"stats":stats(graph, engagement).await?}),
                     )
                 }
                 Operation::AddEdge {
@@ -506,10 +580,13 @@ fn tool_with_store(
             let engagement =
                 engagement(&runtime.state).map_err(|error| Fail::Py("ValueError", error))?;
             let result = match parse(name, &args).map_err(|error| Fail::Py("ValueError", error))? {
-                Ok(operation) => store
-                    .execute(engagement, &operation)
-                    .await
-                    .unwrap_or_else(unavailable),
+                Ok(operation) => {
+                    let _guard = KG_TOOL_LOCK.lock().await;
+                    store
+                        .execute(engagement, &operation)
+                        .await
+                        .unwrap_or_else(unavailable)
+                }
                 Err(response) => response,
             };
             Ok::<_, Fail>(Value::String(
@@ -624,6 +701,49 @@ mod tests {
     }
 
     #[test]
+    fn falsy_node_keys_preserve_python_legacy_id_and_storage_key() {
+        for (raw, id_key) in [
+            ("null", "None"),
+            ("false", "False"),
+            ("0", "0"),
+            ("\"\"", ""),
+        ] {
+            let args = serde_json::from_value(json!({
+                "kind": "Host", "label": "h", "props": format!("{{\"key\":{raw}}}")
+            }))
+            .unwrap();
+            let Ok(Operation::AddNode { id, key, .. }) = parse("kg_add_node", &args).unwrap()
+            else {
+                panic!("node");
+            };
+            assert_eq!(id, legacy_id("Host", id_key));
+            assert_eq!(key, "h");
+        }
+        assert_eq!(python_loaded_weight(0.0), 1.0);
+        assert_eq!(python_loaded_weight(0.3), 0.3);
+        let empty: Map<String, Value> =
+            serde_json::from_value(json!({"kind":"Host","label":"","props":"{}"})).unwrap();
+        assert!(
+            parse("kg_add_node", &empty)
+                .unwrap_err()
+                .contains("missing mandatory 'key'")
+        );
+    }
+
+    #[test]
+    fn composite_node_keys_use_python_string_and_input_order() {
+        let args: Map<String, Value> = serde_json::from_value(json!({
+            "kind": "Host", "label": "h", "props": "{\"key\":{\"b\":1,\"a\":[true,\"x\"]}}"
+        }))
+        .unwrap();
+        let Ok(Operation::AddNode { id, key, .. }) = parse("kg_add_node", &args).unwrap() else {
+            panic!("node");
+        };
+        assert_eq!(key, "{'b': 1, 'a': [True, 'x']}");
+        assert_eq!(id, legacy_id("Host", &key));
+    }
+
+    #[test]
     fn all_five_tools_are_registered_in_python_order() {
         let names: Vec<_> = tools_with_store(Arc::new(FakeStore::default()))
             .iter()
@@ -704,6 +824,40 @@ mod live_tests {
         assert_eq!(denied["error"], "src or dst not in graph");
         assert_eq!(denied["src_present"], true);
         assert_eq!(denied["dst_present"], false);
+        let left_only_id = legacy_id("Host", "left-only");
+        let left_only = Operation::AddNode {
+            kind: "Host".into(),
+            label: "left only".into(),
+            key: "left-only".into(),
+            id: left_only_id.clone(),
+            props: Map::new(),
+        };
+        store.execute(&left, &left_only).await.unwrap();
+        let local_edge = Operation::AddEdge {
+            src: left_node["id"].as_str().unwrap().into(),
+            dst: left_only_id.clone(),
+            kind: "REACHES".into(),
+            id: edge_id(left_node["id"].as_str().unwrap(), "REACHES", &left_only_id),
+            weight: 0.0,
+        };
+        let added = store.execute(&left, &local_edge).await.unwrap();
+        assert_eq!(added["stats"]["edges"], 1);
+        let repeated = store.execute(&left, &local_edge).await.unwrap();
+        assert_eq!(added["id"], repeated["id"]);
+        assert_eq!(repeated["stats"]["edges"], 1);
+        let local_neighbors = store
+            .execute(
+                &left,
+                &Operation::Neighbors {
+                    id: left_node["id"].as_str().unwrap().into(),
+                    direction: "out".into(),
+                    edge_kind: "REACHES".into(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(local_neighbors[0]["neighbor_id"], left_only_id);
+        assert_eq!(local_neighbors[0]["edge_weight"], 1.0);
         let neighbors = store
             .execute(
                 &left,
@@ -727,7 +881,7 @@ mod live_tests {
             )
             .await
             .unwrap();
-        assert_eq!(left_query["total"], 1);
+        assert_eq!(left_query["total"], 2);
         let right_query = store
             .execute(
                 &right,
