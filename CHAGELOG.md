@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed Rust `detector` plugin tool contract (PR pending, [issue #1261](https://github.com/BitterSecurity/Decepticon/issues/1261)): select only `cve_lookup` and `cve_by_package`, with no Bash or sandbox notification and a 2,000-step budget. The six plugin graphs and `/plugins` runtime toggles remain unregistered, so the default CLI/TUI and Python service are unchanged. No OSS version change. [Verification and limits](docs/verification/rust-plugin-detector-20261207.md).
+- Proposed Rust plugin specialist tool contracts (PR pending, [issue #1261](https://github.com/BitterSecurity/Decepticon/issues/1261)): select the Python `detector`, `patcher` and `exploiter` tool lists in order, including Bash only for the latter two, and set their 2,000-step budgets. The six plugin graphs and `/plugins` runtime toggles remain unregistered, so the default CLI/TUI and Python service are unchanged. No OSS version change. [Verification and limits](docs/verification/rust-plugin-detector-20261207.md).
 
 - Merged Rust `kg_ingest` workspace tool ([PR #1282](https://github.com/BitterSecurity/Decepticon/pull/1282), [issue #1261](https://github.com/BitterSecurity/Decepticon/issues/1261)): combine five built-in parsers with an engagement-scoped Quantum Backend and the existing atomic Neo4j writer. The unregistered tool binds the engagement name to its workspace and checks the backend's real response path before recording. It accepts only `/workspace` file paths up to 16 MiB; its caller must supply the admitted OpenShell backend. The default Python service and CLI/TUI remain unchanged. No OSS version change. [Verification and limits](docs/verification/rust-kg-ingest-tool-20261207.md).
 
