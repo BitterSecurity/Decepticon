@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
+use crate::sandbox::shell::shell_quote;
 
 const ENGINE: &str = "python3 -I -m decepticon_sandbox.web";
 const SEARCH_TIMEOUT: i64 = 60;
@@ -77,17 +78,6 @@ impl WebCommand {
             }
         }
     }
-}
-
-fn shell_quote(value: &str) -> String {
-    if !value.is_empty()
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"_/@%+=:,.-".contains(&byte))
-    {
-        return value.into();
-    }
-    format!("'{}'", value.replace('\'', "'\"'\"'"))
 }
 
 fn workspace(state: &Value) -> Result<String, String> {
