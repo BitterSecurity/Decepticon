@@ -105,3 +105,14 @@ argument vector. The merged tree keeps the public-web argument vector and
 main's shared shell helper for `scan_shard`. Rust format and `git diff --check`
 passed on this merged source. The earlier Rust and OpenShell measurements do
 not cover this final head; a local image build and repeat live test remain.
+
+On 2026-12-07, the branch merged current main
+`77981e7c69e4e3053ce9b133a8b725de4d3cc079`. The only conflict was the
+root change history: this branch's proposed #1257 entry and main's merged
+#1283 entry were both retained, while the duplicate proposed #1274 entry was
+removed because main already records it as merged. `server.rs` merged
+automatically and still creates the independent public-web sandbox and the
+engagement-bound Bash backend. `cargo +1.100 fmt --all -- --check` and
+`git diff --check` passed on this source. No Cargo compile, final Docker build,
+or live OpenShell rerun was performed after this merge; C: free space was
+about 7.43 GiB, below the shared focused and full-build admission thresholds.
