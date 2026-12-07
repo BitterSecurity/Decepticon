@@ -10,4 +10,5 @@ pub mod provision;
 pub mod public_web;
 pub mod public_web_policy;
 pub mod roe;
+pub(crate) mod shell;
 pub mod transport;

@@ -1,0 +1,15 @@
+[package]
+name = "decepticon-sandbox-scanner"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+clap = { version = "=4.6.10", features = ["derive"] }
+regex = "=1.13.2"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
