@@ -24,3 +24,5 @@ The scanner tests call a real Quantum graph with a test model and a fake `Sessio
 ## Remaining integration
 
 The current sandbox image does not contain `decepticon-sandbox-scanner`. A later change must package the binary and register the tool in the plugin graph. That change needs a real admitted OpenShell run and CLI/TUI flow measurement before claiming parity with the Python runtime.
+
+The root check is lexical. The scanner follows a symlink used as its root, so the admitted image and OpenShell filesystem policy must be measured with a cross-workspace symlink before enabling the tool. Invalid shard arguments currently produce a Quantum tool error instead of the Python scanner's `{ "error": ... }` JSON response; decide that compatibility detail during the end-to-end parity check.
