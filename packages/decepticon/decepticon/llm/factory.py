@@ -1569,12 +1569,13 @@ def _classify_provider_error(exc: BaseException) -> ProviderErrorClass:
 
 
 def _reraise_if_connection_error(exc: Exception) -> None:
+    if _provider_status_code(exc) in _FATAL_STATUS:
+        return
     err_type = type(exc).__name__
     if any(
         kw in err_type.lower() for kw in ("connect", "timeout", "refused", "unreachable")
     ) or any(
-        kw in str(exc).lower()
-        for kw in ("connection refused", "connect error", "proxy", "unreachable")
+        kw in str(exc).lower() for kw in ("connection refused", "connect error", "unreachable")
     ):
         raise RuntimeError(
             f"LLM proxy unreachable ({err_type}): {_redact_secrets(str(exc))}. "
