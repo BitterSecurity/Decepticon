@@ -4,6 +4,7 @@ pub mod cache;
 pub mod cve;
 pub mod kg_candidate;
 pub mod kg_ingest;
+pub mod kg_ingest_tool;
 pub mod kg_record;
 pub mod kg_summary;
 pub mod lookup;
