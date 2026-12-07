@@ -50,7 +50,11 @@ impl ChatModel for ScriptedModel {
             if let Some(kind) = error {
                 Err(Fail::Py(kind, "model call failed".into()))
             } else {
-                Ok(messages::ai("done", None, &[]))
+                Ok(quantum_agent_harness::quantum_agent_llm::messages::ai(
+                    "done",
+                    None,
+                    &[],
+                ))
             }
         })
     }
@@ -95,7 +99,7 @@ fn graph_with_factory(
         tools: vec![],
         model_info: ModelInfo {
             name: Some("primary".into()),
-            profile: Some(serde_json::from_value(json!({"max_input_tokens": 8192})).unwrap()),
+            profile: Some(serde_json::from_value(json!({"max_input_tokens": 200_000})).unwrap()),
             ..Default::default()
         },
         step_budget: None,
@@ -140,10 +144,13 @@ async fn runtime_status_precedes_each_model_attempt_and_preserves_fallback_count
             "run_controls": {
                 "fallback_models": ["backup/model"],
                 "effort": "high",
-                "autocompact": 4096
+                "autocompact": 100_000
             }
         })),
-        &RunOpts::default(),
+        &RunOpts {
+            stream: StreamCfg::new(&[StreamMode::Custom]),
+            ..Default::default()
+        },
         &mut |event| {
             if let Event::Custom(value) = event {
                 events.push(value.clone());
@@ -172,8 +179,8 @@ async fn runtime_status_precedes_each_model_attempt_and_preserves_fallback_count
     assert_eq!(relevant[0]["agent"], "decepticon");
     assert_eq!(relevant[0]["model"], "primary");
     assert_eq!(relevant[0]["effort"], "high");
-    assert_eq!(relevant[0]["autocompact"], 4096);
-    assert_eq!(relevant[0]["context_window"], 8192);
+    assert_eq!(relevant[0]["autocompact"], 100_000);
+    assert_eq!(relevant[0]["context_window"], 200_000);
     assert!(
         relevant[0]["context_tokens"]
             .as_i64()
