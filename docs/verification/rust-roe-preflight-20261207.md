@@ -46,3 +46,7 @@ operations.
   pending.
 - This work does not register the optional `vulnresearch` graphs, add bundle
   operations, change OpenShell admission or switch default Compose.
+- After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+  Rust format and `git diff --check` passed. This source-only check does not
+  replace the earlier HTTP tests or a final-image CLI/TUI run. The shared
+  focused-build admission was still unavailable below 10 GiB C: free.
