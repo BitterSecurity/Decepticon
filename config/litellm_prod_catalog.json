@@ -472,6 +472,9 @@
         "allowed_openai_params": [
           "reasoning_effort"
         ],
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -486,6 +489,9 @@
         "model": "zai/glm-5.3-flash",
         "allowed_openai_params": [
           "reasoning_effort"
+        ],
+        "additional_drop_params": [
+          "max_completion_tokens"
         ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
@@ -502,6 +508,9 @@
         "allowed_openai_params": [
           "reasoning_effort"
         ],
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -514,6 +523,9 @@
       "model_name": "zai/glm-5.2",
       "litellm_params": {
         "model": "zai/glm-5.2",
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -526,6 +538,9 @@
       "model_name": "zai/glm-5-turbo",
       "litellm_params": {
         "model": "zai/glm-5-turbo",
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -538,6 +553,9 @@
       "model_name": "zai/glm-4.7-flashx",
       "litellm_params": {
         "model": "zai/glm-4.7-flashx",
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {

@@ -603,6 +603,9 @@
         "model": "zai/glm-5.3",
         "allowed_openai_params": [
           "reasoning_effort"
+        ],
+        "additional_drop_params": [
+          "max_completion_tokens"
         ]
       },
       "info": {
@@ -627,6 +630,9 @@
         "model": "zai/glm-5.3-flash",
         "allowed_openai_params": [
           "reasoning_effort"
+        ],
+        "additional_drop_params": [
+          "max_completion_tokens"
         ]
       },
       "info": {
@@ -651,6 +657,9 @@
         "model": "zai/glm-5.3-flashx",
         "allowed_openai_params": [
           "reasoning_effort"
+        ],
+        "additional_drop_params": [
+          "max_completion_tokens"
         ]
       },
       "info": {
@@ -672,7 +681,10 @@
     {
       "id": "zai/glm-5.2",
       "params": {
-        "model": "zai/glm-5.2"
+        "model": "zai/glm-5.2",
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ]
       },
       "info": {
         "input_cost_per_token": 1.4e-06,
@@ -688,7 +700,10 @@
     {
       "id": "zai/glm-5-turbo",
       "params": {
-        "model": "zai/glm-5-turbo"
+        "model": "zai/glm-5-turbo",
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ]
       },
       "info": {
         "input_cost_per_token": 1.2e-06,
@@ -704,7 +719,10 @@
     {
       "id": "zai/glm-4.7-flashx",
       "params": {
-        "model": "zai/glm-4.7-flashx"
+        "model": "zai/glm-4.7-flashx",
+        "additional_drop_params": [
+          "max_completion_tokens"
+        ]
       },
       "info": {
         "input_cost_per_token": 7e-08,

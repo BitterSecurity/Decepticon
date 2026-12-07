@@ -39,6 +39,16 @@ def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
     assert "temperature" in route["litellm_params"]["additional_drop_params"]
 
 
+def test_zai_routes_drop_only_the_unsupported_completion_cap() -> None:
+    routes = json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    zai = [route for route in routes if route["model_name"].startswith("zai/")]
+    assert len(zai) == 6
+    for route in zai:
+        assert route["litellm_params"]["additional_drop_params"] == [
+            "max_completion_tokens"
+        ]
+
+
 def test_opencode_go_budget_prices_cover_published_conditional_rates() -> None:
     """LiteLLM spend tags use these static prices to enforce USD budgets."""
     catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
