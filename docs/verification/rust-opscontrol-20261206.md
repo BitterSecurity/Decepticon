@@ -85,3 +85,9 @@ The launcher overlay currently mounts this socket into the `langgraph`
 service only. A cutover must preserve the socket's owner-only grant while
 making it reachable by the non-root Rust container; this PR does not change
 the launcher overlay or the socket's permissions.
+
+After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+Rust format and `git diff --check` passed. The merged source includes newer
+scanner tools; the earlier full package results do not cover this final head.
+The current-source image, live launcher socket and CLI/TUI cutover still need
+measurement before the draft can be marked ready.
