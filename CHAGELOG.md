@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR comparison](https://github.com/BitterSecurity/Decepticon/compare/main...docs/web-workspace-preview?expand=1)).
+- Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
 
 - Proposed Rust search checkpoint records ([PR #1310](https://github.com/BitterSecurity/Decepticon/pull/1310), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): port the Python `SearchSession` and receipt JSON shapes, per-task event merge and review transitions, and status-ready objective selection as an unregistered pure Rust module. This does not attach artifact/search tools, change the default Python service, migrate checkpoints, or change the OSS version. [Local measurements](docs/verification/rust-search-session-core-20261208.md).
 
