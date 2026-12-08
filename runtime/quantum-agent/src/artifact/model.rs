@@ -454,6 +454,13 @@ impl ArtifactRegistry {
                 }
                 revision.draft.validate()?;
                 revision.author.validate()?;
+                if super::render::sha256_hex(revision.markdown.as_bytes())
+                    != revision.markdown_sha256
+                {
+                    return Err(ArtifactError::new(
+                        "Artifact revision Markdown digest mismatch",
+                    ));
+                }
             }
         }
         Ok(())

@@ -38,7 +38,7 @@ Rust decode-boundary patch routes `ArtifactLink`, `ArtifactDraft`, and
 `ActorContext` through their existing validators during deserialization;
 negative Rust tests cover these inputs, an invalid hash, and a malformed
 nested registry. Independent static correctness and no-comments reviews
-passed. These Rust tests have not executed yet.
+passed. The isolated Rust module run below exercised these tests.
 
 ## Pending Rust gates
 
@@ -48,9 +48,25 @@ rechecked fixes for nested schema constraints, float formatting, and wide
 integer preservation. This is not a Rust test or runtime pass.
 
 The shared build coordinator requires at least 5 GiB free on Windows C:.
-The last measured free space was 4.83 GiB, so Cargo check, focused tests,
-full library regression, and Clippy have not run on this branch. Both
+Full runtime compilation, library regression, representative API serialization
+and runtime Clippy were not exercised by the isolated verifier. Both
 `serde_json/preserve_order` and `arbitrary_precision` are crate-wide feature
 changes; the full library suite and representative API serialization must
 pass before this branch can be offered as a ready PR. Real model, OpenShell,
 CLI/TUI, and checkpoint import/resume parity remain v3.0.0 gates.
+
+
+## Stored revision Markdown verification
+
+An independently compiled, isolated copy of the artifact module initially
+accepted changed Markdown on a previous revision. Validation now checks the
+stored Markdown bytes against the recorded SHA-256 before transitions and
+rejects a mismatch in either the body or the digest. This verifies consistency
+with the stored digest; it does not authenticate a checkpoint whose bytes and
+digest were both replaced.
+
+The standalone Linux Rust 1.100.1 test crate copied the actual artifact
+module and both existing fixtures, with the PR's direct dependency versions
+and getrandom 0.4.3. The regression failed before the fix. Afterward, all 10
+module tests and Clippy with warnings denied passed offline. This did not
+build or run the runtime, start a tool, or change API serialization.

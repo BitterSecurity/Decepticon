@@ -285,3 +285,29 @@ fn python_float_metadata_bytes_match_canonical_and_markdown() {
     assert_eq!(markdown, numeric["markdown"]);
     assert_eq!(sha256_hex(markdown.as_bytes()), numeric["markdown_sha256"]);
 }
+
+#[test]
+fn stored_markdown_integrity_is_checked_before_use() {
+    let cases = cases();
+    let original: ArtifactRegistry = field(&cases, "renamed_committed_registry");
+    original.validate().expect("valid historical checkpoint");
+
+    let artifact_id = id(&cases, "finding_uuid").to_string();
+    let mut modified = original.clone();
+    let artifact = modified.artifacts.get_mut(&artifact_id).unwrap();
+    artifact.revisions[0]
+        .markdown
+        .push_str("\nUnexpected text.");
+    assert!(
+        modified.validate().is_err(),
+        "modified historical revision must fail validation"
+    );
+
+    let mut modified = original.clone();
+    let artifact = modified.artifacts.get_mut(&artifact_id).unwrap();
+    artifact.revisions.last_mut().unwrap().markdown_sha256 = "0".repeat(64);
+    assert!(
+        modified.validate().is_err(),
+        "wrong digest for unchanged Markdown must fail validation"
+    );
+}
