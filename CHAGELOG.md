@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Skip allocating CLI and launcher runners when their paths are unchanged. Preserve the required aggregate, security checks, and all existing platform tests on relevant changes ([PR comparison](https://github.com/BitterSecurity/Decepticon/compare/main...ci/skip-unneeded-cli-launcher-runners?expand=1)).
+- Skip allocating CLI and launcher runners when their paths are unchanged. Preserve the required aggregate, security checks, and all existing platform tests on relevant changes ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314)).
 
 - Proposed Rust search checkpoint records ([PR #1310](https://github.com/BitterSecurity/Decepticon/pull/1310), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): port the Python `SearchSession` and receipt JSON shapes, per-task event merge and review transitions, and status-ready objective selection as an unregistered pure Rust module. This does not attach artifact/search tools, change the default Python service, migrate checkpoints, or change the OSS version. [Local measurements](docs/verification/rust-search-session-core-20261208.md).
 
