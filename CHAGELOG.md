@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
+
 - Fix the Telemetry gateway dev-tool dependency audit by resolving patched ws under Miniflare ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314), [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). No deployment or workflow-rule changes.
 
 - Skip allocating CLI and launcher runners when their paths are unchanged. Preserve the required aggregate, security checks, and all existing platform tests on relevant changes ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314)).
