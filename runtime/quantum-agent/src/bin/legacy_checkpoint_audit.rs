@@ -275,6 +275,14 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
     }
 }
 
+fn audit_client() -> Result<Client, reqwest::Error> {
+    Client::builder()
+        .timeout(Duration::from_secs(20))
+        // Only the two explicitly selected endpoints are authorized for this audit.
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let mut args = env::args().skip(1);
@@ -291,7 +299,7 @@ async fn main() -> ExitCode {
         eprintln!("both API addresses must use HTTP or HTTPS");
         return ExitCode::FAILURE;
     }
-    let client = match Client::builder().timeout(Duration::from_secs(20)).build() {
+    let client = match audit_client() {
         Ok(client) => client,
         Err(_) => {
             eprintln!("cannot initialize HTTP client");
@@ -432,6 +440,67 @@ mod tests {
         assert!(!report.contains("secret checkpoint text"));
         assert!(!report.contains("secret token"));
         assert!(!report.contains("00000000-0000-0000"));
+    }
+
+    #[tokio::test]
+    async fn redirect_does_not_contact_an_unselected_origin() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        let hits = Arc::new(AtomicUsize::new(0));
+        let destination_hits = Arc::clone(&hits);
+        let destination = Router::new().route(
+            "/threads/search",
+            post(move || async move {
+                destination_hits.fetch_add(1, Ordering::Relaxed);
+                Json(json!([]))
+            }),
+        );
+        let destination_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let redirect_target = format!(
+            "http://{}/threads/search",
+            destination_listener.local_addr().unwrap()
+        );
+        let destination_task = tokio::spawn(async move {
+            axum::serve(destination_listener, destination)
+                .await
+                .unwrap()
+        });
+
+        let source = Router::new().route(
+            "/threads/search",
+            post(move || async move {
+                (
+                    AxumStatus::TEMPORARY_REDIRECT,
+                    [(axum::http::header::LOCATION, redirect_target)],
+                )
+            }),
+        );
+        let source_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let source_url =
+            Url::parse(&format!("http://{}", source_listener.local_addr().unwrap())).unwrap();
+        let source_task =
+            tokio::spawn(async move { axum::serve(source_listener, source).await.unwrap() });
+
+        let result = get_json(
+            &audit_client().unwrap(),
+            Method::POST,
+            &source_url,
+            "/threads/search",
+            Some(json!({})),
+            "legacy thread search",
+        )
+        .await;
+        source_task.abort();
+        destination_task.abort();
+
+        assert_eq!(hits.load(Ordering::Relaxed), 0);
+        assert_eq!(
+            result.unwrap_err(),
+            "legacy thread search API returned HTTP 307 Temporary Redirect"
+        );
     }
 
     #[tokio::test]

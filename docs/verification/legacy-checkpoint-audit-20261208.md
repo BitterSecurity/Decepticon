@@ -24,3 +24,7 @@ measurement was a small fixture, not the full Decepticon coordinator.
 Pagination is not a snapshot: a concurrent insertion or deletion can still
 hide a thread. Stop runs and thread changes before using this inventory.
 This measurement does not satisfy the v3.0.0 checkpoint migration gate.
+
+### Reject redirects outside the selected endpoints
+
+An empty localhost fixture reproduced an HTTP 307 redirect from the selected server to a different local origin. The previous CLI completed successfully and made two requests to the unselected origin. The audit client now refuses redirects rather than following them. The new isolated regression requires HTTP 307 to be returned as a failure and records zero requests at the destination. The targeted Rust suite passed all six tests using the existing RAM build cache, with no user checkpoints, write requests, or model requests.
