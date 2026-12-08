@@ -6,14 +6,23 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Before opening or updating a PR, record its changes and PR link under
-**Unreleased**. An open linked PR means proposed work; a merged linked PR means
-integrated but unreleased work. Only dated release sections describe shipped work.
-Maintain this single root `CHAGELOG.md`, preserving the full version history.
-At release, move merged entries into a dated version section and add a comparison link.
-Keep proposed and unmerged changes out of released sections.
+Ordinary PRs leave this file unchanged. The PR title and description record
+what changed. Maintainers review GitHub-generated notes from merged PRs and
+update this file once per published release. Only dated entries describe
+shipped work. See the [release policy](RELEASE.md).
 
 ## [Unreleased]
+
+See [changes since the last published tag](https://github.com/BitterSecurity/Decepticon/compare/v2.2.2...main).
+Draft and open PRs are not part of released notes.
+
+### Legacy unreleased entries
+
+The entries below are retained for continuity, not actively maintained.
+Check each linked PR against the release candidate before carrying it into
+a dated release section.
+
+- Move future changelog entry creation from ordinary PRs to release recording ([PR comparison](https://github.com/BitterSecurity/Decepticon/compare/main...docs/pr-based-changelog?expand=1)).
 
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
 

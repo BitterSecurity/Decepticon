@@ -90,10 +90,14 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Before every PR (including maintenance/docs), update root
-   single [CHAGELOG.md](CHAGELOG.md), preserving full history, with PR
-   links and compatibility/upgrade notes. Pending work stays under Unreleased;
-   linked PR state distinguishes proposed from merged. Preserve historical entries.
+1. Ordinary PRs leave [CHAGELOG.md](CHAGELOG.md) unchanged. Put the
+   user-visible summary, compatibility impact, and upgrade notes in the PR
+   description. For a release, generate draft notes from the previous
+   published OSS tag to the candidate tag using
+   [GitHub's generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes).
+   Review the included PRs against the actual candidate commit. Exclude open
+   and draft PRs, and omit changes not shipped by that commit. Preserve any
+   breaking-change or migration guidance in the reviewed notes.
 2. Record the selected SHA and version rationale. Tag only after pre-tag gates:
    ```bash
    git tag -a vX.Y.Z <verified-main-sha> -F <reviewed-release-notes-file>
@@ -113,12 +117,13 @@ authorization to publish; follow the user's or maintainer's actual release scope
    known limitations, PR links and measured verification. Confirm actual public
    release metadata and downloadable assets. Never announce success from a tag
    push or from a single green build job.
-5. **After actual publication**, move only included merged entries to
-   `[X.Y.Z] — YYYY-MM-DD`, using the real `published_at` date (UTC), and update
-   compare links in CHAGELOG.md. Do not invent a release date or
-   mark a failed draft released. A small post-publication docs PR can record the
-   real date; keep that post-tag documentation change under Unreleased and do not
-   move the immutable tag to include it. No runtime version bump is needed.
+5. **After actual publication**, record the reviewed release notes once in
+   [CHAGELOG.md](CHAGELOG.md) under the actual version and UTC publication
+   date, with a comparison link. Update the Unreleased comparison to the
+   new published tag. Preserve all previously dated entries; reconcile the
+   legacy Unreleased list against the shipped PRs so no item is recorded as
+   released twice. Use a release-recording docs PR; do not move the immutable
+   tag to include it. No runtime version bump is needed.
 6. Confirm the public version/assets, full workflow result, update command and
    final issue/PR dispositions. Clean only owned test resources and private auth
    copies; preserve evidence. Report any remaining limitation accurately.
