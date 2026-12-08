@@ -17,6 +17,12 @@ Keep proposed and unmerged changes out of released sections.
 
 - Proposed legacy checkpoint preflight ([PR #1311](https://github.com/BitterSecurity/Decepticon/pull/1311), [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)): add a read-only Rust command that inventories Python thread status and unsupported state key names against the running Quantum schema without exposing checkpoint values or changing either service. It does not migrate or resume threads. The runtime README now states the published Harness 0.0.3 dependency. Default Compose and the OSS version remain unchanged. [Local measurements](docs/verification/legacy-checkpoint-audit-20261208.md).
 
+- Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
+
+- Fix the Telemetry gateway dev-tool dependency audit by resolving patched ws under Miniflare ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314), [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). No deployment or workflow-rule changes.
+
+- Skip allocating CLI and launcher runners when their paths are unchanged. Preserve the required aggregate, security checks, and all existing platform tests on relevant changes ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314)).
+
 - Merged Rust search checkpoint records ([PR #1310](https://github.com/BitterSecurity/Decepticon/pull/1310), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): port the Python `SearchSession` and receipt JSON shapes, per-task event merge and review transitions, and status-ready objective selection as an unregistered pure Rust module. This does not attach artifact/search tools, change the default Python service, migrate checkpoints, or change the OSS version. [Local measurements](docs/verification/rust-search-session-core-20261208.md).
 
 - Proposed changelog status correction ([PR #1308](https://github.com/BitterSecurity/Decepticon/pull/1308)): reconcile 16 entries with their already merged pull requests. This changes release records only; it does not release a package or change runtime behavior.
