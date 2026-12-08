@@ -22,7 +22,7 @@ The entries below are retained for continuity, not actively maintained.
 Check each linked PR against the release candidate before carrying it into
 a dated release section.
 
-- Move future changelog entry creation from ordinary PRs to release recording ([PR comparison](https://github.com/BitterSecurity/Decepticon/compare/main...docs/pr-based-changelog?expand=1)).
+- Move future changelog entry creation from ordinary PRs to release recording ([PR #1315](https://github.com/BitterSecurity/Decepticon/pull/1315)).
 
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
 
