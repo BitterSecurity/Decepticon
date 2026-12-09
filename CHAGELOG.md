@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
+
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
 
 - Fix the Telemetry gateway dev-tool dependency audit by resolving patched ws under Miniflare ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314), [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). No deployment or workflow-rule changes.
