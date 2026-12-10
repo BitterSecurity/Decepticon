@@ -23,8 +23,8 @@ func TestDesktopNativeAccountFileIsExplicitAndProviderScoped(t *testing.T) {
 	}
 	t.Setenv("CODEX_AUTH_VOLUME", "unselected")
 	t.Setenv("CLAUDE_CREDENTIALS_VOLUME", "unrelated")
-	applyDesktopAccountFile(selected)
-	if os.Getenv("CODEX_AUTH_VOLUME") != profile || os.Getenv("CLAUDE_CREDENTIALS_VOLUME") != nullDevice() {
+	applyDesktopAccountFile(selected, "credential-fallback")
+	if os.Getenv("CODEX_AUTH_VOLUME") != profile || os.Getenv("CLAUDE_CREDENTIALS_VOLUME") != "credential-fallback" {
 		t.Fatal("account source was mixed with an unrelated profile")
 	}
 	t.Setenv("DECEPTICON_DESKTOP_AUTH_FILE", "relative.json")

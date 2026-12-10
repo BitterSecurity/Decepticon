@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Windows credential-mount fallback fix ([issue #1319](https://github.com/BitterSecurity/Decepticon/issues/1319)): when no host OAuth credential file is available, bind a zero-byte file from `DECEPTICON_HOME` instead of Windows `NUL`, which Docker Compose interpreted as an undefined named volume. POSIX startup keeps `/dev/null`; no credential format, container image, or OSS version change.
+
 - Proposed PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
 
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).

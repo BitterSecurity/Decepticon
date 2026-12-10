@@ -20,10 +20,10 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/cmd/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/inventory"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/engagement"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/health"
 	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/inventory"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/openshell"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
@@ -33,11 +33,25 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func nullDevice() string {
-	if runtime.GOOS == "windows" {
-		return "NUL"
+const emptyCredentialFileName = ".empty-credential"
+
+// credentialMountFallback returns a bind-mount source for an optional host
+// credential file that is absent. POSIX can bind /dev/null directly. Windows'
+// NUL device is not a path, so Compose parses it as a named volume and rejects
+// the project; a zero-byte file under DECEPTICON_HOME stays a valid bind.
+func credentialMountFallback(home string) (string, error) {
+	return credentialMountFallbackFor(runtime.GOOS, home)
+}
+
+func credentialMountFallbackFor(goos, home string) (string, error) {
+	if goos != "windows" {
+		return "/dev/null", nil
 	}
-	return "/dev/null"
+	path := filepath.Join(home, emptyCredentialFileName)
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		return "", fmt.Errorf("prepare empty credential mount: %w", err)
+	}
+	return path, nil
 }
 
 // Indirected so tests can swap WSL detection without touching the
@@ -283,7 +297,11 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 
 	// 2.6. Set CLAUDE_CREDENTIALS_VOLUME for conditional mount in docker-compose.
 	// When the credentials file exists, mount it into litellm. Otherwise mount
-	// /dev/null (NUL on Windows) so docker doesn't create it as a directory.
+	// a null source so docker doesn't create it as a directory.
+	credentialFallback, err := credentialMountFallback(home)
+	if err != nil {
+		return err
+	}
 	userHome, homeErr := os.UserHomeDir()
 	if homeErr != nil {
 		// A failed home-dir resolution must not fall through to a relative
@@ -291,14 +309,14 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		// mis-mount. Skip the optional host credential mounts; onboarding can
 		// supply them later.
 		ui.Warning("Could not resolve home directory; skipping host credential mounts: " + homeErr.Error())
-		_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", nullDevice())
-		_ = os.Setenv("CODEX_AUTH_VOLUME", nullDevice())
+		_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
+		_ = os.Setenv("CODEX_AUTH_VOLUME", credentialFallback)
 	} else {
 		credsPath := filepath.Join(userHome, ".claude", ".credentials.json")
 		if _, statErr := os.Stat(credsPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "claude_code") {
 			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credsPath)
 		} else {
-			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", nullDevice())
+			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 		}
 
 		// Same pattern for the Codex CLI credential store at ~/.codex/auth.json.
@@ -308,7 +326,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		if _, statErr := os.Stat(codexAuthPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "chatgpt") {
 			_ = os.Setenv("CODEX_AUTH_VOLUME", codexAuthPath)
 		} else {
-			_ = os.Setenv("CODEX_AUTH_VOLUME", nullDevice())
+			_ = os.Setenv("CODEX_AUTH_VOLUME", credentialFallback)
 		}
 	}
 
@@ -316,7 +334,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// A native-selected profile overrides home discovery, including Windows
 	// account files explicitly translated for a WSL launcher. Other accounts
 	// stay unmounted. Ordinary CLI startup keeps its existing discovery.
-	applyDesktopAccountFile(desktopRuntime)
+	applyDesktopAccountFile(desktopRuntime, credentialFallback)
 
 	// 2.6. One-time GitHub star ask. Idempotent across launches — the
 	// ack file at $DECEPTICON_HOME/.starred suppresses the prompt
