@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed tolerance for id-less tool calls ([issue #1321](https://github.com/BitterSecurity/Decepticon/issues/1321)): the `patch-tool-calls` slot now synthesizes a `call_...` id for tool calls that arrive without one (valid per the LangChain spec; seen from some OpenAI-compatible gateways in streaming deltas) before tool execution constructs the matching `ToolMessage`, instead of failing the run with a pydantic validation error. Well-formed calls pass through unchanged, and dangling-call patching behavior is inherited from upstream `PatchToolCallsMiddleware`. Local standalone verification passed (crash repro, sanitization, sync/async hooks, `before_agent` history handling); the full workspace suite was not run locally because `uv sync` downloads timed out in the contributor environment — see the linked PR for exact-head checks when available.
+
 - Proposed PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
 
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
