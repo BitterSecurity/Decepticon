@@ -18,9 +18,9 @@ The pinned LiteLLM base image also lacks `yaml`, which `litellm_dynamic_config.p
 
 ## Remaining gates
 
-The Python agent sends its configured per-request output cap as `max_tokens`. A different client that sends only `max_completion_tokens` has that field dropped by the Z.AI proxy route and loses its cap. The rebuilt proxy, real Z.AI response, and Rust preview's Z.AI request shape have not been measured.
+The Python agent sends its configured per-request output cap as `max_tokens`. A different client that sends only `max_completion_tokens` has that field dropped by the Z.AI proxy route and loses its cap. The rebuilt proxy has now been measured against a local mock provider as described below. A real Z.AI response and the Rust preview's provider-side request shape remain unmeasured.
 
-The changed Decepticon LiteLLM image has not been rebuilt or exercised through the full proxy route. A real Z.AI credential was unavailable, so no provider-backed completion was measured. These gates remain open for a merge-ready PR.
+The changed Decepticon LiteLLM image has been rebuilt and exercised through the full proxy route against a local mock. A real Z.AI credential was unavailable, so provider-backed completion and provider-side output-cap enforcement remain unmeasured.
 
 ## Latest main integration (2026-12-08)
 
@@ -37,3 +37,27 @@ no new dependency installation was needed for those suites.
 C: had 5,312,749,568 bytes free after these tests, below the user-set 5 GiB
 full-build admission. The changed LiteLLM image, full proxy route, and real
 Z.AI response remain unmeasured. This PR remains a draft.
+
+## Rebuilt image and proxy measurement (2026-12-12)
+
+On branch head `967e3bf8` after merging remote main `4a324ad0`, the model
+catalog generation check reported 209 public models and four clean outputs;
+all 12 catalog tests passed in a disposable Python 3.13 RAM environment.
+
+The shared build coordinator admitted and completed a local Docker build of
+`containers/litellm.Dockerfile` from this branch. The resulting image
+`decepticon-litellm-zai-1291:verify` has manifest-list digest
+`sha256:5efe45f9dec4885ed6af46f8792f191850c575289e627ff07614681804a797ad`.
+Inside that image, Python imported `yaml` and `litellm_dynamic_config`, and
+reported PyYAML `6.0.3`.
+
+The image's `/app/litellm_startup.py` then started the real LiteLLM proxy with
+a temporary single-route `zai/GLM-4.7` config, a local mock upstream and a
+disposable key. A `POST /chat/completions` returned HTTP 200 with `mock-ok`.
+The mock upstream received `/v1/chat/completions` with `max_tokens: 200` and
+no `max_completion_tokens`. The test container, config, log and mock server
+were removed after the run. This measures image packaging, dynamic startup,
+route selection and the proxy's outgoing request shape. It does not measure a
+real Z.AI response or provider-side cap enforcement; no Z.AI credential was
+available. The PR remains draft pending that provider check or an explicit
+review decision accepting this limitation.
