@@ -15,7 +15,7 @@ use decepticon_quantum_runtime::{
         backend::admitted_engagement_backend, local::LocalBindingResolver, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    step_budget,
+    step_budget, verification,
     web::admitted_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
@@ -31,6 +31,7 @@ struct SpecialistEnvironment {
     backend: BackendRef,
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
+    verification_tool: Option<ToolRef>,
     browser_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
 }
@@ -68,6 +69,7 @@ struct OpenShellGraphTools {
     backend: BackendRef,
     bash: Vec<ToolRef>,
     web: Vec<ToolRef>,
+    verification: ToolRef,
     browser: Vec<ToolRef>,
     notification: MiddlewareRef,
 }
@@ -96,19 +98,24 @@ impl SpecialistEnvironment {
             claude_compat_enabled(),
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
+        let mut tools = Vec::new();
+        if roles::has_workspace_verification(name) {
+            tools.extend(self.verification_tool.clone());
+        }
+        tools.extend(roles::tools_for_role(
+            name,
+            &self.bash_tools,
+            &self.web_tools,
+            &self.browser_tools,
+            &self.backend,
+        ));
         let options = AgentBuild {
             model,
             role: role.into(),
             system_prompt: specialist_prompt,
             backend: self.backend.clone(),
             subagents: vec![],
-            tools: roles::tools_for_role(
-                name,
-                &self.bash_tools,
-                &self.web_tools,
-                &self.browser_tools,
-                &self.backend,
-            ),
+            tools,
             model_info,
             step_budget: roles::default_step_budget(name),
             sandbox_notification: if name == "detector" {
@@ -221,6 +228,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
         backend: admitted_engagement_backend(resolver.clone()),
         bash: admitted_bash_tools(resolver.clone()),
         web: admitted_web_tools(resolver.clone()),
+        verification: verification::admitted_tool(resolver.clone()),
         browser: admitted_browser_tools(
             resolver.clone(),
             &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
@@ -277,6 +285,7 @@ fn main() {
             backend,
             specialist_bash_tools,
             specialist_web_tools,
+            verification_tool,
             specialist_browser_tools,
             sandbox_notification,
         ) = openshell_graph_tools()?
@@ -285,6 +294,7 @@ fn main() {
                     tools.backend,
                     tools.bash,
                     tools.web,
+                    Some(tools.verification),
                     tools.browser,
                     Some(tools.notification),
                 )
@@ -294,6 +304,7 @@ fn main() {
                     Arc::new(StateBackend),
                     Vec::new(),
                     Vec::new(),
+                    None,
                     Vec::new(),
                     None,
                 )
@@ -305,6 +316,7 @@ fn main() {
             backend: backend.clone(),
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
+            verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
         };

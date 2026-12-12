@@ -845,6 +845,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "data-encoding",
+"fancy-regex",
  "futures",
  "hmac 0.12.1",
  "indexmap",

@@ -65,6 +65,10 @@ pub fn graph_role(name: &str) -> &str {
     }
 }
 
+pub fn has_workspace_verification(name: &str) -> bool {
+    matches!(name, "verifier" | "finding_verifier")
+}
+
 /// Built-in roles whose Python factories declare `BASH_TOOLS`.
 pub fn has_bash(name: &str) -> bool {
     matches!(
