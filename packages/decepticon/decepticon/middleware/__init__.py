@@ -37,6 +37,7 @@ from decepticon.middleware.scan_resume import ScanResumeManager
 from decepticon.middleware.skillogy import SkillogyMiddleware, maybe_install_skillogy
 from decepticon.middleware.skills import SkillsMiddleware
 from decepticon.middleware.time_window import TimeWindowMiddleware
+from decepticon.middleware.tool_call_ids import ToolCallIdSanitizingMiddleware
 from decepticon.middleware.untrusted_output import UntrustedOutputMiddleware
 
 __all__ = [
@@ -61,6 +62,7 @@ __all__ = [
     "SkillogyMiddleware",
     "SkillsMiddleware",
     "TimeWindowMiddleware",
+    "ToolCallIdSanitizingMiddleware",
     "UntrustedOutputMiddleware",
     "maybe_install_skillogy",
     "BoundedOutputMiddleware",
