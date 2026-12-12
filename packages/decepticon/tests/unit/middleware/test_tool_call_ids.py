@@ -13,7 +13,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
 from decepticon.middleware.tool_call_ids import (
     ToolCallIdSanitizingMiddleware,
@@ -126,5 +126,95 @@ class TestMiddlewareHooks:
     def test_before_agent_noop_when_ids_present(self) -> None:
         middleware = ToolCallIdSanitizingMiddleware()
         ai = _ai_with_tool_calls(_tc("bash", "call_1"))
-        state = {"messages": [HumanMessage(content="hi"), ai]}
+        answered = ToolMessage(content="ok", tool_call_id="call_1")
+        state = {"messages": [HumanMessage(content="hi"), ai, answered]}
         assert middleware.before_agent(state, None) is None
+
+    def test_before_agent_patches_dangling_valid_id_call(self) -> None:
+        # A valid-id call with no answering ToolMessage is dangling;
+        # the inherited upstream patcher must still repair it. This pins
+        # the delegation so the sanitizer cannot suppress it.
+        middleware = ToolCallIdSanitizingMiddleware()
+        ai = _ai_with_tool_calls(_tc("bash", "call_1"))
+        state = {"messages": [HumanMessage(content="hi"), ai]}
+        update = middleware.before_agent(state, None)
+        assert update is not None
+        patched = [m for m in update["messages"] if isinstance(m, ToolMessage)]
+        assert patched and patched[0].tool_call_id == "call_1"
+        assert patched[0].status == "error"
+
+
+class TestStreamingAssembly:
+    """Distinguish a gateway-omitted id from an id lost while assembling
+    streamed deltas (issue #1321), on the locked langchain-core."""
+
+    def test_delta_assembly_preserves_id_from_first_chunk(self) -> None:
+        first = AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                {"name": "bash", "args": "", "id": "call_1", "index": 0, "type": "tool_call_chunk"},
+            ],
+        )
+        rest = AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                {
+                    "name": None,
+                    "args": '{"command": "echo hi"}',
+                    "id": None,
+                    "index": 0,
+                    "type": "tool_call_chunk",
+                },
+            ],
+        )
+        merged = first + rest
+        assert merged.tool_calls[0]["id"] == "call_1"
+        assert merged.tool_calls[0]["args"] == {"command": "echo hi"}
+
+    def test_missing_id_replay_through_agent(self) -> None:
+        # Equivalent integration replay for a gateway whose stream:true
+        # deltas never carry an id: the merged call has id=None, and the
+        # run must still execute the tool instead of crashing when the
+        # matching ToolMessage is constructed.
+        from langchain.agents import create_agent
+        from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+        from langchain_core.tools import tool
+
+        @tool
+        def echo(text: str) -> str:
+            """Echo text uppercased."""
+            return text.upper()
+
+        class FakeToolModel(GenericFakeChatModel):
+            def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN202
+                return self
+
+        model = FakeToolModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "echo",
+                                "args": {"text": "hi"},
+                                "id": None,
+                                "type": "tool_call",
+                            }
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            tools=[echo],
+            middleware=[ToolCallIdSanitizingMiddleware()],
+        )
+        result = agent.invoke({"messages": [{"role": "user", "content": "say hi"}]})
+        tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+        assert len(tool_messages) == 1
+        assert tool_messages[0].tool_call_id.startswith("call_")
+        assert tool_messages[0].content == "HI"
+        assert result["messages"][-1].content == "done"
