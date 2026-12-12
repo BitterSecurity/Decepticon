@@ -24,6 +24,13 @@ pagefile growth but may make a cold build slower. Shared target locks can also
 make concurrent builds wait. The cache itself still grows with dependencies,
 features, profiles and compiler versions; monitor free space before full builds.
 
+On WSL 2, check the host drive with `df -h /mnt/c` before a build. `df -h /`
+shows the Linux virtual disk's maximum capacity and can report ample free
+space while Windows C: is nearly full. The build-slot coordinator checks both
+when installed. WSL's virtual disk grows as Linux writes data; shrinking or
+reconfiguring that disk requires separate machine-level coordination and is
+outside this wrapper.
+
 When `$HOME/.local/bin/with-build-slot` exists, the wrapper uses it for the
 machine's disk admission and build serialization. `DECEPTICON_BUILD_SLOT` can
 point to another local coordinator. Without either, Cargo runs directly and
@@ -34,3 +41,7 @@ The wrapper only changes local development compilation. Keep the required
 full Cargo, Docker, provider, OpenShell and CLI/TUI checks for the v3 release,
 using the release instructions and recording actual results. Do not delete
 shared caches, worktrees or verified artifacts while another task uses them.
+
+References: [Cargo build cache](https://doc.rust-lang.org/cargo/reference/build-cache.html),
+[Cargo profiles](https://doc.rust-lang.org/cargo/reference/profiles.html), and
+[Microsoft WSL disk space](https://learn.microsoft.com/en-us/windows/wsl/disk-space).
