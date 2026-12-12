@@ -93,9 +93,8 @@ normal Decepticon stack. With its live `/v1`, key file and recorded spend, the
 opt-in Rust test `live_litellm_spend_blocks_at_cap` passed (1/1): a $0.0008
 engagement cap rejected the graph call with `Budget exceeded` before the
 counting model ran (zero calls). This measures the live LiteLLM read path,
-priced-route check, and Quantum budget middleware together. The final Docker
-image and live CLI/TUI path remain unmeasured; the default Compose backend is
-still Python.
+priced-route check, and Quantum budget middleware together. The live CLI/TUI
+path remains unmeasured; the default Compose backend is still Python.
 
 On this merged-main source, `cargo +1.100 test --locked --all-targets
 -- --test-threads=1` and `cargo +1.100 clippy --locked --all-targets --
@@ -106,3 +105,13 @@ found no new blocking defect in route pricing, spend parsing or graph wiring.
 It confirmed that spend failures still skip enforcement by design, and that
 inventory pricing is cached for 60 seconds. The isolated Compose containers,
 network, and temporary key/configuration files were removed after testing.
+
+The final `containers/quantum-agent.Dockerfile` build passed on the same source
+in 12 minutes 50 seconds. Local image
+`sha256:1ac48d2f9886936155160a8a72650542ed446f4fdd1b72e37f4ad194f02e6dbd`
+ran as UID 10001. With a disposable model key, a forced local test route and
+the $0.0008 engagement cap set, its health check reached `healthy`, `GET /ok`
+returned HTTP 200, and `POST /assistants/search` returned HTTP 200 with 21
+registered assistants. This startup smoke did not call a provider or exercise
+the CLI/TUI. The temporary container and key file were removed; the verified
+image remains available locally for follow-up work.
