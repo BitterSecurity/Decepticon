@@ -1,7 +1,10 @@
 # Rust artifact registry core verification
 
-Measured on 2026-12-08 KST from the isolated `feat/quantum-artifact-registry-core`
-branch, based on Decepticon `main` `7dc600e21ab1c95def03165ef12342174da5e8f2`.
+Reference parity was measured on 2026-12-08 KST from the isolated
+`feat/quantum-artifact-registry-core` branch, initially based on Decepticon
+`main` `7dc600e21ab1c95def03165ef12342174da5e8f2`. Rust regression gates
+were repeated on 2026-12-12 KST after merging `main`
+`f5321cc2c64e706adbb51c4271e2e114a4109314` into the branch.
 The Rust module is a pure state and rendering port. It is not registered in
 the Quantum graph and cannot publish files or migrate checkpoints yet.
 
@@ -30,7 +33,7 @@ The actual Python `artifacts/registry.py` transitions were also replayed with
 the fixture's fixed UUIDs. Full model dumps matched all six stored stages:
 created, committed, renamed draft, renamed commit, reporter edit, and pinned
 linked creation. This verifies the reference fixture against current Python
-source; it does not establish that the Rust implementation passes its tests.
+source. The Rust implementation passed the gates below.
 
 Four direct Pydantic `model_validate` probes rejected an unpaired pinned
 link, a finding without severity, an empty title, and an empty actor. The
@@ -40,20 +43,34 @@ negative Rust tests cover these inputs, an invalid hash, and a malformed
 nested registry. Independent static correctness and no-comments reviews
 passed. The isolated Rust module run below exercised these tests.
 
-## Pending Rust gates
+## Rust gates on the current branch
 
-`cargo +1.100 fmt --all -- --check`, locked offline Cargo metadata, and
-`git diff --check` passed. An independent static review found and then
-rechecked fixes for nested schema constraints, float formatting, and wide
-integer preservation. This is not a Rust test or runtime pass.
+`cargo +1.100 fmt --all -- --check` and `git diff --check` passed. An
+independent static review found and then rechecked fixes for nested schema
+constraints, float formatting, and wide integer preservation.
 
-The shared build coordinator requires at least 5 GiB free on Windows C:.
-Full runtime compilation, library regression, representative API serialization
-and runtime Clippy were not exercised by the isolated verifier. Both
-`serde_json/preserve_order` and `arbitrary_precision` are crate-wide feature
-changes; the full library suite and representative API serialization must
-pass before this branch can be offered as a ready PR. Real model, OpenShell,
-CLI/TUI, and checkpoint import/resume parity remain v3.0.0 gates.
+Using the shared build coordinator with Windows C: above the user's 5 GiB
+admission, `CARGO_INCREMENTAL=0` and `CARGO_BUILD_JOBS=2`:
+
+- `cargo +1.100 test --locked -p decepticon-quantum-runtime artifact::tests`
+  passed all 10 artifact tests. The initial offline attempt stopped before
+  compilation because `hashbrown 0.16.1` was absent locally; the online retry
+  downloaded it and passed.
+- `cargo +1.100 test --locked --offline --all-targets` passed (exit 0),
+  including the `operator_api` integration target. This covers the crate-wide
+  `serde_json/preserve_order` and `arbitrary_precision` changes in the local
+  runtime suite.
+- `cargo +1.100 clippy --locked --offline --all-targets -- -D warnings`
+  passed (exit 0).
+
+The focused build's per-worktree Cargo target reached about 5.1 GiB, while
+its `debug/incremental` output stayed empty. The build coordinator recorded
+Windows C: free falling from 13,921,837,056 to 9,058,160,640 bytes during
+the focused run. This is a per-task cache cost and does not establish a
+release image size or memory footprint.
+
+This module is still not registered in the Quantum graph. Real model,
+OpenShell, CLI/TUI, and checkpoint import/resume parity remain v3.0.0 gates.
 
 
 ## Stored revision Markdown verification
