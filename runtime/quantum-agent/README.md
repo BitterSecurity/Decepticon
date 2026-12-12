@@ -126,6 +126,13 @@ identity, rechecks the live binding on reuse, and closes the old transport
 when the approved RoE changes. This still uses the existing Python sandbox
 image; replacing that daemon and
 registering the per-run binding in the default server remain.
+The Rust engagement policy now asks OpenShell v0.1.12 to fail startup if
+Landlock cannot enforce the filesystem rules and selects workload UID:GID
+1000:1000. Both settings are part of the canonical policy hash, so an older
+sandbox name is never silently reused. Admission checks the gateway's
+effective policy, loaded acknowledgment, and resolved workload identity.
+The sandbox image provides a writable `/workspace` for that nonroot process;
+the default Python Compose service keeps its existing root-run behavior.
 `sandbox::backend` adapts that admitted binding to the Harness
 `SandboxTransport` so the same verified OpenShell session can back its remote
 filesystem tools. `admitted_engagement_backend` resolves the approved binding
@@ -317,7 +324,7 @@ in the same change, keeping the user workspace and checkpoint migration safe.
   bridge to the sandbox daemon. The former Rust HTTP-only tmux prototype was
   removed because it did not implement that active execution path. The Rust
   `sandbox` module uses the admitted SDK bridge transport on the pinned
-  official v0.1.11 SDK. `sandbox::client` maps execute, binary file
+  official v0.1.12 SDK. `sandbox::client` maps execute, binary file
   transfer, tmux, background jobs and session logs onto that transport and
   keeps a workspace-scoped job mirror. Trusted local admission and the Harness
   filesystem adapter are implemented. Gateway health and assistant registration

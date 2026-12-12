@@ -1,0 +1,110 @@
+# Rust OpenShell startup policy verification
+
+The Rust engagement compiler now writes `landlock.compatibility` as
+`hard_requirement` and selects process UID:GID `1000:1000`. These fields are in
+the canonical policy hash. The sandbox name and binding change when upgrading
+from the earlier Rust policy, so the resolver creates a new sandbox rather than
+reusing an old one. It leaves the approved workspace and old sandbox intact.
+
+OpenShell v0.1.11 applies Landlock and process settings only when a sandbox
+starts. Its `hard_requirement` mode fails startup if Landlock cannot build or
+enforce the filesystem rules. The Docker driver accepts numeric users when
+both user and group are specified. The gateway reports the resolved UID:GID in
+the `WorkloadIdentity` condition. Rust admission now requires that condition
+to say `1000:1000` before it accepts a target sandbox. The existing effective
+policy and loaded-revision checks also reject a missing or weaker Landlock or
+process block. See the [v0.1.11 policy schema](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/schema)
+and [startup policy behavior](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/manage-policies).
+
+The sandbox Dockerfile already makes `/workspace` writable with mode `1777`.
+Its entrypoint now skips the legacy recursive `chmod` for the nonroot
+OpenShell workload, sets `HOME=/workspace`, and uses `umask 0022`. The default
+Python Compose service keeps its root-run entrypoint path and `umask 0000`.
+
+## Local checks
+
+- `cargo +1.100 test --locked -p decepticon-quantum-runtime --lib` passed 292
+  tests with one Docker-dependent test ignored. The focused `sandbox::` run
+  passed 26 tests before the final binding test was added.
+- `cargo +1.100 clippy --locked -p decepticon-quantum-runtime --lib --bins -- -D warnings`
+  passed.
+- `cargo +1.100 fmt --all -- --check`, the entrypoint `bash -n` check, and
+  `git diff --check` passed.
+- A host-side nonroot entrypoint run printed `uid=1000 home=/workspace
+  umask=0022`. It did not run inside OpenShell.
+- The OpenShell 0.1.11 release CLI archive matched its published SHA-256
+  manifest. `openshell policy lint` accepted a JSON policy built from the
+  Python-recorded fixture plus the two new Rust startup fields. Offline lint
+  does not check the image, gateway, or driver.
+- After merging `main` at `3022d2c2dfad7deade7fd0ce8f24fb1974d7a92b`,
+  the entrypoint `bash -n`, Rust format check, and `git diff --check` passed.
+  This was a source check; the Rust tests and Clippy above predate that merge.
+- After merging current `main` at `77981e7c69e4e3053ce9b133a8b725de4d3cc079`,
+  Rust format, entrypoint syntax, and diff checks passed. Cargo tests and
+  Clippy on the combined source remain pending because C: was about 7.4 GiB,
+  below the then-current shared Cargo threshold.
+
+## Remaining measurements
+
+The current published sandbox image is stale. Prior live work found a
+root-owned `/workspace` and missing managed startup script. A current-source
+image must be built before a v0.1.11 sandbox can confirm `id -u`, the gateway
+`WorkloadIdentity`, allowed workspace writes, denied outside writes, and
+allowed and denied network destinations. The shared build coordinator currently requires 5 GiB free on Windows C:
+for Cargo and full image builds, as requested by the user on 2026-12-08.
+The earlier measured free space was 20,037,484,544 bytes under the previous
+25 GiB full-image threshold. Current C: measured 4.92 GiB after merging
+main through PR #1308, below the new 5 GiB threshold. No final image
+build or live policy claim is made here. The default Compose service still runs Python, and
+this is not a v3.0.0 release.
+
+- On current main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`, a clean
+  verification worktree merged this PR branch without rewriting it. Only
+  `CHAGELOG.md` conflicted; both entries were retained. Rustfmt, entrypoint
+  shell syntax, and `git diff --check` pass. Source review found a fail-open
+  helper path when the compiled policy lacks `process`; the candidate now
+  rejects that state and tests it directly. Cargo and Clippy were pending
+  at that point because C: was 4.92 GiB free.
+
+- On source head `8262e707`, the actual entrypoint ran locally under UID:GID
+  1000:1000 with `SANDBOX_DAEMON=0` and printed `uid=1000 gid=1000
+  home=/workspace umask=0022`. This checks host entrypoint behavior only; it
+  does not measure the final image or kernel Landlock enforcement.
+
+## Current-source Rust verification
+
+- The focused missing/root workload-identity regression passed 1/1 on code
+  head `8262e707`. The broader `sandbox::` suite passed 27/27.
+- The serial library suite passed 368 tests with six existing tests
+  explicitly ignored. `cargo +1.100 clippy --locked -p
+  decepticon-quantum-runtime --lib --bins -- -D warnings` passed in 1m 37s.
+  All Cargo commands used the shared build coordinator and a RAM target.
+- Later PR commits only updated this evidence; the Rust source, lockfile,
+  and sandbox entrypoint are unchanged. C: fell to 5,313,736,704 bytes
+  after Clippy, below the 5 GiB admission. The final image and live
+  OpenShell policy measurements remain open.
+
+## OpenShell v0.1.12 follow-up (2026-12-12)
+
+The current stable upstream release is v0.1.12 (tag commit
+`2b9b535669d7348d109ca3193a8114eb30d53435`, published 2026-12-08).
+The gateway, supervisor and sandbox `0.1.12` image manifests were available.
+This branch aligns those images with the Rust SDK tag. Upstream changed
+application-ingress route reports and requires the gateway and supervisor to
+be upgraded together. It also fixed Landlock best-effort failure reporting and
+seccomp startup behavior. This is a source update, not a live admission result;
+the Cargo lock refresh completed with six OpenShell crates moved to the
+release commit; locked offline metadata, Rustfmt and diff checks passed.
+After merging Decepticon main `88f75014`, a current-head focused
+`scripts/dev-rust.sh --focused +1.100 check --locked --lib` completed in 2m 00s
+with the public Quantum Agent/Harness packages and OpenShell SDK at the
+v0.1.12 commit. It used the shared Cargo target and two build jobs. The
+Compose file also passed `docker compose -f docker-compose.yml config --quiet`
+using a temporary `.env.example` symlink, which was removed after rendering.
+
+The queued `sandbox::` test was refused before compilation (exit 75): C: had
+3.8 GiB free against the user-set 5 GiB admission after another shared Windows
+build. The updated image and live allowed/denied workload checks are still
+pending. Historical v0.1.11 measurements above remain historical evidence.
+
+Source: https://github.com/ai-openshell/openshell/releases/tag/v0.1.12
