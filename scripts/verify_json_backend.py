@@ -5,7 +5,6 @@ from importlib import metadata
 import meteorjson
 import orjson
 
-
 if orjson is not meteorjson:
     raise SystemExit("orjson imports did not resolve to meteorjson")
 
