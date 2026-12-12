@@ -1,0 +1,7 @@
+{
+  "metadata_raw": "{\"tiny\":1e-7,\"small\":1e-5,\"fixed\":1e-4,\"large\":1e16,\"integral\":1e15,\"negative_zero\":-0.0,\"wide_positive\":18446744073709551616,\"wide_negative\":-9223372036854775809,\"overprecise\":1.234567890123456789,\"overprecise_tenth\":0.10000000000000001}",
+  "canonical_utf8": "{\"body\":\"Evidence body\\n\",\"kind\":\"finding\",\"links\":[],\"metadata\":{\"fixed\":0.0001,\"integral\":1000000000000000.0,\"large\":1e+16,\"negative_zero\":-0.0,\"overprecise\":1.2345678901234567,\"overprecise_tenth\":0.1,\"small\":1e-05,\"tiny\":1e-07,\"wide_negative\":-9223372036854775809,\"wide_positive\":18446744073709551616},\"severity\":\"high\",\"slug\":\"tenant-read\",\"title\":\"Tenant Ω read\"}",
+  "canonical_sha256": "56a5ea793ffec90a9ae771a04e27e487b95bdbacacfdf279efe591c17de182df",
+  "markdown": "---\n\"tiny\": 1e-07\n\"small\": 1e-05\n\"fixed\": 0.0001\n\"large\": 1e+16\n\"integral\": 1000000000000000.0\n\"negative_zero\": -0.0\n\"wide_positive\": 18446744073709551616\n\"wide_negative\": -9223372036854775809\n\"overprecise\": 1.2345678901234567\n\"overprecise_tenth\": 0.1\n\"schema_version\": 2\n\"document_type\": \"finding\"\n\"document_uuid\": \"00000000-0000-4000-8000-000000000002\"\n\"id\": \"FIND-01\"\n\"revision\": 1\n\"content_hash\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n\"title\": \"Tenant Ω read\"\n\"slug\": \"tenant-read\"\n\"links\": []\n\"severity\": \"high\"\n---\n\nEvidence body\n",
+  "markdown_sha256": "7245657884d2c1dc511d1b1dd3c91373b36423521409f01abfbbae6ec670f32c"
+}

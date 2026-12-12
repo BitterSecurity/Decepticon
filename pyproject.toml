@@ -12,6 +12,8 @@ dependencies = [
     "decepticon",
     "decepticon-core",
     "decepticon-sdk",
+    # Temporary maintained orjson-compatible shim for transitive LangGraph imports.
+    "meteorjson[orjson]>=3.13.0,<4",
 ]
 
 [project.optional-dependencies]
@@ -27,6 +29,10 @@ openshell = ["decepticon[openshell]"]
 # packages live under ``packages/*`` and are built per their own
 # ``[tool.hatch.build.targets.wheel]`` configs.
 package = false
+required-version = ">=0.13.14"
+# LangGraph packages still declare orjson. Use the maintained compatibility
+# shim until the Python runtime is retired and no transitive import needs it.
+exclude-dependencies = ["orjson"]
 
 [tool.uv.workspace]
 members = ["packages/*"]
