@@ -39,6 +39,18 @@ retries failed log reads, adds completed output to the conversation once,
 and writes `background_complete` custom stream events. The server supplies
 it only with the admitted OpenShell binding; its current coordinator role
 does not declare this slot.
+The coordinator now registers `ops_start`, `ops_stop`, `ops_status`, and
+`ops_cleanup_engagement` only when the launcher-owned OpsControl Unix socket
+accepts a connection. The Rust client uses HTTP over that socket and passes
+the run's engagement name from trusted execution context; specialists never
+receive these tools. An absent implicit socket leaves the development server
+without these tools. An explicitly configured socket, or a present default
+socket, stops startup if the server cannot connect to it. The
+`opscontrol-notification` slot reports running,
+stopped, and unknown transitions on the next model turn without exposing
+another engagement's registry entries. The default Compose stack still uses
+the Python agent and does not mount the socket into the experimental Rust
+container. Live launcher and CLI/TUI checks remain required before cutover.
 `EngagementContextMiddleware` now declares the launcher and benchmark context
 channels, hydrates the run's engagement, workspace, language, target and
 current authorization into checkpoint state, and checks the optional
@@ -49,12 +61,11 @@ launcher revocation replaces historical approval. The local deconfliction
 reader accepts only a validated `/workspace` path; native browser startup
 and report scope context still need the Rust replacements.
 
-`opplan` now models the full objective and fact JSON records and validates
+`opplan` models the full objective and fact JSON records and validates
 dependency, parent, fact and completion graphs. Its ready-leaf order matches
-Python-recorded plans. It is a domain foundation for `commit_opplan`,
-`update_objective` and guarded `task()` dispatch. The coordinator registers
-those tools, workflow pins, and plan loading; live CLI/TUI parity remains a
-v3 gate.
+Python-recorded plans. The coordinator registers `commit_opplan`,
+`update_objective`, guarded `task()` dispatch, workflow pins, and persistent
+plan loading. Live CLI/TUI parity remains a v3 gate.
 The `search` module ports the Python search session and receipt checkpoint
 records, task-event merge rules, plan review, and objective readiness. The
 coordinator does not yet register the SearchRuntime middleware or artifact

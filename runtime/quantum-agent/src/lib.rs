@@ -18,6 +18,8 @@ pub mod model_output;
 pub mod model_override;
 pub mod operator_api;
 pub mod opplan;
+#[cfg(unix)]
+pub mod opscontrol;
 pub mod planning;
 pub mod prompt_injection_shield;
 pub mod references;
@@ -40,4 +42,6 @@ pub mod web;
 pub mod workflow;
 pub mod workspace;
 
-pub use agent::{AgentBuild, build_agent, build_autohunt_agent, build_delegated_agent};
+pub use agent::{
+    AgentBuild, build_agent, build_agent_with_ops, build_autohunt_agent, build_delegated_agent,
+};
