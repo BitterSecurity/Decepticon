@@ -201,6 +201,7 @@ mod tests {
             tools: tools_for_role("decepticon"),
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: None,
