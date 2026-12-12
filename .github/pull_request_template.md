@@ -49,6 +49,11 @@ are reasons to close the PR. See
 If you genuinely could not run a part of the change locally, say so
 explicitly here and name what you did instead.
 
+For a change to existing code, name the affected behavior that should stay
+the same. Run the same focused check with the same expected result on the base
+and proposed revisions, and record the outcome on each. If you could not run
+the baseline, say what remains unverified.
+
 <!--
 Example that meets the bar:
 

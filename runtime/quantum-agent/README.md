@@ -1,5 +1,20 @@
 # Quantum Agent runtime migration
 
+The `artifact` module now contains the pure document registry and revision
+transitions that mirror the Python search coordinator. Rust fixtures record actual
+Python create, commit, rename, reporter edit, and pinned link results. The
+module does not register tools or materialize files in OpenShell. The Python
+search coordinator remains the only active artifact writer until the Rust
+search middleware, admitted file backend, and checkpoint migration pass the
+v3.0.0 release gates.
+
+Artifact metadata uses insertion order for Python-compatible Markdown bytes,
+including nested JSON objects. The crate enables `serde_json/preserve_order`
+and `arbitrary_precision` to retain Python's wide metadata integers. Since
+these features also change JSON value behavior in other runtime modules, full
+runtime and JSON projection regression checks are
+required before integrating this module into the live search path.
+
 This crate is the first executable boundary for the ongoing Decepticon OSS Rust
 port. `agent` constructs a Quantum
 Agent Harness graph with a role prompt, backend, explicit tools and subagents.
@@ -231,13 +246,40 @@ final answer, even if the per-turn message budget has not been reached.
 Run-level overrides and checkpoint resume still need parity validation.
 
 The runtime uses published
-[`quantum-agent-harness` 0.0.2](https://crates.io/crates/quantum-agent-harness/0.0.2),
+[`quantum-agent-harness` 0.0.3](https://crates.io/crates/quantum-agent-harness/0.0.3),
 [`quantum-agent-api` 0.0.1](https://crates.io/crates/quantum-agent-api/0.0.1), and
 [`quantum-agent-sdk` 0.0.1](https://crates.io/crates/quantum-agent-sdk/0.0.1).
 It calls the Harness agent constructor with Decepticon's explicit tools and
 middleware, rather than the preassembled preset. Exact versions are declared
 in `Cargo.toml`; registry checksums are locked in `Cargo.lock`.
 Rust 1.100 or newer is required.
+
+## Legacy checkpoint preflight
+
+Before replacing the Python service, run the read-only Rust inventory against
+both local APIs while no runs are active. Start the Rust development API
+separately and publish it on host port 2025; the default Compose stack still
+starts only the Python agent API on port 2024.
+
+```sh
+cargo run --locked --manifest-path runtime/quantum-agent/Cargo.toml \
+  --bin legacy_checkpoint_audit -- \
+  http://127.0.0.1:2024 http://127.0.0.1:2025
+```
+
+The command pages through the legacy `/threads/search` route, reads each
+thread's state, rechecks its update timestamp, and compares its state key names with the Quantum
+`decepticon` assistant schema. It prints counts for completed, empty,
+pending, busy, error and malformed threads, plus unsupported key names and
+their counts. It never prints checkpoint values, messages, metadata, API
+addresses, or thread IDs. It does not modify either service or decode `.pckl`
+files. The report's `migration_supported` field remains `false`: an idle
+thread with matching key names is still not proven safe to resume in Rust.
+An API error, changed thread, changed target schema, or duplicate thread ID
+across pages ends the audit without a partial report. Pagination has no
+snapshot guarantee, so a thread deleted or inserted while the audit runs can
+still be missed; stop runs and avoid thread changes during the inventory.
+Keep the Python checkpoint volume and host workspaces intact for rollback.
 
 ## Local Docker integration
 
