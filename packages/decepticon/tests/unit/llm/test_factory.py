@@ -349,11 +349,10 @@ class TestLLMFactory:
             ("venice/claude-sonnet-4-6", 64000),
             ("venice/deepseek-v4-flash", 32768),
             ("nvidia_nim/nvidia/llama-3.1-nemotron-70b-instruct", 4000),
+            ("zai/glm-5.3", 64000),
         ],
     )
-    def test_legacy_model_request_passes_strict_proxy_limit(
-        self, monkeypatch, model_id, limit
-    ) -> None:
+    def test_model_request_passes_strict_proxy_limit(self, monkeypatch, model_id, limit) -> None:
         """Exercise the actual HTTP body; no provider credentials/inference."""
         requests: list[dict] = []
 
@@ -411,6 +410,9 @@ class TestLLMFactory:
             server.server_close()
             thread.join(timeout=2)
         assert len(requests) == 1
+        if model_id.startswith("zai/"):
+            assert requests[0]["max_tokens"] == limit
+            assert "max_completion_tokens" not in requests[0]
 
     def test_ollama_keeps_text_streaming_but_buffers_tool_calls(self, monkeypatch) -> None:
         monkeypatch.delenv("DECEPTICON_LLM_DISABLE_STREAMING", raising=False)
