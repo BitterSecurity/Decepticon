@@ -1,0 +1,66 @@
+{
+  "source": "Python search_policy.py from Decepticon main 75e3f1dd",
+  "session": {
+    "schema_version": 2,
+    "thread_id": "thread-1",
+    "run_id": "run-1",
+    "started_at": "2026-12-08T00:00:00Z",
+    "status": "searching",
+    "plan_revision": 0,
+    "max_dispatches": null,
+    "reviewed_task_ids": [],
+    "reviewed_plan_revision": 1,
+    "disposition": null,
+    "reason": "",
+    "final_attempts": 2
+  },
+  "events": {
+    "other:task": "foreign",
+    "run-1:task-b": "OBJ-B",
+    "run-1:task-a": "OBJ-A"
+  },
+  "current_events": {
+    "run-1:task-b": "OBJ-B",
+    "run-1:task-a": "OBJ-A"
+  },
+  "reviewed": {
+    "schema_version": 2,
+    "thread_id": "thread-1",
+    "run_id": "run-1",
+    "started_at": "2026-12-08T00:00:00Z",
+    "status": "searching",
+    "plan_revision": 3,
+    "max_dispatches": null,
+    "reviewed_task_ids": ["run-1:task-b", "run-1:task-a"],
+    "reviewed_plan_revision": 3,
+    "disposition": null,
+    "reason": "",
+    "final_attempts": 0
+  },
+  "objectives": [
+    {"id": "parent", "status": "pending"},
+    {"id": "a", "status": "pending", "parent_id": "parent", "blocked_by": ["done"]},
+    {"id": "b", "status": "in-progress", "any_of": [["done", "missing"]]},
+    {"id": "c", "status": "pending", "required_fact_ids": ["fact-1"]},
+    {"id": "done", "status": "completed"},
+    {"id": "blocked", "status": "blocked"},
+    {"id": "unknown", "status": "pending", "blocked_by": ["missing"]}
+  ],
+  "facts": [
+    {"id": "fact-1", "verified": true, "evidence_refs": ["evidence/f1.txt"]}
+  ],
+  "ready": ["a", "b", "c"],
+  "receipt": {
+    "schema_version": 2,
+    "thread_id": "thread-1",
+    "run_id": "run-1",
+    "plan_revision": 3,
+    "disposition": "goal_met",
+    "reason": "verified",
+    "goal_finding_uuids": ["finding-1"],
+    "report_document_uuid": "report-1",
+    "report_revision": 4,
+    "report_sha256": "abc123"
+  },
+  "conflict_error": "task event identity cannot be reassigned"
+}
