@@ -125,6 +125,17 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registr
     install -m 0755 /build/target/release/obscura /out/obscura; \
     /out/obscura --version
 
+FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS sandbox-web-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates clang libclang-dev cmake g++ git make perl pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY runtime/sandbox-web/ /build/
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=sandbox-web-cargo-registry \
+    --mount=type=cache,target=/build/target,id=sandbox-web-target \
+    cargo build --release --locked --bin decepticon-sandbox-web \
+    && install -Dm755 target/release/decepticon-sandbox-web /out/decepticon-sandbox-web
+
 FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
 
 # Consolidated package install — one RUN layer to maximize cache hits
@@ -386,6 +397,7 @@ ENV GHIDRA_INSTALL_DIR=/opt/ghidra \
 # resolves in every session (managed OpenShell sessions inherit no PYTHONPATH)
 # while workspace files cannot shadow it.
 COPY packages/decepticon/decepticon_sandbox /usr/local/lib/decepticon-sandbox/decepticon_sandbox
+COPY --from=sandbox-web-build --chmod=0755 /out/decepticon-sandbox-web /usr/local/bin/decepticon-sandbox-web
 RUN python3 -c "import pathlib, sysconfig; pathlib.Path(sysconfig.get_paths()['purelib'], 'decepticon-sandbox.pth').write_text('/usr/local/lib/decepticon-sandbox\n')" \
     && python3 -I -c "import decepticon_sandbox.server, decepticon_sandbox.web, decepticon_sandbox.browser"
 
