@@ -11,9 +11,12 @@ execution, while leaving well-formed calls untouched.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Annotated
 
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
+from langchain_core.tools.base import InjectedToolCallId
+from langgraph.types import Command
 
 from decepticon.middleware.tool_call_ids import (
     ToolCallIdSanitizingMiddleware,
@@ -218,3 +221,180 @@ class TestStreamingAssembly:
         assert tool_messages[0].tool_call_id.startswith("call_")
         assert tool_messages[0].content == "HI"
         assert result["messages"][-1].content == "done"
+
+    @staticmethod
+    def _chunk(name, args, cid, index=0) -> AIMessageChunk:
+        return AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                {"name": name, "args": args, "id": cid, "index": index, "type": "tool_call_chunk"},
+            ],
+        )
+
+    @staticmethod
+    def _merged(chunks) -> AIMessageChunk:
+        merged = chunks[0]
+        for chunk in chunks[1:]:
+            merged = merged + chunk
+        return merged
+
+    def test_delta_assembly_preserves_id_from_last_chunk(self) -> None:
+        merged = self._merged(
+            [
+                self._chunk("bash", '{"command":', None),
+                self._chunk(None, '"echo hi"}', "call_1"),
+            ]
+        )
+        assert merged.tool_calls[0]["id"] == "call_1"
+        assert merged.tool_calls[0]["args"] == {"command": "echo hi"}
+
+    def test_delta_assembly_preserves_id_from_middle_chunk(self) -> None:
+        merged = self._merged(
+            [
+                self._chunk("bash", '{"command":', None),
+                self._chunk(None, " ", "call_1"),
+                self._chunk(None, '"echo hi"}', None),
+            ]
+        )
+        assert merged.tool_calls[0]["id"] == "call_1"
+
+    def test_parallel_interleaved_deltas_keep_per_index_ids(self) -> None:
+        merged = self._merged(
+            [
+                self._chunk("bash", '{"command": "a"}', "call_A", index=0),
+                self._chunk("read_file", '{"path": "x"}', None, index=1),
+                self._chunk(None, "", None, index=0),
+                self._chunk(None, "", None, index=1),
+            ]
+        )
+        assert merged.tool_calls[0]["id"] == "call_A"
+        assert merged.tool_calls[1]["id"] is None
+        assert merged.tool_calls[1]["name"] == "read_file"
+
+    def test_missing_id_parallel_replay_keeps_pairing(self) -> None:
+        from langchain.agents import create_agent
+        from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+        from langchain_core.tools import tool
+
+        @tool
+        def echo(text: str) -> str:
+            """Echo text uppercased."""
+            return text.upper()
+
+        class FakeToolModel(GenericFakeChatModel):
+            def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN202
+                return self
+
+        model = FakeToolModel(
+            messages=iter(
+                [
+                    AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "echo",
+                                "args": {"text": "one"},
+                                "id": "call_real",
+                                "type": "tool_call",
+                            },
+                            {
+                                "name": "echo",
+                                "args": {"text": "two"},
+                                "id": None,
+                                "type": "tool_call",
+                            },
+                        ],
+                    ),
+                    AIMessage(content="done"),
+                ]
+            )
+        )
+        agent = create_agent(
+            model,
+            tools=[echo],
+            middleware=[ToolCallIdSanitizingMiddleware()],
+        )
+        result = agent.invoke({"messages": [{"role": "user", "content": "say hi"}]})
+        ai = next(m for m in result["messages"] if isinstance(m, AIMessage))
+        tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+        # The well-formed call keeps its id; only the id-less call is synthesized.
+        assert ai.tool_calls[0]["id"] == "call_real"
+        assert ai.tool_calls[1]["id"].startswith("call_")
+        assert {m.tool_call_id for m in tool_messages} == {tc["id"] for tc in ai.tool_calls}
+        assert {m.content for m in tool_messages} == {"ONE", "TWO"}
+
+    def test_injected_id_tool_replay_with_and_without_sanitizer(self) -> None:
+        # Opplan-style tools construct ToolMessage(tool_call_id=<injected id>)
+        # themselves (tools/opplan.py); with id=None that construction (or
+        # the injection layer) crashes the run. The sanitizer must make the
+        # same tool succeed end-to-end.
+        import pytest
+        from langchain.agents import create_agent
+        from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+        from langchain_core.tools import tool
+        from pydantic import ValidationError
+
+        @tool
+        def echo2(text: str, tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
+            """Echo via a Command ToolMessage, like the opplan tools."""
+            return Command(
+                update={"messages": [ToolMessage(content=text.upper(), tool_call_id=tool_call_id)]}
+            )
+
+        class FakeToolModel(GenericFakeChatModel):
+            def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN202
+                return self
+
+        def make_model() -> FakeToolModel:
+            return FakeToolModel(
+                messages=iter(
+                    [
+                        AIMessage(
+                            content="",
+                            tool_calls=[
+                                {
+                                    "name": "echo2",
+                                    "args": {"text": "hi"},
+                                    "id": None,
+                                    "type": "tool_call",
+                                },
+                            ],
+                        ),
+                        AIMessage(content="done"),
+                    ]
+                )
+            )
+
+        bare = create_agent(make_model(), tools=[echo2])
+        with pytest.raises((ValueError, TypeError, ValidationError)):
+            bare.invoke({"messages": [{"role": "user", "content": "hi"}]})
+
+        guarded = create_agent(
+            make_model(),
+            tools=[echo2],
+            middleware=[ToolCallIdSanitizingMiddleware()],
+        )
+        result = guarded.invoke({"messages": [{"role": "user", "content": "hi"}]})
+        tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+        assert len(tool_messages) == 1
+        assert tool_messages[0].tool_call_id.startswith("call_")
+        assert tool_messages[0].content == "HI"
+
+    def test_invalid_tool_calls_left_untouched(self) -> None:
+        # Invalid (unparseable) calls are not executed; synthesizing ids
+        # for them is the upstream patcher's domain, not the sanitizer's.
+        msg = AIMessage(
+            content="",
+            invalid_tool_calls=[
+                {
+                    "name": "bash",
+                    "args": "{bad",
+                    "id": None,
+                    "error": "...",
+                    "type": "invalid_tool_call",
+                }
+            ],
+        )
+        sanitized, changed = sanitize_tool_call_ids([msg])
+        assert changed is False
+        assert sanitized[0] is msg
