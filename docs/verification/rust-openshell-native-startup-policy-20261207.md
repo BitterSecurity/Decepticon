@@ -127,5 +127,10 @@ matched its published SHA-256
 `simple_host` fixture with `landlock.compatibility=hard_requirement` and
 `process.run_as_user/run_as_group=1000`. The CLI states this offline check
 does not verify gateway providers, images, drivers, or external middleware.
-The full library suite, current-head Clippy, final sandbox image, and live
-OpenShell admission are still pending at this point.
+The current branch also passed the full locked library suite: 384 passed,
+0 failed, 6 existing environment-dependent ignores, in 3.06s of test
+execution after reuse of the shared target. `cargo +1.100 clippy --locked -p
+decepticon-quantum-runtime --lib --bins -- -D warnings` passed in 39.87s
+through the shared build slot. The final Decepticon sandbox image and live
+OpenShell admission remain unmeasured; the offline lint and Rust tests do not
+establish either property.
