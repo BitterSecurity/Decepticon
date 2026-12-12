@@ -566,6 +566,7 @@ async fn quantum_tool_ignores_model_scope_and_uses_tool_call_id() {
         tools: vec![tool_with_writer(backend, writer.clone(), "trusted-analyst".into()).unwrap()],
         model_info: ModelInfo::default(),
         step_budget: None,
+        budget: None,
         sandbox_notification: None,
         model_override: None,
         run_controls: None,

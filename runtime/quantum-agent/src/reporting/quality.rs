@@ -470,6 +470,7 @@ mod tests {
             tools: vec![tool(backend)],
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: None,

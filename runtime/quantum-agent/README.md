@@ -85,12 +85,17 @@ end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
 research telemetry and live CLI/TUI flow remain unverified.
 The `budget` module ports the Python middleware's USD thresholds, spend-scope
-tags, bounded cache, warning events and price-preflight rejection. A configured
-cap is not active in the Rust server: every model route, including overrides
-and fallbacks, first needs verified proxy pricing, and the spend reader must
-query the same LiteLLM proxy identity used for completions. Graph tests cover
-the policy core. The proxy pricing and spend-reader connection remains to be
-implemented.
+tags, bounded cache, warning events and price-preflight rejection. With a
+configured cap, the Rust server now mounts it on coordinator, specialist and
+planning graphs. It reads `/model/info` and `/spend/tags` from the same LiteLLM
+URL and key file as completions. The active model, per-run override and all
+possible fallbacks must have nonzero input and output token prices in the
+proxy's current inventory. Missing, wildcard-only or zero-priced routes block
+capped model calls; the proxy inventory is refreshed after one minute. A spend
+query error skips that turn's cap check, matching the Python middleware. No
+cap leaves calls unchanged. Source tests were added for the mock proxy, graph,
+and real `ChatOpenAi` request body, but they have not run for this branch;
+the current image and live CLI/TUI are not yet measured.
 `sandbox::roe` compiles the local RoE machine block into the deterministic
 OpenShell network and filesystem policy, including deny-overlap checks,
 OSINT allowance, pinned ports and binaries. It hashes the canonical policy
