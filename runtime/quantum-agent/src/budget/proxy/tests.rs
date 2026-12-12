@@ -176,6 +176,50 @@ async fn priced_route_reads_real_mock_spend_and_blocks_at_cap() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running LiteLLM proxy with a priced budget-smoke route and recorded spend"]
+async fn live_litellm_spend_blocks_at_cap() {
+    let base = std::env::var("DECEPTICON_TEST_BUDGET_PROXY_URL")
+        .expect("set DECEPTICON_TEST_BUDGET_PROXY_URL to the isolated LiteLLM /v1 URL");
+    let key_file = std::env::var("DECEPTICON_TEST_BUDGET_PROXY_KEY_FILE")
+        .expect("set DECEPTICON_TEST_BUDGET_PROXY_KEY_FILE to its key file");
+    let source = ProxyBudgetClient::new(&base, key_file.into()).expect("budget source");
+    let spend = (source.spend_reader())("engagement:default-engagement".into())
+        .await
+        .expect("live spend query");
+    assert!(
+        spend >= 0.0009,
+        "expected recorded LiteLLM spend, got {spend}"
+    );
+
+    let model_calls = Arc::new(AtomicUsize::new(0));
+    let graph = create_quantum_agent(
+        Arc::new(CountingModel {
+            calls: model_calls.clone(),
+            settings: Arc::new(Mutex::new(Vec::new())),
+        }),
+        AgentOpts {
+            name: Some("recon".into()),
+            middleware: vec![Arc::new(BudgetMiddleware::new(
+                BudgetLimits::new(0.0008, 0.0, 0.7, 5.0),
+                "recon".into(),
+                "budget-smoke".into(),
+                vec![],
+                source.spend_reader(),
+                source.pricing_verifier(),
+            ))],
+            ..Default::default()
+        },
+    )
+    .expect("budget graph");
+    let error = Arc::new(graph)
+        .invoke(json!({"messages":[{"role":"user","content":"continue"}]}))
+        .await
+        .expect_err("recorded spend above cap blocks the model");
+    assert!(format!("{error}").contains("Budget exceeded"));
+    assert_eq!(model_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
 async fn priced_route_below_cap_tags_the_model_request() {
     let temp = tempfile::tempdir().expect("key directory");
     let key_file = temp.path().join("proxy-key");

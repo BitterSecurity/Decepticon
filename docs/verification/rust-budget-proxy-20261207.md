@@ -70,3 +70,39 @@ Windows C: free space was 5,356,576,768 bytes after these source checks,
 below the user-set 5 GiB build admission. Current-source Cargo, priced
 LiteLLM `/spend/tags`, final image, and live CLI/TUI cap behavior remain
 unmeasured. This PR remains a draft.
+
+## Priced LiteLLM spend measurement (2026-12-13)
+
+An isolated Docker Compose stack used the existing pinned LiteLLM v1.88.1
+image, PostgreSQL 17 on tmpfs, and a local mock OpenAI-compatible completion
+endpoint. The configured `budget-smoke` route had explicit input and output
+prices of $0.00001 and $0.00002 per token. `GET /model/info` returned HTTP 200
+with that priced route. A completion using 50 input and 20 output tokens
+returned HTTP 200. With the middleware's exact metadata tags
+`engagement:default-engagement` and `agent:default-engagement:recon`,
+`GET /spend/tags` returned HTTP 200 and $0.0009 for each tag after asynchronous
+spend logging completed. The mock completion generated a unique response ID
+per call to avoid LiteLLM's duplicate-record handling. This measures the
+proxy's real pricing and database-backed tag spend path without contacting an
+external provider or charging an account. The earlier HTTP 500 observation
+came from a different smoke instance without usable spend storage; it does not
+describe the database-backed path measured here.
+
+The isolated stack uses its own Compose project and does not alter the user's
+normal Decepticon stack. With its live `/v1`, key file and recorded spend, the
+opt-in Rust test `live_litellm_spend_blocks_at_cap` passed (1/1): a $0.0008
+engagement cap rejected the graph call with `Budget exceeded` before the
+counting model ran (zero calls). This measures the live LiteLLM read path,
+priced-route check, and Quantum budget middleware together. The final Docker
+image and live CLI/TUI path remain unmeasured; the default Compose backend is
+still Python.
+
+On this merged-main source, `cargo +1.100 test --locked --all-targets
+-- --test-threads=1` and `cargo +1.100 clippy --locked --all-targets --
+-D warnings` both exited 0 through the shared build slot. The full suite kept
+its documented opt-in live tests ignored. `cargo +1.100 fmt --all` formatted
+the added live test; `git diff --check` passed. An independent read-only review
+found no new blocking defect in route pricing, spend parsing or graph wiring.
+It confirmed that spend failures still skip enforcement by design, and that
+inventory pricing is cached for 60 seconds. The isolated Compose containers,
+network, and temporary key/configuration files were removed after testing.
