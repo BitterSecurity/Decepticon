@@ -108,3 +108,24 @@ build. The updated image and live allowed/denied workload checks are still
 pending. Historical v0.1.11 measurements above remain historical evidence.
 
 Source: https://github.com/ai-openshell/openshell/releases/tag/v0.1.12
+
+## Latest main and official CLI check (2026-12-13)
+
+Merged `main` at `de17a47c` into the task branch as `f4da3cb1` without
+rewriting history. The merge incorporated the independently verified Windows
+credential fallback from PR #1320; no Rust or OpenShell policy source changed.
+The current branch passed `cargo +1.100 fmt --all -- --check`, entrypoint
+`bash -n`, `git diff --check`, and the focused `sandbox::` Rust library suite
+(27 passed, 0 failed) through the shared build slot. Before the merge, the
+same v0.1.12 source also passed 27/27 focused tests after a 7m 05s cold build
+using the repository's shared Cargo target.
+
+The official `openshell-x86_64-unknown-linux-musl.tar.gz` v0.1.12 CLI
+matched its published SHA-256
+`c7a405a031cd2900d04a6489980a01653b6adac003b821dba0d5cc0e46240b5d`.
+`openshell 0.1.12 policy lint` accepted a JSON policy made from the recorded
+`simple_host` fixture with `landlock.compatibility=hard_requirement` and
+`process.run_as_user/run_as_group=1000`. The CLI states this offline check
+does not verify gateway providers, images, drivers, or external middleware.
+The full library suite, current-head Clippy, final sandbox image, and live
+OpenShell admission are still pending at this point.
