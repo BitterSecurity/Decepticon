@@ -48,8 +48,22 @@ func credentialMountFallbackFor(goos, home string) (string, error) {
 		return "/dev/null", nil
 	}
 	path := filepath.Join(home, emptyCredentialFileName)
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err == nil {
+		if err := file.Close(); err != nil {
+			return "", fmt.Errorf("close empty credential mount: %w", err)
+		}
+		return path, nil
+	}
+	if !os.IsExist(err) {
 		return "", fmt.Errorf("prepare empty credential mount: %w", err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", fmt.Errorf("inspect empty credential mount: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() != 0 {
+		return "", fmt.Errorf("empty credential mount %q is not a zero-byte regular file", path)
 	}
 	return path, nil
 }
