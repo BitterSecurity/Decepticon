@@ -693,6 +693,7 @@ def build_model_entry(model_name: str) -> dict[str, Any]:
         params = {
             "model": model_name,
             "api_key": "os.environ/ZAI_API_KEY",
+            "additional_drop_params": ["max_completion_tokens"],
         }
     elif provider == "lm_studio":
         # LM Studio runs locally as an OpenAI-compatible server. The
