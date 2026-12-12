@@ -80,3 +80,27 @@ operations.
   was refused by the coordinator before compilation at 4.9 GiB C: free; the
   direct execution did not rebuild. Current-head Clippy, production image,
   and OpenShell admission remain pending.
+
+## Latest main and CLI import replay (2026-12-13)
+
+Merged `main` at `de17a47c` into the task branch as `18c3f6da` without
+rewriting history. The route and its tests did not change in that merge.
+Rustfmt and `git diff --check` passed. The locked integration target passed
+the two HTTP tests (2 passed, 0 failed, one opt-in Node test ignored) after
+a 1m 48s build through the shared Cargo target. The exact test binary built
+by that invocation then ran its ignored Node.js 24 test directly: the real
+TypeScript `/scope import candidate.json --confirm` handler called the Rust
+Axum route and installed the original fixture bytes into a disposable
+workspace (1 passed, 0 failed, 0.27s). The redundant queued Cargo invocation
+was cancelled before it acquired the shared slot. These checks cover the
+preflight and import path only; they do not measure target admission.
+
+The full locked Rust library suite on this branch passed 381 tests with
+0 failures and 6 existing environment-dependent ignores (1.55s test body
+after a 27.93s rebuild). Current-head Clippy passed for the library, server
+binaries, and `operator_api` integration target with `-D warnings` in 32.66s.
+An independent source review compared the Python validator and actual CLI
+contract and found no blocking mismatch. The default Compose service still
+runs Python; a packaged Rust image, an entire CLI/TUI session, and live
+OpenShell admission remain broader v3.0.0 migration gates rather than claims
+from this document-preflight slice.
