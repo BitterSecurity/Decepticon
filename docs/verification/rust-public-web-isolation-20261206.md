@@ -145,3 +145,28 @@ public-web entry were retained. The combined source passed
 Windows C: had 5,308,047,360 bytes free after the source checks, below the
 user-set 5 GiB build admission. Current-head Cargo, final sandbox image and
 live OpenShell search/fetch remain unmeasured. The PR remains a draft.
+
+## Latest main and Rust checks (2026-12-13)
+
+Branch merge `11364fc0` incorporates `main` at `f51d7a89` without rewriting
+the PR branch. The `CHAGELOG.md` conflict kept both the public-web proposal and
+the newer main entry. The `web.rs` conflict arose because main still had an
+inline test module while this branch moved web tests to `web/tests.rs`. The
+merged source keeps the separate public-web executor and adds a regression
+that checks an SSRF refusal in the response trace takes precedence over
+terminal retry advice. No engagement RoE guidance was restored to public-web
+output.
+
+`cargo +1.100 fmt --all -- --check` and `git diff --check` passed. The focused
+`web::` run passed eight tests and ignored one test that requires a live
+OpenShell gateway and a sandbox image with the Rust web binary. The locked
+all-targets Rust suite exited 0 with existing environment-dependent ignores.
+All-targets Clippy with `-D warnings` exited 0. The Cargo commands used
+`scripts/dev-rust.sh` and the shared build slot. C: had more than the required
+5 GiB before the runs.
+
+This branch still uses the mainline OpenShell v0.1.11 SDK and images. PR #1270
+proposes v0.1.12 but remains draft because the live Docker driver omits the
+workload-identity condition required by Rust admission. The final Decepticon
+sandbox image and live public-web search/fetch were not rerun on this head.
+The default Compose service remains Python, and this is not a v3 release gate.
