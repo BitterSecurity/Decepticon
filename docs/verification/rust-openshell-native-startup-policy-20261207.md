@@ -95,6 +95,16 @@ be upgraded together. It also fixed Landlock best-effort failure reporting and
 seccomp startup behavior. This is a source update, not a live admission result;
 the Cargo lock refresh completed with six OpenShell crates moved to the
 release commit; locked offline metadata, Rustfmt and diff checks passed.
-Compilation, image build and allowed/denied workload checks are pending. Historical v0.1.11 measurements above remain historical evidence.
+After merging Decepticon main `88f75014`, a current-head focused
+`scripts/dev-rust.sh --focused +1.100 check --locked --lib` completed in 2m 00s
+with the public Quantum Agent/Harness packages and OpenShell SDK at the
+v0.1.12 commit. It used the shared Cargo target and two build jobs. The
+Compose file also passed `docker compose -f docker-compose.yml config --quiet`
+using a temporary `.env.example` symlink, which was removed after rendering.
+
+The queued `sandbox::` test was refused before compilation (exit 75): C: had
+3.8 GiB free against the user-set 5 GiB admission after another shared Windows
+build. The updated image and live allowed/denied workload checks are still
+pending. Historical v0.1.11 measurements above remain historical evidence.
 
 Source: https://github.com/ai-openshell/openshell/releases/tag/v0.1.12
