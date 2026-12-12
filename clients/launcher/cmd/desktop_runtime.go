@@ -142,12 +142,12 @@ func parseDesktopRuntime(serve bool) (*desktopModelRuntime, error) {
 	return &desktopModelRuntime{provider: provider, model: model, keyEnv: keyEnv, secret: key}, nil
 }
 
-func applyDesktopAccountFile(selected *desktopModelRuntime) {
+func applyDesktopAccountFile(selected *desktopModelRuntime, credentialFallback string) {
 	if selected == nil || selected.authFile == "" {
 		return
 	}
-	_ = os.Setenv("CODEX_AUTH_VOLUME", nullDevice())
-	_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", nullDevice())
+	_ = os.Setenv("CODEX_AUTH_VOLUME", credentialFallback)
+	_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 	if selected.provider == "chatgpt" {
 		_ = os.Setenv("CODEX_AUTH_VOLUME", selected.authFile)
 	}
