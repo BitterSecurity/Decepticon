@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust development build cache improvement (PR pending): add an explicit wrapper that shares the Cargo target across worktrees in one clone, defaults to non-incremental compilation with two jobs, and uses the local build-slot coordinator when available. Existing caches and release verification remain unchanged.
+
 - Proposed PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
 
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
