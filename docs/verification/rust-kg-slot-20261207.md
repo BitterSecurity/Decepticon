@@ -1,0 +1,110 @@
+# Rust KG slot integration — 2026-12-07
+
+## Scope
+
+The Quantum API server now creates an optional KG service bundle when any
+`DECEPTICON_NEO4J_*` setting is present. It initializes the canonical Neo4j
+writer schema and the summary reader before constructing role graphs. Missing
+required credentials or a failed Neo4j connection now emit one bounded warning
+and omit the entire KG bundle. An empty `DECEPTICON_NEO4J_DATABASE` selects the
+`neo4j` default. Without an available KG bundle, the role graphs compile
+without KG tools or context and the KG slot prompts state that those
+capabilities are unavailable.
+
+The standard role contract gives the `kg` slot to `analyst`,
+`contract_auditor`, and `ad_operator`. Those roles receive the existing
+`KgContextMiddleware` in contract order and the `kg_record` tool with a role
+name supplied by the server. The tool derives engagement scope from trusted
+run state. When the server also has an OpenShell workspace resolver configured,
+the same roles receive `kg_ingest` for workspace scanner artifacts. The
+resolver checks admission for each run when the tool accesses the backend. The
+StateBackend fallback does not expose this file tool. When Neo4j is configured
+without OpenShell, those roles retain `kg_record` and KG context. The rendered
+prompt states tool availability in either partial configuration. Other standard
+roles and planning/plugin graphs receive no KG tools or context. The six plugin
+graphs remain inactive.
+
+## Verification
+
+Tests used Rust 1.100, locked public registry dependencies, the existing Cargo
+target, two Cargo jobs and the shared build coordinator.
+Windows C: was approximately 19.8 GiB free during the original checks and
+16.5 GiB during the previous post-merge checks. Those checks used `main` at
+`fabb41931e6eb6abffed58c717ae97c53029b6d7`, including the merged Rust
+scanner-output parsers, API document parser and unregistered ingest tool from
+PRs #1280–#1282.
+
+| Check | Result |
+| --- | --- |
+| Standard role slot test | 1 passed; exactly Analyst, Contract Auditor and AD Operator receive `kg`. |
+| Server KG registration selection test | 1 passed. The production `build_with_mode` selection function chooses `kg_record` and `kg_ingest` for exactly those three roles only when Neo4j and an OpenShell resolver are configured; with Neo4j alone it chooses only `kg_record`, and with no Neo4j it chooses neither. This checks role selection, not per-run admission or a live OpenShell file transfer. |
+| Rust `kg_ingest` tool Quantum graph test from PR #1282 | The existing test exercises a constructed tool through a Quantum graph and checks its `kg_ingest` tool call. This checks tool execution separately from this server's role registration. |
+| Live Quantum graph with Neo4j 5.26.28 | 1 passed. Analyst called real `kg_record`, created one Host scoped to engagement A, kept engagement B empty, and persisted trusted `created_by=analyst` and `source_episode_id=kg-live-1`. The next graph invocation exposed the refreshed one-node summary to the model. |
+| Local server without Neo4j settings | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with the default in-memory API store. |
+| Local server with Neo4j 5.26.28 | `/ok` returned HTTP 200 and `/assistants/search` returned HTTP 200 with 21 assistants, including Analyst, Contract Auditor and AD Operator. The disposable Bolt container was stopped after the probe. |
+| Analyst HTTP API run with Neo4j 5.26.28 and a local mock OpenAI model | `/runs/wait` returned HTTP 200 with four messages, including a `kg_record` tool result. The mock saw `kg_record` in both model requests. Neo4j returned one Host with `engagement=kg-api-a`, `created_by=analyst`, and `source_episode_id=kg-api-1`. The disposable model and Bolt servers were stopped after the probe. |
+| Partial Neo4j settings | Before the optional-KG correction, a server with only `DECEPTICON_NEO4J_URI` exited 1 and reported `missing required DECEPTICON_NEO4J_USER`. The corrected current source has not yet been measured on a running server. |
+| Partial Neo4j server integration test | `runtime/quantum-agent/tests/kg_partial_startup.rs` passed on the current merged source. It launches the actual `server` binary with only the Neo4j URI, an isolated model key, a forced model, and an in-memory API on a loopback port. It checks `/ok`, Analyst registration through `/assistants/search`, and one bounded missing-user diagnostic. It does not invoke an Analyst run or inspect the model tool inventory. |
+| Full `cargo test --locked --all-targets` | Passed on the `fabb4193`-based source: 351 library, 2 reference binary, 2 server binary, 4 time-window binary and 1 operator API test passed; 8 opt-in tests ignored. |
+| `cargo check --locked --all-targets` and `cargo clippy --locked --all-targets -- -D warnings` | Passed on the `fabb4193`-based source. |
+| Rustfmt and `git diff --check` | Passed on the `fabb4193`-based source. |
+
+The branch merged `main` at `69fd2b05` in commit `8bee9fbb`, then merged
+`main` at `299db997` in commit `7426c60c`. Its plugin role tool selection
+calls `roles::tools_for_role`; a read-only review found no obvious plugin tool
+regression. On the second merged source, locked offline `cargo test
+--all-targets --quiet` passed 354 library tests with seven ignored, two
+server, three reference, four time-window, one partial Neo4j startup and one
+operator API test. All-targets Clippy with `-D warnings` passed. Rustfmt and
+`git diff --check` passed after the merge. The optional-KG correction and
+partial-configuration server test are included in these results.
+
+The live test used the cached `neo4j:5.26.28-community` image in a disposable
+loopback-only container on Bolt port 17692, with tmpfs data/logs and a 2 GiB
+memory limit. It ran with `DECEPTICON_KG_SLOT_LIVE_TEST=1` and the three
+`DECEPTICON_NEO4J_*` connection values. The test is ignored in normal runs;
+it must target a disposable loopback database.
+
+The earlier live Neo4j/API measurements above covered `kg_record` and context;
+they did not execute `kg_ingest`. A current-source OpenShell file-ingest run
+remains outstanding. The merged bridge still limits the `/download_files`
+response to 8 MiB, which can reject a base64 JSON envelope for an otherwise
+allowed 16 MiB source file. A separate local source change proposes a 24 MiB
+response limit for that route, but it is not included in this unit and needs
+its own current-source image measurement.
+
+The full Docker image build remains a required integration gate before a PR
+can be called ready. It was not started with 9.86 GiB free on C: because the
+final image's disk growth has not been measured. The parent migration task
+owns the image and end-to-end API gate after this source unit is integrated.
+
+On 2026-12-08, the branch merged main `b7af821d` (model output-cap parity)
+in commit `5dd26294`. The KG server and model factory changes merged without
+a source conflict; only `CHAGELOG.md` required a resolution. Rustfmt and diff
+checks pass on this head. The shared build policy now admits work with at
+least 5 GiB free on C:. At branch head `168505ac`, seven KG context tests
+passed and one disposable Neo4j test was ignored. Locked
+`cargo +1.100 test --all-targets -- --test-threads=1` passed, including the
+partial Neo4j startup test. All-targets Clippy with `-D warnings` passed.
+The final Docker image and live OpenShell ingest remain unmeasured.
+
+## Compatibility limits
+
+This wires the Rust Quantum API graph only. The current default Python
+LangGraph service and CLI/TUI path are not switched by this unit. Plugin-specific
+KG graph tools remain pending. This unit does not establish v3.0.0 CLI/TUI parity
+or qualify a release.
+
+## Latest main source integration (2026-12-08)
+
+Merged remote main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`
+into the clean #1300 task branch without force push. Only `CHAGELOG.md`
+conflicted; the proposed KG entry and newer merged history were retained.
+On combined code head `7e40f685`, Rustfmt, locked Cargo metadata without
+builds, and `git diff --check` passed. Earlier Cargo and Clippy results
+predate this merge.
+
+Windows C: free space was 5,234,475,008 bytes after the source checks,
+below the user-set 5 GiB build admission. Current-source Cargo, live
+Neo4j/OpenShell ingest, final image, and CLI/TUI behavior remain
+unmeasured. This PR remains a draft.
