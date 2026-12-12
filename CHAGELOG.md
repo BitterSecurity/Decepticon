@@ -17,6 +17,14 @@ Keep proposed and unmerged changes out of released sections.
 
 - Proposed Rust artifact registry core ([PR #1312](https://github.com/BitterSecurity/Decepticon/pull/1312), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): port checkpointed document identities, revisions, pinned links, idempotent create and commit transitions, verdict preservation, canonical hashes and Markdown projections from Python. Reject malformed links, drafts and actors when checkpoint JSON is decoded. Reject stored revisions whose Markdown does not match the recorded digest before any registry transition. The module is not registered as an agent tool and does not write files. Python remains the default runtime; OpenShell materialization and live API parity remain v3 gates. [Reference measurement and pending checks](docs/verification/rust-artifact-registry-core-20261208.md).
 
+- Merged PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
+
+- Merged self-hosted web workspace preview: document its read-only preview and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
+
+- Merged Telemetry gateway dev-tool dependency audit fix: resolve patched ws under Miniflare ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314), [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). No deployment or workflow-rule changes.
+
+- Merged CI allocation change: skip CLI and launcher runners when their paths are unchanged. Preserve the required aggregate, security checks, and all existing platform tests on relevant changes ([PR #1314](https://github.com/BitterSecurity/Decepticon/pull/1314)).
+
 - Merged Rust search checkpoint records ([PR #1310](https://github.com/BitterSecurity/Decepticon/pull/1310), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): port the Python `SearchSession` and receipt JSON shapes, per-task event merge and review transitions, and status-ready objective selection as an unregistered pure Rust module. This does not attach artifact/search tools, change the default Python service, migrate checkpoints, or change the OSS version. [Local measurements](docs/verification/rust-search-session-core-20261208.md).
 
 - Proposed changelog status correction ([PR #1308](https://github.com/BitterSecurity/Decepticon/pull/1308)): reconcile 16 entries with their already merged pull requests. This changes release records only; it does not release a package or change runtime behavior.
