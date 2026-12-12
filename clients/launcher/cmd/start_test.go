@@ -3,8 +3,10 @@ package cmd
 import (
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
@@ -103,6 +105,35 @@ func TestCredentialMountFallbackWindowsRejectsSymlink(t *testing.T) {
 	}
 	if string(got) != string(want) {
 		t.Fatalf("symlink target changed: got %q, want %q", got, want)
+	}
+}
+
+func TestCredentialMountFallbackWindowsRejectsJunction(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows junctions are unavailable on this host")
+	}
+	home := t.TempDir()
+	target := filepath.Join(home, "user-directory")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(target, "keep.txt")
+	if err := os.WriteFile(marker, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, emptyCredentialFileName)
+	if output, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+		t.Skipf("junctions are unavailable: %v: %s", err, output)
+	}
+	if _, err := credentialMountFallbackFor("windows", home); err == nil {
+		t.Fatal("junction placeholder must be rejected")
+	}
+	content, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "keep" {
+		t.Fatalf("junction target changed: %q", content)
 	}
 }
 
