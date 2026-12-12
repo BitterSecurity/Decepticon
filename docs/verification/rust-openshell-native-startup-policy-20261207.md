@@ -83,3 +83,18 @@ this is not a v3.0.0 release.
   and sandbox entrypoint are unchanged. C: fell to 5,313,736,704 bytes
   after Clippy, below the 5 GiB admission. The final image and live
   OpenShell policy measurements remain open.
+
+## OpenShell v0.1.12 follow-up (2026-12-12)
+
+The current stable upstream release is v0.1.12 (tag commit
+`2b9b535669d7348d109ca3193a8114eb30d53435`, published 2026-12-08).
+The gateway, supervisor and sandbox `0.1.12` image manifests were available.
+This branch aligns those images with the Rust SDK tag. Upstream changed
+application-ingress route reports and requires the gateway and supervisor to
+be upgraded together. It also fixed Landlock best-effort failure reporting and
+seccomp startup behavior. This is a source update, not a live admission result;
+the Cargo lock refresh completed with six OpenShell crates moved to the
+release commit; locked offline metadata, Rustfmt and diff checks passed.
+Compilation, image build and allowed/denied workload checks are pending. Historical v0.1.11 measurements above remain historical evidence.
+
+Source: https://github.com/ai-openshell/openshell/releases/tag/v0.1.12
