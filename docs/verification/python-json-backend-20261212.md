@@ -29,11 +29,16 @@ upstream distribution from this workspace resolution.
 The installed local uv 0.8.15 printed an unknown-field warning for
 `exclude-dependencies` but returned success, so the Docker image and CI/release
 workflow versions were raised to 0.13.14. The Python Docker build and full
-application test suite are still pending because Windows C: free fell below
-the user's 5 GiB build admission. Keep this PR draft until they pass.
+application test suite could not be run locally because Windows C: free fell
+below the user's 5 GiB build admission. The exact PR head passed hosted Python
+lint, type checking and tests, the LangGraph Docker build, amd64 and arm64
+Docker checks, and the required security checks. The Windows launcher job
+passed on a rerun after an initial environment-related failure. These hosted
+results do not replace a local end-to-end service run, which remains a v3
+integration gate.
 
-This protects the uv workspace and its Python Docker image after that build
-passes. Independently installed Python wheels may still install upstream
+This protects the uv workspace and its Python Docker image. Independently
+installed Python wheels may still install upstream
 `orjson` through LangGraph dependencies; wheel distribution needs separate
 resolution or retirement with the Rust runtime. The temporary fork's
 maintenance commitment ends 2027-05-31, so it is not the final v3 dependency
