@@ -21,6 +21,14 @@ task branch/worktree from it. Preserve other dirty worktrees. After confirming
 the task PR merged, remove its worktree only after checking for uncommitted,
 unpushed or active/shared work.
 
+For local Rust runtime compilation, use `scripts/dev-rust.sh` from the task
+worktree. It shares one Cargo target under the Git common directory across
+worktrees, defaults to incremental compilation off and two jobs, and uses the
+local build-slot coordinator when installed. Keep full release verification;
+the shared target is a development cache, not a release artifact. See
+[Rust development builds](docs/development/rust-builds.md). Do not delete
+existing Cargo caches or another task's artifacts to free space.
+
 # Extension architecture
 
 Before extending agents, skills, workflows or client adapters, read

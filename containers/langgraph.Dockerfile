@@ -13,7 +13,7 @@ RUN apt-get update && \
 WORKDIR /app
 
 # Install uv for fast dependency resolution
-COPY --from=ghcr.io/astral-sh/uv:0.8.15 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /usr/local/bin/uv
 
 # Copy workspace files (uv.lock included so the install is reproducible).
 # Phase 0 of the core/framework/sdk split (per docs/superpowers/specs/
@@ -36,6 +36,8 @@ RUN sed -i 's/^version = "[^"]*"/version = "'"$VERSION"'"/' \
         packages/decepticon-sdk/pyproject.toml
 
 RUN uv sync --no-dev --frozen --extra neo4j --extra mcp --extra openshell
+COPY scripts/verify_json_backend.py scripts/verify_json_backend.py
+RUN .venv/bin/python scripts/verify_json_backend.py
 
 # uv sync creates /app/.venv but does NOT modify PATH. Prepend
 # the venv's bin/ so ``langgraph`` and any other workspace-installed
