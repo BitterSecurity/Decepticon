@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -20,6 +22,38 @@ func withProbeStubs(t *testing.T, isWSL bool, wslIP string) {
 		isWSLFn = prevIsWSL
 		wslHostIPFn = prevHostIP
 	})
+}
+
+func TestCredentialMountFallbackWindowsUsesBindableEmptyFile(t *testing.T) {
+	home := t.TempDir()
+	got, err := credentialMountFallbackFor("windows", home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == "NUL" || !filepath.IsAbs(got) || filepath.Dir(got) != home {
+		t.Fatalf("Windows credential fallback must be an absolute file path, got %q", got)
+	}
+	info, err := os.Stat(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Mode().IsRegular() || info.Size() != 0 {
+		t.Fatalf("Windows credential fallback must be an empty regular file, got %v", info.Mode())
+	}
+}
+
+func TestCredentialMountFallbackUnixKeepsDevNull(t *testing.T) {
+	home := t.TempDir()
+	got, err := credentialMountFallbackFor("linux", home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "/dev/null" {
+		t.Fatalf("Unix credential fallback = %q, want /dev/null", got)
+	}
+	if _, err := os.Stat(filepath.Join(home, emptyCredentialFileName)); !os.IsNotExist(err) {
+		t.Fatalf("Unix credential fallback must not create a placeholder: %v", err)
+	}
 }
 
 func TestCandidateProbeURLs_NonDockerHostPassesThrough(t *testing.T) {
