@@ -9,9 +9,10 @@ reusing an old one. It leaves the approved workspace and old sandbox intact.
 OpenShell v0.1.11 applies Landlock and process settings only when a sandbox
 starts. Its `hard_requirement` mode fails startup if Landlock cannot build or
 enforce the filesystem rules. The Docker driver accepts numeric users when
-both user and group are specified. The gateway reports the resolved UID:GID in
-the `WorkloadIdentity` condition. Rust admission now requires that condition
-to say `1000:1000` before it accepts a target sandbox. The existing effective
+both user and group are specified. Rust admission requires a gateway
+`WorkloadIdentity` condition that says `1000:1000` before it accepts a target
+sandbox. The live v0.1.12 Docker driver did not report that condition, as
+measured below. The existing effective
 policy and loaded-revision checks also reject a missing or weaker Landlock or
 process block. See the [v0.1.11 policy schema](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/schema)
 and [startup policy behavior](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/manage-policies).
@@ -134,3 +135,37 @@ decepticon-quantum-runtime --lib --bins -- -D warnings` passed in 39.87s
 through the shared build slot. The final Decepticon sandbox image and live
 OpenShell admission remain unmeasured; the offline lint and Rust tests do not
 establish either property.
+
+## Live OpenShell fixture on v0.1.12 (2026-12-13)
+
+After merging `main` at `f51d7a89` into this branch, the focused `sandbox::`
+suite passed 27/27 tests through `scripts/dev-rust.sh`. The official v0.1.12
+gateway started in an isolated Compose project. Its health endpoint returned
+HTTP 200, and the version-matched CLI connected through a local bridge. The
+test sandbox used a small Debian fixture image with a numeric `1000:1000`
+user. It did not use the Decepticon production sandbox image.
+
+The gateway accepted the linted policy and reported a loaded policy version
+of 2. The effective policy contained `landlock.compatibility=hard_requirement`
+and `process.run_as_user/run_as_group=1000`. Inside the sandbox, `id` returned
+UID:GID `1000:1000`. Writes to `/workspace` and `/tmp` succeeded. A write to
+`/dev/shm` failed even though that directory had mode `1777`. A local HTTP
+service accepted connections on both test ports from the host. Inside the
+sandbox, a Bash TCP connection to policy-allowed `host.docker.internal:18081`
+succeeded and a connection to unlisted port `18082` failed. These are observed
+filesystem and network effects of this fixture, not proof of every production
+image path or target rule.
+
+The same live sandbox reached `Ready`, but `openshell sandbox get --output json`
+reported only `Ready` and `ConfigurationReady` conditions. It did not report
+`WorkloadIdentity`. `verify_workload_identity` requires that condition with
+`reason=DriverResolved` and the expected UID:GID. Rust admission therefore
+rejects this Docker-driver status. OpenShell v0.1.12 source reports the
+resolved-identity condition only when a driver supplies `resolved_identity`;
+the tested Docker driver did not supply it. A shell `id` result is not a trusted
+replacement for the gateway condition.
+
+The production image, Rust admission against a production sandbox, and the
+CLI/TUI flow remain unverified. Keep PR #1270 in draft until the Docker driver
+reports a trusted workload identity and those checks pass. The local fixture
+containers and temporary gateway state were removed after measurement.
