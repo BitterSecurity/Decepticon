@@ -7,9 +7,7 @@
 
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
-> **Project status:** Decepticon is being fully ported to Rust. A desktop app
-> for Windows, Linux, and macOS is in preparation. The current OSS CLI/TUI
-> remains available for local use with Docker Compose.
+> **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
@@ -49,6 +47,28 @@
   <p><strong>Open-source CLI demo</strong></p>
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
+
+---
+
+## Coming soon: Self-hosted web workspace
+
+The desktop app is taking longer than I thought. In the meantime, I figured I’d release the web app we used to charge for as a free, self-hosted Docker image.
+
+The web workspace brings the terminal, browser, Ghidra, and BloodHound together in one place. You can watch the agents use them live, right from your browser.
+
+**[Try the interactive preview](https://decepticon.red/#workspace-preview)**
+
+### WEB DEMO
+
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0" width="800" controls></video>
+</div>
+
+![Decepticon workspace replay](assets/web-preview/01-workspace.png)
+
+![Operation plan in the sample workspace](assets/web-preview/02-operation-plan.png)
+
+![Saved browser view in the sample workspace](assets/web-preview/03-browser-view.png)
 
 ---
 
