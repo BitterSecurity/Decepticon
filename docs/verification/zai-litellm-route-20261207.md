@@ -59,5 +59,6 @@ no `max_completion_tokens`. The test container, config, log and mock server
 were removed after the run. This measures image packaging, dynamic startup,
 route selection and the proxy's outgoing request shape. It does not measure a
 real Z.AI response or provider-side cap enforcement; no Z.AI credential was
-available. The PR remains draft pending that provider check or an explicit
-review decision accepting this limitation.
+available. The measured scope is sufficient to review the unsupported-parameter
+fix; keep issue #1287 open until a real provider response and cap behavior are
+verified for the release.
