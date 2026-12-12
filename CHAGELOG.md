@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Python JSON dependency security fix (PR pending): replace the vulnerable transitive `orjson` package in the workspace lock and Python Docker image with Trail of Bits' `meteorjson` compatibility shim, require uv 0.13.14 for dependency exclusion, and fail image/CI builds if upstream `orjson` is installed. Source-only wheel installs outside the workspace still need a separate migration path until the Python runtime is retired.
+
 - Proposed PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
 
 - Document the upcoming self-hosted web workspace, its read-only preview, and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
