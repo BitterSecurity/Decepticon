@@ -17,12 +17,16 @@ clone has its own cache. Existing per-worktree `target` directories are left
 alone. Set `CARGO_TARGET_DIR` to keep an intentional task-specific or RAM-backed
 target; Cargo treats a relative override relative to `runtime/quantum-agent`.
 
-The wrapper defaults to `CARGO_INCREMENTAL=0` and `CARGO_BUILD_JOBS=2`, but
-respects explicit environment values. Disabling incremental compilation saves
-disk space and may increase rebuild time. Two jobs reduce peak memory and
-pagefile growth but may make a cold build slower. Shared target locks can also
-make concurrent builds wait. The cache itself still grows with dependencies,
-features, profiles and compiler versions; monitor free space before full builds.
+The wrapper defaults to `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=2`, and
+`CARGO_PROFILE_DEV_DEBUG=CARGO_PROFILE_TEST_DEBUG=line-tables-only`, but respects
+explicit environment values. Line tables retain file and line information in
+backtraces with less debug data; variable inspection in a debugger may be
+limited. Disabling incremental compilation saves disk space and may increase
+rebuild time. Two jobs reduce peak memory and pagefile growth but may make a
+cold build slower. Shared target locks can also make concurrent builds wait.
+The cache itself still grows with dependencies, features, profiles and compiler
+versions; monitor free space before full builds. The release profile is not
+changed by these defaults.
 
 On WSL 2, check the host drive with `df -h /mnt/c` before a build. `df -h /`
 shows the Linux virtual disk's maximum capacity and can report ample free

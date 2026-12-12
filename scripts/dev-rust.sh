@@ -31,6 +31,8 @@ fi
 
 export CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-0}
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
+export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}
+export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}
 cd "$repo_root/runtime/quantum-agent"
 
 slot=${DECEPTICON_BUILD_SLOT:-}
