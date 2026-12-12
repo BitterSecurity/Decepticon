@@ -31,6 +31,7 @@ async fn invoke(name: &str, args: Value, tools: Vec<ToolRef>, workspace: &str) -
         tools,
         model_info: ModelInfo::default(),
         step_budget: None,
+        budget: None,
         sandbox_notification: None,
         model_override: None,
         run_controls: None,
@@ -91,6 +92,19 @@ fn formats_public_web_results_without_engagement_roe_guidance() {
         fetch_output(Some(&terminal), "", "https://x.test/a")
             .contains("TERMINAL (login/paywall/404)")
     );
+}
+
+#[test]
+fn traced_ssrf_refusal_overrides_terminal_advice() {
+    let refusal = json!({
+        "ok": false,
+        "stop_reason": "auth_required",
+        "trace": [{"executor": "curl_cffi", "error": "ssrf_redirect_blocked:ip_blocked:127.0.0.1"}]
+    });
+    let output = fetch_output(Some(&refusal), "", "https://x.test/a");
+    assert!(output.contains("Safety policy refused this destination"));
+    assert!(!output.contains("TERMINAL (login/paywall/404)"));
+    assert!(!output.contains("Retry with"));
 }
 
 #[tokio::test]
