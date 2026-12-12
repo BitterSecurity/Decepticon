@@ -138,6 +138,15 @@ def test_build_model_entry_uses_provider_specific_api_key_env() -> None:
     }
 
 
+def test_dynamic_zai_route_drops_unsupported_completion_cap() -> None:
+    entry = build_model_entry("zai/glm-custom")
+    assert entry["litellm_params"] == {
+        "model": "zai/glm-custom",
+        "api_key": "os.environ/ZAI_API_KEY",
+        "additional_drop_params": ["max_completion_tokens"],
+    }
+
+
 def test_build_model_entry_supports_custom_openai_compatible_endpoint() -> None:
     entry = build_model_entry("custom/qwen3-coder")
 
