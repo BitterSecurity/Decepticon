@@ -162,8 +162,15 @@ reported only `Ready` and `ConfigurationReady` conditions. It did not report
 `reason=DriverResolved` and the expected UID:GID. Rust admission therefore
 rejects this Docker-driver status. OpenShell v0.1.12 source reports the
 resolved-identity condition only when a driver supplies `resolved_identity`;
-the tested Docker driver did not supply it. A shell `id` result is not a trusted
-replacement for the gateway condition.
+the tested Docker driver did not supply it. In the v0.1.12 Docker driver,
+`resolve_docker_identity_from_accounts` resolves the policy selectors and the
+container creation request sets `user` to the resolved UID:GID. Its
+`driver_status_from_summary` constructs a status with
+`resolved_identity=None`, and the gateway creates `WorkloadIdentity` only for
+a populated `resolved_identity`. See the [Docker identity and container
+creation source](https://github.com/ai-openshell/openshell/blob/v0.1.12/crates/openshell-driver-docker/src/lib.rs)
+and [gateway status conversion](https://github.com/ai-openshell/openshell/blob/v0.1.12/crates/openshell-server/src/compute/mod.rs).
+A shell `id` result is not a trusted replacement for the gateway condition.
 
 The production image, Rust admission against a production sandbox, and the
 CLI/TUI flow remain unverified. Keep PR #1270 in draft until the Docker driver
