@@ -60,6 +60,12 @@ def test_legacy_adapter_retains_real_deep_agents_execution_record():
     assert result.output == "legacy-kernel" and result.exit_code == 0
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Execution daemon runs in the POSIX sandbox")
+def test_daemon_execute_forwards_stdin_to_subprocess():
+    result = DaemonSandbox().execute("cat", stdin='{"action":"back"}')
+    assert result.output == '{"action":"back"}' and result.exit_code == 0
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Execution daemon uses POSIX commands and paths")
 def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_path, monkeypatch):
     app = importlib.import_module("decepticon_sandbox.server.app")

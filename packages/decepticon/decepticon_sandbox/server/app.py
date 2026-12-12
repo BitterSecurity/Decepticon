@@ -52,6 +52,7 @@ from pydantic import BaseModel, Field
 from decepticon_sandbox.kernel.daemon import DaemonSandbox
 
 log = logging.getLogger("decepticon_sandbox.server")
+MAX_EXEC_STDIN_BYTES = 256 * 1024
 
 # ── Wire models. Mirror the in-process types one-to-one so the daemon
 # stays a thin transport layer over the canonical DockerSandbox API. ──
@@ -60,6 +61,7 @@ log = logging.getLogger("decepticon_sandbox.server")
 class ExecuteRequest(BaseModel):
     command: str
     timeout: int | None = None
+    stdin_b64: str | None = None
 
 
 class ExecuteResponseModel(BaseModel):
@@ -288,7 +290,17 @@ def execute(
     _: Annotated[None, Depends(auth)],
 ) -> ExecuteResponseModel:
     backend = _get_backend()
-    result = backend.execute(req.command, timeout=req.timeout)
+    if req.stdin_b64 is None:
+        result = backend.execute(req.command, timeout=req.timeout)
+    else:
+        try:
+            stdin_bytes = base64.b64decode(req.stdin_b64, validate=True)
+            if len(stdin_bytes) > MAX_EXEC_STDIN_BYTES:
+                raise HTTPException(status_code=413, detail="stdin_b64 is too large")
+            stdin = stdin_bytes.decode("utf-8")
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=422, detail="invalid UTF-8 stdin_b64") from exc
+        result = backend.execute(req.command, timeout=req.timeout, stdin=stdin)
     return ExecuteResponseModel(
         output=result.output,
         exit_code=result.exit_code,
