@@ -2,8 +2,8 @@
 
 The Rust Quantum server exposes `GET /_decepticon/local/protocol` for local
 clients that need to choose a compatible read-only adapter. Schema version 1
-returns the runtime name `quantum-rust` and the two operator endpoints implemented
-here: `role-purpose` and `roe-validate`. These values describe this server's
+returns the runtime name `quantum-rust` and the implemented operator endpoints:
+`role-purpose`, `roe-validate`, and `bundle-inventory`. These values describe this server's
 HTTP contract. They do not assert that a Decepticon engagement is running, that
 the requester may read a thread, or that a Rust CLI/TUI is qualified.
 

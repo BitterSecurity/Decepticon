@@ -8,11 +8,200 @@ const ROE_FIXTURE: &[u8] =
 const MAX_ROE_BYTES: usize = 1_048_576;
 
 #[tokio::test]
+#[ignore = "requires Node.js 24 for the actual TypeScript CLI commands"]
+async fn live_cli_plugins_reads_rust_inventory() {
+    let roster = decepticon_quantum_runtime::roles::builtin_roster();
+    let standard = std::iter::once("decepticon".to_owned())
+        .chain(["soundwave", "autohunt"].map(str::to_owned))
+        .chain(
+            decepticon_quantum_runtime::roles::for_parent(
+                &roster.specs,
+                "decepticon",
+                &["standard"],
+            )
+            .into_iter()
+            .map(|spec| spec.name.clone()),
+        )
+        .collect::<Vec<_>>();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes(standard))
+            .await
+            .unwrap();
+    });
+    let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let loader = workspace.path().join("ts-loader.mjs");
+    std::fs::write(
+        &loader,
+        "import { registerHooks } from 'node:module'; registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.includes('/clients/cli/src/')) return nextResolve(`${specifier.slice(0, -3)}.ts`, context); return nextResolve(specifier, context); } });",
+    )
+    .unwrap();
+    let output = Command::new("node")
+        .arg("--experimental-transform-types")
+        .arg("--import")
+        .arg(&loader)
+        .arg("--input-type=module")
+        .arg("-e")
+        .arg(r#"
+            import plugins from './clients/cli/src/commands/plugins.ts';
+            import { readSessionDoctor } from './clients/cli/src/commands/sessionDoctor.ts';
+            const events = [];
+            const context = { addSystemEvent: value => events.push(value) };
+            async function run(args) {
+                plugins.execute(args, context);
+                for (let i = 0; i < 100 && !events.length; i++)
+                    await new Promise(resolve => setTimeout(resolve, 10));
+                if (events.length !== 1) throw new Error(JSON.stringify(events));
+                return events.pop();
+            }
+            const list = await run('');
+            if (!list.includes('[on]  standard  (21 graphs)') ||
+                !list.includes('[off] plugins  (6 graphs)') ||
+                !list.includes('Bundle changes are unavailable') ||
+                list.includes('/plugins enable <name>')) throw new Error(list);
+            const blocked = await run('enable plugins');
+            if (!blocked.startsWith('Bundle changes are unavailable')) throw new Error(blocked);
+            const doctor = await readSessionDoctor(null);
+            if (doctor.bundles !== 'standard: enabled, plugins: disabled') throw new Error(JSON.stringify(doctor));
+            process.stdout.write(JSON.stringify({ list, blocked, doctor: doctor.bundles }));
+        "#)
+        .current_dir(repository)
+        .env("DECEPTICON_API_URL", format!("http://{address}"))
+        .env("DECEPTICON_WORKSPACE_PATH", workspace.path())
+        .output()
+        .await
+        .unwrap();
+    server.abort();
+    assert!(
+        output.status.success(),
+        "CLI inventory failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("standard  (21 graphs)"));
+}
+
+#[tokio::test]
+async fn bundle_inventory_reflects_the_registered_graphs() {
+    let roster = decepticon_quantum_runtime::roles::builtin_roster();
+    let standard: Vec<String> = std::iter::once("decepticon".to_owned())
+        .chain(["soundwave", "autohunt"].map(str::to_owned))
+        .chain(
+            decepticon_quantum_runtime::roles::for_parent(
+                &roster.specs,
+                "decepticon",
+                &["standard"],
+            )
+            .into_iter()
+            .map(|spec| spec.name.clone()),
+        )
+        .collect();
+    assert_eq!(standard.len(), 21);
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let partial_standard = standard
+        .iter()
+        .filter(|id| id.as_str() != "recon")
+        .cloned()
+        .chain(std::iter::once("unrelated".to_owned()))
+        .collect::<Vec<_>>();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes(standard))
+            .await
+            .unwrap();
+    });
+    let client = reqwest::Client::new();
+    let response = client
+        .get(format!("http://{address}/_decepticon/bundles"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let actual = response.json::<serde_json::Value>().await.unwrap();
+    assert_eq!(actual["toggle_supported"], false);
+    assert_eq!(actual["bundles"][0]["name"], "standard");
+    assert_eq!(actual["bundles"][0]["enabled"], true);
+    assert_eq!(actual["bundles"][0]["graphs"].as_array().unwrap().len(), 21);
+    assert_eq!(actual["bundles"][1]["name"], "plugins");
+    assert_eq!(actual["bundles"][1]["enabled"], false);
+    assert_eq!(
+        actual["bundles"][1]["graphs"],
+        json!([
+            "vulnresearch",
+            "scanner",
+            "detector",
+            "verifier",
+            "patcher",
+            "exploiter"
+        ])
+    );
+    server.abort();
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes(partial_standard))
+            .await
+            .unwrap();
+    });
+    let actual = client
+        .get(format!("http://{address}/_decepticon/bundles"))
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(actual["bundles"][0]["enabled"], false);
+    assert_eq!(actual["bundles"][1]["enabled"], false);
+    server.abort();
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            operator_api::routes(
+                [
+                    "vulnresearch",
+                    "scanner",
+                    "detector",
+                    "verifier",
+                    "patcher",
+                    "exploiter",
+                ]
+                .map(str::to_owned),
+            ),
+        )
+        .await
+        .unwrap();
+    });
+    let actual = client
+        .get(format!("http://{address}/_decepticon/bundles"))
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(actual["bundles"][0]["enabled"], false);
+    assert_eq!(actual["bundles"][1]["enabled"], true);
+    server.abort();
+}
+
+#[tokio::test]
 async fn local_protocol_reports_only_implemented_read_only_contracts() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
-        axum::serve(listener, operator_api::routes()).await.unwrap();
+        axum::serve(listener, operator_api::routes([]))
+            .await
+            .unwrap();
     });
     let response = reqwest::get(format!("http://{address}/_decepticon/local/protocol"))
         .await
@@ -23,7 +212,7 @@ async fn local_protocol_reports_only_implemented_read_only_contracts() {
         json!({
             "schemaVersion": 1,
             "runtime": "quantum-rust",
-            "capabilities": ["role-purpose", "roe-validate"]
+            "capabilities": ["role-purpose", "roe-validate", "bundle-inventory"]
         })
     );
     server.abort();
@@ -35,7 +224,9 @@ async fn live_cli_scope_import_uses_rust_roe_preflight() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
-        axum::serve(listener, operator_api::routes()).await.unwrap();
+        axum::serve(listener, operator_api::routes([]))
+            .await
+            .unwrap();
     });
     let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -80,7 +271,9 @@ async fn role_purpose_route_matches_the_existing_client_contract() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
-        axum::serve(listener, operator_api::routes()).await.unwrap();
+        axum::serve(listener, operator_api::routes([]))
+            .await
+            .unwrap();
     });
     let client = reqwest::Client::new();
 
@@ -123,7 +316,9 @@ async fn roe_preflight_matches_the_cli_validation_contract() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
-        axum::serve(listener, operator_api::routes()).await.unwrap();
+        axum::serve(listener, operator_api::routes([]))
+            .await
+            .unwrap();
     });
     let client = reqwest::Client::new();
     let url = format!("http://{address}/_decepticon/roe/validate");

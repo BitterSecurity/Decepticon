@@ -437,7 +437,6 @@ fn main() {
         );
     }
     quantum_agent_api::launch::main_with(|setup: &mut Setup| {
-        setup.routes(operator_api::routes());
         let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
         let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
         if std::fs::read_to_string(&key_file)
@@ -641,6 +640,7 @@ fn main() {
                 ops_notification.clone(),
             )
         })?;
+        setup.routes(operator_api::routes(setup.graphs.ids()));
         Ok(())
     });
 }

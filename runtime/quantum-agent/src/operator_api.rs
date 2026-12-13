@@ -9,8 +9,75 @@ use axum::{
 };
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use sha2::{Digest, Sha256};
+use std::{collections::HashSet, sync::Arc};
 
 const MAX_ROE_BYTES: usize = 1_048_576;
+// These are the two OSS bundles in the Python graph manifest. Their order is
+// part of the CLI inventory response; enabled state comes from Quantum's
+// actual registered graph IDs, never from the manifest or environment alone.
+const STANDARD_GRAPHS: &[&str] = &[
+    "decepticon",
+    "recon",
+    "autohunt",
+    "soundwave",
+    "exploit",
+    "finding_verifier",
+    "finding_reporter",
+    "postexploit",
+    "analyst",
+    "reverser",
+    "contract_auditor",
+    "cloud_hunter",
+    "ad_operator",
+    "phisher",
+    "mobile_operator",
+    "wireless_operator",
+    "osint_operator",
+    "iot_operator",
+    "ics_operator",
+    "forensicator",
+    "supply_chain_operator",
+];
+const PLUGIN_GRAPHS: &[&str] = &[
+    "vulnresearch",
+    "scanner",
+    "detector",
+    "verifier",
+    "patcher",
+    "exploiter",
+];
+
+#[derive(Clone, Serialize)]
+struct BundleStatus {
+    name: &'static str,
+    enabled: bool,
+    graphs: &'static [&'static str],
+}
+
+#[derive(Clone, Serialize)]
+struct BundlesResponse {
+    bundles: [BundleStatus; 2],
+    toggle_supported: bool,
+}
+
+fn bundle_inventory(graph_ids: impl IntoIterator<Item = String>) -> BundlesResponse {
+    let registered: HashSet<String> = graph_ids.into_iter().collect();
+    BundlesResponse {
+        toggle_supported: false,
+        bundles: [
+            BundleStatus {
+                name: "standard",
+                enabled: STANDARD_GRAPHS.iter().all(|id| registered.contains(*id)),
+                graphs: STANDARD_GRAPHS,
+            },
+            BundleStatus {
+                name: "plugins",
+                enabled: PLUGIN_GRAPHS.iter().all(|id| registered.contains(*id)),
+                graphs: PLUGIN_GRAPHS,
+            },
+        ],
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -144,13 +211,21 @@ struct InvalidRoe {
 struct LocalProtocol {
     schema_version: u32,
     runtime: &'static str,
-    capabilities: [&'static str; 2],
+    capabilities: [&'static str; 3],
 }
 
-pub fn routes() -> Router {
+pub fn routes(graph_ids: impl IntoIterator<Item = String>) -> Router {
+    let inventory = Arc::new(bundle_inventory(graph_ids));
     Router::new()
         .route("/_decepticon/local/protocol", get(local_protocol))
         .route("/_decepticon/roles/{role}/purpose", get(role_purpose))
+        .route(
+            "/_decepticon/bundles",
+            get(move || {
+                let inventory = Arc::clone(&inventory);
+                async move { Json((*inventory).clone()) }
+            }),
+        )
         .route(
             "/_decepticon/roe/validate",
             post(validate_roe).layer(DefaultBodyLimit::max(MAX_ROE_BYTES + 1)),
@@ -161,7 +236,7 @@ async fn local_protocol() -> Json<LocalProtocol> {
     Json(LocalProtocol {
         schema_version: 1,
         runtime: "quantum-rust",
-        capabilities: ["role-purpose", "roe-validate"],
+        capabilities: ["role-purpose", "roe-validate", "bundle-inventory"],
     })
 }
 
