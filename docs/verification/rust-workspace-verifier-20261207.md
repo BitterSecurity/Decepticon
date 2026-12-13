@@ -81,3 +81,34 @@ README explanations were retained. Rustfmt and diff checks passed. Prior
 focused, serial all-targets and Clippy results predate this merge. A current
 sandbox image, live admitted `/workspace` verifier result, and current-source
 API/CLI flow remain required before review readiness.
+
+## Latest-main integration and live result (2026-12-13)
+
+After browser PR #1286 squash-merged into `main` at `f2937aeb`, this branch
+merged that exact main without rewriting history. The PR diff is confined to
+the verifier tool, its role wiring, tests, documentation and changelog. The
+server retains both the new verifier and the already merged browser and KG
+tool sets. Rustfmt and `git diff --check` passed. The current-source focused
+verifier suite passed 11/11 with its opt-in live case ignored; the locked
+serial all-targets Rust suite passed (436 library cases, including ignored
+environment-gated tests, plus its binary and integration tests). All-targets
+Clippy with `-D warnings` passed.
+
+The opt-in test then passed **1/1 in 13.38 seconds** against the local
+OpenShell v0.1.12 gateway and sandbox image
+`sha256:ec32ad47c514125408ce79089ea6ba1e6580da6ec7614b80ac2ac4d5196eb8de`.
+That image contains the current Python sandbox source and Obscura from the
+verified #1300 base; this PR changes no sandbox source or Dockerfile. The
+test created a temporary approved `192.0.2.1/32` TEST-NET workspace, obtained
+an admitted `LocalBindingResolver` session, ran `printf EXPLOITED` and the
+mandatory `printf DENIED` control through the managed daemon, checked the
+distinct signals, output hashes, CVSS 3.1 score, and session cleanup, then
+deleted and waited for its own sandbox. `docker ps` showed only the preexisting
+gateway and Neo4j containers afterward.
+
+This live run calls the verifier with an admitted daemon binding from a host
+temporary path. The full `admitted_tool` state-to-host `/workspace` mapping
+inside a current Rust API container, a model-driven verifier tool call, and
+CLI/TUI parity remain unmeasured. They are separate v3 release gates. This
+PR does not register the six optional plugin graphs or switch the default
+Python service.
