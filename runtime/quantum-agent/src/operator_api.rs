@@ -206,9 +206,18 @@ struct InvalidRoe {
     detail: String,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalProtocol {
+    schema_version: u32,
+    runtime: &'static str,
+    capabilities: [&'static str; 3],
+}
+
 pub fn routes(graph_ids: impl IntoIterator<Item = String>) -> Router {
     let inventory = Arc::new(bundle_inventory(graph_ids));
     Router::new()
+        .route("/_decepticon/local/protocol", get(local_protocol))
         .route("/_decepticon/roles/{role}/purpose", get(role_purpose))
         .route(
             "/_decepticon/bundles",
@@ -221,6 +230,14 @@ pub fn routes(graph_ids: impl IntoIterator<Item = String>) -> Router {
             "/_decepticon/roe/validate",
             post(validate_roe).layer(DefaultBodyLimit::max(MAX_ROE_BYTES + 1)),
         )
+}
+
+async fn local_protocol() -> Json<LocalProtocol> {
+    Json(LocalProtocol {
+        schema_version: 1,
+        runtime: "quantum-rust",
+        capabilities: ["role-purpose", "roe-validate", "bundle-inventory"],
+    })
 }
 
 async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, (StatusCode, Json<InvalidRoe>)> {
