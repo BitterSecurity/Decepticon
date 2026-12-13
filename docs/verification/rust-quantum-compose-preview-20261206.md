@@ -210,3 +210,74 @@ The disposable `.env` was removed. This did not build an image or call a model.
 Windows C: had about 4.80 GiB free, below the 5 GiB build admission. The
 current-head image, real model, OpenShell, time-window resume, CLI/TUI, and
 legacy checkpoint migration gates remain open.
+
+## Latest main and build shape (2026-12-13)
+
+This section supersedes the earlier statements that the current-source image,
+real model run, and OpenShell workload were pending. Earlier sections preserve
+the status measured on their dates.
+
+Branch merge `bc01fb2a` incorporated remote main `d7407409`, including the
+dedicated Rust public-web image. The only source conflict was `CHAGELOG.md`:
+the proposed preview entry and newer merged entries were both retained, while
+the already merged #1323 cache entry was taken from main. Rustfmt and a fresh
+Compose v5.3.1 render passed with synthetic model settings and UID:GID
+`1000:1000`. The rendered Rust server received the explicit
+`DECEPTICON_PUBLIC_WEB_IMAGE` override, selected model alias, and healthy
+Quantum PostgreSQL dependency without inheriting the Python `env_file`.
+
+The preview Dockerfile now uses named BuildKit caches for the Cargo registry,
+Git checkout, and release target. Only the two installed Rust executables
+leave the builder stage. A source change can reuse compiled dependencies
+without accumulating a new target tree in every Docker image layer.
+
+The shared build slot completed a Docker Compose build from this merged source
+with the preview Dockerfile. The first image
+`decepticon-quantum-agent:local` had ID
+`sha256:2743618fdbc305388de2fc7779c8590edb3c1b3f38d994380d046966ddd1d8d3`,
+an inspect size of 56,835,766 bytes, and default UID 10001. This was a local
+build, not a published release image. After adding the Cargo Git cache mount,
+a second shared-slot Compose build passed. It produced image
+`sha256:00fafa04a0a2e6c29d6a781c40545f87c55d1eeada1fd786d1a11d9fc4cdcd61`,
+inspect size 56,835,762 bytes, and default UID 10001. Its server and resumer
+binary SHA-256 values were
+`f1cf76402f103c28df429b924d31e027aa05b15863f66c7428d0b5b8dace47fd`
+and `fb55aaa68fa8e899e148c2bc91ab5d47eaaeafa11560301e79794729543fcb59`.
+The real-model checks below used the first image; the only later Dockerfile
+change added the Cargo Git cache mount. The isolated Compose project
+`decepticon-q1260-live` started the Rust server, Rust resumer, LiteLLM,
+PostgreSQL, Neo4j and OpenShell gateway. The server and both databases were
+healthy. The resumer's one-shot `--list` returned `[]` against that server.
+No interrupted time-window thread was present.
+
+With the locally configured `auth/gpt-6.1-sol` LiteLLM route, a benign
+stateless `POST /runs/wait` returned HTTP 200 in 2.437 seconds and replied
+`I can respond.` A separate `POST /threads/{id}/runs/wait` returned HTTP 200
+in 1.748 seconds; `GET /threads/{id}/state` showed two messages and checkpoint
+`1f1f6983-8581-6ba8-8009-8237abf6dff1`. After restarting the Rust server,
+the same checkpoint and messages remained. A second threaded run returned
+HTTP 200 in 1.689 seconds, repeated `I can respond.`, and advanced to four
+messages and checkpoint `1f1f6984-a77a-60c0-8014-f83825f67621`. A
+`thread_id` placed in a stateless `/runs/wait` body does not select a
+persistent thread; the threaded route is required.
+
+The `recon` assistant used `load_skill` and `web_search` in a benign
+provider-backed run. The latter returned an `https://www.example.com/` result
+for the general query `Example Domain`; the run returned HTTP 200 in 13.59
+seconds. The OpenShell public-web workload ran as UID:GID 1000:1000 with the
+dedicated `decepticon-public-web:local` image and loaded policy. This measured
+general web search without an engagement RoE target on the current Compose
+stack. The coordinator itself does not expose `web_search`; it delegates that
+tool to specialist assistants such as `recon`.
+
+Two other configured routes did not complete in this environment. The
+`openai/gpt-5-nano` attempt reached LiteLLM but returned
+`UnsupportedParamsError` because its request included `temperature=0.4` and
+the provider requires 1. The configured Anthropic route returned HTTP 401
+for its local API key. These failures were not counted as successful model
+runs. The GPT-5 parameter compatibility needs a separate runtime fix; the
+Anthropic key requires operator configuration.
+
+The preview still does not establish automatic time-window resumption, a
+real CLI/TUI session, legacy Python checkpoint migration, cross-platform
+socket mapping, or full v3 parity. The installed default remains Python.
