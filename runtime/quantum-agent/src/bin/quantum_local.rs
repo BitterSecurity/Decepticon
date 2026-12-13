@@ -1,5 +1,3 @@
-//! Read-only CLI for the local Rust Quantum operator contract.
-
 use std::{net::IpAddr, process::ExitCode, time::Duration};
 
 use reqwest::{Client, StatusCode, Url};

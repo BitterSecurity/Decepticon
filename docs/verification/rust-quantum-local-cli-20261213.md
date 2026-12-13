@@ -27,3 +27,12 @@ its chosen server process and enforce its own authorization policy.
 
 These are local results. No GitHub Actions result, installed desktop package,
 running engagement, or Rust session lifecycle validation is claimed here.
+
+An independent reviewer checked commit `abebe1e6` against base `57e6788c`
+at stable patch ID `68c029af3ca5b122ca94c174cb61ded75d6f1fa2` and returned
+PASS+NOTES. The reviewer reran all six tests with the real CLI executable and
+router, and directly observed rejection of a redirect, malformed response,
+65,537-byte body and non-loopback endpoint. Their separate Clippy run was
+cancelled before compilation while waiting for the shared build slot; the
+author's Clippy run above exited 0. A narration-only module comment was
+removed after the review; runtime behavior and tests are unchanged.
