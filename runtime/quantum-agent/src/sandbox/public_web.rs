@@ -4,19 +4,31 @@ use std::time::Duration;
 
 use futures::StreamExt;
 use openshell_sdk::{OpenShellClient, raw};
+use sha2::{Digest, Sha256};
 
 use super::admission::verify_live_runtime;
-use super::provision::ensure_bound_sandbox;
+use super::provision::{ensure_bound_sandbox, get_sandbox};
 use super::public_web_policy::{PublicWebPolicy, compile};
-use super::roe::{sandbox_binding_digest, sandbox_name};
+use super::roe::sandbox_binding_digest;
 
 const MAX_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 const ENGINE: &[&str] = &["/usr/local/bin/decepticon-sandbox-web"];
+const DEFAULT_IMAGE: &str = "decepticon-public-web:local";
+
+fn web_binding(
+    workspace_path: &str,
+    policy_hash: &str,
+    image: &str,
+) -> Result<(String, String), String> {
+    let image_hash = format!("{:x}", Sha256::digest(image.as_bytes()));
+    let binding = sandbox_binding_digest(workspace_path, policy_hash, &image_hash)?;
+    Ok((format!("dcptw-{}", &binding[..13]), binding))
+}
 
 pub struct PublicWebSandbox {
     client: OpenShellClient,
     workspace: String,
-    image: Option<String>,
+    image: String,
     policy: PublicWebPolicy,
     create_lock: tokio::sync::Mutex<()>,
 }
@@ -33,7 +45,9 @@ impl PublicWebSandbox {
         Ok(Self {
             client,
             workspace,
-            image,
+            image: image
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| DEFAULT_IMAGE.into()),
             policy: compile(),
             create_lock: tokio::sync::Mutex::new(()),
         })
@@ -52,8 +66,7 @@ impl PublicWebSandbox {
             return Err("Invalid public-web timeout".into());
         }
         let hash = &self.policy.canonical_hash;
-        let name = sandbox_name(workspace_path, hash, hash)?;
-        let binding = sandbox_binding_digest(workspace_path, hash, hash)?;
+        let (name, binding) = web_binding(workspace_path, hash, &self.image)?;
         let before = {
             let _held = self.create_lock.lock().await;
             ensure_bound_sandbox(
@@ -61,11 +74,12 @@ impl PublicWebSandbox {
                 &name,
                 &self.workspace,
                 &binding,
-                self.image.as_deref(),
+                Some(&self.image),
                 &self.policy.proto,
             )
             .await?
         };
+        self.verify_image(&name).await?;
         let output = self
             .exec_fixed_command(&name, args, timeout_seconds)
             .await?;
@@ -77,6 +91,7 @@ impl PublicWebSandbox {
             &self.policy.proto,
         )
         .await?;
+        self.verify_image(&name).await?;
         if after.sandbox_id != before.sandbox_id
             || after.runtime_generation != before.runtime_generation
             || after.policy_hash != before.policy_hash
@@ -84,6 +99,21 @@ impl PublicWebSandbox {
             return Err("OpenShell public-web sandbox changed during execution".into());
         }
         Ok(output)
+    }
+
+    async fn verify_image(&self, name: &str) -> Result<(), String> {
+        let sandbox = get_sandbox(&self.client, name, &self.workspace)
+            .await?
+            .ok_or("OpenShell public-web sandbox is missing")?;
+        let actual = sandbox
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.template.as_ref())
+            .map(|template| template.image.as_str());
+        if actual != Some(self.image.as_str()) {
+            return Err("OpenShell public-web sandbox image does not match the binding".into());
+        }
+        Ok(())
     }
 
     async fn exec_fixed_command(
@@ -178,6 +208,24 @@ mod tests {
     use openshell_sdk::ClientConfig;
 
     #[test]
+    fn web_image_change_creates_a_distinct_sandbox_binding() {
+        let local = tempfile::tempdir().expect("workspace");
+        let path = local.path().to_str().expect("workspace path");
+        let policy_hash = compile().canonical_hash;
+        let old = web_binding(path, &policy_hash, "engagement-image:old").expect("old binding");
+        let new = web_binding(path, &policy_hash, DEFAULT_IMAGE).expect("new binding");
+        assert!(new.0.starts_with("dcptw-"));
+        assert_eq!(new.0.len(), 19);
+        assert_ne!(old.0, new.0);
+        assert_ne!(old.1, new.1);
+        assert_ne!(
+            new.0,
+            super::super::roe::sandbox_name(path, &policy_hash, &policy_hash).unwrap()
+        );
+        assert_eq!(new, web_binding(path, &policy_hash, DEFAULT_IMAGE).unwrap());
+    }
+
+    #[test]
     fn output_bound_counts_stdout_and_stderr_together() {
         let mut stdout = vec![b'x'; MAX_OUTPUT_BYTES - 2];
         append_bounded(&mut stdout, b"y", 1).unwrap();
@@ -214,7 +262,7 @@ mod tests {
             .expect("gateway connection");
         let workspace =
             std::env::var("DECEPTICON_OPENSHELL_WORKSPACE").unwrap_or_else(|_| "default".into());
-        let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE").ok();
+        let image = std::env::var("DECEPTICON_PUBLIC_WEB_IMAGE").ok();
         let sandbox = PublicWebSandbox::new(client, workspace, image).expect("web sandbox");
         let local = tempfile::tempdir().expect("local workspace");
         let fetched = sandbox
@@ -280,42 +328,6 @@ mod tests {
                         .is_some_and(|error| error.starts_with("ssrf_blocked:"))
                 })),
             "{blocked}"
-        );
-
-        let name = sandbox_name(
-            local.path().to_str().expect("workspace path"),
-            &sandbox.policy.canonical_hash,
-            &sandbox.policy.canonical_hash,
-        )
-        .expect("sandbox name");
-        let mut request = fixed_exec_request(&name, &sandbox.workspace, &[], 15);
-        request.command = vec![
-            "/usr/bin/curl".into(),
-            "--max-time".into(),
-            "5".into(),
-            "https://example.com/".into(),
-        ];
-        request.environment.clear();
-        let mut grpc = sandbox
-            .client
-            .raw_grpc_fresh()
-            .await
-            .expect("gateway client");
-        let mut events = grpc
-            .exec_sandbox(request)
-            .await
-            .expect("unauthorized binary exec")
-            .into_inner();
-        let mut exit_code = None;
-        while let Some(event) = events.next().await {
-            let event = event.expect("exec event");
-            if let Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) = event.payload {
-                exit_code = Some(exit.exit_code);
-            }
-        }
-        assert!(
-            matches!(exit_code, Some(code) if code != 0),
-            "unauthorized curl reached the public web or had no exit event: {exit_code:?}"
         );
     }
 }

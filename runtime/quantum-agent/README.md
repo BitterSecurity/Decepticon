@@ -40,7 +40,9 @@ admitted Bash tools and filesystem backend.
 each binding's background-job mirror across calls. A graph test confirms that
 two run workspaces reach separate daemon clients.
 `web_search` and `web_fetch` use a different OpenShell sandbox with the
-public-web policy. The Rust host compiles the same public IPv4 HTTP(S) policy
+public-web policy and the dedicated `decepticon-public-web:local` image built
+by the Compose `openshell` profile. This image contains the Rust web CLI and
+no engagement tools. The Rust host compiles the same public IPv4 HTTP(S) policy
 as Python, provisions or verifies a sandbox bound to its policy hash and
 workspace, and executes only the fixed sandbox-side Rust web CLI through
 SDK argv. The web tools do not resolve an engagement RoE binding. The host
@@ -248,6 +250,12 @@ tools. The server accepts a full `http://` or `https://` URL as well. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
 the Python host. An invalid or unavailable configured gateway stops startup.
+Public `web_search` and `web_fetch` use `decepticon-public-web:local` by default;
+set `DECEPTICON_PUBLIC_WEB_IMAGE` only when supplying a compatible web-only
+image. This setting is independent of `DECEPTICON_OPENSHELL_IMAGE`.
+The web sandbox name and binding include that image reference. Rebuilding the
+mutable `:local` tag requires deleting existing `dcptw-*` sandboxes so
+the next request starts from the new image bytes.
 The SDK must also report a healthy gateway before the graph is registered.
 The server reads `DECEPTICON_RECURSION_LIMIT` with the Python coordinator's
 default of 2000 and floor of 25, adds a Harness step-budget wrapper, and sets

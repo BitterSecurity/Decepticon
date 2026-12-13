@@ -46,7 +46,7 @@ fn create_request(
     })
 }
 
-async fn get_sandbox(
+pub(crate) async fn get_sandbox(
     client: &OpenShellClient,
     name: &str,
     workspace: &str,

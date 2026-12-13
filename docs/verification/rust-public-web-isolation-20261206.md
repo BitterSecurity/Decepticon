@@ -170,3 +170,70 @@ proposes v0.1.12 but remains draft because the live Docker driver omits the
 workload-identity condition required by Rust admission. The final Decepticon
 sandbox image and live public-web search/fetch were not rerun on this head.
 The default Compose service remains Python, and this is not a v3 release gate.
+
+## Dedicated public-web image (2026-12-13)
+
+The previous live test used a temporary image derived from the engagement
+sandbox. That kept the final-image gate open and coupled general web access to
+an image containing engagement tools. The current change builds
+`decepticon-public-web:local` from `runtime/sandbox-web` in
+`containers/public-web.Dockerfile`. Its final stage contains the Rust web CLI,
+CA certificates and a nonroot workspace. The `openshell` Compose profile
+builds the image before starting the gateway. The Quantum server selects it
+independently from `DECEPTICON_OPENSHELL_IMAGE`; an explicit
+`DECEPTICON_PUBLIC_WEB_IMAGE` can replace it with a compatible image.
+The sandbox name now starts `dcptw-` and binds the policy, workspace, and
+selected image reference. This prevents an older `dcpt-*` public-web sandbox
+from the engagement image from being reused after the upgrade. The Rust host
+checks the gateway's reported image reference before and after each command.
+Because the default `:local` tag is mutable, rebuilding that tag still
+requires deleting existing `dcptw-*` sandboxes before the next web request;
+changing to a new immutable image reference creates a new binding.
+
+The live test no longer treats `/usr/bin/curl` exiting nonzero as a policy
+proof, because the dedicated image has no curl binary. It still checks the
+fixed Rust CLI through OpenShell, public fetch and search, and private-address
+refusal. The earlier supervisor-log observation above applies to its earlier
+temporary image, not to this image.
+
+The current source built `decepticon-public-web:local` successfully through
+the shared build slot. The resulting image ID was
+`sha256:f7b2f72849480ef877f3c6b7d09325fc0f94a5f990b467bc62a5b9315d9eb018`.
+Running its `--help` command without a network succeeded. Compose started the
+web image preparation container and gateway in an isolated project; both
+one-shot preparation containers exited 0. The gateway reported its listener
+ready, and a separate container connected to its port.
+
+The current Rust library test binary ran in Ubuntu 24.04, which supplies the
+glibc version required by the host-built test executable. Its ignored live
+test passed 1/1 with 395 other tests filtered. The test used the final image
+through the OpenShell SDK, fetched `https://example.com/`, searched
+DuckDuckGo, and received an SSRF refusal for `http://127.0.0.1/`.
+Gateway logs reported the policy as loaded and three fixed Rust CLI executions.
+The actual workload container used the image ID above and ran as UID:GID
+`1000:1000`. This measures the final public-web image and OpenShell path; it
+does not exercise the default Python Compose agent, CLI/TUI, or a production
+release image. The test sandbox, temporary gateway and data were removed after
+the run. The verified web image was retained for further local checks.
+
+The first image-binding live run exposed OpenShell's 19-character sandbox-name
+limit: `dcpt-web-` plus the digest was rejected at 23 characters. The name is
+now `dcptw-` plus 13 digest characters, and the regression test asserts its
+length. On the corrected current source, three focused web tests passed, with
+the live test intentionally ignored in that focused run. The ignored live test
+then passed 1/1 with 396 other tests filtered, using the same final image ID
+above. The gateway reported the new policy as loaded and three fixed CLI
+executions. The actual `dcptw-*` workload ran as UID:GID `1000:1000`. Its
+successful run includes the new image-reference observation before and after
+each command, the public fetch and search, and private-address refusal. The
+second test sandbox, gateway, temporary data, and `.env` symlink were removed.
+
+On that corrected source, locked all-targets Rust tests passed: 389 library
+tests passed with eight existing ignores; the other target groups passed
+6, 2, 4, and 2 tests, with two additional ignores. One ignored test requires
+a real model and key file. All-targets
+Clippy with `-D warnings`, Rustfmt, Compose rendering with the task-local
+`.env` symlink, and `git diff --check` passed. The OpenShell integration test
+was run separately with the gateway and was not counted among the ignored
+all-targets tests. Windows C: had about 16 GiB free after verification, above
+the 5 GiB admission threshold.

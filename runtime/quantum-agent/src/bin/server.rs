@@ -246,10 +246,13 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
         .ok()
         .filter(|value| !value.trim().is_empty());
+    let public_web_image = std::env::var("DECEPTICON_PUBLIC_WEB_IMAGE")
+        .ok()
+        .filter(|value| !value.trim().is_empty());
     let public_web = Arc::new(PublicWebSandbox::new(
         client.clone(),
         workspace.clone(),
-        image.clone(),
+        public_web_image,
     )?);
     let resolver = Arc::new(LocalBindingResolver::new(
         client,
