@@ -8,9 +8,15 @@ use decepticon_quantum_runtime::{
     bash::admitted_bash_tools,
     browser::admitted_browser_tools,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent, build_agent_with_ops, build_autohunt_agent, build_delegated_agent,
+    build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
+    build_delegated_agent_with_kg,
+    kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
+    research::{
+        kg_ingest_tool,
+        kg_record::{self, Neo4jObservationStore},
+    },
     role_models::{RoleModelAssignment, RoleModelCatalog},
     roles,
     run_controls::RunControlsMiddleware,
@@ -19,7 +25,7 @@ use decepticon_quantum_runtime::{
         public_web::PublicWebSandbox, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    step_budget, verification,
+    slots, step_budget, verification,
     web::public_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
@@ -33,12 +39,105 @@ struct SpecialistEnvironment {
     model_template: OpenAiConfig,
     language: String,
     backend: BackendRef,
+    admitted_backend: Option<BackendRef>,
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
     verification_tool: Option<ToolRef>,
     browser_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
+
+    kg: Option<Arc<KgGraphServices>>,
     budget: BudgetEnvironment,
+}
+
+struct KgGraphServices {
+    context: MiddlewareRef,
+    writer: Arc<Neo4jObservationStore>,
+}
+
+fn has_kg_slot(role: &str) -> bool {
+    slots::builtin_slot_contract()
+        .for_role(role)
+        .is_some_and(|role_slots| role_slots.iter().any(|slot| slot == "kg"))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KgToolKind {
+    Record,
+    Ingest,
+}
+
+fn kg_tool_manifest(
+    role: &str,
+    kg_configured: bool,
+    admitted_backend: bool,
+) -> &'static [KgToolKind] {
+    if !has_kg_slot(role) || !kg_configured {
+        &[]
+    } else if admitted_backend {
+        &[KgToolKind::Record, KgToolKind::Ingest]
+    } else {
+        &[KgToolKind::Record]
+    }
+}
+
+fn kg_prompt_notice(
+    role: &str,
+    kg_configured: bool,
+    admitted_backend: bool,
+) -> Option<&'static str> {
+    if !has_kg_slot(role) {
+        None
+    } else if !kg_configured {
+        Some(
+            "<RUNTIME_TOOL_AVAILABILITY>KG context, kg_record, and kg_ingest are unavailable because Neo4j is unavailable. Do not claim that graph observations were saved.</RUNTIME_TOOL_AVAILABILITY>",
+        )
+    } else if !admitted_backend {
+        Some(
+            "<RUNTIME_TOOL_AVAILABILITY>kg_record is available. kg_ingest is unavailable because no admitted OpenShell workspace backend is configured. Do not claim that scanner artifacts were ingested.</RUNTIME_TOOL_AVAILABILITY>",
+        )
+    } else {
+        None
+    }
+}
+
+fn kg_graph_services() -> Result<Option<Arc<KgGraphServices>>, String> {
+    let configured = [
+        "DECEPTICON_NEO4J_URI",
+        "DECEPTICON_NEO4J_USER",
+        "DECEPTICON_NEO4J_PASSWORD",
+        "DECEPTICON_NEO4J_DATABASE",
+    ]
+    .iter()
+    .any(|name| std::env::var_os(name).is_some());
+    if !configured {
+        return Ok(None);
+    }
+    tokio::task::block_in_place(|| {
+        tokio::runtime::Handle::current().block_on(async {
+            let writer = Arc::new(Neo4jObservationStore::from_env().await?);
+            let context = Arc::new(KgContextMiddleware::from_env().await?);
+            Ok(Some(Arc::new(KgGraphServices { context, writer })))
+        })
+    })
+}
+
+fn optional_kg<T>(result: Result<Option<T>, String>) -> Option<T> {
+    match result {
+        Ok(kg) => kg,
+        Err(error) => {
+            let reason = match error.as_str() {
+                "missing required DECEPTICON_NEO4J_URI" => "DECEPTICON_NEO4J_URI is missing",
+                "missing required DECEPTICON_NEO4J_USER" => "DECEPTICON_NEO4J_USER is missing",
+                "missing required DECEPTICON_NEO4J_PASSWORD" => {
+                    "DECEPTICON_NEO4J_PASSWORD is missing"
+                }
+                _ => "Neo4j initialization failed",
+            };
+            eprintln!("KG slot skipped: {reason}");
+            None
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -129,7 +228,7 @@ impl SpecialistEnvironment {
             role_model(&self.assignments, &self.model_template, role)
                 .map_err(|error| Fail::Py("ValueError", error))?;
         let has_bash = roles::has_bash(name) && !self.bash_tools.is_empty();
-        let specialist_prompt = prompt::render_at(
+        let mut specialist_prompt = prompt::render_at(
             name,
             has_bash,
             chrono::Utc::now(),
@@ -139,6 +238,12 @@ impl SpecialistEnvironment {
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
 
+        if let Some(notice) =
+            kg_prompt_notice(role, self.kg.is_some(), self.admitted_backend.is_some())
+        {
+            specialist_prompt.push_str("\n\n");
+            specialist_prompt.push_str(notice);
+        }
         let mut tools = Vec::new();
         if roles::has_workspace_verification(name) {
             tools.extend(self.verification_tool.clone());
@@ -150,6 +255,30 @@ impl SpecialistEnvironment {
             &self.browser_tools,
             &self.backend,
         ));
+        let kg_context = if let Some(kg) = &self.kg {
+            let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
+            for kind in manifest {
+                let tool = match kind {
+                    KgToolKind::Record => kg_record::neo4j_tool(kg.writer.clone(), role.to_owned()),
+                    KgToolKind::Ingest => kg_ingest_tool::neo4j_tool(
+                        self.admitted_backend
+                            .clone()
+                            .expect("ingest manifest requires admitted backend"),
+                        kg.writer.clone(),
+                        role.to_owned(),
+                    ),
+                }
+                .map_err(|error| Fail::Py("ValueError", error))?;
+                tools.push(tool);
+            }
+            if manifest.is_empty() {
+                None
+            } else {
+                Some(kg.context.clone())
+            }
+        } else {
+            None
+        };
 
         let budget = self.budget.for_role(
             role,
@@ -183,9 +312,9 @@ impl SpecialistEnvironment {
             ))),
         };
         if delegated {
-            build_delegated_agent(options, name)
+            build_delegated_agent_with_kg(options, name, kg_context)
         } else {
-            build_agent(options)
+            build_agent_with_kg(options, kg_context)
         }
     }
 }
@@ -287,7 +416,6 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
 
         web: public_web_tools(public_web),
         verification: verification::admitted_tool(resolver.clone()),
-
         browser: admitted_browser_tools(
             resolver.clone(),
             &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
@@ -342,6 +470,7 @@ fn main() {
             role_model(&assignments, &template, "decepticon")?;
         let prompt = system_prompt(&coordinator_assignment.primary)?;
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
+
         #[cfg(unix)]
         let opscontrol = OpsClient::from_env()
             .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
@@ -349,6 +478,7 @@ fn main() {
         let opscontrol = opscontrol.map(Arc::new);
         let (
             backend,
+            admitted_backend,
             specialist_bash_tools,
             specialist_web_tools,
             verification_tool,
@@ -357,7 +487,8 @@ fn main() {
         ) = openshell_graph_tools()?
             .map(|tools| {
                 (
-                    tools.backend,
+                    tools.backend.clone(),
+                    Some(tools.backend),
                     tools.bash,
                     tools.web,
                     Some(tools.verification),
@@ -368,6 +499,7 @@ fn main() {
             .unwrap_or_else(|| {
                 (
                     Arc::new(StateBackend),
+                    None,
                     Vec::new(),
                     Vec::new(),
                     None,
@@ -375,16 +507,19 @@ fn main() {
                     None,
                 )
             });
+        let kg = optional_kg(kg_graph_services());
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
             model_template: template.clone(),
             language: language.clone(),
             backend: backend.clone(),
+            admitted_backend,
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
             verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
+            kg,
             budget: budget.clone(),
         };
         let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")
@@ -508,4 +643,73 @@ fn main() {
         })?;
         Ok(())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, optional_kg};
+
+    #[test]
+    fn only_standard_kg_roles_receive_the_slot() {
+        for role in ["analyst", "contract_auditor", "ad_operator"] {
+            assert!(has_kg_slot(role), "missing KG slot for {role}");
+        }
+        for role in [
+            "decepticon",
+            "recon",
+            "soundwave",
+            "scanner",
+            "vulnresearch",
+        ] {
+            assert!(!has_kg_slot(role), "unexpected KG slot for {role}");
+        }
+    }
+
+    #[test]
+    fn admitted_backend_and_neo4j_select_both_kg_tools_for_slot_roles() {
+        for role in ["analyst", "contract_auditor", "ad_operator"] {
+            assert_eq!(
+                kg_tool_manifest(role, true, true),
+                &[KgToolKind::Record, KgToolKind::Ingest],
+                "KG tool selection for {role}",
+            );
+            assert!(kg_prompt_notice(role, true, true).is_none());
+            assert_eq!(kg_tool_manifest(role, true, false), &[KgToolKind::Record]);
+            assert!(
+                kg_prompt_notice(role, true, false)
+                    .unwrap()
+                    .contains("kg_ingest is unavailable"),
+            );
+            assert!(kg_tool_manifest(role, false, true).is_empty());
+            assert!(
+                kg_prompt_notice(role, false, true)
+                    .unwrap()
+                    .contains("kg_record, and kg_ingest are unavailable"),
+            );
+        }
+        for role in [
+            "decepticon",
+            "recon",
+            "scanner",
+            "vulnresearch",
+            "soundwave",
+        ] {
+            assert!(kg_tool_manifest(role, true, true).is_empty());
+            assert!(kg_prompt_notice(role, true, true).is_none());
+        }
+    }
+
+    #[test]
+    fn unavailable_neo4j_omits_kg_tools_and_context_for_slot_roles() {
+        let kg = optional_kg::<()>(Err("missing required DECEPTICON_NEO4J_USER".into()));
+        assert!(kg.is_none());
+        for role in ["analyst", "contract_auditor", "ad_operator"] {
+            assert!(kg_tool_manifest(role, kg.is_some(), true).is_empty());
+            assert!(
+                kg_prompt_notice(role, kg.is_some(), true)
+                    .unwrap()
+                    .contains("Neo4j is unavailable")
+            );
+        }
+    }
 }

@@ -12,6 +12,7 @@ use crate::sandbox::local::LocalBindingResolver;
 use crate::sandbox::shell::shell_quote;
 
 const RUNNER: &str = "python3 -I -m decepticon_sandbox.browser call";
+const SANDBOX_WORKSPACE: &str = "/workspace";
 const DEFAULT_PROVIDER: &str = "obscura";
 const BASE_TIMEOUT_S: i64 = 90;
 const MAX_REQUEST_BYTES: usize = 256 * 1024;
@@ -117,7 +118,7 @@ impl BrowserCall {
     fn command(&self) -> String {
         format!(
             "{RUNNER} --workspace {} --provider {} --request-stdin",
-            shell_quote(&self.workspace),
+            shell_quote(SANDBOX_WORKSPACE),
             shell_quote(&self.provider)
         )
     }
@@ -273,12 +274,107 @@ pub fn admitted_browser_tools(resolver: Arc<LocalBindingResolver>, provider: &st
 mod tests {
     use super::*;
     use crate::sandbox::client::SessionRequest;
+    use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
     use crate::{AgentBuild, build_agent};
     use base64::{Engine, engine::general_purpose::STANDARD};
     use quantum_agent_harness::prelude::{
         BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
     };
     use std::sync::Mutex;
+
+    #[tokio::test]
+    #[ignore = "requires an OpenShell gateway and current-source Decepticon sandbox image"]
+    async fn live_openshell_starts_browser_provider_through_stdin_bridge() {
+        use std::{collections::HashMap, time::Duration};
+
+        use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+
+        let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
+            .expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+        let image =
+            std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+        let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+            .await
+            .expect("connect to isolated OpenShell gateway");
+        let fixture = tempfile::tempdir().expect("unique host workspace");
+        std::fs::create_dir(fixture.path().join("plan")).expect("plan directory");
+        std::fs::write(
+            fixture.path().join("plan/roe.json"),
+            br#"{"machine_enforcement":{"in_scope":["example.com"]}}"#,
+        )
+        .expect("explicitly scoped benign browser target");
+        let path = fixture.path().to_str().expect("UTF-8 workspace path");
+        let options = PolicyOptions::from_values(&HashMap::from([(
+            "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
+            String::new(),
+        )]))
+        .expect("local policy options");
+        let policy = read_workspace_policy(path, &options).expect("approved fixture policy");
+        let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)
+            .expect("sandbox name");
+        let scoped = client.workspace("default");
+
+        let result: Result<(), String> = async {
+            let resolver = Arc::new(LocalBindingResolver::new(
+                client.clone(),
+                "default".into(),
+                Some(image),
+                options,
+            )?);
+            let host_path = path.to_owned();
+            let resolved: ClientResolver = Arc::new(move |workspace| {
+                let resolver = resolver.clone();
+                let host_path = host_path.clone();
+                Box::pin(async move {
+                    if workspace != SANDBOX_WORKSPACE {
+                        return Err("unexpected sandbox workspace".into());
+                    }
+                    Ok(resolver.resolve(&host_path).await?.daemon.clone())
+                })
+            });
+            for (action, args) in [
+                ("capabilities", json!({})),
+                ("tab_list", json!({})),
+                ("navigate", json!({"url":"https://example.com/"})),
+                ("snapshot", json!({})),
+            ] {
+                let call = BrowserCall::parse(
+                    action,
+                    "obscura",
+                    args.as_object().expect("browser arguments").clone(),
+                    &json!({"workspace_path":SANDBOX_WORKSPACE}),
+                )?;
+                let output = call.execute(&resolved).await;
+                if !output.starts_with(&format!("[browser {action} via obscura] OK")) {
+                    return Err(format!("{action} failed: {output}"));
+                }
+                if action == "snapshot" && !output.contains("Example Domain") {
+                    return Err(format!("browser snapshot lacks target page: {output}"));
+                }
+            }
+            Ok(())
+        }
+        .await;
+
+        let deletion = scoped
+            .delete_sandbox(
+                &name,
+                DeleteOptions {
+                    allow_missing: true,
+                },
+            )
+            .await
+            .expect("delete only fixture sandbox");
+        scoped
+            .wait_deleted(
+                &name,
+                Duration::from_secs(120),
+                deletion.sandbox_id.as_deref(),
+            )
+            .await
+            .expect("wait for fixture sandbox deletion");
+        result.expect("admitted browser provider through stdin bridge");
+    }
 
     struct FakeSession {
         response: Value,
@@ -393,7 +489,7 @@ mod tests {
         let command = calls[0].1["command"].as_str().expect("command");
         assert_eq!(
             command,
-            "python3 -I -m decepticon_sandbox.browser call --workspace /workspace/eng --provider obscura --request-stdin"
+            "python3 -I -m decepticon_sandbox.browser call --workspace /workspace --provider obscura --request-stdin"
         );
         let request: Value = serde_json::from_slice(
             &STANDARD
@@ -448,6 +544,7 @@ mod tests {
             tools: tools_with_resolver(resolved(fake.clone()), "obscura"),
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: None,

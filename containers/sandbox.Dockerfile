@@ -400,10 +400,9 @@ RUN cd /usr/local/lib/decepticon-sandbox/decepticon_sandbox/web/templates \
 RUN mkdir -p /workspace \
     && chmod 1777 /workspace
 
-# Working directory for the agent's virtual filesystem.
-# Runs as root — security boundary is the container, not the user.
-# Root access is required for raw sockets (nmap SYN scans), packet capture,
-# and unrestricted filesystem access during red team operations.
+# Working directory for the agent's virtual filesystem. The legacy Compose
+# service uses the image's root default; the Rust OpenShell policy selects
+# UID:GID 1000:1000 for its workload.
 WORKDIR /workspace
 
 # Skills are NO LONGER baked into the sandbox image. They live in the
@@ -415,8 +414,6 @@ WORKDIR /workspace
 # execution environment, and avoiding the HTTP round-trip per skill
 # read saves agent-init latency.
 
-# Entrypoint: chmod 777 /workspace so host user can access files without sudo.
-# Security boundary is the container, not file permissions.
 COPY containers/sandbox-entrypoint.sh /entrypoint.sh
 # Strip any CR so the image builds correctly even from a Windows host
 # whose checkout introduced CRLF line endings.

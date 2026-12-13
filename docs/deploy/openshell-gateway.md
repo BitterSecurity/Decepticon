@@ -7,10 +7,10 @@ against. This stack ships one as a compose service (profile `openshell`) so an
 out-of-the-box install can actually run an engagement; without it the resolver
 stays unbound and no run can execute.
 
-The gateway, supervisor, and sandbox images now use the stable v0.1.11 Quay
-release, matching the Python OpenShell SDK requirement. The gateway image tag
-defaults to `0.1.11` (`OPENSHELL_GATEWAY_TAG`); keep all three runtime components
-on the same release. GHCR `latest` is no longer updated upstream. Public
+The gateway, supervisor, and sandbox images now use the stable v0.1.12 Quay
+release. The gateway image tag defaults to `0.1.12`
+(`OPENSHELL_GATEWAY_TAG`); keep all three runtime components on the same
+release. GHCR `latest` is no longer updated upstream. Public
 `web_search` and `web_fetch` commands use a separate web sandbox with a
 public-IPv4 destination policy and a fixed GET-only command; OpenShell passes
 TLS through and does not inspect HTTP methods in this policy. The engagement
@@ -151,7 +151,8 @@ Both engines were run end-to-end on a real host (gateway image
 `ConnectSupervisor` returns 200, and a bridge control-plane container reaches the
 gateway. Details and the rootless-Docker caveat are in
 `docs/design/2026-11-13-openshell-gateway-in-compose.md`.
-This is historical 0.1.8 evidence, not a live qualification of the v0.1.11
-web sandbox. The v0.1.11 gateway configuration passed offline preflight; the
-new web policy passed official offline lint and SDK conversion. A live
-OpenShell gateway and sandbox were unavailable for this change.
+This is historical 0.1.8 evidence, not a live qualification of the v0.1.12
+web sandbox. The v0.1.12 gateway configuration passed offline preflight; the
+new web policy passed official offline lint and SDK conversion. A separate
+[v0.1.12 live fixture](../verification/rust-openshell-native-startup-policy-20261207.md)
+measured a local engagement policy. It did not measure the web sandbox.

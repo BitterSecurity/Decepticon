@@ -16,8 +16,10 @@ class SandboxBase(SandboxKernel, BaseSandbox):
     def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
         return BaseSandbox.download_files(self, paths)
 
-    def execute(self, command: str, *, timeout: int | None = None) -> ExecuteResponse:
-        result = super().execute(command, timeout=timeout)
+    def execute(
+        self, command: str, *, timeout: int | None = None, stdin: str | None = None
+    ) -> ExecuteResponse:
+        result = super().execute(command, timeout=timeout, stdin=stdin)
         return ExecuteResponse(
             output=result.output, exit_code=result.exit_code, truncated=result.truncated
         )
