@@ -1,11 +1,13 @@
 use std::{collections::BTreeMap, sync::Arc};
 
+#[cfg(unix)]
+use decepticon_quantum_runtime::opscontrol::{self, OpsClient, OpsNotificationMiddleware};
 use decepticon_quantum_runtime::{
     AgentBuild,
     agent::prompt,
     bash::admitted_bash_tools,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent, build_autohunt_agent, build_delegated_agent,
+    build_agent, build_agent_with_ops, build_autohunt_agent, build_delegated_agent,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
     role_models::{RoleModelAssignment, RoleModelCatalog},
@@ -313,6 +315,11 @@ fn main() {
             role_model(&assignments, &template, "decepticon")?;
         let prompt = system_prompt(&coordinator_assignment.primary)?;
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
+        #[cfg(unix)]
+        let opscontrol = OpsClient::from_env()
+            .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
+        #[cfg(unix)]
+        let opscontrol = opscontrol.map(Arc::new);
         let (backend, specialist_bash_tools, specialist_web_tools, sandbox_notification) =
             openshell_graph_tools()?
                 .map(|tools| {
@@ -403,36 +410,55 @@ fn main() {
             setup.graph(&graph_id, move || environment.build(&role_name))?;
             setup.describe(&graph_id, &spec.description);
         }
+        #[cfg(unix)]
+        let ops_notification = opscontrol.as_ref().map(|client| {
+            Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
+        });
+        #[cfg(not(unix))]
+        let ops_notification: Option<MiddlewareRef> = None;
         setup.graph("decepticon", move || {
             let subagents = roles::compile_standard_subagents(|spec| {
                 specialist_environment.build_delegated(&spec.name)
             })?;
+            #[cfg(unix)]
+            let ops_tools = opscontrol
+                .as_ref()
+                .map(|client| opscontrol::tools(client.clone()))
+                .unwrap_or_default();
+            #[cfg(not(unix))]
+            let ops_tools = Vec::new();
+            let mut coordinator_tools =
+                decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
+            coordinator_tools.extend(ops_tools);
             let coordinator_budget = budget.for_role(
                 "decepticon",
                 coordinator_assignment.primary.clone(),
                 coordinator_assignment.fallbacks.clone(),
             );
-            build_agent(AgentBuild {
-                model: model.clone(),
-                role: "decepticon".into(),
-                system_prompt: prompt.clone(),
-                backend: backend.clone(),
-                subagents,
-                tools: decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon"),
-                model_info: model_info.clone(),
-                step_budget: Some(step_limit),
-                budget: coordinator_budget,
-                sandbox_notification: sandbox_notification.clone(),
-                model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                    "decepticon".into(),
-                    model_config.clone(),
-                ))),
-                run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                    "decepticon".into(),
-                    model_config.clone(),
-                    coordinator_assignment.fallbacks.clone(),
-                ))),
-            })
+            build_agent_with_ops(
+                AgentBuild {
+                    model: model.clone(),
+                    role: "decepticon".into(),
+                    system_prompt: prompt.clone(),
+                    backend: backend.clone(),
+                    subagents,
+                    tools: coordinator_tools,
+                    model_info: model_info.clone(),
+                    step_budget: Some(step_limit),
+                    budget: coordinator_budget,
+                    sandbox_notification: sandbox_notification.clone(),
+                    model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
+                        "decepticon".into(),
+                        model_config.clone(),
+                    ))),
+                    run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
+                        "decepticon".into(),
+                        model_config.clone(),
+                        coordinator_assignment.fallbacks.clone(),
+                    ))),
+                },
+                ops_notification.clone(),
+            )
         })?;
         Ok(())
     });
