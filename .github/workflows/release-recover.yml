@@ -23,7 +23,6 @@ jobs:
   finalize:
     name: Verify images & promote release
     runs-on: ubuntu-latest
-    environment: pypi-release
     permissions:
       contents: write # gh release edit --draft=false / --prerelease
       packages: write # retag GHCR images to :latest
@@ -41,6 +40,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
           images=(
             decepticon-litellm
             decepticon-langgraph
@@ -51,7 +51,7 @@ jobs:
             decepticon-rea
           )
           for img in "${images[@]}"; do
-            ref="ghcr.io/bittersecurity/${img}:${VERSION}"
+            ref="ghcr.io/${owner}/${img}:${VERSION}"
             echo "Verifying ${ref}"
             docker buildx imagetools inspect "${ref}" >/dev/null
           done
@@ -62,6 +62,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
           images=(
             decepticon-litellm
             decepticon-langgraph
@@ -72,8 +73,8 @@ jobs:
             decepticon-rea
           )
           for img in "${images[@]}"; do
-            src="ghcr.io/bittersecurity/${img}:${VERSION}"
-            dst="ghcr.io/bittersecurity/${img}:latest"
+            src="ghcr.io/${owner}/${img}:${VERSION}"
+            dst="ghcr.io/${owner}/${img}:latest"
             echo "Promoting ${src} -> ${dst}"
             docker buildx imagetools create --tag "${dst}" "${src}"
           done

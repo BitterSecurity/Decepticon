@@ -1,0 +1,185 @@
+name: Fork release
+
+# Publishes a release of THIS fork: the Go launcher binaries, the integrity
+# manifests the installer and agent-skill installer verify against, and every
+# service image tagged with the release version on ghcr.io/<owner>. The
+# installer (scripts/install.sh / install.ps1) and the launcher's updater read
+# releases from this repository only.
+#
+# The GitHub release stays a DRAFT until every required image is verified on
+# GHCR, so `releases/latest` (what the installer and updater resolve) never
+# points at a version whose images are still being pushed.
+#
+# Run it from Actions -> Fork release -> Run workflow on main, or push a
+# tag v<version> yourself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without the leading v, e.g. 2.3.0 (a '-' suffix makes a pre-release)"
+        required: true
+        type: string
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Validate version and tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the v<version> tag on a manual run
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Resolve version
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "push" ]]; then
+            version="${REF_NAME#v}"
+          else
+            version="${INPUT_VERSION#v}"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$version' is not a release version like 2.3.0 or 2.3.0-rc.1"
+            exit 1
+          fi
+          if gh release view "v${version}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release v${version} already exists; pick a new version"
+            exit 1
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+          echo "Releasing v${version} (prerelease=${prerelease}) from ${GITHUB_SHA}"
+
+      - name: Create tag (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${VERSION}" -m "Decepticon v${VERSION} (fork release)" "$GITHUB_SHA"
+          git push origin "v${VERSION}"
+
+  launcher:
+    name: Build launcher & integrity manifests
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # goreleaser creates the draft release and uploads assets
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: v${{ needs.prepare.outputs.version }}
+          fetch-depth: 0 # goreleaser reads the tag
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: clients/launcher/go.mod
+          cache-dependency-path: clients/launcher/go.sum
+
+      - name: Run tests
+        working-directory: clients/launcher
+        run: go test ./...
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
+        with:
+          version: "~> v2"
+          args: release --clean
+          workdir: clients/launcher
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_OWNER: ${{ github.repository_owner }}
+          RELEASE_REPO: ${{ github.event.repository.name }}
+
+      # The installer and launcher self-update download docker-compose.yml,
+      # litellm.yaml and .env.example from raw.githubusercontent.com at the
+      # release tag and verify each against this manifest before writing.
+      - name: Generate integrity manifests
+        run: |
+          set -euo pipefail
+          sha256sum docker-compose.yml config/litellm.yaml .env.example > config-checksums.txt
+          sha256sum skills/decepticon/SKILL.md skills/decepticon/reference.md skills/decepticon/examples.md > agent-skill-checksums.txt
+          cat config-checksums.txt agent-skill-checksums.txt
+
+      - name: Upload integrity manifests to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release upload "v${VERSION}" config-checksums.txt agent-skill-checksums.txt --clobber --repo "$GITHUB_REPOSITORY"
+
+  images:
+    name: Images
+    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/fork-images.yml
+    with:
+      tag: ${{ needs.prepare.outputs.version }}
+      latest: ${{ needs.prepare.outputs.prerelease != 'true' }}
+
+  publish:
+    name: Verify images & publish release
+    needs: [prepare, launcher, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # flip the draft release to published
+      packages: read
+    steps:
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Verify every required image exists at this version
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          : > image-digests.txt
+          # c2-havoc is optional (see fork-images.yml) and not required here.
+          for img in decepticon-litellm decepticon-langgraph decepticon-sandbox decepticon-cli \
+                     decepticon-skillogy decepticon-c2-sliver decepticon-rea; do
+            ref="ghcr.io/${owner}/${img}:${VERSION}"
+            digest="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')"
+            echo "${ref}@${digest}" | tee -a image-digests.txt
+          done
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          gh release upload "v${VERSION}" image-digests.txt --clobber --repo "$GITHUB_REPOSITORY"
+          latest=true
+          [[ "$PRERELEASE" == "true" ]] && latest=false
+          gh release edit "v${VERSION}" --repo "$GITHUB_REPOSITORY" \
+            --draft=false --prerelease="${PRERELEASE}" --latest="${latest}"

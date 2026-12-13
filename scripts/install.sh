@@ -3,7 +3,7 @@
 # Decepticon — One-line installer
 #
 # Usage:
-#   curl -fsSL https://decepticon.red/install | bash
+#   curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | bash
 #
 # Environment variables:
 #   CHANNEL              — Update channel (default: latest):
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # ── Constants ─────────────────────────────────────────────────────
-REPO="BitterSecurity/Decepticon"
+REPO="${DECEPTICON_REPO:-pthomp/Decepticon}"
 BRANCH="${BRANCH:-main}"
 
 # Update channel (Claude-Code-style soak model; both are final-only):
@@ -340,7 +340,7 @@ create_launcher() {
         error "Could not resolve a release version automatically."
         error "Set VERSION explicitly with a tag from:"
         error "  https://github.com/$REPO/releases"
-        error "Example: curl -fsSL https://decepticon.red/install | VERSION=1.2.3 bash"
+        error "Example: curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | VERSION=1.2.3 bash"
         exit 1
     fi
 

@@ -85,7 +85,7 @@
 **macOS / Linux / WSL2**
 
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | bash
 decepticon onboard   # 대화형 설정 위자드 (프로바이더, API 키, 모델 프로필)
 decepticon           # 코어 서비스와 터미널 CLI 실행
 ```
@@ -93,7 +93,7 @@ decepticon           # 코어 서비스와 터미널 CLI 실행
 **Windows (PowerShell)**
 
 ```powershell
-irm https://decepticon.red/install.ps1 | iex
+irm https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.ps1 | iex
 decepticon onboard
 decepticon
 ```

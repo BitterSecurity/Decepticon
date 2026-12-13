@@ -32,7 +32,7 @@ const ConfigManifestAsset = "config-checksums.txt"
 const BinaryChecksumsAsset = "checksums.txt"
 
 const (
-	Repo       = "BitterSecurity/Decepticon"
+	Repo       = "pthomp/Decepticon"
 	RawBaseURL = "https://raw.githubusercontent.com/" + Repo
 )
 

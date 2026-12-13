@@ -35,14 +35,14 @@ DECEPTICON_STABLE_SOAK_DAYS=7
 
 Three ways to set it:
 
-- **At install** — `curl -fsSL https://decepticon.red/install | CHANNEL=stable bash`
+- **At install** — `curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | CHANNEL=stable bash`
   opts into the delayed channel; omit `CHANNEL` for the latest final release.
 - **In `.env`** — `DECEPTICON_CHANNEL=stable|latest`. The launch-time
   self-update and `decepticon update` both honor it.
 - **Per command** — `decepticon update --channel latest` (one run only).
 
 Pinning an exact version still wins over the channel: `curl -fsSL
-https://decepticon.red/install | VERSION=1.2.0 bash` (install) or
+https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | VERSION=1.2.0 bash` (install) or
 `DECEPTICON_VERSION=1.2.0` (compose).
 
 ## How it works

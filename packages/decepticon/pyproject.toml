@@ -205,8 +205,8 @@ exploiter = "decepticon.agents.plugins.exploiter:SUBAGENT_SPEC"
 mitre_lookup = "decepticon.tools.mitre:get_mitre_tools"
 
 [project.urls]
-Homepage = "https://github.com/BitterSecurity/Decepticon"
-Repository = "https://github.com/BitterSecurity/Decepticon"
+Homepage = "https://github.com/pthomp/Decepticon"
+Repository = "https://github.com/pthomp/Decepticon"
 
 [build-system]
 requires = ["hatchling"]

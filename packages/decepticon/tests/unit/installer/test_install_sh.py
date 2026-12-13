@@ -110,7 +110,7 @@ printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
     version = "1.2.3" if channel == "stable" else "1.2.4"
     assert completed.stdout.splitlines()[-2:] == [
         version,
-        f"https://raw.githubusercontent.com/BitterSecurity/Decepticon/v{version}",
+        f"https://raw.githubusercontent.com/pthomp/Decepticon/v{version}",
     ]
 
 
@@ -129,7 +129,7 @@ printf '%s\\n' "$DECEPTICON_VERSION" "$RAW_BASE"
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
         "1.2.3",
-        "https://raw.githubusercontent.com/BitterSecurity/Decepticon/v1.2.3",
+        "https://raw.githubusercontent.com/pthomp/Decepticon/v1.2.3",
     ]
 
 
@@ -146,7 +146,10 @@ create_launcher "$TEST_BIN"
     )
 
     assert completed.returncode == 1
-    assert "curl -fsSL https://decepticon.red/install | VERSION=1.2.3 bash" in completed.stderr
+    assert (
+        "curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | VERSION=1.2.3 bash"
+        in completed.stderr
+    )
 
 
 @pytest.mark.parametrize("stable_lookup", ["no_python", "api_error"])
@@ -178,5 +181,5 @@ printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-2:] == [
         "1.2.4",
-        "https://raw.githubusercontent.com/BitterSecurity/Decepticon/v1.2.4",
+        "https://raw.githubusercontent.com/pthomp/Decepticon/v1.2.4",
     ]

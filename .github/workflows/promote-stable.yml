@@ -96,6 +96,7 @@ jobs:
           VERSION: ${{ steps.resolve.outputs.version }}
         run: |
           set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
           images=(
             decepticon-litellm
             decepticon-langgraph
@@ -106,8 +107,8 @@ jobs:
             decepticon-rea
           )
           for img in "${images[@]}"; do
-            src="ghcr.io/bittersecurity/${img}:${VERSION}"
-            dst="ghcr.io/bittersecurity/${img}:stable"
+            src="ghcr.io/${owner}/${img}:${VERSION}"
+            dst="ghcr.io/${owner}/${img}:stable"
             echo "Promoting ${src} → ${dst}"
             docker buildx imagetools create --tag "${dst}" "${src}"
           done

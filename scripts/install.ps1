@@ -5,7 +5,7 @@
 # Windows PowerShell 5.1; this script also runs unchanged under PowerShell 7+.
 #
 # Usage:
-#   irm https://decepticon.red/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.ps1 | iex
 #
 # Environment variables:
 #   DECEPTICON_VERSION   — install a specific version (default: latest)
@@ -17,7 +17,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$Repo        = 'BitterSecurity/Decepticon'
+$Repo        = if ($env:DECEPTICON_REPO) { $env:DECEPTICON_REPO } else { 'pthomp/Decepticon' }
 $Branch      = if ($env:BRANCH) { $env:BRANCH } else { 'main' }
 $RawBase     = "https://raw.githubusercontent.com/$Repo/$Branch"
 $ReleaseBase = "https://github.com/$Repo/releases/download"
