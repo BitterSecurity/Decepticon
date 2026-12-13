@@ -1,16 +1,30 @@
 use std::{net::IpAddr, process::ExitCode, time::Duration};
 
-use reqwest::{Client, StatusCode, Url};
+use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use url::Host;
 
 const MAX_RESPONSE_BYTES: usize = 65_536;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum Command {
     Protocol,
     Bundles,
+    Sessions {
+        engagement: String,
+        workspace_path: String,
+        limit: u8,
+        offset: u32,
+    },
+}
+
+#[derive(Clone, Copy, Debug)]
+enum RequestedCommand {
+    Protocol,
+    Bundles,
+    Sessions,
 }
 
 #[derive(Debug)]
@@ -48,9 +62,64 @@ struct Inventory {
     toggle_supported: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct ThreadRecord {
+    thread_id: String,
+    updated_at: String,
+    metadata: Option<ThreadMetadata>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ThreadMetadata {
+    engagement_name: Option<String>,
+    workspace_path: Option<String>,
+    #[serde(rename = "assistantId")]
+    assistant_id: Option<String>,
+    decepticon_assistant: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionSummary {
+    thread_id: String,
+    assistant_id: String,
+    updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionPage {
+    schema_version: u8,
+    status: &'static str,
+    engagement: String,
+    sessions: Vec<SessionSummary>,
+    next_offset: Option<u32>,
+}
+
 fn usage() -> &'static str {
-    "Usage: quantum_local --api-url http://127.0.0.1:PORT <protocol|bundles>\n\
-     Read the local Rust Quantum operator metadata. The URL must use a loopback IP literal."
+    "Usage: quantum_local --api-url http://127.0.0.1:PORT <protocol|bundles|sessions>\n\
+     sessions requires --engagement SLUG --workspace-path PATH [--limit 1..20] [--offset 0..10000].\n\
+     Read local Rust Quantum metadata. The URL must use a loopback IP literal."
+}
+
+fn engagement_slug(raw: &str) -> Result<String, String> {
+    if raw.is_empty()
+        || raw.len() > 100
+        || !raw
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err("--engagement requires a slug of 1 to 100 letters, digits, '-' or '_'".into());
+    }
+    Ok(raw.to_owned())
+}
+
+fn workspace_binding(raw: &str) -> Result<String, String> {
+    if raw.is_empty() || raw.len() > 4096 || raw.trim() != raw || raw.chars().any(char::is_control)
+    {
+        return Err("--workspace-path requires a non-empty path without control characters".into());
+    }
+    Ok(raw.to_owned())
 }
 
 fn parse_url(raw: &str) -> Result<Url, String> {
@@ -90,27 +159,83 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Args>, String>
     let mut args = args.into_iter();
     let mut api_url = None;
     let mut command = None;
+    let mut engagement = None;
+    let mut workspace_path = None;
+    let mut limit = None;
+    let mut offset = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => return Ok(None),
             "--api-url" if api_url.is_none() => {
                 api_url = Some(parse_url(&args.next().ok_or("--api-url requires a URL")?)?);
             }
-            "protocol" if command.is_none() => command = Some(Command::Protocol),
-            "bundles" if command.is_none() => command = Some(Command::Bundles),
+            "--engagement" if engagement.is_none() => {
+                engagement = Some(engagement_slug(
+                    &args.next().ok_or("--engagement requires a slug")?,
+                )?);
+            }
+            "--workspace-path" if workspace_path.is_none() => {
+                workspace_path = Some(workspace_binding(
+                    &args.next().ok_or("--workspace-path requires a path")?,
+                )?);
+            }
+            "--limit" if limit.is_none() => {
+                let value = args.next().ok_or("--limit requires a number")?;
+                let value = value.parse::<u8>().map_err(|_| "--limit must be 1 to 20")?;
+                if !(1..=20).contains(&value) {
+                    return Err("--limit must be 1 to 20".into());
+                }
+                limit = Some(value);
+            }
+            "--offset" if offset.is_none() => {
+                let value = args.next().ok_or("--offset requires a number")?;
+                let value = value
+                    .parse::<u32>()
+                    .map_err(|_| "--offset must be 0 to 10000")?;
+                if value > 10_000 {
+                    return Err("--offset must be 0 to 10000".into());
+                }
+                offset = Some(value);
+            }
+            "protocol" if command.is_none() => command = Some(RequestedCommand::Protocol),
+            "bundles" if command.is_none() => command = Some(RequestedCommand::Bundles),
+            "sessions" if command.is_none() => command = Some(RequestedCommand::Sessions),
             _ => return Err(format!("unknown or duplicate argument: {arg}")),
         }
     }
+    let command = match command.ok_or("protocol, bundles or sessions is required")? {
+        RequestedCommand::Sessions => Command::Sessions {
+            engagement: engagement.ok_or("sessions requires --engagement")?,
+            workspace_path: workspace_path.ok_or("sessions requires --workspace-path")?,
+            limit: limit.unwrap_or(20),
+            offset: offset.unwrap_or(0),
+        },
+        RequestedCommand::Protocol
+            if engagement.is_none()
+                && workspace_path.is_none()
+                && limit.is_none()
+                && offset.is_none() =>
+        {
+            Command::Protocol
+        }
+        RequestedCommand::Bundles
+            if engagement.is_none()
+                && workspace_path.is_none()
+                && limit.is_none()
+                && offset.is_none() =>
+        {
+            Command::Bundles
+        }
+        _ => return Err("session options require the sessions command".into()),
+    };
     Ok(Some(Args {
         api_url: api_url.ok_or("--api-url is required")?,
-        command: command.ok_or("protocol or bundles is required")?,
+        command,
     }))
 }
 
-async fn get_bounded(client: &Client, base: &Url, path: &str) -> Result<Vec<u8>, String> {
-    let url = base.join(path).map_err(|_| "invalid local route")?;
-    let mut response = client
-        .get(url)
+async fn read_bounded(request: RequestBuilder) -> Result<Vec<u8>, String> {
+    let mut response = request
         .send()
         .await
         .map_err(|_| "local Quantum request failed")?;
@@ -129,6 +254,70 @@ async fn get_bounded(client: &Client, base: &Url, path: &str) -> Result<Vec<u8>,
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+async fn get_bounded(client: &Client, base: &Url, path: &str) -> Result<Vec<u8>, String> {
+    let url = base.join(path).map_err(|_| "invalid local route")?;
+    read_bounded(client.get(url)).await
+}
+
+fn session_page(
+    body: &[u8],
+    engagement: String,
+    workspace_path: &str,
+    limit: u8,
+    offset: u32,
+) -> Result<String, String> {
+    let records: Vec<ThreadRecord> =
+        serde_json::from_slice(body).map_err(|_| "invalid local Quantum session page")?;
+    if records.len() > usize::from(limit) {
+        return Err("local Quantum returned too many sessions".into());
+    }
+    let mut sessions = Vec::with_capacity(records.len());
+    let mut seen = std::collections::HashSet::new();
+    for record in records {
+        let metadata = record
+            .metadata
+            .ok_or("local Quantum session has no engagement metadata")?;
+        if metadata.engagement_name.as_deref() != Some(engagement.as_str()) {
+            return Err("local Quantum returned a session outside the requested engagement".into());
+        }
+        if metadata.workspace_path.as_deref() != Some(workspace_path) {
+            return Err("local Quantum returned a session outside the requested workspace".into());
+        }
+        let assistant_id = metadata
+            .assistant_id
+            .or(metadata.decepticon_assistant)
+            .ok_or("local Quantum session has no supported assistant")?;
+        if !matches!(
+            assistant_id.as_str(),
+            "decepticon" | "soundwave" | "autohunt" | "autobot"
+        ) {
+            return Err("local Quantum session has no supported assistant".into());
+        }
+        if uuid::Uuid::parse_str(&record.thread_id).is_err()
+            || chrono::DateTime::parse_from_rfc3339(&record.updated_at).is_err()
+            || !seen.insert(record.thread_id.clone())
+        {
+            return Err("local Quantum session page has invalid identity or timestamp".into());
+        }
+        sessions.push(SessionSummary {
+            thread_id: record.thread_id,
+            assistant_id,
+            updated_at: record.updated_at,
+        });
+    }
+    let next_offset = (sessions.len() == usize::from(limit))
+        .then_some(offset + u32::from(limit))
+        .filter(|next| *next <= 10_000);
+    serde_json::to_string_pretty(&SessionPage {
+        schema_version: 1,
+        status: "unverified_server_metadata",
+        engagement,
+        sessions,
+        next_offset,
+    })
+    .map_err(|_| "cannot encode local Quantum session page".into())
 }
 
 async fn run(args: Args) -> Result<String, String> {
@@ -161,6 +350,26 @@ async fn run(args: Args) -> Result<String, String> {
             serde_json::to_string_pretty(&inventory)
                 .map_err(|_| "cannot encode local Quantum bundle inventory".into())
         }
+        Command::Sessions {
+            engagement,
+            workspace_path,
+            limit,
+            offset,
+        } => {
+            let url = args
+                .api_url
+                .join("/threads/search")
+                .map_err(|_| "invalid local route")?;
+            let body = read_bounded(client.post(url).json(&json!({
+                "metadata": {"engagement_name": engagement, "workspace_path": workspace_path},
+                "sort_by": "updated_at",
+                "sort_order": "desc",
+                "limit": limit,
+                "offset": offset,
+            })))
+            .await?;
+            session_page(&body, engagement, &workspace_path, limit, offset)
+        }
     }
 }
 
@@ -192,7 +401,10 @@ async fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{Json, Router, routing::get};
+    use axum::{
+        Json, Router,
+        routing::{get, post},
+    };
     use serde_json::{Value, json};
 
     async fn serve(router: Router) -> (Url, tokio::task::JoinHandle<()>) {
@@ -288,5 +500,96 @@ mod tests {
         .unwrap_err();
         assert_eq!(error, "local Quantum does not advertise bundle inventory");
         task.abort();
+    }
+
+    #[test]
+    fn sessions_requires_one_bounded_explicit_page() {
+        let valid = [
+            "--api-url",
+            "http://127.0.0.1:80",
+            "sessions",
+            "--engagement",
+            "local-review",
+            "--workspace-path",
+            "/workspace",
+            "--limit",
+            "20",
+            "--offset",
+            "10000",
+        ]
+        .map(str::to_owned);
+        assert!(parse(valid).is_ok());
+        for extra in [
+            vec!["sessions", "--engagement", "local-review", "--limit", "0"],
+            vec!["sessions", "--engagement", "local-review", "--limit", "21"],
+            vec![
+                "sessions",
+                "--engagement",
+                "local-review",
+                "--offset",
+                "10001",
+            ],
+            vec!["sessions", "--engagement", "../foreign"],
+            vec!["bundles", "--engagement", "local-review"],
+        ] {
+            assert!(
+                parse(
+                    std::iter::once("--api-url".to_owned())
+                        .chain(std::iter::once("http://127.0.0.1:80".to_owned()))
+                        .chain(["--workspace-path".to_owned(), "/workspace".to_owned()])
+                        .chain(extra.into_iter().map(str::to_owned))
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            parse(
+                [
+                    "--api-url",
+                    "http://127.0.0.1:80",
+                    "sessions",
+                    "--engagement",
+                    "local-review",
+                ]
+                .map(str::to_owned)
+            )
+            .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn sessions_rejects_foreign_legacy_and_overfull_pages() {
+        for rows in [
+            json!([{"thread_id":"c7d9c82f-8e31-447f-834e-f014bb13f0c0","updated_at":"2026-12-13T00:00:00Z","metadata":{"engagement_name":"foreign","workspace_path":"/workspace","assistantId":"decepticon"}}]),
+            json!([{"thread_id":"c7d9c82f-8e31-447f-834e-f014bb13f0c0","updated_at":"2026-12-13T00:00:00Z","metadata":{"assistantId":"decepticon"}}]),
+            json!([
+                {"thread_id":"c7d9c82f-8e31-447f-834e-f014bb13f0c0","updated_at":"2026-12-13T00:00:00Z","metadata":{"engagement_name":"local-review","workspace_path":"/workspace","assistantId":"decepticon"}},
+                {"thread_id":"2e4e8c1f-e9c0-4f5a-852f-ae4b2c2abb1f","updated_at":"2026-12-13T00:00:01Z","metadata":{"engagement_name":"local-review","workspace_path":"/workspace","assistantId":"decepticon"}}
+            ]),
+            json!([{"thread_id":"c7d9c82f-8e31-447f-834e-f014bb13f0c0","updated_at":"2026-12-13T00:00:00Z","metadata":{"engagement_name":"local-review","workspace_path":"/workspace","assistantId":"blue_cell"}}]),
+            json!([{"thread_id":"c7d9c82f-8e31-447f-834e-f014bb13f0c0","updated_at":"2026-12-13T00:00:00Z","metadata":{"engagement_name":"local-review","assistantId":"decepticon"}}]),
+            json!([{"thread_id":"c7d9c82f-8e31-447f-834e-f014bb13f0c0","updated_at":"2026-12-13T00:00:00Z","metadata":{"engagement_name":"local-review","workspace_path":"/foreign","assistantId":"decepticon"}}]),
+        ] {
+            let router = decepticon_quantum_runtime::operator_api::routes([]).route(
+                "/threads/search",
+                post(move || {
+                    let rows = rows.clone();
+                    async move { Json(rows) }
+                }),
+            );
+            let (url, task) = serve(router).await;
+            let result = run(Args {
+                api_url: url,
+                command: Command::Sessions {
+                    engagement: "local-review".into(),
+                    workspace_path: "/workspace".into(),
+                    limit: 1,
+                    offset: 0,
+                },
+            })
+            .await;
+            assert!(result.is_err());
+            task.abort();
+        }
     }
 }
