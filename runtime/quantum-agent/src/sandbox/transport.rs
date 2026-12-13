@@ -9,6 +9,7 @@ use openshell_sdk::{OpenShellClient, raw};
 use serde_json::{Value, json};
 
 const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_DOWNLOAD_RESPONSE_BYTES: usize = 24 * 1024 * 1024;
 const MANAGED_BRIDGE: &str =
     "/usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/session_client.py";
 const SESSION_PATHS: &[&str] = &[
@@ -45,8 +46,16 @@ fn encode_request(path: &str, body: Value, timeout: f64) -> Result<Vec<u8>, Stri
     Ok(wire)
 }
 
-fn decode_response(stdout: &[u8]) -> Result<Value, String> {
-    if stdout.len() > MAX_MESSAGE_BYTES {
+fn response_limit(path: &str) -> usize {
+    if path == "/download_files" {
+        MAX_DOWNLOAD_RESPONSE_BYTES
+    } else {
+        MAX_MESSAGE_BYTES
+    }
+}
+
+fn decode_response(path: &str, stdout: &[u8]) -> Result<Value, String> {
+    if stdout.len() > response_limit(path) {
         return Err("OpenShell session response too large".into());
     }
     let envelope: Value = serde_json::from_slice(stdout)
@@ -148,6 +157,7 @@ impl OpenShellTransport {
     /// Execute exactly once: an SDK error may follow a successful mutation.
     pub async fn request(&self, path: &str, body: Value, timeout: f64) -> Result<Value, String> {
         let wire = encode_request(path, body, timeout)?;
+        let response_limit = response_limit(path);
         let mut grpc = self
             .client
             .raw_grpc_fresh()
@@ -196,7 +206,7 @@ impl OpenShellTransport {
                 })?;
                 match event.payload {
                     Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
-                        if chunk.data.len() > MAX_MESSAGE_BYTES - stdout.len() {
+                        if chunk.data.len() > response_limit - stdout.len() {
                             return Err("OpenShell session response too large".into());
                         }
                         stdout.extend_from_slice(&chunk.data);
@@ -219,7 +229,7 @@ impl OpenShellTransport {
             .map_err(|_| {
                 "OpenShell session bridge timed out; execution outcome may be unknown".to_string()
             })??;
-        decode_response(&stdout)
+        decode_response(path, &stdout)
     }
 }
 
@@ -486,17 +496,30 @@ mod tests {
     #[test]
     fn bridge_response_accepts_only_bounded_object_envelopes() {
         assert_eq!(
-            decode_response(br#"{"status":200,"body":{"exit_code":7}}"#)
+            decode_response("/execute", br#"{"status":200,"body":{"exit_code":7}}"#)
                 .expect("valid bridge response")["exit_code"],
             7
         );
-        assert!(decode_response(br#"{"status":200,"body":[]}"#).is_err());
-        assert!(decode_response(br#"{"status":true,"body":{}}"#).is_err());
-        assert!(decode_response(br#"{"status":600,"body":{}}"#).is_err());
+        assert!(decode_response("/execute", br#"{"status":200,"body":[]}"#).is_err());
+        assert!(decode_response("/execute", br#"{"status":true,"body":{}}"#).is_err());
+        assert!(decode_response("/execute", br#"{"status":600,"body":{}}"#).is_err());
         assert!(
-            decode_response(br#"{"status":500,"body":{"token":"secret"}}"#)
+            decode_response("/execute", br#"{"status":500,"body":{"token":"secret"}}"#)
                 .expect_err("HTTP error must be sanitized")
                 .contains("HTTP 500")
         );
+    }
+
+    #[test]
+    fn download_response_has_room_for_a_bounded_kg_artifact() {
+        let encoded_artifact = 4 * (16_usize * 1024 * 1024).div_ceil(3);
+        assert!(response_limit("/download_files") >= encoded_artifact + 64 * 1024);
+        assert_eq!(response_limit("/execute"), MAX_MESSAGE_BYTES);
+        let payload = format!(
+            "{{\"status\":200,\"body\":{{\"files\":[{{\"data_b64\":\"{}\"}}]}}}}",
+            "A".repeat(MAX_MESSAGE_BYTES)
+        );
+        assert!(decode_response("/execute", payload.as_bytes()).is_err());
+        assert!(decode_response("/download_files", payload.as_bytes()).is_ok());
     }
 }

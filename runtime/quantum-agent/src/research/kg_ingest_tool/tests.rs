@@ -585,3 +585,99 @@ async fn quantum_tool_ignores_model_scope_and_uses_tool_call_id() {
     assert_eq!(calls[0].3, "ingest-1");
     assert!(result["messages"].to_string().contains("nmap_xml"));
 }
+
+/// Exercises the real admitted OpenShell download and scanner parser with an
+/// artifact whose base64 response exceeds the ordinary 8 MiB route ceiling.
+#[tokio::test]
+#[ignore = "requires an isolated OpenShell gateway and current-source sandbox image"]
+async fn live_openshell_ingests_seven_mib_nmap_artifact() {
+    use std::collections::HashMap;
+    use std::time::Duration;
+
+    use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+
+    use crate::sandbox::local::LocalBindingResolver;
+    use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
+
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .expect("connect to isolated OpenShell gateway");
+    let fixture = tempfile::tempdir().expect("unique host workspace");
+    std::fs::create_dir(fixture.path().join("plan")).expect("plan directory");
+    std::fs::write(
+        fixture.path().join("plan/roe.json"),
+        br#"{"machine_enforcement":{"in_scope":["192.0.2.1/32"]}}"#,
+    )
+    .expect("synthetic TEST-NET RoE");
+    let path = fixture.path().to_str().expect("UTF-8 workspace path");
+    let options = PolicyOptions::from_values(&HashMap::from([(
+        "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
+        String::new(),
+    )]))
+    .expect("local policy options");
+    let policy = read_workspace_policy(path, &options).expect("approved fixture policy");
+    let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)
+        .expect("sandbox name");
+    let scoped = client.workspace("default");
+    let writer = RecordingWriter::default();
+
+    let result: Result<Value, String> = async {
+        let resolver = LocalBindingResolver::new(client.clone(), "default".into(), Some(image), options)?;
+        let binding = resolver.resolve(path).await?;
+        let command = r#"python3 -c 'from pathlib import Path; Path("/workspace/large.xml").write_bytes(b"<nmaprun><host><address addr=\"192.0.2.7\" addrtype=\"ipv4\"/></host>" + b" " * 7340032 + b"</nmaprun>")'"#;
+        let written = binding.daemon.execute(command, Some(60)).await?;
+        if written.exit_code != Some(0) {
+            return Err(format!("fixture write failed: {}", written.output));
+        }
+        let state = json!({
+            "engagement_name":"eng-a",
+            "kg_engagement":"eng-a",
+            "workspace_path":"/workspace"
+        });
+        let mut cx = BackendCx::new(&state, None, None);
+        Ok(ingest(
+            "nmap_xml",
+            "/workspace/large.xml",
+            &binding.filesystem_backend(),
+            &writer,
+            &mut cx,
+            TrustedProvenance {
+                role: "analyst",
+                episode: "live-ingest-1",
+            },
+            MAX_ARTIFACT_BYTES,
+        )
+        .await)
+    }
+    .await;
+
+    let deletion = scoped
+        .delete_sandbox(
+            &name,
+            DeleteOptions {
+                allow_missing: true,
+            },
+        )
+        .await
+        .expect("delete only fixture sandbox");
+    scoped
+        .wait_deleted(
+            &name,
+            Duration::from_secs(120),
+            deletion.sandbox_id.as_deref(),
+        )
+        .await
+        .expect("wait for fixture sandbox deletion");
+    let output = result.expect("admitted scanner ingest");
+    assert_eq!(output["records"]["created"], 1, "{output}");
+    let calls = writer.0.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0[0]["kind"], "Host");
+    assert_eq!(calls[0].1, "eng-a");
+    assert_eq!(calls[0].2, "analyst");
+    assert_eq!(calls[0].3, "live-ingest-1");
+}
