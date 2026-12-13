@@ -145,3 +145,15 @@ correction. The rerun through the shared build slot passed **393 tests,
 the route-specific download response test, KG context tests, and coordinator
 OpsControl tests. All-targets tests, Clippy, live Neo4j/OpenShell file ingest,
 the current image and API flow remain required before review readiness.
+
+The locked serial all-targets run subsequently passed on the same source.
+It included **403 library cases (393 passed, 10 ignored)**, three server
+registration tests for KG role and availability behavior, the real API
+partial-Neo4j startup test, and the checkpoint, reference, time-window and
+operator API targets. The ignored
+`agent::tests::live_kg_slot_records_and_hydrates_the_next_quantum_invocation`
+then passed 1/1 in 8.40 seconds against an isolated loopback Neo4j 5.26.28
+container. That test records a synthetic observation in one Quantum call and
+hydrates it into the next call. All-targets Clippy with `-D warnings` then
+passed on this same source through the shared build slot. Current-image
+OpenShell file ingest and current-image API behavior are still required.
