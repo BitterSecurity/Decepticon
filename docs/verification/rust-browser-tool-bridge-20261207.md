@@ -139,3 +139,42 @@ about the newer `exclude-dependencies` setting. Its task-local 701 MiB
 virtual environment and generated typecheck report were removed after the
 successful result. Current-head Rust, final sandbox image and live browser
 flow remain required before review readiness.
+
+## Latest-main integration (2026-12-13)
+
+Merged remote `main` `06b22fc3` into this task branch without rewriting its
+history. The merge retained the browser group and the newly merged KG slot:
+the specialist role registry selects browser tools before adding KG tools,
+and the server retains both the admitted KG backend and browser resolver.
+The current Python browser contract suite passed 20 tests; its Obscura
+integration case was skipped because the binary is installed in the sandbox
+image, not the host Python environment. The current Rust browser unit suite
+passed six tests, while its new opt-in OpenShell test was ignored. The locked
+serial all-targets Rust suite and all-targets Clippy with `-D warnings` passed.
+Rustfmt and diff checks also passed.
+
+The live test uses an isolated TEST-NET policy, resolves a real OpenShell
+session, sends both `capabilities` and `tab_list` through the same bounded
+stdin route as the production tool, and deletes its own sandbox. The host
+workspace identifies the OpenShell binding; the runner's working directory
+inside that sandbox is always `/workspace`. The Rust command was corrected
+to pass that sandbox path even when the host workspace is nested. The opt-in
+test passed **1/1** in 13.13 seconds against the current-source verification
+image and the local OpenShell v0.1.12 gateway.
+
+Two full sandbox builds were interrupted by a separate machine resource
+guard with SIGINT (exit 130) while C: remained above the user-set 5 GiB
+admission. The original admission policy was restored. To avoid rebuilding
+Kali and the unchanged Obscura binary, a thin verification image copied the
+current `packages/decepticon/decepticon_sandbox` tree over the locally
+verified #1300 sandbox image
+(`sha256:1f7dd8f7b4238652e756e318844846eeabf115e6914828a5e8fd9c363fbd5046`).
+The Dockerfile used `FROM decepticon-sandbox-pr1300:local`, that `COPY`, and
+`RUN python3 -I -m decepticon_sandbox.browser providers`; it was built through
+the shared slot with a zstd level 1 image export. The resulting image is
+`sha256:ec32ad47c514125408ce79089ea6ba1e6580da6ec7614b80ac2ac4d5196eb8de`
+(1,306,324,739 bytes). The base contains Obscura `0.1.0-dev+3bae609`;
+this PR changes no sandbox Dockerfile or image input outside the copied
+Python package. A complete production Dockerfile rebuild was interrupted,
+so that build remains a later release gate. A real model-driven API browser
+turn and CLI/TUI parity remain unmeasured and belong to the v3 parity gate.
