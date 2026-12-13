@@ -152,10 +152,28 @@ the shared build slot.
 An installed Decepticon 2.0.0 launcher daemon was started with an isolated
 temporary home. Its Unix socket was mode `0600`, owned by UID/GID `1000:1000`,
 and returned `ok: true` and backend `docker-compose` from `/v1/health`.
+The current-source ignored Rust read-only integration test then passed 1/1
+against that same socket, checking health and profile responses without
+starting or stopping a workload.
 Rendering the base, Quantum and launcher OpsControl Compose overlays in that
 order mounted both `/workspace` and the socket into the Rust service with
 `user: 1000:1000`. An existing Rust image run under that UID could read and
 write the bound socket. No workload was started or stopped. These checks
 establish Linux socket reachability and Compose wiring; a current-source
-launcher, current-source Rust image and a model-mediated workload turn remain
-to be measured.
+launcher binary and model-mediated workload transition remain to be measured.
+
+The current-source `containers/quantum-agent.Dockerfile` built through the
+shared slot after the 5 GiB admission recovered. Image
+`sha256:1623a7e7a2dcbf7e679098dcb3527866b3714aec6f9831deec47482f4c23582a`
+is 56,851,769 bytes in Docker inspect. Its server binary SHA-256 is
+`79076da292e79679e98c20748d5c9b450b6731de29b2d53cad97dfcad429dd5c`.
+An isolated container ran the image as UID:GID `1000:1000` with the real
+launcher socket bind at mode `0600` and the same owner. `/ok` returned HTTP
+200, `/assistants/search` returned HTTP 200 with the coordinator registered,
+and a stateless coordinator `/runs/wait` returned HTTP 200 with the mock
+model's `OpsControl tools are available.` answer. The mock captured 22 tool
+definitions, including all four `ops_*` tools. It did not request any tool
+call, so no workload was started or stopped. This proves image startup,
+socket access and model-facing tool registration for the current Rust source;
+real provider behavior, a workload transition through the model, and full
+CLI/TUI use remain outside this unit's measurement.
