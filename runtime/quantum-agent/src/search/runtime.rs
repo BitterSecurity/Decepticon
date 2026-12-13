@@ -4,13 +4,18 @@ use std::sync::Arc;
 
 use chrono::{SecondsFormat, Utc};
 use indexmap::IndexMap;
-use quantum_agent_harness::agents::{HookOut, Middleware};
-use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, messages};
+use quantum_agent_harness::agents::{Fut, HookOut, Middleware, ModelCall, ModelResult, Next};
+use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn};
+use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
+use quantum_agent_harness::quantum_agent_llm::tool_node::{
+    ToolCallRequest, ToolCallWrapper, ToolExecute,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::{SearchEvents, SearchSession, merge_search_events};
+use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
 pub struct SearchCheckpointMiddleware;
@@ -37,6 +42,103 @@ const CONVERSATION_TOOLS: [&str; 7] = [
 
 fn search_error(message: impl Into<String>) -> Fail {
     Fail::Py("ValueError", message.into())
+}
+
+fn configurable(context: Option<&Value>) -> Option<&Map<String, Value>> {
+    let context = context?.as_object()?;
+    match context.get("configurable") {
+        Some(value) => value.as_object(),
+        None => Some(context),
+    }
+}
+
+fn inspection_enabled(state: &Map<String, Value>, context: Option<&Value>) -> bool {
+    let config = configurable(context);
+    let policy = config.and_then(|values| values.get("search_policy_version"));
+    let allowed_policy = policy.is_none_or(|value| value.is_null() || value == 2);
+    allowed_policy
+        && state
+            .get("search_state")
+            .and_then(Value::as_str)
+            .is_some_and(|raw| serde_json::from_str::<SearchSession>(raw).is_ok())
+}
+
+fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
+    let registry = match state.get("artifact_registry") {
+        None | Some(Value::Null) => ArtifactRegistry::default(),
+        Some(Value::String(raw)) if raw.is_empty() => ArtifactRegistry::default(),
+        Some(Value::String(raw)) => serde_json::from_str(raw)
+            .map_err(|error| format!("Invalid artifact registry: {error}"))?,
+        Some(_) => return Err("Invalid artifact registry: expected a JSON string".into()),
+    };
+    registry.validate().map_err(|error| error.to_string())?;
+    Ok(registry)
+}
+
+fn inspect_artifacts(state: &Value, document_uuid: Option<&str>) -> Result<String, String> {
+    let registry = inspection_registry(state)?;
+    if let Some(raw) = document_uuid {
+        let uuid =
+            Uuid::parse_str(raw).map_err(|error| format!("Invalid document UUID: {error}"))?;
+        if uuid == registry.information_log_uuid
+            && let Some(projection) = &registry.information_log
+        {
+            return serde_json::to_string(projection).map_err(|error| error.to_string());
+        }
+        return serde_json::to_string(
+            get_artifact(&registry, uuid).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string());
+    }
+    let documents = registry
+        .artifacts
+        .values()
+        .map(|artifact| {
+            Ok(json!({
+                "document_uuid": artifact.document_uuid,
+                "label": artifact.label,
+                "kind": artifact.draft.kind,
+                "title": artifact.draft.title,
+                "relative_path": artifact.current_path().map_err(|error| error.to_string())?,
+                "revision": artifact.revision(),
+                "draft_version": artifact.draft_version,
+                "metadata": artifact.draft.metadata,
+                "links": artifact.draft.links,
+            }))
+        })
+        .collect::<Result<Vec<Value>, String>>()?;
+    serde_json::to_string(&json!({
+        "information_log": registry.information_log,
+        "documents": documents,
+    }))
+    .map_err(|error| error.to_string())
+}
+
+pub(crate) fn inspect_artifacts_tool() -> ToolRef {
+    tool_fn(
+        "inspect_artifacts",
+        "Read the protected artifact registry: UUID, label, path, draft, committed revisions, hashes and links. Optionally select one document UUID. This is read-only; artifact creation, editing, commit and publication are unavailable in this runtime.",
+        json!({"type":"object","properties":{"document_uuid":{"type":"string"}}}),
+        |args, runtime| async move {
+            let result = if !runtime.state.as_object().is_some_and(|state| {
+                inspection_enabled(state, runtime.ctx.context())
+            }) {
+                Err("inspect_artifacts unavailable outside an eligible search session".into())
+            } else {
+                match args.get("document_uuid") {
+                    None | Some(Value::Null) => inspect_artifacts(&runtime.state, None),
+                    Some(Value::String(uuid)) => inspect_artifacts(&runtime.state, Some(uuid)),
+                    Some(_) => Err("Invalid document UUID: expected a UUID string".into()),
+                }
+            };
+            Ok::<_, Fail>(match result {
+                Ok(content) => ToolOutput::Content(json!(content)),
+                Err(error) => ToolOutput::Message(quantum_agent_harness::agents::messages::tool_message(
+                    json!(error), &runtime.tool_call_id, None, "error",
+                )),
+            })
+        },
+    ).into_ref()
 }
 
 fn truthy(value: &Value) -> bool {
@@ -258,6 +360,49 @@ impl Middleware for SearchCheckpointMiddleware {
 
     fn omit_from_input(&self) -> Vec<String> {
         PROTECTED.into_iter().map(str::to_owned).collect()
+    }
+
+    fn has_wrap_model_call(&self) -> bool {
+        true
+    }
+
+    fn wrap_model_call<'a>(
+        &'a self,
+        mut request: ModelCall,
+        next: Next<'a>,
+    ) -> Fut<'a, Result<ModelResult, Fail>> {
+        if !inspection_enabled(&request.state, request.ctx.context()) {
+            request
+                .tools
+                .retain(|tool| tool.name() != "inspect_artifacts");
+        }
+        next.run(request)
+    }
+
+    fn tool_wrapper(&self) -> Option<ToolCallWrapper> {
+        Some(Arc::new(
+            |request: ToolCallRequest, execute: ToolExecute| {
+                Box::pin(async move {
+                    if request.tool_call.name == "inspect_artifacts"
+                        && !request.state.as_object().is_some_and(|state| {
+                            inspection_enabled(state, request.runtime.ctx.context())
+                        })
+                    {
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(
+                                    "inspect_artifacts unavailable outside an eligible search session"
+                                ),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
+                            ),
+                        ));
+                    }
+                    execute(request).await
+                })
+            },
+        ))
     }
 }
 
