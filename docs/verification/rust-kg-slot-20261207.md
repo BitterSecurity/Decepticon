@@ -156,4 +156,29 @@ then passed 1/1 in 8.40 seconds against an isolated loopback Neo4j 5.26.28
 container. That test records a synthetic observation in one Quantum call and
 hydrates it into the next call. All-targets Clippy with `-D warnings` then
 passed on this same source through the shared build slot. Current-image
-OpenShell file ingest and current-image API behavior are still required.
+The current-image API run followed below. OpenShell file ingest remains required.
+
+The current-source Docker release image built through the shared slot from
+`7589d23b`. Its image ID is
+`sha256:32a962c62c8efbb69878d639cb94a463945d39b85a8b2ec1e78de49b94841288`,
+inspect size 57,630,701 bytes, and default user `decepticon` (UID 10001).
+An isolated container connected to disposable loopback Neo4j 5.26.28 and a
+local HTTP model test fixture through the production OpenAI-compatible route.
+`/ok` and `/assistants/search` returned HTTP 200; the latter listed 21
+assistants. Analyst `/runs/wait` returned four messages, including a
+`kg_record` call requested by the model, its tool result, and a final model
+answer. The tool result reported one created node and zero edges. A direct
+database read found one Host with the synthetic key under the selected
+engagement, `created_by=analyst`, and the model's tool-call ID as its source
+episode. Contract Auditor and AD Operator also executed `kg_record` through
+their API graphs. Recon returned a plain answer with no KG tool registered.
+The model endpoint captured each role's tool inventory and the follow-up
+request containing the tool result. No target scan or real provider call was
+made. The run supplied both `engagement_name` and matching `kg_engagement`;
+the earlier attempt with only `kg_engagement` returned the expected
+`kg_engagement is not set on agent state` tool error.
+
+Without an OpenShell resolver configured, the image correctly omitted
+`kg_ingest` from the model tool inventory. A live admitted OpenShell transfer
+of a file larger than six MiB is still required to verify the raised bridge
+limit and role registration under a fully configured runtime.
