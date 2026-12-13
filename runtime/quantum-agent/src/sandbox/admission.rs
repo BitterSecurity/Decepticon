@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use openshell_sdk::{OpenShellClient, raw};
 use raw::proto::sandbox::v1::{GetSandboxConfigRequest, GetSandboxConfigResponse, SandboxPolicy};
 use raw::proto::{
-    GetSandboxPolicyStatusRequest, GetSandboxPolicyStatusResponse, GetSandboxRequest, PolicyStatus,
-    Sandbox, SandboxPhase,
+    GetGatewayInfoRequest, GetGatewayInfoResponse, GetSandboxPolicyStatusRequest,
+    GetSandboxPolicyStatusResponse, GetSandboxRequest, PolicyStatus, Sandbox, SandboxPhase,
 };
 use sha2::{Digest, Sha256};
 
@@ -19,6 +19,29 @@ use super::transport::{AdmissionReader, OpenShellAdmission, OpenShellTransport};
 const BINDING_LABEL: &str = "decepticon-binding";
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const ADMISSION_TTL: Duration = Duration::from_secs(3600);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum IdentityEvidence {
+    Reported,
+    DockerV012Policy,
+}
+
+fn identity_evidence(info: &GetGatewayInfoResponse) -> IdentityEvidence {
+    if info.gateway_version == "0.1.12"
+        && info.compute_drivers.len() == 1
+        && info.compute_drivers[0].name == "docker"
+        && info.compute_drivers[0]
+            .capabilities
+            .as_ref()
+            .is_some_and(|capabilities| {
+                capabilities.driver_name == "docker" && capabilities.driver_version == "0.1.12"
+            })
+    {
+        IdentityEvidence::DockerV012Policy
+    } else {
+        IdentityEvidence::Reported
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VerifiedRuntime {
@@ -76,7 +99,11 @@ fn identity(
     ))
 }
 
-fn verify_workload_identity(sandbox: &Sandbox, policy: &SandboxPolicy) -> Result<(), String> {
+fn verify_workload_identity(
+    sandbox: &Sandbox,
+    policy: &SandboxPolicy,
+    evidence: IdentityEvidence,
+) -> Result<(), String> {
     let process = policy
         .process
         .as_ref()
@@ -103,9 +130,23 @@ fn verify_workload_identity(sandbox: &Sandbox, policy: &SandboxPolicy) -> Result
         .conditions
         .iter()
         .filter(|condition| condition.r#type == "WorkloadIdentity");
-    let condition = conditions
-        .next()
-        .ok_or("OpenShell workload identity was not reported")?;
+    let Some(condition) = conditions.next() else {
+        if evidence != IdentityEvidence::DockerV012Policy {
+            return Err("OpenShell workload identity was not reported".into());
+        }
+        let requested = sandbox
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.policy.as_ref())
+            .and_then(|policy| policy.process.as_ref())
+            .ok_or("OpenShell Docker sandbox has no requested process identity")?;
+        if requested != process {
+            return Err(
+                "OpenShell Docker sandbox process identity differs from compiled policy".into(),
+            );
+        }
+        return Ok(());
+    };
     if conditions.next().is_some()
         || condition.status != "True"
         || condition.reason != "DriverResolved"
@@ -128,9 +169,31 @@ pub fn verify_runtime_snapshot(
     binding_digest: &str,
     compiled_policy: &SandboxPolicy,
 ) -> Result<VerifiedRuntime, String> {
+    verify_runtime_snapshot_with_evidence(
+        before,
+        config,
+        policy_status,
+        after,
+        workspace,
+        binding_digest,
+        compiled_policy,
+        IdentityEvidence::Reported,
+    )
+}
+
+fn verify_runtime_snapshot_with_evidence(
+    before: &Sandbox,
+    config: &GetSandboxConfigResponse,
+    policy_status: &GetSandboxPolicyStatusResponse,
+    after: &Sandbox,
+    workspace: &str,
+    binding_digest: &str,
+    compiled_policy: &SandboxPolicy,
+    evidence: IdentityEvidence,
+) -> Result<VerifiedRuntime, String> {
     let (sandbox_id, runtime_generation, before_version) =
         identity(before, workspace, binding_digest)?;
-    verify_workload_identity(before, compiled_policy)?;
+    verify_workload_identity(before, compiled_policy, evidence)?;
     if config.version == 0 {
         return Err("OpenShell sandbox config has no admitted policy".into());
     }
@@ -153,7 +216,7 @@ pub fn verify_runtime_snapshot(
         return Err("OpenShell effective policy has no matching loaded acknowledgement".into());
     }
     let (after_id, after_generation, after_version) = identity(after, workspace, binding_digest)?;
-    verify_workload_identity(after, compiled_policy)?;
+    verify_workload_identity(after, compiled_policy, evidence)?;
     if after_id != sandbox_id
         || after_version != config.version
         || before_version != config.version
@@ -192,6 +255,10 @@ pub async fn verify_live_runtime(
         .raw_grpc_fresh()
         .await
         .map_err(|_| "OpenShell policy observation authentication unavailable".to_string())?;
+    let gateway_before = bounded(grpc.get_gateway_info(GetGatewayInfoRequest {}))
+        .await?
+        .into_inner();
+    let evidence = identity_evidence(&gateway_before);
     let get = || GetSandboxRequest {
         workspace_scope: selector(),
         name: name.into(),
@@ -234,7 +301,13 @@ pub async fn verify_live_runtime(
         .into_inner()
         .sandbox
         .ok_or("OpenShell sandbox is missing")?;
-    verify_runtime_snapshot(
+    let gateway_after = bounded(grpc.get_gateway_info(GetGatewayInfoRequest {}))
+        .await?
+        .into_inner();
+    if gateway_after != gateway_before {
+        return Err("OpenShell gateway driver changed during policy verification".into());
+    }
+    verify_runtime_snapshot_with_evidence(
         &before,
         &config,
         &policy_status,
@@ -242,6 +315,7 @@ pub async fn verify_live_runtime(
         workspace,
         binding_digest,
         compiled_policy,
+        evidence,
     )
 }
 
@@ -428,8 +502,8 @@ impl LocalAdmissionSource {
 mod tests {
     use super::*;
     use openshell_sdk::raw::proto::{
-        FilesystemPolicy, ObjectMeta, ProcessPolicy, SandboxCondition, SandboxPolicyRevision,
-        SandboxStatus,
+        ComputeDriverCapabilities, ComputeDriverInfo, FilesystemPolicy, ObjectMeta, ProcessPolicy,
+        SandboxCondition, SandboxPolicyRevision, SandboxSpec, SandboxStatus,
     };
     use prost_types::Timestamp;
     use std::collections::HashMap;
@@ -487,6 +561,10 @@ mod tests {
                     nanos: 200_000_000,
                 }),
                 restart_count: 2,
+                ..Default::default()
+            }),
+            spec: Some(SandboxSpec {
+                policy: Some(compiled.clone()),
                 ..Default::default()
             }),
             ..Default::default()
@@ -607,7 +685,10 @@ mod tests {
         let (mut before, config, status, policy) = fixture();
         let mut missing_process = policy.clone();
         missing_process.process = None;
-        assert!(verify_workload_identity(&before, &missing_process).is_err());
+        assert!(
+            verify_workload_identity(&before, &missing_process, IdentityEvidence::Reported)
+                .is_err()
+        );
         before.status.as_mut().unwrap().conditions.clear();
         assert!(
             verify_runtime_snapshot(
@@ -645,5 +726,153 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn stock_docker_identity_uses_only_matching_gateway_policy_evidence() {
+        let (mut before, config, status, policy) = fixture();
+        before.status.as_mut().unwrap().conditions.clear();
+        let gateway = GetGatewayInfoResponse {
+            gateway_version: "0.1.12".into(),
+            compute_drivers: vec![ComputeDriverInfo {
+                name: "docker".into(),
+                capabilities: Some(ComputeDriverCapabilities {
+                    driver_name: "docker".into(),
+                    driver_version: "0.1.12".into(),
+                    ..Default::default()
+                }),
+            }],
+            ..Default::default()
+        };
+        let evidence = identity_evidence(&gateway);
+        assert_eq!(evidence, IdentityEvidence::DockerV012Policy);
+        assert!(
+            verify_runtime_snapshot(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy
+            )
+            .is_err()
+        );
+        assert!(
+            verify_runtime_snapshot_with_evidence(
+                &before,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy,
+                evidence
+            )
+            .is_ok()
+        );
+
+        let mut changed = before.clone();
+        changed
+            .spec
+            .as_mut()
+            .unwrap()
+            .policy
+            .as_mut()
+            .unwrap()
+            .process
+            .as_mut()
+            .unwrap()
+            .run_as_user = "0".into();
+        assert!(
+            verify_runtime_snapshot_with_evidence(
+                &changed,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy,
+                evidence
+            )
+            .is_err()
+        );
+        assert!(
+            verify_runtime_snapshot_with_evidence(
+                &before,
+                &config,
+                &status,
+                &changed,
+                "default",
+                "full-binding",
+                &policy,
+                evidence
+            )
+            .is_err()
+        );
+        changed.spec = None;
+        assert!(
+            verify_runtime_snapshot_with_evidence(
+                &changed,
+                &config,
+                &status,
+                &before,
+                "default",
+                "full-binding",
+                &policy,
+                evidence
+            )
+            .is_err()
+        );
+
+        let mut mismatched_report = before.clone();
+        mismatched_report
+            .status
+            .as_mut()
+            .unwrap()
+            .conditions
+            .push(SandboxCondition {
+                r#type: "WorkloadIdentity".into(),
+                status: "True".into(),
+                reason: "DriverResolved".into(),
+                message: "Resolved workload UID:GID is 0:0".into(),
+                ..Default::default()
+            });
+        assert!(
+            verify_runtime_snapshot_with_evidence(
+                &mismatched_report,
+                &config,
+                &status,
+                &mismatched_report,
+                "default",
+                "full-binding",
+                &policy,
+                evidence
+            )
+            .is_err()
+        );
+
+        for changed_gateway in [
+            GetGatewayInfoResponse {
+                gateway_version: "0.1.11".into(),
+                ..gateway.clone()
+            },
+            GetGatewayInfoResponse {
+                compute_drivers: vec![],
+                ..gateway.clone()
+            },
+            GetGatewayInfoResponse {
+                compute_drivers: vec![ComputeDriverInfo {
+                    name: "podman".into(),
+                    ..gateway.compute_drivers[0].clone()
+                }],
+                ..gateway.clone()
+            },
+        ] {
+            assert_eq!(
+                identity_evidence(&changed_gateway),
+                IdentityEvidence::Reported
+            );
+        }
     }
 }

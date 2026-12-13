@@ -173,6 +173,23 @@ and [gateway status conversion](https://github.com/ai-openshell/openshell/blob/v
 A shell `id` result is not a trusted replacement for the gateway condition.
 
 The production image, Rust admission against a production sandbox, and the
-CLI/TUI flow remain unverified. Keep PR #1270 in draft until the Docker driver
-reports a trusted workload identity and those checks pass. The local fixture
-containers and temporary gateway state were removed after measurement.
+CLI/TUI flow remain unverified. The local fixture containers and temporary
+gateway state were removed after measurement.
+
+## Stock Docker driver policy evidence (2026-12-13)
+
+The tagged v0.1.12 Docker driver applies the policy's numeric UID:GID when
+creating the container, while its status conversion omits the resolved
+identity. The proposed Rust correction keeps strict matching when a
+`WorkloadIdentity` condition is present. If it is absent, admission accepts
+only an authenticated gateway that reports exactly one Docker driver with
+gateway and driver version `0.1.12`, and requires the sandbox creation
+specification's process identity to match the compiled nonroot policy both
+before and after the loaded policy acknowledgement. All existing binding,
+Ready, effective policy, loaded hash, and runtime generation checks remain.
+An unknown driver/version, missing specification, changed process identity,
+or malformed reported condition still fails closed. This trusts OpenShell's
+native policy and Docker creation contract; it does not independently attest
+the running UID from the gateway. The earlier sandbox `id` observation is
+test evidence only. Current-source Rust tests and a benign live admission
+must pass before the PR can leave draft.
