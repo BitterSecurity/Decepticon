@@ -122,3 +122,20 @@ remain. Rustfmt and diff checks passed. The previous 20 Python browser tests,
 six focused Rust browser tests, serial Rust library suite and Clippy results
 predate this combined head. Current-source tests, a current sandbox image and
 a benign OpenShell browser flow remain required before review readiness.
+
+## Merged OSINT base and Python CI correction (2026-12-13)
+
+After #1285 squash-merged into main `4c93349f`, this branch merged that main
+without rewriting history. The browser tool registration and the finalized
+OSINT/Exploit source are both present; Rustfmt and diff checks passed. The
+current-source Python browser contract test passed 20/20. GitHub's Python
+CI then found one real type error: `SandboxKernel.execute` accepted the new
+optional `stdin`, while `SandboxBase.execute` still overrode it without that
+keyword. The adapter now accepts and forwards `stdin`, retaining the
+`ExecuteResponse` conversion. The repository's `make ci-lint` mirror passed:
+Ruff check and format passed and basedpyright reported **0 errors** (1,025
+pre-existing warnings). The installed local uv emitted a non-fatal warning
+about the newer `exclude-dependencies` setting. Its task-local 701 MiB
+virtual environment and generated typecheck report were removed after the
+successful result. Current-head Rust, final sandbox image and live browser
+flow remain required before review readiness.
