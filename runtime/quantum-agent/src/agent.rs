@@ -146,6 +146,7 @@ fn build_agent_named(
         ));
     }
     if role == "decepticon" {
+        tools.push(search::runtime::inspect_artifacts_tool());
         middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
     }
     let mut subagents = Some(subagents);
