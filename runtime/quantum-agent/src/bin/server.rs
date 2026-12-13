@@ -28,7 +28,7 @@ use decepticon_quantum_runtime::{
     slots, step_budget, verification,
     web::public_web_tools,
 };
-use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
+use openshell_sdk::{ClientConfig, ClientIdentity, OpenShellClient, ServiceStatus};
 use quantum_agent_api::launch::Setup;
 use quantum_agent_harness::agents::MiddlewareRef;
 use quantum_agent_harness::prelude::*;
@@ -356,6 +356,46 @@ fn required(name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{name} must be set"))
 }
 
+const OPENSHELL_TLS_DIR_ENV: &str = "DECEPTICON_OPENSHELL_TLS_DIR";
+
+/// Gateway client settings, with the mTLS client bundle when one is configured.
+///
+/// The compose stack's gateway rejects unauthenticated calls, so a configured
+/// but incomplete bundle is an error, never a silent plaintext fallback.
+fn openshell_client_config(
+    endpoint: &str,
+    tls_dir: Option<std::ffi::OsString>,
+) -> Result<ClientConfig, String> {
+    let tls_dir = tls_dir
+        .filter(|dir| !dir.is_empty())
+        .map(std::path::PathBuf::from);
+    let scheme = if tls_dir.is_some() { "https" } else { "http" };
+    let gateway = if endpoint.contains("://") {
+        endpoint.to_owned()
+    } else {
+        format!("{scheme}://{endpoint}")
+    };
+    let mut config = ClientConfig::new(gateway);
+    if let Some(dir) = tls_dir {
+        if config.gateway.starts_with("http://") {
+            return Err(format!(
+                "{OPENSHELL_TLS_DIR_ENV} is set but the OpenShell endpoint is plaintext http://"
+            ));
+        }
+        let read = |name: &str| {
+            std::fs::read(dir.join(name)).map_err(|error| {
+                format!(
+                    "{OPENSHELL_TLS_DIR_ENV}={} is missing {name}: {error}",
+                    dir.display()
+                )
+            })
+        };
+        config.ca_cert = Some(read("ca.crt")?);
+        config.client_identity = Some(ClientIdentity::new(read("tls.crt")?, read("tls.key")?));
+    }
+    Ok(config)
+}
+
 fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
         .unwrap_or_default()
@@ -364,12 +404,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     if endpoint.is_empty() {
         return Ok(None);
     }
-    let gateway = if endpoint.contains("://") {
-        endpoint
-    } else {
-        format!("http://{endpoint}")
-    };
-    let config = ClientConfig::new(gateway);
+    let config = openshell_client_config(&endpoint, std::env::var_os(OPENSHELL_TLS_DIR_ENV))?;
     // `main_with` calls graph setup inside its multithreaded Tokio runtime.
     let client = tokio::task::block_in_place(|| {
         tokio::runtime::Handle::current().block_on(async move {
@@ -647,7 +682,73 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, optional_kg};
+    use super::{
+        KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, openshell_client_config,
+        optional_kg,
+    };
+
+    fn write_bundle(dir: &std::path::Path, names: &[&str]) {
+        for name in names {
+            std::fs::write(dir.join(name), format!("PEM {name}")).expect("bundle file");
+        }
+    }
+
+    #[test]
+    fn openshell_client_presents_the_mtls_bundle_over_https() {
+        let dir = tempfile::tempdir().expect("bundle dir");
+        write_bundle(dir.path(), &["ca.crt", "tls.crt", "tls.key"]);
+
+        let config = openshell_client_config(
+            "host.docker.internal:8080",
+            Some(dir.path().as_os_str().to_owned()),
+        )
+        .expect("config");
+
+        assert_eq!(config.gateway, "https://host.docker.internal:8080");
+        assert_eq!(config.ca_cert.as_deref(), Some(b"PEM ca.crt".as_slice()));
+        let identity = config.client_identity.expect("client identity");
+        assert_eq!(identity.certificate, b"PEM tls.crt");
+    }
+
+    #[test]
+    fn openshell_client_refuses_an_incomplete_bundle() {
+        for missing in ["ca.crt", "tls.crt", "tls.key"] {
+            let dir = tempfile::tempdir().expect("bundle dir");
+            let present: Vec<&str> = ["ca.crt", "tls.crt", "tls.key"]
+                .into_iter()
+                .filter(|name| *name != missing)
+                .collect();
+            write_bundle(dir.path(), &present);
+            let error = openshell_client_config(
+                "host.docker.internal:8080",
+                Some(dir.path().as_os_str().to_owned()),
+            )
+            .err()
+            .expect("incomplete bundle must fail");
+            assert!(error.contains(missing), "{error}");
+        }
+    }
+
+    #[test]
+    fn openshell_client_refuses_plaintext_with_a_bundle() {
+        let dir = tempfile::tempdir().expect("bundle dir");
+        write_bundle(dir.path(), &["ca.crt", "tls.crt", "tls.key"]);
+        let error = openshell_client_config(
+            "http://host.docker.internal:8080",
+            Some(dir.path().as_os_str().to_owned()),
+        )
+        .err()
+        .expect("plaintext endpoint with a bundle must fail");
+        assert!(error.contains("plaintext"), "{error}");
+    }
+
+    #[test]
+    fn openshell_client_without_a_bundle_is_unchanged() {
+        let config = openshell_client_config("127.0.0.1:8080", None).expect("config");
+        assert_eq!(config.gateway, "http://127.0.0.1:8080");
+        assert!(config.ca_cert.is_none());
+        assert!(config.client_identity.is_none());
+    }
 
     #[test]
     fn only_standard_kg_roles_receive_the_slot() {

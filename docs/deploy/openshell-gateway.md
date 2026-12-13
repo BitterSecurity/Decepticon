@@ -121,22 +121,39 @@ supervisor (host-net) ──127.0.0.1:8080──▶ openshell-gateway   (callbac
   `127.0.0.1:8080`; the gateway must share that loopback.
 - `langgraph` is a bridge container and reaches the host-net gateway via
   `host.docker.internal` (Docker) / `host.containers.internal` (Podman). The SDK
-  `SandboxClient` takes `host:port` (no scheme) and runs plaintext while the
-  gateway has `disable_tls`.
+  `SandboxClient` takes `host:port` (no scheme) and connects with mTLS using the
+  client bundle mounted at `DECEPTICON_OPENSHELL_TLS_DIR`.
 - **Data dir is bind-mounted at the same absolute path on host and container.**
   The gateway extracts the supervisor binary there and hands that path to the
   compute daemon as a host-side bind source, so the two must match (a named
   volume cannot satisfy this).
 - The `openshell-gateway-init` one-shot runs `generate-certs` to write the
-  supervisor JWT signing keys (idempotent; kept if already present).
+  gateway PKI (CA, server certificate, client certificate) and the supervisor
+  JWT signing keys (idempotent; kept if already present). It also writes a
+  client-only copy (`ca.crt`, `tls.crt`, `tls.key`) under
+  `<data dir>/client/openshell/gateways/openshell/mtls/`; that folder is the
+  only part of the PKI mounted into `langgraph` (read-only). The CA key, server
+  key and JWT signing key never leave the gateway's data directory.
 
 ## Security notes
 
-- `disable_tls = true` + `allow_unauthenticated_users = true` is a **local,
-  single-owner dev** posture (matches upstream's compose default). The gateway
-  binds `0.0.0.0` on the host network so the bridge-side `langgraph` can reach
-  it — keep the host firewalled. For any shared/remote deployment, enable mTLS
-  and lock the bind down.
+- The gateway serves **TLS** and accepts user/CLI calls **only with the client
+  certificate** (`[openshell.gateway.mtls_auth] enabled = true`,
+  `allow_unauthenticated_users = false`). Client certificates are optional at
+  the TLS handshake because sandbox supervisors authenticate with
+  gateway-minted JWTs and trust the gateway through `guest_tls_ca`.
+- It still binds `0.0.0.0:8080` on the host network, because host-networked
+  supervisors dial `127.0.0.1` and the bridge-side `langgraph` dials the host
+  gateway address; one bind address must serve both. Anything else that can
+  reach the port (your LAN, the agent sandbox via `host.docker.internal`) gets
+  a TLS handshake and an authentication failure. The health listener is bound
+  to `127.0.0.1:8081`.
+- Upstream shipped `disable_tls = true` + `allow_unauthenticated_users = true`,
+  which let any host that could reach port 8080 create sandboxes on your
+  container engine. Do not restore it outside an isolated test machine.
+- The optional Rust Quantum service runs as your UID and cannot read the
+  root-owned bundle; set `DECEPTICON_OPENSHELL_TLS_DIR` to a copy your UID can
+  read if you point it at the gateway.
 - The OpenShell policy (compiled from the RoE) governs the **inside** of the
   sandbox (network scope, filesystem, landlock). The engine choice governs the
   **outside** (who owns the daemon/socket). They are independent; rootless/Podman

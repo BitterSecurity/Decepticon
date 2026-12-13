@@ -15,24 +15,41 @@
 # (the supervisor callback is hardcoded to host loopback). The control plane
 # (langgraph, a bridge container) reaches it via host.docker.internal:8080.
 # Bind 0.0.0.0 so both the host-loopback supervisor and the bridge-side
-# langgraph can connect; keep the host firewalled (local-dev posture, same as
-# the upstream disable_tls default). Production: enable mTLS and restrict.
+# langgraph can connect; TLS and mTLS user
+# authentication (below) mean nothing on the network can drive the gateway
+# without the client certificate.
 
 [openshell]
 version = 2
 
 [openshell.gateway]
 bind_address        = "0.0.0.0:8080"
-health_bind_address = "0.0.0.0:8081"
+health_bind_address = "127.0.0.1:8081"
 log_level           = "info"
 compute_driver      = "docker"
-disable_tls         = true
+disable_tls         = false
 
-# Loopback-reachable, unauthenticated *user* calls (local dev). Supervisors
-# still authenticate with the JWT keys below. Enable mTLS for any non-local
-# deployment — see docs/deploy/openshell-gateway.md.
+# TLS with the PKI that openshell-gateway-init (generate-certs) writes.
+# The server certificate covers 127.0.0.1, localhost, host.docker.internal
+# and host.containers.internal. Client certificates are validated against
+# the CA when presented but not required at the handshake, because
+# sandbox supervisors authenticate with gateway-minted JWTs instead.
+[openshell.gateway.tls]
+cert_path           = "/var/lib/openshell/tls/server/tls.crt"
+key_path            = "/var/lib/openshell/tls/server/tls.key"
+client_ca_path      = "/var/lib/openshell/tls/ca.crt"
+require_client_auth = false
+
+# Every user/CLI call must present the client certificate from
+# generate-certs (mounted read-only into langgraph only). The gateway is
+# still bound to all interfaces so host-networked supervisors (127.0.0.1)
+# and the bridge-side control plane (host.docker.internal) can both reach
+# it, but nothing unauthenticated is accepted any more.
+[openshell.gateway.mtls_auth]
+enabled = true
+
 [openshell.gateway.auth]
-allow_unauthenticated_users = true
+allow_unauthenticated_users = false
 
 # Written by the openshell-gateway-init service (generate-certs).
 [openshell.gateway.gateway_jwt]
@@ -42,6 +59,7 @@ kid_path         = "/var/lib/openshell/tls/jwt/kid"
 gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.docker]
+guest_tls_ca          = "/var/lib/openshell/tls/ca.crt"
 # Fallback image for `sandbox create` without an explicit image. Decepticon's
 # admission resolver sets the real per-engagement image (the Kali sandbox with
 # Obscura) via SandboxSpec.template.image, so this is only a safety default.

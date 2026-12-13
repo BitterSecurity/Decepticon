@@ -7,13 +7,32 @@ version = 2
 
 [openshell.gateway]
 bind_address        = "0.0.0.0:8080"
-health_bind_address = "0.0.0.0:8081"
+health_bind_address = "127.0.0.1:8081"
 log_level           = "info"
 compute_driver      = "podman"
-disable_tls         = true
+disable_tls         = false
+
+# TLS with the PKI that openshell-gateway-init (generate-certs) writes.
+# The server certificate covers 127.0.0.1, localhost, host.docker.internal
+# and host.containers.internal. Client certificates are validated against
+# the CA when presented but not required at the handshake, because
+# sandbox supervisors authenticate with gateway-minted JWTs instead.
+[openshell.gateway.tls]
+cert_path           = "@DATA@/tls/server/tls.crt"
+key_path            = "@DATA@/tls/server/tls.key"
+client_ca_path      = "@DATA@/tls/ca.crt"
+require_client_auth = false
+
+# Every user/CLI call must present the client certificate from
+# generate-certs (mounted read-only into langgraph only). The gateway is
+# still bound to all interfaces so host-networked supervisors (127.0.0.1)
+# and the bridge-side control plane (host.docker.internal) can both reach
+# it, but nothing unauthenticated is accepted any more.
+[openshell.gateway.mtls_auth]
+enabled = true
 
 [openshell.gateway.auth]
-allow_unauthenticated_users = true
+allow_unauthenticated_users = false
 
 [openshell.gateway.gateway_jwt]
 signing_key_path = "@DATA@/tls/jwt/signing.pem"
@@ -22,6 +41,7 @@ kid_path         = "@DATA@/tls/jwt/kid"
 gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.podman]
+guest_tls_ca          = "@DATA@/tls/ca.crt"
 default_image         = "ghcr.io/pthomp/decepticon-sandbox:latest"
 sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.11"
 supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.11"
