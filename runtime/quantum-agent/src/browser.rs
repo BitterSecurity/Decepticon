@@ -300,9 +300,9 @@ mod tests {
         std::fs::create_dir(fixture.path().join("plan")).expect("plan directory");
         std::fs::write(
             fixture.path().join("plan/roe.json"),
-            br#"{"machine_enforcement":{"in_scope":["192.0.2.1/32"]}}"#,
+            br#"{"machine_enforcement":{"in_scope":["example.com"]}}"#,
         )
-        .expect("synthetic TEST-NET policy");
+        .expect("explicitly scoped benign browser target");
         let path = fixture.path().to_str().expect("UTF-8 workspace path");
         let options = PolicyOptions::from_values(&HashMap::from([(
             "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
@@ -332,16 +332,24 @@ mod tests {
                     Ok(resolver.resolve(&host_path).await?.daemon.clone())
                 })
             });
-            for action in ["capabilities", "tab_list"] {
+            for (action, args) in [
+                ("capabilities", json!({})),
+                ("tab_list", json!({})),
+                ("navigate", json!({"url":"https://example.com/"})),
+                ("snapshot", json!({})),
+            ] {
                 let call = BrowserCall::parse(
                     action,
                     "obscura",
-                    Map::new(),
+                    args.as_object().expect("browser arguments").clone(),
                     &json!({"workspace_path":SANDBOX_WORKSPACE}),
                 )?;
                 let output = call.execute(&resolved).await;
                 if !output.starts_with(&format!("[browser {action} via obscura] OK")) {
                     return Err(format!("{action} failed: {output}"));
+                }
+                if action == "snapshot" && !output.contains("Example Domain") {
+                    return Err(format!("browser snapshot lacks target page: {output}"));
                 }
             }
             Ok(())

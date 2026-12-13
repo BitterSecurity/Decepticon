@@ -153,13 +153,14 @@ passed six tests, while its new opt-in OpenShell test was ignored. The locked
 serial all-targets Rust suite and all-targets Clippy with `-D warnings` passed.
 Rustfmt and diff checks also passed.
 
-The live test uses an isolated TEST-NET policy, resolves a real OpenShell
-session, sends both `capabilities` and `tab_list` through the same bounded
-stdin route as the production tool, and deletes its own sandbox. The host
+The live test allows only the benign `example.com` target, resolves a real
+OpenShell session, sends `capabilities`, `tab_list`, `navigate`, and `snapshot`
+through the same bounded stdin route as the production tool, confirms that
+the DOM snapshot contains `Example Domain`, and deletes its own sandbox. The host
 workspace identifies the OpenShell binding; the runner's working directory
 inside that sandbox is always `/workspace`. The Rust command was corrected
 to pass that sandbox path even when the host workspace is nested. The opt-in
-test passed **1/1** in 13.13 seconds against the current-source verification
+test passed **1/1** in 11.83 seconds against the current-source verification
 image and the local OpenShell v0.1.12 gateway.
 
 Two full sandbox builds were interrupted by a separate machine resource
