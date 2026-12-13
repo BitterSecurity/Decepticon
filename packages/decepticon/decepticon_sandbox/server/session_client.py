@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 
 MAX_MESSAGE_BYTES = 8 * 1024 * 1024
+MAX_DOWNLOAD_RESPONSE_BYTES = 24 * 1024 * 1024
 MANAGED_PACKAGE_ROOT = "/usr/local/lib/decepticon-sandbox"
 MANAGED_BRIDGE = MANAGED_PACKAGE_ROOT + "/decepticon_sandbox/server/session_client.py"
 MANAGED_START = MANAGED_PACKAGE_ROOT + "/decepticon_sandbox/server/managed_start.py"
@@ -67,8 +68,11 @@ def exchange(message: dict) -> dict:
     except urllib.error.HTTPError as error:
         response = error
     with response:
-        raw = response.read(MAX_MESSAGE_BYTES + 1)
-        if len(raw) > MAX_MESSAGE_BYTES:
+        response_limit = (
+            MAX_DOWNLOAD_RESPONSE_BYTES if path == "/download_files" else MAX_MESSAGE_BYTES
+        )
+        raw = response.read(response_limit + 1)
+        if len(raw) > response_limit:
             raise ValueError("session response too large")
         return {"status": response.code, "body": json.loads(raw)}
 
