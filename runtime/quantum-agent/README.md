@@ -20,6 +20,12 @@ port. `agent` constructs a Quantum
 Agent Harness graph with a role prompt, backend, explicit tools and subagents.
 The `server` binary registers the `decepticon` assistant on the
 Quantum Agent API server, which implements the LangGraph SDK HTTP contract.
+The first migration gate is a measured cutover from the Python LangGraph agent
+to this Rust graph while preserving CLI, TUI, API, sandbox, and checkpoint
+behavior. Tools and client applications can keep their current languages.
+After that gate, the codebase can remove unused Python agent paths and redesign
+its modules around the Rust runtime. A v3.0.0 release requires those gates to
+pass; this crate alone does not meet them.
 The Rust server registers the coordinator, both planners and 18 standard
 specialists. Coordinator `task()` dispatch uses the same specialist builder as
 standalone registration. Selected domain tools and custom middleware are
@@ -33,6 +39,16 @@ admitted Bash tools and filesystem backend.
 `admitted_bash_tools` resolves the approved binding on each call and retains
 each binding's background-job mirror across calls. A graph test confirms that
 two run workspaces reach separate daemon clients.
+`web_search` and `web_fetch` use a different OpenShell sandbox with the
+public-web policy and the dedicated `decepticon-public-web:local` image built
+by the Compose `openshell` profile. This image contains the Rust web CLI and
+no engagement tools. The Rust host compiles the same public IPv4 HTTP(S) policy
+as Python, provisions or verifies a sandbox bound to its policy hash and
+workspace, and executes only the fixed sandbox-side Rust web CLI through
+SDK argv. The web tools do not resolve an engagement RoE binding. The host
+checks the effective policy and loaded acknowledgment before and after each
+command and rejects a changed sandbox identity. Private and metadata IPs
+remain excluded by the public-web policy and the engine's redirect checks.
 `SandboxNotificationMiddleware` uses that mirror in specialist roles with the
 `sandbox-notification` slot. Before a model call it polls running jobs,
 retries failed log reads, adds completed output to the conversation once,
@@ -51,10 +67,10 @@ and report scope context still need the Rust replacements.
 
 `opplan` now models the full objective and fact JSON records and validates
 dependency, parent, fact and completion graphs. Its ready-leaf order matches
-Python-recorded plans. It is a domain foundation for `commit_opplan`,
-`update_objective` and guarded `task()` dispatch. The coordinator registers
-those tools, workflow pins, and plan loading; live CLI/TUI parity remains a
-v3 gate.
+Python-recorded plans. The coordinator mounts its read, commit, load, fact
+and objective-update tools, plus the OPPLAN-guarded `task()` dispatcher.
+Workflow middleware pins the selected execution contract. Live persistent-plan
+and CLI/TUI resume behavior remain v3 gates.
 The `search` module ports the Python search session and receipt checkpoint
 records, task-event merge rules, plan review, and objective readiness. The
 coordinator does not yet register the SearchRuntime middleware or artifact
@@ -85,12 +101,17 @@ end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
 research telemetry and live CLI/TUI flow remain unverified.
 The `budget` module ports the Python middleware's USD thresholds, spend-scope
-tags, bounded cache, warning events and price-preflight rejection. A configured
-cap is not active in the Rust server: every model route, including overrides
-and fallbacks, first needs verified proxy pricing, and the spend reader must
-query the same LiteLLM proxy identity used for completions. Graph tests cover
-the policy core. The proxy pricing and spend-reader connection remains to be
-implemented.
+tags, bounded cache, warning events and price-preflight rejection. With a
+configured cap, the Rust server now mounts it on coordinator, specialist and
+planning graphs. It reads `/model/info` and `/spend/tags` from the same LiteLLM
+URL and key file as completions. The active model, per-run override and all
+possible fallbacks must have nonzero input and output token prices in the
+proxy's current inventory. Missing, wildcard-only or zero-priced routes block
+capped model calls; the proxy inventory is refreshed after one minute. A spend
+query error skips that turn's cap check, matching the Python middleware. No
+cap leaves calls unchanged. Source tests were added for the mock proxy, graph,
+and real `ChatOpenAi` request body, but they have not run for this branch;
+the current image and live CLI/TUI are not yet measured.
 `sandbox::roe` compiles the local RoE machine block into the deterministic
 OpenShell network and filesystem policy, including deny-overlap checks,
 OSINT allowance, pinned ports and binaries. It hashes the canonical policy
@@ -229,6 +250,12 @@ tools. The server accepts a full `http://` or `https://` URL as well. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
 the Python host. An invalid or unavailable configured gateway stops startup.
+Public `web_search` and `web_fetch` use `decepticon-public-web:local` by default;
+set `DECEPTICON_PUBLIC_WEB_IMAGE` only when supplying a compatible web-only
+image. This setting is independent of `DECEPTICON_OPENSHELL_IMAGE`.
+The web sandbox name and binding include that image reference. Rebuilding the
+mutable `:local` tag requires deleting existing `dcptw-*` sandboxes so
+the next request starts from the new image bytes.
 The SDK must also report a healthy gateway before the graph is registered.
 The server reads `DECEPTICON_RECURSION_LIMIT` with the Python coordinator's
 default of 2000 and floor of 25, adds a Harness step-budget wrapper, and sets
@@ -286,11 +313,30 @@ repositories do not currently contain a Dockerfile to reuse.
 
 `containers/quantum-agent.Dockerfile` is a multi-stage development image that
 fetches locked public Quantum crates and includes both the server and
-Rust time-window resumer binaries. It has not replaced the default Compose
-service. The one-click migration requires the same
-localhost-only port binding, durable local checkpoint storage, sandbox access,
-workspace persistence, and the launcher's
-readiness contract. Switch the Compose service only after the domain tools,
+Rust time-window resumer binaries. BuildKit retains its Cargo registry, Git
+checkout, and release target between preview rebuilds. Only the two binaries
+leave the builder stage. `docker-compose.quantum.yml` provides an
+explicit local preview. It replaces the Compose `langgraph` and
+`time-window-resumer` processes with those binaries while retaining the
+`langgraph` service name used by the existing CLI and OpsControl mount. The
+default Compose file still starts Python. The preview requires an existing
+`.env` with a working LiteLLM provider, a `DECEPTICON_QUANTUM_MODEL` alias from
+`config/litellm.yaml`, and the host UID/GID. Compose mounts
+`LITELLM_MASTER_KEY` as a read-only file secret; the Rust server passes its
+path to the real `ChatOpenAi` model. It rejects an unreadable key or mounted
+OpsControl socket at startup. See
+[`docs/verification/rust-quantum-compose-preview-20261206.md`](../../docs/verification/rust-quantum-compose-preview-20261206.md)
+for the exact local command and measured limits. The preview now supplies a
+dedicated PostgreSQL service and named volume to Quantum API through
+`DATABASE_URI`. It disables cross-instance clustering for one local server and
+limits the pool to 10 connections. Checkpoint persistence across restart is
+measured with the current-source Rust image and a real LiteLLM route. The
+overlay also forwards the existing Neo4j
+connection and waits for its health before exposing the Rust KG tools. The
+one-click migration requires
+the same localhost-only port binding, durable local checkpoint storage,
+sandbox access, workspace persistence, and the launcher's readiness contract.
+Switch the Compose service only after the domain tools,
 middleware, and API flow pass parity checks. At that point remove the Python
 LangGraph image, its runtime-only dependencies, and obsolete Compose settings
 in the same change, keeping the user workspace and checkpoint migration safe.

@@ -1,7 +1,16 @@
-//! Read-only operator metadata used by the local CLI and TUI.
+//! Read-only operator contracts used by the local CLI and TUI.
 
-use axum::{Json, Router, extract::Path, http::StatusCode, routing::get};
-use serde::Serialize;
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{DefaultBodyLimit, Path},
+    http::StatusCode,
+    routing::{get, post},
+};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+use sha2::{Digest, Sha256};
+
+const MAX_ROE_BYTES: usize = 1_048_576;
 
 #[derive(Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -22,8 +31,166 @@ struct InvalidRole {
     detail: &'static str,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum EngagementType {
+    External,
+    Internal,
+    Hybrid,
+    AssumedBreach,
+    Physical,
+}
+
+#[derive(Deserialize)]
+struct ScopeEntry {
+    target: String,
+    #[serde(rename = "type")]
+    _kind: String,
+    #[serde(default, rename = "notes")]
+    _notes: String,
+}
+
+#[derive(Deserialize)]
+struct EscalationContact {
+    #[serde(rename = "name")]
+    _name: String,
+    #[serde(rename = "role")]
+    _role: String,
+    #[serde(rename = "channel")]
+    _channel: String,
+    #[serde(default, rename = "available")]
+    _available: String,
+}
+
+fn deserialize_legacy_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    match value {
+        serde_json::Value::Bool(value) => Ok(value),
+        serde_json::Value::Number(value) => match value.as_f64() {
+            Some(0.0) => Ok(false),
+            Some(1.0) => Ok(true),
+            _ => Err(D::Error::custom("invalid boolean")),
+        },
+        serde_json::Value::String(value) => match value.to_ascii_lowercase().as_str() {
+            "true" | "t" | "yes" | "y" | "on" | "1" => Ok(true),
+            "false" | "f" | "no" | "n" | "off" | "0" => Ok(false),
+            _ => Err(D::Error::custom("invalid boolean")),
+        },
+        _ => Err(D::Error::custom("invalid boolean")),
+    }
+}
+
+fn default_cleanup_required() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+struct OperatorRoe {
+    engagement_name: String,
+    #[serde(rename = "client")]
+    _client: String,
+    #[serde(rename = "start_date")]
+    _start_date: String,
+    #[serde(rename = "end_date")]
+    _end_date: String,
+    #[serde(rename = "engagement_type")]
+    _engagement_type: EngagementType,
+    #[serde(rename = "testing_window")]
+    _testing_window: String,
+    #[serde(default)]
+    in_scope: Vec<ScopeEntry>,
+    #[serde(default, rename = "out_of_scope")]
+    _out_of_scope: Vec<ScopeEntry>,
+    #[serde(default, rename = "prohibited_actions")]
+    _prohibited_actions: Vec<String>,
+    #[serde(default, rename = "permitted_actions")]
+    _permitted_actions: Vec<String>,
+    #[serde(default, rename = "escalation_contacts")]
+    _escalation_contacts: Vec<EscalationContact>,
+    #[serde(default, rename = "incident_procedure")]
+    _incident_procedure: String,
+    #[serde(default)]
+    authorization_reference: String,
+    #[serde(default, rename = "data_handling")]
+    _data_handling: String,
+    #[serde(
+        default = "default_cleanup_required",
+        rename = "cleanup_required",
+        deserialize_with = "deserialize_legacy_bool"
+    )]
+    _cleanup_required: bool,
+    #[serde(default, rename = "version")]
+    _version: String,
+    #[serde(default, rename = "last_updated")]
+    _last_updated: String,
+}
+
+#[derive(Serialize)]
+struct RoeValidation {
+    sha256: String,
+    engagement_name: String,
+}
+
+#[derive(Serialize)]
+struct InvalidRoe {
+    detail: String,
+}
+
 pub fn routes() -> Router {
-    Router::new().route("/_decepticon/roles/{role}/purpose", get(role_purpose))
+    Router::new()
+        .route("/_decepticon/roles/{role}/purpose", get(role_purpose))
+        .route(
+            "/_decepticon/roe/validate",
+            post(validate_roe).layer(DefaultBodyLimit::max(MAX_ROE_BYTES + 1)),
+        )
+}
+
+async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, (StatusCode, Json<InvalidRoe>)> {
+    if body.len() > MAX_ROE_BYTES {
+        return Err((
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(InvalidRoe {
+                detail: "RoE exceeds the 1 MiB document limit.".into(),
+            }),
+        ));
+    }
+    let roe: OperatorRoe = serde_json::from_slice(&body).map_err(|_| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(InvalidRoe {
+                detail: "Invalid RoE document.".into(),
+            }),
+        )
+    })?;
+    if roe.engagement_name.trim().is_empty() || roe.authorization_reference.trim().is_empty() {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(InvalidRoe {
+                detail: "RoE requires a non-empty engagement_name and authorization_reference."
+                    .into(),
+            }),
+        ));
+    }
+    if roe.in_scope.is_empty()
+        || roe
+            .in_scope
+            .iter()
+            .any(|entry| entry.target.trim().is_empty())
+    {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(InvalidRoe {
+                detail: "RoE requires at least one non-empty in_scope target.".into(),
+            }),
+        ));
+    }
+    Ok(Json(RoeValidation {
+        sha256: format!("{:x}", Sha256::digest(&body)),
+        engagement_name: roe.engagement_name,
+    }))
 }
 
 async fn role_purpose(
