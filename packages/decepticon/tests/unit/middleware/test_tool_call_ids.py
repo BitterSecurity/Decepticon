@@ -319,9 +319,15 @@ class TestStreamingAssembly:
         tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
         # The well-formed call keeps its id; only the id-less call is synthesized.
         assert ai.tool_calls[0]["id"] == "call_real"
-        assert ai.tool_calls[1]["id"].startswith("call_")
+        synthetic_id = ai.tool_calls[1]["id"]
+        assert isinstance(synthetic_id, str)
+        assert synthetic_id.startswith("call_")
         assert {m.tool_call_id for m in tool_messages} == {tc["id"] for tc in ai.tool_calls}
-        assert {m.content for m in tool_messages} == {"ONE", "TWO"}
+        contents: list[str] = []
+        for message in tool_messages:
+            assert isinstance(message.content, str)
+            contents.append(message.content)
+        assert sorted(contents) == ["ONE", "TWO"]
 
     def test_injected_id_tool_replay_with_and_without_sanitizer(self) -> None:
         # Opplan-style tools construct ToolMessage(tool_call_id=<injected id>)
