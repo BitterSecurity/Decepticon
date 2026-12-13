@@ -193,3 +193,36 @@ native policy and Docker creation contract; it does not independently attest
 the running UID from the gateway. The earlier sandbox `id` observation is
 test evidence only. Current-source Rust tests and a benign live admission
 must pass before the PR can leave draft.
+
+## Isolated v0.1.12 gateway and fixture (2026-12-13)
+
+The official v0.1.12 CLI archive again matched its published SHA-256
+`c7a405a031cd2900d04a6489980a01653b6adac003b821dba0d5cc0e46240b5d`.
+An isolated Compose gateway with the official `0.1.12` image used a task-owned
+data directory, loopback-only listeners and no product stack. A first attempt used a long data path;
+the Docker driver's Unix socket exceeded `SUN_LEN` and the gateway restarted.
+Moving only this disposable fixture to `/tmp/dcpt1270` let it start. Its
+health endpoint returned HTTP 200. The local development gateway's `gateway info` reported
+gateway `0.1.12` and exactly one Docker compute driver at `0.1.12`, matching
+the narrow Rust fallback gate.
+
+A disposable `debian:bookworm-slim` sandbox with an explicit nonroot policy,
+Landlock `hard_requirement`, a binding label and read-only root reached Ready.
+The gateway reported policy version 1 loaded, no `WorkloadIdentity` condition,
+and the expected binding label. A CLI command inside the sandbox returned
+UID:GID 1000:1000; `/tmp` writing worked and `/dev/shm` writing was denied.
+The first policy lacked read access for `/bin/sleep` and failed startup;
+the corrected fixture allowed root read access while keeping writes narrow.
+These observations exercise the stock Docker driver. At this point the Rust
+`verify_live_runtime` RPC test and final Decepticon sandbox image were still
+pending. The gateway and fixture will be removed after those checks.
+
+The new ignored Rust test
+`sandbox::admission::tests::stock_docker_gateway_admits_loaded_nonroot_policy`
+then passed 1/1 on this exact gateway and sandbox. It used the runtime's
+`verify_live_runtime` method against live gRPC reads, checked the reported
+gateway/driver version pair, verified that `WorkloadIdentity` was absent,
+confirmed the requested UID:GID and effective Landlock setting, and accepted
+the loaded policy and binding. This is the first live admission result for
+the stock v0.1.12 Docker fallback. It does not exercise the final Decepticon
+sandbox image or CLI/TUI. The full current-head Rust and image gates remain.

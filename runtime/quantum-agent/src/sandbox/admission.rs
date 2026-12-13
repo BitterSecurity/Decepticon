@@ -875,4 +875,80 @@ mod tests {
             );
         }
     }
+
+    #[tokio::test]
+    #[ignore = "requires an isolated live OpenShell v0.1.12 Docker gateway and bound sandbox"]
+    async fn stock_docker_gateway_admits_loaded_nonroot_policy() {
+        use openshell_sdk::ClientConfig;
+
+        let endpoint = std::env::var("DECEPTICON_OPENSHELL_LIVE_ENDPOINT")
+            .expect("DECEPTICON_OPENSHELL_LIVE_ENDPOINT");
+        let name = std::env::var("DECEPTICON_OPENSHELL_LIVE_SANDBOX")
+            .expect("DECEPTICON_OPENSHELL_LIVE_SANDBOX");
+        let binding = std::env::var("DECEPTICON_OPENSHELL_LIVE_BINDING")
+            .expect("DECEPTICON_OPENSHELL_LIVE_BINDING");
+        let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+            .await
+            .expect("live gateway");
+        let mut grpc = client.raw_grpc_fresh().await.expect("authenticated RPC");
+        let gateway = grpc
+            .get_gateway_info(GetGatewayInfoRequest {})
+            .await
+            .expect("gateway info")
+            .into_inner();
+        assert_eq!(
+            identity_evidence(&gateway),
+            IdentityEvidence::DockerV012Policy
+        );
+        let sandbox = grpc
+            .get_sandbox(GetSandboxRequest {
+                workspace_scope: Some(raw::proto::workspace_selector("default")),
+                name: name.clone(),
+            })
+            .await
+            .expect("sandbox")
+            .into_inner()
+            .sandbox
+            .expect("sandbox response");
+        assert!(
+            sandbox
+                .status
+                .as_ref()
+                .expect("sandbox status")
+                .conditions
+                .iter()
+                .all(|condition| condition.r#type != "WorkloadIdentity")
+        );
+        let requested = sandbox
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.policy.as_ref())
+            .and_then(|policy| policy.process.as_ref())
+            .expect("requested process identity");
+        assert_eq!(
+            (
+                requested.run_as_user.as_str(),
+                requested.run_as_group.as_str()
+            ),
+            ("1000", "1000")
+        );
+        let config = grpc
+            .get_sandbox_config(GetSandboxConfigRequest {
+                workspace_scope: Some(raw::proto::workspace_selector("default")),
+                name: name.clone(),
+                supported_capabilities: Vec::new(),
+            })
+            .await
+            .expect("effective config")
+            .into_inner();
+        let policy = config.policy.expect("effective policy");
+        assert_eq!(
+            policy.landlock.as_ref().expect("Landlock").compatibility,
+            "hard_requirement"
+        );
+        let verified = verify_live_runtime(&client, &name, "default", &binding, &policy)
+            .await
+            .expect("live policy admission");
+        assert_eq!(verified.policy_version, config.version);
+    }
 }
