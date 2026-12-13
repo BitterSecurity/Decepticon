@@ -32,7 +32,7 @@ pub struct AgentBuild {
 
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None)
+    build_agent_named(options, name, true, None, None, None)
 }
 
 pub fn build_agent_with_kg(
@@ -40,7 +40,16 @@ pub fn build_agent_with_kg(
     kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, kg_context)
+    build_agent_named(options, name, true, None, kg_context, None)
+}
+
+/// Attach the launcher's workload notifications only to the coordinator.
+pub fn build_agent_with_ops(
+    options: AgentBuild,
+    notification: Option<MiddlewareRef>,
+) -> Result<Graph, Fail> {
+    let name = options.role.clone();
+    build_agent_named(options, name, true, None, None, notification)
 }
 
 /// Build a specialist for delegation, with its invocation transcript in graph state.
@@ -54,7 +63,9 @@ pub fn build_delegated_agent_with_kg(
     kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
     let role = options.role.clone();
-    let mut graph = build_agent_named(options, role, true, Some(name.to_owned()), kg_context)?;
+    let mut graph =
+        build_agent_named(options, role, true, Some(name.to_owned()), kg_context, None)?;
+
     // The parent checkpoint already has prior transcript entries. A child must
     // return only events from this invocation or the parent append reducer
     // would copy the old entries a second time.
@@ -73,7 +84,7 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
             "Autohunt requires the Soundwave planning role".into(),
         ));
     }
-    build_agent_named(options, "autohunt".into(), false, None, None)
+    build_agent_named(options, "autohunt".into(), false, None, None, None)
 }
 
 fn build_agent_named(
@@ -82,6 +93,7 @@ fn build_agent_named(
     planning_workflow: bool,
     delegated_name: Option<String>,
     kg_context: Option<MiddlewareRef>,
+    opscontrol_notification: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
     let AgentBuild {
         model,
@@ -159,6 +171,11 @@ fn build_agent_named(
             )),
             "sandbox-notification" => {
                 if let Some(notification) = &sandbox_notification {
+                    middleware.push(notification.clone());
+                }
+            }
+            "opscontrol-notification" => {
+                if let Some(notification) = &opscontrol_notification {
                     middleware.push(notification.clone());
                 }
             }
