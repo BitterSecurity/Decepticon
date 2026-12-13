@@ -1,12 +1,15 @@
 use std::sync::Arc;
 
 use quantum_agent_harness::prelude::{
-    BackendRef, ChatModel, GenericFakeChatModel, Graph, ModelInfo, StateBackend,
+    BackendRef, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver, StateBackend,
+    invoke_v2,
 };
+use quantum_agent_harness::quantum_agent::pregel::Input;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::agent::{AgentBuild, build_agent};
+use crate::search::SearchSession;
 
 fn graph(role: &str) -> Graph {
     let model: Arc<dyn ChatModel> = Arc::new(GenericFakeChatModel::new([json!("ready")]));
@@ -33,6 +36,59 @@ fn reduce(graph: &Graph, key: &str, left: Value, right: Value) -> Result<Value, 
         panic!("{key} must be a reducer channel")
     };
     reducer(&CVal::json(left), &CVal::json(right)).map(|value| value.to_value())
+}
+
+#[tokio::test]
+async fn coordinator_starts_pending_search_without_activating_a_conversation() {
+    let result = Arc::new(graph("decepticon"))
+        .invoke(json!({"messages":[{"role":"user","content":"hello"}]}))
+        .await
+        .expect("coordinator runs");
+    let state: SearchSession = serde_json::from_str(result.value["search_state"].as_str().unwrap())
+        .expect("search session is persisted as Python-compatible JSON");
+    assert_eq!(state.status, crate::search::SearchStatus::Searching);
+    assert_eq!(state.final_attempts, 0);
+    assert_eq!(result.value["search_turn_active"], false);
+    assert_eq!(result.value["search_receipt"], "");
+}
+
+#[tokio::test]
+async fn explicit_search_is_active_and_unsupported_policy_does_not_bootstrap() {
+    let graph = Arc::new(graph("decepticon"));
+    let saver = Saver::memory();
+    let input = Input::Value(json!({"messages":[{"role":"user","content":"search"}]}));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        "explicit-search",
+        input.clone(),
+        &RunOpts {
+            context: Some(json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1","search_max_dispatches":3,"thread_id":"explicit-search"}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("explicit search runs");
+    let state: SearchSession = serde_json::from_str(result.value["search_state"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(state.run_id, "run-1");
+    assert_eq!(state.thread_id, "explicit-search");
+    assert_eq!(state.max_dispatches.unwrap().get(), 3);
+    assert_eq!(result.value["search_turn_active"], true);
+
+    let unsupported = invoke_v2(
+        &graph,
+        &saver,
+        "unsupported-search",
+        input,
+        &RunOpts {
+            context: Some(json!({"configurable":{"search_policy_version":1}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("unsupported version skips search middleware");
+    assert!(unsupported.value.get("search_state").is_none_or(Value::is_null));
 }
 
 #[tokio::test]
