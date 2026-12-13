@@ -4,6 +4,29 @@ This is the canonical **OSS** release policy. Production/SaaS deployments have
 independent identifiers and must not bump the OSS version. Maintainers choose
 versions; merging a PR does not automatically create a release.
 
+## Fork releases (pthomp/Decepticon)
+
+This fork publishes its own releases; nothing is pulled from
+BitterSecurity's repository, releases or registry. Run **Actions -> Fork
+release -> Run workflow** on `main` with a version such as `2.3.0` (a `-`
+suffix, e.g. `2.3.0-rc.1`, makes a pre-release). `.github/workflows/fork-release.yml`
+then:
+
+1. creates the `v<version>` tag on the selected commit;
+2. builds the launcher binaries with GoReleaser into a **draft** release and
+   uploads `config-checksums.txt` and `agent-skill-checksums.txt`;
+3. builds every service image as `ghcr.io/pthomp/decepticon-*:<version>`
+   (plus `:latest` for a final release) via `fork-images.yml`;
+4. verifies each required image on GHCR, uploads `image-digests.txt`, and only
+   then publishes the release.
+
+`scripts/install.sh`, `scripts/install.ps1` and the launcher's updater resolve
+versions from this repository's releases. `promote-stable.yml` moves `:stable`
+after the soak window; `release-recover.yml` re-verifies and publishes a
+release whose final step failed. Upstream's PyPI publishing is not part of
+this fork. The rest of this document is upstream's policy and still applies to
+choosing versions.
+
 ## 1. Choose the version by user impact
 
 Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Start from the

@@ -53,8 +53,8 @@ host = ["decepticon"]
 decepticon-sdk = "decepticon_sdk.scaffold.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/BitterSecurity/Decepticon"
-Repository = "https://github.com/BitterSecurity/Decepticon"
+Homepage = "https://github.com/pthomp/Decepticon"
+Repository = "https://github.com/pthomp/Decepticon"
 
 [build-system]
 requires = ["hatchling"]

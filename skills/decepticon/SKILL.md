@@ -3,7 +3,7 @@ name: decepticon
 description: Operate the Decepticon security platform through its CLI when the user asks to set up, diagnose, run, resume, or inspect a Decepticon engagement or local Blue Cell. Use for Decepticon operations, not general security advice or standalone scanner commands.
 license: Apache-2.0
 metadata:
-  homepage: "https://github.com/BitterSecurity/Decepticon"
+  homepage: "https://github.com/pthomp/Decepticon"
 ---
 
 # Decepticon CLI

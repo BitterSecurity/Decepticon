@@ -16,7 +16,7 @@ That's it. Everything else runs inside containers.
 ## Install
 
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | bash
 ```
 
 This installs the `decepticon` CLI to your system.

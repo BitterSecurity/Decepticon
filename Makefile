@@ -361,7 +361,7 @@ clean:
 clean-dev-images:
 	@echo "[clean-dev-images] Removing :dev-tagged decepticon images..."
 	@docker images --format '{{.Repository}}:{{.Tag}}' \
-		| grep -E '^ghcr\.io/bittersecurity/decepticon-[a-z-]+:dev$$' \
+		| grep -E '^ghcr\.io/[a-z0-9_.-]+/decepticon-[a-z-]+:dev$$' \
 		| xargs -r -n1 docker rmi 2>/dev/null || true
 	@docker image prune -f
 	@echo "[clean-dev-images] OK — run 'make dogfood' or 'make smoke' to rebuild :dev"

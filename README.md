@@ -82,7 +82,7 @@ Supported on macOS (Apple Silicon + Intel), Linux (amd64 + arm64), and Windows (
 
 **macOS / Linux / WSL2**
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.sh | bash
 decepticon onboard   # Interactive setup wizard (provider, API key, model profile)
 decepticon           # Start the core stack and drop into the terminal CLI
 ```
@@ -93,7 +93,7 @@ Specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra) start on demand.
 
 **Windows (PowerShell, native)**
 ```powershell
-irm https://decepticon.red/install.ps1 | iex
+irm https://raw.githubusercontent.com/pthomp/Decepticon/main/scripts/install.ps1 | iex
 decepticon onboard
 decepticon
 ```

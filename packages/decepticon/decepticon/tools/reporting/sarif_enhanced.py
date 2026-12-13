@@ -276,7 +276,7 @@ def generate_enhanced_sarif(output_path: str = "") -> str:
                 "tool": {
                     "driver": {
                         "name": "Decepticon",
-                        "informationUri": "https://github.com/BitterSecurity/Decepticon",
+                        "informationUri": "https://github.com/pthomp/Decepticon",
                         "rules": rules,
                     },
                 },

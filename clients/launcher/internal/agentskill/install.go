@@ -84,8 +84,8 @@ func load(ctx context.Context, options Options) (map[string][]byte, error) {
 	}
 	client := &http.Client{Timeout: 20 * time.Second}
 	return fetch(ctx, client, version,
-		"https://raw.githubusercontent.com/BitterSecurity/Decepticon",
-		"https://github.com/BitterSecurity/Decepticon/releases/download")
+		"https://raw.githubusercontent.com/pthomp/Decepticon",
+		"https://github.com/pthomp/Decepticon/releases/download")
 }
 
 func fetch(ctx context.Context, client *http.Client, version, rawBase, releaseBase string) (map[string][]byte, error) {

@@ -36,8 +36,9 @@ checksum:
 
 release:
   github:
-    owner: BitterSecurity
-    name: Decepticon
+    # The repository this build publishes to (the fork running the workflow).
+    owner: "{{ .Env.RELEASE_OWNER }}"
+    name: "{{ .Env.RELEASE_REPO }}"
   # Publish as draft so the GitHub `releases/latest` endpoint (used by the
   # launcher's update notice and explicit `decepticon update`) does NOT see
   # this version until every Docker image is verified on GHCR. The publish-release job in

@@ -6,11 +6,12 @@ name: Fork images
 # default, so the stack never runs upstream's prebuilt images.
 #
 # Triggers:
-#   - push to main            -> tags :latest and :sha-<short>
+#   - push to main            -> tags :main and :sha-<short>
 #   - push of tag images-<v>  -> tags :<v> and :sha-<short>
-#       (use the launcher's release version, e.g. images-2.2.2, so a
-#        launcher that pins DECEPTICON_VERSION finds a matching tag)
 #   - manual run              -> optional extra tag and platforms
+#   - fork-release.yml        -> tags :<version> (+ :latest for finals);
+#                                the launcher pins DECEPTICON_VERSION to its
+#                                own release version, so releases need these
 #
 # Packages published to a personal namespace start PRIVATE. Hosts pull
 # after `docker login ghcr.io` with a token that has read:packages.
@@ -36,6 +37,21 @@ on:
         options:
           - linux/amd64
           - linux/amd64,linux/arm64
+  workflow_call:
+    inputs:
+      tag:
+        description: "Image tag to publish (the release version)"
+        required: true
+        type: string
+      latest:
+        description: "Also move :latest to this build"
+        required: false
+        default: false
+        type: boolean
+      platforms:
+        required: false
+        default: "linux/amd64"
+        type: string
 
 permissions:
   contents: read
@@ -70,6 +86,10 @@ jobs:
             dockerfile: containers/c2-sliver.Dockerfile
           - image: decepticon-c2-havoc
             dockerfile: containers/c2-havoc.Dockerfile
+            # Upstream never published Havoc; it clones an unpinned upstream
+            # repo, so a failure here must not block the other images.
+            optional: true
+    continue-on-error: ${{ matrix.optional == true }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -98,6 +118,8 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_PLATFORMS: ${{ inputs.platforms }}
+          INPUT_LATEST: ${{ inputs.latest }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           owner="${GITHUB_REPOSITORY_OWNER,,}"
@@ -105,11 +127,14 @@ jobs:
           short="${GITHUB_SHA::12}"
           tags="${repo}:sha-${short}"
           version="0.0.0"
-          if [[ "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]]; then
+          if [[ "$EVENT" == "push" && "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]]; then
+            tags="${tags},${repo}:main"
+          fi
+          if [[ "$INPUT_LATEST" == "true" ]]; then
             tags="${tags},${repo}:latest"
           fi
           extra=""
-          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == images-* ]]; then
+          if [[ "$EVENT" == "push" && "$REF_TYPE" == "tag" && "$REF_NAME" == images-* ]]; then
             extra="${REF_NAME#images-}"
           elif [[ -n "$INPUT_TAG" ]]; then
             extra="$INPUT_TAG"
