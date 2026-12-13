@@ -139,13 +139,30 @@ struct InvalidRoe {
     detail: String,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalProtocol {
+    schema_version: u32,
+    runtime: &'static str,
+    capabilities: [&'static str; 2],
+}
+
 pub fn routes() -> Router {
     Router::new()
+        .route("/_decepticon/local/protocol", get(local_protocol))
         .route("/_decepticon/roles/{role}/purpose", get(role_purpose))
         .route(
             "/_decepticon/roe/validate",
             post(validate_roe).layer(DefaultBodyLimit::max(MAX_ROE_BYTES + 1)),
         )
+}
+
+async fn local_protocol() -> Json<LocalProtocol> {
+    Json(LocalProtocol {
+        schema_version: 1,
+        runtime: "quantum-rust",
+        capabilities: ["role-purpose", "roe-validate"],
+    })
 }
 
 async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, (StatusCode, Json<InvalidRoe>)> {
