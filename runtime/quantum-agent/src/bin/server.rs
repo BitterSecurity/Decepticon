@@ -25,7 +25,7 @@ use decepticon_quantum_runtime::{
         public_web::PublicWebSandbox, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    slots, step_budget,
+    slots, step_budget, verification,
     web::public_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
@@ -42,6 +42,7 @@ struct SpecialistEnvironment {
     admitted_backend: Option<BackendRef>,
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
+    verification_tool: Option<ToolRef>,
     browser_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
 
@@ -207,6 +208,7 @@ struct OpenShellGraphTools {
     backend: BackendRef,
     bash: Vec<ToolRef>,
     web: Vec<ToolRef>,
+    verification: ToolRef,
     browser: Vec<ToolRef>,
     notification: MiddlewareRef,
 }
@@ -242,13 +244,17 @@ impl SpecialistEnvironment {
             specialist_prompt.push_str("\n\n");
             specialist_prompt.push_str(notice);
         }
-        let mut tools = roles::tools_for_role(
+        let mut tools = Vec::new();
+        if roles::has_workspace_verification(name) {
+            tools.extend(self.verification_tool.clone());
+        }
+        tools.extend(roles::tools_for_role(
             name,
             &self.bash_tools,
             &self.web_tools,
             &self.browser_tools,
             &self.backend,
-        );
+        ));
         let kg_context = if let Some(kg) = &self.kg {
             let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
             for kind in manifest {
@@ -409,6 +415,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
         bash: admitted_bash_tools(resolver.clone()),
 
         web: public_web_tools(public_web),
+        verification: verification::admitted_tool(resolver.clone()),
         browser: admitted_browser_tools(
             resolver.clone(),
             &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
@@ -474,6 +481,7 @@ fn main() {
             admitted_backend,
             specialist_bash_tools,
             specialist_web_tools,
+            verification_tool,
             specialist_browser_tools,
             sandbox_notification,
         ) = openshell_graph_tools()?
@@ -483,6 +491,7 @@ fn main() {
                     Some(tools.backend),
                     tools.bash,
                     tools.web,
+                    Some(tools.verification),
                     tools.browser,
                     Some(tools.notification),
                 )
@@ -493,6 +502,7 @@ fn main() {
                     None,
                     Vec::new(),
                     Vec::new(),
+                    None,
                     Vec::new(),
                     None,
                 )
@@ -506,6 +516,7 @@ fn main() {
             admitted_backend,
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
+            verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
             kg,

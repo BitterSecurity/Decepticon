@@ -39,6 +39,20 @@ admitted Bash tools and filesystem backend.
 `admitted_bash_tools` resolves the approved binding on each call and retains
 each binding's background-job mirror across calls. A graph test confirms that
 two run workspaces reach separate daemon clients.
+
+The Rust `validate_workspace_finding` tool uses the same admitted binding for
+the registered `finding_verifier` role. Its selector also covers the plugin
+`verifier` role, which the server does not register yet. The tool executes
+a positive PoC and mandatory negative control in the sandbox, accepts only a
+terminal completion marker with exit code zero, and returns the Python JSON
+result fields. It rejects a missing or incomplete CVSS 3.1 base vector. The
+tool closes its tmux session after command execution. A failed session close or
+regex evaluation returns `validated=false` with an error in the result. The
+tool skips the baseline and closes the session if the positive command has no
+verified terminal completion; the result records `neg_ran=False`. Cancellation
+schedules session closure when the tool future is dropped. The
+other `vulnresearch` plugin graphs are not registered in the Rust server yet.
+
 `web_search` and `web_fetch` use a different OpenShell sandbox with the
 public-web policy and the dedicated `decepticon-public-web:local` image built
 by the Compose `openshell` profile. This image contains the Rust web CLI and
@@ -49,6 +63,7 @@ SDK argv. The web tools do not resolve an engagement RoE binding. The host
 checks the effective policy and loaded acknowledgment before and after each
 command and rejects a changed sandbox identity. Private and metadata IPs
 remain excluded by the public-web policy and the engine's redirect checks.
+
 `SandboxNotificationMiddleware` uses that mirror in specialist roles with the
 `sandbox-notification` slot. Before a model call it polls running jobs,
 retries failed log reads, adds completed output to the conversation once,
