@@ -79,4 +79,21 @@ hydration tests, four time-window tests, two operator-API tests, and the
 server and partial-Neo4j startup targets. The live isolation test above
 ran on `c15cfbce`; `c742bd2d` changed only this verification record.
 All-targets Clippy with `-D warnings` also passed on the same source in
-33.99 seconds. A current-source image/API turn is still required.
+33.99 seconds. The current-source image/API turn followed below.
+
+The current-source Docker release image built through the shared slot from
+`e291b7ff`. Its image ID is
+`sha256:53d4db5790c8396c7f3541e80d74d6f1319fe9748df027789150f877479e398c`,
+inspect size 57,428,435 bytes, and default user `decepticon` (UID 10001).
+An isolated container used the local loopback Neo4j and an HTTP model test
+fixture through the production OpenAI-compatible model route. `/ok` returned
+HTTP 200; `/assistants/search` returned 21 registered assistants. Stateless
+`/runs/wait` returned HTTP 200 for both `osint_operator` and `exploit`.
+The model endpoint captured 15 OSINT tool definitions, including
+`kg_add_node`, `kg_add_edge`, `kg_query`, `kg_neighbors`, `kg_stats` in that
+order before `cve_lookup`. It captured 11 Exploit definitions and no KG
+compatibility tool. The model returned a benign text answer in both runs.
+This measures image startup, registration, role-visible tool contracts and
+model transport; the live Neo4j test above separately measures tool execution
+and engagement isolation. No CLI/TUI run or real provider turn was performed
+for this PR; those remain part of the v3.0.0 product parity gate.
