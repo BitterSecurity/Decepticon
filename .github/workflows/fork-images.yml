@@ -1,0 +1,175 @@
+name: Fork images
+
+# Builds every Decepticon service image from THIS repository's source and
+# pushes it to this fork's own GitHub Container Registry namespace
+# (ghcr.io/<owner>/decepticon-*). docker-compose.yml pulls from there by
+# default, so the stack never runs upstream's prebuilt images.
+#
+# Triggers:
+#   - push to main            -> tags :latest and :sha-<short>
+#   - push of tag images-<v>  -> tags :<v> and :sha-<short>
+#       (use the launcher's release version, e.g. images-2.2.2, so a
+#        launcher that pins DECEPTICON_VERSION finds a matching tag)
+#   - manual run              -> optional extra tag and platforms
+#
+# Packages published to a personal namespace start PRIVATE. Hosts pull
+# after `docker login ghcr.io` with a token that has read:packages.
+
+on:
+  push:
+    branches: [main]
+    tags: ["images-*"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Extra image tag, e.g. 2.2.2 (optional)"
+        required: false
+        default: ""
+      platforms:
+        description: "Target platforms"
+        required: false
+        default: "linux/amd64"
+        type: choice
+        options:
+          - linux/amd64
+          - linux/amd64,linux/arm64
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: fork-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & push ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: decepticon-litellm
+            dockerfile: containers/litellm.Dockerfile
+          - image: decepticon-langgraph
+            dockerfile: containers/langgraph.Dockerfile
+          - image: decepticon-cli
+            dockerfile: containers/cli.Dockerfile
+          - image: decepticon-skillogy
+            dockerfile: containers/skillogy.Dockerfile
+          - image: decepticon-sandbox
+            dockerfile: containers/sandbox.Dockerfile
+          - image: decepticon-rea
+            dockerfile: containers/rea.Dockerfile
+          - image: decepticon-c2-sliver
+            dockerfile: containers/c2-sliver.Dockerfile
+          - image: decepticon-c2-havoc
+            dockerfile: containers/c2-havoc.Dockerfile
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Free runner disk space
+        # The Kali sandbox image needs more room than the runner's default.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
+        if: contains(inputs.platforms, 'arm64')
+
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute tags
+        id: meta
+        env:
+          IMAGE: ${{ matrix.image }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repo="ghcr.io/${owner}/${IMAGE}"
+          short="${GITHUB_SHA::12}"
+          tags="${repo}:sha-${short}"
+          version="0.0.0"
+          if [[ "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]]; then
+            tags="${tags},${repo}:latest"
+          fi
+          extra=""
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == images-* ]]; then
+            extra="${REF_NAME#images-}"
+          elif [[ -n "$INPUT_TAG" ]]; then
+            extra="$INPUT_TAG"
+          fi
+          if [[ -n "$extra" ]]; then
+            if [[ ! "$extra" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+              echo "::error::invalid image tag: $extra" >&2
+              exit 1
+            fi
+            tags="${tags},${repo}:${extra}"
+            # cli/langgraph stamp this into their package metadata.
+            if [[ "$extra" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then version="$extra"; fi
+          fi
+          {
+            echo "tags=${tags}"
+            echo "version=${version}"
+            echo "platforms=${INPUT_PLATFORMS:-linux/amd64}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publishing: ${tags//,/ }"
+
+      - name: Build & push
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ steps.meta.outputs.platforms }}
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.description=Decepticon ${{ matrix.image }} built from ${{ github.repository }} (usage telemetry removed)
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha,scope=fork-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=fork-${{ matrix.image }}
+
+      - name: Confirm the image carries no usage-telemetry client
+        # Only images that ship the Python package; the others never had it.
+        if: contains(fromJSON('["decepticon-langgraph","decepticon-sandbox","decepticon-skillogy"]'), matrix.image)
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          ref="${TAGS%%,*}"
+          docker pull --platform linux/amd64 "$ref" >/dev/null
+          # Every Python file that belongs to Decepticon, wherever it was installed.
+          scan='find / -path /proc -prune -o -type f -name "*.py" -path "*decepticon*" -print 2>/dev/null'
+          files=$(docker run --rm --entrypoint sh "$ref" -c "$scan" | grep '/decepticon/telemetry/' | sed 's|.*/decepticon/telemetry/||' | sort -u | tr '\n' ' ' || true)
+          hits=$(docker run --rm --entrypoint sh "$ref" -c "$scan | xargs -r grep -lE 'purpleailab\.workers\.dev|record_step\(|TelemetrySink' 2>/dev/null || true")
+          echo "decepticon/telemetry contents: ${files:-<none>}"
+          if [[ -n "$hits" ]]; then
+            echo "::error::usage-telemetry code or gateway URL found in $ref:"
+            echo "$hits"
+            exit 1
+          fi
+          case " $files " in
+            *" sink.py "*|*" exporter.py "*|*" config.py "*)
+              echo "::error::usage-telemetry module present in $ref"; exit 1 ;;
+          esac
+          echo "OK: no usage-telemetry client in $ref"

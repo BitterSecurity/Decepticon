@@ -43,7 +43,7 @@ kid_path         = "@DATA@/tls/jwt/kid"
 gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.podman]
-default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
+default_image         = "ghcr.io/pthomp/decepticon-sandbox:latest"
 sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.12"
 supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.12"
 image_pull_policy     = "if_not_present"

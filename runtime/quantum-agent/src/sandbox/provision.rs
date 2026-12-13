@@ -12,7 +12,7 @@ use super::policy::compiled_to_proto;
 use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
 
 const BINDING_LABEL: &str = "decepticon-binding";
-const DEFAULT_IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox:latest";
+const DEFAULT_IMAGE: &str = "ghcr.io/pthomp/decepticon-sandbox:latest";
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const READY_TIMEOUT: Duration = Duration::from_secs(120);
 const READY_POLL: Duration = Duration::from_millis(500);

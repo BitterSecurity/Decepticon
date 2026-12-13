@@ -1,6 +1,6 @@
 services:
   c2-havoc:
-    image: ghcr.io/bittersecurity/decepticon-c2-havoc:${DECEPTICON_VERSION:-stable}
+    image: ${DECEPTICON_IMAGE_REGISTRY:-ghcr.io/pthomp}/decepticon-c2-havoc:${DECEPTICON_VERSION:-latest}
     build:
       context: .
       dockerfile: containers/c2-havoc.Dockerfile

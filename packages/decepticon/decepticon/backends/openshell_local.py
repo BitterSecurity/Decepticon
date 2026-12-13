@@ -77,7 +77,7 @@ _PROXY_BASELINE_READ_WRITE = frozenset(("/tmp", "/dev/null"))
 # ships; the managed runtime ignores its ENTRYPOINT lifecycle, so the
 # daemon is started explicitly below exactly like the reference runtime
 # test does.
-_DEFAULT_OPENSHELL_IMAGE = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
+_DEFAULT_OPENSHELL_IMAGE = "ghcr.io/pthomp/decepticon-sandbox:latest"
 
 _bridge_command = [
     "/usr/bin/python3",

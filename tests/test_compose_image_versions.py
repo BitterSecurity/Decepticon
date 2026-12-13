@@ -44,7 +44,9 @@ def test_compose_image_versions(tmp_path: Path, version: str, expected: str) -> 
     images = [
         image
         for image in completed.stdout.splitlines()
-        if image.startswith("ghcr.io/bittersecurity/decepticon-")
+        if "/decepticon-" in image and not image.startswith("decepticon-")
     ]
     assert len(images) == 8
     assert all(image.endswith(f":{expected}") for image in images), images
+    # This fork builds its own images; none are pulled from upstream's registry.
+    assert all(image.startswith("ghcr.io/pthomp/decepticon-") for image in images), images
