@@ -198,3 +198,102 @@ async fn binary_pages_real_quantum_thread_records_without_exposing_private_metad
     assert_eq!(after, before);
     server.abort();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn binary_reads_one_scoped_thread_status_without_exposing_private_state() {
+    let router = quantum_agent_api::app(quantum_agent_api::ServerConfig::in_memory(
+        quantum_agent_api::GraphRegistry::new(),
+    ))
+    .await
+    .merge(operator_api::routes([]));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let client = reqwest::Client::new();
+    let owned = "90d18374-4db2-4a40-9c68-a528a7900d11";
+    let foreign = "ed3d9580-c690-414f-949c-85be4e42a2ab";
+    let legacy = "73f163e4-72bb-4c0a-bc46-b5b487dc7ab2";
+    for (id, metadata) in [
+        (
+            owned,
+            json!({"engagement_name": "audit", "workspace_path": "/secret/workspace", "assistantId": "decepticon", "title": "private target"}),
+        ),
+        (
+            foreign,
+            json!({"engagement_name": "foreign", "workspace_path": "/secret/workspace", "assistantId": "decepticon"}),
+        ),
+        (
+            legacy,
+            json!({"engagement_name": "audit", "assistantId": "decepticon"}),
+        ),
+    ] {
+        let response = client
+            .post(format!("{url}/threads"))
+            .json(&json!({"thread_id": id, "metadata": metadata}))
+            .send()
+            .await
+            .unwrap();
+        assert!(response.status().is_success(), "{response:?}");
+    }
+    let before = client
+        .get(format!("{url}/threads/{owned}"))
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(before["metadata"]["title"], "private target");
+
+    let binary = env!("CARGO_BIN_EXE_quantum_local");
+    let call = |id: &str| {
+        Command::new(binary)
+            .args([
+                "--api-url",
+                &url,
+                "session",
+                "--engagement",
+                "audit",
+                "--workspace-path",
+                "/secret/workspace",
+                "--thread-id",
+                id,
+            ])
+            .output()
+            .unwrap()
+    };
+    let owned_output = call(owned);
+    assert!(
+        owned_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&owned_output.stderr)
+    );
+    let printed = String::from_utf8(owned_output.stdout).unwrap();
+    assert!(!printed.contains("private target"));
+    assert!(!printed.contains("/secret/workspace"));
+    assert!(!printed.contains("\"metadata\""));
+    let status: Value = serde_json::from_str(&printed).unwrap();
+    assert_eq!(status["schemaVersion"], 1);
+    assert_eq!(status["status"], "unverified_server_metadata");
+    assert_eq!(status["engagement"], "audit");
+    assert_eq!(status["threadId"], owned);
+    assert_eq!(status["assistantId"], "decepticon");
+    assert_eq!(status["threadStatus"], "idle");
+    assert!(status["updatedAt"].as_str().is_some());
+    assert_eq!(status.as_object().unwrap().len(), 7);
+    for id in [foreign, legacy] {
+        let rejected = call(id);
+        assert_eq!(rejected.status.code(), Some(1));
+        assert!(rejected.stdout.is_empty());
+    }
+    let after = client
+        .get(format!("{url}/threads/{owned}"))
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(after, before);
+    server.abort();
+}
