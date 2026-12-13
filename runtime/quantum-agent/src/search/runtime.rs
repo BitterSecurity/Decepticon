@@ -133,7 +133,7 @@ pub(crate) fn inspect_artifacts_tool() -> ToolRef {
             };
             Ok::<_, Fail>(match result {
                 Ok(content) => ToolOutput::Content(json!(content)),
-                Err(error) => ToolOutput::Message(messages::tool_message(
+                Err(error) => ToolOutput::Message(quantum_agent_harness::agents::messages::tool_message(
                     json!(error), &runtime.tool_call_id, None, "error",
                 )),
             })
@@ -388,14 +388,16 @@ impl Middleware for SearchCheckpointMiddleware {
                             inspection_enabled(state, request.runtime.ctx.context())
                         })
                     {
-                        return Ok(ToolOutput::Message(messages::tool_message(
-                            json!(
-                                "inspect_artifacts unavailable outside an eligible search session"
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(
+                                    "inspect_artifacts unavailable outside an eligible search session"
+                                ),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
                             ),
-                            &request.runtime.tool_call_id,
-                            None,
-                            "error",
-                        )));
+                        ));
                     }
                     execute(request).await
                 })
