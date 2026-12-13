@@ -895,6 +895,58 @@ mod live_tests {
             .unwrap();
         assert_eq!(right_query["total"], 2);
 
+        for (engagement, key, severity) in [
+            (left.as_str(), "left-high", "high"),
+            (left.as_str(), "left-low", "low"),
+            (right.as_str(), "right-critical", "critical"),
+        ] {
+            store
+                .execute(
+                    engagement,
+                    &Operation::AddNode {
+                        kind: "Vulnerability".into(),
+                        label: key.into(),
+                        key: key.into(),
+                        id: legacy_id("Vulnerability", key),
+                        props: serde_json::from_value(json!({"severity": severity})).unwrap(),
+                    },
+                )
+                .await
+                .unwrap();
+        }
+        let left_high = store
+            .execute(
+                &left,
+                &Operation::Query {
+                    kind: "Vulnerability".into(),
+                    min_severity: "high".into(),
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(left_high["total"], 1);
+        assert_eq!(
+            left_high["nodes"][0]["id"],
+            legacy_id("Vulnerability", "left-high")
+        );
+        let right_high = store
+            .execute(
+                &right,
+                &Operation::Query {
+                    kind: "Vulnerability".into(),
+                    min_severity: "high".into(),
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(right_high["total"], 1);
+        assert_eq!(
+            right_high["nodes"][0]["id"],
+            legacy_id("Vulnerability", "right-critical")
+        );
+
         let graph = store.graph().await.unwrap();
         graph
             .run(

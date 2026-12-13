@@ -58,3 +58,10 @@ was too small; a larger disposable database reached an online state, but the
 shared coordinator refused the queued Rust run below the 5 GiB Windows C:
 admission. A qualified live isolation result and current-source Cargo run
 remain required before this PR is ready.
+
+Main `3cc03b13aa70fd25ab4ebbc6839b9769550558cb` (OpsControl) was
+subsequently merged into this branch without changing the OSINT tool code.
+The live Neo4j test now includes a high-severity query for each of two
+engagements, with a low-severity left-side control. That extension has not
+yet run against Neo4j. Current-head Rust and real API verification remain
+required before the draft can be marked ready.
