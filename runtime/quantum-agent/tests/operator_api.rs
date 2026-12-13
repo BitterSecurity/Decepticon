@@ -8,6 +8,28 @@ const ROE_FIXTURE: &[u8] =
 const MAX_ROE_BYTES: usize = 1_048_576;
 
 #[tokio::test]
+async fn local_protocol_reports_only_implemented_read_only_contracts() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes()).await.unwrap();
+    });
+    let response = reqwest::get(format!("http://{address}/_decepticon/local/protocol"))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap(),
+        json!({
+            "schemaVersion": 1,
+            "runtime": "quantum-rust",
+            "capabilities": ["role-purpose", "roe-validate"]
+        })
+    );
+    server.abort();
+}
+
+#[tokio::test]
 #[ignore = "requires Node.js 24 for the actual TypeScript CLI command"]
 async fn live_cli_scope_import_uses_rust_roe_preflight() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

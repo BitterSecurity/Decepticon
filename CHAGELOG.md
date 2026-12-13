@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Rust Quantum local protocol metadata ([PR #1326](https://github.com/BitterSecurity/Decepticon/pull/1326)): expose a read-only, versioned operator metadata response for local clients, advertising only the existing role-purpose and RoE validation routes. The reply does not establish service ownership, session access or execution authority. Existing clients and the default Python service/CLI routing are unchanged; no OSS release or deployment. [Contract](docs/design/quantum-local-protocol.md) and [local verification](docs/verification/rust-local-protocol-20261213.md).
+
 
 - Proposed Rust workspace finding verifier ([#1263](https://github.com/BitterSecurity/Decepticon/pull/1263)): port the Python positive PoC and mandatory negative-control check to admitted OpenShell sessions for the registered `finding_verifier` role. The tool selector also covers the unregistered plugin `verifier` role. A completed sandbox marker, distinct success and baseline signals, and a complete CVSS 3.1 base vector are required before a result can validate. Regex evaluation or session cleanup errors invalidate the result. Combined-stack Rust tests and Clippy passed. The opt-in Rust live test passed against OpenShell v0.1.12: an admitted sandbox ran the positive PoC and mandatory negative control, then was deleted. The full `admitted_tool` host `/workspace` mapping still needs container validation; the Rust graph still does not register the full `vulnresearch` family, and the default Python service is unchanged. No OSS release or deployment. [Local evidence and limits](docs/verification/rust-workspace-verifier-20261207.md).
 
