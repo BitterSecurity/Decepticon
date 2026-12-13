@@ -356,6 +356,19 @@ advertise this standard Quantum API route as an operator capability. The CLI
 does not identify the service process, verify workspace ownership, read a
 transcript or grant resume/control. See [design](../../docs/design/quantum-local-sessions.md).
 
+To inspect one thread from that page without reading its checkpoint or private
+metadata, provide its canonical ID and the same engagement and workspace:
+
+```sh
+quantum_local --api-url http://127.0.0.1:2025 session \
+  --engagement local-review --workspace-path /workspace \
+  --thread-id c7d9c82f-8e31-447f-834e-f014bb13f0c0
+```
+
+The command returns the thread status and update time after checking the
+returned ID and scope. This server metadata does not identify an active run
+or grant control. See [single-session design](../../docs/design/quantum-local-session-status.md).
+
 ## Local Docker integration
 
 The current `docker-compose.yml` builds `containers/langgraph.Dockerfile` as
