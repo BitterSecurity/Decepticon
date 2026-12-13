@@ -11,11 +11,21 @@ scripts/dev-rust.sh +1.100 clippy --locked --all-targets -- -D warnings
 ```
 
 `--print-target-dir` prints the effective cache path without building or
-creating it. The default is `decepticon-cargo-target` inside the Git common
-directory, so task worktrees of one clone use the same Cargo target. A separate
-clone has its own cache. Existing per-worktree `target` directories are left
-alone. Set `CARGO_TARGET_DIR` to keep an intentional task-specific or RAM-backed
-target; Cargo treats a relative override relative to `runtime/quantum-agent`.
+creating it. The default lives inside the Git common directory. The main
+worktree uses `decepticon-cargo-target`; each linked worktree uses
+`decepticon-cargo-target-<worktree-name>-<hash>`, where the hash is derived
+from the worktree's canonical path, so the same worktree always resolves to
+the same directory. Worktrees must not share one target directory: with a
+shared target, Cargo can execute a stale test binary built from another
+worktree's divergent sources without recompiling (#1327). Downloaded crates
+stay shared in `CARGO_HOME`, outside the target directory, so this does not
+duplicate the registry cache. A separate clone has its own cache. Removing a
+worktree leaves its target directory behind; prune it manually once no task
+needs it. The wrapper never deletes caches itself. Existing per-worktree
+`target` directories are left alone. Set `CARGO_TARGET_DIR` to keep an
+intentional task-specific or RAM-backed target; Cargo treats a relative
+override relative to `runtime/quantum-agent`. An explicit override shared
+across divergent worktrees reintroduces the #1327 staleness risk.
 
 The wrapper defaults to `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=2`, and
 `CARGO_PROFILE_DEV_DEBUG=CARGO_PROFILE_TEST_DEBUG=line-tables-only`, but respects
