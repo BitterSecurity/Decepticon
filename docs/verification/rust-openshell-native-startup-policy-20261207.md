@@ -9,12 +9,14 @@ reusing an old one. It leaves the approved workspace and old sandbox intact.
 OpenShell v0.1.11 applies Landlock and process settings only when a sandbox
 starts. Its `hard_requirement` mode fails startup if Landlock cannot build or
 enforce the filesystem rules. The Docker driver accepts numeric users when
-both user and group are specified. Rust admission requires a gateway
-`WorkloadIdentity` condition that says `1000:1000` before it accepts a target
-sandbox. The live v0.1.12 Docker driver did not report that condition, as
-measured below. The existing effective
-policy and loaded-revision checks also reject a missing or weaker Landlock or
-process block. See the [v0.1.11 policy schema](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/schema)
+both user and group are specified. When a gateway reports a
+`WorkloadIdentity` condition, Rust admission requires an exact `1000:1000`
+match. Stock v0.1.12 Docker status omitted that condition in the live test
+below. Only an exactly matched v0.1.12 Docker gateway and driver may use the
+requested process identity from the sandbox specification as evidence;
+unknown versions, missing specifications and mismatches fail closed. The
+effective-policy and loaded-revision checks still reject a missing or weaker
+Landlock or process block. See the [v0.1.11 policy schema](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/schema)
 and [startup policy behavior](https://docs.nvidia.com/openshell/v0.1.11/how-it-works/policies/manage-policies).
 
 The sandbox Dockerfile already makes `/workspace` writable with mode `1777`.
@@ -45,18 +47,18 @@ Python Compose service keeps its root-run entrypoint path and `umask 0000`.
   Clippy on the combined source remain pending because C: was about 7.4 GiB,
   below the then-current shared Cargo threshold.
 
-## Remaining measurements
+## Earlier image gate
 
-The current published sandbox image is stale. Prior live work found a
-root-owned `/workspace` and missing managed startup script. A current-source
-image must be built before a v0.1.11 sandbox can confirm `id -u`, the gateway
-`WorkloadIdentity`, allowed workspace writes, denied outside writes, and
-allowed and denied network destinations. The shared build coordinator currently requires 5 GiB free on Windows C:
-for Cargo and full image builds, as requested by the user on 2026-12-08.
+The published sandbox image was stale: prior live work found a root-owned
+`/workspace` and missing managed startup script. At this stage, a
+current-source image was needed to measure the actual UID, workspace writes
+and outside-write denial. The shared build coordinator requires 5 GiB free
+on Windows C: for Cargo and full image builds, as requested by the user on
+2026-12-08.
 The earlier measured free space was 20,037,484,544 bytes under the previous
 25 GiB full-image threshold. Current C: measured 4.92 GiB after merging
 main through PR #1308, below the new 5 GiB threshold. No final image
-build or live policy claim is made here. The default Compose service still runs Python, and
+build or live policy claim was made at that stage. The default Compose service still runs Python, and
 this is not a v3.0.0 release.
 
 - On current main `75e3f1ddf7b928fa3d05ddd511999d7600badfc8`, a clean
@@ -224,8 +226,8 @@ then passed 1/1 on this exact gateway and sandbox. It used the runtime's
 gateway/driver version pair, verified that `WorkloadIdentity` was absent,
 confirmed the requested UID:GID and effective Landlock setting, and accepted
 the loaded policy and binding. This is the first live admission result for
-the stock v0.1.12 Docker fallback. It does not exercise the final Decepticon
-sandbox image or CLI/TUI. The full current-head Rust and image gates remain.
+the stock v0.1.12 Docker fallback. At this stage it did not exercise the
+final Decepticon sandbox image or CLI/TUI.
 
 On the same source, the locked serial all-targets Rust suite passed with
 **396 library tests, 0 failures and 10 ignored**, plus six checkpoint-audit,
@@ -236,5 +238,37 @@ workspace, binding, policy, and evidence fields now travel together in an
 `IdentityContext`; the public verifier signature and security checks are
 unchanged. The locked serial all-targets suite passed again on this
 correction with **396 library tests, 0 failures and 10 ignored**, and
-all-targets Clippy then passed with `-D warnings`. A current-source
-Decepticon sandbox image is still required.
+all-targets Clippy then passed with `-D warnings`. The current-source
+Decepticon sandbox image was built and exercised afterward, as recorded below.
+After merging current main `4c93349f2cca8f9a777b32faa9ae2641f492bde2`,
+the locked serial all-targets Rust suite passed again with 413 library cases
+including 10 ignored, plus binary and integration targets. All-targets Clippy
+passed with `-D warnings` on that combined source.
+
+The current-source `containers/sandbox.Dockerfile` completed all build stages
+after the main #1285 integration. The first default Docker export was
+cancelled by BuildKit during compressed layer export (`context canceled`),
+so it produced no image. A cache-backed retry using the Docker image
+exporter with zstd level 1 finished and loaded local image
+`sha256:08b514fa05993235b6ce508182277b4d390d93ea818d9e56cadce119f22dcc66`
+(inspect size 1,306,214,906 bytes). Python isolated imports of the sandbox
+server, web and browser modules passed from that image. The image itself
+keeps the legacy root default; the OpenShell compiled process policy
+selects the workload's numeric UID:GID.
+
+The official v0.1.12 CLI created a disposable sandbox from this exact image
+against the isolated loopback gateway. An initial `id` as the canonical
+create command produced a `Completed` sandbox, which was deleted. Recreating
+it with the image's long-running default reached `Ready`, loaded policy
+version 1, retained the expected binding label, and reported no
+`WorkloadIdentity` condition. `sandbox exec` returned UID:GID 1000:1000,
+imported `decepticon_sandbox.server.managed_start`, wrote beneath
+`/workspace`, and received `Permission denied` for `/dev/shm`. This tests
+the current Decepticon sandbox image and native policy effect. The ignored
+Rust admission test against this final image passed **1/1** against the same
+Ready sandbox, gateway and binding. The live gateway was the official
+OpenShell v0.1.12 stock Docker driver. The test verified the exact driver
+fallback, requested UID:GID, effective hard Landlock policy, loaded revision
+and binding. It finished in 0.19 seconds with no failures. This establishes
+policy admission for the final image; the broader Decepticon CLI/TUI parity
+gate remains separate from this PR.
