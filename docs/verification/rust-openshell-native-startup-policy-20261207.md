@@ -226,3 +226,15 @@ confirmed the requested UID:GID and effective Landlock setting, and accepted
 the loaded policy and binding. This is the first live admission result for
 the stock v0.1.12 Docker fallback. It does not exercise the final Decepticon
 sandbox image or CLI/TUI. The full current-head Rust and image gates remain.
+
+On the same source, the locked serial all-targets Rust suite passed with
+**396 library tests, 0 failures and 10 ignored**, plus six checkpoint-audit,
+two reference-hydration, four time-window and two operator-API tests. The
+server binary test target compiled successfully. The first all-targets
+Clippy run found an eight-argument internal verification helper. Its
+workspace, binding, policy, and evidence fields now travel together in an
+`IdentityContext`; the public verifier signature and security checks are
+unchanged. The locked serial all-targets suite passed again on this
+correction with **396 library tests, 0 failures and 10 ignored**, and
+all-targets Clippy then passed with `-D warnings`. A current-source
+Decepticon sandbox image is still required.

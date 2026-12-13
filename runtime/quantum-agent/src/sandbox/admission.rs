@@ -26,6 +26,14 @@ enum IdentityEvidence {
     DockerV012Policy,
 }
 
+#[derive(Clone, Copy)]
+struct IdentityContext<'a> {
+    workspace: &'a str,
+    binding_digest: &'a str,
+    compiled_policy: &'a SandboxPolicy,
+    evidence: IdentityEvidence,
+}
+
 fn identity_evidence(info: &GetGatewayInfoResponse) -> IdentityEvidence {
     if info.gateway_version == "0.1.12"
         && info.compute_drivers.len() == 1
@@ -174,10 +182,12 @@ pub fn verify_runtime_snapshot(
         config,
         policy_status,
         after,
-        workspace,
-        binding_digest,
-        compiled_policy,
-        IdentityEvidence::Reported,
+        IdentityContext {
+            workspace,
+            binding_digest,
+            compiled_policy,
+            evidence: IdentityEvidence::Reported,
+        },
     )
 }
 
@@ -186,11 +196,14 @@ fn verify_runtime_snapshot_with_evidence(
     config: &GetSandboxConfigResponse,
     policy_status: &GetSandboxPolicyStatusResponse,
     after: &Sandbox,
-    workspace: &str,
-    binding_digest: &str,
-    compiled_policy: &SandboxPolicy,
-    evidence: IdentityEvidence,
+    context: IdentityContext<'_>,
 ) -> Result<VerifiedRuntime, String> {
+    let IdentityContext {
+        workspace,
+        binding_digest,
+        compiled_policy,
+        evidence,
+    } = context;
     let (sandbox_id, runtime_generation, before_version) =
         identity(before, workspace, binding_digest)?;
     verify_workload_identity(before, compiled_policy, evidence)?;
@@ -312,10 +325,12 @@ pub async fn verify_live_runtime(
         &config,
         &policy_status,
         &after,
-        workspace,
-        binding_digest,
-        compiled_policy,
-        evidence,
+        IdentityContext {
+            workspace,
+            binding_digest,
+            compiled_policy,
+            evidence,
+        },
     )
 }
 
@@ -746,6 +761,12 @@ mod tests {
         };
         let evidence = identity_evidence(&gateway);
         assert_eq!(evidence, IdentityEvidence::DockerV012Policy);
+        let context = IdentityContext {
+            workspace: "default",
+            binding_digest: "full-binding",
+            compiled_policy: &policy,
+            evidence,
+        };
         assert!(
             verify_runtime_snapshot(
                 &before,
@@ -759,17 +780,8 @@ mod tests {
             .is_err()
         );
         assert!(
-            verify_runtime_snapshot_with_evidence(
-                &before,
-                &config,
-                &status,
-                &before,
-                "default",
-                "full-binding",
-                &policy,
-                evidence
-            )
-            .is_ok()
+            verify_runtime_snapshot_with_evidence(&before, &config, &status, &before, context)
+                .is_ok()
         );
 
         let mut changed = before.clone();
@@ -785,44 +797,17 @@ mod tests {
             .unwrap()
             .run_as_user = "0".into();
         assert!(
-            verify_runtime_snapshot_with_evidence(
-                &changed,
-                &config,
-                &status,
-                &before,
-                "default",
-                "full-binding",
-                &policy,
-                evidence
-            )
-            .is_err()
+            verify_runtime_snapshot_with_evidence(&changed, &config, &status, &before, context)
+                .is_err()
         );
         assert!(
-            verify_runtime_snapshot_with_evidence(
-                &before,
-                &config,
-                &status,
-                &changed,
-                "default",
-                "full-binding",
-                &policy,
-                evidence
-            )
-            .is_err()
+            verify_runtime_snapshot_with_evidence(&before, &config, &status, &changed, context)
+                .is_err()
         );
         changed.spec = None;
         assert!(
-            verify_runtime_snapshot_with_evidence(
-                &changed,
-                &config,
-                &status,
-                &before,
-                "default",
-                "full-binding",
-                &policy,
-                evidence
-            )
-            .is_err()
+            verify_runtime_snapshot_with_evidence(&changed, &config, &status, &before, context)
+                .is_err()
         );
 
         let mut mismatched_report = before.clone();
@@ -844,10 +829,7 @@ mod tests {
                 &config,
                 &status,
                 &mismatched_report,
-                "default",
-                "full-binding",
-                &policy,
-                evidence
+                context
             )
             .is_err()
         );
