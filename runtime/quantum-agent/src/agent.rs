@@ -11,8 +11,8 @@ use quantum_agent_harness::middleware::PatchToolCallsMiddleware;
 use quantum_agent_harness::prelude::*;
 
 use crate::{
-    engagement, event_log, filesystem, hitl, prompt_injection_shield, skills, slots, step_budget,
-    subagent_transcript, time_window, untrusted_output, workflow,
+    engagement, event_log, filesystem, hitl, prompt_injection_shield, search, skills, slots,
+    step_budget, subagent_transcript, time_window, untrusted_output, workflow,
 };
 
 pub struct AgentBuild {
@@ -144,6 +144,9 @@ fn build_agent_named(
             workflow::runtime::WorkflowMiddleware::bundled_planning()
                 .map_err(|error| Fail::Py("ValueError", error))?,
         ));
+    }
+    if role == "decepticon" {
+        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
     }
     let mut subagents = Some(subagents);
     for slot in role_slots {
