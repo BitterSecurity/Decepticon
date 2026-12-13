@@ -33,7 +33,19 @@ export CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-0}
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
 export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}
 export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}
+subcommand=${1:-}
+if [[ $subcommand == +* ]]; then subcommand=${2:-}; fi
 cd "$repo_root/runtime/quantum-agent"
+case "$subcommand" in
+    fmt|metadata|fetch|tree|locate-project|verify-project|help|--list|--help|-h|--version|-V)
+        exec cargo "$@"
+        ;;
+esac
+
+# A shared Cargo target can treat another worktree's local crate as fresh when
+# its source has an older timestamp. Refresh sources only inside the build lock.
+cargo_exec=$repo_root/scripts/cargo
+export DECEPTICON_RUST_SOURCE_ROOT=$repo_root/runtime/quantum-agent
 
 slot=${DECEPTICON_BUILD_SLOT:-}
 if [[ -z $slot && -x ${HOME:-}/.local/bin/with-build-slot ]]; then
@@ -45,9 +57,17 @@ if [[ -n $slot ]]; then
         exit 2
     fi
     if $focused; then
-        exec bash "$slot" --focused cargo "$@"
+        exec bash "$slot" --focused "$cargo_exec" "$@"
     fi
-    exec bash "$slot" cargo "$@"
+    exec bash "$slot" "$cargo_exec" "$@"
 fi
 
-exec cargo "$@"
+if command -v flock >/dev/null 2>&1; then
+    exec flock -x "$git_common_dir/decepticon-cargo-run.lock" "$cargo_exec" "$@"
+fi
+if command -v lockf >/dev/null 2>&1; then
+    exec lockf -k "$git_common_dir/decepticon-cargo-run.lock" "$cargo_exec" "$@"
+fi
+
+printf 'A shared Cargo target needs a build slot, flock, or lockf.\n' >&2
+exit 2
