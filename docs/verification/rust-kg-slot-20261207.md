@@ -134,3 +134,14 @@ specialist roles. Rustfmt and diff checks pass on the combined source. The
 focused Python bridge boundary test passed 2/2 and its cached Ruff check and
 format gates pass. Current-source Rust, Neo4j and OpenShell image/API tests
 remain required before review readiness.
+
+## Current-head Rust library result (2026-12-13)
+
+The first latest-main library compile failed in the new download-boundary
+test because an integer literal passed to `div_ceil` had no inferred type.
+The test now uses an explicit `usize`; no production path changed in that
+correction. The rerun through the shared build slot passed **393 tests,
+0 failures, 10 ignored** on the combined OpsControl/KG source. It includes
+the route-specific download response test, KG context tests, and coordinator
+OpsControl tests. All-targets tests, Clippy, live Neo4j/OpenShell file ingest,
+the current image and API flow remain required before review readiness.

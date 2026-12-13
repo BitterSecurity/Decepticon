@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn download_response_has_room_for_a_bounded_kg_artifact() {
-        let encoded_artifact = 4 * (16 * 1024 * 1024).div_ceil(3);
+        let encoded_artifact = 4 * (16_usize * 1024 * 1024).div_ceil(3);
         assert!(response_limit("/download_files") >= encoded_artifact + 64 * 1024);
         assert_eq!(response_limit("/execute"), MAX_MESSAGE_BYTES);
         let payload = format!(
