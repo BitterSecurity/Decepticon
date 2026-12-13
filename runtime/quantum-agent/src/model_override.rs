@@ -301,6 +301,30 @@ mod tests {
         assert_eq!(template.max_tokens, None);
     }
 
+    #[test]
+    fn gpt6_role_and_override_routes_use_responses_without_temperature() {
+        let directory = tempfile::tempdir().expect("key directory");
+        let key_file = directory.path().join("key");
+        std::fs::write(&key_file, "local-test-key").expect("key file");
+        let mut template =
+            OpenAiConfig::new("http://127.0.0.1:9999/v1", "unused").api_key_file(key_file);
+        template.temperature = Some(0.4);
+
+        for route in ["openai/gpt-6-luna", "openai/gpt-6.1-sol"] {
+            let (model, _) =
+                instantiate_openai_with_override(&template, route, None).expect("GPT-6 model");
+            assert_eq!(model.config().use_responses_api, Some(true), "{route}");
+            assert_eq!(model.config().temperature, None, "{route}");
+        }
+
+        let (other, _) = instantiate_openai_with_override(&template, "auth/gpt-6-luna", None)
+            .expect("other proxy alias");
+        assert_eq!(other.config().use_responses_api, None);
+        assert_eq!(other.config().temperature, Some(0.4));
+        assert_eq!(template.use_responses_api, None);
+        assert_eq!(template.temperature, Some(0.4));
+    }
+
     #[tokio::test]
     async fn output_cap_uses_provider_specific_wire_field() {
         let bodies = Arc::new(Mutex::new(Vec::<Value>::new()));
