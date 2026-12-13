@@ -24,6 +24,7 @@ pub struct AgentBuild {
     pub tools: Vec<ToolRef>,
     pub model_info: ModelInfo,
     pub step_budget: Option<usize>,
+    pub budget: Option<MiddlewareRef>,
     pub sandbox_notification: Option<MiddlewareRef>,
     pub model_override: Option<MiddlewareRef>,
     pub run_controls: Option<MiddlewareRef>,
@@ -74,6 +75,7 @@ fn build_agent_named(
         mut tools,
         model_info,
         step_budget,
+        budget,
         sandbox_notification,
         model_override,
         run_controls,
@@ -141,6 +143,11 @@ fn build_agent_named(
             "sandbox-notification" => {
                 if let Some(notification) = &sandbox_notification {
                     middleware.push(notification.clone());
+                }
+            }
+            "budget" => {
+                if let Some(budget) = &budget {
+                    middleware.push(budget.clone());
                 }
             }
             "model-override" => {

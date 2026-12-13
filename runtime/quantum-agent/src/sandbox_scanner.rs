@@ -263,6 +263,7 @@ mod tests {
             tools: vec![tool_with_resolver(resolver)],
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: None,

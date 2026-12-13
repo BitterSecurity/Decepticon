@@ -356,6 +356,7 @@ mod tests {
                 tools: vec![],
                 model_info: ModelInfo::default(),
                 step_budget: None,
+                budget: None,
                 sandbox_notification: Some(Arc::new(SandboxNotificationMiddleware::with_resolver(
                     resolve,
                 ))),
