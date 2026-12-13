@@ -1,10 +1,12 @@
 #!/bin/bash
-# Make /workspace world-accessible so the host user can read findings,
-# reports, and engagement files without sudo.
-# Security boundary is the container itself, not file permissions.
-chmod -R 777 /workspace 2>/dev/null || true
-# Ensure all NEW files are also world-readable/writable
-umask 0000
+# Preserve legacy host workspace permissions only for the root-run service.
+if [ "$(id -u)" -eq 0 ]; then
+    chmod -R 777 /workspace 2>/dev/null || true
+    umask 0000
+else
+    export HOME=/workspace
+    umask 0022
+fi
 
 # HTTP daemon mode (default ON). The container runs the FastAPI sandbox
 # server on ``localhost:9999`` for every deployment target — dev,
