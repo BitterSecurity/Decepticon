@@ -56,3 +56,18 @@ The live Neo4j test now includes a high-severity query for each of two
 engagements, with a low-severity left-side control. That extension has not
 yet run against Neo4j. Current-head Rust and real API verification remain
 required before the draft can be marked ready.
+
+## Live Neo4j isolation on the current stacked source (2026-12-13)
+
+The ignored Rust test
+`research::kg_compat::live_tests::two_engagements_cannot_read_or_link_each_others_ids`
+passed 1/1 in 11.54 seconds on branch head `c15cfbce` through the shared
+build slot. It connected to an isolated Neo4j 5.26.28 container through
+loopback Bolt port 17692 with a 2 GiB tmpfs data directory. The test created
+two engagement namespaces, rejected a cross-engagement edge and foreign-node
+lookup, kept local edge IDs idempotent, and returned separate node/edge
+statistics. Its newly added cases also filtered high and critical
+Vulnerability nodes per engagement while excluding the left low-severity
+control. The disposable database contains synthetic fixture data only and
+will be removed after the remaining KG tests. Full current-head Rust checks,
+current image/API behavior and CLI/TUI parity are still required.
