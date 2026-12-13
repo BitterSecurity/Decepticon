@@ -169,6 +169,7 @@ async fn live_kg_slot_records_and_hydrates_the_next_quantum_invocation() {
                 ],
                 model_info: ModelInfo::default(),
                 step_budget: None,
+                budget: None,
                 sandbox_notification: None,
                 model_override: None,
                 run_controls: None,

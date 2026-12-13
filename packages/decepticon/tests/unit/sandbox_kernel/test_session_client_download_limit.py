@@ -7,12 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 session_client = SimpleNamespace(
-    **runpy.run_path(
-        str(
-            Path(__file__).parents[3]
-            / "decepticon_sandbox/server/session_client.py"
-        )
-    )
+    **runpy.run_path(str(Path(__file__).parents[3] / "decepticon_sandbox/server/session_client.py"))
 )
 
 
@@ -26,9 +21,7 @@ def test_download_bridge_accepts_a_response_above_the_general_limit(monkeypatch)
         {"files": [{"path": "/workspace/scan.json", "data_b64": encoded}]}
     ).encode()
     assert (
-        session_client.MAX_MESSAGE_BYTES
-        < len(payload)
-        < session_client.MAX_DOWNLOAD_RESPONSE_BYTES
+        session_client.MAX_MESSAGE_BYTES < len(payload) < session_client.MAX_DOWNLOAD_RESPONSE_BYTES
     )
 
     class Opener:
