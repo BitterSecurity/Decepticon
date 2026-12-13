@@ -122,3 +122,15 @@ ordinary session routes remain at 8 MiB. The focused standalone Python
 bridge test passed 2/2 on this source. Cargo, current-image OpenShell file
 transfer, live Neo4j and API flow are pending the shared build slot and disk
 headroom; this PR remains draft.
+
+## OpsControl main integration (2026-12-13)
+
+Merged main `3cc03b13aa70fd25ab4ebbc6839b9769550558cb` without
+rewriting the KG branch. The merged graph builder preserves both the KG
+context slot for standard specialists and the coordinator-only OpsControl
+notification slot. The server registers OpsControl tools alongside the
+coordinator's budget middleware and keeps KG tools under the three standard
+specialist roles. Rustfmt and diff checks pass on the combined source. The
+focused Python bridge boundary test passed 2/2 and its cached Ruff check and
+format gates pass. Current-source Rust, Neo4j and OpenShell image/API tests
+remain required before review readiness.
