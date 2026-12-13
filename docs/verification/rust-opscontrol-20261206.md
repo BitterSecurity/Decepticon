@@ -137,3 +137,25 @@ Windows C: free space was 5,356,646,400 bytes after source checks, below
 the user-set 5 GiB build admission. Current-source Cargo, a real launcher
 socket and model turn, final image, and CLI/TUI behavior remain unmeasured.
 This PR remains a draft.
+
+## Current main integration (2026-12-13)
+
+Merged `main` through `2248489db3db1be6f77829a77600186c860e3000`
+without rewriting the task branch. The coordinator now registers both the
+OpsControl and newly merged budget middleware. The OpsControl test fixture was
+updated for the new optional budget field. At the combined source, the focused
+OpsControl run passed three tests with one intentional live-daemon ignore.
+The locked, serial all-targets Rust package suite passed. Rustfmt,
+`git diff --check`, and all-targets Clippy with `-D warnings` passed through
+the shared build slot.
+
+An installed Decepticon 2.0.0 launcher daemon was started with an isolated
+temporary home. Its Unix socket was mode `0600`, owned by UID/GID `1000:1000`,
+and returned `ok: true` and backend `docker-compose` from `/v1/health`.
+Rendering the base, Quantum and launcher OpsControl Compose overlays in that
+order mounted both `/workspace` and the socket into the Rust service with
+`user: 1000:1000`. An existing Rust image run under that UID could read and
+write the bound socket. No workload was started or stopped. These checks
+establish Linux socket reachability and Compose wiring; a current-source
+launcher, current-source Rust image and a model-mediated workload turn remain
+to be measured.
