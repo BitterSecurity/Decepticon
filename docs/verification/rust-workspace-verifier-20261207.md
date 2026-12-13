@@ -46,7 +46,7 @@ OpenShell sandbox run. No current-source sandbox image was built in that pass.
 
 The branch now stacks on draft PR #1286 (which stacks on #1285). The merged
 server selects the workspace verification tool before the admitted Bash and
-browser groups for `finding_verifier` and the optional `verifier` role. This
+browser groups for `finding_verifier` and the optional `verifier` role.
 At combined code head `3be8ddd9`, 11 focused verifier tests passed and one
 live OpenShell test was ignored. Locked `cargo +1.100 test --all-targets
 --quiet -- --test-threads=1` passed 382 library tests with eight ignored,
@@ -70,3 +70,14 @@ Windows C: free space was 5,357,617,152 bytes after these source checks,
 below the user-set 5 GiB build admission. Current-source Cargo, final
 sandbox image, and a live admitted `/workspace` finding-verifier flow
 remain unmeasured. This PR remains a draft.
+
+## Current stacked base integration (2026-12-13)
+
+Merged updated #1286 head `03c5dad221668c58340f34a8b555578f7e4bd357`
+into the clean #1263 task branch without rewriting history. The Rust server
+keeps the verifier tool, admitted browser tools, separate public-web tools,
+and the newer budget middleware. The unique #1263 changelog entry and both
+README explanations were retained. Rustfmt and diff checks passed. Prior
+focused, serial all-targets and Clippy results predate this merge. A current
+sandbox image, live admitted `/workspace` verifier result, and current-source
+API/CLI flow remain required before review readiness.
