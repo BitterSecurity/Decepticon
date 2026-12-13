@@ -44,7 +44,13 @@ and treats unknown tool calls as search work.
   `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib`
   used the shared Git-common target and build slot; compilation took 2m 34s,
   tests 3.86s. The ignored tests require live services or credentials.
-- Rustfmt and `git diff --check` passed. Final Clippy: pending.
+- Rustfmt and `git diff --check` passed. The first Clippy run with `-D warnings`
+  reported one `collapsible_if` lint in the new workflow composition. After
+  changing only that conditional syntax, final source `1f26e905` passed
+  `bash scripts/dev-rust.sh --focused clippy -p
+  decepticon-quantum-runtime --lib -- -D warnings` in 48.44s. The shared
+  build slot and Git-common target were used throughout; C: remained above
+  the operator's 5 GiB build admission threshold.
 
 ## Limits
 
