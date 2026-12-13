@@ -244,10 +244,20 @@ binary SHA-256 values were
 `f1cf76402f103c28df429b924d31e027aa05b15863f66c7428d0b5b8dace47fd`
 and `fb55aaa68fa8e899e148c2bc91ab5d47eaaeafa11560301e79794729543fcb59`.
 The real-model checks below used the first image; the only later Dockerfile
-change added the Cargo Git cache mount. The isolated Compose project
-`decepticon-q1260-live` started the Rust server, Rust resumer, LiteLLM,
-PostgreSQL, Neo4j and OpenShell gateway. The server and both databases were
-healthy. The resumer's one-shot `--list` returned `[]` against that server.
+change added the Cargo Git cache mount.
+
+An independent verifier ran the second
+image as UID:GID 1000:1000 on an isolated Docker network with a dummy key and
+mock OpenAI endpoint. `/ok` returned HTTP 200, `/assistants/search` listed
+21 assistants, and a benign coordinator `POST /runs/wait` returned HTTP 200
+in 0.067 seconds with a human message and `I can respond.` The mock endpoint
+received a `POST /v1/chat/completions` and returned HTTP 200. This smoke used
+no private provider credentials or OpenShell workload.
+
+The isolated Compose project `decepticon-q1260-live` started the Rust server,
+Rust resumer, LiteLLM, PostgreSQL, Neo4j, and OpenShell gateway. The server
+and both databases were healthy. The resumer's one-shot `--list` returned
+`[]` against that server.
 No interrupted time-window thread was present.
 
 With the locally configured `auth/gpt-6.1-sol` LiteLLM route, a benign
