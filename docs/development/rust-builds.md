@@ -18,7 +18,7 @@ when this worktree's source timestamps are older. For compilation commands,
 the wrapper refreshes the current worktree's Rust source timestamps **after**
 acquiring the shared build slot and before starting Cargo. This makes Cargo
 rebuild the local crate while preserving shared dependencies and the single
-target. Read-only commands such as `fmt`, `metadata`, `fetch`, and `tree`, and
+target. Noncompiling commands such as `fmt`, `metadata`, `fetch`, and `tree`, and
 `--print-target-dir`, do not refresh sources. Other subcommands are treated as
 compiling unless listed as read-only in `scripts/dev-rust.sh`.
 

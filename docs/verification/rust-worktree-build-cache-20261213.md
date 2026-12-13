@@ -12,7 +12,7 @@ Three designs were compared with an A→B→A→A real Cargo sequence on disposa
 | Refresh only when a `last_worktree` marker changes | Correct for script-only calls | 0.032 s, reused local crate | 7,238,235 | A raw B Cargo call bypassed the marker; the next A call ran B's test |
 | Absolute per-worktree `RUSTC_WORKSPACE_WRAPPER` path | Correct for test calls | 0.037 s, reused local crate | 14,475,028 | Local artifacts accumulate after a worktree is removed; Clippy overrides the wrapper |
 
-The existing Git-common target was about 12 GiB, so full per-worktree targets would duplicate dependencies. A distinct workspace wrapper did preserve shared dependencies, but its extra local outputs grew the tiny target roughly twofold; a Decepticon check/test/Clippy sequence grew the rounded Git-common target size from 12 to 13 GiB amid other active jobs. [`cargo clippy` substitutes its own workspace wrapper](https://github.com/rust-lang/rust-clippy/blob/main/src/main.rs), so that design also needed a separate fix. The marker saved a repeat compilation but could not detect a raw Cargo invocation that bypassed the script. The chosen design refreshes the current worktree's Rust source timestamps on every compilation command **after** the shared build slot is acquired. This keeps one artifact namespace and recompiles only the local crate; the fixture reused its external dependency. Without the coordinator, `flock` or `lockf` holds a Git-common lock around refresh and Cargo. Read-only commands do not touch sources. [Cargo's build cache reference](https://doc.rust-lang.org/cargo/reference/build-cache.html) explains the shared target and dep-info model.
+The existing Git-common target was about 12 GiB, so full per-worktree targets would duplicate dependencies. A distinct workspace wrapper did preserve shared dependencies, but its extra local outputs grew the tiny target roughly twofold; a Decepticon check/test/Clippy sequence grew the rounded Git-common target size from 12 to 13 GiB amid other active jobs. [`cargo clippy` substitutes its own workspace wrapper](https://github.com/rust-lang/rust-clippy/blob/main/src/main.rs), so that design also needed a separate fix. The marker saved a repeat compilation but could not detect a raw Cargo invocation that bypassed the script. The chosen design refreshes the current worktree's Rust source timestamps on every compilation command **after** the shared build slot is acquired. This keeps one artifact namespace and recompiles only the local crate; the fixture reused its external dependency. Without the coordinator, `flock` or `lockf` holds a Git-common lock around refresh and Cargo. Noncompiling commands do not refresh source timestamps. [Cargo's build cache reference](https://doc.rust-lang.org/cargo/reference/build-cache.html) explains the shared target and dep-info model.
 
 ## Reproducible checks
 
@@ -25,7 +25,7 @@ Wrapped build: local crate compiled while external dependency was reused.
 Raw Cargo bypass: next wrapped A call still rebuilt A.
 Direct shared-target Clippy: stale A check reproduced.
 Wrapped Clippy: A checked after B; external dependency reused.
-Read-only commands: metadata and target-dir query left source timestamps unchanged.
+Noncompiling queries: metadata and target-dir query left source timestamps unchanged.
 ```
 
 The current Decepticon worktree then passed these shared-slot gates with Cargo 1.100 and the existing lockfile:

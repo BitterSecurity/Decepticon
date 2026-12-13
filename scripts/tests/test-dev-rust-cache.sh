@@ -98,4 +98,4 @@ run_dev "$fixture/a" metadata --no-deps --format-version=1 >"$fixture/metadata.l
 if [[ ! $fixture/a/runtime/quantum-agent/src/lib.rs -ot $fixture/dependency/src/lib.rs ]]; then exit 1; fi
 (cd "$fixture/a" && bash scripts/dev-rust.sh --print-target-dir) >"$fixture/target-dir.log"
 if [[ ! $fixture/a/runtime/quantum-agent/src/lib.rs -ot $fixture/dependency/src/lib.rs ]]; then exit 1; fi
-printf 'Read-only commands: metadata and target-dir query left source timestamps unchanged.\n'
+printf 'Noncompiling queries: metadata and target-dir query left source timestamps unchanged.\n'
