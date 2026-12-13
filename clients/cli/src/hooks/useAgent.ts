@@ -29,6 +29,7 @@ import { getModelOverride } from "../commands/modelOverride.js";
 import { getAssistantOverride, setAssistantOverride } from "../commands/assistantOverride.js";
 import { restoredQuestion } from "../utils/sessionQuestion.js";
 import { blueMonitorReady } from "../commands/blue.js";
+import { assistantGraphRegistered } from "../commands/assistantGraph.js";
 import { rolePurpose, type RolePurpose } from "../commands/rolePurpose.js";
 import { assertRedApproved } from "../commands/planMode.js";
 import { readRunControls, runControlInput, runtimeEvent, type RuntimeStatus } from "../utils/runControls.js";
@@ -181,6 +182,9 @@ async function assertAssistantReady(assistant: string, apiUrl: string): Promise<
   const purpose = await rolePurpose(assistant, apiUrl);
   if (assistant === "autobot" && !(await blueMonitorReady())) {
     throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
+  }
+  if (assistant === "autobot" && !(await assistantGraphRegistered(assistant, apiUrl))) {
+    throw new DOMException("Blue graph (autobot) is not registered on this server. Install the optional AutoBot package or connect to a server with Blue support before sending in Blue mode.", "NotAllowedError");
   }
   if (purpose === "execution") await assertRedApproved();
   return purpose;
@@ -933,6 +937,12 @@ export function useAgent({
     if (next === current && !commit) return true;
     switchingRef.current = true;
     try {
+      // Fail closed before committing a Blue switch the server cannot
+      // serve: the Rust Quantum server registers a closed graph set, so
+      // `autobot` may be absent even with a running sensor (#1301).
+      if (next === "autobot" && next !== current && !(await assistantGraphRegistered(next, apiUrl))) {
+        throw new DOMException("Blue graph (autobot) is not registered on this server. Install the optional AutoBot package or connect to a server with Blue support.", "NotAllowedError");
+      }
       const pausedState = await pauseRun();
       resetStreamState();
       runStateRef.current = pausedState;
