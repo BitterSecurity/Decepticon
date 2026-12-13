@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Local development image for the Rust runtime migration.
 FROM rust:1.100-bookworm AS builder
 
@@ -6,9 +7,14 @@ COPY runtime/quantum-agent/ runtime/quantum-agent/
 ENV CARGO_BUILD_JOBS=2
 
 # The public Quantum crate versions and checksums are pinned in Cargo.lock.
-RUN cargo build --locked --release \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry \
+    --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git \
+    --mount=type=cache,target=/app/runtime/quantum-agent/target,id=quantum-agent-release-target \
+    cargo build --locked --release \
       --manifest-path runtime/quantum-agent/Cargo.toml \
-      --bin server --bin time_window_resume
+      --bin server --bin time_window_resume \
+    && install -Dm755 runtime/quantum-agent/target/release/server /out/decepticon-quantum-server \
+    && install -Dm755 runtime/quantum-agent/target/release/time_window_resume /out/decepticon-time-window-resume
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
@@ -17,8 +23,8 @@ RUN groupadd --gid 10001 decepticon \
     && useradd --uid 10001 --gid decepticon --home-dir /workspace --no-create-home --shell /usr/sbin/nologin decepticon \
     && mkdir -p /workspace \
     && chown decepticon:decepticon /workspace
-COPY --from=builder /app/runtime/quantum-agent/target/release/server /usr/local/bin/decepticon-quantum-server
-COPY --from=builder /app/runtime/quantum-agent/target/release/time_window_resume /usr/local/bin/decepticon-time-window-resume
+COPY --from=builder /out/decepticon-quantum-server /usr/local/bin/decepticon-quantum-server
+COPY --from=builder /out/decepticon-time-window-resume /usr/local/bin/decepticon-time-window-resume
 COPY packages/decepticon/decepticon/skills/ /app/skills/
 
 ENV PORT=2024

@@ -161,6 +161,7 @@ async fn graph_revocation_persists_transitive_invalidation_before_state_update()
         tools: vec![],
         model_info: ModelInfo::default(),
         step_budget: None,
+        budget: None,
         sandbox_notification: None,
         model_override: None,
         run_controls: None,

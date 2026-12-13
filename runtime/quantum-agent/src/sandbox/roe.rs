@@ -438,7 +438,7 @@ fn intersects(allow: &(String, String), deny: &(String, String)) -> bool {
     true
 }
 
-fn python_canonical(value: &Value) -> Result<Vec<u8>, String> {
+pub(crate) fn python_canonical(value: &Value) -> Result<Vec<u8>, String> {
     fn write_string(value: &str, output: &mut String) -> Result<(), String> {
         let escaped = serde_json::to_string(value).map_err(|error| error.to_string())?;
         for ch in escaped.chars() {
