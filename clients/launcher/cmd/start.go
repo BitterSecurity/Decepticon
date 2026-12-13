@@ -289,8 +289,8 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// Ensure workspace directory exists
 	_ = os.MkdirAll(filepath.Join(home, "workspace"), 0o755)
 	// Same for the telemetry dir the langgraph container mounts: if Docker
-	// creates it first it lands root-owned, and the host-side CLI can no longer
-	// write the anonymous install id.
+	// creates it first it lands root-owned, and the launcher can no longer
+	// write the opt-out marker that upstream images honor.
 	_ = os.MkdirAll(filepath.Join(home, "telemetry"), 0o755)
 	if err := os.MkdirAll(filepath.Join(home, "langgraph"), 0o700); err != nil {
 		return err

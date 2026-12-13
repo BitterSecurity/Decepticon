@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
 )
 
 func bootstrapDesktopEnv() error {
@@ -16,19 +15,18 @@ func bootstrapDesktopEnv() error {
 		return fmt.Errorf("generate service credentials: %w", err)
 	}
 	values := map[string]string{
-		"DECEPTICON_MODEL_PROFILE": "eco",
-		"DECEPTICON_TELEMETRY":     "off",
-		"LANGSMITH_TRACING":        "false",
-		"LITELLM_MASTER_KEY":       secrets.LiteLLMMasterKey,
-		"LITELLM_SALT_KEY":         secrets.LiteLLMSaltKey,
-		"POSTGRES_PASSWORD":        secrets.PostgresPassword,
-		"NEO4J_PASSWORD":           secrets.Neo4jPassword,
+		"DECEPTICON_MODEL_PROFILE":      "eco",
+		"DECEPTICON_TELEMETRY":          "off",
+		"DECEPTICON_TELEMETRY_ENDPOINT": "",
+		"DO_NOT_TRACK":                  "1",
+		"LANGSMITH_TRACING":             "false",
+		"LITELLM_MASTER_KEY":            secrets.LiteLLMMasterKey,
+		"LITELLM_SALT_KEY":              secrets.LiteLLMSaltKey,
+		"POSTGRES_PASSWORD":             secrets.PostgresPassword,
+		"NEO4J_PASSWORD":                secrets.Neo4jPassword,
 	}
 	if err := config.WriteEnvFromEmbed(config.EnvPath(), values); err != nil {
 		return fmt.Errorf("write private service config: %w", err)
-	}
-	if err := migrate.MarkAcked(config.DecepticonHome(), migrate.TelemetryPolicyID); err != nil {
-		return fmt.Errorf("record telemetry setting: %w", err)
 	}
 	return nil
 }

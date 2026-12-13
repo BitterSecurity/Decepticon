@@ -392,22 +392,28 @@ DECEPTICON_MODEL_PROFILE=eco
 	}
 }
 
-func TestTelemetryConsentWritesEnv(t *testing.T) {
-	// The onboard wizard writes the telemetry consent choice via the embedded
-	// env.example. Verify the key is in the template and the choice lands.
+func TestEmbeddedTemplatePinsTelemetryOff(t *testing.T) {
+	// Usage telemetry is removed in this fork; the embedded template must keep
+	// any upstream image pulled into the stack from sending anything.
+	if strings.Contains(EnvTemplate, "workers.dev") {
+		t.Error("embedded env.example still carries a telemetry gateway URL")
+	}
 	out := filepath.Join(t.TempDir(), ".env")
-	if err := WriteEnvFromEmbed(out, map[string]string{"DECEPTICON_TELEMETRY": "research"}); err != nil {
+	if err := WriteEnvFromEmbed(out, map[string]string{}); err != nil {
 		t.Fatalf("WriteEnvFromEmbed() error: %v", err)
 	}
 	env, err := LoadEnv(out)
 	if err != nil {
 		t.Fatalf("LoadEnv() error: %v", err)
 	}
-	if env["DECEPTICON_TELEMETRY"] != "research" {
-		t.Errorf("DECEPTICON_TELEMETRY = %q, want %q", env["DECEPTICON_TELEMETRY"], "research")
+	if env["DECEPTICON_TELEMETRY"] != "off" {
+		t.Errorf("DECEPTICON_TELEMETRY = %q, want off", env["DECEPTICON_TELEMETRY"])
 	}
-	if _, ok := env["DECEPTICON_TELEMETRY_ENDPOINT"]; !ok {
-		t.Error("DECEPTICON_TELEMETRY_ENDPOINT missing from embedded template")
+	if env["DECEPTICON_TELEMETRY_ENDPOINT"] != "" {
+		t.Errorf("DECEPTICON_TELEMETRY_ENDPOINT = %q, want empty", env["DECEPTICON_TELEMETRY_ENDPOINT"])
+	}
+	if env["DO_NOT_TRACK"] != "1" {
+		t.Errorf("DO_NOT_TRACK = %q, want 1", env["DO_NOT_TRACK"])
 	}
 }
 
@@ -435,7 +441,7 @@ func TestWriteEnvFromEmbedReplacesPermissiveFilePrivately(t *testing.T) {
 
 func TestBackfillEnvFromEmbed(t *testing.T) {
 	out := filepath.Join(t.TempDir(), ".env")
-	// Simulate a pre-#706 .env: has telemetry mode but NOT the endpoint,
+	// Simulate an older .env: has telemetry mode but NOT DO_NOT_TRACK,
 	// plus a real user value that must be preserved untouched.
 	seed := "DECEPTICON_TELEMETRY=off\nANTHROPIC_API_KEY=sk-real-user-key\n"
 	if err := os.WriteFile(out, []byte(seed), 0o600); err != nil {
@@ -446,8 +452,8 @@ func TestBackfillEnvFromEmbed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BackfillEnvFromEmbed() error: %v", err)
 	}
-	if !strings.Contains(strings.Join(added, ","), "DECEPTICON_TELEMETRY_ENDPOINT") {
-		t.Errorf("expected DECEPTICON_TELEMETRY_ENDPOINT in added keys, got %v", added)
+	if !strings.Contains(strings.Join(added, ","), "DO_NOT_TRACK") {
+		t.Errorf("expected DO_NOT_TRACK in added keys, got %v", added)
 	}
 
 	env, err := LoadEnv(out)
@@ -455,8 +461,8 @@ func TestBackfillEnvFromEmbed(t *testing.T) {
 		t.Fatalf("LoadEnv() error: %v", err)
 	}
 	// New key backfilled from the template default.
-	if env["DECEPTICON_TELEMETRY_ENDPOINT"] == "" {
-		t.Error("DECEPTICON_TELEMETRY_ENDPOINT not backfilled")
+	if env["DO_NOT_TRACK"] != "1" {
+		t.Error("DO_NOT_TRACK not backfilled")
 	}
 	// Existing values preserved exactly (never overwritten).
 	if env["DECEPTICON_TELEMETRY"] != "off" {

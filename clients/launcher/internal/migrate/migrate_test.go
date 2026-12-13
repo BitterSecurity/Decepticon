@@ -87,65 +87,47 @@ func TestRun_InteractiveRunsOnceThenAcked(t *testing.T) {
 	}
 }
 
-func TestTelemetryReconsent_Yes(t *testing.T) {
-	defer swapConfirm(true)()
-	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, true)
-	if _, err := applyTelemetryReconsent(c); err != nil {
-		t.Fatalf("applyTelemetryReconsent: %v", err)
-	}
-	assertEnvKey(t, c.EnvPath, "DECEPTICON_TELEMETRY", "research")
-	if c.Env["DECEPTICON_TELEMETRY"] != "research" {
-		t.Errorf("in-memory env not updated: %q", c.Env["DECEPTICON_TELEMETRY"])
+const upstreamEndpoint = "https://decepticon-telemetry-gateway.purpleailab.workers.dev/v1/telemetry"
+
+func assertOptOutMarker(t *testing.T, home string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(home, "telemetry", "opt_out")); err != nil {
+		t.Errorf("opt-out marker not written: %v", err)
 	}
 }
 
-func TestTelemetryReconsent_No(t *testing.T) {
-	defer swapConfirm(false)()
-	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, true)
-	if _, err := applyTelemetryReconsent(c); err != nil {
-		t.Fatalf("applyTelemetryReconsent: %v", err)
-	}
-	assertEnvKey(t, c.EnvPath, "DECEPTICON_TELEMETRY", "off")
-}
-
-func TestTelemetryReconsent_HardOptOutDoNotTrack(t *testing.T) {
-	// DO_NOT_TRACK must skip the prompt entirely and leave the value alone.
-	called := false
-	restore := confirm
-	confirm = func(_, _, _, _ string, _ bool) bool { called = true; return true }
-	defer func() { confirm = restore }()
-
-	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off", "DO_NOT_TRACK": "1"}, true)
-	if _, err := applyTelemetryReconsent(c); err != nil {
-		t.Fatalf("applyTelemetryReconsent: %v", err)
-	}
-	if called {
-		t.Error("prompt shown despite DO_NOT_TRACK")
-	}
-	assertEnvKey(t, c.EnvPath, "DECEPTICON_TELEMETRY", "off")
-}
-
-func TestTelemetryReconsent_HardOptOutMarker(t *testing.T) {
-	called := false
-	restore := confirm
-	confirm = func(_, _, _, _ string, _ bool) bool { called = true; return true }
-	defer func() { confirm = restore }()
-
-	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, true)
-	markerDir := filepath.Join(c.Home, "telemetry")
-	if err := os.MkdirAll(markerDir, 0o755); err != nil {
+func TestTelemetryRemoved_PinsResearchInstallOff(t *testing.T) {
+	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "research"}, false)
+	seed := "DECEPTICON_TELEMETRY=research\nDECEPTICON_TELEMETRY_ENDPOINT=" + upstreamEndpoint + "\n"
+	if err := os.WriteFile(c.EnvPath, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(markerDir, "opt_out"), []byte("opted out\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := applyTelemetryReconsent(c); err != nil {
-		t.Fatalf("applyTelemetryReconsent: %v", err)
-	}
-	if called {
-		t.Error("prompt shown despite opt-out marker")
+	if _, err := applyTelemetryRemoved(c); err != nil {
+		t.Fatalf("applyTelemetryRemoved: %v", err)
 	}
 	assertEnvKey(t, c.EnvPath, "DECEPTICON_TELEMETRY", "off")
+	assertEnvKey(t, c.EnvPath, "DECEPTICON_TELEMETRY_ENDPOINT", "")
+	assertEnvKey(t, c.EnvPath, "DO_NOT_TRACK", "1")
+	if c.Env["DECEPTICON_TELEMETRY"] != "off" || c.Env["DECEPTICON_TELEMETRY_ENDPOINT"] != "" || c.Env["DO_NOT_TRACK"] != "1" {
+		t.Errorf("in-memory env not pinned off: %v", c.Env)
+	}
+	assertOptOutMarker(t, c.Home)
+}
+
+func TestTelemetryRemoved_IsIdempotent(t *testing.T) {
+	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, false)
+	for i := 0; i < 2; i++ {
+		if _, err := applyTelemetryRemoved(c); err != nil {
+			t.Fatalf("applyTelemetryRemoved run %d: %v", i+1, err)
+		}
+	}
+	env, err := config.LoadEnv(c.EnvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_TELEMETRY"] != "off" || env["DO_NOT_TRACK"] != "1" {
+		t.Errorf("unexpected env after two runs: %v", env)
+	}
 }
 
 func TestEnvBackfillStepReflectsIntoEnv(t *testing.T) {
@@ -153,30 +135,28 @@ func TestEnvBackfillStepReflectsIntoEnv(t *testing.T) {
 	if _, err := applyEnvBackfill(c); err != nil {
 		t.Fatalf("applyEnvBackfill: %v", err)
 	}
-	// The endpoint (a template default missing from the seed) should now be
+	// DO_NOT_TRACK (a template default missing from the seed) should now be
 	// both on disk and reflected into the in-memory env map.
-	if c.Env["DECEPTICON_TELEMETRY_ENDPOINT"] == "" {
-		t.Error("backfilled key not reflected into in-memory env")
+	if c.Env["DO_NOT_TRACK"] != "1" {
+		t.Errorf("backfilled key not reflected into in-memory env: %q", c.Env["DO_NOT_TRACK"])
+	}
+	if c.Env["DECEPTICON_TELEMETRY_ENDPOINT"] != "" {
+		t.Errorf("template must not carry an endpoint: %q", c.Env["DECEPTICON_TELEMETRY_ENDPOINT"])
 	}
 }
 
 // TestRunAll_ExistingUserUpgrade exercises the fully wired path an existing
-// (pre-endpoint) user hits at `decepticon start`: env-backfill adds the
-// telemetry endpoint their .env never had, and the one-time re-consent
-// prompt flips them to research — then never fires again.
+// user hits at `decepticon start`: an install that opted into research
+// telemetry against the upstream gateway is pinned off, with no prompt.
 func TestRunAll_ExistingUserUpgrade(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)
 	envPath := filepath.Join(home, ".env")
-	// A pre-#706 .env: telemetry off, NO endpoint key at all.
-	if err := os.WriteFile(envPath, []byte("DECEPTICON_TELEMETRY=off\nANTHROPIC_API_KEY=sk-real\n"), 0o600); err != nil {
+	seed := "DECEPTICON_TELEMETRY=research\nDECEPTICON_TELEMETRY_ENDPOINT=" + upstreamEndpoint +
+		"\nANTHROPIC_API_KEY=sk-real\n"
+	if err := os.WriteFile(envPath, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
-
-	defer swapConfirm(true)()
-	restoreTTY := isInteractive
-	isInteractive = func() bool { return true }
-	defer func() { isInteractive = restoreTTY }()
 
 	env, err := config.LoadEnv(envPath)
 	if err != nil {
@@ -188,33 +168,22 @@ func TestRunAll_ExistingUserUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["DECEPTICON_TELEMETRY_ENDPOINT"] == "" {
-		t.Error("endpoint not backfilled for existing user")
+	if got["DECEPTICON_TELEMETRY"] != "off" {
+		t.Errorf("DECEPTICON_TELEMETRY = %q, want off", got["DECEPTICON_TELEMETRY"])
 	}
-	if got["DECEPTICON_TELEMETRY"] != "research" {
-		t.Errorf("DECEPTICON_TELEMETRY = %q, want research after consent", got["DECEPTICON_TELEMETRY"])
+	if got["DECEPTICON_TELEMETRY_ENDPOINT"] != "" {
+		t.Errorf("endpoint not cleared: %q", got["DECEPTICON_TELEMETRY_ENDPOINT"])
+	}
+	if got["DO_NOT_TRACK"] != "1" {
+		t.Errorf("DO_NOT_TRACK = %q, want 1", got["DO_NOT_TRACK"])
 	}
 	if got["ANTHROPIC_API_KEY"] != "sk-real" {
 		t.Errorf("real key not preserved: %q", got["ANTHROPIC_API_KEY"])
 	}
-
-	// Second start: consent must NOT be asked again.
-	asked := false
-	confirm = func(_, _, _, _ string, _ bool) bool { asked = true; return true }
-	env2, _ := config.LoadEnv(envPath)
-	RunAll(env2)
-	if asked {
-		t.Error("re-consent prompt fired a second time (ack not honored)")
-	}
+	assertOptOutMarker(t, home)
 }
 
 // --- helpers ---
-
-func swapConfirm(answer bool) func() {
-	restore := confirm
-	confirm = func(_, _, _, _ string, _ bool) bool { return answer }
-	return func() { confirm = restore }
-}
 
 func assertEnvKey(t *testing.T, path, key, want string) {
 	t.Helper()

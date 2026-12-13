@@ -49,7 +49,6 @@ jobs:
       cli: ${{ steps.app.outputs.cli }}
       launcher: ${{ steps.app.outputs.launcher }}
       compose: ${{ steps.app.outputs.compose }}
-      telemetry: ${{ steps.app.outputs.telemetry }}
       docker-images: ${{ steps.docker.outputs.changes }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -57,10 +56,6 @@ jobs:
         id: app
         with:
           filters: |
-            telemetry:
-              - 'telemetry-gateway/**'
-              - 'Makefile'
-              - '.github/workflows/ci.yml'
             python:
               - 'packages/decepticon/**'
               - 'packages/decepticon-core/**'
@@ -529,23 +524,6 @@ jobs:
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }},scope=arm64
 
-  telemetry:
-    name: Telemetry gateway (audit + typecheck + test + bundle)
-    needs: changes
-    if: needs.changes.outputs.telemetry == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      WRANGLER_SEND_METRICS: "false"
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: telemetry-gateway/package-lock.json
-      - run: make quality-telemetry
-
   # Security scans always run regardless of which paths changed —
   # vulnerability databases update independently of repo state.
   security:
@@ -622,7 +600,6 @@ jobs:
       - docker-build
       - docker-build-arm64
       - security
-      - telemetry
       - actionlint
     runs-on: ubuntu-latest
     timeout-minutes: 5

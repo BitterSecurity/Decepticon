@@ -25,7 +25,6 @@ JOBS = (
     "docker-build",
     "docker-build-arm64",
     "security",
-    "telemetry",
     "actionlint",
 )
 
@@ -102,7 +101,7 @@ class CiAggregateTests(unittest.TestCase):
                     True,
                 )
         mixed = {job: {"result": "success"} for job in JOBS}
-        for job in ("python", "docker-build", "docker-build-arm64", "telemetry"):
+        for job in ("python", "docker-build", "docker-build-arm64"):
             mixed[job] = {"result": "skipped"}
         self.assert_outcome(json.dumps(mixed), True)
 

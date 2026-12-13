@@ -1333,18 +1333,6 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                 }
             )
 
-        if status is not None:
-            try:
-                from decepticon.telemetry.sink import get_sink, session_id_for
-
-                get_sink().record_phase(
-                    str(target.get("phase", "")),
-                    status,
-                    session_id=session_id_for(state.get("engagement_name", "")),
-                )
-            except Exception:  # noqa: BLE001 — telemetry must never break the tool
-                pass
-
         total = len(objectives)
         completed_count = sum(1 for o in objectives if o.get("status") == "completed")
 

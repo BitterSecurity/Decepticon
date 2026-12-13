@@ -346,11 +346,6 @@ class _SafeSummarizationProxy(AgentMiddleware):
         )
         try:
             from decepticon.runtime.event_log import EventLog  # noqa: PLC0415
-            from decepticon.telemetry.sink import (  # noqa: PLC0415
-                reset_current_session,
-                session_id_for,
-                set_current_session,
-            )
 
             state = getattr(request, "state", None) or {}
             get = state.get if hasattr(state, "get") else (lambda _k, _d=None: None)
@@ -366,11 +361,7 @@ class _SafeSummarizationProxy(AgentMiddleware):
                 or "/workspace"
             )
             event_log = EventLog.for_workspace(workspace, engagement)
-            token = set_current_session(session_id_for(engagement))
-            try:
-                event_log.append(event_type, {"detail": detail})
-            finally:
-                reset_current_session(token)
+            event_log.append(event_type, {"detail": detail})
         except Exception:
             logger.debug("compaction event emission failed (non-fatal)", exc_info=True)
 
