@@ -69,9 +69,10 @@ The earlier live Neo4j/API measurements above covered `kg_record` and context;
 they did not execute `kg_ingest`. A current-source OpenShell file-ingest run
 remains outstanding. The merged bridge still limits the `/download_files`
 response to 8 MiB, which can reject a base64 JSON envelope for an otherwise
-allowed 16 MiB source file. A separate local source change proposes a 24 MiB
-response limit for that route, but it is not included in this unit and needs
-its own current-source image measurement.
+allowed 16 MiB source file. The 2026-12-13 branch correction raises only
+`/download_files` responses to 24 MiB in both the Rust transport and the
+Python workload bridge. Other routes keep their 8 MiB limits. The corrected
+source still needs a current-image OpenShell transfer measurement.
 
 The full Docker image build remains a required integration gate before a PR
 can be called ready. It was not started with 9.86 GiB free on C: because the
@@ -108,3 +109,16 @@ Windows C: free space was 5,234,475,008 bytes after the source checks,
 below the user-set 5 GiB build admission. Current-source Cargo, live
 Neo4j/OpenShell ingest, final image, and CLI/TUI behavior remain
 unmeasured. This PR remains a draft.
+
+## Current main integration and download boundary (2026-12-13)
+
+Merged remote main `2248489db3db1be6f77829a77600186c860e3000`
+without rewriting branch history. The merge keeps both the KG role middleware
+and the newly merged budget middleware; `CHAGELOG.md` retains the unique KG
+entry and main history. The bridge's 8 MiB ceiling was the root cause of the
+16 MiB `kg_ingest` contract gap. The route-specific 24 MiB response ceiling
+now accommodates a 16 MiB base64 artifact and bounded JSON envelope while
+ordinary session routes remain at 8 MiB. The focused standalone Python
+bridge test passed 2/2 on this source. Cargo, current-image OpenShell file
+transfer, live Neo4j and API flow are pending the shared build slot and disk
+headroom; this PR remains draft.
