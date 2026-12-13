@@ -34,3 +34,18 @@ and `git diff --check` passed. This does not execute the KG tools.
 Windows C: free space was 5,261,754,368 bytes after those checks, below the
 user-set 5 GiB build admission. Current-head Cargo tests/Clippy, live
 Neo4j isolation, final image, and CLI/TUI behavior remain unmeasured.
+
+## Current main source integration (2026-12-13)
+
+Merged main `2248489db3db1be6f77829a77600186c860e3000` into the clean
+task branch without rewriting history. The only conflict was the changelog;
+both unique #1285 entries and the newer main history were kept. Rustfmt and
+diff checks pass on the combined source. The previous current-head run on
+`4a324ad0` passed five focused `kg_compat` tests with one intentionally
+ignored live test, the serial all-targets suite and all-targets Clippy with
+`-D warnings`. These results predate this merge. The disposable Neo4j live
+attempt failed before testing the contract because its first `/data` tmpfs
+was too small; a larger disposable database reached an online state, but the
+shared coordinator refused the queued Rust run below the 5 GiB Windows C:
+admission. A qualified live isolation result and current-source Cargo run
+remain required before this PR is ready.
