@@ -1,6 +1,6 @@
 # Rust Quantum local session status
 
-Status: proposed. This command depends on the session list in PR #1334.
+Status: proposed. This command extends the session list merged in PR #1334.
 
 The `quantum_local session` command reads one existing thread from the local
 Quantum API. The caller supplies the engagement slug, expected workspace path
