@@ -1,11 +1,11 @@
+use std::borrow::Cow;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use chrono::{SecondsFormat, Utc};
 use indexmap::IndexMap;
-use quantum_agent_harness::agents::{Fut, HookOut, Middleware};
+use quantum_agent_harness::agents::{HookOut, Middleware};
 use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, messages};
-use quantum_agent_harness::quantum_agent::runtime::NodeCtx;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -50,14 +50,6 @@ fn truthy(value: &Value) -> bool {
     }
 }
 
-fn configurable(context: Option<&Value>) -> Option<&Map<String, Value>> {
-    let object = context?.as_object()?;
-    match object.get("configurable") {
-        Some(config) => config.as_object(),
-        None => Some(object),
-    }
-}
-
 fn internal_human(message: &Value) -> bool {
     messages::msg_type(message) == "human"
         && message
@@ -85,15 +77,18 @@ fn search_work_in_turn(messages_in_state: &[Value]) -> bool {
 fn eligible_workflow(
     state: &Map<String, Value>,
     config: Option<&Map<String, Value>>,
+    pinned: Option<&WorkflowSnapshot>,
 ) -> Result<bool, Fail> {
-    let snapshot = if let Some(pin) = state
+    let snapshot = if let Some(snapshot) = pinned {
+        Cow::Borrowed(snapshot)
+    } else if let Some(pin) = state
         .get("workflow_snapshot")
         .and_then(Value::as_str)
         .filter(|pin| !pin.is_empty())
     {
         let snapshot: WorkflowSnapshot = serde_json::from_str(pin)
             .map_err(|error| search_error(format!("invalid workflow snapshot: {error}")))?;
-        snapshot
+        Cow::Owned(snapshot)
     } else if state.get("objectives").is_some_and(truthy) {
         return Ok(false);
     } else {
@@ -102,25 +97,28 @@ fn eligible_workflow(
                 .map_err(|error| search_error(format!("invalid workflow selection: {error}")))?;
         let catalog = WorkflowCatalog::bundled().map_err(search_error)?;
         let workflow_id = selection.workflow_id.as_deref().unwrap_or("red-team");
-        catalog
-            .resolve(workflow_id, selection.workflow_version.as_deref())
-            .map_err(search_error)?
-            .clone()
+        Cow::Owned(
+            catalog
+                .resolve(workflow_id, selection.workflow_version.as_deref())
+                .map_err(search_error)?
+                .clone(),
+        )
     };
     let document = snapshot.validate().map_err(search_error)?;
     Ok(document.metadata.search_goal.as_deref() == Some("verified-high"))
 }
 
-fn session_update(
+pub(crate) fn session_update(
     state: &Map<String, Value>,
     config: Option<&Map<String, Value>>,
+    pinned: Option<&WorkflowSnapshot>,
 ) -> Result<HookOut, Fail> {
     let policy = config.and_then(|values| values.get("search_policy_version"));
     let explicit_policy = policy == Some(&json!(2));
     if policy.is_some_and(|version| !version.is_null() && !explicit_policy) {
         return Ok(None);
     }
-    if !explicit_policy && !eligible_workflow(state, config)? {
+    if !explicit_policy && !eligible_workflow(state, config, pinned)? {
         return Ok(None);
     }
 
@@ -260,18 +258,6 @@ impl Middleware for SearchCheckpointMiddleware {
 
     fn omit_from_input(&self) -> Vec<String> {
         PROTECTED.into_iter().map(str::to_owned).collect()
-    }
-
-    fn has_before_agent(&self) -> bool {
-        true
-    }
-
-    fn before_agent<'a>(
-        &'a self,
-        state: &'a Map<String, Value>,
-        ctx: &'a NodeCtx,
-    ) -> Fut<'a, Result<HookOut, Fail>> {
-        Box::pin(async move { session_update(state, configurable(ctx.context())) })
     }
 }
 

@@ -3,13 +3,15 @@
 ## Scope
 
 The Python `SearchRuntimeMiddleware.before_agent` starts a checkpointed search
-session for workflows with `search_goal: verified-high`, an explicit version 2
-search, or AutoHunt target selection. A new human message is a conversational
-turn unless the search is explicit. The Rust coordinator previously registered
+session for workflows with `search_goal: verified-high`, or when the caller
+selects search policy version 2. Within an eligible workflow, an explicit run
+ID or AutoHunt target selection activates the search turn. A new human message
+is otherwise conversational. The Rust coordinator previously registered
 the protected checkpoint channels but did not initialize or resume a session.
 
-The Rust `SearchCheckpointMiddleware` now applies that lifecycle at its
-`before_agent` hook, after the bundled workflow is pinned. It writes the
+The Rust coordinator now composes the search lifecycle into the existing
+`WorkflowMiddleware.before_agent` hook after the bundled workflow is pinned.
+`SearchCheckpointMiddleware` still owns the protected channels. This writes the
 Python-compatible `SearchSession` as a JSON string in protected state. Existing
 pending sessions keep their run ID and receipt; an explicit search following a
 terminal session gets a new run ID and clears the old receipt. Unsupported
@@ -25,7 +27,24 @@ and treats unknown tool calls as search work.
   command was `bash scripts/dev-rust.sh --focused test -p
   decepticon-quantum-runtime --lib search::runtime::tests:: -- --nocapture`
   through the shared build slot; exit 101.
-- Corrected-source focused tests, Clippy, and Rustfmt: pending final run.
+- An initial implementation added a separate search `before_agent` graph
+  node. Its focused suite passed 10/10, but the full library run failed two
+  existing tests with `GraphRecursionError` at the default 25-step limit:
+  `agent::tests::coordinator_delegates_parallel_specialist_calls` and
+  `opplan::update::tests::graph_updates_status_and_persists_each_revision`.
+  The test binary reproduced the latter alone. Quantum counts the extra
+  middleware hook node toward recursion. The implementation now composes
+  search updates into the existing workflow hook without adding a graph node.
+- On merged main `0d601782`, the focused search runtime suite passed 10/10.
+  A full library run with the same-node design passed both previously failing
+  recursion tests but had one unrelated CVE cache request-count assertion fail
+  under its 20 ms timeout (432 passed, 1 failed, 15 ignored). The final
+  no-clone source then passed the full library suite: 433 passed, 0 failed,
+  15 ignored. Both recursion tests and the CVE cache test passed in that run.
+  `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib`
+  used the shared Git-common target and build slot; compilation took 2m 34s,
+  tests 3.86s. The ignored tests require live services or credentials.
+- Rustfmt and `git diff --check` passed. Final Clippy: pending.
 
 ## Limits
 

@@ -40,7 +40,7 @@ fn reduce(graph: &Graph, key: &str, left: Value, right: Value) -> Result<Value, 
 }
 
 fn updates(state: Value, config: Value) -> Option<Map<String, Value>> {
-    session_update(state.as_object().unwrap(), config.as_object())
+    session_update(state.as_object().unwrap(), config.as_object(), None)
         .unwrap()
         .map(|changes| changes.into_iter().collect())
 }
