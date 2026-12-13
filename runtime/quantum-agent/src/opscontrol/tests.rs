@@ -134,6 +134,7 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
             tools: tools(client),
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: None,

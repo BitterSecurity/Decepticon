@@ -11,6 +11,8 @@ use quantum_agent_harness::quantum_agent::runtime::NodeCtx;
 use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 
+pub mod proxy;
+
 const MAX_CACHE_ENTRIES: usize = 1024;
 
 /// A cumulative spend amount in USD.
@@ -228,37 +230,44 @@ pub enum PricingRejection {
     InventoryUnavailable,
 }
 
-/// Check the active model, every override, and every fallback against a
-/// verified proxy pricing snapshot. A configured model list is not proof of
-/// nonzero spend accounting. Build the snapshot outside the model-call path.
-/// This callback is synchronous because it reads that immutable snapshot.
-pub type PricingVerifier = Arc<dyn Fn(&ModelCall) -> Result<(), PricingRejection> + Send + Sync>;
+/// Check the selected route and every possible fallback against the proxy's
+/// current pricing inventory before a capped model call.
+pub type PricingVerifier =
+    Arc<dyn Fn(Vec<String>) -> BoxFuture<'static, Result<(), PricingRejection>> + Send + Sync>;
 
 /// A successful spend read is used for this turn; a failed read skips it, as in
 /// the Python middleware.
 pub struct BudgetMiddleware {
     limits: BudgetLimits,
     agent: String,
+    primary_model: String,
+    default_fallbacks: Vec<String>,
     fallback_engagement: String,
     spend: SpendReader,
     verify_pricing: PricingVerifier,
     state: Mutex<BudgetState>,
+    fetch: Mutex<()>,
 }
 
 impl BudgetMiddleware {
     pub fn new(
         limits: BudgetLimits,
         agent: String,
+        primary_model: String,
+        default_fallbacks: Vec<String>,
         spend: SpendReader,
         verify_pricing: PricingVerifier,
     ) -> Self {
         Self {
             limits,
             agent,
+            primary_model,
+            default_fallbacks,
             fallback_engagement: std::env::var("DECEPTICON_ENGAGEMENT_ID").unwrap_or_default(),
             spend,
             verify_pricing,
             state: Mutex::new(BudgetState::default()),
+            fetch: Mutex::new(()),
         }
     }
 
@@ -282,6 +291,35 @@ impl BudgetMiddleware {
         (engagement.to_owned(), self.agent.clone())
     }
 
+    fn route_chain(&self, request: &ModelCall) -> Result<Vec<String>, Fail> {
+        let selected = crate::model_override::selected_model(request, &self.agent);
+        let primary = selected.as_deref().unwrap_or(&self.primary_model);
+        if primary.is_empty() {
+            return Err(Fail::Py(
+                "BudgetCredentialCheckUnavailable",
+                "active model ID is unavailable".into(),
+            ));
+        }
+        let controls = crate::run_controls::read(request)?;
+        let fallbacks = if controls.contains_key("fallback_models") {
+            controls
+                .get("fallback_models")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        } else if selected.is_some() {
+            Vec::new()
+        } else {
+            self.default_fallbacks.clone()
+        };
+        let mut routes = vec![primary.to_owned()];
+        routes.extend(fallbacks);
+        Ok(routes)
+    }
+
     async fn reject_pricing(&self, rejection: PricingRejection, ctx: &NodeCtx) -> Fail {
         match rejection {
             PricingRejection::Untracked(mut methods) => {
@@ -302,7 +340,7 @@ impl BudgetMiddleware {
                 Fail::Py(
                     "BudgetSpendUntracked",
                     format!(
-                        "Cannot enforce DECEPTICON_BUDGET__* caps while {} is in the active credential chain: its LiteLLM route has a placeholder $0 price, so /spend/tags cannot measure provider charges. Disable that credential for this run or remove the budget cap.",
+                        "Cannot enforce DECEPTICON_BUDGET__* caps for {}: the LiteLLM route is missing from /model/info or has no verified nonzero input and output price. Configure pricing for every active or fallback route, or remove the budget cap.",
                         methods.join(", ")
                     ),
                 )
@@ -315,22 +353,38 @@ impl BudgetMiddleware {
     }
 
     async fn check_scope(&self, scope: BudgetScope, ctx: &NodeCtx) -> Result<(), Fail> {
+        let cached = self
+            .state
+            .lock()
+            .await
+            .get(&scope.tag, Instant::now(), self.limits.poll);
+        let spent = if let Some(cached) = cached {
+            cached
+        } else {
+            let _fetch = self.fetch.lock().await;
+            let cached = self
+                .state
+                .lock()
+                .await
+                .get(&scope.tag, Instant::now(), self.limits.poll);
+            if let Some(cached) = cached {
+                cached
+            } else {
+                let Ok(raw) = (self.spend)(scope.tag.0.clone()).await else {
+                    return Ok(());
+                };
+                let Some(amount) = Usd::new(raw) else {
+                    return Ok(());
+                };
+                self.state
+                    .lock()
+                    .await
+                    .set(scope.tag.clone(), amount, Instant::now());
+                amount
+            }
+        };
         let (decision, first_warning) = {
             let mut state = self.state.lock().await;
-            let now = Instant::now();
-            let spent = match state.get(&scope.tag, now, self.limits.poll) {
-                Some(cached) => cached,
-                None => match (self.spend)(scope.tag.0.clone()).await {
-                    Ok(raw) => match Usd::new(raw) {
-                        Some(amount) => {
-                            state.set(scope.tag.clone(), amount, Instant::now());
-                            amount
-                        }
-                        None => return Ok(()),
-                    },
-                    Err(_) => return Ok(()),
-                },
-            };
             let decision = decide(spent, scope.cap, self.limits.warn_fraction);
             let first_warning = decision.threshold == Threshold::Warn
                 && state.warned.insert((scope.kind, scope.tag.clone()));
@@ -380,23 +434,13 @@ pub fn tag_settings(
     agent: &str,
 ) -> Result<Map<String, Value>, Fail> {
     let mut tagged = settings.clone();
-    let mut extra = match tagged.remove("extra_body") {
+    let mut metadata = match tagged.remove("metadata") {
         None | Some(Value::Null) => Map::new(),
         Some(Value::Object(map)) => map,
         _ => {
             return Err(Fail::Py(
                 "ValueError",
-                "model_settings.extra_body must be an object".into(),
-            ));
-        }
-    };
-    let mut metadata = match extra.remove("metadata") {
-        None | Some(Value::Null) => Map::new(),
-        Some(Value::Object(map)) => map,
-        _ => {
-            return Err(Fail::Py(
-                "ValueError",
-                "model_settings.extra_body.metadata must be an object".into(),
+                "model_settings.metadata must be an object".into(),
             ));
         }
     };
@@ -406,7 +450,7 @@ pub fn tag_settings(
         _ => {
             return Err(Fail::Py(
                 "ValueError",
-                "model_settings.extra_body.metadata.tags must be a string array".into(),
+                "model_settings.metadata.tags must be a string array".into(),
             ));
         }
     };
@@ -422,8 +466,7 @@ pub fn tag_settings(
         }
     }
     metadata.insert("tags".into(), json!(tags));
-    extra.insert("metadata".into(), Value::Object(metadata));
-    tagged.insert("extra_body".into(), Value::Object(extra));
+    tagged.insert("metadata".into(), Value::Object(metadata));
     Ok(tagged)
 }
 
@@ -445,7 +488,8 @@ impl Middleware for BudgetMiddleware {
             if !self.limits.enabled() {
                 return next.run(request).await;
             }
-            if let Err(rejection) = (self.verify_pricing)(&request) {
+            let routes = self.route_chain(&request)?;
+            if let Err(rejection) = (self.verify_pricing)(routes).await {
                 return Err(self.reject_pricing(rejection, &request.ctx).await);
             }
             let (engagement, agent) = self.scope_names(&request);

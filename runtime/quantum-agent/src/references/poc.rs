@@ -566,6 +566,7 @@ mod tests {
             tools: vec![tool_at(Some(root.path().to_path_buf()))],
             model_info: ModelInfo::default(),
             step_budget: None,
+            budget: None,
             sandbox_notification: None,
             model_override: None,
             run_controls: None,
