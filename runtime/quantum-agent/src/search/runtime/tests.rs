@@ -5,11 +5,12 @@ use quantum_agent_harness::prelude::{
     invoke_v2,
 };
 use quantum_agent_harness::quantum_agent::pregel::Input;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::*;
 use crate::agent::{AgentBuild, build_agent};
-use crate::search::SearchSession;
+use crate::search::{Disposition, SearchSession, SearchStatus};
+use crate::workflow::WorkflowSnapshot;
 
 fn graph(role: &str) -> Graph {
     let model: Arc<dyn ChatModel> = Arc::new(GenericFakeChatModel::new([json!("ready")]));
@@ -38,6 +39,119 @@ fn reduce(graph: &Graph, key: &str, left: Value, right: Value) -> Result<Value, 
     reducer(&CVal::json(left), &CVal::json(right)).map(|value| value.to_value())
 }
 
+fn updates(state: Value, config: Value) -> Option<Map<String, Value>> {
+    session_update(state.as_object().unwrap(), config.as_object())
+        .unwrap()
+        .map(|changes| changes.into_iter().collect())
+}
+
+fn saved_search(run_id: &str, terminal: bool) -> String {
+    let mut session = SearchSession::new(
+        "thread".into(),
+        run_id.into(),
+        "2026-10-25T00:00:00Z".into(),
+    );
+    if terminal {
+        session.status = SearchStatus::Terminal;
+        session.disposition = Some(Disposition::BudgetExhausted);
+    }
+    serde_json::to_string(&session).unwrap()
+}
+
+#[test]
+fn pending_search_and_terminal_receipt_survive_conversational_turns() {
+    for terminal in [false, true] {
+        let saved = saved_search("original", terminal);
+        let update = updates(
+            json!({"messages":[{"role":"user","content":"status?"}],"search_state":saved,"search_receipt":"old receipt","search_turn_active":true}),
+            json!({"thread_id":"thread"}),
+        ).unwrap();
+        assert_eq!(
+            update,
+            Map::from_iter([("search_turn_active".into(), json!(false))])
+        );
+    }
+}
+
+#[test]
+fn explicit_search_reuses_pending_run_and_restarts_terminal_run() {
+    let config = json!({"search_policy_version":2,"thread_id":"thread"});
+    let pending = updates(
+        json!({"messages":[{"role":"user","content":"continue"}],"search_state":saved_search("pending",false),"search_receipt":"old receipt"}),
+        config.clone(),
+    ).unwrap();
+    assert_eq!(
+        pending,
+        Map::from_iter([("search_turn_active".into(), json!(true))])
+    );
+
+    let terminal = updates(
+        json!({"messages":[{"role":"user","content":"new search"}],"search_state":saved_search("finished",true),"search_receipt":"old receipt"}),
+        config,
+    ).unwrap();
+    assert_eq!(terminal["search_turn_active"], true);
+    assert_eq!(terminal["search_receipt"], "");
+    let next: SearchSession =
+        serde_json::from_str(terminal["search_state"].as_str().unwrap()).unwrap();
+    assert_ne!(next.run_id, "finished");
+    assert_eq!(next.disposition, None);
+}
+
+#[test]
+fn workflow_eligibility_skips_legacy_and_populated_objectives() {
+    let legacy = WorkflowSnapshot::from_source(
+        "---\nid: legacy\nversion: '1'\ndescription: Legacy\nstages: []\n---\n\n## Common\nLegacy"
+            .into(),
+    )
+    .unwrap();
+    let pin = serde_json::to_string(&legacy).unwrap();
+    assert!(updates(json!({"workflow_snapshot":pin}), json!({})).is_none());
+    assert!(updates(json!({"objectives":[{"id":"OBJ-1"}]}), json!({})).is_none());
+    assert!(updates(json!({"objectives":[]}), json!({})).is_some());
+    assert!(updates(json!({"objectives":{}}), json!({})).is_some());
+}
+
+#[test]
+fn tool_work_since_last_operator_message_activates_only_that_turn() {
+    let tool_call = |name: &str| json!({"id":"call-1","name":name,"args":{}});
+    let work = updates(
+        json!({"messages":[{"role":"user","content":"assess"},{"role":"assistant","content":"","tool_calls":[tool_call("execute")]}]}),
+        json!({}),
+    ).unwrap();
+    assert_eq!(work["search_turn_active"], true);
+    let read_only = updates(
+        json!({"messages":[{"role":"user","content":"status"},{"role":"assistant","content":"","tool_calls":[tool_call("load_opplan")]}]}),
+        json!({}),
+    ).unwrap();
+    assert_eq!(read_only["search_turn_active"], false);
+    let next_human = updates(
+        json!({"messages":[{"role":"user","content":"assess"},{"role":"assistant","content":"","tool_calls":[tool_call("execute")]},{"role":"user","content":"hello"}],"search_turn_active":true}),
+        json!({}),
+    ).unwrap();
+    assert_eq!(next_human["search_turn_active"], false);
+}
+
+#[test]
+fn autohunt_requires_a_target_beyond_direct_scope() {
+    let state = json!({"messages":[{"role":"user","content":"assess"}]});
+    assert_eq!(
+        updates(
+            state.clone(),
+            json!({"target_type":"direct_scope","target_value":"example.com"})
+        )
+        .unwrap()["search_turn_active"],
+        false
+    );
+    assert_eq!(
+        updates(
+            state,
+            json!({"target_type":"web_url","target_value":"https://example.com"})
+        )
+        .unwrap()["search_turn_active"],
+        true
+    );
+}
+
 #[tokio::test]
 async fn coordinator_starts_pending_search_without_activating_a_conversation() {
     let result = Arc::new(graph("decepticon"))
@@ -54,11 +168,11 @@ async fn coordinator_starts_pending_search_without_activating_a_conversation() {
 
 #[tokio::test]
 async fn explicit_search_is_active_and_unsupported_policy_does_not_bootstrap() {
-    let graph = Arc::new(graph("decepticon"));
+    let explicit_graph = Arc::new(graph("decepticon"));
     let saver = Saver::memory();
     let input = Input::Value(json!({"messages":[{"role":"user","content":"search"}]}));
     let result = invoke_v2(
-        &graph,
+        &explicit_graph,
         &saver,
         "explicit-search",
         input.clone(),
@@ -69,15 +183,15 @@ async fn explicit_search_is_active_and_unsupported_policy_does_not_bootstrap() {
     )
     .await
     .expect("explicit search runs");
-    let state: SearchSession = serde_json::from_str(result.value["search_state"].as_str().unwrap())
-        .unwrap();
+    let state: SearchSession =
+        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(state.run_id, "run-1");
     assert_eq!(state.thread_id, "explicit-search");
     assert_eq!(state.max_dispatches.unwrap().get(), 3);
     assert_eq!(result.value["search_turn_active"], true);
 
     let unsupported = invoke_v2(
-        &graph,
+        &Arc::new(graph("decepticon")),
         &saver,
         "unsupported-search",
         input,
@@ -88,7 +202,12 @@ async fn explicit_search_is_active_and_unsupported_policy_does_not_bootstrap() {
     )
     .await
     .expect("unsupported version skips search middleware");
-    assert!(unsupported.value.get("search_state").is_none_or(Value::is_null));
+    assert!(
+        unsupported
+            .value
+            .get("search_state")
+            .is_none_or(Value::is_null)
+    );
 }
 
 #[tokio::test]
@@ -135,12 +254,22 @@ async fn coordinator_registers_seven_protected_python_checkpoint_fields() {
         .invoke(input)
         .await
         .expect("graph runs");
-    for key in PROTECTED {
+    for key in [
+        "artifact_registry",
+        "search_last_review",
+        "search_task_events",
+        "search_recovery_events",
+    ] {
         assert!(
             result.value.get(key).is_none_or(Value::is_null),
             "external input populated protected {key}"
         );
     }
+    let created: SearchSession =
+        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+    assert_ne!(created.run_id, "attacker session");
+    assert_eq!(result.value["search_turn_active"], false);
+    assert_eq!(result.value["search_receipt"], "");
     let specialist = graph("recon");
     for key in PROTECTED {
         assert!(
