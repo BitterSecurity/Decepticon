@@ -1,5 +1,3 @@
-//! Protected coordinator checkpoint channels for the Python search contract.
-
 use std::sync::Arc;
 
 use indexmap::IndexMap;
