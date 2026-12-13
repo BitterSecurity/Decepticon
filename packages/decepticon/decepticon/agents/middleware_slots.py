@@ -440,9 +440,6 @@ def _make_prompt_caching(**_: Any):
 
 
 def _make_patch_tool_calls(**_: Any):
-    # Subclass of deepagents' PatchToolCallsMiddleware that also
-    # synthesizes ids for id-less tool calls (issue #1321) before tool
-    # execution can construct a ToolMessage with a None id.
     return ToolCallIdSanitizingMiddleware()
 
 

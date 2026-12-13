@@ -11,12 +11,13 @@ execution, while leaving well-formed calls untouched.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Annotated
+from typing import Annotated, Any, Self
 
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langchain_core.tools.base import InjectedToolCallId
 from langgraph.types import Command
+from pydantic import ValidationError
 
 from decepticon.middleware.tool_call_ids import (
     ToolCallIdSanitizingMiddleware,
@@ -42,7 +43,6 @@ class TestSanitizeToolCallIds:
         assert changed is True
         new_id = sanitized[0].tool_calls[0]["id"]
         assert isinstance(new_id, str) and new_id.startswith("call_")
-        # The original message is not mutated.
         assert msg.tool_calls[0]["id"] is None
 
     def test_preserves_existing_ids_and_objects(self) -> None:
@@ -50,7 +50,6 @@ class TestSanitizeToolCallIds:
         sanitized, changed = sanitize_tool_call_ids([msg])
         assert changed is True
         assert sanitized[0].tool_calls[0]["id"] == "call_real"
-        assert sanitized[0].tool_calls[1]["id"] != None  # noqa: E711
         assert isinstance(sanitized[0].tool_calls[1]["id"], str)
 
     def test_no_change_when_all_ids_present(self) -> None:
@@ -72,13 +71,12 @@ class TestSanitizeToolCallIds:
         assert sanitized[0] is human
 
     def test_synthesized_id_constructs_valid_tool_message(self) -> None:
-        # The exact crash from issue #1321.
         msg = _ai_with_tool_calls(_tc("bash", None))
         sanitized, _ = sanitize_tool_call_ids([msg])
         tool_call_id = sanitized[0].tool_calls[0]["id"]
         tool_message = ToolMessage(content="ok", tool_call_id=tool_call_id)
         assert tool_message.tool_call_id == tool_call_id
-        with pytest.raises(Exception):  # noqa: B017 - pydantic ValidationError
+        with pytest.raises(ValidationError):
             ToolMessage(content="ok", tool_call_id=None)
 
 
@@ -175,10 +173,6 @@ class TestStreamingAssembly:
         assert merged.tool_calls[0]["args"] == {"command": "echo hi"}
 
     def test_missing_id_replay_through_agent(self) -> None:
-        # Equivalent integration replay for a gateway whose stream:true
-        # deltas never carry an id: the merged call has id=None, and the
-        # run must still execute the tool instead of crashing when the
-        # matching ToolMessage is constructed.
         from langchain.agents import create_agent
         from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
         from langchain_core.tools import tool
@@ -189,7 +183,7 @@ class TestStreamingAssembly:
             return text.upper()
 
         class FakeToolModel(GenericFakeChatModel):
-            def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN202
+            def bind_tools(self, tools: Any, **kwargs: Any) -> Self:
                 return self
 
         model = FakeToolModel(
@@ -282,7 +276,7 @@ class TestStreamingAssembly:
             return text.upper()
 
         class FakeToolModel(GenericFakeChatModel):
-            def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN202
+            def bind_tools(self, tools: Any, **kwargs: Any) -> Self:
                 return self
 
         model = FakeToolModel(
@@ -317,7 +311,6 @@ class TestStreamingAssembly:
         result = agent.invoke({"messages": [{"role": "user", "content": "say hi"}]})
         ai = next(m for m in result["messages"] if isinstance(m, AIMessage))
         tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
-        # The well-formed call keeps its id; only the id-less call is synthesized.
         assert ai.tool_calls[0]["id"] == "call_real"
         generated_id = ai.tool_calls[1]["id"]
         assert isinstance(generated_id, str) and generated_id.startswith("call_")
@@ -333,7 +326,6 @@ class TestStreamingAssembly:
         from langchain.agents import create_agent
         from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
         from langchain_core.tools import tool
-        from pydantic import ValidationError
 
         @tool
         def echo2(text: str, tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
@@ -343,7 +335,7 @@ class TestStreamingAssembly:
             )
 
         class FakeToolModel(GenericFakeChatModel):
-            def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN202
+            def bind_tools(self, tools: Any, **kwargs: Any) -> Self:
                 return self
 
         def make_model() -> FakeToolModel:
