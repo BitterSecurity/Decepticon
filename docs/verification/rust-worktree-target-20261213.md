@@ -41,16 +41,23 @@ manual pruning.
 - `scripts/dev-rust.sh --print-target-dir extra`: exits 2 with usage.
 - `CARGO_TARGET_DIR=/tmp/op-chosen scripts/dev-rust.sh --print-target-dir`:
   prints the override unchanged.
-- `uv run pytest tests/ci/test_dev_rust_worktree_target.py -q`: see PR body
-  for the recorded result (unit cases plus a two-worktree integration case
-  that builds divergent `wt_sentinel` integration tests through the wrapper
-  and checks each worktree runs only its own test).
+- `uv run pytest tests/ci/test_dev_rust_worktree_target.py -q`: 5 passed.
+  The integration case builds divergent `wt_sentinel` integration tests
+  through the wrapper in two scratch worktrees (same package name and
+  layout, std-only crate) and checks each worktree runs only its own test.
+  A first version built the real `decepticon-quantum-runtime` crate and
+  failed locally with `Disk quota exceeded` while compiling its dependency
+  tree into the new per-worktree target; that is an environment limit, not
+  a wrapper failure, so the committed proof uses the scratch crate. The
+  unit cases (distinct paths, stability, override, usage exit) need no
+  cargo build.
 
 ## Limits
 
-- The integration case needs a network fetch for the `openshell-sdk` git
-  dependency on a cold `CARGO_HOME`; it is marked `integration` and runs
-  under the repository's normal pytest lanes when cargo is available.
+- The integration case is marked `integration`; it needs cargo on PATH and
+  skips cleanly without it. It does not build the real quantum-agent
+  dependency tree (several GiB, plus a network fetch for the
+  `openshell-sdk` git dependency on a cold `CARGO_HOME`).
 - Disk growth: one target directory per active worktree instead of one per
   clone. Registry/git caches under `CARGO_HOME` are not duplicated. Expected
   growth is roughly one additional built workspace per concurrent worktree;

@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -44,7 +45,7 @@ def print_target(cwd: Path, env: dict[str, str] | None = None) -> Path:
 
 
 @pytest.fixture()
-def linked_worktree(tmp_path: Path) -> Path:
+def linked_worktree(tmp_path: Path) -> Iterator[Path]:
     """A second worktree of this clone, created with real git plumbing."""
     if not (ROOT / SENTINEL).exists():
         pytest.skip("quantum-agent manifest not present in this checkout")
@@ -95,47 +96,117 @@ def test_print_target_rejects_extra_arguments(linked_worktree: Path) -> None:
     assert proc.returncode == 2
 
 
-def make_divergent_test(worktree_root: Path, test_name: str, marker: int) -> None:
-    tests_dir = worktree_root / "runtime/quantum-agent/tests"
+CRATE_TOML = (
+    '[package]\nname = "decepticon-quantum-runtime"\nversion = "0.0.0"\n'
+    'edition = "2021"\npublish = false\n'
+)
+
+
+def write_sentinel_test(repo: Path, test_name: str, marker: int) -> Path:
+    tests_dir = repo / "runtime/quantum-agent/tests"
     tests_dir.mkdir(parents=True, exist_ok=True)
-    (tests_dir / "wt_sentinel.rs").write_text(
+    test_file = tests_dir / "wt_sentinel.rs"
+    test_file.write_text(
         f"#[test]\nfn {test_name}() {{\n    assert_eq!({marker}, {marker});\n}}\n",
         encoding="utf-8",
     )
+    return test_file
+
+
+def init_scratch_repo(path: Path) -> None:
+    manifest_dir = path / "runtime/quantum-agent/src"
+    manifest_dir.mkdir(parents=True)
+    (path / "runtime/quantum-agent/Cargo.toml").write_text(CRATE_TOML, encoding="utf-8")
+    (manifest_dir / "lib.rs").write_text("", encoding="utf-8")
+    for command in (
+        ["init", "-q", "-b", "main"],
+        ["add", "-A"],
+        [
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "scratch",
+        ],
+    ):
+        subprocess.run(
+            ["git", *command],
+            cwd=path,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=True,
+        )
 
 
 @pytest.mark.integration
 def test_linked_worktree_does_not_execute_main_worktree_test_binary(
-    linked_worktree: Path,
+    tmp_path: Path,
 ) -> None:
+    """Two scratch worktrees, one wrapper: each runs only its own test.
+
+    The scratch repo mirrors the wrapper's expected layout (same package
+    name, `runtime/quantum-agent/Cargo.toml`) with a std-only crate, so the
+    proof exercises target-directory isolation without building the real
+    dependency tree.
+    """
     if shutil.which("cargo") is None:
         pytest.skip("cargo not available")
-    make_divergent_test(ROOT, "only_in_main_worktree", 1)
-    make_divergent_test(linked_worktree, "only_in_linked_worktree", 2)
-    linked_tests = linked_worktree / "runtime/quantum-agent/tests/wt_sentinel.rs"
-    # Source older than any artifact the other worktree could have built:
-    # cargo must not trust mtime alone across divergent checkouts.
-    old = linked_tests.stat().st_atime
-    os.utime(linked_tests, (old, old - 86_400))
+    main_repo = tmp_path / "scratch-main"
+    main_repo.mkdir()
+    init_scratch_repo(main_repo)
+    linked_repo = tmp_path / "scratch-linked"
+    subprocess.run(
+        ["git", "worktree", "add", "--detach", str(linked_repo), "HEAD"],
+        cwd=main_repo,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
     try:
-        env = {"DECEPTICON_BUILD_SLOT": ""}
-        main_run = run(
-            ["test", "--test", "wt_sentinel", "only_in_main"],
-            ROOT,
-            env,
-        )
+        write_sentinel_test(main_repo, "only_in_main_worktree", 1)
+        linked_test = write_sentinel_test(linked_repo, "only_in_linked_worktree", 2)
+        # Source older than any artifact the other worktree could have
+        # built: cargo must not trust mtime alone across divergent trees.
+        old = linked_test.stat().st_atime
+        os.utime(linked_test, (old, old - 86_400))
+        env = {
+            "DECEPTICON_BUILD_SLOT": "",
+            "CARGO_HOME": str(tmp_path / "cargo-home"),
+        }
+
+        def wrapper_test(repo: Path, pattern: str) -> subprocess.CompletedProcess[str]:
+            full_env = dict(os.environ)
+            full_env.pop("CARGO_TARGET_DIR", None)
+            full_env.update(env)
+            return subprocess.run(
+                [str(WRAPPER), "test", "--test", "wt_sentinel", pattern],
+                cwd=repo,
+                env=full_env,
+                capture_output=True,
+                text=True,
+                timeout=900,
+                check=False,
+            )
+
+        main_run = wrapper_test(main_repo, "only_in_main")
         assert main_run.returncode == 0, main_run.stdout + main_run.stderr
         assert "only_in_main_worktree" in main_run.stdout
 
-        linked_run = run(
-            ["test", "--test", "wt_sentinel", "only_in_linked"],
-            linked_worktree,
-            env,
-        )
+        linked_run = wrapper_test(linked_repo, "only_in_linked")
         assert linked_run.returncode == 0, linked_run.stdout + linked_run.stderr
         assert "only_in_linked_worktree" in linked_run.stdout
         assert "only_in_main_worktree" not in linked_run.stdout
     finally:
-        sentinel = ROOT / "runtime/quantum-agent/tests/wt_sentinel.rs"
-        sentinel.unlink(missing_ok=True)
-        linked_tests.unlink(missing_ok=True)
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", str(linked_repo)],
+            cwd=main_repo,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
