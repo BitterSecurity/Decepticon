@@ -611,12 +611,12 @@ mod tests {
         let service = Arc::new(test_service(root.path(), endpoints));
         let backend: BackendRef = Arc::new(StateBackend);
         assert!(
-            roles::standard_tools("exploit", &[], &[], &backend)
+            roles::standard_tools("exploit", &[], &[], &[], &backend)
                 .iter()
                 .any(|tool| tool.name() == "cve_lookup")
         );
         assert!(
-            roles::standard_tools("recon", &[], &[], &backend)
+            roles::standard_tools("recon", &[], &[], &[], &backend)
                 .iter()
                 .all(|tool| tool.name() != "cve_lookup")
         );

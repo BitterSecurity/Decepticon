@@ -16,7 +16,12 @@ import json
 import sys
 from pathlib import Path
 
-from decepticon_sandbox.browser.contract import BrowserContractError, BrowserRequest, BrowserResult
+from decepticon_sandbox.browser.contract import (
+    MAX_REQUEST_BYTES,
+    BrowserContractError,
+    BrowserRequest,
+    BrowserResult,
+)
 from decepticon_sandbox.browser.provider import (
     DEFAULT_PROVIDER,
     UnknownProviderError,
@@ -41,7 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     call = sub.add_parser("call")
     call.add_argument("--workspace", required=True)
     call.add_argument("--provider", default=DEFAULT_PROVIDER)
-    call.add_argument("--request-b64", required=True)
+    request_source = call.add_mutually_exclusive_group(required=True)
+    request_source.add_argument("--request-b64")
+    request_source.add_argument("--request-stdin", action="store_true")
     stop = sub.add_parser("shutdown")
     stop.add_argument("--workspace", required=True)
     stop.add_argument("--provider", default=DEFAULT_PROVIDER)
@@ -60,10 +67,13 @@ def main(argv: list[str] | None = None) -> int:
             provider.shutdown()
             result = BrowserResult(ok=True, action=action, provider=provider.name)
         else:
-            try:
-                raw = base64.urlsafe_b64decode(args.request_b64.encode())
-            except (binascii.Error, ValueError) as exc:
-                raise BrowserContractError(f"request is not base64url: {exc}") from exc
+            if args.request_stdin:
+                raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
+            else:
+                try:
+                    raw = base64.urlsafe_b64decode(args.request_b64.encode())
+                except (binascii.Error, ValueError) as exc:
+                    raise BrowserContractError(f"request is not base64url: {exc}") from exc
             request = BrowserRequest.from_json(raw)
             action = request.action
             if action != "capabilities" and action not in provider.capabilities():

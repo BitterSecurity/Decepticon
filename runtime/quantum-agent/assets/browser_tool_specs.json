@@ -1,0 +1,1021 @@
+[
+  {
+    "name": "browser_navigate",
+    "action": "navigate",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "description": "Absolute in-scope http(s) URL",
+          "title": "Url",
+          "type": "string"
+        },
+        "wait_until": {
+          "anyOf": [
+            {
+              "enum": [
+                "load",
+                "domcontentloaded",
+                "networkidle0"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wait Until"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "NavigateArgs",
+      "type": "object"
+    },
+    "description": "Open an in-scope URL in the engagement browser and wait for it to load."
+  },
+  {
+    "name": "browser_back",
+    "action": "back",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "Go back in the active tab's history."
+  },
+  {
+    "name": "browser_forward",
+    "action": "forward",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "Go forward in the active tab's history."
+  },
+  {
+    "name": "browser_reload",
+    "action": "reload",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "Reload the active tab."
+  },
+  {
+    "name": "browser_snapshot",
+    "action": "snapshot",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_chars": {
+          "anyOf": [
+            {
+              "maximum": 40000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Chars"
+        }
+      },
+      "title": "TextBudgetArgs",
+      "type": "object"
+    },
+    "description": "Read URL, title, actionable element refs (e1, e2, ...), control states and visible text. Take a fresh snapshot before using refs."
+  },
+  {
+    "name": "browser_markdown",
+    "action": "markdown",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_chars": {
+          "anyOf": [
+            {
+              "maximum": 40000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Chars"
+        }
+      },
+      "title": "TextBudgetArgs",
+      "type": "object"
+    },
+    "description": "Read the current page as Markdown."
+  },
+  {
+    "name": "browser_links",
+    "action": "links",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit"
+        },
+        "internal_only": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Internal Only"
+        }
+      },
+      "title": "LinksArgs",
+      "type": "object"
+    },
+    "description": "List anchor links on the current page."
+  },
+  {
+    "name": "browser_forms",
+    "action": "forms",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "List forms with action, method and inputs."
+  },
+  {
+    "name": "browser_search_text",
+    "action": "search_text",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "case_sensitive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Sensitive"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit"
+        },
+        "context_chars": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Chars"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "SearchTextArgs",
+      "type": "object"
+    },
+    "description": "Find text matches with surrounding context on the current page."
+  },
+  {
+    "name": "browser_click",
+    "action": "click",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Element ref (e.g. 'e3') from browser_snapshot",
+          "title": "Ref"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSS selector when no ref is available",
+          "title": "Selector"
+        }
+      },
+      "title": "TargetArgs",
+      "type": "object"
+    },
+    "description": "Click an element by ref (preferred) or CSS selector."
+  },
+  {
+    "name": "browser_fill",
+    "action": "fill",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Element ref (e.g. 'e3') from browser_snapshot",
+          "title": "Ref"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSS selector when no ref is available",
+          "title": "Selector"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "FillArgs",
+      "type": "object"
+    },
+    "description": "Set an input's value by ref or selector."
+  },
+  {
+    "name": "browser_type_text",
+    "action": "type_text",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Element ref (e.g. 'e3') from browser_snapshot",
+          "title": "Ref"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSS selector when no ref is available",
+          "title": "Selector"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TypeTextArgs",
+      "type": "object"
+    },
+    "description": "Type text into an input (appends) by ref or selector."
+  },
+  {
+    "name": "browser_press",
+    "action": "press",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "Key name, e.g. Enter, Tab, Escape",
+          "title": "Key",
+          "type": "string"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "PressArgs",
+      "type": "object"
+    },
+    "description": "Dispatch a key press on an element or the document."
+  },
+  {
+    "name": "browser_select",
+    "action": "select",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "title": "Selector",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "selector",
+        "value"
+      ],
+      "title": "SelectArgs",
+      "type": "object"
+    },
+    "description": "Choose an option of a <select> element."
+  },
+  {
+    "name": "browser_fill_form",
+    "action": "fill_form",
+    "schema": {
+      "$defs": {
+        "FormField": {
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ref"
+            },
+            "selector": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Selector"
+            },
+            "value": {
+              "title": "Value",
+              "type": "string"
+            },
+            "type": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "text",
+                    "check",
+                    "uncheck",
+                    "select"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Type"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "title": "FormField",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/FormField"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "submit_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Submit Ref"
+        },
+        "submit_selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Submit Selector"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "title": "FillFormArgs",
+      "type": "object"
+    },
+    "description": "Fill several fields and optionally click a submit element."
+  },
+  {
+    "name": "browser_scroll",
+    "action": "scroll",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "top",
+                "bottom",
+                "up",
+                "down",
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Amount"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        }
+      },
+      "title": "ScrollArgs",
+      "type": "object"
+    },
+    "description": "Scroll the page or bring an element into view."
+  },
+  {
+    "name": "browser_wait",
+    "action": "wait",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "JS expression that becomes truthy",
+          "title": "Function"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 120,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        }
+      },
+      "title": "WaitArgs",
+      "type": "object"
+    },
+    "description": "Wait for a selector, a text, or a JS condition."
+  },
+  {
+    "name": "browser_evaluate",
+    "action": "evaluate",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "title": "Expression",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "anyOf": [
+            {
+              "maximum": 120000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout Ms"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "title": "EvaluateArgs",
+      "type": "object"
+    },
+    "description": "Evaluate JavaScript in the page and return the result."
+  },
+  {
+    "name": "browser_network_list",
+    "action": "network_list",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "List network requests made by the current page."
+  },
+  {
+    "name": "browser_console_list",
+    "action": "console_list",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "List console messages of the current page."
+  },
+  {
+    "name": "browser_cookies_get",
+    "action": "cookies_get",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Domain"
+        }
+      },
+      "title": "CookiesGetArgs",
+      "type": "object"
+    },
+    "description": "List cookies in the browser jar."
+  },
+  {
+    "name": "browser_cookie_set",
+    "action": "cookie_set",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "secure": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secure"
+        },
+        "http_only": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Http Only"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "domain"
+      ],
+      "title": "CookieSetArgs",
+      "type": "object"
+    },
+    "description": "Add or replace a cookie."
+  },
+  {
+    "name": "browser_cookies_clear",
+    "action": "cookies_clear",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "Remove every cookie."
+  },
+  {
+    "name": "browser_storage_export",
+    "action": "storage_export",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "default": "default",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "title": "StorageArgs",
+      "type": "object"
+    },
+    "description": "Save cookies + local/session storage to a private workspace file (returns the path, not the secrets)."
+  },
+  {
+    "name": "browser_storage_import",
+    "action": "storage_import",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "default": "default",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "title": "StorageArgs",
+      "type": "object"
+    },
+    "description": "Restore a session saved by browser_storage_export."
+  },
+  {
+    "name": "browser_tab_new",
+    "action": "tab_new",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional in-scope http(s) URL",
+          "title": "Url"
+        }
+      },
+      "title": "TabNewArgs",
+      "type": "object"
+    },
+    "description": "Open a new tab, optionally at an in-scope URL."
+  },
+  {
+    "name": "browser_tab_list",
+    "action": "tab_list",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "List open tabs."
+  },
+  {
+    "name": "browser_tab_switch",
+    "action": "tab_switch",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "tab_id": {
+          "title": "Tab Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab_id"
+      ],
+      "title": "TabIdArgs",
+      "type": "object"
+    },
+    "description": "Make a tab active."
+  },
+  {
+    "name": "browser_tab_close",
+    "action": "tab_close",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "tab_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tab Id"
+        }
+      },
+      "title": "TabCloseArgs",
+      "type": "object"
+    },
+    "description": "Close a tab (default: the active tab)."
+  },
+  {
+    "name": "browser_screenshot",
+    "action": "screenshot",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "anyOf": [
+            {
+              "maximum": 32768,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "maximum": 32768,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        }
+      },
+      "title": "ScreenshotArgs",
+      "type": "object"
+    },
+    "description": "Capture the viewport as PNG evidence under <workspace>/evidence/browser/."
+  },
+  {
+    "name": "browser_pdf",
+    "action": "pdf",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "landscape": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Landscape"
+        },
+        "print_background": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Print Background"
+        }
+      },
+      "title": "PdfArgs",
+      "type": "object"
+    },
+    "description": "Export the page as PDF evidence under <workspace>/evidence/browser/."
+  },
+  {
+    "name": "browser_close",
+    "action": "close",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "Close the current page and reset its state."
+  },
+  {
+    "name": "browser_capabilities",
+    "action": "capabilities",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoArgs",
+      "type": "object"
+    },
+    "description": "List the actions the configured browser provider implements."
+  }
+]

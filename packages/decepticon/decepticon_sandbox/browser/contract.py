@@ -58,7 +58,7 @@ ACTIONS: frozenset[str] = frozenset(
 #: Actions whose ``url`` argument names a network destination.
 URL_ACTIONS: frozenset[str] = frozenset({"navigate", "tab_new"})
 
-#: Upper bound for one request document (argv-safe after base64).
+#: Upper bound for one request document, including the stdin runner path.
 MAX_REQUEST_BYTES = 256 * 1024
 #: Upper bound for text returned to the agent per action.
 MAX_TEXT_CHARS = 40_000

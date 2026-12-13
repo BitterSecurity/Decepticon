@@ -266,14 +266,32 @@ impl SandboxDaemonClient {
         command: &str,
         timeout: Option<i64>,
     ) -> Result<ExecuteResponse, String> {
+        self.execute_request(command, timeout, None).await
+    }
+
+    pub async fn execute_with_stdin(
+        &self,
+        command: &str,
+        timeout: Option<i64>,
+        stdin: &[u8],
+    ) -> Result<ExecuteResponse, String> {
+        self.execute_request(command, timeout, Some(stdin)).await
+    }
+
+    async fn execute_request(
+        &self,
+        command: &str,
+        timeout: Option<i64>,
+        stdin: Option<&[u8]>,
+    ) -> Result<ExecuteResponse, String> {
         let request_timeout = timeout.map_or(self.timeout, |seconds| seconds as f64 + 10.0);
+        let mut body = json!({"command": command, "timeout": timeout});
+        if let Some(stdin) = stdin {
+            body["stdin_b64"] = json!(STANDARD.encode(stdin));
+        }
         let data = self
             .transport
-            .request(
-                "/execute",
-                json!({"command": command, "timeout": timeout}),
-                request_timeout,
-            )
+            .request("/execute", body, request_timeout)
             .await?;
         Ok(ExecuteResponse {
             output: string(&data, "output")?.into(),
@@ -578,6 +596,19 @@ mod tests {
         assert_eq!(
             fake.last(),
             ("/execute".into(), json!({"command":"ls","timeout":5}), 15.0)
+        );
+        let stdin_result = client
+            .execute_with_stdin("cat", Some(5), b"{\"action\":\"back\"}")
+            .await
+            .expect("execute stdin");
+        assert_eq!(stdin_result.output, "files");
+        assert_eq!(
+            fake.last(),
+            (
+                "/execute".into(),
+                json!({"command":"cat","timeout":5,"stdin_b64":"eyJhY3Rpb24iOiJiYWNrIn0="}),
+                15.0
+            )
         );
 
         let uploaded = client

@@ -97,3 +97,22 @@ This measures image startup, registration, role-visible tool contracts and
 model transport; the live Neo4j test above separately measures tool execution
 and engagement isolation. No CLI/TUI run or real provider turn was performed
 for this PR; those remain part of the v3.0.0 product parity gate.
+
+A further image run made the mock model request `kg_stats` through the real
+`osint_operator` Quantum graph. With no `kg_engagement` state, the API
+returned `kg_engagement is not set on agent state`. Supplying a synthetic
+engagement in the API input returned HTTP 200 with four messages: human,
+assistant tool call, `kg_stats` tool result, and final assistant. The tool
+result reported `nodes: 0`, `edges: 0`, and `backend: neo4j` inside the
+runtime's untrusted-output wrapper. The model endpoint received a second
+completion request containing the tool result. This exercises the new tool
+through the Quantum graph and live database without a target scan.
+
+## Browser stack source verification
+
+An earlier #1286 combined source (`63171564`) passed five focused OSINT KG
+tests, the serial Rust library suite with 378 passing tests and seven
+environment-dependent ignores, and library/binary Clippy with `-D warnings`.
+Those results predate this latest main integration. The browser bridge's
+current-source test and admitted flow are tracked in its own verification
+record.

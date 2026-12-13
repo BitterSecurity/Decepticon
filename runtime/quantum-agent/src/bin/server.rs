@@ -6,6 +6,7 @@ use decepticon_quantum_runtime::{
     AgentBuild,
     agent::prompt,
     bash::admitted_bash_tools,
+    browser::admitted_browser_tools,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
     build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
     build_delegated_agent_with_kg,
@@ -41,6 +42,7 @@ struct SpecialistEnvironment {
     admitted_backend: Option<BackendRef>,
     bash_tools: Vec<ToolRef>,
     web_tools: Vec<ToolRef>,
+    browser_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
 
     kg: Option<Arc<KgGraphServices>>,
@@ -205,6 +207,7 @@ struct OpenShellGraphTools {
     backend: BackendRef,
     bash: Vec<ToolRef>,
     web: Vec<ToolRef>,
+    browser: Vec<ToolRef>,
     notification: MiddlewareRef,
 }
 
@@ -239,8 +242,13 @@ impl SpecialistEnvironment {
             specialist_prompt.push_str("\n\n");
             specialist_prompt.push_str(notice);
         }
-        let mut tools =
-            roles::tools_for_role(name, &self.bash_tools, &self.web_tools, &self.backend);
+        let mut tools = roles::tools_for_role(
+            name,
+            &self.bash_tools,
+            &self.web_tools,
+            &self.browser_tools,
+            &self.backend,
+        );
         let kg_context = if let Some(kg) = &self.kg {
             let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
             for kind in manifest {
@@ -399,7 +407,13 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     Ok(Some(OpenShellGraphTools {
         backend: admitted_engagement_backend(resolver.clone()),
         bash: admitted_bash_tools(resolver.clone()),
+
         web: public_web_tools(public_web),
+        browser: admitted_browser_tools(
+            resolver.clone(),
+            &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
+        ),
+
         notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
     }))
 }
@@ -455,12 +469,12 @@ fn main() {
             .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
         #[cfg(unix)]
         let opscontrol = opscontrol.map(Arc::new);
-
         let (
             backend,
             admitted_backend,
             specialist_bash_tools,
             specialist_web_tools,
+            specialist_browser_tools,
             sandbox_notification,
         ) = openshell_graph_tools()?
             .map(|tools| {
@@ -469,12 +483,21 @@ fn main() {
                     Some(tools.backend),
                     tools.bash,
                     tools.web,
+                    tools.browser,
                     Some(tools.notification),
                 )
             })
-            .unwrap_or_else(|| (Arc::new(StateBackend), None, Vec::new(), Vec::new(), None));
+            .unwrap_or_else(|| {
+                (
+                    Arc::new(StateBackend),
+                    None,
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    None,
+                )
+            });
         let kg = optional_kg(kg_graph_services());
-
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
             model_template: template.clone(),
@@ -483,6 +506,7 @@ fn main() {
             admitted_backend,
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
+            browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
             kg,
             budget: budget.clone(),
