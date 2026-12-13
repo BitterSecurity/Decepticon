@@ -35,15 +35,6 @@ Windows C: free space was 5,261,754,368 bytes after those checks, below the
 user-set 5 GiB build admission. Current-head Cargo tests/Clippy, live
 Neo4j isolation, final image, and CLI/TUI behavior remain unmeasured.
 
-
-## Stacked browser-source verification (2026-12-08)
-
-On #1286 code head `63171564`, which includes updated #1285, the focused
-`kg_compat::tests` passed 5/5 and the serial Rust library suite passed 378
-with seven existing environment-dependent ignores. Library/binary Clippy
-passed with `-D warnings`. The exact #1285 standalone head still needs its
-own Cargo run; live Neo4j isolation remains unmeasured.
-
 ## Current main source integration (2026-12-13)
 
 Merged main `2248489db3db1be6f77829a77600186c860e3000` into the clean
@@ -65,3 +56,63 @@ The live Neo4j test now includes a high-severity query for each of two
 engagements, with a low-severity left-side control. That extension has not
 yet run against Neo4j. Current-head Rust and real API verification remain
 required before the draft can be marked ready.
+
+## Live Neo4j isolation on the current stacked source (2026-12-13)
+
+The ignored Rust test
+`research::kg_compat::live_tests::two_engagements_cannot_read_or_link_each_others_ids`
+passed 1/1 in 11.54 seconds on branch head `c15cfbce` through the shared
+build slot. It connected to an isolated Neo4j 5.26.28 container through
+loopback Bolt port 17692 with a 2 GiB tmpfs data directory. The test created
+two engagement namespaces, rejected a cross-engagement edge and foreign-node
+lookup, kept local edge IDs idempotent, and returned separate node/edge
+statistics. Its newly added cases also filtered high and critical
+Vulnerability nodes per engagement while excluding the left low-severity
+control. The disposable database contains synthetic fixture data only and
+will be removed after the remaining KG tests. Full current-head Rust checks,
+current image/API behavior and CLI/TUI parity are still required.
+
+The locked serial all-targets runtime suite passed on source `c742bd2d`
+through the shared build slot. It covered 403 library cases (393 passed,
+10 intentionally ignored), six checkpoint-audit tests, two reference
+hydration tests, four time-window tests, two operator-API tests, and the
+server and partial-Neo4j startup targets. The live isolation test above
+ran on `c15cfbce`; `c742bd2d` changed only this verification record.
+All-targets Clippy with `-D warnings` also passed on the same source in
+33.99 seconds. The current-source image/API turn followed below.
+
+The current-source Docker release image built through the shared slot from
+`e291b7ff`. Its image ID is
+`sha256:53d4db5790c8396c7f3541e80d74d6f1319fe9748df027789150f877479e398c`,
+inspect size 57,428,435 bytes, and default user `decepticon` (UID 10001).
+An isolated container used the local loopback Neo4j and an HTTP model test
+fixture through the production OpenAI-compatible model route. `/ok` returned
+HTTP 200; `/assistants/search` returned 21 registered assistants. Stateless
+`/runs/wait` returned HTTP 200 for both `osint_operator` and `exploit`.
+The model endpoint captured 15 OSINT tool definitions, including
+`kg_add_node`, `kg_add_edge`, `kg_query`, `kg_neighbors`, `kg_stats` in that
+order before `cve_lookup`. It captured 11 Exploit definitions and no KG
+compatibility tool. The model returned a benign text answer in both runs.
+This measures image startup, registration, role-visible tool contracts and
+model transport; the live Neo4j test above separately measures tool execution
+and engagement isolation. No CLI/TUI run or real provider turn was performed
+for this PR; those remain part of the v3.0.0 product parity gate.
+
+A further image run made the mock model request `kg_stats` through the real
+`osint_operator` Quantum graph. With no `kg_engagement` state, the API
+returned `kg_engagement is not set on agent state`. Supplying a synthetic
+engagement in the API input returned HTTP 200 with four messages: human,
+assistant tool call, `kg_stats` tool result, and final assistant. The tool
+result reported `nodes: 0`, `edges: 0`, and `backend: neo4j` inside the
+runtime's untrusted-output wrapper. The model endpoint received a second
+completion request containing the tool result. This exercises the new tool
+through the Quantum graph and live database without a target scan.
+
+## Browser stack source verification
+
+An earlier #1286 combined source (`63171564`) passed five focused OSINT KG
+tests, the serial Rust library suite with 378 passing tests and seven
+environment-dependent ignores, and library/binary Clippy with `-D warnings`.
+Those results predate this latest main integration. The browser bridge's
+current-source test and admitted flow are tracked in its own verification
+record.
