@@ -1,12 +1,12 @@
 /**
  * /plugins — runtime plugin bundle enable/disable.
  *
- * OSS default loads the ``standard`` bundle only (10 official agents).
+ * OSS default loads the ``standard`` bundle only (21 official graphs).
  * The ``plugins`` bundle ships extras (vulnresearch orchestrator + its
  * 5 specialists) but is off by default. /plugins lets the operator
- * toggle bundles without restarting the langgraph container — the
- * langgraph platform exposes a custom HTTP surface under
- * ``/_decepticon/bundles`` that calls ``register_graph()`` at runtime.
+ * toggle bundles without restarting the Python LangGraph container.
+ * The Rust Quantum API exposes the inventory but currently cannot toggle
+ * bundles, and marks that capability in its response.
  *
  * Usage:
  *   /plugins                  Show every bundle + enabled state
@@ -31,6 +31,7 @@ interface BundleStatus {
 
 interface ListResponse {
   bundles: BundleStatus[];
+  toggle_supported?: boolean;
 }
 
 interface ToggleResponse {
@@ -54,6 +55,11 @@ function formatList(data: ListResponse): string {
     }
   }
   lines.push("");
+  if (data.toggle_supported === false) {
+    lines.push("Bundle changes are unavailable in this Rust runtime.");
+    lines.push("Plugin graphs and runtime activation are not implemented yet.");
+    return lines.join("\n");
+  }
   lines.push("Usage:");
   lines.push("  /plugins enable <name>    Activate the bundle (runtime, no restart)");
   lines.push("  /plugins disable <name>   Drop the bundle");
@@ -122,6 +128,11 @@ const plugins: Command = {
 
     void (async () => {
       try {
+        const inventory = await getJson<ListResponse>(`${apiBase()}/_decepticon/bundles`);
+        if (inventory.toggle_supported === false) {
+          ctx.addSystemEvent("Bundle changes are unavailable in this Rust runtime. Plugin graphs and runtime activation are not implemented yet.");
+          return;
+        }
         const url = `${apiBase()}/_decepticon/bundles/${encodeURIComponent(bundle)}/${sub}`;
         const data = await getJson<ToggleResponse>(url, { method: "POST" });
 
