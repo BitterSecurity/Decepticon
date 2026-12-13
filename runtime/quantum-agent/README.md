@@ -65,8 +65,10 @@ socket, stops startup if the server cannot connect to it. The
 `opscontrol-notification` slot reports running,
 stopped, and unknown transitions on the next model turn without exposing
 another engagement's registry entries. The default Compose stack still uses
-the Python agent and does not mount the socket into the experimental Rust
-container. Live launcher and CLI/TUI checks remain required before cutover.
+the Python agent. The opt-in Quantum overlay combined with the launcher's
+OpsControl overlay mounts the socket into the Rust service under the host
+UID:GID; this was measured on Linux. Full CLI/TUI checks remain required
+before cutover.
 `EngagementContextMiddleware` now declares the launcher and benchmark context
 channels, hydrates the run's engagement, workspace, language, target and
 current authorization into checkpoint state, and checks the optional
