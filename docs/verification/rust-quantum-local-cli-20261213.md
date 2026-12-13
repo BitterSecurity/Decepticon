@@ -1,0 +1,29 @@
+# Rust Quantum local CLI verification
+
+Source base: Decepticon OSS `57e6788cc10915cdccad9acf0f2129d212ef71b5`.
+Task branch: `feat/quantum-local-cli`.
+
+## Scope and choice
+
+The binary lives in the existing `decepticon-quantum-runtime` crate. It reuses
+the crate's HTTP and JSON dependencies and the already implemented read-only
+operator endpoints. A separate crate would own no distinct domain state and
+would add a package/release boundary. The CLI accepts only an explicit HTTP
+loopback IP and port. It disables proxy and redirect handling, sets a 3-second
+request deadline and caps each response at 64 KiB.
+
+`protocol` parses schema version 1 and known capability names. `bundles`
+requires advertised `bundle-inventory` before reading the inventory. Both
+commands print only typed fields from the read-only server responses. They
+do not check process identity, establish installation ownership, read a
+session, or authorize execution. An embedding desktop client must still bind
+its chosen server process and enforce its own authorization policy.
+
+## Local measurements
+
+- `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --bin quantum_local` exited 0. Four tests passed, zero failed. The tests covered the actual Quantum operator router on a loopback listener, unsupported schema, missing inventory capability and non-loopback argument rejection.
+- `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test quantum_local_cli` exited 0. Two tests passed, zero failed. The integration test launched the compiled CLI executable twice against a real Axum Quantum operator router and observed JSON protocol and bundle inventory output. A separate process invocation rejected a public DNS endpoint before network access.
+- `cargo +1.100 fmt --all -- --check` exited 0. `bash scripts/dev-rust.sh --focused clippy -p decepticon-quantum-runtime --bin quantum_local --test quantum_local_cli -- -D warnings` exited 0 with no diagnostics.
+
+These are local results. No GitHub Actions result, installed desktop package,
+running engagement, or Rust session lifecycle validation is claimed here.
