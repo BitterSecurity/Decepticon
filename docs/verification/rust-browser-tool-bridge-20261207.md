@@ -111,3 +111,14 @@ shared coordinator returned 75 before starting it because Windows C: free
 space fell below the user-set 5 GiB admission while another task used the
 slot. It is unmeasured. The final image, FastAPI route, and live OpenShell
 browser flow also remain unmeasured; this PR stays draft.
+
+## Current stacked base integration (2026-12-13)
+
+Merged updated #1285 head `c5554ac361743bbf76f2be44638e7e3b30f0862c`
+without rewriting history. The merge preserves browser tool registration,
+the latest budget middleware, and the public-web transport in the Rust server.
+The browser and OSINT changelog entries and both sets of verification records
+remain. Rustfmt and diff checks passed. The previous 20 Python browser tests,
+six focused Rust browser tests, serial Rust library suite and Clippy results
+predate this combined head. Current-source tests, a current sandbox image and
+a benign OpenShell browser flow remain required before review readiness.
