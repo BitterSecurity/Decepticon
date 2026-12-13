@@ -71,3 +71,12 @@ Vulnerability nodes per engagement while excluding the left low-severity
 control. The disposable database contains synthetic fixture data only and
 will be removed after the remaining KG tests. Full current-head Rust checks,
 current image/API behavior and CLI/TUI parity are still required.
+
+The locked serial all-targets runtime suite passed on source `c742bd2d`
+through the shared build slot. It covered 403 library cases (393 passed,
+10 intentionally ignored), six checkpoint-audit tests, two reference
+hydration tests, four time-window tests, two operator-API tests, and the
+server and partial-Neo4j startup targets. The live isolation test above
+ran on `c15cfbce`; `c742bd2d` changed only this verification record.
+All-targets Clippy with `-D warnings` also passed on the same source in
+33.99 seconds. A current-source image/API turn is still required.
