@@ -14,8 +14,16 @@ or installed Manul flow.
 
 ## Local checks
 
-Pending. Record the exact source head, command, exit status and output here
-before changing this PR to ready for review.
+- On source commit `2974c3fc`, `bash scripts/dev-rust.sh --focused test -p
+  decepticon-quantum-runtime --test operator_api` acquired the shared build
+  slot and exited 0. The real loopback route and the two existing operator
+  routes passed: 3 passed, 0 failed, 1 ignored. The ignored test needs Node.js
+  24 for the TypeScript CLI scope import and is outside this metadata route.
+- `cargo +1.100 fmt --all -- --check` exited 0, as did `git diff --check`.
+- `bash scripts/dev-rust.sh clippy -p decepticon-quantum-runtime --all-targets
+  -- -D warnings` waited behind another task's full build without starting
+  Cargo; its queue request was cancelled with exit 130 after the focused route
+  suite passed. Clippy is unmeasured for this change.
 
 ## Compatibility and limits
 
