@@ -28,6 +28,10 @@ fn instantiate_openai_with_override(
 ) -> Result<(ChatOpenAi, ModelInfo), Fail> {
     let mut config = template.clone();
     config.model = model_id.into();
+    if model_id.starts_with("openai/gpt-6-") || model_id.starts_with("openai/gpt-6.1-") {
+        config.use_responses_api = Some(true);
+        config.temperature = None;
+    }
     let cap = resolve_cap(model_id, template.max_tokens, override_value);
     configure_cap(&mut config, cap);
     let model = ChatOpenAi::new(config)?;
@@ -138,7 +142,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
-    use axum::{Json, Router, routing::post};
+    use axum::{Json, Router, http::StatusCode, routing::post};
     use quantum_agent_harness::prelude::*;
     use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
     use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
@@ -299,6 +303,75 @@ mod tests {
         assert_eq!(local.config().max_tokens, None);
         assert_eq!(local_info.max_output_tokens, None);
         assert_eq!(template.max_tokens, None);
+    }
+
+    #[test]
+    fn gpt6_role_and_override_routes_use_responses_without_temperature() {
+        let directory = tempfile::tempdir().expect("key directory");
+        let key_file = directory.path().join("key");
+        std::fs::write(&key_file, "local-test-key").expect("key file");
+        let mut template =
+            OpenAiConfig::new("http://127.0.0.1:9999/v1", "unused").api_key_file(key_file);
+        template.temperature = Some(0.4);
+
+        for route in ["openai/gpt-6-luna", "openai/gpt-6.1-sol"] {
+            let (model, _) =
+                instantiate_openai_with_override(&template, route, None).expect("GPT-6 model");
+            assert_eq!(model.config().use_responses_api, Some(true), "{route}");
+            assert_eq!(model.config().temperature, None, "{route}");
+        }
+
+        let (other, _) = instantiate_openai_with_override(&template, "auth/gpt-6-luna", None)
+            .expect("other proxy alias");
+        assert_eq!(other.config().use_responses_api, None);
+        assert_eq!(other.config().temperature, Some(0.4));
+        assert_eq!(template.use_responses_api, None);
+        assert_eq!(template.temperature, Some(0.4));
+    }
+
+    #[tokio::test]
+    async fn gpt6_proxy_request_uses_responses_endpoint_without_temperature() {
+        let bodies = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let observed = bodies.clone();
+        let app = Router::new().route(
+            "/v1/responses",
+            post(move |Json(body): Json<Value>| {
+                observed.lock().expect("request bodies").push(body);
+                async { StatusCode::BAD_REQUEST }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("loopback listener");
+        let endpoint = format!(
+            "http://{}/v1",
+            listener.local_addr().expect("loopback address")
+        );
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let directory = tempfile::tempdir().expect("key directory");
+        let key_file = directory.path().join("key");
+        std::fs::write(&key_file, "local-test-key").expect("key file");
+        let mut template = OpenAiConfig::new(endpoint, "unused").api_key_file(key_file);
+        template.temperature = Some(0.4);
+        template.max_retries = 0;
+        let (model, _) = instantiate_openai_with_override(&template, "openai/gpt-6.1-sol", None)
+            .expect("GPT-6 model");
+        let result = model
+            .invoke(ModelRequest::new(
+                vec![messages::human("hello", None)],
+                vec![],
+            ))
+            .await;
+        assert!(
+            result.is_err(),
+            "loopback fixture deliberately rejects response"
+        );
+        server.abort();
+
+        let bodies = bodies.lock().expect("request bodies");
+        assert_eq!(bodies.len(), 1, "request did not reach /v1/responses");
+        assert_eq!(bodies[0]["model"], "openai/gpt-6.1-sol");
+        assert!(bodies[0].get("temperature").is_none());
     }
 
     #[tokio::test]
