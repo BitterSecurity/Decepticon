@@ -87,7 +87,7 @@ least 5 GiB free on C:. At branch head `168505ac`, seven KG context tests
 passed and one disposable Neo4j test was ignored. Locked
 `cargo +1.100 test --all-targets -- --test-threads=1` passed, including the
 partial Neo4j startup test. All-targets Clippy with `-D warnings` passed.
-The final Docker image and live OpenShell ingest remain unmeasured.
+At that stage, the final Docker image and live OpenShell ingest were unmeasured.
 
 ## Compatibility limits
 
@@ -155,8 +155,8 @@ operator API targets. The ignored
 then passed 1/1 in 8.40 seconds against an isolated loopback Neo4j 5.26.28
 container. That test records a synthetic observation in one Quantum call and
 hydrates it into the next call. All-targets Clippy with `-D warnings` then
-passed on this same source through the shared build slot. Current-image
-The current-image API run followed below. OpenShell file ingest remains required.
+passed on this same source through the shared build slot. The current-image
+API run followed below. OpenShell file ingest remained required at that stage.
 
 The current-source Docker release image built through the shared slot from
 `7589d23b`. Its image ID is
@@ -179,6 +179,56 @@ the earlier attempt with only `kg_engagement` returned the expected
 `kg_engagement is not set on agent state` tool error.
 
 Without an OpenShell resolver configured, the image correctly omitted
-`kg_ingest` from the model tool inventory. A live admitted OpenShell transfer
-of a file larger than six MiB is still required to verify the raised bridge
-limit and role registration under a fully configured runtime.
+`kg_ingest` from the model tool inventory. At that stage, a live admitted
+transfer larger than six MiB was still required.
+
+## Native OpenShell integration and large artifact measurement (2026-12-13)
+
+Merged current main `89716805735cc784adbefa69a18a1d4c5486b850` into
+the #1300 task branch without rewriting its history. The merge resolved only
+`CHAGELOG.md`, preserving the proposed KG entry and the merged OpenShell
+entry. The combined source passed the locked serial all-targets Rust suite:
+415 library cases with no failures, plus the binary and integration targets.
+The new opt-in live tests were run separately after that suite.
+After both live tests were added, all-targets Clippy passed with
+`-D warnings` on the combined source.
+
+The current-source `containers/sandbox.Dockerfile` built through the shared
+slot with a cache-backed zstd image export. Local image
+`decepticon-sandbox-pr1300:local` has ID
+`sha256:1f7dd8f7b4238652e756e318844846eeabf115e6914828a5e8fd9c363fbd5046`
+and inspect size 1,306,215,535 bytes. Against the isolated official
+OpenShell v0.1.12 Docker gateway, the opt-in Rust test provisioned an admitted
+current-image sandbox, wrote a 7 MiB file inside it, downloaded it through
+the real Rust transport and Python workload bridge, checked every byte, and
+deleted that sandbox. It passed **1/1 in 10.68 seconds**. The base64 payload
+of 7 MiB is about 9.33 MiB, above the ordinary 8 MiB route ceiling.
+
+The second opt-in test wrote a valid Nmap XML document padded past 7 MiB in
+a new admitted sandbox. The real `kg_ingest` path listed and downloaded it
+through OpenShell, parsed its Host observation and passed one record to a
+trusted recording writer with the correct engagement, role and episode.
+It passed **1/1 in 9.13 seconds** and deleted its sandbox. This tests the
+transport, bridge, path scope and parser together. The earlier live Neo4j
+test covers the database writer separately. A current-source Rust API image
+with both Neo4j and OpenShell configured, a real provider-mediated CLI/TUI
+flow and the v3.0.0 release gate remain separate measurements.
+
+The current-source Rust API release image then built through the shared slot
+in 16 minutes 13 seconds. `decepticon-quantum-kg-slot-final:local` has image ID
+`sha256:a3a805d55acdeec0063ed2771c9955ea09e8c732f20cbc70a36ea46f050618f4`,
+inspect size 57,169,658 bytes, and ran healthy as UID 10001. In an isolated
+host-network container using a disposable model key, the existing local
+HTTP model fixture, OpenShell v0.1.12 gateway and Neo4j 5.26.28, `GET /ok`
+returned HTTP 200 and `/assistants/search` returned 21 assistants. Analyst
+`POST /runs/wait` returned HTTP 200 with a model-requested `kg_record` call,
+one tool result and a final answer. Both model requests exposed `kg_record`
+and `kg_ingest` among 30 tools; the second saw the tool result. A direct
+Neo4j read found exactly one Host for the disposable engagement and key,
+with `created_by=analyst` and the model's tool-call ID as its episode. The
+ignored live Neo4j record-and-hydrate test also passed **1/1 in 3.67 seconds**
+on this combined source. The model fixture is test-only; production uses the
+configured OpenAI-compatible model endpoint. This API run called `kg_record`,
+while the separate admitted OpenShell test above called `kg_ingest` directly.
+An API model-requested `kg_ingest` turn and a real provider-mediated CLI/TUI
+flow remain outside this PR's measured scope.
