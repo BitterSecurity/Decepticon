@@ -337,6 +337,25 @@ snapshot guarantee, so a thread deleted or inserted while the audit runs can
 still be missed; stop runs and avoid thread changes during the inventory.
 Keep the Python checkpoint volume and host workspaces intact for rollback.
 
+## Read-only Rust local session metadata
+
+The opt-in `quantum_local` binary can read one scoped page from the existing
+Quantum API without starting a run:
+
+```sh
+quantum_local --api-url http://127.0.0.1:2025 sessions \
+  --engagement local-review --workspace-path /workspace --limit 20 --offset 0
+```
+
+The command checks the Rust protocol response first, then sends a bounded
+`POST /threads/search` query. It prints only thread ID, assistant ID and
+update time, labels them unverified server metadata, and rejects a mismatched
+engagement, workspace or legacy row. `nextOffset` is a hint for another bounded request,
+not a stable snapshot cursor. The existing protocol metadata does not
+advertise this standard Quantum API route as an operator capability. The CLI
+does not identify the service process, verify workspace ownership, read a
+transcript or grant resume/control. See [design](../../docs/design/quantum-local-sessions.md).
+
 ## Local Docker integration
 
 The current `docker-compose.yml` builds `containers/langgraph.Dockerfile` as
