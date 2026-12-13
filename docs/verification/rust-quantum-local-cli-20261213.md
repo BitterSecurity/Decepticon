@@ -1,6 +1,7 @@
 # Rust Quantum local CLI verification
 
-Source base: Decepticon OSS `57e6788cc10915cdccad9acf0f2129d212ef71b5`.
+Original source base: Decepticon OSS `57e6788cc10915cdccad9acf0f2129d212ef71b5`.
+Current PR base: `b76905a7b7354edd855f0cbcbd277e386234c1d8`.
 Task branch: `feat/quantum-local-cli`.
 
 ## Scope and choice
@@ -36,3 +37,13 @@ router, and directly observed rejection of a redirect, malformed response,
 cancelled before compilation while waiting for the shared build slot; the
 author's Clippy run above exited 0. A narration-only module comment was
 removed after the review; runtime behavior and tests are unchanged.
+
+Before opening the PR, `main` added the safe shared Cargo cache fix in
+PR #1329 and its history correction in #1330. This branch was rebased onto
+`b76905a7` with the merged changelog entries preserved. Against the original
+reviewed commit, the runtime/test diff is only the removed module comment.
+On the rebased branch, the updated `scripts/dev-rust.sh --focused test -p
+decepticon-quantum-runtime --bin quantum_local --test quantum_local_cli`
+exited 0 with 4 unit and 2 spawned-binary tests passing. The matching focused
+Clippy command with `-D warnings` exited 0, and Cargo format and diff checks
+exited 0.
