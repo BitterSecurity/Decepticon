@@ -1,8 +1,9 @@
 # Rust Quantum local session metadata verification
 
-Task branch: `feat/quantum-local-sessions`, stacked on read-only CLI PR #1331
-at `20d52ac258d465291ed41bd31627d1cbfd75037a`. The task worktree was
-created from fetched `origin/main` `b76905a7b7354edd855f0cbcbd277e386234c1d8`.
+Task branch: `feat/quantum-local-sessions`. The task worktree was created from
+fetched `origin/main` `b76905a7b7354edd855f0cbcbd277e386234c1d8`, then
+integrated the read-only CLI PR #1331 while it was open. After #1331 merged,
+only this task's commit was rebased onto merged `main` `d7ea8e81`.
 
 ## What the test exercises
 
