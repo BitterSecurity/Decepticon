@@ -149,6 +149,9 @@ testpaths = [
     "packages/decepticon-core/tests",
     "packages/decepticon/tests",
     "packages/decepticon-sdk/tests",
+    # CI-config regressions (aggregation + path filters) run via the
+    # unittest entrypoints locally and under bare pytest in `make ci-test`.
+    "tests/ci",
 ]
 markers = [
     "asyncio: mark test as async (pytest-asyncio)",

@@ -53,6 +53,12 @@ jobs:
           )
           for img in "${images[@]}"; do
             ref="ghcr.io/bittersecurity/${img}:${VERSION}"
+            # c2-havoc was first published by the release that added it;
+            # recovering any older version must not fail on its absence.
+            if [[ "${img}" == "decepticon-c2-havoc" ]] && ! docker buildx imagetools inspect "${ref}" >/dev/null 2>&1; then
+              echo "Skipping ${ref} (not published for ${VERSION})"
+              continue
+            fi
             echo "Verifying ${ref}"
             docker buildx imagetools inspect "${ref}" >/dev/null
           done
@@ -76,6 +82,10 @@ jobs:
           for img in "${images[@]}"; do
             src="ghcr.io/bittersecurity/${img}:${VERSION}"
             dst="ghcr.io/bittersecurity/${img}:latest"
+            if [[ "${img}" == "decepticon-c2-havoc" ]] && ! docker buildx imagetools inspect "${src}" >/dev/null 2>&1; then
+              echo "Skipping ${src} (not published for ${VERSION})"
+              continue
+            fi
             echo "Promoting ${src} -> ${dst}"
             docker buildx imagetools create --tag "${dst}" "${src}"
           done
