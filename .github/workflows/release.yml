@@ -328,6 +328,14 @@ jobs:
             dockerfile: containers/rea.Dockerfile
             platform: amd64
             runs-on: ubuntu-latest
+          - image: decepticon-c2-havoc
+            dockerfile: containers/c2-havoc.Dockerfile
+            platform: amd64
+            runs-on: ubuntu-latest
+          - image: decepticon-c2-havoc
+            dockerfile: containers/c2-havoc.Dockerfile
+            platform: arm64
+            runs-on: ubuntu-24.04-arm
     runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -381,7 +389,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea]
+        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea, decepticon-c2-havoc]
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:
@@ -522,6 +530,7 @@ jobs:
             decepticon-skillogy
             decepticon-c2-sliver
             decepticon-rea
+            decepticon-c2-havoc
           )
           for img in "${images[@]}"; do
             ref="ghcr.io/bittersecurity/${img}:${VERSION}"
@@ -551,6 +560,7 @@ jobs:
             decepticon-skillogy
             decepticon-c2-sliver
             decepticon-rea
+            decepticon-c2-havoc
           )
           for img in "${images[@]}"; do
             src="ghcr.io/bittersecurity/${img}:${VERSION}"
@@ -573,6 +583,7 @@ jobs:
             decepticon-skillogy
             decepticon-c2-sliver
             decepticon-rea
+            decepticon-c2-havoc
           )
           : > image-digests.txt
           for img in "${images[@]}"; do

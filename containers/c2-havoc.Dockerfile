@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Havoc C2 Framework — dynamic-spawn workload
 # Started via ops_start("c2-havoc") when the agent needs Havoc.
-FROM golang:1.22-bookworm AS builder
+FROM golang:1.22-bookworm@sha256:3d699e4d15d0f8f13c9195c0632a16702b8cbdece2955af1c23b37ae5d55a253 AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
@@ -9,12 +9,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     nasm \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth=1 https://github.com/HavocFramework/Havoc.git /opt/havoc-src
+# Pinned upstream: HavocFramework/Havoc has no releases/tags, so pin main
+# HEAD c84f7755a8b1c0f737576bdd3a0e982a296012f1 (2025-12-18). To bump,
+# verify the new SHA via `gh api repos/HavocFramework/Havoc/commits/HEAD`.
+RUN git init /opt/havoc-src \
+    && cd /opt/havoc-src \
+    && git remote add origin https://github.com/HavocFramework/Havoc.git \
+    && git fetch --depth=1 origin c84f7755a8b1c0f737576bdd3a0e982a296012f1 \
+    && git checkout FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "c84f7755a8b1c0f737576bdd3a0e982a296012f1"
 
 WORKDIR /opt/havoc-src/teamserver
 RUN go build -o /opt/havoc-teamserver .
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \

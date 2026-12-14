@@ -68,6 +68,8 @@ jobs:
               - 'pyproject.toml'
               - 'uv.lock'
               - 'scripts/export_audit_requirements.py'
+              - 'scripts/**'
+              - 'config/**'
               # tests/ and docker-compose.yml were missing here, so a
               # compose edit could break tests/test_compose_network_isolation.py
               # and no lane would run it. That is how the cli docker.sock
@@ -128,6 +130,29 @@ jobs:
             c2-sliver:
               - 'containers/c2-sliver.Dockerfile'
               - '.github/workflows/ci.yml'
+            skillogy:
+              - 'containers/skillogy.Dockerfile'
+              - 'packages/decepticon/decepticon/skillogy/**'
+              - 'packages/decepticon/decepticon/skill_audit/**'
+              - 'packages/decepticon/decepticon/skills/.graph/skills.cypher'
+              - '.github/workflows/ci.yml'
+            c2-havoc:
+              - 'containers/c2-havoc.Dockerfile'
+              - 'containers/c2-havoc-entrypoint.sh'
+              - '.github/workflows/ci.yml'
+            quantum-agent:
+              - 'containers/quantum-agent.Dockerfile'
+              - 'runtime/quantum-agent/**'
+              - 'packages/decepticon/decepticon/skills/**'
+              - '.github/workflows/ci.yml'
+            rea:
+              - 'containers/rea.Dockerfile'
+              - 'containers/rea_service.py'
+              - '.github/workflows/ci.yml'
+            public-web:
+              - 'containers/public-web.Dockerfile'
+              - 'runtime/sandbox-web/**'
+              - '.github/workflows/ci.yml'
 
   # ── Compose validation guardrail ─────────────────────────────────
   # Closes #215. Catches docker-compose YAML drift early: if a future
@@ -155,6 +180,17 @@ jobs:
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml config > /dev/null
       - name: Validate base + dev + watch
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.watch.yml config > /dev/null
+      - name: Validate base + havoc override
+        run: docker compose -f docker-compose.yml -f docker-compose.havoc.yml config > /dev/null
+      # Quantum override has required interpolations (host UID/GID and a
+      # model alias, not a secret); supply harmless fixtures so config-only
+      # validation can proceed without a real .env.
+      - name: Validate base + quantum override
+        env:
+          DECEPTICON_QUANTUM_UID: "1000"
+          DECEPTICON_QUANTUM_GID: "1000"
+          DECEPTICON_QUANTUM_MODEL: "ci-fixture"
+        run: docker compose -f docker-compose.yml -f docker-compose.quantum.yml config > /dev/null
 
   python:
     # ubuntu-only by design: the Python backend ships and runs inside the
@@ -462,13 +498,13 @@ jobs:
           tags: decepticon-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
-      # Informational scan. The hotfix scope (1.0.27) keeps this as a
-      # SARIF-only artifact while we (a) curate a .trivyignore for the
-      # ~20 Go-stdlib / Debian-advisory CRITICAL findings surfaced by
-      # this gate and (b) decide whether they need base-image upgrades.
-      # Hard-fail enforcement was attempted in this PR but the existing
-      # base images (langgraph, cli) ship CRITICAL CVEs that can't be
-      # fixed in a hotfix window — moved to a follow-up supply-chain PR.
+      # Informational SARIF-only scan (exit-code 0), pending base-image
+      # upgrades. CRITICAL enforcement for this repo happens via the
+      # Trivy fs scan in the `security` job (in ci-ok needs, ratcheted
+      # via .trivyignore). Flipping this step to exit-code 1 waits until
+      # every matrix image has been built + scanned locally and its
+      # CRITICALs (~20 Go-stdlib / Debian advisories in langgraph/cli
+      # alone) recorded in .trivyignore — follow-up supply-chain PR.
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
@@ -583,11 +619,37 @@ jobs:
             done < .pip-audit-ignore
           fi
           uv tool run pip-audit --disable-pip --no-deps --requirement requirements.txt "${ignore_args[@]}"
+      # ENFORCED (CRITICAL only): a new CRITICAL dependency CVE or IaC
+      # misconfig fails this job, which is in ci-ok needs. Known CRITICALs
+      # are ratcheted in .trivyignore with dated reasons (currently only
+      # CVE-2026-61732, a workspace-version false positive whose fix is
+      # already in-tree). Local Trivy 0.77.0 audit 2026-12-14: fs = that
+      # one CVE x3 workspace packages, config = 0 CRITICAL (5 HIGH
+      # DS-0002 root-user findings stay SARIF-visible in security.yml).
+      # scanners: vuln keeps secret scanning with TruffleHog (security.yml)
+      # and avoids the fake AWS key fixture in a Rust unit test.
+      - name: Trivy filesystem scan (blocking, CRITICAL)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          trivyignores: .trivyignore
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Trivy config scan (blocking, CRITICAL)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL
+          exit-code: "1"
 
   # Validate every GitHub Actions workflow + composite action. Cheap (~15s)
   # and catches expression/shell/schema errors before they ship — exactly the
-  # class of bug that historically blocked PRs here. Bundles shellcheck
-  # (pre-installed on the runner) for the embedded ``run:`` scripts.
+  # class of bug that historically blocked PRs here. The pinned actionlint
+  # image bundles shellcheck for the embedded ``run:`` scripts.
   actionlint:
     name: actionlint (workflows)
     runs-on: ubuntu-latest
@@ -596,8 +658,9 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Run actionlint
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
-          ./actionlint -color
+          docker run --rm -v "$PWD:/work" -w /work \
+            rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
+            -color
 
   # ── Single required status check ─────────────────────────────────
   # Branch protection should require ONLY this job. It aggregates every

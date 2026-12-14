@@ -1,0 +1,15 @@
+# Ratcheted 2026-12-14 from a local Trivy 0.77.0 fs scan
+# (severity CRITICAL,HIGH,MEDIUM --ignore-unfixed): 3 CRITICAL hits, all
+# this one CVE against the three first-party workspace packages.
+#
+# CVE-2026-61732 (GHSA-g5f9-3xfg-p9mf): Trivy matches the editable
+# workspace members decepticon / decepticon-core / decepticon-sdk at
+# their placeholder uv.lock version 0.0.0 (< fixed 1.1.17). The advisory
+# fix (PR #715, ChatML special-token defanging in
+# packages/decepticon/decepticon/middleware/{untrusted_output,
+# _injection_detector}.py) is already in this tree, so this is a
+# versioning false positive, not an unfixed dependency.
+# Removal condition: delete this entry when the workspace versions in
+# uv.lock reach >= 1.1.17 or Trivy stops flagging editable workspace
+# members; re-verify with a local fs scan before deleting.
+CVE-2026-61732

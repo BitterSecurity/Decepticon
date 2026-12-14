@@ -67,7 +67,7 @@ services:
   # PostgreSQL — Persistent storage for LiteLLM
   # Stores: virtual keys, spend logs, user budgets, rate limits
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-postgres
     # Working set is tiny (LiteLLM spend logs, shared_buffers=32MB).
     # Cap so a runaway query can't starve the host; 2g leaves ample headroom.
@@ -424,7 +424,7 @@ services:
       - >
         if [ "$${DECEPTICON_ENABLE_BLUE:-0}" = "1" ]; then
           echo "blue capability: installing AutoBot (bs-autobot)…";
-          uv pip install --python /app/.venv/bin/python "bs-autobot>=0.1.0" &&
+          uv pip install --python /app/.venv/bin/python "bs-autobot==0.1.1" &&
           export LANGSERVE_GRAPHS="$$(python -m decepticon.graph_registry 2>/dev/null || echo '{}')";
         fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
@@ -718,7 +718,7 @@ services:
   # both fresh installs and upgrades with an existing `postgres_data`
   # volume, so users do not have to delete data after BHCE is added.
   bhce-postgres-init:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-bhce-postgres-init
     environment:
       POSTGRES_USER: decepticon

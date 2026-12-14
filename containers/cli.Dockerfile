@@ -1,5 +1,5 @@
 # ── Stage 1: Build ────────────────────────────────────────────────
-FROM node:24-slim AS builder
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
 WORKDIR /app
 
 # Copy workspace root (lock file) + cli package.json for dependency install
@@ -27,7 +27,7 @@ RUN npm run build --workspace=@decepticon/streaming
 RUN npm run build --workspace=@decepticon/cli
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────
-FROM node:24-slim
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 WORKDIR /app
 
 # The `/blue` slash command shells out to `docker compose` against the host

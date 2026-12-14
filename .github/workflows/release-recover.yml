@@ -49,6 +49,7 @@ jobs:
             decepticon-skillogy
             decepticon-c2-sliver
             decepticon-rea
+            decepticon-c2-havoc
           )
           for img in "${images[@]}"; do
             ref="ghcr.io/bittersecurity/${img}:${VERSION}"
@@ -70,6 +71,7 @@ jobs:
             decepticon-skillogy
             decepticon-c2-sliver
             decepticon-rea
+            decepticon-c2-havoc
           )
           for img in "${images[@]}"; do
             src="ghcr.io/bittersecurity/${img}:${VERSION}"
