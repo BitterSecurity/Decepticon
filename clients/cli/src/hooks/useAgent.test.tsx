@@ -417,7 +417,11 @@ describe("useAgent — engagement handoff lifecycle", () => {
       }));
     });
 
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(async () => {
+      const { assertRedApproved } = await import("../commands/planMode.js");
+      vi.mocked(assertRedApproved).mockReset();
+      vi.unstubAllGlobals();
+    });
 
     it.each([
       { entry: "launch ID", resumeThread: false },
@@ -455,6 +459,81 @@ describe("useAgent — engagement handoff lifecycle", () => {
       expectLookupRequests(2);
     });
 
+    it("blocks a fresh prompt after a rate-limited Blue picker selection and allows retry", async () => {
+      const client = mockState.client!;
+      const { validateThread, touchThread } = await import("../utils/threadStore.js");
+      const { rolePurpose } = await import("../commands/rolePurpose.js");
+      const { assertRedApproved } = await import("../commands/planMode.js");
+      vi.mocked(assertRedApproved).mockRejectedValueOnce(new Error("scope required"));
+      const { result } = renderHook(() => useAgent({ apiUrl, resumeThread: false }));
+
+      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }], { status: 429 }));
+      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
+      await act(async () => { result.current.resume(savedBlue.threadId, true); });
+      expect(result.current).toMatchObject({ assistantId: "decepticon", threadId: null, isRestoring: false });
+      expect(result.current.events.at(-1)).toMatchObject({ type: "system", content: expect.stringMatching(/verify AutoBot availability/i) });
+      expect(client.threads.getState).not.toHaveBeenCalled();
+      expect(touchThread).not.toHaveBeenCalled();
+
+      await act(async () => { result.current.submit("Continue in this Blue session"); });
+      expect(result.current.events.at(-1)).toMatchObject({ type: "system", content: expect.stringContaining("Blue session restore is blocked") });
+      expect(result.current.events).not.toContainEqual(expect.objectContaining({ type: "user" }));
+      expect(rolePurpose).not.toHaveBeenCalled();
+      expect(assertRedApproved).not.toHaveBeenCalled();
+      expect(client.threads.create).not.toHaveBeenCalled();
+      expect(client.runs.stream).not.toHaveBeenCalled();
+
+      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }]));
+      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
+      await act(async () => { result.current.resume(savedBlue.threadId, true); });
+      expect(result.current).toMatchObject({ assistantId: "autobot", threadId: savedBlue.threadId, isRestoring: false, error: null, activeQuestion: question });
+      expect(result.current.events).toContainEqual(expect.objectContaining({ type: "user", content: "Transcript for saved-blue" }));
+      expect(client.threads.getState.mock.calls).toEqual([[savedBlue.threadId]]);
+      expect(vi.mocked(touchThread).mock.calls).toEqual([[savedBlue.threadId]]);
+      expectLookupRequests(2);
+
+      await act(async () => { result.current.submit("Continue the restored conversation"); });
+      expect(client.runs.stream).toHaveBeenCalledExactlyOnceWith(savedBlue.threadId, "autobot", expect.anything());
+    });
+
+    it.each([
+      { outcome: "succeeds", commitError: null },
+      { outcome: "fails", commitError: new Error("Synthetic workspace write failed") },
+    ])("requires explicit selection to clear the Blue startup block after a workspace mutation $outcome", async ({ commitError }) => {
+      const client = mockState.client!;
+      const { validateThread } = await import("../utils/threadStore.js");
+      const { rolePurpose } = await import("../commands/rolePurpose.js");
+      const { assertRedApproved } = await import("../commands/planMode.js");
+      vi.mocked(assertRedApproved).mockRejectedValueOnce(new Error("scope required"));
+      vi.stubEnv("DECEPTICON_THREAD_ID", savedBlue.threadId);
+      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
+      const { result } = renderHook(() => useAgent({ apiUrl }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      const restoreError = result.current.error;
+      expect(restoreError).toMatch(/AutoBot.*unavailable/i);
+
+      const commit = vi.fn(async () => { if (commitError) throw commitError; });
+      await act(async () => { expect(await result.current.mutateWorkspace(commit)).toBe(!commitError); });
+      expect(commit).toHaveBeenCalledOnce();
+      const currentError = commitError ? `Could not switch mode: ${commitError.message}` : restoreError;
+      await act(async () => { result.current.submit("Continue in this Blue session"); });
+      expect(result.current.error).toBe(currentError);
+      expect(result.current.events).not.toContainEqual(expect.objectContaining({ type: "user" }));
+      expect(result.current.events.at(-1)?.content).toContain("Blue session restore is blocked");
+      expect(rolePurpose).not.toHaveBeenCalled();
+      const events = result.current.events;
+
+      await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(true); });
+      expect(result.current).toMatchObject({ assistantId: "decepticon", threadId: null, error: commitError ? currentError : null, events });
+      expect(assertRedApproved).not.toHaveBeenCalled();
+      await act(async () => { result.current.submit("Check authorization"); });
+      expect(rolePurpose).toHaveBeenCalledExactlyOnceWith("decepticon", apiUrl);
+      expect(assertRedApproved).toHaveBeenCalledOnce();
+      expect(result.current.error).toBe("scope required");
+      expect(client.threads.create).not.toHaveBeenCalled();
+      expect(client.runs.stream).not.toHaveBeenCalled();
+    });
+
     it.each([
       { outcome: "absent", respond: async () => Response.json([{ graph_id: "decepticon" }]), message: /AutoBot.*unavailable/i },
       { outcome: "unknown after a network error", respond: async () => { throw new TypeError("Synthetic network failure"); }, message: /verify AutoBot availability/i },
@@ -481,6 +560,12 @@ describe("useAgent — engagement handoff lifecycle", () => {
       expect(client.runs.stream).not.toHaveBeenCalled();
       expect(client.runs.cancel).not.toHaveBeenCalled();
       expectLookupRequests(1);
+
+      await act(async () => { result.current.submit("Continue the existing conversation"); });
+      expect(client.runs.stream).toHaveBeenCalledExactlyOnceWith(savedPlan.threadId, "soundwave", expect.objectContaining({
+        input: expect.objectContaining({ messages: [{ role: "user", content: "Continue the existing conversation" }] }),
+      }));
+      expect(client.threads.create).not.toHaveBeenCalled();
     });
 
     it.each(["resume", "answerQuestion"] as const)("refuses an execution-purpose response on %s after restoring Blue", async (method) => {
