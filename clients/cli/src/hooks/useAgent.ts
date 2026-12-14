@@ -176,11 +176,37 @@ const INITIAL_ASSISTANT_ID =
   process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
 let _nextEventId = 0;
 
+async function assertSavedAssistantAvailable(assistant: string, apiUrl: string): Promise<void> {
+  if (assistant !== "autobot") return;
+
+  let catalog: unknown;
+  try {
+    const response = await fetch(`${apiUrl}/assistants/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ graph_id: assistant, limit: 1 }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Assistant lookup failed (${response.status}).`);
+    catalog = await response.json();
+    if (!Array.isArray(catalog)) throw new Error("Invalid assistant catalog response.");
+  } catch (cause) {
+    throw new Error("Could not verify AutoBot availability. Check the server and retry /resume.", { cause });
+  }
+  if (!catalog.some((row: unknown) => typeof row === "object" && row !== null && "graph_id" in row && row.graph_id === assistant)) {
+    throw new Error("AutoBot is unavailable. Connect to a server with AutoBot and retry /resume.");
+  }
+}
 
 async function assertAssistantReady(assistant: string, apiUrl: string): Promise<RolePurpose> {
   const purpose = await rolePurpose(assistant, apiUrl);
-  if (assistant === "autobot" && !(await blueMonitorReady())) {
-    throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
+  if (assistant === "autobot") {
+    if (purpose !== "observation") {
+      throw new DOMException("AutoBot is unavailable as an observation assistant. Check the server and retry.", "NotAllowedError");
+    }
+    if (!(await blueMonitorReady())) {
+      throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
+    }
   }
   if (purpose === "execution") await assertRedApproved();
   return purpose;
@@ -193,7 +219,7 @@ export function useAgent({
   const clientRef = useRef(new Client({ apiUrl }));
   // Thread ID priority: env var (from web terminal) > --resume flag > new thread
   const envThreadId = process.env.DECEPTICON_THREAD_ID || null;
-  const threadIdRef = useRef<string | null>(envThreadId ?? null);
+  const threadIdRef = useRef<string | null>(null);
   const resumeInitialized = useRef(false);
   const eventsRef = useRef<AgentEvent[]>([]);
   const lastCountRef = useRef(0);
@@ -254,6 +280,7 @@ export function useAgent({
   // Startup restoration is explicit and validated before a thread can be reused.
   const [restoring, setRestoring] = useState(Boolean(envThreadId || resumeThread));
   const restoringRef = useRef(restoring);
+  const blueRestoreBlockedRef = useRef(false);
   useEffect(() => {
     if (resumeInitialized.current) return;
     resumeInitialized.current = true;
@@ -263,6 +290,9 @@ export function useAgent({
         const candidate = envThreadId ?? (resumeThread ? (await loadThreadByIndex(0))?.threadId : undefined);
         if (!candidate) return;
         const saved = await validateThread(candidate);
+        if (stopped) return;
+        blueRestoreBlockedRef.current = saved.assistantId === "autobot";
+        await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
         const state = await clientRef.current.threads.getState(candidate);
         if (stopped) return;
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
@@ -282,7 +312,9 @@ export function useAgent({
         threadAssistantRef.current = saved.assistantId;
         setAssistantId(saved.assistantId);
         setAssistantOverride(saved.assistantId);
+        blueRestoreBlockedRef.current = false;
       } catch (error) {
+        if (stopped) return;
         threadIdRef.current = null;
         setError(`Session restore failed: ${error instanceof Error ? error.message : String(error)}`);
       } finally { if (!stopped) { restoringRef.current = false; setRestoring(false); } }
@@ -910,6 +942,7 @@ export function useAgent({
     eventsRef.current = [];
     setEvents([]);
     threadIdRef.current = null;
+    blueRestoreBlockedRef.current = false;
     workspaceRef.current = runtimeWorkspace();
     lastCountRef.current = 0;
     runIdRef.current = null;
@@ -985,6 +1018,7 @@ export function useAgent({
       assistantIdRef.current = next;
       threadAssistantRef.current = next;
       setAssistantId(next);
+      blueRestoreBlockedRef.current = false;
       return true;
     } catch (error) {
       const message = `Could not switch mode: ${error instanceof Error ? error.message : String(error)}`;
@@ -1001,6 +1035,10 @@ export function useAgent({
   const submit = useCallback(
     (message: string): void => {
       if (restoringRef.current) { addSystemEvent("Session restoration is in progress; retry shortly."); return; }
+      if (blueRestoreBlockedRef.current) {
+        addSystemEvent("Blue session restore is blocked. Use /resume to retry or /new to start a fresh conversation.");
+        return;
+      }
       // If streaming/connecting, callers should use enqueue() instead
       if (switchingRef.current) {
         addSystemEvent("Mode switch in progress. Send this message again after it finishes.");
@@ -1322,6 +1360,7 @@ export function useAgent({
         setRestoring(true);
         const client = clientRef.current;
         void validateThread(value).then(async (saved) => {
+          await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
           const state = await client.threads.getState(value);
           eventsRef.current = [];
           setEvents([]);
@@ -1337,6 +1376,8 @@ export function useAgent({
           threadAssistantRef.current = saved.assistantId;
           setAssistantId(saved.assistantId);
           setAssistantOverride(saved.assistantId);
+          if (blueRestoreBlockedRef.current) setError(null);
+          blueRestoreBlockedRef.current = false;
           await touchThread(value).catch((error: unknown) => addSystemEvent(`Session timestamp could not be saved: ${error instanceof Error ? error.message : String(error)}`));
           const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
           lastCountRef.current = msgs.length;
@@ -1354,7 +1395,6 @@ export function useAgent({
           addEvent({ type: "system", content: "Session restored. Send a message to continue." });
         }).catch((error: unknown) => {
           addEvent({ type: "system", content: `Could not restore this session: ${error instanceof Error ? error.message : String(error)}` });
-          lastCountRef.current = 0;
         }).finally(() => {
           restoringRef.current = false;
           setRestoring(false);
@@ -1365,7 +1405,7 @@ export function useAgent({
       // Case 3: Nothing to resume
       addEvent({ type: "system", content: "Nothing to resume." });
     },
-    [addEvent, processStream, handleStreamComplete, resetStreamState, prepareResume],
+    [addEvent, processStream, handleStreamComplete, resetStreamState, prepareResume, apiUrl],
   );
 
   return {
