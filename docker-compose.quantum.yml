@@ -63,6 +63,11 @@ services:
       DECEPTICON_NEO4J_USER: neo4j
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:-decepticon-graph}
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
+      # mTLS client bundle (ca.crt, tls.crt, tls.key) for the OpenShell gateway.
+      # This service runs as your UID, so point it at a copy of the bundle that
+      # your UID can read (the gateway writes it root-only under
+      # /var/lib/openshell/client/openshell/gateways/openshell/mtls).
+      DECEPTICON_OPENSHELL_TLS_DIR: ${DECEPTICON_OPENSHELL_TLS_DIR:-}
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
       DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
       DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-}

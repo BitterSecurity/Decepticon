@@ -106,6 +106,8 @@ help:
 ## the launcher itself come from the current checkout (tag :dev). The
 ## launcher version is "dev" so auto-update + config-sync are skipped — the
 ## symlinked .dogfood/ tree is the source of truth.
+# Builds the openshell profile too: the launcher's start always adds it
+# (--no-build), and its decepticon-public-web:local image is never published.
 dogfood: launcher
 	@echo "[dogfood] Stopping any prior launcher and repo-root stacks..."
 	$(CLEAN_LAUNCHER_STACK)
@@ -117,7 +119,7 @@ dogfood: launcher
 	@ln -sfn $(CURDIR)/.env.example        $(DOGFOOD_HOME)/.env.example
 	@echo ""
 	@echo "[dogfood] Building images from local code (tag :dev)..."
-	DECEPTICON_VERSION=dev $(COMPOSE) --profile cli build
+	DECEPTICON_VERSION=dev $(COMPOSE) --profile cli --profile openshell build
 	@echo ""
 	@echo "[dogfood] Launching ./$(LAUNCHER_BIN) (DECEPTICON_HOME=$(DOGFOOD_HOME))"
 	@echo ""

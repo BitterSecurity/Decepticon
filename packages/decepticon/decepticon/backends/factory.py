@@ -126,9 +126,17 @@ def _run_config(config: Any = None) -> dict:
         # import executors. Its callbacks/tags are not an execution binding.
         # Only normalize implicit, scope-free construction context: explicit
         # configs and every configurable value still reach the trusted resolver.
+        # LangGraph's server lifespan seeds the import context with its own
+        # store/runtime under dunder keys (``__pregel_runtime`` /
+        # ``__pregel_store``); those are framework plumbing, not a scope, so a
+        # configurable holding only them is still scope-free.
+        configurable = ambient.get("configurable", {})
+        scope_free = isinstance(configurable, dict) and all(
+            isinstance(key, str) and key.startswith("__pregel_") for key in configurable
+        )
         if (
             not ambient.get("run_id")
-            and ambient.get("configurable", {}) == {}
+            and scope_free
             and ambient.keys()
             <= {
                 "tags",

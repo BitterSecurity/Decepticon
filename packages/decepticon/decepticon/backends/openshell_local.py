@@ -114,12 +114,44 @@ def _openshell_image() -> str:
     return os.environ.get("DECEPTICON_OPENSHELL_IMAGE", "").strip() or _DEFAULT_OPENSHELL_IMAGE
 
 
+_TLS_DIR_ENV = "DECEPTICON_OPENSHELL_TLS_DIR"
+_TLS_FILES = ("ca.crt", "tls.crt", "tls.key")
+
+
+def _tls_config():
+    """mTLS material for the gateway, or ``None`` when no bundle is configured.
+
+    The compose stack mounts the client-only bundle written by
+    ``openshell-gateway-init`` and points ``DECEPTICON_OPENSHELL_TLS_DIR`` at
+    it. The gateway rejects unauthenticated calls, so a configured but
+    incomplete bundle is an error rather than a silent plaintext fallback.
+    """
+    raw = os.environ.get(_TLS_DIR_ENV, "").strip()
+    if not raw:
+        return None
+    from openshell import TlsConfig
+
+    directory = Path(raw)
+    missing = [name for name in _TLS_FILES if not (directory / name).is_file()]
+    if missing:
+        raise RuntimeError(
+            f"{_TLS_DIR_ENV}={raw} is missing {', '.join(missing)}; "
+            "the OpenShell gateway requires its mTLS client certificate "
+            "(re-run `decepticon start` so openshell-gateway-init writes it)"
+        )
+    return TlsConfig(
+        ca_path=directory / "ca.crt",
+        cert_path=directory / "tls.crt",
+        key_path=directory / "tls.key",
+    )
+
+
 def _client():
     from openshell import SandboxClient
 
     endpoint = os.environ.get("DECEPTICON_OPENSHELL_ENDPOINT", "").strip()
     if endpoint:
-        return SandboxClient(endpoint, timeout=30.0)
+        return SandboxClient(endpoint, tls=_tls_config(), timeout=30.0)
     return SandboxClient.from_active_cluster(timeout=30.0)
 
 

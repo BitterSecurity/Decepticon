@@ -149,3 +149,52 @@ def test_explicit_or_identified_config_is_not_normalized(monkeypatch, config):
                 factory.build_sandbox_backend()
     finally:
         var_child_runnable_config.reset(token)
+
+
+@pytest.mark.parametrize("store_key", ["__pregel_runtime", "__pregel_store"])
+def test_langgraph_server_import_context_boots_unbound(monkeypatch, store_key):
+    """The LangGraph server seeds graph import with its store (lifespan.py).
+
+    ``langgraph_runtime_inmem.lifespan`` sets
+    ``{"configurable": {"__pregel_runtime": Runtime(store=...)}}`` (or
+    ``__pregel_store`` on older runtimes) before loading graphs. That is
+    framework plumbing, not an engagement scope: building the graph must not
+    ask the resolver for a session (it would fail on the missing
+    ``workspace_path`` and crash the server on boot).
+    """
+    from langchain_core.runnables.config import var_child_runnable_config
+
+    monkeypatch.setenv("DECEPTICON_SANDBOX_PROVIDER", "openshell")
+
+    def unexpected(_config):
+        pytest.fail("Graph import must not resolve an execution session")
+
+    factory.configure_openshell_resolver(unexpected)
+    token = var_child_runnable_config.set({"configurable": {store_key: object()}})
+    try:
+        backend = factory.build_sandbox_backend()
+        assert backend.id == "openshell:unbound"
+    finally:
+        var_child_runnable_config.reset(token)
+
+
+def test_store_plumbing_does_not_hide_a_real_scope(monkeypatch):
+    """A scope next to the store keys still reaches the trusted resolver."""
+    from langchain_core.runnables.config import var_child_runnable_config
+
+    monkeypatch.setenv("DECEPTICON_SANDBOX_PROVIDER", "openshell")
+    seen = {}
+
+    def deny(config):
+        seen.update(config["configurable"])
+        raise RuntimeError("Current native session authority is unavailable")
+
+    factory.configure_openshell_resolver(deny)
+    scope = {"__pregel_runtime": object(), "thread_id": "t1", "workspace_path": "/workspace"}
+    token = var_child_runnable_config.set({"configurable": scope})
+    try:
+        with pytest.raises(RuntimeError, match="native session authority"):
+            factory.build_sandbox_backend()
+    finally:
+        var_child_runnable_config.reset(token)
+    assert seen["workspace_path"] == "/workspace"
