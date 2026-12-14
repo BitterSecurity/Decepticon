@@ -385,6 +385,14 @@ services:
       - ${OPENSHELL_COMPUTE_SOCK:-/var/run/docker.sock}:${OPENSHELL_COMPUTE_SOCK:-/var/run/docker.sock}
       # Engine-specific gateway.toml (docker default; podman via env).
       - ${OPENSHELL_GATEWAY_TOML:-./containers/openshell/gateway.docker.toml}:/etc/openshell/gateway.toml:ro
+    # The compute driver's control sockets (gateway <-> driver process, both in
+    # this container) live under $HOME/.local/state/openshell/run. Keep them on
+    # container-local tmpfs: Docker Desktop's shared host folders reject chmod
+    # on Unix sockets ("chmod driver socket ... Invalid argument"), and the
+    # sockets are recreated on every start anyway. Everything else in the data
+    # dir (database, PKI, credentials, supervisor binary) stays on the bind.
+    tmpfs:
+      - ${OPENSHELL_DATA_DIR:-/var/lib/openshell}/.local/state/openshell/run
     restart: unless-stopped
     logging: *default-logging
     profiles:
