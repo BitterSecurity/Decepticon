@@ -90,6 +90,36 @@ func TestEnsureBHCECredentialsFillsMissingAndRotatesDefaults(t *testing.T) {
 	}
 }
 
+// Regression: start() runs ensureBHCECredentials BEFORE
+// migrateLegacyCredentials, because migration brings the databases up via
+// Compose and the whole-model interpolation requires BHCE variables.
+// ensure must therefore heal a pre-BHCE .env (legacy main defaults, no BHCE
+// keys at all) without touching the main credentials migration will rotate.
+func TestEnsureBHCECredentialsHealsLegacyEnvWithoutBHCEKeys(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	seed := "LITELLM_MASTER_KEY=sk-decepticon-master\nPOSTGRES_PASSWORD=decepticon\nNEO4J_PASSWORD=decepticon-graph\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"BHCE_POSTGRES_PASSWORD", "BHCE_NEO4J_PASSWORD", "BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
+		if env[key] == "" {
+			t.Fatalf("missing %s was not generated before migration", key)
+		}
+	}
+	if env["POSTGRES_PASSWORD"] != "decepticon" || env["NEO4J_PASSWORD"] != "decepticon-graph" || env["LITELLM_MASTER_KEY"] != "sk-decepticon-master" {
+		t.Fatal("ensure changed main credentials that migration owns")
+	}
+}
+
 func TestFreshCredentialsStartWithoutLegacyBackup(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)

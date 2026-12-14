@@ -305,11 +305,15 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			}
 		}
 	}
-	if err := migrateLegacyCredentials(env); err != nil {
-		return fmt.Errorf("upgrade legacy credentials: %w", err)
-	}
+	// BHCE secrets must be filled BEFORE legacy migration: migration brings
+	// the databases up via Compose, and Compose interpolates the whole
+	// model — the now-required BHCE variables would abort it on installs
+	// that predate BHCE keys in .env.
 	if err := ensureBHCECredentials(env); err != nil {
 		return fmt.Errorf("ensure BHCE credentials: %w", err)
+	}
+	if err := migrateLegacyCredentials(env); err != nil {
+		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
 	if v := strings.TrimSpace(env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"]); v != "" {
 		_ = os.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", v)
@@ -485,6 +489,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("prepare OpenShell gateway: %w; inspect with `decepticon doctor`", gwErr)
 	}
 	ui.Info("Sandbox boundary · OpenShell gateway: " + gwLabel)
+	if strings.TrimSpace(os.Getenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED")) != "1" {
+		ui.Warning("OpenShell admission requires authentication by default; set DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 in .env only for local development.")
+	}
 
 	ui.Info("[4/5] Services · starting and waiting for readiness")
 	startServices := func() error { return c.Up(compose.Profiles.CLI, gwProfile) }
