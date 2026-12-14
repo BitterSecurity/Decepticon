@@ -25,6 +25,9 @@ version = 2
 [openshell.gateway]
 bind_address        = "0.0.0.0:8080"
 health_bind_address = "127.0.0.1:8081"
+# CA that sandbox supervisors trust when they dial the gateway over TLS.
+# OpenShell 0.1.12 reads this only here; driver tables must not set it.
+guest_tls_ca        = "/var/lib/openshell/tls/ca.crt"
 log_level           = "info"
 compute_driver      = "docker"
 disable_tls         = false
@@ -32,13 +35,13 @@ disable_tls         = false
 # TLS with the PKI that openshell-gateway-init (generate-certs) writes.
 # The server certificate covers 127.0.0.1, localhost, host.docker.internal
 # and host.containers.internal. Client certificates are validated against
-# the CA when presented but not required at the handshake, because
-# sandbox supervisors authenticate with gateway-minted JWTs instead.
+# the CA when presented but not required at the handshake (the gateway
+# always sets that for TOML-configured TLS; there is no TOML key for it),
+# because sandbox supervisors authenticate with gateway-minted JWTs instead.
 [openshell.gateway.tls]
 cert_path           = "/var/lib/openshell/tls/server/tls.crt"
 key_path            = "/var/lib/openshell/tls/server/tls.key"
 client_ca_path      = "/var/lib/openshell/tls/ca.crt"
-require_client_auth = false
 
 # Every user/CLI call must present the client certificate from
 # generate-certs (mounted read-only into langgraph only). The gateway is
@@ -59,7 +62,6 @@ kid_path         = "/var/lib/openshell/tls/jwt/kid"
 gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.docker]
-guest_tls_ca          = "/var/lib/openshell/tls/ca.crt"
 # Fallback image for `sandbox create` without an explicit image. Decepticon's
 # admission resolver sets the real per-engagement image (the Kali sandbox with
 # Obscura) via SandboxSpec.template.image, so this is only a safety default.

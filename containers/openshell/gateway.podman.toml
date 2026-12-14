@@ -29,6 +29,9 @@ version = 2
 [openshell.gateway]
 bind_address        = "0.0.0.0:8080"
 health_bind_address = "127.0.0.1:8081"
+# CA that sandbox supervisors trust when they dial the gateway over TLS.
+# OpenShell 0.1.12 reads this only here; driver tables must not set it.
+guest_tls_ca        = "@DATA@/tls/ca.crt"
 log_level           = "info"
 compute_driver      = "podman"
 disable_tls         = false
@@ -36,13 +39,13 @@ disable_tls         = false
 # TLS with the PKI that openshell-gateway-init (generate-certs) writes.
 # The server certificate covers 127.0.0.1, localhost, host.docker.internal
 # and host.containers.internal. Client certificates are validated against
-# the CA when presented but not required at the handshake, because
-# sandbox supervisors authenticate with gateway-minted JWTs instead.
+# the CA when presented but not required at the handshake (the gateway
+# always sets that for TOML-configured TLS; there is no TOML key for it),
+# because sandbox supervisors authenticate with gateway-minted JWTs instead.
 [openshell.gateway.tls]
 cert_path           = "@DATA@/tls/server/tls.crt"
 key_path            = "@DATA@/tls/server/tls.key"
 client_ca_path      = "@DATA@/tls/ca.crt"
-require_client_auth = false
 
 # Every user/CLI call must present the client certificate from
 # generate-certs (mounted read-only into langgraph only). The gateway is
@@ -62,7 +65,6 @@ kid_path         = "@DATA@/tls/jwt/kid"
 gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.podman]
-guest_tls_ca          = "@DATA@/tls/ca.crt"
 default_image         = "ghcr.io/pthomp/decepticon-sandbox:latest"
 sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.12"
 supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.12"
