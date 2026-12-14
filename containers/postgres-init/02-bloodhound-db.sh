@@ -13,11 +13,10 @@
 # the extension here as the postgres superuser so BHCE's migration
 # user can remain narrowly scoped.
 #
-# Postgres auto-runs files in /docker-entrypoint-initdb.d/ on first boot
-# only, but Decepticon v1.1.7 also ships to users with an existing
-# postgres_data volume.  Keep this script idempotent and run it both from
-# initdb and from the compose `bhce-postgres-init` sidecar so upgrades gain
-# the BloodHound role/database without deleting user data.
+# The compose `bhce-postgres-init` sidecar runs this with `bash` before
+# BloodHound starts (profile `ad`), on fresh installs and on upgrades with an
+# existing postgres_data volume alike, so it must stay idempotent. It is no
+# longer mounted into /docker-entrypoint-initdb.d (see docker-compose.yml).
 #
 # ADR: docs/adr/0005-bloodhound-via-bhce-rest-client.md
 set -euo pipefail
