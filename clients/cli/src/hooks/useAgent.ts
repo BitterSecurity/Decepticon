@@ -174,6 +174,7 @@ interface UseAgentReturn {
 
 const INITIAL_ASSISTANT_ID =
   process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
+const SESSION_RESTORE_ERROR_PREFIX = "Session restore failed: ";
 let _nextEventId = 0;
 
 async function assertSavedAssistantAvailable(assistant: string, apiUrl: string): Promise<void> {
@@ -316,7 +317,7 @@ export function useAgent({
       } catch (error) {
         if (stopped) return;
         threadIdRef.current = null;
-        setError(`Session restore failed: ${error instanceof Error ? error.message : String(error)}`);
+        setError(`${SESSION_RESTORE_ERROR_PREFIX}${error instanceof Error ? error.message : String(error)}`);
       } finally { if (!stopped) { restoringRef.current = false; setRestoring(false); } }
     };
     void restore();
@@ -933,6 +934,12 @@ export function useAgent({
     setError(null);
   }, []);
 
+  const clearBlueRestoreBlock = useCallback(() => {
+    if (!blueRestoreBlockedRef.current) return;
+    blueRestoreBlockedRef.current = false;
+    setError((current) => current?.startsWith(SESSION_RESTORE_ERROR_PREFIX) ? null : current);
+  }, []);
+
   const clearEvents = useCallback(() => {
     if (switchingRef.current || restoringRef.current) return;
     if (abortRef.current || runStateRef.current !== "idle" || activeQuestionRef.current || queuedMessageRef.current.length > 0) {
@@ -963,7 +970,10 @@ export function useAgent({
       return false;
     }
     const current = assistantIdRef.current;
-    if (next === current && !commit) return true;
+    if (next === current && !commit) {
+      clearBlueRestoreBlock();
+      return true;
+    }
     switchingRef.current = true;
     try {
       const pausedState = await pauseRun();
@@ -1028,7 +1038,7 @@ export function useAgent({
     } finally {
       switchingRef.current = false;
     }
-  }, [addSystemEvent, resetStreamState, pauseRun]);
+  }, [addSystemEvent, clearBlueRestoreBlock, resetStreamState, pauseRun]);
 
   // ── Submit (only when idle or paused) ──────────────────────────
 
@@ -1360,6 +1370,7 @@ export function useAgent({
         setRestoring(true);
         const client = clientRef.current;
         void validateThread(value).then(async (saved) => {
+          if (!hasThread && saved.assistantId === "autobot") blueRestoreBlockedRef.current = true;
           await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
           const state = await client.threads.getState(value);
           eventsRef.current = [];
@@ -1376,8 +1387,7 @@ export function useAgent({
           threadAssistantRef.current = saved.assistantId;
           setAssistantId(saved.assistantId);
           setAssistantOverride(saved.assistantId);
-          if (blueRestoreBlockedRef.current) setError(null);
-          blueRestoreBlockedRef.current = false;
+          clearBlueRestoreBlock();
           await touchThread(value).catch((error: unknown) => addSystemEvent(`Session timestamp could not be saved: ${error instanceof Error ? error.message : String(error)}`));
           const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
           lastCountRef.current = msgs.length;
@@ -1405,7 +1415,7 @@ export function useAgent({
       // Case 3: Nothing to resume
       addEvent({ type: "system", content: "Nothing to resume." });
     },
-    [addEvent, processStream, handleStreamComplete, resetStreamState, prepareResume, apiUrl],
+    [addEvent, processStream, handleStreamComplete, resetStreamState, prepareResume, apiUrl, clearBlueRestoreBlock],
   );
 
   return {
