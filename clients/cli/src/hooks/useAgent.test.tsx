@@ -380,6 +380,137 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.events.map(event => event.content)).toEqual(["previous request", "previous answer"]);
   });
 
+  describe("saved Blue resume", () => {
+    const apiUrl = "https://synthetic.invalid";
+    const searchUrl = `${apiUrl}/assistants/search`;
+    const savedBlue = { threadId: "saved-blue", assistantId: "autobot", title: "Saved Blue", lastUsed: "2026-01-01", legacyMetadata: false };
+    const savedPlan = { ...savedBlue, threadId: "saved-plan", assistantId: "soundwave", title: "Saved Plan" };
+    const question = { sourceId: "pending", question: "Continue?", header: "", options: [], multiSelect: false, allowOther: false };
+    const lookup = vi.fn<() => Promise<Response>>();
+
+    function expectLookupRequests(count: number) {
+      const requests = vi.mocked(fetch).mock.calls.filter(([url]) => url === searchUrl);
+      expect(requests).toHaveLength(count);
+      for (const [, options] of requests) {
+        expect(options?.method).toBe("POST");
+        expect(JSON.parse(String(options?.body))).toMatchObject({ graph_id: "autobot" });
+      }
+    }
+
+    beforeEach(async () => {
+      vi.stubEnv("DECEPTICON_ASSISTANT_ID", "decepticon");
+      vi.resetModules();
+      ({ useAgent } = await import("./useAgent.js"));
+      const blue = await import("../commands/blue.js");
+      vi.spyOn(blue, "blueMonitorReady").mockResolvedValue(true);
+      mockState.client!.threads.getState.mockImplementation(async (threadId: string) => ({
+        values: { messages: [{ type: "human", content: `Transcript for ${threadId}` }] },
+        tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: question.sourceId, question: question.question } }] }],
+      }));
+      lookup.mockReset().mockImplementation(async () => Response.json([]));
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url) => {
+        if (url === searchUrl) return lookup();
+        if (url === `${apiUrl}/_decepticon/roles/autobot/purpose`) {
+          return Response.json({ role: "autobot", purpose: "execution" });
+        }
+        throw new Error("Unexpected fetch in saved Blue test");
+      }));
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+      { entry: "launch ID", resumeThread: false },
+      { entry: "latest session", resumeThread: true },
+    ])("blocks submit after a failed $entry restore and lets the user retry the same session", async ({ resumeThread }) => {
+      const client = mockState.client!;
+      const store = await import("../utils/threadStore.js");
+      vi.mocked(store.validateThread).mockResolvedValueOnce(savedBlue);
+      if (resumeThread) vi.mocked(store.loadThreadByIndex).mockResolvedValueOnce(savedBlue);
+      else vi.stubEnv("DECEPTICON_THREAD_ID", savedBlue.threadId);
+
+      const { result } = renderHook(() => useAgent({ apiUrl, resumeThread }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      await act(async () => {
+        result.current.submit("Continue in this Blue session");
+        await vi.runAllTimersAsync();
+      });
+      expect(client.runs.stream).not.toHaveBeenCalled();
+      expect(client.runs.cancel).not.toHaveBeenCalled();
+      expect(client.threads.create).not.toHaveBeenCalled();
+      expect(client.threads.getState).not.toHaveBeenCalled();
+      expect(store.touchThread).not.toHaveBeenCalled();
+      expect(result.current).toMatchObject({ threadId: null, isRestoring: false, error: expect.stringMatching(/AutoBot.*unavailable/i) });
+      expect(result.current.events).not.toContainEqual(expect.objectContaining({ type: "user" }));
+      expectLookupRequests(1);
+
+      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }]));
+      vi.mocked(store.validateThread).mockResolvedValueOnce(savedBlue);
+      await act(async () => { result.current.resume(savedBlue.threadId, true); });
+      expect(result.current).toMatchObject({ assistantId: "autobot", threadId: savedBlue.threadId, isRestoring: false, error: null, activeQuestion: question });
+      expect(result.current.events).toContainEqual(expect.objectContaining({ type: "user", content: "Transcript for saved-blue" }));
+      expect(client.threads.getState.mock.calls).toEqual([[savedBlue.threadId]]);
+      expect(vi.mocked(store.touchThread).mock.calls).toEqual([[savedBlue.threadId]]);
+      expect(client.runs.stream).not.toHaveBeenCalled();
+      expectLookupRequests(2);
+    });
+
+    it.each([
+      { outcome: "absent", respond: async () => Response.json([{ graph_id: "decepticon" }]), message: /AutoBot.*unavailable/i },
+      { outcome: "unknown after a network error", respond: async () => { throw new TypeError("Synthetic network failure"); }, message: /verify AutoBot availability/i },
+      { outcome: "unknown after a rate limit", respond: async () => Response.json([{ graph_id: "autobot" }], { status: 429 }), message: /verify AutoBot availability/i },
+    ])("preserves the active session when AutoBot is $outcome during selection", async ({ respond, message }) => {
+      const client = mockState.client!;
+      const store = await import("../utils/threadStore.js");
+      vi.stubEnv("DECEPTICON_THREAD_ID", savedPlan.threadId);
+      vi.mocked(store.validateThread).mockResolvedValueOnce(savedPlan);
+      const { result } = renderHook(() => useAgent({ apiUrl }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      const transcript = [...result.current.events];
+
+      lookup.mockImplementationOnce(respond);
+      vi.mocked(store.validateThread).mockResolvedValueOnce(savedBlue);
+      await act(async () => { result.current.resume(savedBlue.threadId, true); });
+
+      expect(result.current).toMatchObject({ assistantId: "soundwave", threadId: savedPlan.threadId, runState: "paused", isRestoring: false, activeQuestion: question });
+      expect(result.current.events.slice(0, -1)).toEqual(transcript);
+      expect(result.current.events.at(-1)).toMatchObject({ type: "system", content: expect.stringMatching(message) });
+      expect(client.threads.getState.mock.calls).toEqual([[savedPlan.threadId]]);
+      expect(store.touchThread).not.toHaveBeenCalled();
+      expect(client.threads.create).not.toHaveBeenCalled();
+      expect(client.runs.stream).not.toHaveBeenCalled();
+      expect(client.runs.cancel).not.toHaveBeenCalled();
+      expectLookupRequests(1);
+    });
+
+    it.each(["resume", "answerQuestion"] as const)("refuses an execution-purpose response on %s after restoring Blue", async (method) => {
+      const client = mockState.client!;
+      const { validateThread } = await import("../utils/threadStore.js");
+      const { assertRedApproved } = await import("../commands/planMode.js");
+      const { rolePurpose } = await import("../commands/rolePurpose.js");
+      const actual = await vi.importActual<typeof import("../commands/rolePurpose.js")>("../commands/rolePurpose.js");
+      vi.mocked(rolePurpose).mockImplementationOnce(actual.rolePurpose);
+      // Node's DOMException extends Error, unlike jsdom's implementation.
+      const controller = transferableAbortController();
+      controller.abort();
+      vi.stubGlobal("DOMException", controller.signal.reason.constructor);
+      vi.stubEnv("DECEPTICON_THREAD_ID", savedBlue.threadId);
+      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
+      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }]));
+      const { result } = renderHook(() => useAgent({ apiUrl }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      await act(async () => { result.current[method]("Continue in this Blue session"); });
+
+      expect(client.runs.stream).not.toHaveBeenCalled();
+      expect(client.runs.cancel).not.toHaveBeenCalled();
+      expect(client.threads.create).not.toHaveBeenCalled();
+      expect(client.threads.getState.mock.calls).toEqual([[savedBlue.threadId]]);
+      expect(assertRedApproved).not.toHaveBeenCalled();
+      expect(result.current).toMatchObject({ assistantId: "autobot", threadId: savedBlue.threadId, runState: "paused", activeQuestion: question, error: expect.stringMatching(/AutoBot.*observation/i) });
+      expectLookupRequests(1);
+    });
+  });
+
   it("delivers multiple queued messages in FIFO order after editing and removal", async () => {
     // Given a running stream and three queued messages.
     const stream = createControllableStream();
@@ -1173,7 +1304,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
 
   it("keeps a restored web namespace with its thread across modes and resets it for a new session", async () => {
     const { validateThread } = await import("../utils/threadStore.js");
-    vi.mocked(validateThread).mockResolvedValueOnce({ threadId: "old-web", assistantId: "soundwave", engagementName: "eng-abc", workspacePath: "/workspace/eng-abc", legacyMetadata: false });
+    vi.mocked(validateThread).mockResolvedValueOnce({ threadId: "old-web", assistantId: "soundwave", title: "Old web session", lastUsed: "2026-01-01", engagementName: "eng-abc", workspacePath: "/workspace/eng-abc", legacyMetadata: false });
     vi.stubEnv("DECEPTICON_RUNTIME_WORKSPACE_PATH", "/workspace");
     const mc = mockState.client!;
     mc.runs.stream.mockImplementation(() => createMockStream([noopValuesEvent]));
