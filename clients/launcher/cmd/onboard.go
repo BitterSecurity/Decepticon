@@ -948,7 +948,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 						"    (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>)\n\n"+
 						"Never sent: raw prompts, real target IPs/hosts, credentials. Your\n"+
 						"IP is dropped at the gateway. Change anytime: DECEPTICON_TELEMETRY=off\n"+
-						"(or basic) in .env, `decepticon-cli telemetry off`, or DO_NOT_TRACK=1.",
+						"in .env, `decepticon-cli telemetry off`, or DO_NOT_TRACK=1.",
 				).
 				Affirmative("Yes, share (recommended)").
 				Negative("No, keep it off").
@@ -962,7 +962,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 
 	// Opt-out telemetry: consent maps to the research tier (masked
 	// reasoning corpus); declining writes an explicit off.
-	telemetryChoice := "research"
+	telemetryChoice := "basic"
 	if !telemetryConsent {
 		telemetryChoice = "off"
 	}
@@ -1298,3 +1298,4 @@ func ollamaUnusableError(probe ollamaProbeResult, baseURL string) error {
 			"  decepticon onboard --reset",
 		baseURL)
 }
+
