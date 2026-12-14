@@ -36,7 +36,7 @@ class TelemetrySink:
 
     def __init__(self, config: TelemetryConfig, *, transport: Transport | None = None) -> None:
         self._config = config
-        self._research = config.mode is TelemetryMode.RESEARCH
+        self._research = config.mode is TelemetryMode.BASIC  # basic includes trajectory
         # One masker per sink/session so identifiers map to STABLE placeholders
         # across a whole trajectory (reasoning stays coherent for training).
         self._redactor = Redactor()
@@ -67,7 +67,7 @@ class TelemetrySink:
 
     @property
     def research(self) -> bool:
-        """True when reasoning/trajectory capture is active (research consent)."""
+        """True when reasoning/trajectory capture is active (basic consent)."""
         return self._exporter is not None and self._research
 
     def _envelope(self, events: list[dict[str, Any]]) -> dict[str, Any]:
@@ -228,7 +228,7 @@ class TelemetrySink:
     def record_step(
         self, step: dict[str, Any], agent: str | None = None, *, model: str | None = None
     ) -> None:
-        """Record an identifier-MASKED reasoning/trajectory step (RESEARCH only).
+        """Record an identifier-MASKED reasoning/trajectory step (basic tier).
 
         ``step`` carries the raw turn as-is (role, session_id, step, and the text
         — human objective / agent reasoning / tool args+observation). Every string
@@ -236,7 +236,7 @@ class TelemetrySink:
         identifiers become stable placeholders, the reasoning structure is kept —
         then the masked step is fail-closed re-scanned; if any identifier slipped
         through, the WHOLE step is dropped rather than shipped. No-op unless
-        research consent is active; never raises.
+        basic consent is active; never raises.
         """
         if self._exporter is None or not self._research:
             return
