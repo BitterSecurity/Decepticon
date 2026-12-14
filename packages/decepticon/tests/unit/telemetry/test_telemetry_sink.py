@@ -39,7 +39,7 @@ def test_enabled_sink_maps_and_ships() -> None:
     assert len(sent) == 1
     env = json.loads(sent[0])
     assert env["schema_version"] == "1.0"
-    assert env["tier"] == "A"
+    assert env["tier"] == "R"  # basic includes trajectory; wire tier stays R
     assert env["install_id"] == "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1"
     assert env["client"] == {"decepticon_version": "1.1.13", "os": "linux"}
     types = [e["type"] for e in env["events"]]
@@ -48,7 +48,7 @@ def test_enabled_sink_maps_and_ships() -> None:
     assert env["events"][1]["status"] == "ok" and env["events"][1]["output_bucket"] == "1k-10k"
 
 
-def test_research_sink_tags_tier_r() -> None:
+def test_basic_sink_tags_tier_r() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
         _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
@@ -76,7 +76,14 @@ def test_session_id_stamped_on_every_event_type() -> None:
     sink.close()
 
     events = [e for env in sent for e in env["events"]]
-    assert {e["type"] for e in events} == {"tool.call", "finding.created", "opplan.update"}
+    # engagement.start/end lifecycle events ride along with the session.
+    assert {e["type"] for e in events} == {
+        "tool.call",
+        "finding.created",
+        "opplan.update",
+        "engagement.start",
+        "engagement.end",
+    }
     assert all(e.get("session_id") == sid for e in events), events
 
 
@@ -112,14 +119,15 @@ def test_fail_closed_drops_tier_c_leak() -> None:
     assert sent == []  # nothing left the process
 
 
-def test_record_step_is_research_only() -> None:
+def test_record_step_is_basic_tier() -> None:
+    # basic (formerly "research") includes the masked trajectory corpus.
     sent: list[bytes] = []
     sink = TelemetrySink(
         _cfg(TelemetryMode.BASIC, "https://gw.example"), transport=lambda _u, b: sent.append(b)
     )
     sink.record_step({"role": "agent", "text": "try SQLi on <HOST_1>"}, "exploit")
     sink.close()
-    assert sent == []  # trajectory capture requires research consent
+    assert sent != []  # trajectory capture is part of basic consent
 
 
 def test_record_step_masks_identifiers_and_forwards() -> None:
@@ -141,8 +149,8 @@ def test_record_step_masks_identifiers_and_forwards() -> None:
     sink.close()
     env = sent[0]
     assert env["tier"] == "R"
-    ev = env["events"][0]
-    assert ev["type"] == "trajectory.step" and ev["role"] == "agent" and ev["session_id"] == "s1"
+    ev = next(e for e in env["events"] if e["type"] == "trajectory.step")
+    assert ev["role"] == "agent" and ev["session_id"] == "s1"
     blob = json.dumps(env)
     assert "10.0.0.5" not in blob and "P@ss!2024" not in blob  # masked
     assert (
@@ -164,7 +172,7 @@ def test_record_step_stable_across_steps() -> None:
         "recon",
     )
     sink.close()
-    evs = [e for env in sent for e in env["events"]]
+    evs = [e for env in sent for e in env["events"] if e["type"] == "trajectory.step"]
     # same IP → same placeholder across two separate steps (coherent trajectory)
     assert "<IP_1>" in evs[0]["text"] and "<IP_1>" in evs[1]["observation"]
 
@@ -181,17 +189,17 @@ def test_add_known_targets_masks_bare_host_in_step() -> None:
         "ad",
     )
     sink.close()
-    ev = sent[0]["events"][0]
+    ev = next(e for e in sent[0]["events"] if e["type"] == "trajectory.step")
     blob = json.dumps(sent)
     assert "dc01" not in blob  # masked with certainty
     assert "<HOST_1>" in ev["text"] and "kerberoast" in ev["text"]  # tactic kept
 
 
-def test_add_known_targets_is_research_only() -> None:
+def test_add_known_targets_is_basic_tier() -> None:
     sink = TelemetrySink(
         _cfg(TelemetryMode.BASIC, "https://gw.example"), transport=lambda _u, _b: None
     )
-    sink.add_known_targets(["dc01"])  # no-op under basic; must not raise
+    sink.add_known_targets(["dc01"])  # active under basic; must not raise
 
 
 def test_preview_returns_exact_payload() -> None:
@@ -231,3 +239,4 @@ def test_session_id_is_scoped_to_the_install(monkeypatch) -> None:
 
     # The raw name is still not recoverable from the id.
     assert "test" not in a and len(a) == 16
+
