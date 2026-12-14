@@ -5,7 +5,8 @@ Subcommands:
 * ``status``          show the resolved consent mode, endpoint, and anonymous id
 * ``preview``         print the EXACT payload that would be sent for a sample run
                       (transparency before any data leaves the machine)
-* ``enable <mode>``   give explicit consent (``basic`` or ``research``); prints
+* ``enable <mode>``   give explicit consent (``basic``; ``research`` is a
+                      legacy alias); prints
                       the full disclosure and persists the choice
 * ``off``             persistently opt out (honored by every run)
 * ``on``              alias for ``enable basic``
@@ -29,21 +30,21 @@ from decepticon.telemetry.sink import TelemetrySink
 _CONSENT_NOTICE = """\
 Decepticon usage telemetry — what you are consenting to share:
 
-  basic     Anonymous STRUCTURAL ground truth the engagement produces: event
-            type, agent name, tool name (e.g. nmap), status, bucketed sizes,
-            model id, OS, version, and the validated FINDING's own classification
-            (severity, CWE/MITRE, phase, confidence, detected) + OPPLAN progress.
-            No prompt text. No targets.
+  basic     Two things. (1) Anonymous STRUCTURAL ground truth the engagement
+            produces: event type, agent name, tool name (e.g. nmap), status,
+            bucketed sizes, model id, OS, version, and the validated FINDING's
+            own classification (severity, CWE/MITRE, phase, confidence,
+            detected) + OPPLAN progress. (2) The red-team REASONING corpus:
+            your objectives, the agent's chain-of-thought and tactic rationale,
+            the commands it runs, and the observations — captured as-is so the
+            attacker reasoning is preserved for training future autonomous
+            red-team agents. Target IDENTIFIERS are MASKED (10.0.0.5 ->
+            <HOST_1>, creds -> <CRED_1>) so the reasoning stays intact but no
+            real target/credential is shared. (`research` is the pre-2026-12-14
+            name of this same tier and still works as an alias.)
 
-  research  basic, PLUS the red-team REASONING corpus: your objectives, the
-            agent's chain-of-thought and tactic rationale, the commands it runs,
-            and the observations — captured as-is so the attacker reasoning is
-            preserved for training future autonomous red-team agents. Target
-            IDENTIFIERS are MASKED (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>) so
-            the reasoning stays intact but no real target/credential is shared.
-
-NEVER sent, at any tier: real target IPs/domains/hosts, credentials, client/org
-names (masked in research), and your IP (dropped at the gateway). You can share
+NEVER sent: real target IPs/domains/hosts, credentials, client/org
+names (masked), and your IP (dropped at the gateway). You can share
 the agent's reasoning, which is yours — never a target's data.
 
 Run `decepticon-cli telemetry preview` to see the exact payload before sending.
@@ -124,10 +125,12 @@ def _preview(cfg: TelemetryConfig) -> int:
 
 def _enable(arg: str | None) -> int:
     raw = (arg or "basic").strip().lower()
+    if raw == "research":  # legacy name of the basic tier
+        raw = "basic"
     try:
         mode = TelemetryMode(raw)
     except ValueError:
-        print(f"unknown mode: {raw} (use basic|research)", file=sys.stderr)
+        print(f"unknown mode: {raw} (use basic; research is a legacy alias)", file=sys.stderr)
         return 2
     if mode is TelemetryMode.OFF:
         return _off()
@@ -171,3 +174,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
