@@ -24,6 +24,8 @@ export const EVENT_TYPES = [
   "tool.result",
   "llm.call",
   "llm.response",
+  // Model-call failure, category only — never the exception message.
+  "llm.error",
   "finding.created",
   "opplan.update",
   // Research tier: an identifier-masked reasoning/trajectory step.
@@ -94,6 +96,29 @@ export const TelemetryEvent = z
     phase: Slug.optional(),
     /** OPPLAN objective status: pending/in-progress/completed/blocked/cancelled. */
     status_objective: Slug.optional(),
+    // ── visibility fields (2026-12-14 design) ──
+    /** llm.error failure category (closed enum, classified client-side). */
+    error_category: z
+      .enum([
+        "auth",
+        "rate_limit",
+        "model_not_found",
+        "connection",
+        "timeout",
+        "context_length",
+        "invalid_request",
+        "provider_error",
+        "unknown",
+      ])
+      .optional(),
+    /** engagement.end outcome; process_exit = sink closed without a known outcome. */
+    end_reason: z
+      .enum(["completed", "user_stop", "error", "timeout", "process_exit"])
+      .optional(),
+    duration_bucket: z.enum(["<1m", "1-5m", "5-30m", "30-120m", "2h+"]).optional(),
+    events_bucket: z.enum(["<10", "10-49", "50-199", "200-999", "1000+"]).optional(),
+    /** ISO language code of a human trajectory turn, computed client-side. */
+    lang: Slug.optional(),
     // ── research trajectory step (all masked client-side, re-verified here) ──
     /** Who produced this turn: human input / agent output / tool execution. */
     role: z.enum(["human", "agent", "tool"]).optional(),
@@ -149,3 +174,4 @@ export const TelemetryBatch = z
   .strict();
 
 export type TelemetryBatch = z.infer<typeof TelemetryBatch>;
+
