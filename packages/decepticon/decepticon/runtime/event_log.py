@@ -95,6 +95,7 @@ class EventType(str, Enum):
     TOOL_RESULT = "tool.result"
     LLM_CALL = "llm.call"
     LLM_RESPONSE = "llm.response"
+    LLM_ERROR = "llm.error"
     FINDING_CREATED = "finding.created"
     OPPLAN_UPDATE = "opplan.update"
     COMPACT_START = "compact.start"
@@ -297,3 +298,4 @@ __all__ = [
     "EventType",
     "read_events",
 ]
+
