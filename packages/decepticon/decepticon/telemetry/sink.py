@@ -18,7 +18,15 @@ from typing import Any
 from decepticon.telemetry.config import TelemetryConfig, TelemetryMode, resolve_config
 from decepticon.telemetry.exporter import BatchExporter, Transport
 from decepticon.telemetry.redact import Redactor
-from decepticon.telemetry.sanitizer import SCHEMA_VERSION, event_to_tier_a, scan_tier_c, slug
+from decepticon.telemetry.sanitizer import (
+    SCHEMA_VERSION,
+    detect_lang,
+    duration_bucket,
+    event_to_tier_a,
+    events_bucket,
+    scan_tier_c,
+    slug,
+)
 
 log = logging.getLogger("decepticon.telemetry.sink")
 
@@ -40,6 +48,11 @@ class TelemetrySink:
         # invisible (a debug log line), so there was no way to tell a quiet run
         # from a run whose corpus was being silently discarded.
         self._drops: dict[str, int] = {}
+        # Per-session lifecycle: first-seen time + event count, so close()
+        # can emit one engagement.end per session (duration/events buckets).
+        # Without it, a session that failed in 30s and one that ran 2h and
+        # finished look identical downstream.
+        self._sessions: dict[str, dict[str, Any]] = {}
         self._exporter: BatchExporter | None = None
         if config.enabled and config.endpoint:
             self._exporter = BatchExporter(
@@ -109,6 +122,7 @@ class TelemetrySink:
             sid = session_id or current_session()
             if sid:
                 ev["session_id"] = sid
+                self._track_session(sid, event_type)
             # Fail-closed: if anything in the mapped event still looks like Tier-C
             # content, drop it rather than ship it.
             hit = scan_tier_c(ev)
@@ -247,6 +261,12 @@ class TelemetrySink:
             # ("anthropic/claude-haiku-4-5"), which the gateway's Slug rejects.
             if model and (model_slug := slug(model)):
                 ev["model"] = model_slug
+            # Language code of the human turn (computed locally, code only).
+            if masked.get("role") == "human":
+                ev["lang"] = detect_lang(masked.get("text"))
+            sid = masked.get("session_id")
+            if isinstance(sid, str) and sid:
+                self._track_session(sid, "trajectory.step")
             self._exporter.record(ev)
         except Exception:  # noqa: BLE001 — telemetry must never break the agent
             log.debug("telemetry: record_step failed", exc_info=True)
@@ -263,12 +283,60 @@ class TelemetrySink:
         ]
         return self._envelope(mapped)
 
+    def _track_session(self, session_id: str, event_type: str) -> None:
+        """Note activity for a session; emit engagement.start on first sight."""
+        if event_type in {"engagement.start", "engagement.end"}:
+            return
+        with self._step_lock:
+            sess = self._sessions.get(session_id)
+            if sess is None:
+                self._sessions[session_id] = {"first": _now(), "count": 1}
+                first = True
+            else:
+                sess["count"] += 1
+                first = False
+        if first and self._exporter is not None:
+            self._exporter.record(
+                {"type": "engagement.start", "ts": _now(), "session_id": session_id}
+            )
+
+    def record_session_end(self, session_id: str, reason: str = "completed") -> None:
+        """Emit engagement.end for one session with a known outcome.
+
+        Callers that know why an engagement ended (completed / user_stop /
+        error / timeout) pass it here; sessions never closed this way are
+        reported as ``process_exit`` by :meth:`close` rather than guessed.
+        """
+        if self._exporter is None:
+            return
+        with self._step_lock:
+            sess = self._sessions.pop(session_id, None)
+        first = sess["first"] if sess else _now()
+        count = sess["count"] if sess else 0
+        ev = event_to_tier_a(
+            {
+                "type": "engagement.end",
+                "ts": _now(),
+                "payload": {
+                    "end_reason": reason,
+                    "duration_bucket": duration_bucket(max(0.0, _now() - first)),
+                    "events_bucket": events_bucket(count),
+                },
+            }
+        )
+        if ev is not None:
+            ev["session_id"] = session_id
+            self._exporter.record(ev)
+
     def flush(self) -> None:
         if self._exporter is not None:
             self._exporter.flush()
 
     def close(self) -> None:
         if self._exporter is not None:
+            # Honest end for every still-open session before the final flush.
+            for sid in list(self._sessions):
+                self.record_session_end(sid, reason="process_exit")
             self._exporter.close()
 
 
@@ -354,3 +422,4 @@ def get_sink() -> TelemetrySink:
         config = resolve_config()
         _SINGLETON = TelemetrySink(config) if config.enabled else _DISABLED
     return _SINGLETON
+
