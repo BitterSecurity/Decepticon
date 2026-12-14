@@ -141,6 +141,17 @@ jobs:
     if: ${{ needs.changes.outputs.compose == 'true' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Fixture-only values so the required (${VAR:?…}) secret interpolations
+    # render in CI. Never used to start services; never commit real secrets.
+    env:
+      LITELLM_MASTER_KEY: ci-fixture-master-key
+      LITELLM_SALT_KEY: ci-fixture-salt-key
+      POSTGRES_PASSWORD: ci-fixture-postgres
+      NEO4J_PASSWORD: ci-fixture-neo4j
+      BHCE_POSTGRES_PASSWORD: ci-fixture-bhce-postgres
+      BHCE_NEO4J_PASSWORD: ci-fixture-bhce-neo4j
+      BHCE_DEFAULT_ADMIN_PASSWORD: ci-fixture-bhce-admin
+      BHCE_JWT_SIGNING_KEY: ci-fixture-bhce-jwt
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       # The compose files reference a project-local ``.env`` for the

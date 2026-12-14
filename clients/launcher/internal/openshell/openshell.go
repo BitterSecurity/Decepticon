@@ -11,9 +11,14 @@
 //
 // Engine mapping (threat A boundary — see docs/deploy/openshell-gateway.md):
 //   - podman detected  -> Podman rootless (recommended): user Podman socket,
-//     --userns=keep-id, user-writable data dir, host.containers.internal.
+//     --userns=keep-id, user-writable data dir.
 //   - otherwise         -> Docker (supported): host Docker socket, data dir
-//     /var/lib/openshell, host.docker.internal.
+//     /var/lib/openshell.
+//
+// The gateway joins decepticon-net (not host networking): both engines export
+// DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 (compose service DNS
+// for the bridge-side control plane). The host-networked supervisor reaches
+// the gateway via the loopback-published host ports 127.0.0.1:8080/8081.
 package openshell
 
 import (
@@ -34,6 +39,21 @@ var podmanTOML string
 
 // dataPlaceholder is replaced in the templates with the resolved data dir.
 const dataPlaceholder = "@DATA@"
+
+// allowUnauthenticatedPlaceholder is replaced with "true" only when the
+// operator explicitly opts into unauthenticated local-dev admission via
+// DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1; otherwise "false".
+const allowUnauthenticatedPlaceholder = "@ALLOW_UNAUTHENTICATED@"
+
+// AllowUnauthenticatedEnv is the explicit local-dev opt-in for rendering
+// allow_unauthenticated_users=true. The SDK SandboxClient sends no bearer
+// token, so without it (the default) gateway admission fails closed with
+// UNAUTHENTICATED.
+const AllowUnauthenticatedEnv = "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"
+
+func allowUnauthenticated() bool {
+	return os.Getenv(AllowUnauthenticatedEnv) == "1"
+}
 
 // PrepareGateway resolves the compute engine from rt, renders the gateway
 // TOML into DECEPTICON_HOME, creates the data dir when the launcher owns it,
@@ -73,7 +93,7 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 		}
 		userns = "keep-id"
 		user = fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
-		endpoint = "host.containers.internal:8080"
+		endpoint = "openshell-gateway:8080"
 	default:
 		tmpl = dockerTOML
 		// Created by compose create_host_path as root; the gateway runs
@@ -83,12 +103,14 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 		sock = "/var/run/docker.sock"
 		userns = "host"
 		user = "0"
-		endpoint = "host.docker.internal:8080"
+		endpoint = "openshell-gateway:8080"
 	}
 
 	// Render + write the TOML to a user-writable path in DECEPTICON_HOME
 	// (the FILE lives here; the JWT/data paths inside point at dataDir).
+	unauthenticated := allowUnauthenticated()
 	rendered := strings.ReplaceAll(tmpl, dataPlaceholder, dataDir)
+	rendered = strings.ReplaceAll(rendered, allowUnauthenticatedPlaceholder, fmt.Sprintf("%t", unauthenticated))
 	tomlPath := filepath.Join(home, "openshell-gateway.toml")
 	if wErr := os.WriteFile(tomlPath, []byte(rendered), 0o600); wErr != nil {
 		return "", "", fmt.Errorf("write gateway toml: %w", wErr)
@@ -116,6 +138,9 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 		label = "Podman rootless (recommended)"
 	} else {
 		label = "Docker"
+	}
+	if unauthenticated {
+		label += " (unauthenticated local-dev opt-in via " + AllowUnauthenticatedEnv + "=1)"
 	}
 	return "openshell", label, nil
 }

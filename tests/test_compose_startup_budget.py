@@ -17,6 +17,19 @@ def test_health_startup_grace_respects_operator_budget(tmp_path: Path, budget: s
     if shutil.which("docker") is None:
         pytest.skip("Docker CLI is unavailable")
     env = os.environ.copy()
+    # Fixture values for the required (${VAR:?…}) secret interpolations.
+    env.update(
+        {
+            "LITELLM_MASTER_KEY": "test-fixture-master-key",
+            "LITELLM_SALT_KEY": "test-fixture-salt-key",
+            "POSTGRES_PASSWORD": "test-fixture-postgres",
+            "NEO4J_PASSWORD": "test-fixture-neo4j",
+            "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
+            "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
+            "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
+            "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
+        }
+    )
     env.pop("DECEPTICON_STARTUP_TIMEOUT_SECONDS", None)
     if budget is not None:
         env["DECEPTICON_STARTUP_TIMEOUT_SECONDS"] = budget

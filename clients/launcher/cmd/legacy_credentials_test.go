@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -46,6 +47,46 @@ func TestMigrateLegacyCredentialsPreservesConfiguredDatabasePasswords(t *testing
 	saved, err := config.LoadEnv(path)
 	if err != nil || !reflect.DeepEqual(env, saved) {
 		t.Fatal("on-disk configuration differs from running configuration")
+	}
+}
+
+func TestEnsureBHCECredentialsFillsMissingAndRotatesDefaults(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	seed := "BHCE_POSTGRES_PASSWORD=custom-bhce-postgres\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["BHCE_POSTGRES_PASSWORD"] != "custom-bhce-postgres" {
+		t.Fatal("custom BHCE Postgres password was changed")
+	}
+	if env["BHCE_NEO4J_PASSWORD"] == "" || env["BHCE_NEO4J_PASSWORD"] == "decepticon-bhce-graph" {
+		t.Fatal("former BHCE Neo4j default was not rotated")
+	}
+	for _, key := range []string{"BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
+		if env[key] == "" {
+			t.Fatalf("missing %s was not generated", key)
+		}
+	}
+	saved, err := config.LoadEnv(path)
+	if err != nil || !reflect.DeepEqual(env, saved) {
+		t.Fatal("on-disk BHCE credentials differ from running configuration")
+	}
+	// Second call is a no-op: generated values stay stable.
+	before := maps.Clone(env)
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(env, before) {
+		t.Fatal("second ensure rotated BHCE credentials again")
 	}
 }
 

@@ -308,6 +308,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
+	if err := ensureBHCECredentials(env); err != nil {
+		return fmt.Errorf("ensure BHCE credentials: %w", err)
+	}
+	if v := strings.TrimSpace(env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"]); v != "" {
+		_ = os.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", v)
+	}
 
 	// 2.6. Set CLAUDE_CREDENTIALS_VOLUME for conditional mount in docker-compose.
 	// When the credentials file exists, mount it into litellm. Otherwise mount
@@ -633,6 +639,9 @@ func waitForStartupServices(ctx context.Context, c *compose.Compose, env map[str
 // while the supported launcher path cannot expose a default-keyed service.
 func checkDefaultCredentials(env map[string]string) error {
 	insecure := make([]string, 0, len(legacyCredentialDefaults))
+	// BHCE defaults are handled by ensureBHCECredentials (runs before this
+	// check and rotates missing/former-default values), so they are not
+	// re-refused here.
 	for name := range legacyCredentialDefaults {
 		if name == "LITELLM_SALT_KEY" && isLegacyCredential(env, name) && env[legacySaltMarker] == "true" && strings.TrimSpace(env[name]) != "" {
 			continue

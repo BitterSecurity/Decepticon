@@ -281,7 +281,8 @@ Postgres records, checkpointer and store with Redis cross-instance messages.
 The default OSS Compose stack still runs the Python server, and existing
 Python checkpoints have not been migrated.
 Set `DECEPTICON_OPENSHELL_ENDPOINT` to the local gateway host and port, such as
-`host.docker.internal:8080`, to opt into the admitted OpenShell file and Bash
+`openshell-gateway:8080` (compose service DNS) or `127.0.0.1:8080` (the
+gateway's loopback-published host port), to opt into the admitted OpenShell file and Bash
 tools. The server accepts a full `http://` or `https://` URL as well. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as

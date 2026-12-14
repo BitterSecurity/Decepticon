@@ -1,7 +1,8 @@
 # OpenShell gateway — Podman compute driver (rootless, recommended).
 # Rendered by the launcher (internal/openshell): @DATA@ is replaced with the
 # gateway data dir (user-writable; the gateway runs --userns=keep-id as the
-# host user, so JWT keys must be user-owned).
+# host user, so JWT keys must be user-owned) and @ALLOW_UNAUTHENTICATED@
+# with true only under DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1.
 [openshell]
 version = 2
 
@@ -13,7 +14,7 @@ compute_driver      = "podman"
 disable_tls         = true
 
 [openshell.gateway.auth]
-allow_unauthenticated_users = true
+allow_unauthenticated_users = @ALLOW_UNAUTHENTICATED@
 
 [openshell.gateway.gateway_jwt]
 signing_key_path = "@DATA@/tls/jwt/signing.pem"
@@ -23,8 +24,8 @@ gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.podman]
 default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
-sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.11"
-supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.11"
+sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.12"
+supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.12"
 image_pull_policy     = "if_not_present"
 grpc_endpoint         = ""
 ssh_socket_path       = "/run/openshell/ssh.sock"

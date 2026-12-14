@@ -36,10 +36,10 @@ services:
       - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
     env_file: .env
     environment:
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
-      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:-sk-decepticon-salt-change-me}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
+      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?LITELLM_SALT_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - CODEX_AUTH_PATH=/root/.codex/auth.json
-      - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:-decepticon}@postgres:5432/litellm
+      - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/litellm
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,7 +75,11 @@ services:
     environment:
       POSTGRES_DB: litellm
       POSTGRES_USER: decepticon
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-decepticon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
+      # Consumed by the mounted init script (02-bloodhound-db.sh) on first
+      # boot of a fresh volume; the bhce-postgres-init sidecar repairs the
+      # role password to the same value on every `ad` start.
+      BHCE_POSTGRES_PASSWORD: ${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       # Keep shared_buffers small — Decepticon stores only LiteLLM spend
       # logs here; the working set fits in 32MB.
       # Default (128MB) wastes RAM in this context. work_mem is lowered
@@ -121,7 +125,7 @@ services:
     # 2g caps the JVM so a large attack-graph scan can't swap-thrash the host.
     mem_limit: 2g
     environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-decepticon-graph}
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       NEO4J_server_memory_heap_initial__size: 64m
       NEO4J_server_memory_heap_max__size: 256m
       NEO4J_server_memory_pagecache_size: 64m
@@ -262,7 +266,7 @@ services:
       - SANDBOX_DAEMON=1
       - NEO4J_URI=bolt://neo4j:7687
       - NEO4J_USER=neo4j
-      - NEO4J_PASSWORD=${NEO4J_PASSWORD:-decepticon-graph}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       - GHIDRA_INSTALL_DIR=/opt/ghidra
       - GHIDRA_MCP_URL=http://127.0.0.1:8089
     volumes:
@@ -354,11 +358,19 @@ services:
       openshell-public-web-image:
         condition: service_completed_successfully
     command: ["--config", "/etc/openshell/gateway.toml"]
-    # host networking is required: the compute driver pins the sandbox
-    # supervisor to host-net and reaches the gateway at 127.0.0.1:8080, so the
-    # gateway must share the host loopback. The control plane reaches it via
-    # host.docker.internal / host.containers.internal (see langgraph below).
-    network_mode: host
+    # The gateway joins decepticon-net (no host networking): langgraph
+    # reaches it by service DNS at openshell-gateway:8080, and the host-net
+    # sandbox supervisor reaches it via the loopback-published ports below
+    # (127.0.0.1:8080 on the host forwards into this container, so the
+    # supervisor's hardcoded 127.0.0.1 callback still lands here). Host
+    # exposure is loopback-only; the LAN cannot reach the gateway. Verified
+    # live for the Docker engine (health from host loopback, a host-net
+    # container, and a bridge container via service DNS).
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    networks:
+      - decepticon-net
     user: "${OPENSHELL_GATEWAY_USER:-0}"
     userns_mode: "${OPENSHELL_GATEWAY_USERNS:-host}"
     environment:
@@ -441,10 +453,9 @@ services:
         # (defaults to 0.0.0 sentinel) while the tag is still ":dev".
         VERSION: ${VERSION:-0.0.0}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-langgraph
-    # Resolve the host-net OpenShell gateway from this bridge container. Docker
-    # maps host.docker.internal → host-gateway; Podman also aliases
-    # host.containers.internal to the same, so DECEPTICON_OPENSHELL_ENDPOINT
-    # works for both engines. Harmless when the openshell profile is off.
+    # Docker maps host.docker.internal → host-gateway for host-side services
+    # (e.g. a host Ollama). The OpenShell gateway itself is reached by
+    # service DNS (openshell-gateway:8080). Harmless when not needed.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -453,7 +464,7 @@ services:
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_LLM__PROXY_URL=http://litellm:4000
-      - DECEPTICON_LLM__PROXY_API_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
+      - DECEPTICON_LLM__PROXY_API_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       # HTTPSandbox transport target. ``sandbox`` is the compose service
       # name (resolves via the shared ``sandbox-net`` network below). Port
       # 9999 is the FastAPI daemon baked into the sandbox image (see
@@ -463,9 +474,9 @@ services:
       # SandboxClient takes host:port and runs plaintext when the gateway has
       # disable_tls). Empty by default so a stack without the `openshell`
       # profile falls back to the graceful unbound resolver instead of dialling
-      # a missing gateway. With `--profile openshell`, point it at the host-net
-      # gateway — host.docker.internal:8080 works for both engines (Podman
-      # aliases host.docker.internal). `make openshell-up` sets it.
+      # a missing gateway. With `--profile openshell`, point it at the gateway
+      # by compose service DNS — openshell-gateway:8080 (the gateway joins
+      # decepticon-net; `make openshell-up` and the launcher set this).
       - DECEPTICON_OPENSHELL_ENDPOINT=${DECEPTICON_OPENSHELL_ENDPOINT:-}
       # Engagement browser provider run inside the sandbox by the agent
       # browser_* tools (docs/design/browser-providers.md). `none` removes
@@ -474,7 +485,7 @@ services:
       - DECEPTICON_REA_URL=http://rea-mcp:8082
       - DECEPTICON_NEO4J_URI=bolt://neo4j:7687
       - DECEPTICON_NEO4J_USER=neo4j
-      - DECEPTICON_NEO4J_PASSWORD=${NEO4J_PASSWORD:-decepticon-graph}
+      - DECEPTICON_NEO4J_PASSWORD=${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       # Skillogy is the canonical skill-retrieval backend (Neo4j-backed,
       # phase-scoped retrieval). The in-process file-system
       # ``SkillsMiddleware`` stays available as an explicit opt-out via
@@ -579,7 +590,7 @@ services:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_API_URL=http://langgraph:2024
       - DECEPTICON_LITELLM_URL=http://litellm:4000
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - BLUE_SENSOR_URL=http://blue-receiver:8082
       - BLUE_MONITOR_URL=http://blue-monitor:8085
       - TERM=xterm-256color
@@ -676,12 +687,12 @@ services:
       - SKILLOGY_REST_PORT=9100
       - SKILLOGY_NEO4J_URI=bolt://neo4j:7687
       - SKILLOGY_NEO4J_USER=neo4j
-      - SKILLOGY_NEO4J_PASSWORD=${NEO4J_PASSWORD:-decepticon-graph}
+      - SKILLOGY_NEO4J_PASSWORD=${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       # Hybrid retrieval embeds skills + queries through the same litellm
       # proxy the agents use (ADR-0011 §"Skillogy↔litellm coupling").
       # Unset → find_skill falls back to substring search.
       - DECEPTICON_LLM__PROXY_URL=http://litellm:4000
-      - DECEPTICON_LLM__PROXY_API_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
+      - DECEPTICON_LLM__PROXY_API_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - DECEPTICON_SKILLOGY_EMBED_MODEL=${DECEPTICON_SKILLOGY_EMBED_MODEL:-openai/text-embedding-3-small}
       # Only Skillogy receives this credential signal. It is used to skip
       # the default OpenAI embedding route when no OpenAI key is configured;
@@ -723,11 +734,11 @@ services:
     environment:
       POSTGRES_USER: decepticon
       POSTGRES_DB: litellm
-      PGPASSWORD: ${POSTGRES_PASSWORD:-decepticon}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       PGHOST: postgres
       BHCE_POSTGRES_DB: ${BHCE_POSTGRES_DB:-bloodhound}
       BHCE_POSTGRES_USER: ${BHCE_POSTGRES_USER:-bloodhound}
-      BHCE_POSTGRES_PASSWORD: ${BHCE_POSTGRES_PASSWORD:-bhce-decepticon-local}
+      BHCE_POSTGRES_PASSWORD: ${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
     volumes:
       - ./containers/postgres-init/02-bloodhound-db.sh:/decepticon/ensure-bloodhound-db.sh:ro
     command:
@@ -759,7 +770,7 @@ services:
     image: neo4j:4.4.48-community
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-bhce-neo4j
     environment:
-      NEO4J_AUTH: neo4j/${BHCE_NEO4J_PASSWORD:-decepticon-bhce-graph}
+      NEO4J_AUTH: neo4j/${BHCE_NEO4J_PASSWORD:?BHCE_NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       NEO4J_dbms_allow__upgrade: "true"
     volumes:
       - bhce_neo4j_data:/data
@@ -801,20 +812,19 @@ services:
       # `bhce-postgres-init` sidecar above.
       bhe_database_connection: >-
         user=${BHCE_POSTGRES_USER:-bloodhound}
-        password=${BHCE_POSTGRES_PASSWORD:-bhce-decepticon-local}
+        password=${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
         dbname=${BHCE_POSTGRES_DB:-bloodhound}
         host=postgres
         sslmode=disable
       # External Neo4j — dedicated `bhce-neo4j` container.
-      bhe_neo4j_connection: "neo4j://neo4j:${BHCE_NEO4J_PASSWORD:-decepticon-bhce-graph}@bhce-neo4j:7687/"
+      bhe_neo4j_connection: "neo4j://neo4j:${BHCE_NEO4J_PASSWORD:?BHCE_NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@bhce-neo4j:7687/"
       bhe_graph_driver: "neo4j"
       bhe_recreate_default_admin: "${BHCE_RECREATE_DEFAULT_ADMIN:-false}"
       bhe_default_admin_email: "${BHCE_DEFAULT_ADMIN_EMAIL:-admin@decepticon.local}"
-      bhe_default_admin_password: "${BHCE_DEFAULT_ADMIN_PASSWORD:-DecepticonBhceLocal2026!}"
+      bhe_default_admin_password: "${BHCE_DEFAULT_ADMIN_PASSWORD:?BHCE_DEFAULT_ADMIN_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}"
       bhe_default_admin_principal_name: "${BHCE_DEFAULT_ADMIN_USERNAME:-admin}"
-      # JWT signing key — pin this to a persisted secret in any
-      # non-dev deployment; default value is for local dogfood only.
-      bhe_crypto_jwt_signing_key: "${BHCE_JWT_SIGNING_KEY:-decepticon-bhce-jwt-signing-key-do-not-use-in-prod-do-not-use-in-prod}"
+      # JWT signing key — persisted secret generated by `decepticon onboard`.
+      bhe_crypto_jwt_signing_key: "${BHCE_JWT_SIGNING_KEY:?BHCE_JWT_SIGNING_KEY is required - set it in .env (decepticon onboard generates installation secrets)}"
     ports:
       - "127.0.0.1:${BHCE_PORT:-8081}:8080"
     networks:

@@ -30,6 +30,16 @@ var legacyCredentialDefaults = map[string][]string{
 	"NEO4J_PASSWORD":     {"decepticon-graph"},
 }
 
+// bhceCredentialDefaults are the formerly published BHCE compose defaults.
+// Kept separate from legacyCredentialDefaults: a BHCE-only legacy install
+// must not trigger the main-database credential rotation migration.
+var bhceCredentialDefaults = map[string][]string{
+	"BHCE_POSTGRES_PASSWORD":      {"bhce-decepticon-local"},
+	"BHCE_NEO4J_PASSWORD":         {"decepticon-bhce-graph"},
+	"BHCE_DEFAULT_ADMIN_PASSWORD": {"DecepticonBhceLocal2026!"},
+	"BHCE_JWT_SIGNING_KEY":        {"decepticon-bhce-jwt-signing-key-do-not-use-in-prod-do-not-use-in-prod"},
+}
+
 type credentialMigrationState struct {
 	Updates map[string]string `json:"updates"`
 }
@@ -45,12 +55,61 @@ func isLegacyCredential(env map[string]string, key string) bool {
 	if value == "" {
 		return true
 	}
-	for _, fallback := range legacyCredentialDefaults[key] {
-		if value == fallback {
-			return true
+	for _, defaults := range []map[string][]string{legacyCredentialDefaults, bhceCredentialDefaults} {
+		for _, fallback := range defaults[key] {
+			if value == fallback {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// ensureBHCECredentials fills missing (or formerly-default) BHCE secrets so
+// compose's required interpolations render on installs predating generated
+// BHCE credentials, and persists the generated values to .env. Existing
+// custom values are kept. The BHCE Postgres role password is repaired to
+// the persisted value by the bhce-postgres-init sidecar on `ad` start; a
+// pre-existing bhce-neo4j volume keeps its original password until rotated
+// inside Neo4j (see docs/deploy/openshell-gateway.md pattern / changelog).
+func ensureBHCECredentials(env map[string]string) error {
+	missing := false
+	for key := range bhceCredentialDefaults {
+		if isLegacyCredential(env, key) {
+			missing = true
+			break
+		}
+	}
+	if !missing {
+		return nil
+	}
+	secrets, err := config.NewInstallationSecrets()
+	if err != nil {
+		return fmt.Errorf("generate BHCE credentials: %w", err)
+	}
+	generated := map[string]string{
+		"BHCE_POSTGRES_PASSWORD":      secrets.BhcePostgresPassword,
+		"BHCE_NEO4J_PASSWORD":         secrets.BhceNeo4jPassword,
+		"BHCE_DEFAULT_ADMIN_PASSWORD": secrets.BhceDefaultAdminPassword,
+		"BHCE_JWT_SIGNING_KEY":        secrets.BhceJWTSigningKey,
+	}
+	updates := map[string]string{}
+	for key := range bhceCredentialDefaults {
+		if isLegacyCredential(env, key) {
+			updates[key] = generated[key]
+		}
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	if err := config.SetEnvKeys(config.EnvPath(), updates); err != nil {
+		return fmt.Errorf("save BHCE credentials: %w", err)
+	}
+	for key, value := range updates {
+		env[key] = value
+	}
+	ui.Success("Generated missing BloodHound (BHCE) credentials in " + config.EnvPath())
+	return nil
 }
 
 func needsLegacyCredentialMigration(env map[string]string) bool {

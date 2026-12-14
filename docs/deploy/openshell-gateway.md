@@ -43,9 +43,17 @@ the engine-specific env, and points `langgraph` at the gateway
 (`DECEPTICON_OPENSHELL_ENDPOINT`). Equivalent manual form:
 
 ```bash
-DECEPTICON_OPENSHELL_ENDPOINT=host.docker.internal:8080 \
+DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 \
   docker compose --profile openshell up -d
 ```
+
+Admission is authenticated by default (`allow_unauthenticated_users = false`):
+the SDK `SandboxClient` Decepticon uses sends no bearer token, so local
+single-owner admission requires the explicit opt-in
+`DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1` (honored by the launcher's
+`PrepareGateway` and by `make openshell-up`, which render it into the gateway
+TOML). Without the opt-in, sandbox admission fails closed with
+`UNAUTHENTICATED: missing authorization header`. See Security notes below.
 
 The `openshell` profile builds `decepticon-public-web:local` from
 `containers/public-web.Dockerfile` when the image is absent, before the gateway
@@ -95,13 +103,18 @@ gateway holds the host Docker socket:
 - **Rootful daemon (out of the box):** that socket is host-root-equivalent —
   **threat A is accepted**. Fine for a single-owner local box; for a stronger
   boundary run the daemon rootless or switch to Podman.
-- **Rootless Docker (advanced):** gives the unprivileged boundary, but the
+- **Rootless Docker (advanced):** gives the unprivileged boundary. The
   OpenShell docker driver pins the sandbox supervisor to host networking and
-  reaches the gateway at `127.0.0.1:8080`, so the gateway must be on
-  `--network host` (it is here) **and** the rootless daemon must be started with
-  `--disable-host-loopback=false` so `langgraph` (a bridge container) can reach
-  it via `host.docker.internal`. Because of that extra per-user daemon flag,
-  rootless Docker is documented but not a first-class path — prefer Podman.
+  reaches the gateway at `127.0.0.1:8080`; the gateway no longer needs
+  `--network host` for that — compose publishes `127.0.0.1:8080`/`8081` on the
+  host loopback, and the supervisor's loopback callback lands on the publish.
+  `langgraph` reaches the gateway by compose service DNS
+  (`openshell-gateway:8080`), so the older `--disable-host-loopback=false`
+  requirement (which existed for the `host.docker.internal` path) no longer
+  applies to the control plane. Rootless Docker is still documented but not a
+  first-class path — prefer Podman. (Loopback-publish reachability under
+  rootless Docker specifically was not live-verified; the Docker-engine
+  verification below used a rootful daemon.)
 
 Data/JWT dir is `/var/lib/openshell` (root-owned, created automatically), the
 upstream convention.
@@ -109,20 +122,24 @@ upstream convention.
 ## How it is wired (topology)
 
 ```
-langgraph (bridge) ──host.docker.internal / host.containers.internal:8080──▶ openshell-gateway (network_mode: host)
+langgraph (bridge, decepticon-net) ──openshell-gateway:8080 (service DNS)──▶ openshell-gateway (decepticon-net)
                                                                                │  compute_driver = docker|podman
                                                                                ▼  (user) docker.sock / podman.sock
                                                                              sandbox + supervisor containers
-supervisor (host-net) ──127.0.0.1:8080──▶ openshell-gateway   (callback)
+supervisor (host-net) ──127.0.0.1:8080──▶ host loopback publish ──▶ openshell-gateway   (callback)
 ```
 
-- The gateway runs `network_mode: host` because the compute driver forces the
-  sandbox supervisor onto host networking and dials the gateway at
-  `127.0.0.1:8080`; the gateway must share that loopback.
-- `langgraph` is a bridge container and reaches the host-net gateway via
-  `host.docker.internal` (Docker) / `host.containers.internal` (Podman). The SDK
-  `SandboxClient` takes `host:port` (no scheme) and runs plaintext while the
-  gateway has `disable_tls`.
+- The gateway joins `decepticon-net` (no host networking) and publishes
+  `127.0.0.1:8080`/`127.0.0.1:8081` on the host loopback only. The compute
+  driver forces the sandbox supervisor onto host networking and dials the
+  gateway at `127.0.0.1:8080`; the loopback publish forwards that into the
+  gateway container, so the supervisor callback works without sharing the
+  host network namespace.
+- `langgraph` is a bridge container on `decepticon-net` and reaches the
+  gateway by compose service DNS (`openshell-gateway:8080`) for both engines.
+  The SDK `SandboxClient` takes `host:port` (no scheme) and runs plaintext
+  while the gateway has `disable_tls` (acceptable now that the only paths to
+  the gateway are the internal bridge network and host loopback).
 - **Data dir is bind-mounted at the same absolute path on host and container.**
   The gateway extracts the supervisor binary there and hands that path to the
   compute daemon as a host-side bind source, so the two must match (a named
@@ -132,17 +149,45 @@ supervisor (host-net) ──127.0.0.1:8080──▶ openshell-gateway   (callbac
 
 ## Security notes
 
-- `disable_tls = true` + `allow_unauthenticated_users = true` is a **local,
-  single-owner dev** posture (matches upstream's compose default). The gateway
-  binds `0.0.0.0` on the host network so the bridge-side `langgraph` can reach
-  it — keep the host firewalled. For any shared/remote deployment, enable mTLS
-  and lock the bind down.
+- Default posture is **authenticated admission** (`allow_unauthenticated_users
+  = false`) with `disable_tls = true`: the gateway is reachable only via the
+  internal `decepticon-net` bridge and the loopback-only published host ports
+  (the `0.0.0.0` binds in the TOML are container-namespace-local), so the LAN
+  cannot reach it. The Decepticon SDK client sends no bearer token and the
+  gateway has no OIDC provider configured in this stack, so admission under
+  the default posture fails closed (`UNAUTHENTICATED`). Local single-owner
+  dev therefore sets `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1`, which the
+  launcher / `make openshell-up` render into `allow_unauthenticated_users =
+  true`. That opt-in re-opens unauthenticated admission to every principal
+  that can reach the bridge network or host loopback — never enable it beyond
+  a single-owner local box. For any shared/remote deployment, enable mTLS
+  (and a real user-auth provider) and reconsider the published ports.
 - The OpenShell policy (compiled from the RoE) governs the **inside** of the
   sandbox (network scope, filesystem, landlock). The engine choice governs the
   **outside** (who owns the daemon/socket). They are independent; rootless/Podman
   is what closes the post-escape socket gap, not the policy.
 - Harder isolation for adversarial sandbox code is an orthogonal opt-in: the
   OpenShell `vm`/MicroVM driver, `--runtime krun`, or a memory-safe OCI runtime.
+
+## Live verification (bridge topology, 2026-12-14)
+
+The `decepticon-net` + loopback-publish topology (and the authenticated-by-default
+posture) were exercised live against gateway `0.1.12` on a Docker-engine host
+(scratch project, fixture credentials):
+
+- `GET /readyz` healthy via host loopback (`127.0.0.1:8081`), from a
+  host-network container dialling `127.0.0.1:8081` (the supervisor-callback
+  path), and from a bridge container via service DNS (`openshell-gateway:8081`).
+- Host listeners for 8080/8081 bound `127.0.0.1` only (no LAN exposure).
+- SDK control plane (`SandboxClient.list`) worked via the loopback publish
+  under the unauthenticated opt-in, and failed with
+  `UNAUTHENTICATED: missing authorization header` under the authenticated
+  default — confirming both the fail-closed default and that the opt-in is
+  load-bearing for the tokenless SDK client.
+- Not verified live: a full sandbox create through the supervisor handshake
+  (a minimal-spec probe failed identically under the old host-net topology,
+  so the failure is a probe/policy artifact, not topology), the Podman engine
+  (no Podman on the test host), and rootless Docker loopback publishing.
 
 ## Historical live verification and current limit
 

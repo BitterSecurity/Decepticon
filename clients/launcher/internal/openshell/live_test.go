@@ -1,6 +1,8 @@
 package openshell
 
 import (
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,7 +59,16 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 	// launcher-rendered TOML + exported OPENSHELL_* env, which is what W1
 	// adds; the launcher's own compose-command selection is pre-existing.
 	project := "dcp-w1-live"
-	composeEnv := append(os.Environ(), "DOCKER_HOST=unix://"+os.Getenv("OPENSHELL_COMPUTE_SOCK"))
+	// Fixture values for compose's required (${VAR:?…}) secret interpolations.
+	composeEnv := append(os.Environ(), "DOCKER_HOST=unix://"+os.Getenv("OPENSHELL_COMPUTE_SOCK"),
+		"LITELLM_MASTER_KEY=live-test-fixture-master",
+		"LITELLM_SALT_KEY=live-test-fixture-salt",
+		"POSTGRES_PASSWORD=live-test-fixture-postgres",
+		"NEO4J_PASSWORD=live-test-fixture-neo4j",
+		"BHCE_POSTGRES_PASSWORD=live-test-fixture-bhce-postgres",
+		"BHCE_NEO4J_PASSWORD=live-test-fixture-bhce-neo4j",
+		"BHCE_DEFAULT_ADMIN_PASSWORD=live-test-fixture-bhce-admin",
+		"BHCE_JWT_SIGNING_KEY=live-test-fixture-bhce-jwt")
 	up := exec.Command("docker", "compose", "-p", project,
 		"--profile", profile, "up", "-d", "openshell-gateway")
 	up.Dir = home
@@ -72,21 +83,27 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 		_ = down.Run()
 	})
 
-	// Health: a bridge container reaches the host-net gateway via
-	// host.containers.internal (the real host can't, under rootless podman).
+	// Health: the gateway publishes 127.0.0.1:8081 on the host (loopback
+	// only), so probe /readyz from the test process itself. This also
+	// verifies the same loopback-published path the host-networked
+	// supervisor callback uses.
 	var healthy bool
 	var lastOut string
+	client := &http.Client{Timeout: 3 * time.Second}
 	for i := 0; i < 60; i++ {
 		// /readyz returns the status JSON ({"status":"healthy",...}); /healthz
 		// is an empty 200, so assert against /readyz.
-		probe := exec.Command("podman", "run", "--rm", "docker.io/curlimages/curl:latest",
-			"-fsS", "--max-time", "3", "http://host.containers.internal:8081/readyz")
-		probe.Env = up.Env
-		out, err := probe.CombinedOutput()
-		lastOut = string(out)
-		if err == nil && strings.Contains(lastOut, "healthy") {
-			healthy = true
-			break
+		resp, err := client.Get("http://127.0.0.1:8081/readyz")
+		if err == nil {
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+			resp.Body.Close()
+			lastOut = string(body)
+			if resp.StatusCode == http.StatusOK && strings.Contains(lastOut, "healthy") {
+				healthy = true
+				break
+			}
+		} else {
+			lastOut = err.Error()
 		}
 		time.Sleep(time.Second)
 	}
@@ -96,7 +113,7 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 		lg, _ := logs.CombinedOutput()
 		t.Fatalf("gateway not healthy after 30s; last probe=%q\n--- logs ---\n%s", lastOut, lg)
 	}
-	t.Logf("gateway healthy via host.containers.internal: %s", strings.TrimSpace(lastOut))
+	t.Logf("gateway healthy via 127.0.0.1:8081/readyz: %s", strings.TrimSpace(lastOut))
 
 	// Confirm the podman compute driver connected (the launcher-rendered TOML).
 	logs := exec.Command("podman", "logs", "decepticon-openshell-gateway")

@@ -10,13 +10,13 @@
 # engine (gateway.podman.toml), for the unprivileged boundary. See
 # docs/deploy/openshell-gateway.md.
 #
-# Networking: the compose service runs with network_mode: host so the docker
-# driver's host-networked supervisor can reach the gateway at 127.0.0.1:8080
-# (the supervisor callback is hardcoded to host loopback). The control plane
-# (langgraph, a bridge container) reaches it via host.docker.internal:8080.
-# Bind 0.0.0.0 so both the host-loopback supervisor and the bridge-side
-# langgraph can connect; keep the host firewalled (local-dev posture, same as
-# the upstream disable_tls default). Production: enable mTLS and restrict.
+# Networking: the compose service joins decepticon-net (NOT host networking).
+# The control plane (langgraph) reaches it via service DNS at
+# openshell-gateway:8080; the docker driver's host-networked supervisor
+# reaches it at 127.0.0.1:8080 via the loopback-only published host ports
+# (127.0.0.1:8080/8081 in docker-compose.yml). The 0.0.0.0 binds below are
+# inside the container's network namespace only — host exposure is governed
+# by the published ports, so the LAN cannot reach the gateway.
 
 [openshell]
 version = 2
@@ -28,11 +28,15 @@ log_level           = "info"
 compute_driver      = "docker"
 disable_tls         = true
 
-# Loopback-reachable, unauthenticated *user* calls (local dev). Supervisors
-# still authenticate with the JWT keys below. Enable mTLS for any non-local
-# deployment — see docs/deploy/openshell-gateway.md.
+# Authenticated by default: unauthenticated *user* calls are rejected.
+# Supervisors authenticate with the JWT keys below either way. The SDK
+# SandboxClient used by Decepticon sends no bearer token, so local-dev
+# admission requires the explicit opt-in DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1
+# (rendered to true by the launcher / `make openshell-up`; see
+# docs/deploy/openshell-gateway.md). Never enable beyond a single-owner
+# loopback/bridge deployment.
 [openshell.gateway.auth]
-allow_unauthenticated_users = true
+allow_unauthenticated_users = false
 
 # Written by the openshell-gateway-init service (generate-certs).
 [openshell.gateway.gateway_jwt]

@@ -1003,6 +1003,10 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		"LITELLM_SALT_KEY":            installationSecrets.LiteLLMSaltKey,
 		"POSTGRES_PASSWORD":           installationSecrets.PostgresPassword,
 		"NEO4J_PASSWORD":              installationSecrets.Neo4jPassword,
+		"BHCE_POSTGRES_PASSWORD":      installationSecrets.BhcePostgresPassword,
+		"BHCE_NEO4J_PASSWORD":         installationSecrets.BhceNeo4jPassword,
+		"BHCE_DEFAULT_ADMIN_PASSWORD": installationSecrets.BhceDefaultAdminPassword,
+		"BHCE_JWT_SIGNING_KEY":        installationSecrets.BhceJWTSigningKey,
 	}
 
 	if anthropicKey != "" {
@@ -1206,6 +1210,18 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	}
 	if value := strings.TrimSpace(existing["NEO4J_PASSWORD"]); value != "" {
 		secrets.Neo4jPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_POSTGRES_PASSWORD"]); value != "" {
+		secrets.BhcePostgresPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_NEO4J_PASSWORD"]); value != "" {
+		secrets.BhceNeo4jPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_DEFAULT_ADMIN_PASSWORD"]); value != "" {
+		secrets.BhceDefaultAdminPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_JWT_SIGNING_KEY"]); value != "" {
+		secrets.BhceJWTSigningKey = value
 	}
 	return secrets, nil
 }

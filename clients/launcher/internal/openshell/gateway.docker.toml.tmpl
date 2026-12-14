@@ -1,5 +1,7 @@
 # OpenShell gateway — Docker compute driver. Rendered by the launcher
-# (internal/openshell): @DATA@ is replaced with the gateway data dir.
+# (internal/openshell): @DATA@ is replaced with the gateway data dir and
+# @ALLOW_UNAUTHENTICATED@ with true only under the explicit local-dev
+# opt-in DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 (default false).
 [openshell]
 version = 2
 
@@ -11,7 +13,7 @@ compute_driver      = "docker"
 disable_tls         = true
 
 [openshell.gateway.auth]
-allow_unauthenticated_users = true
+allow_unauthenticated_users = @ALLOW_UNAUTHENTICATED@
 
 [openshell.gateway.gateway_jwt]
 signing_key_path = "@DATA@/tls/jwt/signing.pem"
@@ -21,8 +23,8 @@ gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.docker]
 default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
-sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.11"
-supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.11"
+sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.12"
+supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.12"
 image_pull_policy     = "if_not_present"
 sandbox_label         = "decepticon"
 app_armor_profile     = "Unconfined"
