@@ -16,7 +16,9 @@ def test_default_is_off_opt_in() -> None:
 
 def test_explicit_modes() -> None:
     assert resolve_mode({"DECEPTICON_TELEMETRY": "basic"}) is TelemetryMode.BASIC
-    assert resolve_mode({"DECEPTICON_TELEMETRY": "research"}) is TelemetryMode.RESEARCH
+    # research is the legacy name of basic (renamed 2026-12-14, same scope)
+    assert resolve_mode({"DECEPTICON_TELEMETRY": "research"}) is TelemetryMode.BASIC
+    assert TelemetryMode.RESEARCH is TelemetryMode.BASIC
     assert resolve_mode({"DECEPTICON_TELEMETRY": "off"}) is TelemetryMode.OFF
 
 
@@ -55,3 +57,4 @@ def test_off_config_does_not_mint_install_id(tmp_path) -> None:
     cfg = resolve_config({"DECEPTICON_HOME": str(tmp_path)})  # off by default
     assert cfg.install_id == "00000000-0000-0000-0000-000000000000"
     assert not (tmp_path / "telemetry").exists()  # purely side-effect-free when off
+
