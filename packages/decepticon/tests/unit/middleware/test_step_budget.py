@@ -299,6 +299,23 @@ def test_recursion_limit_scaling_covers_every_hook_node_superstep():
     assert effective_recursion_limit(budget) == budget + RECURSION_MARGIN
 
 
+def test_wrap_up_margin_grows_with_the_hook_stack():
+    """#1213: after the hard stop strips the tool binding, the final answer
+    still passes through the graph's after_model hook nodes. The margin must
+    cover that wrap-up runway for hook-heavy stacks, or the cap can land
+    inside the wrap-up and discard the run after all."""
+    from decepticon.middleware.step_budget import effective_recursion_limit
+
+    budget = 100
+    # 13 pairs → 26 per-model hook nodes → margin 2*26 + 1 = 53 > 50.
+    agent = _hook_heavy_agent(
+        _AlwaysToolCallingModel(),
+        [_model_hook_middleware(i) for i in range(13)],
+        budget,
+    )
+    assert effective_recursion_limit(budget, agent) == budget * 14 + 53
+
+
 def test_graph_without_hook_nodes_keeps_the_margin_only_limit():
     from decepticon.middleware.step_budget import effective_recursion_limit
 

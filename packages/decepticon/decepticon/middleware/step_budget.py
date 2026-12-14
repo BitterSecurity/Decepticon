@@ -21,6 +21,7 @@ hard cap stays with the runtime.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
@@ -37,9 +38,48 @@ from typing_extensions import override
 RECURSION_MARGIN = 50
 
 
-def effective_recursion_limit(budget: int) -> int:
-    """LangGraph recursion_limit for a given step budget (budget + margin)."""
-    return budget + RECURSION_MARGIN
+def _hook_node_counts(graph: Any) -> tuple[int, int]:
+    """Count the hook nodes a compiled ``create_agent`` graph adds.
+
+    ``create_agent`` gives every middleware that overrides ``before_model``
+    or ``after_model`` a graph node of its own, and likewise for the
+    ``before_agent`` / ``after_agent`` pair. Each node is one LangGraph
+    superstep, so hook-heavy middleware stacks consume ``recursion_limit``
+    far faster than the message-count budget estimate assumes (#1213).
+
+    Returns ``(per_model_call, per_run)`` node counts.
+    """
+    per_model = 0
+    per_run = 0
+    for name in graph.nodes:
+        hook = name.rpartition(".")[2]
+        if hook in ("before_model", "after_model"):
+            per_model += 1
+        elif hook in ("before_agent", "after_agent"):
+            per_run += 1
+    return per_model, per_run
+
+
+def effective_recursion_limit(budget: int, graph: Any = None) -> int:
+    """LangGraph recursion_limit for a given step budget (budget + margin).
+
+    ``graph`` is the compiled ``create_agent`` graph the budget applies to.
+    When provided, the limit is sized from the graph's actual superstep
+    structure instead of the message-count estimate: each model call emits
+    at least two messages (the AI message and its tool results) while
+    consuming ``2 + per_model`` supersteps — the model and tool nodes plus
+    one node per before/after_model hook. The wrap-up runway past the hard
+    stop also passes through the after_model hook nodes, so the margin
+    covers ``2 * per_model + 1`` for hook-heavy stacks. The cap must sit
+    above the supersteps the hard stop needs to reach, or
+    GraphRecursionError discards the run first (#1213). Without a graph,
+    the margin-only estimate is unchanged.
+    """
+    if graph is None:
+        return budget + RECURSION_MARGIN
+    per_model, per_run = _hook_node_counts(graph)
+    scaled = math.ceil(budget * (per_model + 2) / 2) + per_run
+    return scaled + max(RECURSION_MARGIN, 2 * per_model + 1)
 
 
 class StepBudgetMiddleware(AgentMiddleware):
