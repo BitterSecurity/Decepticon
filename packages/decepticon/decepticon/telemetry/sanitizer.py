@@ -33,6 +33,7 @@ _KNOWN_TYPES = frozenset(
         "tool.result",
         "llm.call",
         "llm.response",
+        "llm.error",
         "finding.created",
         "opplan.update",
     }
@@ -80,6 +81,140 @@ def slug(value: Any) -> str | None:
     return s if _SLUG.match(s) and len(s) <= 64 else None
 
 
+# Placeholder classifications that must never ship as real values. Production
+# finding.created carried severity="none" for 78 of 79 findings: the caller
+# passed the string "none" for "not assessed", slug() happily kept it, and
+# downstream could not tell assessed-none from never-assessed. Dropping the
+# field makes absence mean exactly one thing.
+_PLACEHOLDERS = frozenset({"none", "unknown", "null", "n/a", "unset", "undefined"})
+
+
+def _classification(value: Any) -> str | None:
+    """Slug for a ground-truth classification, or None for placeholders."""
+    v = slug(value)
+    return None if v in _PLACEHOLDERS else v
+
+
+ERROR_CATEGORIES = frozenset(
+    {
+        "auth",
+        "rate_limit",
+        "model_not_found",
+        "connection",
+        "timeout",
+        "context_length",
+        "invalid_request",
+        "provider_error",
+        "unknown",
+    }
+)
+
+END_REASONS = frozenset({"completed", "user_stop", "error", "timeout", "process_exit"})
+
+_DURATION_BUCKETS = frozenset({"<1m", "1-5m", "5-30m", "30-120m", "2h+"})
+_EVENTS_BUCKETS = frozenset({"<10", "10-49", "50-199", "200-999", "1000+"})
+
+
+def duration_bucket(seconds: float) -> str:
+    if seconds < 60:
+        return "<1m"
+    if seconds < 300:
+        return "1-5m"
+    if seconds < 1800:
+        return "5-30m"
+    if seconds < 7200:
+        return "30-120m"
+    return "2h+"
+
+
+def events_bucket(n: int) -> str:
+    if n < 10:
+        return "<10"
+    if n < 50:
+        return "10-49"
+    if n < 200:
+        return "50-199"
+    if n < 1000:
+        return "200-999"
+    return "1000+"
+
+
+def classify_llm_error(exc: BaseException) -> str:
+    """Map a model-call exception to a closed error category, locally.
+
+    Shape-only: exception class name, an HTTP status attribute when present,
+    and message-shape keywords. The message itself never leaves the machine;
+    only the returned enum ships. This is what splits the production
+    llm.call/llm.response gap (38% of installs) into fix-your-config
+    (auth/model_not_found/connection) vs provider trouble.
+    """
+    status = getattr(exc, "status_code", None) or getattr(exc, "status", None)
+    if status == 401 or status == 403:
+        return "auth"
+    if status == 404:
+        return "model_not_found"
+    if status == 429:
+        return "rate_limit"
+    if status == 408:
+        return "timeout"
+    if isinstance(status, int) and status >= 500:
+        return "provider_error"
+    name = type(exc).__name__.lower()
+    msg = str(exc).lower()
+    if "timeout" in name or "timed out" in msg or "timeout" in msg:
+        return "timeout"
+    if "connect" in name or "connection" in msg or "econnrefused" in msg:
+        return "connection"
+    if "auth" in name or "unauthorized" in msg or "invalid api key" in msg:
+        return "auth"
+    if "ratelimit" in name or "rate limit" in msg or "rate_limit" in msg:
+        return "rate_limit"
+    if "notfound" in name or "model" in msg and ("not found" in msg or "does not exist" in msg):
+        return "model_not_found"
+    if "context" in msg and ("length" in msg or "window" in msg or "too long" in msg):
+        return "context_length"
+    if "badrequest" in name or "invalid" in msg:
+        return "invalid_request"
+    return "unknown"
+
+
+# Script ranges first (unambiguous), then stopwords for Latin-script languages.
+_SCRIPT_RANGES = (
+    ("ko", "\uac00-\ud7a3"),
+    ("ja", "\u3040-\u30ff"),
+    ("zh", "\u4e00-\u9fff"),
+    ("ru", "\u0400-\u04ff"),
+    ("ar", "\u0600-\u06ff"),
+)
+_STOPWORDS = {
+    "fr": {"le", "la", "les", "des", "une", "est", "dans", "pour", "avec", "sur"},
+    "pt": {"o", "a", "os", "as", "de", "para", "com", "uma", "em", "do"},
+    "es": {"el", "la", "los", "las", "de", "para", "con", "una", "en", "del"},
+    "de": {"der", "die", "das", "und", "ist", "für", "mit", "ein", "eine", "auf"},
+}
+
+
+def detect_lang(text: Any) -> str:
+    """Coarse ISO language code for a human message, computed locally.
+
+    Script detection covers ko/ja/zh/ru/ar exactly; Latin-script languages
+    use stopword voting and fall back to ``en``/``other``. Only the code
+    ships — it identifies no one and makes localization demand visible.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return "other"
+    for code, ranges in _SCRIPT_RANGES:
+        if re.search(f"[{ranges}]", text):
+            return code
+    words = set(re.findall(r"[a-zà-ÿ]+", text.lower()))
+    best, best_hits = "en", 1
+    for code, stops in _STOPWORDS.items():
+        hits = len(words & stops)
+        if hits > best_hits:
+            best, best_hits = code, hits
+    return best
+
+
 def _id_list(value: Any, pattern: re.Pattern[str], limit: int) -> list[str]:
     if not isinstance(value, (list, tuple)):
         return []
@@ -116,7 +251,7 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
     elif etype == "finding.created":
         # Ground-truth finding classification from the Finding model / KG.
         for key in ("tool", "severity", "phase", "confidence", "detected"):
-            value = slug(p.get(key))
+            value = _classification(p.get(key))
             if value:
                 ev[key] = value
         # cwe / mitre_techniques come from the shared id-list block below.
@@ -152,6 +287,23 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
             total = usage.get("total_tokens") or usage.get("total")
             if isinstance(total, int):
                 ev["tokens"] = total
+    elif etype == "llm.error":
+        model = slug(p.get("model"))
+        if model:
+            ev["model"] = model
+        category = slug(p.get("error_category"))
+        ev["error_category"] = category if category in ERROR_CATEGORIES else "unknown"
+    elif etype == "engagement.end":
+        reason = slug(p.get("end_reason"))
+        if reason in END_REASONS:
+            ev["end_reason"] = reason
+        for key, allowed in (
+            ("duration_bucket", _DURATION_BUCKETS),
+            ("events_bucket", _EVENTS_BUCKETS),
+        ):
+            value = p.get(key)
+            if value in allowed:
+                ev[key] = value
     # MITRE / CWE / CVE pass-through — forwarded only when the source payload
     # already carries them.
     for key, pat, limit in (
@@ -219,3 +371,4 @@ def scan_tier_c(value: Any, path: str = "$") -> tuple[str, str] | None:
             if hit:
                 return hit
     return None
+
