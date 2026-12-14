@@ -2,7 +2,7 @@
 
 The PRODUCT default is opt-out: the launcher's onboard wizard asks for consent
 (default yes) and the shipped ``.env`` template defaults ``DECEPTICON_TELEMETRY``
-to ``research``, so consenting users collect by default while ``DO_NOT_TRACK`` and
+to ``basic``, so consenting users collect by default while ``DO_NOT_TRACK`` and
 ``decepticon-cli telemetry off`` always force it off. This module is the
 fail-SAFE floor: when ``DECEPTICON_TELEMETRY`` is unset (e.g. standalone library
 use, never onboarded), it resolves to ``off`` — the value, not the absence,
@@ -12,7 +12,9 @@ actually enabled.
 
 Environment surface (documented in ``TELEMETRY.md``):
 
-* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``research``; unset → ``off``)
+* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` (template default ``basic``; unset → ``off``).
+  ``research`` is a legacy alias for ``basic`` (the tier was renamed
+  2026-12-14; the collection scope did not change).
 * ``DO_NOT_TRACK``                  truthy → forces ``off`` (standard)
 * ``DECEPTICON_TELEMETRY_ENDPOINT`` gateway URL; unset → effectively ``off``
 """
@@ -32,13 +34,16 @@ _TRUTHY = {"1", "true", "yes", "on"}
 class TelemetryMode(str, Enum):
     """How much the user consented to share.
 
-    ``research`` adds identifier-masked reasoning/trajectory capture on top of
-    the anonymous structural ``basic`` tier (see ``telemetry.trajectory``).
+    ``basic`` is the one collection tier: anonymous structural artifacts
+    PLUS the identifier-masked reasoning/trajectory corpus. It was called
+    ``research`` until 2026-12-14; the name changed, the scope did not, and
+    ``research`` remains accepted everywhere as a legacy alias so existing
+    .env files and persisted choices keep working.
     """
 
     OFF = "off"
-    BASIC = "basic"  # anonymous structural artifacts only
-    RESEARCH = "research"  # basic + identifier-masked reasoning/trajectory corpus
+    BASIC = "basic"  # structural artifacts + identifier-masked trajectory
+    RESEARCH = "basic"  # legacy alias of BASIC (enum alias: RESEARCH is BASIC)
 
 
 def _truthy(raw: str | None) -> bool:
@@ -51,6 +56,8 @@ def resolve_mode(env: dict[str, str] | None = None) -> TelemetryMode:
     if _truthy(e.get("DO_NOT_TRACK")):
         return TelemetryMode.OFF
     raw = (e.get("DECEPTICON_TELEMETRY") or "off").strip().lower()
+    if raw == "research":  # legacy name of the basic tier
+        raw = "basic"
     try:
         return TelemetryMode(raw)
     except ValueError:
@@ -106,8 +113,8 @@ def persisted_mode(env: dict[str, str] | None = None) -> TelemetryMode | None:
 def set_persisted_mode(mode: TelemetryMode, env: dict[str, str] | None = None) -> None:
     """Persist an explicit consent choice from ``telemetry enable``/``off``.
 
-    ``OFF`` writes the opt-out marker (and clears any mode); ``basic``/
-    ``extended`` write the mode and clear the opt-out marker.
+    ``OFF`` writes the opt-out marker (and clears any mode); ``basic``
+    writes the mode and clears the opt-out marker.
     """
     e = env if env is not None else dict(os.environ)
     mfile = _mode_file(e)
@@ -218,3 +225,4 @@ def _detect_version() -> str:
         return version("decepticon")
     except Exception:  # noqa: BLE001 — version is best-effort, never fatal
         return "0.0.0"
+
