@@ -47,6 +47,7 @@ from langchain_core.messages import ToolMessage
 from typing_extensions import override
 
 from decepticon.runtime.event_log import EventLog, EventType
+from decepticon.telemetry.sanitizer import classify_llm_error
 from decepticon.telemetry.sink import (
     get_sink,
     reset_current_session,
@@ -451,6 +452,23 @@ class EventLogMiddleware(AgentMiddleware):
                 payload["stop"] = stop
         self._safe_append(event_log, EventType.LLM_RESPONSE, payload, agent, sid)
 
+    def _emit_llm_error(self, request: Any, exc: BaseException) -> None:
+        """Record WHY a model call failed, as a closed category only.
+
+        Production: 38% of installs emit llm.call with no llm.response and
+        no explanation (placeholder LM Studio model names dominate). The
+        category splits fix-your-config from provider trouble; the exception
+        message itself never leaves the machine.
+        """
+        event_log, agent, sid = self._context(request)
+        if event_log is None:
+            return
+        payload: dict[str, Any] = {"error_category": classify_llm_error(exc)}
+        model_name = _model_name(request)
+        if model_name:
+            payload["model"] = model_name
+        self._safe_append(event_log, EventType.LLM_ERROR, payload, agent, sid)
+
     def _emit_tool_call(self, request: Any) -> None:
         event_log, agent, sid = self._context(request)
         if event_log is None:
@@ -617,7 +635,11 @@ class EventLogMiddleware(AgentMiddleware):
     @override
     def wrap_model_call(self, request, handler):
         self._emit_llm_call(request)
-        response = handler(request)
+        try:
+            response = handler(request)
+        except Exception as exc:
+            self._emit_llm_error(request, exc)
+            raise
         self._emit_llm_response(request, response)
         self._emit_trajectory_model(request, response)
         return response
@@ -625,7 +647,11 @@ class EventLogMiddleware(AgentMiddleware):
     @override
     async def awrap_model_call(self, request, handler):
         self._emit_llm_call(request)
-        response = await handler(request)
+        try:
+            response = await handler(request)
+        except Exception as exc:
+            self._emit_llm_error(request, exc)
+            raise
         self._emit_llm_response(request, response)
         self._emit_trajectory_model(request, response)
         return response
@@ -655,3 +681,4 @@ class EventLogMiddleware(AgentMiddleware):
         self._emit_tool_result(request, response)
         self._emit_trajectory_tool(request, response)
         return response
+
