@@ -1,5 +1,5 @@
 use quantum_agent_harness::agents::messages::tool_message;
-use quantum_agent_harness::backends::{BackendCx, DownloadResponse};
+use quantum_agent_harness::backends::{BackendCx, DownloadResponse, UploadResponse};
 use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent::types::Command;
 use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
@@ -260,7 +260,9 @@ fn downloaded(
         if error == "file_not_found" {
             return Ok(None);
         }
-        return Err(format!("Cannot materialize {relative}: {error}"));
+        return Err(format!(
+            "Cannot materialize {relative}: backend download failed"
+        ));
     }
     response
         .content
@@ -277,19 +279,10 @@ async fn upload(
 ) -> Result<(), String> {
     let requested = path(relative);
     let files = [(requested.clone(), content.to_vec())];
-    if let Some(upload) = backend.upload_files(cx, &files) {
-        let responses = upload.await;
-        if !(responses.len() == 1
-            && responses[0].error.as_deref() == Some("upload_files unsupported"))
-        {
-            if responses.len() != 1
-                || responses[0].path != requested
-                || responses[0].error.is_some()
-            {
-                return Err(format!("Cannot materialize {relative}: {responses:?}"));
-            }
-            return Ok(());
-        }
+    if let Some(upload) = backend.upload_files(cx, &files)
+        && upload_result(&requested, relative, &upload.await)?
+    {
+        return Ok(());
     }
     let new = std::str::from_utf8(content)
         .map_err(|error| format!("Cannot materialize {relative}: {error}"))?;
@@ -309,9 +302,30 @@ async fn upload(
     } else {
         backend.write(cx, &requested, new).await.error
     };
-    error.map_or(Ok(()), |error| {
-        Err(format!("Cannot materialize {relative}: {error}"))
+    error.map_or(Ok(()), |_| {
+        Err(format!(
+            "Cannot materialize {relative}: backend write failed"
+        ))
     })
+}
+
+fn upload_result(
+    requested: &str,
+    relative: &str,
+    responses: &[UploadResponse],
+) -> Result<bool, String> {
+    if responses.len() != 1 || responses[0].path != requested {
+        return Err(format!(
+            "Cannot materialize {relative}: backend upload response mismatch"
+        ));
+    }
+    match responses[0].error.as_deref() {
+        None => Ok(true),
+        Some("upload_files unsupported") => Ok(false),
+        Some(_) => Err(format!(
+            "Cannot materialize {relative}: backend upload failed"
+        )),
+    }
 }
 
 async fn snapshot(
@@ -451,6 +465,25 @@ mod tests {
     use crate::engagement_backend::EngagementBackend;
 
     #[test]
+    fn unsupported_upload_must_echo_the_requested_path_before_fallback() {
+        let requested = "/workspace/plan/artifact-registry.json";
+        let relative = "plan/artifact-registry.json";
+        let response = UploadResponse {
+            path: "/workspace/other.json".into(),
+            error: Some("upload_files unsupported".into()),
+        };
+        assert_eq!(
+            upload_result(requested, relative, &[response]).unwrap_err(),
+            "Cannot materialize plan/artifact-registry.json: backend upload response mismatch"
+        );
+        let response = UploadResponse {
+            path: requested.into(),
+            error: Some("upload_files unsupported".into()),
+        };
+        assert!(!upload_result(requested, relative, &[response]).unwrap());
+    }
+
+    #[test]
     fn non_missing_download_error_does_not_create_an_immutable_snapshot() {
         let requested = "/workspace/plan/artifacts/example/000001.json";
         let error = downloaded(
@@ -463,7 +496,10 @@ mod tests {
             }],
         )
         .unwrap_err();
-        assert!(error.contains("access was denied"));
+        assert_eq!(
+            error,
+            "Cannot materialize plan/artifacts/example/000001.json: backend download failed"
+        );
         assert!(
             downloaded(
                 requested,
