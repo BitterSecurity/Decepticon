@@ -15,6 +15,7 @@ from decepticon.middleware.search_evidence import (
     ProofContext,
     qualifying_findings,
     scoped_backend,
+    verified_candidate,
 )
 from decepticon.middleware.search_policy import (
     TERMINAL_CANDIDATE_STATUS_TEXT,
@@ -231,6 +232,22 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
                             + TERMINAL_CANDIDATE_STATUS_TEXT
                             + " only where the evidence supports that outcome, then commit_artifact each changed document. Review alternative paths before retrying finalize_search."
                         )
+                    proof_backend = scoped_backend(backend, runtime.state.get("workspace_path"))
+                    proof_context = ProofContext(
+                        scope_digest=get_config()
+                        .get("configurable", {})
+                        .get("research_scope_digest"),
+                        run_id=session.run_id,
+                    )
+                    for item in candidates:
+                        if item.revisions[-1].draft.metadata.get(
+                            "status"
+                        ) == "independently_verified" and not verified_candidate(
+                            registry, proof_backend, item, proof_context
+                        ):
+                            raise SearchContractError(
+                                f"{item.document_uuid}: independently_verified requires a current verifier attestation of this candidate and live evidence"
+                            )
                 case "blocked":
                     if not any(row.status == "blocked" for row in objectives):
                         raise SearchContractError(
