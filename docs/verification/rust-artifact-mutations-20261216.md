@@ -64,8 +64,8 @@ compare actual publication bytes with these values.
   `/workspace/plan/...` rather than `/workspace/run-a/plan/...`. The server
   selects a raw StateBackend without OpenShell; the graph tests use a scoped
   EngagementBackend. This result does not verify workspace confinement of the
-  server's development fallback. The default Python service and admitted
-  OpenShell path were not exercised.
+  server's development fallback ([issue #1398](https://github.com/BitterSecurity/Decepticon/issues/1398)).
+  The default Python service and admitted OpenShell path were not exercised.
 
 ## Limits
 
