@@ -47,6 +47,28 @@ struct InspectCallingModel {
 
 struct CreateArtifactModel(AtomicUsize);
 
+fn artifact_graph(model: Arc<dyn ChatModel>) -> Graph {
+    let backend: BackendRef = Arc::new(crate::engagement_backend::EngagementBackend::new(
+        Arc::new(StateBackend),
+        false,
+    ));
+    build_agent(AgentBuild {
+        model,
+        role: "decepticon".into(),
+        system_prompt: "Search checkpoint test".into(),
+        backend,
+        subagents: vec![],
+        tools: vec![],
+        model_info: ModelInfo::default(),
+        step_budget: None,
+        budget: None,
+        sandbox_notification: None,
+        model_override: None,
+        run_controls: None,
+    })
+    .unwrap()
+}
+
 impl ChatModel for CreateArtifactModel {
     fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
         let turn = self.0.fetch_add(1, Ordering::SeqCst);
@@ -86,25 +108,7 @@ impl ChatModel for CreateArtifactModel {
 
 #[tokio::test]
 async fn coordinator_create_publishes_artifact_and_checkpoint_registry() {
-    let backend: BackendRef = Arc::new(crate::engagement_backend::EngagementBackend::new(
-        Arc::new(StateBackend),
-        false,
-    ));
-    let graph = build_agent(AgentBuild {
-        model: Arc::new(CreateArtifactModel(AtomicUsize::new(0))),
-        role: "decepticon".into(),
-        system_prompt: "Search checkpoint test".into(),
-        backend,
-        subagents: vec![],
-        tools: vec![],
-        model_info: ModelInfo::default(),
-        step_budget: None,
-        budget: None,
-        sandbox_notification: None,
-        model_override: None,
-        run_controls: None,
-    })
-    .unwrap();
+    let graph = artifact_graph(Arc::new(CreateArtifactModel(AtomicUsize::new(0))));
     let result = Arc::new(graph)
         .invoke(json!({
             "messages": [{"role": "user", "content": "Create a scoped hypothesis"}],
@@ -117,6 +121,261 @@ async fn coordinator_create_publishes_artifact_and_checkpoint_registry() {
         serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
     assert!(registry.materialized);
     assert_eq!(registry.artifacts.len(), 1);
+    assert!(result["files"]["/workspace/run-a/plan/artifact-registry.json"].is_object());
+}
+
+#[tokio::test]
+async fn artifact_publication_uses_each_run_owned_workspace() {
+    for (run, foreign) in [("run-a", "run-b"), ("run-b", "run-a")] {
+        let graph = Arc::new(artifact_graph(Arc::new(CreateArtifactModel(
+            AtomicUsize::new(0),
+        ))));
+        let result = graph
+            .invoke(json!({
+                "messages":[{"role":"user","content":"Create a candidate"}],
+                "workspace_path":format!("/workspace/{run}")
+            }))
+            .await
+            .unwrap()
+            .value;
+        let own = format!("/workspace/{run}/plan/artifact-registry.json");
+        let other = format!("/workspace/{foreign}/plan/artifact-registry.json");
+        assert!(result["files"][&own].is_object());
+        assert!(result["files"].get(other.as_str()).is_none());
+    }
+}
+
+struct PublishArtifactsModel(AtomicUsize);
+
+impl ChatModel for PublishArtifactsModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            if turn == 0 {
+                assert!(
+                    request
+                        .tools
+                        .iter()
+                        .any(|tool| tool.name == "publish_artifacts")
+                );
+                Ok(messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "publish_artifacts",
+                        json!({}),
+                        "publish-1",
+                    )],
+                ))
+            } else {
+                Ok(messages::ai("done", None, &[]))
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn publication_failure_checkpoints_identity_for_resume_and_retry() {
+    let saver = Saver::memory();
+    let first = Arc::new(artifact_graph(Arc::new(CreateArtifactModel(
+        AtomicUsize::new(0),
+    ))));
+    let failed = invoke_v2(
+        &first,
+        &saver,
+        "artifact-retry",
+        Input::Value(json!({"messages":[{"role":"user","content":"Create candidate"}]})),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap()
+    .value;
+    let pending: ArtifactRegistry =
+        serde_json::from_str(failed["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(pending.artifacts.len(), 1);
+    assert!(!pending.materialized);
+    let id = pending.artifacts.values().next().unwrap().document_uuid;
+    let retry = Arc::new(artifact_graph(Arc::new(PublishArtifactsModel(
+        AtomicUsize::new(0),
+    ))));
+    let result = invoke_v2(
+        &retry,
+        &saver,
+        "artifact-retry",
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"Retry publication"}],
+            "workspace_path":"/workspace/run-a"
+        })),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap()
+    .value;
+    let published: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    assert!(published.materialized);
+    assert_eq!(published.artifacts.len(), 1);
+    assert_eq!(
+        published.artifacts.values().next().unwrap().document_uuid,
+        id
+    );
+    assert!(result["files"]["/workspace/run-a/plan/artifact-registry.json"].is_object());
+}
+
+struct ParallelArtifactModel(AtomicUsize);
+
+impl ChatModel for ParallelArtifactModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            if turn == 0 {
+                let draft = json!({
+                    "kind":"hypothesis", "title":"Scoped candidate", "slug":"scoped-candidate",
+                    "body":"A candidate", "metadata":{"status":"open"}, "links":[]
+                });
+                Ok(messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "create_artifact",
+                            json!({"draft":draft,"operation_key":"parallel-1"}),
+                            "parallel-1",
+                        ),
+                        messages::ToolCall::new(
+                            "create_artifact",
+                            json!({"draft":draft,"operation_key":"parallel-2"}),
+                            "parallel-2",
+                        ),
+                    ],
+                ))
+            } else {
+                Ok(messages::ai("done", None, &[]))
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn parallel_artifact_mutations_are_rejected_before_registry_write() {
+    let graph = Arc::new(artifact_graph(Arc::new(ParallelArtifactModel(
+        AtomicUsize::new(0),
+    ))));
+    let result = graph
+        .invoke(json!({
+            "messages":[{"role":"user","content":"Create two candidates"}],
+            "workspace_path":"/workspace/run-a"
+        }))
+        .await
+        .unwrap()
+        .value;
+    assert!(result.get("artifact_registry").is_none_or(Value::is_null));
+    for id in ["parallel-1", "parallel-2"] {
+        let message = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+            .unwrap();
+        assert_eq!(message["status"], "error");
+        assert!(messages::content_text(message).contains("Serialize artifact mutations"));
+    }
+}
+
+struct EditCommitModel {
+    calls: AtomicUsize,
+    update: Value,
+    commit: Value,
+}
+
+impl ChatModel for EditCommitModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.calls.fetch_add(1, Ordering::SeqCst);
+        let update = self.update.clone();
+        let commit = self.commit.clone();
+        Box::pin(async move {
+            Ok(match turn {
+                0 => messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "edit_artifact",
+                        json!({"update":update}),
+                        "edit-1",
+                    )],
+                ),
+                1 => messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "commit_artifact",
+                        json!({"request":commit}),
+                        "commit-1",
+                    )],
+                ),
+                _ => messages::ai("done", None, &[]),
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn coordinator_edits_commits_and_publishes_existing_checkpoint_draft() {
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let saver = Saver::memory();
+    let seed = Arc::new(graph("decepticon"));
+    invoke_v2(
+        &seed,
+        &saver,
+        "artifact-edit-commit",
+        Input::Value(json!({"messages":[{"role":"user","content":"Start assessment"}]})),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    update_state(
+        &seed,
+        &saver,
+        "artifact-edit-commit",
+        None,
+        Some(NodeOut::Update(vec![(
+            "artifact_registry".into(),
+            CVal::json(json!(cases["created_registry"].to_string())),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let graph = Arc::new(artifact_graph(Arc::new(EditCommitModel {
+        calls: AtomicUsize::new(0),
+        update: cases["draft_update"].clone(),
+        commit: cases["commit_request"].clone(),
+    })));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        "artifact-edit-commit",
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"Commit the finding"}],
+            "workspace_path":"/workspace/run-a"
+        })),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap()
+    .value;
+    let registry: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    let finding = registry.artifacts.values().next().unwrap();
+    assert_eq!(finding.draft_version, 2);
+    assert_eq!(finding.revision(), 1);
+    assert_eq!(finding.revisions[0].author.role, "decepticon");
+    assert_eq!(finding.revisions[0].draft.body, "Reporter text");
+    assert!(registry.materialized);
+    assert!(result["files"]["/workspace/run-a/findings/high_01_tenant-read.md"].is_object());
     assert!(result["files"]["/workspace/run-a/plan/artifact-registry.json"].is_object());
 }
 
