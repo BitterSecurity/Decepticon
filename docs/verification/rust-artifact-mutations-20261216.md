@@ -28,6 +28,12 @@ compare actual publication bytes with these values.
 
 ## Local evidence
 
+### Stacked create-only publication integration
+
+This branch now contains the regular merge of draft [PR #1402](https://github.com/BitterSecurity/Decepticon/pull/1402). The coordinator's production OpenShell graph passes its trusted `LocalBindingResolver` to the artifact publisher. For each revision snapshot, the publisher maps the run workspace, resolves the admitted binding, and calls the typed daemon `put_immutable` method. `created` and `already_identical` succeed; conflict and other error statuses fail publication. With that capability present, the snapshot path never falls back to generic upload. Development StateBackend retains its separate in-memory path.
+
+The new snapshot test first failed compilation because the publisher contract was absent. After implementation, the create-only selection test passed 1/1 through `scripts/dev-rust.sh --focused`. An expanded equal-retry/fail-closed test was added. Its focused rerun was deferred by the shared coordinator with exit 75: Windows C: 3.6 GiB free (5 required), WSL: 755.1 GiB free (20 required). Server binary compilation and Clippy have not yet run on this head. `cargo fmt --all --check` and `git diff --check` passed. No live OpenShell instance was available in this environment.
+
 - At the test-only commit `92557cc5`, the coordinator graph test failed as
   expected because `create_artifact` was absent from the model tool list:
   `0 passed, 1 failed, 454 filtered`; assertion `request.tools` contains
@@ -72,8 +78,7 @@ compare actual publication bytes with these values.
 The code does not migrate Python checkpoints, prove atomic filesystem CAS,
 enable verifier provenance or permit Rust search finalization. A real Quantum
 API run with an OpenShell-admitted workspace is still required before this unit
-is represented as operational parity. Publication retry after a partial
-immutable snapshot write remains unresolved ([issue #1396](https://github.com/BitterSecurity/Decepticon/issues/1396));
+is represented as operational parity. The create-only primitive removes the generic upload path for admitted OpenShell snapshots, but live workload behavior and the SaaS GCS path remain unresolved ([issue #1396](https://github.com/BitterSecurity/Decepticon/issues/1396));
 the shared transfer-response boundary fix ([PR #1395](https://github.com/BitterSecurity/Decepticon/pull/1395))
 must land and then be tested with this branch before review readiness.
 At this measurement, the host had no OpenShell CLI and no listener on the

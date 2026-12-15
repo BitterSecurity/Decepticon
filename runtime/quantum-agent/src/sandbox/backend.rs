@@ -3,14 +3,45 @@
 use std::sync::Arc;
 
 use quantum_agent_harness::backends::{
-    BackendRef, DownloadResponse, ExecuteResponse, Fut, SandboxBackend, SandboxTransport,
-    UploadResponse,
+    BackendCx, BackendRef, DownloadResponse, ExecuteResponse, Fut, SandboxBackend,
+    SandboxTransport, UploadResponse,
 };
 
 use crate::engagement_backend::{BackendResolver, EngagementBackend, workspace_from_run};
+use crate::search::artifact_tools::{ImmutableSnapshotPublisher, SnapshotPublisherRef};
 use crate::workspace::NO_WORKSPACE_ERROR;
+use crate::workspace::WorkspaceScope;
 
+use super::client::ImmutablePublishStatus;
 use super::local::{LocalBinding, LocalBindingResolver};
+
+struct AdmittedArtifactPublisher {
+    resolver: Arc<LocalBindingResolver>,
+}
+
+pub fn admitted_artifact_publisher(resolver: Arc<LocalBindingResolver>) -> SnapshotPublisherRef {
+    Arc::new(AdmittedArtifactPublisher { resolver })
+}
+
+impl ImmutableSnapshotPublisher for AdmittedArtifactPublisher {
+    fn put_immutable<'a>(
+        &'a self,
+        cx: &'a BackendCx,
+        relative: &'a str,
+        content: &'a [u8],
+    ) -> Fut<'a, Result<ImmutablePublishStatus, String>> {
+        Box::pin(async move {
+            if !relative.starts_with("plan/artifacts/") {
+                return Err("immutable publication path is outside artifacts".into());
+            }
+            let workspace = workspace_from_run(cx).ok_or(NO_WORKSPACE_ERROR)?;
+            let scope = WorkspaceScope::new(Some(workspace), false).map_err(str::to_string)?;
+            let real = scope.real(Some(&format!("/workspace/{relative}")))?;
+            let binding = self.resolver.resolve(workspace).await?;
+            binding.daemon.put_immutable(&real, content).await
+        })
+    }
+}
 
 /// Resolve each run's approved workspace before allowing Harness file tools
 /// to use its OpenShell sandbox. Plan-only graphs must use a separate backend

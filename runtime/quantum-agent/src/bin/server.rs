@@ -21,8 +21,10 @@ use decepticon_quantum_runtime::{
     roles,
     run_controls::RunControlsMiddleware,
     sandbox::{
-        backend::admitted_engagement_backend, local::LocalBindingResolver,
-        public_web::PublicWebSandbox, roe::PolicyOptions,
+        backend::{admitted_artifact_publisher, admitted_engagement_backend},
+        local::LocalBindingResolver,
+        public_web::PublicWebSandbox,
+        roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
     slots, step_budget, verification,
@@ -206,6 +208,7 @@ fn role_model(
 
 struct OpenShellGraphTools {
     backend: BackendRef,
+    publisher: decepticon_quantum_runtime::search::artifact_tools::SnapshotPublisherRef,
     bash: Vec<ToolRef>,
     web: Vec<ToolRef>,
     verification: ToolRef,
@@ -412,6 +415,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     )?);
     Ok(Some(OpenShellGraphTools {
         backend: admitted_engagement_backend(resolver.clone()),
+        publisher: admitted_artifact_publisher(resolver.clone()),
         bash: admitted_bash_tools(resolver.clone()),
 
         web: public_web_tools(public_web),
@@ -483,6 +487,7 @@ fn main() {
             verification_tool,
             specialist_browser_tools,
             sandbox_notification,
+            artifact_publisher,
         ) = openshell_graph_tools()?
             .map(|tools| {
                 (
@@ -493,6 +498,7 @@ fn main() {
                     Some(tools.verification),
                     tools.browser,
                     Some(tools.notification),
+                    Some(tools.publisher),
                 )
             })
             .unwrap_or_else(|| {
@@ -503,6 +509,7 @@ fn main() {
                     Vec::new(),
                     None,
                     Vec::new(),
+                    None,
                     None,
                 )
             });
@@ -638,6 +645,7 @@ fn main() {
                     ))),
                 },
                 ops_notification.clone(),
+                artifact_publisher.clone(),
             )
         })?;
         setup.routes(operator_api::routes(setup.graphs.ids()));

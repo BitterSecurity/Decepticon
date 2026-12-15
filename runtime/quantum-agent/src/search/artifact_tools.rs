@@ -1,5 +1,7 @@
 use quantum_agent_harness::agents::messages::tool_message;
-use quantum_agent_harness::backends::{BackendCx, DownloadResponse, UploadResponse};
+use std::sync::Arc;
+
+use quantum_agent_harness::backends::{BackendCx, DownloadResponse, Fut, UploadResponse};
 use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent::types::Command;
 use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
@@ -12,9 +14,21 @@ use crate::artifact::{
     InformationLogEntry, InformationLogProjection, commit, create, render_info_log, sha256_hex,
     update_draft,
 };
+use crate::sandbox::client::ImmutablePublishStatus;
 
 const REGISTRY_PATH: &str = "plan/artifact-registry.json";
 const INFO_PATH: &str = "findings/info_observations-and-negative-results.md";
+
+pub trait ImmutableSnapshotPublisher: Send + Sync {
+    fn put_immutable<'a>(
+        &'a self,
+        cx: &'a BackendCx,
+        relative: &'a str,
+        content: &'a [u8],
+    ) -> Fut<'a, Result<ImmutablePublishStatus, String>>;
+}
+
+pub type SnapshotPublisherRef = Arc<dyn ImmutableSnapshotPublisher>;
 
 fn response(runtime: &ToolRuntime, message: impl Into<String>, status: &str) -> ToolOutput {
     ToolOutput::Message(tool_message(
@@ -59,16 +73,18 @@ fn draft_schema() -> Value {
     })
 }
 
-pub(super) fn tools(backend: BackendRef) -> Vec<ToolRef> {
+pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>) -> Vec<ToolRef> {
     let create_backend = backend.clone();
+    let create_publisher = publisher.clone();
     let create_tool = tool_fn(
         "create_artifact",
         "Create a UUID document draft. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Commit separately at a handoff.",
         json!({"type":"object","required":["draft","operation_key"],"properties":{"draft":draft_schema(),"operation_key":{"type":"string"}},"additionalProperties":false}),
         move |args, runtime| {
             let backend = create_backend.clone();
+            let publisher = create_publisher.clone();
             async move {
-                mutate(&backend, args, runtime, |registry, args| {
+                mutate(&backend, publisher.as_ref(), args, runtime, |registry, args| {
                     let draft: ArtifactDraft = input(&args, "draft")?;
                     let key: String = input(&args, "operation_key")?;
                     create(&registry, draft, &key).map_err(|error| error.to_string())
@@ -77,14 +93,16 @@ pub(super) fn tools(backend: BackendRef) -> Vec<ToolRef> {
         },
     ).into_ref();
     let edit_backend = backend.clone();
+    let edit_publisher = publisher.clone();
     let edit_tool = tool_fn(
         "edit_artifact",
         "Edit a working draft by UUID and expected_draft_version; commit at a semantic milestone.",
         json!({"type":"object","required":["update"],"properties":{"update":{"type":"object","required":["document_uuid","expected_draft_version","draft"],"properties":{"document_uuid":{"type":"string"},"expected_draft_version":{"type":"integer"},"draft":draft_schema()},"additionalProperties":false}},"additionalProperties":false}),
         move |args, runtime| {
             let backend = edit_backend.clone();
+            let publisher = edit_publisher.clone();
             async move {
-                mutate(&backend, args, runtime, |registry, args| {
+                mutate(&backend, publisher.as_ref(), args, runtime, |registry, args| {
                     let update: DraftUpdate = input(&args, "update")?;
                     update_draft(&registry, update, &actor()).map_err(|error| error.to_string())
                 }).await
@@ -92,14 +110,16 @@ pub(super) fn tools(backend: BackendRef) -> Vec<ToolRef> {
         },
     ).into_ref();
     let commit_backend = backend.clone();
+    let commit_publisher = publisher.clone();
     let commit_tool = tool_fn(
         "commit_artifact",
         "Commit a document by UUID and expected_revision with a unique operation_key and reason; unchanged content creates no revision.",
         json!({"type":"object","required":["request"],"properties":{"request":{"type":"object","required":["document_uuid","expected_revision","operation_key","reason"],"properties":{"document_uuid":{"type":"string"},"expected_revision":{"type":"integer"},"operation_key":{"type":"string"},"reason":{"type":"string"}},"additionalProperties":false}},"additionalProperties":false}),
         move |args, runtime| {
             let backend = commit_backend.clone();
+            let publisher = commit_publisher.clone();
             async move {
-                mutate(&backend, args, runtime, |registry, args| {
+                mutate(&backend, publisher.as_ref(), args, runtime, |registry, args| {
                     let request: CommitRequest = input(&args, "request")?;
                     commit(&registry, &request, &actor()).map_err(|error| error.to_string())
                 }).await
@@ -112,12 +132,13 @@ pub(super) fn tools(backend: BackendRef) -> Vec<ToolRef> {
         json!({"type":"object","properties":{},"additionalProperties":false}),
         move |_args, runtime| {
             let backend = backend.clone();
+            let publisher = publisher.clone();
             async move {
                 let registry = match eligible_registry(&runtime) {
                     Ok(registry) => registry,
                     Err(error) => return Ok::<_, Fail>(response(&runtime, error, "error")),
                 };
-                publish_and_respond(&backend, registry, runtime).await
+                publish_and_respond(&backend, publisher.as_ref(), registry, runtime).await
             }
         },
     ).into_ref();
@@ -137,6 +158,7 @@ fn eligible_registry(runtime: &ToolRuntime) -> Result<ArtifactRegistry, String> 
 
 async fn mutate(
     backend: &BackendRef,
+    publisher: Option<&SnapshotPublisherRef>,
     args: Map<String, Value>,
     runtime: ToolRuntime,
     operation: impl FnOnce(ArtifactRegistry, Map<String, Value>) -> Result<ArtifactRegistry, String>
@@ -147,13 +169,14 @@ async fn mutate(
         Err(error) => return Ok(response(&runtime, error, "error")),
     };
     match operation(registry, args) {
-        Ok(updated) => publish_and_respond(backend, updated, runtime).await,
+        Ok(updated) => publish_and_respond(backend, publisher, updated, runtime).await,
         Err(error) => Ok(response(&runtime, error, "error")),
     }
 }
 
 async fn publish_and_respond(
     backend: &BackendRef,
+    publisher: Option<&SnapshotPublisherRef>,
     registry: ArtifactRegistry,
     runtime: ToolRuntime,
 ) -> Result<ToolOutput, Fail> {
@@ -170,7 +193,7 @@ async fn publish_and_respond(
     let result = if missing_workspace {
         Err("No engagement workspace backend is configured".into())
     } else {
-        materialize(backend, &mut cx, &registry).await
+        materialize(backend, &mut cx, publisher.map(Arc::as_ref), &registry).await
     };
     let (published, message, status) = match result {
         Ok(published) => {
@@ -353,9 +376,25 @@ fn upload_result(
 async fn snapshot(
     backend: &BackendRef,
     cx: &mut BackendCx,
+    publisher: Option<&dyn ImmutableSnapshotPublisher>,
     relative: &str,
     content: &[u8],
 ) -> Result<(), String> {
+    if let Some(publisher) = publisher {
+        let status = publisher
+            .put_immutable(cx, relative, content)
+            .await
+            .map_err(|_| format!("Cannot materialize {relative}: immutable publication failed"))?;
+        return match status {
+            ImmutablePublishStatus::Created | ImmutablePublishStatus::AlreadyIdentical => Ok(()),
+            ImmutablePublishStatus::Conflict => Err(format!(
+                "Cannot materialize {relative}: immutable snapshot differs"
+            )),
+            _ => Err(format!(
+                "Cannot materialize {relative}: immutable publication failed"
+            )),
+        };
+    }
     match download(backend, cx, relative).await? {
         None => upload(backend, cx, relative, content).await,
         Some(existing) if existing == content => Ok(()),
@@ -384,6 +423,7 @@ fn alias_target(alias: &str, target: &str) -> String {
 async fn materialize(
     backend: &BackendRef,
     cx: &mut BackendCx,
+    publisher: Option<&dyn ImmutableSnapshotPublisher>,
     registry: &ArtifactRegistry,
 ) -> Result<ArtifactRegistry, String> {
     for artifact in registry.artifacts.values() {
@@ -393,7 +433,7 @@ async fn materialize(
                 artifact.document_uuid, revision.revision
             );
             let raw = serde_json::to_string_pretty(revision).map_err(|error| error.to_string())?;
-            snapshot(backend, cx, &relative, raw.as_bytes()).await?;
+            snapshot(backend, cx, publisher, &relative, raw.as_bytes()).await?;
         }
         if artifact.draft.kind != ArtifactKind::InfoEntry
             && let Some(revision) = artifact.revisions.last()
@@ -448,7 +488,7 @@ async fn materialize(
             projection.document_uuid, projection.revision
         );
         let raw = serde_json::to_string_pretty(&projection).map_err(|error| error.to_string())?;
-        snapshot(backend, cx, &relative, raw.as_bytes()).await?;
+        snapshot(backend, cx, publisher, &relative, raw.as_bytes()).await?;
         upload(backend, cx, INFO_PATH, projection.markdown.as_bytes()).await?;
         Some(projection)
     };
@@ -478,13 +518,87 @@ async fn materialize(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     use quantum_agent_harness::prelude::StateBackend;
     use serde_json::json;
 
     use super::*;
     use crate::engagement_backend::EngagementBackend;
+
+    struct RecordingPublisher {
+        status: ImmutablePublishStatus,
+        paths: Mutex<Vec<String>>,
+    }
+
+    impl ImmutableSnapshotPublisher for RecordingPublisher {
+        fn put_immutable<'a>(
+            &'a self,
+            _cx: &'a BackendCx,
+            relative: &'a str,
+            _content: &'a [u8],
+        ) -> quantum_agent_harness::backends::Fut<'a, Result<ImmutablePublishStatus, String>>
+        {
+            Box::pin(async move {
+                self.paths.lock().unwrap().push(relative.into());
+                Ok(self.status)
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn admitted_snapshot_uses_create_only_publisher_without_backend_upload() {
+        let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+        let state = json!({"workspace_path":"/workspace/run-a"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let publisher = RecordingPublisher {
+            status: ImmutablePublishStatus::Created,
+            paths: Mutex::new(Vec::new()),
+        };
+        snapshot(
+            &backend,
+            &mut cx,
+            Some(&publisher),
+            "plan/artifacts/id/000001.json",
+            b"complete",
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            publisher.paths.lock().unwrap().as_slice(),
+            &["plan/artifacts/id/000001.json"]
+        );
+        assert!(cx.files.is_empty());
+    }
+
+    #[tokio::test]
+    async fn admitted_snapshot_retries_idempotently_and_fails_closed() {
+        let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+        let state = json!({"workspace_path":"/workspace/run-a"});
+        let relative = "plan/artifacts/id/000001.json";
+        for status in [
+            ImmutablePublishStatus::AlreadyIdentical,
+            ImmutablePublishStatus::Conflict,
+            ImmutablePublishStatus::Unsupported,
+            ImmutablePublishStatus::IoError,
+        ] {
+            let publisher = RecordingPublisher {
+                status,
+                paths: Mutex::new(Vec::new()),
+            };
+            let mut cx = BackendCx::new(&state, None, None);
+            let result = snapshot(&backend, &mut cx, Some(&publisher), relative, b"complete").await;
+            if status == ImmutablePublishStatus::AlreadyIdentical {
+                assert!(result.is_ok());
+            } else {
+                assert!(result.is_err());
+            }
+            assert!(
+                cx.files.is_empty(),
+                "generic backend write after {status:?}"
+            );
+        }
+    }
 
     #[test]
     fn unsupported_upload_must_echo_the_requested_path_before_fallback() {
@@ -562,7 +676,9 @@ mod tests {
         let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
         let state = json!({"workspace_path":"/workspace/run-a"});
         let mut cx = BackendCx::new(&state, None, None);
-        let published = materialize(&backend, &mut cx, &registry).await.unwrap();
+        let published = materialize(&backend, &mut cx, None, &registry)
+            .await
+            .unwrap();
         assert!(published.materialized);
         assert_eq!(
             sha256_hex(serde_json::to_string(&published).unwrap().as_bytes()),
@@ -582,7 +698,9 @@ mod tests {
             "f885309249fceeb4dc0e986b3ed2da616f3c208f255cc7bd10434fc2eb0dd8f1"
         );
         cx.files.get_mut(&path).unwrap()["content"] = json!("tampered snapshot");
-        let error = materialize(&backend, &mut cx, &registry).await.unwrap_err();
+        let error = materialize(&backend, &mut cx, None, &registry)
+            .await
+            .unwrap_err();
         assert!(error.contains("immutable snapshot differs"));
     }
 
@@ -596,7 +714,9 @@ mod tests {
         let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
         let state = json!({"workspace_path":"/workspace/run-a"});
         let mut cx = BackendCx::new(&state, None, None);
-        materialize(&backend, &mut cx, &registry).await.unwrap();
+        materialize(&backend, &mut cx, None, &registry)
+            .await
+            .unwrap();
         assert_eq!(
             cx.files["/workspace/run-a/findings/high_01_tenant-read.md"]["content"],
             "Moved to [FIND-01](medium_01_tenant-read-renamed.md).\n"
@@ -616,7 +736,9 @@ mod tests {
         let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
         let state = json!({"workspace_path":"/workspace/run-a"});
         let mut cx = BackendCx::new(&state, None, None);
-        let published = materialize(&backend, &mut cx, &registry).await.unwrap();
+        let published = materialize(&backend, &mut cx, None, &registry)
+            .await
+            .unwrap();
         let projection = published.information_log.unwrap();
         assert_eq!(projection.entries.len(), 1);
         assert_eq!(projection.entries[0].document_uuid, id);

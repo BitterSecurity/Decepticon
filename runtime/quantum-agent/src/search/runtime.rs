@@ -66,8 +66,11 @@ const SERIAL_MUTATIONS: [&str; 12] = [
     "bind_workflow_task",
 ];
 
-pub(crate) fn artifact_mutation_tools(backend: BackendRef) -> Vec<ToolRef> {
-    artifact_tools::tools(backend)
+pub(crate) fn artifact_mutation_tools(
+    backend: BackendRef,
+    publisher: Option<artifact_tools::SnapshotPublisherRef>,
+) -> Vec<ToolRef> {
+    artifact_tools::tools(backend, publisher)
 }
 
 fn search_error(message: impl Into<String>) -> Fail {
