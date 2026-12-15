@@ -591,6 +591,7 @@ mod tests {
         Reordered,
         ErrorWithRealPath,
         ErrorWithOtherRealPath,
+        CanonicalMissing,
     }
 
     struct ScriptedUploadBackend {
@@ -705,6 +706,11 @@ mod tests {
                             "No access to /workspace/eng. Retry /workspace/eng-next; host: /mnt/private/secret"
                                 .into(),
                         );
+                    }
+                    DownloadReply::CanonicalMissing => {
+                        responses[0].error = Some("file_not_found".into());
+                        responses[1].error =
+                            Some("file_not_found: /workspace/eng/reports/b.txt".into());
                     }
                 }
                 responses
@@ -884,6 +890,37 @@ mod tests {
         assert_eq!(downloaded[0].error.as_deref(), Some(expected));
         assert_eq!(downloaded[1].error.as_deref(), Some(expected));
         assert!(downloaded[0].content.is_none());
+        assert!(downloaded[1].content.is_none());
+    }
+
+    #[tokio::test]
+    async fn download_preserves_only_exact_missing_file_code() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = EngagementBackend::new(
+            Arc::new(ScriptedUploadBackend {
+                inner: FilesystemBackend::new(root.path(), true),
+                reply: UploadReply::WrongPath,
+                download_reply: Some(DownloadReply::CanonicalMissing),
+            }),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let paths: [String; 2] = [
+            "/workspace/reports/a.txt".into(),
+            "/workspace/reports/b.txt".into(),
+        ];
+
+        let downloaded = backend.download_files(&mut cx, &paths).await;
+        assert_eq!(downloaded.len(), paths.len());
+        assert_eq!(downloaded[0].path, paths[0]);
+        assert_eq!(downloaded[0].error.as_deref(), Some("file_not_found"));
+        assert!(downloaded[0].content.is_none());
+        assert_eq!(downloaded[1].path, paths[1]);
+        assert_eq!(
+            downloaded[1].error.as_deref(),
+            Some("workspace backend file transfer failed")
+        );
         assert!(downloaded[1].content.is_none());
     }
 
