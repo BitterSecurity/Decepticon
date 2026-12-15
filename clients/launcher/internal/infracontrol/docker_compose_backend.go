@@ -56,13 +56,27 @@ func (b *DockerComposeBackend) Name() string { return "docker-compose" }
 // ignored. Shared by the launcher and this daemon so both merge the
 // same file in the same position.
 func UserComposeOverrideFile(composeFile string) (string, bool) {
-	if composeFile == "" {
+	composeFile = strings.TrimSpace(composeFile)
+	if composeFile == "" || filepath.Base(composeFile) == "docker-compose.override.yml" {
 		return "", false
+	}
+	// Resolve relative paths once so launcher and daemon, which may run
+	// with different working directories, look in the same place.
+	if abs, err := filepath.Abs(composeFile); err == nil {
+		composeFile = abs
 	}
 	override := filepath.Join(filepath.Dir(composeFile), "docker-compose.override.yml")
-	if _, err := os.Stat(override); err != nil {
-		return "", false
+	if _, err := os.Lstat(override); err != nil {
+		if os.IsNotExist(err) {
+			return "", false
+		}
+		// Present but unreadable: pass it through so compose fails
+		// loudly instead of silently dropping user settings.
+		return override, true
 	}
+	// A dangling symlink, directory or other non-regular file at the
+	// override path is also passed through: compose errors on it,
+	// which beats silently booting without the user's override.
 	return override, true
 }
 
@@ -81,7 +95,7 @@ func (b *DockerComposeBackend) baseArgs() []string {
 		"--env-file", b.EnvFile,
 	}
 	// User override merges over the base file; ExtraFiles (daemon
-	// overlays such as opscontrol) stay last so launcher invariants
+	// overlays such as opscontrol) stay last so launcher scalar/map invariants
 	// keep final precedence.
 	if override, ok := UserComposeOverrideFile(b.ComposeFile); ok {
 		args = append(args, "-f", override)

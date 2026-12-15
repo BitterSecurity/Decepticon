@@ -45,3 +45,37 @@ func TestDockerComposeBackendBaseArgs_UserOverride(t *testing.T) {
 		t.Fatalf("user override not passed with -f: %v", args)
 	}
 }
+
+func TestUserComposeOverrideFile(t *testing.T) {
+	home := t.TempDir()
+	base := filepath.Join(home, "docker-compose.yml")
+	override := filepath.Join(home, "docker-compose.override.yml")
+
+	if got, ok := UserComposeOverrideFile(""); ok || got != "" {
+		t.Errorf("empty compose file = %q, %v; want omitted", got, ok)
+	}
+	if got, ok := UserComposeOverrideFile(override); ok || got != "" {
+		t.Errorf("override as base = %q, %v; want omitted (no self-duplication)", got, ok)
+	}
+	if got, ok := UserComposeOverrideFile(base); ok || got != "" {
+		t.Errorf("absent override = %q, %v; want omitted", got, ok)
+	}
+
+	// Dangling symlink: present but broken must fail loud via compose,
+	// not silently drop the user's override.
+	if err := os.Symlink(filepath.Join(home, "missing.yml"), override); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := UserComposeOverrideFile(base); !ok || got != override {
+		t.Errorf("dangling symlink = %q, %v; want %q, true", got, ok, override)
+	}
+	if err := os.Remove(override); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(override, []byte("services: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := UserComposeOverrideFile(base); !ok || got != override {
+		t.Errorf("regular override = %q, %v; want %q, true", got, ok, override)
+	}
+}

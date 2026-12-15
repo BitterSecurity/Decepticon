@@ -117,7 +117,7 @@ func (c *Compose) baseArgs() []string {
 	// Documented user override ($DECEPTICON_HOME/docker-compose.override.yml).
 	// Explicit `-f` disables Compose auto-discovery, so list it here or
 	// it is silently ignored. It merges over the base file; launcher
-	// overlays below stay last so launcher invariants keep precedence.
+	// overlays below stay last so launcher scalar/map invariants keep precedence.
 	if override, ok := infracontrol.UserComposeOverrideFile(c.ComposeFile); ok {
 		args = append(args, "-f", override)
 	}
