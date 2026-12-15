@@ -1,0 +1,242 @@
+# Chat-first local engagement architecture
+
+Status: proposed design, not implemented. This document defines the target for
+the separate, public-source Decepticon desktop app and the OSS Rust migration.
+The existing CLI, TUI and launcher continue to work until their replacement
+passes the gates below. The app is local-only; SaaS is a product and interaction
+reference, not a runtime dependency.
+
+## Product contract
+
+One work item in the desktop is one engagement. A user starts it by writing in
+chat. If scope is missing, the Decepticon coordinator asks for the target,
+exclusions, authorization reference, time window, intended outcome and relevant
+limits. It prepares a proposal and displays the normalized machine RoE in an
+in-chat review card. The operator edits or explicitly approves that exact
+proposal. Only then can execution start. The chat stays visible beside progress,
+specialist activity, findings and evidence. Switching work items preserves
+their state and active runs. No desktop Plan-mode switch is required.
+
+The desktop uses a native host and a React renderer. The host owns local process
+identity, work selection and operator actions; the renderer presents typed
+projections. The public OSS source includes both. Glass agent avatars and native
+window effects are presentation details and confer no role or tool authority.
+Map the current registered agent catalog to distinct glass avatars inspired by
+`open-bot-avatar`; generate the displayed roster from the catalog so a role
+count change does not leave a nameless agent. Use SaaS run and finding views as
+interaction references without copying its cloud tenancy model. Optional
+browser, Ghidra and BloodHound controls appear only when that work has the
+required grant and its runtime is actually available.
+
+## Choice: one work timeline, two purpose-bound conversations
+
+Use a dedicated **Decepticon intake coordinator** Quantum graph before approval
+and the Decepticon execution graph afterward. Each graph has its own thread and
+immutable purpose/workflow pin. A durable, engagement-owned event stream projects
+their messages and transition events as one chat. The handoff links the two
+threads and records the approved RoE digest; it never turns an intake message
+into authority. The UI can label a specialist's message without confusing that
+specialist thread with the work's main conversation.
+
+This fits today's static graph registry and the accepted
+[engagement session contract](engagement-session-contract.md), which keeps Plan,
+Red and Blue threads separate and requires a new execution thread to change an
+execution workflow pin. The current Decepticon graph has execution tools;
+calling it with missing RoE is not a safe interview implementation. The intake
+graph must have no shell, browser, target network, subagent, OPPLAN, sandbox or
+filesystem-write capability. It may ask questions, read bounded local work
+metadata and submit structured scope proposals. It uses the Decepticon persona
+and model routing, rather than relabeling Soundwave. Soundwave remains available
+for optional planning where its workflow is useful, without controlling RoE.
+
+A single Quantum thread with a phase router would avoid transcript projection,
+but would require new checkpoint, tool-set and workflow-pin semantics. Revisit
+it only if a measured Quantum prototype demonstrates safe purpose transitions
+and preserves historical checkpoints. Do not mutate a graph under a live thread
+ID to simulate the transition.
+
+## Domain identity and authority
+
+| Value | Owner | Rule |
+| --- | --- | --- |
+| `EngagementId` | Rust engagement service | Immutable generated slug, used in `engagement_name` and `$DECEPTICON_HOME/workspace/<slug>`; never derived from the title. |
+| Display title | Operator/client | Mutable label, never part of authorization or sandbox identity. |
+| Workspace | Trusted local service | One canonical directory, mounted as `/workspace` for that work; desktop, CLI and TUI discover the same root. |
+| Scope proposal | Intake coordinator or operator | Versioned candidate with exact preview bytes and digest; no execution authority. |
+| Approval receipt | Trusted operator channel | Binds work ID, candidate and exact RoE digests, operator action, time and local profile identity; the model cannot create it. |
+| `plan/roe.json` | Trusted service | Create-only approved machine RoE; agent tools cannot edit or replace it. |
+| Conversation IDs | Quantum | One intake thread and, after approval, one execution thread per selected workflow; both bound to the work. |
+| Run IDs | Quantum | Attempts on those threads; distinct from work and message IDs. |
+| Sandbox binding | Rust runtime plus OpenShell | One admitted sandbox ID for the work, bound to canonical path, RoE and effective policy/image revision. |
+| Capability grant | Trusted operator channel | Revocable, work-scoped permission; cannot widen the RoE. |
+
+The default Decepticon home resolves as the launcher does in
+`clients/launcher/internal/config/config.go`. Native app data stores window and
+installation preferences, not another copy of engagements. Existing Go-created
+workspaces are discovered in place. An imported legacy RoE and `.started` marker
+must be classified explicitly; importing never rewrites their path or approval
+bytes and never invents a modern approval receipt. Refuse a workspace whose
+canonical path, symlink/reparse components or owner binding cannot be trusted.
+
+The local service provides a versioned API for work creation/listing, chat turns,
+scope proposal and preview, approval, run control, timeline pages, findings and
+grants. Clients pass opaque IDs rather than host paths. The native host and
+terminal clients hold operator capabilities; model-callable tools cannot reach
+approval or grants. Signed loopback page tokens are restricted to one owned
+child, engagement, conversation, operation set and expiration. A request must
+still verify server and work ownership before disclosing transcript content.
+Approval uses a native or terminal action channel that is unavailable to model
+tools and ordinary read/chat page tokens. The service mints the scope-bound
+receipt only after that action; a renderer-supplied boolean is insufficient.
+
+## State machine
+
+Authorization state and run state are separate. `Ready` is derived from actual
+RoE, current window, grants and a verified live OpenShell binding; it is not a
+stored approval flag.
+
+```text
+Absent --first message--> Interviewing
+Interviewing --proposal--> Reviewing(v1)
+Reviewing(vN) --edit or new proposal--> Reviewing(vN+1)
+Reviewing(vN) --operator confirms exact digest--> Approved
+Approved --policy provisioned and live binding verified--> Ready
+Ready --execution run accepted--> Running
+Running --pause/cancel/finish/fail--> Ready or NeedsAttention
+Approved/Ready --scope, window or binding invalid--> NeedsAttention
+Nonrunning work --operator archives--> Archived
+```
+
+The first message and work creation are idempotent under a client request ID;
+the message is durable before the model call. A failed model call leaves a
+recoverable draft. Proposals live in the service database, never at
+`plan/roe.json`. Preview shows accepted targets, rejected inputs, exclusions,
+window, machine policy and compiler warnings. The operator approves the
+specific digest shown. Any edit invalidates the previous digest. The service
+normalizes targets against the shared RoE golden vectors, validates the full
+document and compiles the OpenShell policy before accepting approval. Today's
+Go launcher writes a minimal `engagement_name` + `machine_enforcement` RoE;
+Rust `/_decepticon/roe/validate` requires a fuller document with dates,
+engagement type, testing window and authorization reference. The first contract
+PR must reconcile these formats, identify legacy input explicitly, and test
+that the validated bytes are the bytes eventually enforced. The current Rust
+endpoint cannot be assumed to validate Go output. A string authorization
+reference is a record, not proof of legal authorization.
+
+Approval is a journaled, idempotent transaction across SQLite and the
+create-only RoE file: reconcile a crash by comparing exact file and receipt
+digests, and block execution on disagreement. Guard path components against
+symlinks/reparse points. Mark `plan/.started` only at the first execution
+admission, after approval; the marker is an immutable scope lock, not proof that
+a run completed. Current Go `start.go` calls `MarkStarted` when handing off to a
+client, before a chat interview. That call must move behind the shared Rust
+transition. A mixed-version launcher must not lock an unapproved draft.
+Legacy started work remains locked; scope changes create a new engagement.
+
+Execution reads the approved RoE and binding on each target-facing admission.
+Approval alone cannot create execution authority or infer sandbox health. An
+expired window, changed file, missing grant or policy mismatch blocks dispatch.
+The service never automatically replays a side-effecting tool call after a crash.
+An uncertain in-flight run is shown as uncertain until the operator resolves it.
+
+## One OpenShell sandbox per engagement
+
+An unapproved work has **zero** OpenShell sandboxes. An approved work may have
+**one active** OpenShell sandbox. Its stable binding includes canonical workspace
+path, exact approved RoE hash, compiled policy hash, image and gateway identity.
+Reattach verifies the live READY runtime and effective policy as well as the
+cached hash. A mismatched binding fails closed. Reprovisioning stops and removes the old
+sandbox and verifies its absence before a replacement is admitted. Distinct
+engagements get distinct directories, sandbox IDs, credentials and process
+state. The optional tool grant never expands egress beyond machine RoE.
+
+The current `PublicWebSandbox` creates a second `dcptw-*` sandbox. The new local
+work path cannot call it. Public-web search/fetch and browser must run through
+the admitted engagement sandbox under a reviewed egress/capability policy, or
+remain unavailable until that is implemented and live-tested. This changes
+the boundary in [ADR-0020](../adr/0020-public-web-openshell-boundary.md): public
+web egress must remain limited to a fixed web command, while the agent shell
+stays restricted to RoE destinations. A live test must prove the binary rule
+cannot be bypassed by the shell or browser. Ghidra and
+BloodHound must likewise use the work's admitted sandbox, or per-work companion
+services whose storage/credentials are isolated and which do not create another
+OpenShell sandbox. Their UI must reflect actual availability and revocation.
+The legacy shared Docker sandbox path cannot silently serve this work flow.
+
+## Persistence and observation
+
+Store one per-work manifest, metadata/event SQLite database, Quantum checkpoint
+and store, and content-addressed evidence in the canonical workspace. Add a
+SQLite Quantum `MetaStore` adapter: the current API has memory/Postgres metadata
+and SQLite checkpoints, while the development persister's periodic snapshots
+do not establish crash-durable chat. Use SQLite WAL, migrations, one active
+writer per work and read/subscription access for other clients. A global work
+index may be rebuilt from manifests. Do not let desktop and TUI start separate
+writers on the same work.
+
+The timeline uses a committed per-work sequence and source references
+`{thread_id, run_id, message/event_id}`. It has an explicit handoff event. Page
+cursors are repeatable; SSE event IDs describe live delivery and are not
+transcript indexes. A dropped connection never means a run finished. Findings
+and evidence link to the execution event that produced them and retain their
+verification status; model prose alone is not a verified finding. On restart,
+the service checks the manifest, RoE digest, database state, checkpoint and
+live sandbox before accepting another run. Opening another work never stops an
+active one. A supervisor keys owned processes and secrets by work ID, with a
+bounded concurrency policy and orphan recovery.
+
+## Migration and delivery order
+
+Each unit is a distinct PR, with a root `CHAGELOG.md` Unreleased entry and local
+verification record. Keep existing desktop/service preview PRs #1365 and #1368
+as previews until their authority, durability and package gates pass.
+
+1. **Shared contract.** Land typed state/API and a Rust target normalizer with
+   Go/Python golden-vector parity. Prove one Decepticon home and work discovery
+   from desktop, CLI and TUI. Define legacy import and same-work locking.
+2. **Durable service.** Add per-work SQLite metadata/checkpoint/store, event
+   sequence, idempotency and crash reconciliation. Kill after an acknowledged
+   first message and at each approval file/receipt boundary; restart and compare
+   exact transcript, proposal, RoE and run status. Exercise concurrent clients.
+3. **Intake and approval.** Add the no-execution coordinator graph, structured
+   proposal and trusted approval action. Migrate Go's early `.started` write and
+   CLI/TUI engagement authoring to the shared service. Direct API tests must
+   prove intake cannot dispatch execution tools or create an OpenShell sandbox.
+4. **Execution and isolation.** Add the verified work-to-sandbox binding and
+   intake-to-execution handoff. Run two works concurrently against a real
+   OpenShell gateway; prove distinct IDs and denied cross-work file, process,
+   credential and network access. Check policy/image drift and failure recovery.
+   Remove the second public-web sandbox path from this flow before calling the
+   one-sandbox guarantee complete.
+5. **Desktop and client parity.** Build the work list, continuous chat, review
+   card, progress, specialist, findings and evidence views in React/Tauri. Use
+   browser QA for the affected desktop flow, then verify the packaged native
+   Windows app through first chat, approval, run, restart, finding inspection
+   and work switch. Confirm a desktop-created work opens in TUI and CLI activity
+   appears in the same work timeline. Update MCP and skills to proposal/read
+   access without an agent approval path.
+6. **Optional tools and release.** Qualify browser, Ghidra and BloodHound within
+   the single work boundary, including disabled and revoked states. Measure
+   startup, memory and concurrent work overhead against a baseline. Verify the
+   installed package preserves work data across updates. Record exact local
+   test and artifact results; GitHub Actions billing blocks hosted checks.
+
+The product gate is a real installed app and migrated OSS clients sharing work,
+RoE, run and sandbox identities. Source previews, configuration checks and a
+successful package build alone do not satisfy it.
+
+## Source conflicts and outstanding proofs
+
+- `docs/design/extension-contract.md` makes Plan optional and explicit. That
+  remains true for the legacy mode; this new desktop intake is an authorization
+  conversation and does not silently start Soundwave planning or publish its
+  documents. Update that contract when the shared service is implemented.
+- `docs/design/engagement-session-contract.md` assumes existing separate Plan,
+  Red and Blue threads. The projected timeline adds a work-level view without
+  changing thread/run IDs; its adapter section needs revision at implementation.
+- `runtime/quantum-agent/src/sandbox/public_web.rs` and the public-web ADR
+  specify a second sandbox. The one-sandbox requirement requires a new policy
+  and live egress proof; public web is unavailable in the new flow until then.
+- Quantum API's SQLite metadata integration, the native `/workspace` mapping,
+  and OpenShell's capacity for all optional tools are not yet proved. Prototype
+  each before making an installer or parity claim.

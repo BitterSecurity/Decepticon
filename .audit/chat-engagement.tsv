@@ -1,0 +1,7 @@
+ts	phase	decision	why	evidence	result
+2026-12-15T13:56:21Z	frame	Selected chat-first engagement architecture as the design artifact	User set chat as the sole entry and one isolated OpenShell sandbox per engagement	/tmp/decepticon-chat-engagement-arena-brief.md	open
+2026-12-15T13:57:28Z	design	Identified the launcher start marker as a conflict with chat setup	It locks scope on TUI entry before a chat-generated RoE exists	clients/launcher/cmd/start.go:502	open
+2026-12-15T13:58:36Z	design	Rejected desktop-private engagement root for the shared product contract	CLI and launcher use Decepticon home/workspace; a separate app-data root would hide the same work from TUI	clients/launcher/internal/engagement/picker.go:183	open
+2026-12-15T13:58:50Z	design	Preserved the provisional desktop draft in a Git stash	The new chat-first contract changes workspace ownership and the earlier implementation must not be shipped as-is	stash@{0} in feat/oss-desktop-app	open
+2026-12-15T14:04:40Z	design	Selected two purpose-bound Quantum threads projected into one engagement timeline	Independent arena review scored B 25/30 and A 22/30; existing workflow pins and session contract favor separate threads	/tmp/decepticon-chat-engagement-judge.md; docs/design/chat-first-engagement-desktop.md	proposed design recorded
+2026-12-15T14:05:57Z	verify	Checked source conflicts and document links	Design claims require exact Go/Rust RoE, Quantum purpose, and OpenShell public-web evidence	docs/verification/chat-first-engagement-design-20261215.md	links valid; diff check pending final
