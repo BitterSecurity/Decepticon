@@ -463,7 +463,11 @@ impl Backend for EngagementBackend {
             responses
                 .into_iter()
                 .zip(paths)
-                .map(|(mut response, requested)| {
+                .zip(&real_paths)
+                .map(|((mut response, requested), real)| {
+                    if let Some(error) = response.error.as_mut() {
+                        *error = Self::mask(&scope, error, real);
+                    }
                     response.path = requested.clone();
                     response
                 })
@@ -544,7 +548,11 @@ impl Backend for EngagementBackend {
             responses
                 .into_iter()
                 .zip(files)
-                .map(|(mut response, (requested, _))| {
+                .zip(&mapped)
+                .map(|((mut response, (requested, _)), (real, _))| {
+                    if let Some(error) = response.error.as_mut() {
+                        *error = Self::mask(&scope, error, real);
+                    }
                     response.path = requested.clone();
                     response
                 })
