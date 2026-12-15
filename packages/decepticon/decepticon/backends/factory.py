@@ -115,6 +115,17 @@ def is_openshell_sandbox(backend: object) -> bool:
     return isinstance(backend, (OpenShellSandbox, _UnboundOpenShellSandbox))
 
 
+_LANGGRAPH_SERVER_IMPORT_CONFIGURABLE_KEYS = frozenset({"__pregel_runtime"})
+
+
+def _has_only_server_import_configurable(ambient: dict) -> bool:
+    configurable = ambient.get("configurable", {})
+    return (
+        isinstance(configurable, dict)
+        and configurable.keys() <= _LANGGRAPH_SERVER_IMPORT_CONFIGURABLE_KEYS
+    )
+
+
 def _run_config(config: Any = None) -> dict:
     if config is not None:
         return config if isinstance(config, dict) else {}
@@ -128,7 +139,7 @@ def _run_config(config: Any = None) -> dict:
         # configs and every configurable value still reach the trusted resolver.
         if (
             not ambient.get("run_id")
-            and ambient.get("configurable", {}) == {}
+            and _has_only_server_import_configurable(ambient)
             and ambient.keys()
             <= {
                 "tags",
