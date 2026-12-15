@@ -11,6 +11,8 @@ use serde_json::Value;
 
 use crate::workspace::{LOCKED_APPROVALS_ERROR, LOCKED_ROE_ERROR, WorkspaceScope};
 
+const BACKEND_TRANSFER_ERROR: &str = "workspace backend file transfer failed";
+
 pub struct EngagementBackend {
     source: BackendSource,
     plan_only: bool,
@@ -73,34 +75,6 @@ impl EngagementBackend {
                 .virtual_path(real_path)
                 .unwrap_or_else(|| real_path.to_string()),
         )
-    }
-
-    fn mask_transfer_error(scope: &WorkspaceScope, error: &str) -> String {
-        let root = scope.root();
-        if root == "/workspace" {
-            return error.to_string();
-        }
-        let mut masked = String::with_capacity(error.len());
-        let mut remaining = error;
-        while let Some(offset) = remaining.find(root) {
-            masked.push_str(&remaining[..offset]);
-            remaining = &remaining[offset + root.len()..];
-            let mut suffix = remaining.chars();
-            let extends_component = match suffix.next() {
-                Some(next) if next.is_alphanumeric() || next == '_' => true,
-                Some('-' | '.') => suffix
-                    .next()
-                    .is_some_and(|next| next.is_alphanumeric() || next == '_'),
-                _ => false,
-            };
-            if extends_component {
-                masked.push_str(root);
-            } else {
-                masked.push_str("/workspace");
-            }
-        }
-        masked.push_str(remaining);
-        masked
     }
 
     fn masked_fail(scope: &WorkspaceScope, error: Fail, real_path: &str) -> Fail {
@@ -492,8 +466,9 @@ impl Backend for EngagementBackend {
                 .into_iter()
                 .zip(paths)
                 .map(|(mut response, requested)| {
-                    if let Some(error) = response.error.as_mut() {
-                        *error = Self::mask_transfer_error(&scope, error);
+                    if response.error.is_some() {
+                        response.error = Some(BACKEND_TRANSFER_ERROR.into());
+                        response.content = None;
                     }
                     response.path = requested.clone();
                     response
@@ -576,8 +551,8 @@ impl Backend for EngagementBackend {
                 .into_iter()
                 .zip(files)
                 .map(|(mut response, (requested, _))| {
-                    if let Some(error) = response.error.as_mut() {
-                        *error = Self::mask_transfer_error(&scope, error);
+                    if response.error.is_some() {
+                        response.error = Some(BACKEND_TRANSFER_ERROR.into());
                     }
                     response.path = requested.clone();
                     response
