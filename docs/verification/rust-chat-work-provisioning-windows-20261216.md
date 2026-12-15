@@ -13,7 +13,8 @@ the current user and SYSTEM. The trusted SQLite index and its sidecars are
 checked before SQLite opens them. The code reads the owner, protected flag and
 DACL back from handles. Staging uses a random name and the existing
 work marker; `SetFileInformationByHandle(FileRenameInfo)` sets
-`ReplaceIfExists=false` with the held parent as `RootDirectory`. The final
+`ReplaceIfExists=false` with an absolute destination while the validated
+parent remains open without delete sharing. The final
 path's volume and file ID must match the staged directory. Path identity and
 marker checks repeat before the state advances to `Interviewing`.
 
@@ -22,6 +23,13 @@ rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-cr
 [FILE_RENAME_INFO no-replace and RootDirectory contract](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info),
 [FILE_ID_INFO identity contract](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info),
 and [handle-based security descriptor operations](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-operations).
+
+On Windows `10.0.26200.0` with NTFS C:, a disposable P/Invoke fixture kept the
+source and parent handle access, byte layout and no-replace flag fixed. The
+relative destination with non-null `RootDirectory` returned error 87; a
+relative destination with NULL root returned 17; absolute and `\\?\C:`
+absolute destinations with NULL root succeeded. An occupied absolute
+destination returned 183 and left the source intact. The fixture was removed.
 
 ## Checks on 2026-12-16
 

@@ -12,9 +12,10 @@ Two implementation shapes were considered:
    no-replace guarantee required for a work ID.
 2. Hold Win32 handles without delete sharing from the volume root through the
    work parents, reject reparse points at each component, create a private
-   staging directory, and rename it through a directory handle without
-   replacement. Reopen the final directories and compare volume and file IDs
-   before moving the database state to `Interviewing`.
+   staging directory, and rename to an absolute path without replacement while
+   the validated parent handle remains open. Reopen the final directories and
+   compare volume and file IDs before moving the database state to
+   `Interviewing`.
 
 The second shape owns the path chain in the Windows provisioning module.
 `WorkStore::open` must also set and verify a protected DACL for the trusted

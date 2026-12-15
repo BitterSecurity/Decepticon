@@ -147,7 +147,8 @@ fn rename_no_replace(
     if identity(&destination)? != identity(parent)? {
         return Err(WorkStoreError::UnsafePath(parent_path.to_path_buf()));
     }
-    let wide_name = final_name.encode_wide().collect::<Vec<_>>();
+    let final_path = parent_path.join(final_name);
+    let wide_name = final_path.as_os_str().encode_wide().collect::<Vec<_>>();
     let byte_count = wide_name.len() * size_of::<u16>();
     let byte_len = size_of::<FILE_RENAME_INFO>() + byte_count;
     let mut storage = vec![0usize; byte_len.div_ceil(size_of::<usize>())];
@@ -157,7 +158,7 @@ fn rename_no_replace(
         (*info).Anonymous = FILE_RENAME_INFO_0 {
             ReplaceIfExists: false,
         };
-        (*info).RootDirectory = destination.as_raw_handle();
+        (*info).RootDirectory = std::ptr::null_mut();
         (*info).FileNameLength = byte_count as u32;
         std::ptr::copy_nonoverlapping(
             wide_name.as_ptr(),
