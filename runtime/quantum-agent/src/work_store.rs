@@ -16,6 +16,9 @@ use sqlx::{
 };
 use uuid::Uuid;
 
+mod migration;
+mod provisioning;
+
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
 const MAX_TITLE_CHARS: usize = 80;
@@ -31,6 +34,9 @@ pub enum WorkStoreError {
     UnsafePath(PathBuf),
     RequestConflict,
     InvalidStoredState(String),
+    UnsupportedSchema(i64),
+    UnsupportedPublication,
+    NeedsAttention,
 }
 
 impl fmt::Display for WorkStoreError {
@@ -42,6 +48,13 @@ impl fmt::Display for WorkStoreError {
             Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
             Self::RequestConflict => write!(f, "client request ID already has different content"),
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
+            Self::UnsupportedSchema(version) => {
+                write!(f, "unsupported work index schema: {version}")
+            }
+            Self::UnsupportedPublication => {
+                write!(f, "atomic no-replace directory publication is unavailable")
+            }
+            Self::NeedsAttention => write!(f, "work path conflict requires operator attention"),
         }
     }
 }
@@ -94,6 +107,7 @@ impl FromStr for WorkId {
 pub enum WorkState {
     Provisioning,
     Interviewing,
+    NeedsAttention,
 }
 
 impl WorkState {
@@ -101,6 +115,7 @@ impl WorkState {
         match self {
             Self::Provisioning => "provisioning",
             Self::Interviewing => "interviewing",
+            Self::NeedsAttention => "needs_attention",
         }
     }
 
@@ -108,6 +123,7 @@ impl WorkState {
         match value {
             "provisioning" => Ok(Self::Provisioning),
             "interviewing" => Ok(Self::Interviewing),
+            "needs_attention" => Ok(Self::NeedsAttention),
             _ => Err(WorkStoreError::InvalidStoredState(value.to_owned())),
         }
     }
@@ -167,40 +183,13 @@ impl WorkStore {
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
-            .foreign_keys(true)
             .busy_timeout(Duration::from_secs(5));
+        migration::migrate(&options).await?;
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
-            .connect_with(options)
+            .connect_with(options.foreign_keys(true))
             .await?;
         protect_file(&database)?;
-        sqlx::query(
-            "CREATE TABLE IF NOT EXISTS works (\
-             id TEXT PRIMARY KEY NOT NULL, \
-             create_request_id TEXT NOT NULL UNIQUE, \
-             title TEXT NOT NULL, \
-             state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing')), \
-             created_at TEXT NOT NULL)",
-        )
-        .execute(&pool)
-        .await?;
-        sqlx::query(
-            "CREATE TABLE IF NOT EXISTS messages (\
-             id TEXT PRIMARY KEY NOT NULL, \
-             work_id TEXT NOT NULL REFERENCES works(id), \
-             client_request_id TEXT NOT NULL, \
-             role TEXT NOT NULL CHECK (role = 'user'), \
-             content TEXT NOT NULL, \
-             created_at TEXT NOT NULL, \
-             UNIQUE(work_id, client_request_id))",
-        )
-        .execute(&pool)
-        .await?;
-        sqlx::query(
-            "CREATE INDEX IF NOT EXISTS messages_work_idx ON messages(work_id, created_at, id)",
-        )
-        .execute(&pool)
-        .await?;
         Ok(Self { pool, home })
     }
 
@@ -219,8 +208,8 @@ impl WorkStore {
         let created_at = chrono::Utc::now().to_rfc3339();
         let mut transaction = self.pool.begin().await?;
         let inserted = sqlx::query(
-            "INSERT INTO works (id, create_request_id, title, state, created_at) \
-             VALUES (?, ?, ?, ?, ?) \
+            "INSERT INTO works (id, create_request_id, title, state, created_at, owner_nonce) \
+             VALUES (?, ?, ?, ?, ?, ?) \
              ON CONFLICT(create_request_id) DO NOTHING",
         )
         .bind(id.as_str())
@@ -228,6 +217,7 @@ impl WorkStore {
         .bind(&title)
         .bind(WorkState::Provisioning.as_str())
         .bind(&created_at)
+        .bind(Uuid::new_v4().to_string())
         .execute(&mut *transaction)
         .await?
         .rows_affected()
@@ -347,14 +337,18 @@ impl WorkStore {
         if self.get(id).await?.is_none() {
             return Ok(None);
         }
-        Ok(Some(WorkPaths {
+        Ok(Some(self.paths_for(id)))
+    }
+
+    fn paths_for(&self, id: &WorkId) -> WorkPaths {
+        WorkPaths {
             workspace: self.home.join("workspace").join(id.as_str()),
             trusted_state: self
                 .home
                 .join("state")
                 .join("engagements")
                 .join(id.as_str()),
-        }))
+        }
     }
 }
 
@@ -403,6 +397,7 @@ fn ensure_directory(path: &Path) -> Result<()> {
             fs::create_dir_all(path)?;
             let metadata = fs::symlink_metadata(path)?;
             if metadata.is_dir() && !metadata.file_type().is_symlink() {
+                sync_parent(path)?;
                 Ok(())
             } else {
                 Err(WorkStoreError::UnsafePath(path.to_path_buf()))
@@ -410,6 +405,21 @@ fn ensure_directory(path: &Path) -> Result<()> {
         }
         Err(error) => Err(error.into()),
     }
+}
+
+#[cfg(unix)]
+fn sync_parent(path: &Path) -> Result<()> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::File::open(parent)?.sync_all()?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn sync_parent(_path: &Path) -> Result<()> {
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -604,5 +614,244 @@ mod tests {
             WorkStore::open(home.path()).await,
             Err(WorkStoreError::UnsafePath(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn migrates_v0_work_and_first_message_without_breaking_foreign_key() {
+        let home = tempfile::tempdir().unwrap();
+        let db_parent = home.path().join("state/engagements");
+        fs::create_dir_all(&db_parent).unwrap();
+        let db = db_parent.join("index.sqlite");
+        let options = SqliteConnectOptions::new()
+            .filename(&db)
+            .create_if_missing(true)
+            .foreign_keys(true);
+        let old = SqlitePool::connect_with(options).await.unwrap();
+        sqlx::query(
+            "CREATE TABLE works (id TEXT PRIMARY KEY NOT NULL, create_request_id TEXT NOT NULL UNIQUE, \
+             title TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing')), \
+             created_at TEXT NOT NULL)",
+        )
+        .execute(&old)
+        .await
+        .unwrap();
+        sqlx::query(
+            "CREATE TABLE messages (id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES works(id), \
+             client_request_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role = 'user'), \
+             content TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(work_id, client_request_id))",
+        )
+        .execute(&old)
+        .await
+        .unwrap();
+        let id = WorkId::new();
+        sqlx::query("INSERT INTO works VALUES (?, 'desktop-v0', 'Old work', 'provisioning', '2026-12-15T00:00:00Z')")
+            .bind(id.as_str())
+            .execute(&old)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO messages VALUES ('first-v0', ?, 'desktop-v0', 'user', 'example.com', '2026-12-15T00:00:00Z')")
+            .bind(id.as_str())
+            .execute(&old)
+            .await
+            .unwrap();
+        let old_interviewing = WorkId::new();
+        sqlx::query("INSERT INTO works VALUES (?, 'interview-v0', 'Unverified paths', 'interviewing', '2026-12-15T00:00:01Z')")
+            .bind(old_interviewing.as_str())
+            .execute(&old)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO messages VALUES ('second-v0', ?, 'interview-v0', 'user', 'another.example', '2026-12-15T00:00:01Z')")
+            .bind(old_interviewing.as_str())
+            .execute(&old)
+            .await
+            .unwrap();
+        old.close().await;
+
+        let store = WorkStore::open(home.path()).await.unwrap();
+        assert_eq!(
+            store.get(&id).await.unwrap().unwrap().state,
+            WorkState::Provisioning
+        );
+        assert_eq!(
+            store.first_message(&id).await.unwrap().unwrap().content,
+            "example.com"
+        );
+        assert_eq!(
+            store.get(&old_interviewing).await.unwrap().unwrap().state,
+            WorkState::NeedsAttention
+        );
+        assert_eq!(
+            store
+                .first_message(&old_interviewing)
+                .await
+                .unwrap()
+                .unwrap()
+                .content,
+            "another.example"
+        );
+        assert_eq!(
+            store
+                .create_from_first_message("desktop-v0", "example.com")
+                .await
+                .unwrap()
+                .id,
+            id
+        );
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(version, 1);
+        assert!(
+            sqlx::query("PRAGMA foreign_key_check")
+                .fetch_optional(&store.pool)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_open_serializes_initial_schema_creation() {
+        let home = tempfile::tempdir().unwrap();
+        let (left, right) =
+            tokio::join!(WorkStore::open(home.path()), WorkStore::open(home.path()),);
+        let left = left.unwrap();
+        let right = right.unwrap();
+        let first = left
+            .create_from_first_message("one", "example.com")
+            .await
+            .unwrap();
+        assert_eq!(right.get(&first.id).await.unwrap().unwrap(), first);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn provision_publishes_private_separate_paths_then_survives_reopen() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir().unwrap();
+        let workspace_root = home.path().join("workspace");
+        fs::create_dir(&workspace_root).unwrap();
+        fs::set_permissions(&workspace_root, fs::Permissions::from_mode(0o755)).unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("one", "example.com")
+            .await
+            .unwrap();
+        let ready = store.provision(&work.id).await.unwrap().unwrap();
+        assert_eq!(ready.state, WorkState::Interviewing);
+        let paths = store.paths(&work.id).await.unwrap().unwrap();
+        assert_eq!(
+            fs::metadata(&workspace_root).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
+        assert_eq!(
+            fs::metadata(&paths.workspace).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&paths.trusted_state)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert!(!paths.trusted_state.starts_with(&paths.workspace));
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        assert_eq!(
+            reopened.provision(&work.id).await.unwrap().unwrap().state,
+            WorkState::Interviewing
+        );
+        assert_eq!(
+            reopened
+                .first_message(&work.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .content,
+            "example.com"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn interrupted_after_first_path_resumes_same_work() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("one", "example.com")
+            .await
+            .unwrap();
+        let paths = store.paths(&work.id).await.unwrap().unwrap();
+        let nonce: String = sqlx::query_scalar("SELECT owner_nonce FROM works WHERE id = ?")
+            .bind(work.id.as_str())
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        provisioning::publish_first_path_for_test(&paths, &work.id, &nonce).unwrap();
+        assert!(paths.workspace.exists());
+        assert!(!paths.trusted_state.exists());
+        assert_eq!(
+            store.get(&work.id).await.unwrap().unwrap().state,
+            WorkState::Provisioning
+        );
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        assert_eq!(
+            reopened.provision(&work.id).await.unwrap().unwrap().state,
+            WorkState::Interviewing
+        );
+        assert!(paths.trusted_state.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn preexisting_empty_final_path_is_never_replaced() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("one", "example.com")
+            .await
+            .unwrap();
+        let paths = store.paths(&work.id).await.unwrap().unwrap();
+        fs::create_dir_all(&paths.workspace).unwrap();
+        assert!(matches!(
+            store.provision(&work.id).await,
+            Err(WorkStoreError::UnsafePath(_))
+        ));
+        assert!(paths.workspace.is_dir());
+        assert!(fs::read_dir(&paths.workspace).unwrap().next().is_none());
+        assert_eq!(
+            store.get(&work.id).await.unwrap().unwrap().state,
+            WorkState::NeedsAttention
+        );
+        assert!(!paths.trusted_state.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn symlinked_final_path_is_never_adopted() {
+        use std::os::unix::fs::symlink;
+        let home = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("one", "example.com")
+            .await
+            .unwrap();
+        let paths = store.paths(&work.id).await.unwrap().unwrap();
+        fs::create_dir_all(paths.workspace.parent().unwrap()).unwrap();
+        symlink(outside.path(), &paths.workspace).unwrap();
+        assert!(matches!(
+            store.provision(&work.id).await,
+            Err(WorkStoreError::UnsafePath(_))
+        ));
+        assert!(outside.path().is_dir());
+        assert_eq!(
+            store.get(&work.id).await.unwrap().unwrap().state,
+            WorkState::NeedsAttention
+        );
     }
 }
