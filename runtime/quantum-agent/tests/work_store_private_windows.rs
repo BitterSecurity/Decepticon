@@ -119,10 +119,17 @@ async fn existing_hardlinked_index_is_rejected_before_sqlite_reads_it() {
     fs::write(&outside, sentinel).unwrap();
     let index = engagements.join("index.sqlite");
     fs::hard_link(&outside, &index).unwrap();
+    let canonical_index = home
+        .canonicalize()
+        .unwrap()
+        .join("state")
+        .join("engagements")
+        .join("index.sqlite");
 
-    assert!(matches!(
-        WorkStore::open(&home).await,
-        Err(WorkStoreError::UnsafePath(path)) if path == index
-    ));
+    match WorkStore::open(&home).await {
+        Err(WorkStoreError::UnsafePath(path)) if path == canonical_index => {}
+        Err(error) => panic!("expected unsafe index path, got {error}"),
+        Ok(_) => panic!("hardlinked index was accepted"),
+    }
     assert_eq!(fs::read(&outside).unwrap(), sentinel);
 }
