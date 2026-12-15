@@ -656,7 +656,9 @@ mod tests {
         optional_kg,
     };
     use quantum_agent_harness::backends::BackendCx;
+    use quantum_agent_harness::prelude::{BackendRef, StateBackend};
     use serde_json::json;
+    use std::sync::Arc;
 
     #[tokio::test]
     async fn development_state_files_are_scoped_to_each_work() {
@@ -698,15 +700,35 @@ mod tests {
             .await
             .expect("own read");
         assert_eq!(own.content.as_deref(), Some("second"));
+        assert!(second.files.contains_key("/workspace/run-a/plan/note.txt"));
+        assert!(second.files.contains_key("/workspace/run-b/plan/note.txt"));
+        let mut resumed_first = BackendCx::new(
+            &json!({"workspace_path": "/workspace/run-a", "files": second.files}),
+            None,
+            None,
+        );
+        let original = backend
+            .read(&mut resumed_first, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("resumed first read");
+        assert_eq!(original.content.as_deref(), Some("first"));
     }
 
     #[tokio::test]
     async fn development_state_does_not_claim_legacy_unscoped_files() {
         let backend = development_state_backend();
-        let legacy = json!({"workspace_path": "/workspace/run-a", "files": {
-            "/workspace/plan/old.txt": {"content": ["legacy"]}
-        }});
-        let mut cx = BackendCx::new(&legacy, None, None);
+        let raw: BackendRef = Arc::new(StateBackend);
+        let mut old = BackendCx::new(&json!({"workspace_path": "/workspace/run-a"}), None, None);
+        let written = raw
+            .write(&mut old, "/workspace/plan/old.txt", "legacy")
+            .await;
+        assert!(written.error.is_none());
+        assert!(old.pending.contains_key("/workspace/plan/old.txt"));
+        let mut cx = BackendCx::new(
+            &json!({"workspace_path": "/workspace/run-a", "files": old.pending}),
+            None,
+            None,
+        );
         let read = backend
             .read(&mut cx, "/workspace/plan/old.txt", 0, 2000)
             .await
