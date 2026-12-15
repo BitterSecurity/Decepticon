@@ -165,6 +165,24 @@ async fn existing_home_acl_is_not_rewritten() {
 }
 
 #[tokio::test]
+async fn nested_new_home_creates_private_parents_without_rewriting_existing_acl() {
+    let root = tempfile::tempdir().unwrap();
+    let existing = root.path().join("existing");
+    fs::create_dir(&existing).unwrap();
+    let before = acl_bytes(&existing);
+    let home = existing.join("new-parent").join("home");
+    let _store = WorkStore::open(&home).await.unwrap();
+    assert_eq!(acl_bytes(&existing), before);
+    for path in [
+        existing.join("new-parent"),
+        home.clone(),
+        home.join("state"),
+    ] {
+        assert_private_acl(&path, true);
+    }
+}
+
+#[tokio::test]
 async fn existing_hardlinked_index_is_rejected_before_sqlite_reads_it() {
     let root = tempfile::tempdir().unwrap();
     let home = root.path().join("home");
@@ -191,26 +209,29 @@ async fn existing_hardlinked_index_is_rejected_before_sqlite_reads_it() {
 }
 
 #[tokio::test]
-async fn existing_hardlinked_wal_is_rejected_before_sqlite_reads_it() {
-    let root = tempfile::tempdir().unwrap();
-    let home = root.path().join("home");
-    let engagements = home.join("state").join("engagements");
-    fs::create_dir_all(&engagements).unwrap();
-    let outside = root.path().join("outside.txt");
-    let sentinel = b"external WAL file must remain unchanged";
-    fs::write(&outside, sentinel).unwrap();
-    fs::hard_link(&outside, engagements.join("index.sqlite-wal")).unwrap();
-    let expected = home
-        .canonicalize()
-        .unwrap()
-        .join("state")
-        .join("engagements")
-        .join("index.sqlite-wal");
+async fn existing_hardlinked_sidecars_are_rejected_before_sqlite_reads_them() {
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let engagements = home.join("state").join("engagements");
+        fs::create_dir_all(&engagements).unwrap();
+        let outside = root.path().join("outside.txt");
+        let sentinel = b"external SQLite sidecar must remain unchanged";
+        fs::write(&outside, sentinel).unwrap();
+        let sidecar = format!("index.sqlite{suffix}");
+        fs::hard_link(&outside, engagements.join(&sidecar)).unwrap();
+        let expected = home
+            .canonicalize()
+            .unwrap()
+            .join("state")
+            .join("engagements")
+            .join(&sidecar);
 
-    match WorkStore::open(&home).await {
-        Err(WorkStoreError::UnsafePath(path)) if path == expected => {}
-        Err(error) => panic!("expected unsafe WAL path, got {error}"),
-        Ok(_) => panic!("hardlinked WAL was accepted"),
+        match WorkStore::open(&home).await {
+            Err(WorkStoreError::UnsafePath(path)) if path == expected => {}
+            Err(error) => panic!("expected unsafe {sidecar} path, got {error}"),
+            Ok(_) => panic!("hardlinked {sidecar} was accepted"),
+        }
+        assert_eq!(fs::read(&outside).unwrap(), sentinel);
     }
-    assert_eq!(fs::read(&outside).unwrap(), sentinel);
 }

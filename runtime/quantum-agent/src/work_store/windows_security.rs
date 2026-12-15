@@ -99,10 +99,16 @@ pub(super) fn open_chain(path: &Path) -> Result<Vec<File>> {
 }
 
 pub(super) fn ensure_directory_held(path: &Path, protect_existing: bool) -> Result<Vec<File>> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
-    let mut held = open_chain(parent)?;
+    let Some(parent) = path.parent() else {
+        return open_chain(path);
+    };
+    let mut held = match open_chain(parent) {
+        Ok(held) => held,
+        Err(WorkStoreError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
+            ensure_directory_held(parent, false)?
+        }
+        Err(error) => return Err(error),
+    };
     let descriptor = private_descriptor(true)?;
     let attributes = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,

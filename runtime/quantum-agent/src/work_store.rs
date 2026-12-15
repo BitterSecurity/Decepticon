@@ -204,7 +204,7 @@ impl WorkStore {
         #[cfg(windows)]
         engagements_guard.push(index_guard);
         #[cfg(windows)]
-        for suffix in ["-wal", "-shm"] {
+        for suffix in ["-wal", "-shm", "-journal"] {
             windows_security::protect_existing_file(
                 &engagements.join(format!("index.sqlite{suffix}")),
             )?;
