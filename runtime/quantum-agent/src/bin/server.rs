@@ -10,6 +10,7 @@ use decepticon_quantum_runtime::{
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
     build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
     build_delegated_agent_with_kg,
+    engagement_backend::EngagementBackend,
     kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
@@ -214,7 +215,7 @@ struct OpenShellGraphTools {
 }
 
 fn development_state_backend() -> BackendRef {
-    Arc::new(StateBackend)
+    Arc::new(EngagementBackend::new(Arc::new(StateBackend), false))
 }
 
 impl SpecialistEnvironment {
