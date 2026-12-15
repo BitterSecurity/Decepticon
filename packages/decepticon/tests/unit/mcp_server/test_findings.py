@@ -61,17 +61,14 @@ def test_load_findings_graph_absent_returns_none(runtime_root: Path) -> None:
     assert load_findings_graph("eng") is None
 
 
-def test_load_findings_graph_reads_the_run_workspace(
-    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_load_findings_graph_reads_the_run_workspace(runtime_root: Path) -> None:
     from decepticon_core.types.kg import KnowledgeGraph
 
     (runtime_root / "eng").mkdir()
     (runtime_root / "eng" / "graph.json").write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(
-        KnowledgeGraph, "from_json", classmethod(lambda cls, text: ("graph", text)), raising=False
-    )
-    assert load_findings_graph("eng") == ("graph", "{}")
+    graph = load_findings_graph("eng")
+    assert isinstance(graph, KnowledgeGraph)
+    assert graph.nodes == {}
 
 
 def test_load_findings_graph_on_a_bound_stack_reads_only_the_bound_engagement(
@@ -81,10 +78,9 @@ def test_load_findings_graph_on_a_bound_stack_reads_only_the_bound_engagement(
 
     monkeypatch.setenv(BOUND_ENGAGEMENT_ENV, "bound")
     (runtime_root / "graph.json").write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(
-        KnowledgeGraph, "from_json", classmethod(lambda cls, text: ("graph", text)), raising=False
-    )
-    assert load_findings_graph("bound") == ("graph", "{}")
+    graph = load_findings_graph("bound")
+    assert isinstance(graph, KnowledgeGraph)
+    assert graph.nodes == {}
     with pytest.raises(EngagementBindingError, match="bound to engagement 'bound'"):
         load_findings_graph("other")
 

@@ -40,9 +40,7 @@ def load_findings_graph(engagement_name: str) -> KnowledgeGraph | None:
         return None
     from decepticon_core.types.kg import KnowledgeGraph
 
-    # KnowledgeGraph.from_json is a runtime classmethod pyright can't resolve
-    # through the compat re-export; same call is used in decepticon.cli.scan.
-    return KnowledgeGraph.from_json(graph_path.read_text(encoding="utf-8"))  # pyright: ignore[reportAttributeAccessIssue]
+    return KnowledgeGraph.model_validate_json(graph_path.read_text(encoding="utf-8"))
 
 
 def _count_levels(results: list[dict[str, Any]]) -> dict[str, int]:
