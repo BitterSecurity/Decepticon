@@ -1,7 +1,8 @@
 """Read SIEM target endpoints from the engagement's ConOps document.
 
-The ConOps lives at ``/workspace/conops.json``. The schema looked up here
-is::
+The ConOps lives at ``<workspace>/conops.json``, where ``<workspace>`` is the run's
+``workspace_path`` (see ``decepticon_core.utils.engagement_workspace``). The schema
+looked up here is::
 
     {
       "blue_team": {
@@ -24,6 +25,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from decepticon_core.utils.engagement_workspace import RunWorkspaceUnbound, current_run_workspace
+
 
 class ConOpsLookupError(RuntimeError):
     """Raised when a tool tries to push to an undeclared SIEM target."""
@@ -33,7 +36,10 @@ _CONOPS_FILENAMES = ("conops.json", "ConOps.json", "rules-of-engagement/conops.j
 
 
 def _resolve_workspace() -> Path:
-    return Path(os.environ.get("DECEPTICON_ENGAGEMENT_WORKSPACE") or "/workspace")
+    try:
+        return current_run_workspace()
+    except RunWorkspaceUnbound as exc:
+        raise ConOpsLookupError(str(exc)) from exc
 
 
 def _load_conops() -> dict[str, Any]:

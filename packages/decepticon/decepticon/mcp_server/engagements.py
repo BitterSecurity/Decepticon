@@ -18,7 +18,6 @@ import json
 import os
 import re
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any, assert_never
 
 from decepticon.mcp_server.config import ServerConfig
@@ -33,6 +32,7 @@ from decepticon.mcp_server.models import (
 from decepticon.mcp_server.streaming import watch_run
 from decepticon.workflows.models import WorkflowError
 from decepticon_core.registry.roles import RoleRegistry, default_role_purpose
+from decepticon_core.utils.engagement_workspace import RUNTIME_ROOT, is_workspace_of
 from decepticon_core.utils.logging import get_logger
 
 log = get_logger("mcp_server.engagements")
@@ -165,14 +165,19 @@ class EngagementClient:
         assistant: str,
         workflow_id: str | None = None,
         workflow_version: str | None = None,
-        workspace_path: str = "/workspace",
+        workspace_path: str,
     ) -> StartResult:
-        """Dispatch a background engagement run and return its handle."""
-        if workspace_path != "/workspace" and Path(workspace_path).name != engagement_name:
+        """Dispatch a background engagement run and return its handle.
+
+        ``workspace_path`` is the run-state value from ``resolve_workspace_path``,
+        the same one the RoE was materialized at. It has no default: a run
+        dispatched without the path its RoE lives at fails closed at runtime.
+        """
+        if not is_workspace_of(engagement_name, workspace_path):
             raise ValueError(
                 f"workspace_path {workspace_path!r} is not bound to engagement "
-                f"{engagement_name!r}; a non-default workspace must be the "
-                "engagement's own directory (ending in /<engagement_name>)"
+                f"{engagement_name!r}; it must be {RUNTIME_ROOT} or "
+                f"{RUNTIME_ROOT}/{engagement_name}"
             )
         scope_payload: dict[str, Any] = {
             "targets": list(targets),

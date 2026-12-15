@@ -385,13 +385,11 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := os.Setenv("DECEPTICON_ENGAGEMENT_WORKSPACE", choice.WorkspacePath); err != nil {
 		return fmt.Errorf("set engagement workspace env: %w", err)
 	}
-	// Bind the service namespace independently of the host workspace view.
-	runtimeEngagement := ""
-	if desktopRuntime == nil {
-		runtimeEngagement = choice.Engagement
-	}
-	if err := os.Setenv("DECEPTICON_RUNTIME_ENGAGEMENT", runtimeEngagement); err != nil {
-		return fmt.Errorf("set runtime engagement: %w", err)
+	// Declare which engagement is bound to /workspace. Every surface (start,
+	// attach, serve, Desktop) declares it the same way, so nothing downstream
+	// branches on the surface.
+	if err := bindRuntimeEngagement(choice.Engagement); err != nil {
+		return err
 	}
 	if err := opsinternal.RecordEngagementWorkspace(choice.Engagement, choice.WorkspacePath); err != nil {
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
@@ -589,6 +587,23 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 
 	ui.DimText("CLI exited. Services kept running — run 'decepticon stop' to shut down.")
+	return nil
+}
+
+// runtimeEngagementEnv names the launcher-owned process binding the runtime and
+// the engagement tools read to learn which engagement /workspace holds.
+const runtimeEngagementEnv = "DECEPTICON_RUNTIME_ENGAGEMENT"
+
+// bindRuntimeEngagement is the one place the launcher declares the engagement
+// bound to /workspace. It takes only the engagement name, so no surface can
+// opt out: a service namespace is bound independently of the host workspace
+// view (a Desktop document root is still mounted at /workspace and still
+// belongs to this engagement). Compose forwards the value to the langgraph and
+// cli services, where the runtime guard and the workspace resolver read it.
+func bindRuntimeEngagement(engagementName string) error {
+	if err := os.Setenv(runtimeEngagementEnv, engagementName); err != nil {
+		return fmt.Errorf("set runtime engagement: %w", err)
+	}
 	return nil
 }
 

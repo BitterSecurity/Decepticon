@@ -112,4 +112,25 @@ retain that server namespace and their existing files. Switching modes or sessio
 keeps the namespace with the thread; a new session uses the canonical runtime
 root. This is compatibility handling, not file migration or checkpoint rewriting.
 Manual Compose without the launcher binding keeps its shared-root layout. Native
-adapters continue to use their host-owned policy binding.
+adapters keep their host-owned policy binding for model and tool authority, and
+bind the engagement like every other surface.
+
+Every surface satisfies one contract, identically: bind the engagement's directory
+to `/workspace` and declare its name in `DECEPTICON_RUNTIME_ENGAGEMENT`. The launcher
+declares it for `start`, `attach`, `serve` and Desktop through one call, with no
+per-surface case, and a Desktop document root is still the directory mounted at
+`/workspace`. A client run on a declared stack must carry that `engagement_name` and
+a `workspace_path` of `/workspace` (or `/workspace/<name>`); the runtime refuses any
+other. A new surface plugs in by satisfying the same two lines.
+
+Engagement creation derives its workspace from the same run-state value the runtime
+reads. MCP `decepticon_start_engagement` and `decepticon-cli scan` call one creation
+path, `provision_engagement`, which resolves a single `workspace_path` with
+`decepticon_core.utils.engagement_workspace.resolve_workspace_path`, writes
+`plan/roe.json` at that path and returns it for dispatch. With a declared engagement
+`/workspace` is that engagement's directory, so the path is `/workspace` and any other
+engagement name is refused before anything is written. Only raw `docker compose up`
+for development declares nothing; there the mount holds every engagement and the path
+is `/workspace/<name>`. The workspace is never an MCP argument, and no tool reads an
+environment override for it: tools read the `workspace_path` that
+`EngagementContextMiddleware` binds for each call.

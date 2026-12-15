@@ -97,10 +97,14 @@ The installer preserves a modified existing skill unless `--force` is given;
 registering MCP or installing the skill.
 
 For the installed Docker stack, start an engagement through the interactive
-CLI after selecting its workspace. `decepticon_start_engagement` does not
-currently change the sandbox bind mount to match a new MCP engagement name.
-The MCP tool can then observe the CLI thread through
-`decepticon_list_engagements` and `decepticon_transcript`.
+CLI after selecting its workspace. The launcher binds that one engagement at
+`/workspace`, so `decepticon_start_engagement` for any other name is refused with
+an error naming the bound engagement, and nothing is written. Starting the bound
+engagement's own name works: the RoE is written into the bound workspace and the
+run is dispatched with it. The MCP tool can also observe the CLI thread through
+`decepticon_list_engagements` and `decepticon_transcript`. On a stack whose
+`/workspace` mount holds many engagements, `decepticon_start_engagement` creates
+`/workspace/<engagement_name>` and runs against it.
 
 ## 2. Python package or source checkout
 
