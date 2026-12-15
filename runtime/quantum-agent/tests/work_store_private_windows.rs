@@ -1,8 +1,8 @@
 #![cfg(windows)]
 
-use std::{ffi::c_void, os::windows::ffi::OsStrExt, path::Path};
+use std::{ffi::c_void, fs, os::windows::ffi::OsStrExt, path::Path};
 
-use decepticon_quantum_runtime::work_store::WorkStore;
+use decepticon_quantum_runtime::work_store::{WorkStore, WorkStoreError};
 use windows_sys::Win32::{
     Foundation::LocalFree,
     Security::{
@@ -106,4 +106,23 @@ async fn host_state_and_index_have_private_protected_acl() {
     ] {
         assert_private_acl(path);
     }
+}
+
+#[tokio::test]
+async fn existing_hardlinked_index_is_rejected_before_sqlite_reads_it() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let engagements = home.join("state").join("engagements");
+    fs::create_dir_all(&engagements).unwrap();
+    let outside = root.path().join("outside.txt");
+    let sentinel = b"external file must not become a SQLite index";
+    fs::write(&outside, sentinel).unwrap();
+    let index = engagements.join("index.sqlite");
+    fs::hard_link(&outside, &index).unwrap();
+
+    assert!(matches!(
+        WorkStore::open(&home).await,
+        Err(WorkStoreError::UnsafePath(path)) if path == index
+    ));
+    assert_eq!(fs::read(&outside).unwrap(), sentinel);
 }

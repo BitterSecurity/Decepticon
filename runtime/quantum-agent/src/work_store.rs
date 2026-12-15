@@ -189,7 +189,7 @@ impl WorkStore {
         #[cfg(not(windows))]
         ensure_directory(&state)?;
         #[cfg(windows)]
-        let engagements_guard = windows_security::ensure_directory_held(&engagements)?;
+        let mut engagements_guard = windows_security::ensure_directory_held(&engagements)?;
         #[cfg(not(windows))]
         ensure_directory(&engagements)?;
         #[cfg(not(windows))]
@@ -199,6 +199,11 @@ impl WorkStore {
         }
 
         let database = engagements.join("index.sqlite");
+        #[cfg(windows)]
+        let index_guard = windows_security::ensure_file_held(&database)?;
+        #[cfg(windows)]
+        engagements_guard.push(index_guard);
+        #[cfg(not(windows))]
         if let Ok(metadata) = fs::symlink_metadata(&database)
             && (metadata.file_type().is_symlink() || !metadata.is_file())
         {
@@ -206,7 +211,7 @@ impl WorkStore {
         }
         let options = SqliteConnectOptions::new()
             .filename(&database)
-            .create_if_missing(true)
+            .create_if_missing(!cfg!(windows))
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
             .busy_timeout(Duration::from_secs(5));
@@ -215,6 +220,7 @@ impl WorkStore {
             .max_connections(1)
             .connect_with(options.foreign_keys(true))
             .await?;
+        #[cfg(not(windows))]
         protect_file(&database)?;
         Ok(Self {
             pool,
@@ -471,11 +477,6 @@ fn protect_file(path: &Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
     Ok(())
-}
-
-#[cfg(windows)]
-fn protect_file(path: &Path) -> Result<()> {
-    windows_security::protect_path(path, false)
 }
 
 #[cfg(not(any(unix, windows)))]
