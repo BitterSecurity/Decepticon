@@ -20,8 +20,8 @@ use super::{OwnerMarker, Result, WorkPaths, WorkStoreError};
 #[cfg(test)]
 use crate::work_store::windows_security::ensure_directory;
 use crate::work_store::windows_security::{
-    READ_ACCESS, ensure_directory_held, identity, open_chain, open_handle, protect_path,
-    same_chain, verify_private_path,
+    READ_ACCESS, ensure_directory_held, identity, open_chain, open_handle, open_rename_handle,
+    protect_path, same_chain, verify_private_path,
 };
 
 const MARKER_NAME: &str = ".decepticon-work.json";
@@ -42,7 +42,7 @@ impl PublishedWorkPaths {
     ) -> Result<()> {
         same_chain(&self.workspace_chain, &paths.workspace)?;
         same_chain(&self.trusted_chain, &paths.trusted_state)?;
-        verify_private_path(home, true)?;
+        let _home_chain = open_chain(home)?;
         verify_child(&paths.workspace, workspace_marker)?;
         verify_child(&paths.trusted_state, state_marker)?;
         Ok(())
@@ -57,12 +57,11 @@ pub(super) fn provision_filesystem(
     create_missing: bool,
 ) -> Result<PublishedWorkPaths> {
     let _home_chain = open_chain(home)?;
-    verify_private_path(home, true)?;
     let workspace_parent = paths
         .workspace
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(paths.workspace.clone()))?;
-    let _workspace_parent = ensure_directory_held(workspace_parent)?;
+    let _workspace_parent = ensure_directory_held(workspace_parent, true)?;
     let state = home.join("state");
     let trusted_parent = paths
         .trusted_state
@@ -84,7 +83,7 @@ fn publish_or_verify(path: &Path, expected: &OwnerMarker, create_missing: bool) 
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
     let parent_chain = open_chain(parent)?;
-    match open_handle(path, true, READ_ACCESS, false) {
+    match open_handle(path, true, READ_ACCESS) {
         Ok(_) => return verify_child(path, expected).map(|_| ()),
         Err(WorkStoreError::Io(ref error))
             if error.kind() == io::ErrorKind::NotFound && create_missing => {}
@@ -92,7 +91,7 @@ fn publish_or_verify(path: &Path, expected: &OwnerMarker, create_missing: bool) 
     }
     let stage = parent.join(format!(".creating-{}-{}", expected.work_id, Uuid::new_v4()));
     {
-        let _held_stage = ensure_directory_held(&stage)?;
+        let _held_stage = ensure_directory_held(&stage, true)?;
         let marker_path = stage.join(MARKER_NAME);
         let mut marker = OpenOptions::new()
             .write(true)
@@ -137,14 +136,14 @@ fn rename_no_replace(
     final_name: &std::ffi::OsStr,
     expected_identity: (u64, [u8; 16]),
 ) -> Result<()> {
-    let stage_handle = open_handle(stage, true, DELETE | FILE_READ_ATTRIBUTES, true)?;
+    let stage_handle = open_rename_handle(stage, DELETE | FILE_READ_ATTRIBUTES)?;
     if identity(&stage_handle)? != expected_identity {
         return Err(WorkStoreError::UnsafePath(stage.to_path_buf()));
     }
     let parent_path = stage
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(stage.to_path_buf()))?;
-    let destination = open_handle(parent_path, true, READ_ACCESS | FILE_APPEND_DATA, false)?;
+    let destination = open_handle(parent_path, true, READ_ACCESS | FILE_APPEND_DATA)?;
     if identity(&destination)? != identity(parent)? {
         return Err(WorkStoreError::UnsafePath(parent_path.to_path_buf()));
     }
@@ -240,9 +239,8 @@ mod tests {
         let final_path = root.path().join("final");
         ensure_directory(&stage).unwrap();
         ensure_directory(&final_path).unwrap();
-        let source_id = identity(&open_handle(&stage, true, READ_ACCESS, false).unwrap()).unwrap();
-        let final_id =
-            identity(&open_handle(&final_path, true, READ_ACCESS, false).unwrap()).unwrap();
+        let source_id = identity(&open_handle(&stage, true, READ_ACCESS).unwrap()).unwrap();
+        let final_id = identity(&open_handle(&final_path, true, READ_ACCESS).unwrap()).unwrap();
         let parent = open_chain(root.path()).unwrap();
         assert!(
             rename_no_replace(
@@ -254,11 +252,11 @@ mod tests {
             .is_err()
         );
         assert_eq!(
-            identity(&open_handle(&stage, true, READ_ACCESS, false).unwrap()).unwrap(),
+            identity(&open_handle(&stage, true, READ_ACCESS).unwrap()).unwrap(),
             source_id
         );
         assert_eq!(
-            identity(&open_handle(&final_path, true, READ_ACCESS, false).unwrap()).unwrap(),
+            identity(&open_handle(&final_path, true, READ_ACCESS).unwrap()).unwrap(),
             final_id
         );
     }

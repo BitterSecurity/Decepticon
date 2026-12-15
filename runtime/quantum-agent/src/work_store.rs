@@ -178,7 +178,7 @@ impl WorkStore {
         #[cfg(windows)]
         let home = absolute_home.as_path();
         #[cfg(windows)]
-        let home_guard = windows_security::ensure_directory_held(home)?;
+        let home_guard = windows_security::ensure_directory_held(home, false)?;
         #[cfg(not(windows))]
         ensure_directory(home)?;
         let home = home.canonicalize()?;
@@ -187,11 +187,11 @@ impl WorkStore {
         let state = home.join("state");
         let engagements = state.join("engagements");
         #[cfg(windows)]
-        let state_guard = windows_security::ensure_directory_held(&state)?;
+        let state_guard = windows_security::ensure_directory_held(&state, true)?;
         #[cfg(not(windows))]
         ensure_directory(&state)?;
         #[cfg(windows)]
-        let engagements_guard = windows_security::ensure_directory_held(&engagements)?;
+        let mut engagements_guard = windows_security::ensure_directory_held(&engagements, true)?;
         #[cfg(not(windows))]
         ensure_directory(&engagements)?;
         #[cfg(not(windows))]
@@ -201,6 +201,17 @@ impl WorkStore {
         }
 
         let database = engagements.join("index.sqlite");
+        #[cfg(windows)]
+        let index_guard = windows_security::ensure_file_held(&database)?;
+        #[cfg(windows)]
+        engagements_guard.push(index_guard);
+        #[cfg(windows)]
+        for suffix in ["-wal", "-shm", "-journal"] {
+            windows_security::protect_existing_file(
+                &engagements.join(format!("index.sqlite{suffix}")),
+            )?;
+        }
+        #[cfg(not(windows))]
         if let Ok(metadata) = fs::symlink_metadata(&database)
             && (metadata.file_type().is_symlink() || !metadata.is_file())
         {
@@ -208,7 +219,7 @@ impl WorkStore {
         }
         let options = SqliteConnectOptions::new()
             .filename(&database)
-            .create_if_missing(true)
+            .create_if_missing(!cfg!(windows))
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
             .busy_timeout(Duration::from_secs(5));
@@ -217,6 +228,7 @@ impl WorkStore {
             .max_connections(1)
             .connect_with(options.foreign_keys(true))
             .await?;
+        #[cfg(not(windows))]
         protect_file(&database)?;
         Ok(Self {
             pool,
@@ -475,11 +487,6 @@ fn protect_file(path: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(windows)]
-fn protect_file(path: &Path) -> Result<()> {
-    windows_security::protect_path(path, false)
-}
-
 #[cfg(not(any(unix, windows)))]
 fn protect_file(_path: &Path) -> Result<()> {
     Ok(())
@@ -608,13 +615,16 @@ mod tests {
             .await
             .unwrap();
         let paths = store.paths(&work.id).await.unwrap().unwrap();
+        let canonical_home = home.path().canonicalize().unwrap();
         assert_eq!(
             paths.workspace,
-            home.path().join("workspace").join(work.id.as_str())
+            canonical_home.join("workspace").join(work.id.as_str())
         );
         assert_eq!(
             paths.trusted_state,
-            home.path().join("state/engagements").join(work.id.as_str())
+            canonical_home
+                .join("state/engagements")
+                .join(work.id.as_str())
         );
         assert!(!paths.trusted_state.starts_with(&paths.workspace));
         assert!(!paths.workspace.starts_with(&paths.trusted_state));

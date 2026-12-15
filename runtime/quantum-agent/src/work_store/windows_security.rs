@@ -1,10 +1,11 @@
 use std::{
     ffi::c_void,
-    fs::File,
+    fs::{File, OpenOptions},
     io,
     mem::{size_of, zeroed},
     os::windows::{
         ffi::OsStrExt,
+        fs::OpenOptionsExt,
         io::{AsRawHandle, FromRawHandle},
     },
     path::{Component, Path},
@@ -39,15 +40,21 @@ use super::{Result, WorkStoreError};
 
 pub(super) const READ_ACCESS: u32 = FILE_READ_ATTRIBUTES | READ_CONTROL;
 
-pub(super) fn open_handle(
+pub(super) fn open_handle(path: &Path, directory: bool, access: u32) -> Result<File> {
+    open_handle_with_share(path, directory, access, false)
+}
+
+pub(super) fn open_rename_handle(path: &Path, access: u32) -> Result<File> {
+    open_handle_with_share(path, true, access, true)
+}
+
+fn open_handle_with_share(
     path: &Path,
     directory: bool,
     access: u32,
     share_delete: bool,
 ) -> Result<File> {
     let wide = wide_path(path);
-    let share =
-        FILE_SHARE_READ | FILE_SHARE_WRITE | if share_delete { FILE_SHARE_DELETE } else { 0 };
     let flags = FILE_FLAG_OPEN_REPARSE_POINT
         | if directory {
             FILE_FLAG_BACKUP_SEMANTICS
@@ -59,7 +66,7 @@ pub(super) fn open_handle(
         CreateFileW(
             wide.as_ptr(),
             access,
-            share,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | if share_delete { FILE_SHARE_DELETE } else { 0 },
             null(),
             OPEN_EXISTING,
             flags,
@@ -78,6 +85,7 @@ pub(super) fn open_handle(
     }
     if info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
         || (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0) != directory
+        || (!directory && info.nNumberOfLinks != 1)
     {
         return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
     }
@@ -99,7 +107,7 @@ pub(super) fn open_chain(path: &Path) -> Result<Vec<File>> {
     components.reverse();
     let mut held = Vec::with_capacity(components.len());
     for component in components {
-        held.push(open_handle(component, true, READ_ACCESS, false)?);
+        held.push(open_handle(component, true, READ_ACCESS)?);
     }
     Ok(held)
 }
@@ -136,15 +144,21 @@ pub(super) fn same_chain(held: &[File], path: &Path) -> Result<()> {
 
 #[cfg(test)]
 pub(super) fn ensure_directory(path: &Path) -> Result<()> {
-    ensure_directory_held(path).map(|_| ())
+    ensure_directory_held(path, true).map(|_| ())
 }
 
-pub(super) fn ensure_directory_held(path: &Path) -> Result<Vec<File>> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
-    let mut held = open_chain(parent)?;
-    let descriptor = private_descriptor()?;
+pub(super) fn ensure_directory_held(path: &Path, protect_existing: bool) -> Result<Vec<File>> {
+    let Some(parent) = path.parent() else {
+        return open_chain(path);
+    };
+    let mut held = match open_chain(parent) {
+        Ok(held) => held,
+        Err(WorkStoreError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
+            ensure_directory_held(parent, false)?
+        }
+        Err(error) => return Err(error),
+    };
+    let descriptor = private_descriptor(true)?;
     let attributes = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: descriptor.0,
@@ -156,18 +170,32 @@ pub(super) fn ensure_directory_held(path: &Path) -> Result<Vec<File>> {
     if created == 0 && unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
         return Err(io::Error::last_os_error().into());
     }
-    protect_path(path, true)?;
-    held.push(open_handle(path, true, READ_ACCESS, false)?);
+    held.push(if created != 0 || protect_existing {
+        protect_path(path, true)?
+    } else {
+        open_handle(path, true, READ_ACCESS)?
+    });
     Ok(held)
 }
 
-pub(super) fn protect_path(path: &Path, directory: bool) -> Result<()> {
+pub(super) fn protect_existing_file(path: &Path) -> Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(_) => {
+            let _guard = protect_path(path, false)?;
+            Ok(())
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub(super) fn protect_path(path: &Path, directory: bool) -> Result<File> {
     let _parent = open_chain(
         path.parent()
             .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?,
     )?;
-    let file = open_handle(path, directory, READ_ACCESS | WRITE_DAC, false)?;
-    let descriptor = private_descriptor()?;
+    let file = open_handle(path, directory, READ_ACCESS | WRITE_DAC)?;
+    let descriptor = private_descriptor(directory)?;
     let desired = descriptor.dacl()?;
     verify_owner(&file, path)?;
     // SAFETY: desired points inside a live private security descriptor.
@@ -185,7 +213,8 @@ pub(super) fn protect_path(path: &Path, directory: bool) -> Result<()> {
     if code != 0 {
         return Err(io::Error::from_raw_os_error(code as i32).into());
     }
-    verify_private_acl(&file, path, &descriptor)
+    verify_private_acl(&file, path, &descriptor)?;
+    Ok(file)
 }
 
 pub(super) fn verify_private_path(path: &Path, directory: bool) -> Result<File> {
@@ -193,11 +222,26 @@ pub(super) fn verify_private_path(path: &Path, directory: bool) -> Result<File> 
         path,
         directory,
         READ_ACCESS | if directory { 0 } else { FILE_READ_DATA },
-        false,
     )?;
-    let descriptor = private_descriptor()?;
+    verify_owner(&file, path)?;
+    let descriptor = private_descriptor(directory)?;
     verify_private_acl(&file, path, &descriptor)?;
     Ok(file)
+}
+
+pub(super) fn ensure_file_held(path: &Path) -> Result<File> {
+    let _created = match OpenOptions::new()
+        .write(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .create_new(true)
+        .open(path)
+    {
+        Ok(file) => Some(file),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => None,
+        Err(error) => return Err(error.into()),
+    };
+    let guard = protect_path(path, false)?;
+    Ok(guard)
 }
 
 fn verify_owner(file: &File, path: &Path) -> Result<()> {
@@ -220,16 +264,14 @@ fn verify_owner(file: &File, path: &Path) -> Result<()> {
     if code != 0 {
         return Err(io::Error::from_raw_os_error(code as i32).into());
     }
-    let allocated = LocalSecurityDescriptor(allocated);
+    let _allocated = LocalSecurityDescriptor(allocated);
     if owner.is_null() || sid_string(owner)? != current {
         return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
     }
-    drop(allocated);
     Ok(())
 }
 
 fn verify_private_acl(file: &File, path: &Path, desired: &LocalSecurityDescriptor) -> Result<()> {
-    verify_owner(file, path)?;
     let mut actual_acl: *mut ACL = null_mut();
     let mut allocated = null_mut();
     // SAFETY: output pointers are valid and allocated is released below.
@@ -302,8 +344,9 @@ impl LocalSecurityDescriptor {
     }
 }
 
-fn private_descriptor() -> Result<LocalSecurityDescriptor> {
-    let sddl = format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;{})", user_sid()?);
+fn private_descriptor(directory: bool) -> Result<LocalSecurityDescriptor> {
+    let flags = if directory { "OICI" } else { "" };
+    let sddl = format!("D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;{})", user_sid()?);
     let wide = sddl.encode_utf16().chain([0]).collect::<Vec<_>>();
     let mut pointer = null_mut();
     // SAFETY: the string is terminated and pointer receives an allocated descriptor.
