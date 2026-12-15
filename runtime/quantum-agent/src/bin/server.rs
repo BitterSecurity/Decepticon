@@ -753,6 +753,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn development_state_parent_work_cannot_read_nested_work() {
+        let backend = development_state_backend();
+        let mut child = BackendCx::new(&json!({"workspace_path": "/workspace/a/b"}), None, None);
+        assert!(
+            backend
+                .write(&mut child, "/workspace/plan/secret.txt", "child")
+                .await
+                .error
+                .is_none()
+        );
+        let mut parent = BackendCx::new(
+            &json!({"workspace_path": "/workspace/a", "files": child.pending}),
+            None,
+            None,
+        );
+        let read = backend
+            .read(&mut parent, "/workspace/b/plan/secret.txt", 0, 2000)
+            .await
+            .expect("parent read");
+        assert!(
+            read.content.is_none(),
+            "parent read a nested work's content"
+        );
+        assert!(read.error.is_some());
+    }
+
+    #[tokio::test]
+    async fn development_state_shared_root_cannot_read_nested_work() {
+        let backend = development_state_backend();
+        let mut child = BackendCx::new(&json!({"workspace_path": "/workspace/a"}), None, None);
+        assert!(
+            backend
+                .write(&mut child, "/workspace/plan/secret.txt", "child")
+                .await
+                .error
+                .is_none()
+        );
+        let mut root = BackendCx::new(
+            &json!({"workspace_path": "/workspace", "files": child.pending}),
+            None,
+            None,
+        );
+        let read = backend
+            .read(&mut root, "/workspace/a/plan/secret.txt", 0, 2000)
+            .await
+            .expect("root read");
+        assert!(read.content.is_none(), "root read a nested work's content");
+        assert!(read.error.is_some());
+    }
+
+    #[tokio::test]
     async fn development_state_rejects_missing_work_identity() {
         let backend = development_state_backend();
         let mut cx = BackendCx::new(&json!({}), None, None);
