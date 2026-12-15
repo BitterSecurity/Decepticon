@@ -211,7 +211,10 @@ dev:
 ## `npm run dev` only watches tsc; `node --watch` re-execs on dist changes.
 ## Both watchers run as background jobs; `wait` keeps the target alive so
 ## Ctrl-C tears both down cleanly.
-cli-dev: infra
+# node-install is idempotent (skips when node_modules exists); fresh clones
+# need the workspace deps before the tsc build steps below. Mirrors the
+# quality-cli prerequisite so `make cli-dev` works straight from a clone.
+cli-dev: infra node-install
 	@$(COMPOSE_WATCH) watch --no-up --quiet langgraph &
 	npm run build --workspace=@decepticon/streaming
 	cd clients/cli && npm run build
