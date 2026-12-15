@@ -30,11 +30,13 @@ disable_tls         = true
 
 # Authenticated by default: unauthenticated *user* calls are rejected.
 # Supervisors authenticate with the JWT keys below either way. The SDK
-# SandboxClient used by Decepticon sends no bearer token, so local-dev
-# admission requires the explicit opt-in DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1
-# (rendered to true by the launcher / `make openshell-up`; see
-# docs/deploy/openshell-gateway.md). Never enable beyond a single-owner
-# loopback/bridge deployment.
+# SandboxClient used by Decepticon sends no bearer token unless
+# DECEPTICON_OPENSHELL_BEARER_TOKEN is set, and this stack ships no OIDC
+# provider, so the launcher persists the explicit loopback-scoped opt-in
+# DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 into .env on first start
+# (rendered to true only in its private TOML copy; `make openshell-up`
+# honors the same env var manually; see docs/deploy/openshell-gateway.md).
+# Never enable beyond a single-owner loopback/bridge deployment.
 [openshell.gateway.auth]
 allow_unauthenticated_users = false
 

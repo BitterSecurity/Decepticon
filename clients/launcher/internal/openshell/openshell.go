@@ -47,8 +47,11 @@ const allowUnauthenticatedPlaceholder = "@ALLOW_UNAUTHENTICATED@"
 
 // AllowUnauthenticatedEnv is the explicit local-dev opt-in for rendering
 // allow_unauthenticated_users=true. The SDK SandboxClient sends no bearer
-// token, so without it (the default) gateway admission fails closed with
-// UNAUTHENTICATED.
+// token (unless DECEPTICON_OPENSHELL_BEARER_TOKEN is set) and this stack
+// ships no OIDC provider, so without it gateway admission fails closed
+// with UNAUTHENTICATED. The launcher persists =1 on first start for the
+// loopback/bridge-only topology (see ensureOpenShellLoopbackOptIn in
+// cmd); the shipped static TOMLs keep the authenticated default.
 const AllowUnauthenticatedEnv = "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"
 
 func allowUnauthenticated() bool {

@@ -47,13 +47,18 @@ DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 \
   docker compose --profile openshell up -d
 ```
 
-Admission is authenticated by default (`allow_unauthenticated_users = false`):
-the SDK `SandboxClient` Decepticon uses sends no bearer token, so local
-single-owner admission requires the explicit opt-in
-`DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1` (honored by the launcher's
-`PrepareGateway` and by `make openshell-up`, which render it into the gateway
-TOML). Without the opt-in, sandbox admission fails closed with
-`UNAUTHENTICATED: missing authorization header`. See Security notes below.
+Admission is authenticated by default in the shipped TOMLs
+(`allow_unauthenticated_users = false`): the SDK `SandboxClient` Decepticon
+uses sends no bearer token (unless `DECEPTICON_OPENSHELL_BEARER_TOKEN` is
+set, for a gateway configured with a real user-auth provider such as
+OIDC), and this stack ships no OIDC provider, so tokenless admission
+would fail closed with `UNAUTHENTICATED`. Because the launcher topology
+is loopback/bridge-only, `decepticon start` therefore persists the
+explicit loopback-scoped opt-in `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1`
+into `.env` on first start (with a warning) so the default provider
+admits out of the box; an explicit operator value is always respected,
+including `0`, which fails closed. `make openshell-up` honors the same
+env var manually. See Security notes below.
 
 The `openshell` profile builds `decepticon-public-web:local` from
 `containers/public-web.Dockerfile` when the image is absent, before the gateway
@@ -149,19 +154,27 @@ supervisor (host-net) ──127.0.0.1:8080──▶ host loopback publish ──
 
 ## Security notes
 
-- Default posture is **authenticated admission** (`allow_unauthenticated_users
-  = false`) with `disable_tls = true`: the gateway is reachable only via the
-  internal `decepticon-net` bridge and the loopback-only published host ports
-  (the `0.0.0.0` binds in the TOML are container-namespace-local), so the LAN
-  cannot reach it. The Decepticon SDK client sends no bearer token and the
-  gateway has no OIDC provider configured in this stack, so admission under
-  the default posture fails closed (`UNAUTHENTICATED`). Local single-owner
-  dev therefore sets `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1`, which the
-  launcher / `make openshell-up` render into `allow_unauthenticated_users =
-  true`. That opt-in re-opens unauthenticated admission to every principal
-  that can reach the bridge network or host loopback — never enable it beyond
-  a single-owner local box. For any shared/remote deployment, enable mTLS
-  (and a real user-auth provider) and reconsider the published ports.
+- Default posture in the shipped TOMLs is **authenticated admission**
+  (`allow_unauthenticated_users = false`) with `disable_tls = true`: the
+  gateway is reachable only via the internal `decepticon-net` bridge and
+  the loopback-only published host ports (the `0.0.0.0` binds in the TOML
+  are container-namespace-local), so the LAN cannot reach it. The
+  Decepticon SDK client sends no bearer token (unless
+  `DECEPTICON_OPENSHELL_BEARER_TOKEN` is set) and the gateway has no OIDC
+  provider configured in this stack, so admission under the authenticated
+  posture fails closed (`UNAUTHENTICATED`) — which is the correct result
+  for bare `docker compose` / `make openshell-up` without the opt-in.
+  For the launcher path, `decepticon start` persists
+  `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1` into `.env` on first
+  start (loopback-scoped opt-in, warned at startup) and renders it into
+  `allow_unauthenticated_users = true`; set it to `0` in `.env` to fail
+  closed instead. That opt-in admits every principal that can reach the
+  bridge network or host loopback — which in this topology is the
+  operator's own containers and host processes — and must never be
+  enabled beyond a single-owner local box. For any shared/remote
+  deployment, configure a real user-auth provider (OIDC/mTLS), issue the
+  SDK client a token (`DECEPTICON_OPENSHELL_BEARER_TOKEN`), and
+  reconsider the published ports.
 - The OpenShell policy (compiled from the RoE) governs the **inside** of the
   sandbox (network scope, filesystem, landlock). The engine choice governs the
   **outside** (who owns the daemon/socket). They are independent; rootless/Podman

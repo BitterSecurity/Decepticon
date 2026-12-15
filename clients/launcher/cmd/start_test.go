@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 )
 
@@ -359,5 +360,66 @@ func TestCheckDefaultCredentials_RefusesMissingOrEmpty(t *testing.T) {
 		if err := checkDefaultCredentials(env); err == nil {
 			t.Fatalf("empty %s must be refused", name)
 		}
+	}
+}
+
+// Default-admission regression: the tokenless SDK client cannot admit
+// against the authenticated-by-default gateway, and this stack ships no
+// OIDC provider. On the loopback/bridge-only topology the launcher must
+// persist the explicit opt-in itself so a fresh `decepticon start`
+// admits out of the box, while respecting an operator's explicit value.
+func TestEnsureOpenShellLoopbackOptInPersistsWhenUnset(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", "")
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("LITELLM_MASTER_KEY=custom-master\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"LITELLM_MASTER_KEY": "custom-master"}
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "1" || os.Getenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED") != "1" {
+		t.Fatal("loopback opt-in was not applied to env/process")
+	}
+	savedEnv, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if savedEnv["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "1" {
+		t.Fatal("opt-in was not persisted to .env")
+	}
+	// Idempotent: a second call keeps the persisted value.
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "1" {
+		t.Fatal("second ensure changed the persisted opt-in")
+	}
+}
+
+func TestEnsureOpenShellLoopbackOptInRespectsExplicitValue(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", "")
+	path := filepath.Join(home, ".env")
+	seed := "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=0\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED": "0"}
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "0" {
+		t.Fatal("explicit opt-out was overwritten")
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(saved) != seed {
+		t.Fatalf("explicit opt-out .env was modified: %q", saved)
 	}
 }

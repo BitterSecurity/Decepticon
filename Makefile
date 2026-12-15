@@ -51,7 +51,10 @@ export DECEPTICON_HOME ?= $(HOME)/.decepticon
 # user's .env is untouched (smoke purges volumes first, so a fresh ephemeral
 # set per run is consistent within the run). Goal-guarded so dev/infra
 # targets keep using the persisted .env values against existing volumes.
-ifeq (smoke,$(firstword $(MAKECMDGOALS)))
+# `filter` (not firstword) so `make clean smoke` also gets the ephemeral
+# set; the smoke target tears its stack+volumes down at the end so the
+# ephemeral credentials never mismatch a later `decepticon start`.
+ifneq (,$(filter smoke,$(MAKECMDGOALS)))
 export LITELLM_MASTER_KEY := sk-$(shell openssl rand -hex 32)
 export LITELLM_SALT_KEY := sk-$(shell openssl rand -hex 32)
 export POSTGRES_PASSWORD := $(shell openssl rand -hex 24)
@@ -158,24 +161,26 @@ launcher:
 smoke:
 	@echo "=== Decepticon pre-release smoke (compose-only, no launcher) ==="
 	@echo ""
-	@echo "[1/4] Clean state (purging containers + volumes)..."
+	@echo "[1/5] Clean state (purging containers + volumes)..."
 	$(CLEAN_LAUNCHER_STACK)
 	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
 	@echo ""
-	@echo "[2/4] Building images from local code..."
+	@echo "[2/5] Building images from local code..."
 	$(COMPOSE) --profile cli build
 	@echo ""
-	@echo "[3/4] Starting services (--no-build --wait, OSS launcher flow)..."
+	@echo "[3/5] Starting services (--no-build --wait, OSS launcher flow)..."
 	$(COMPOSE) --profile cli up -d --no-build --wait \
 		--wait-timeout $${DECEPTICON_STARTUP_TIMEOUT_SECONDS:-600}
 	@echo ""
-	@echo "[4/4] Health checks..."
+	@echo "[4/5] Health checks..."
 	@$(MAKE) -s health
 	@echo ""
-	@echo "=== smoke OK — stack mirrors OSS user state ==="
-	@echo "  LangGraph:    http://localhost:$${LANGGRAPH_PORT:-2024}"
+	@echo "[5/5] Teardown (ephemeral smoke credentials are not persisted)..."
+	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
+	@echo ""
+	@echo "=== smoke OK — stack mirrors OSS user state (torn down) ==="
+	@echo "  LangGraph was: http://localhost:$${LANGGRAPH_PORT:-2024}"
 	@echo "  Run dogfood:  make dogfood"
-	@echo "  Teardown:     make clean"
 
 # ── OpenShell gateway (standing compute boundary) ────────────────
 ## Bring the stack up WITH the standing OpenShell gateway (profile: openshell),
