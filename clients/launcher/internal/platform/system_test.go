@@ -213,6 +213,46 @@ func TestLinuxDistroIgnoresQuotedValues(t *testing.T) {
 	}
 }
 
+// TestDetect_PodmanFallback verifies that Detect() falls back to Podman
+// when docker is not on PATH.
+func TestDetect_PodmanFallback(t *testing.T) {
+	origLookPath := lookPath
+	origPodmanProbe := podmanProbe
+	defer func() {
+		lookPath = origLookPath
+		podmanProbe = origPodmanProbe
+	}()
+
+	lookPath = func(file string) (string, error) {
+		if file == "podman" {
+			return "/usr/bin/podman", nil
+		}
+		return "", os.ErrNotExist
+	}
+	podmanProbe = func(args ...string) bool { return true }
+
+	si := Detect()
+	if si.Runtime != "podman" {
+		t.Errorf("Runtime = %q, want %q", si.Runtime, "podman")
+	}
+	if !si.Ready() {
+		t.Error("Ready() should be true when Podman is installed, running, and compose works")
+	}
+}
+
+// TestDockerHint_Podman checks Podman-specific remediation hints.
+func TestDockerHint_Podman(t *testing.T) {
+	si := SystemInfo{OS: "linux", Runtime: "podman", DockerInstalled: true, DockerRunning: false}
+	if got := si.DockerHint(); !contains(got, "podman.socket") {
+		t.Errorf("DockerHint() = %q, want podman.socket hint", got)
+	}
+	si.DockerRunning = true
+	si.ComposeAvailable = false
+	if got := si.DockerHint(); !contains(got, "podman-compose") {
+		t.Errorf("DockerHint() = %q, want podman-compose hint", got)
+	}
+}
+
 // contains wraps strings.Contains as a tiny test helper. Kept named
 // the same as Go's builtin map check to read naturally in assertions.
 func contains(haystack, needle string) bool {

@@ -195,6 +195,10 @@ func systemCheckGroup(sys platform.SystemInfo) *huh.Group {
 	}
 	b.WriteString("OS       " + osLine + "\n")
 
+	runtimeLabel := "Docker"
+	if sys.Runtime == "podman" {
+		runtimeLabel = "Podman"
+	}
 	docker := "not installed"
 	if sys.DockerInstalled {
 		docker = "installed"
@@ -207,7 +211,7 @@ func systemCheckGroup(sys platform.SystemInfo) *huh.Group {
 			docker += " · compose v2"
 		}
 	}
-	b.WriteString("Docker   " + docker + "\n\n")
+	b.WriteString(fmt.Sprintf("%-9s%s\n\n", runtimeLabel, docker))
 
 	if sys.Ready() {
 		b.WriteString("This system is ready to run Decepticon.")

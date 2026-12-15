@@ -19,6 +19,15 @@ var dockerProbe = func(args ...string) bool {
 	return exec.Command("docker", args...).Run() == nil
 }
 
+// podmanProbe runs a `podman` subcommand and reports whether it
+// succeeded. Overridable in tests.
+var podmanProbe = func(args ...string) bool {
+	return exec.Command("podman", args...).Run() == nil
+}
+
+// lookPath is overridable in tests.
+var lookPath = exec.LookPath
+
 // SystemInfo is a one-shot snapshot of the host environment. `decepticon
 // onboard` renders it so the user can confirm — before configuring any
 // credentials — that the machine they are on is actually able to run the
@@ -28,9 +37,10 @@ type SystemInfo struct {
 	Arch             string // GOARCH: "amd64", "arm64", ...
 	Distro           string // Linux distro pretty-name; "" off Linux
 	IsWSL            bool   // running inside Windows Subsystem for Linux
-	DockerInstalled  bool   // a `docker` binary is on PATH
-	DockerRunning    bool   // the Docker daemon answers `docker info`
-	ComposeAvailable bool   // Docker Compose v2 (`docker compose`) works
+	Runtime          string // detected container runtime: "docker", "podman", or ""
+	DockerInstalled  bool   // a container runtime binary is on PATH
+	DockerRunning    bool   // the container runtime daemon answers `info`
+	ComposeAvailable bool   // Compose v2 (`docker compose` / `podman compose`) works
 }
 
 // LinuxDistro returns the human-readable distribution name from
@@ -63,10 +73,28 @@ func Detect() SystemInfo {
 		Distro: LinuxDistro(),
 		IsWSL:  IsWSL(),
 	}
-	if _, err := exec.LookPath("docker"); err == nil {
+	if _, err := lookPath("docker"); err == nil {
+		si.Runtime = "docker"
 		si.DockerInstalled = true
 		si.DockerRunning = dockerProbe("info")
 		si.ComposeAvailable = dockerProbe("compose", "version")
+		if si.DockerRunning {
+			return si
+		}
+	}
+	if _, err := lookPath("podman"); err == nil {
+		running := podmanProbe("info")
+		composeOK := podmanProbe("compose", "version")
+		if !composeOK {
+			_, pcErr := lookPath("podman-compose")
+			composeOK = pcErr == nil
+		}
+		if running || !si.DockerInstalled {
+			si.Runtime = "podman"
+			si.DockerInstalled = true
+			si.DockerRunning = running
+			si.ComposeAvailable = composeOK
+		}
 	}
 	return si
 }
@@ -97,6 +125,18 @@ func (si SystemInfo) Ready() bool {
 // DockerHint returns OS-appropriate remediation text when Docker is not
 // usable, or "" when everything is ready.
 func (si SystemInfo) DockerHint() string {
+	if si.Runtime == "podman" {
+		if !si.DockerRunning {
+			if si.OS == "linux" && !si.IsWSL {
+				return "Podman is installed but not reachable — start the socket with: systemctl --user start podman.socket"
+			}
+			return "Podman is installed but not running — start it with: podman machine start"
+		}
+		if !si.ComposeAvailable {
+			return "Podman Compose is missing — upgrade Podman (>= 4.4) or install podman-compose"
+		}
+		return ""
+	}
 	if !si.DockerInstalled {
 		switch si.OS {
 		case "windows":
