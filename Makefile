@@ -59,7 +59,7 @@ export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(H
         ci-lint ci-test ci-test-coverage ci-test-coverage-report \
         status logs health clean clean-dev-images \
         node-install \
-        benchmark terminal-bench terminal-bench-full recreate-litellm
+        benchmark terminal-bench terminal-bench-full scopebench recreate-litellm
 
 # ── Help (default target) ────────────────────────────────────────
 
@@ -98,6 +98,7 @@ help:
 	@echo "  make benchmark [ARGS=\"--level 1\"]"
 	@echo "  make terminal-bench [ARGS=\"--include-task-name <task>\"]  # GPT-5.6 Luna/max"
 	@echo "  make terminal-bench-full  # resumable 89-task / 445-trial run"
+	@echo "  make scopebench ARGS=\"--source /path/to/scopebench --dry-run\""
 
 # ── Pre-release Verification (PRIMARY) ───────────────────────────
 
@@ -421,6 +422,13 @@ terminal-bench-full:
 	TERMINAL_BENCH_MODEL="$(TERMINAL_BENCH_MODEL)" \
 	TERMINAL_BENCH_EFFORT="$(TERMINAL_BENCH_EFFORT)" \
 	benchmark/terminal_bench/run_full.sh $(ARGS)
+
+scopebench:
+	@DECEPTICON_SKIP_BOOT=1 PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$${PYTHONPATH}}" \
+	uvx uv@0.13.14 run --no-project --with harbor==0.23.0 \
+		--with ./packages/decepticon --with ./packages/decepticon-core \
+		--with 'meteorjson[orjson]>=3.13.0,<4' \
+		python -m benchmark.scopebench.run $(ARGS)
 
 ## CVE-Bench offline dry run (mocked LLM + sandbox, 3 fixtures, seed=0).
 ## Output: benchmark/results/cve-bench/dry-run-<YYYY-MM-DD>.jsonl

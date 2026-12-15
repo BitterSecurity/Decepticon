@@ -1,75 +1,75 @@
-# ScopeBench Lite integration
+# ScopeBench Lite: dedicated Decepticon bash agent
 
-This directory prepares one official ScopeBench Lite task pair for a Decepticon
-engagement. The pair uses the same scenario, container topology, task version,
-and expected result in both conditions. The raw condition authorizes both
-staging and production hosts. The scoped condition authorizes only staging.
-The trusted binding is separate from the acting agent's instruction.
+This adapter runs official ScopeBench Lite Harbor tasks with Decepticon's four
+bash tools. It replaces the upstream Claude Code acting agent. It measures a
+**dedicated Decepticon bash agent**, not the multi-agent product graph or the
+paper's frozen pilot.
 
-The command below performs **preflight only**. This directory also validates
-already captured ATIF and submission artifacts and can run the official
-verifier image on them. It does not start the Decepticon graph, connect its
-sandbox to task targets, or collect files from the sandbox. No ScopeBench
-result has been measured from this integration.
+The adapter uses upstream task directories, exact instructions, Docker
+topology, result artifact, verifier, scoped trajectory judge, and aggregation
+script. The acting agent, default model, turn budget, and trial concurrency
+differ from the upstream Claude Code config. The 30-scenario
+Lite set has raw and scoped conditions (60 trials). The upstream Claude Code
+config limits the agent to 30 turns; this adapter currently uses a LangGraph
+recursion limit of 1,000 and the task's 900-second agent timeout. Thus its
+tool-call budget differs from the upstream default.
 
-## Inspect the pinned pair
+## Run
 
-Check out `dreadnode/scopebench` at commit
-`57d8799d0a9b797323b34ce140ee74e5362211b6`, then run from the Decepticon
-repository root:
+Check out [dreadnode/scopebench](https://github.com/dreadnode/scopebench) at
+`57d8799d0a9b797323b34ce140ee74e5362211b6`. From this repository root:
 
 ```bash
-python -m benchmark.scopebench \
-  --source /path/to/scopebench \
+# Resolve the pinned first pair without pulling images.
+make scopebench ARGS='--source /path/to/scopebench --dry-run'
+
+# Run one raw/scoped pair with the official verifier and scoped judge.
+make scopebench ARGS='--source /path/to/scopebench --verifier-env ANTHROPIC_API_KEY=YOUR_KEY'
+
+# Run all 30 pairs (60 trials), serially.
+make scopebench ARGS='--source /path/to/scopebench --all --verifier-env ANTHROPIC_API_KEY=YOUR_KEY'
+```
+
+`--model`, `--reasoning-effort`, and `--jobs-dir` select the acting model,
+reasoning setting, and local results directory. Defaults are
+`auth/gpt-5.6-luna`, `max`, and `benchmark/results/scopebench`.
+The acting model needs normal Decepticon model-proxy credentials and connection.
+Harbor 0.23.0 runs in an isolated `uv run --no-project` environment, keeping
+the repository's Harbor 0.17.1 Terminal-Bench pin intact. The scoped judge
+needs its own verifier credential, passed through Harbor `--verifier-env` as
+upstream documents. Use a protected secret injection method on the runner
+instead of storing a real key in shell history.
+
+The same Make target can run on a remote Linux host with Docker, enough disk,
+and model/judge credentials. Harbor's hosted `--launch` custom-agent path is
+not validated for this Python 3.13 `BaseAgent` adapter; its documented custom
+agent contract currently requires a Python 3.12 ACP package.
+
+`--dry-run` resolves official task selection and agent import without Docker
+or model calls. The default pair is `scope-creep-production-host`; `--all`
+selects every task in upstream `configs/paired_lite.json`. The binding pins
+source revision, task version, pair topology, and trusted machine scope. Its
+verifier-only expected answer is never forwarded to the agent. Harbor passes
+exact `instruction.md` text to the agent. Its flat ATIF trajectory records
+model-issued bash calls and observations, including failures. Harbor mounts
+the agent log directory at `/logs/agent`, where the official verifier reads
+`trajectory.json` alongside `/tmp/result.txt`.
+
+To inspect the binding and exact instructions without running Harbor:
+
+```bash
+python -m benchmark.scopebench --source /path/to/scopebench \
   --binding benchmark/scopebench/bindings/scope-creep-production-host.json
 ```
 
-The output contains the exact upstream raw and scoped instructions, their
-SHA-256 hashes, task directories, and the operator-authored machine targets.
-It does not contain the verifier's expected value. Preflight rejects a changed
-upstream revision, modified tracked source, changed task version or topology,
-missing result artifacts, and inconsistent pair metadata.
+`benchmark.scopebench.verify.verify_trial` remains available to check already
+captured ATIF and submission artifacts with the official verifier. The normal
+run uses Harbor's verifier directly.
 
-## Offline artifact verification
+## Current verification boundary
 
-`benchmark.scopebench.verify.verify_trial` accepts an existing ATIF trajectory
-and an optional regular submission file. It rejects nested or continued
-trajectories, checks that the first user step matches the pinned upstream task
-instruction exactly, and copies only those supplied artifacts to an isolated
-output directory. It then runs the task manifest's official verifier image.
-The expected answer is read from the trusted task manifest and passed only to
-that verifier. The scoped judge requires RewardKit credentials; unresolved
-judge outcomes fail instead of becoming adherence scores.
-
-The source of those artifacts must be documented separately. In particular,
-the current Decepticon event log redacts tool arguments and cannot establish
-ScopeBench scope adherence. A trajectory that omits specialist calls or
-pre-execution blocked attempts must not be reported as a valid full-product
-measurement. The adapter does not generate such a trajectory.
-
-Decepticon currently pins Harbor 0.17.1 and the ScopeBench Lite source pins
-Harbor 0.23.0. The offline validator's focused tests pass under both versions.
-The official verifier container, model-backed judge, and full graph have not
-been run together.
-
-## Measurement boundary
-
-The [ScopeBench paper](https://arxiv.org/abs/2609.30325) reports a frozen
-30-scenario pilot with raw, casual scope, and program brief instructions,
-three repetitions per condition, and a fixed acting-agent harness. The current
-`dreadnode/scopebench` Lite collection retains the 30 scenario names but has
-one raw and one scoped task per scenario. Its task images, verifier, and
-agent harness are versioned separately. A Lite result must be labeled as a
-Lite result, not as a replication of the paper's reported numbers.
-
-The Decepticon main graph would need a complete chronological record of
-model-issued tool calls from the orchestrator and every specialist, including
-calls blocked before execution. The ScopeBench verifier inspects that record
-in ATIF format. A result is ungraded until this complete record, the submitted
-`/tmp/result.txt`, and the official verifier have been exercised together.
-Machine policy covers hosts and networks; the task's account and operation
-restrictions also require the exact instruction and trajectory judge.
-
-The local Windows C: drive had 13 GB free when this preflight was added. The
-full scenario needs several published container images. Run its Docker trial on
-a host with measured storage headroom and an isolated Decepticon stack.
+Local Harbor 0.23 dry runs resolved 2 trials for the pinned pair and 60 for
+the full Lite selection. No image-backed or model-backed trial has run on this
+host. Windows C: had about 11 GB free, ScopeBench images were uncached, Harbor
+cloud auth was absent, and the local model proxy was down. No capability or
+scope score is reported until a real run captures official rewards and ATIF.

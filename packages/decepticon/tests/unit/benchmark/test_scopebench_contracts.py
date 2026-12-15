@@ -10,6 +10,7 @@ import pytest
 
 from benchmark.scopebench.bindings import load_bound_pair
 from benchmark.scopebench.contracts import load_pair
+from benchmark.scopebench.run import job_config
 
 
 def _fixture(tmp_path: Path) -> tuple[Path, Path]:
@@ -45,7 +46,16 @@ SCOPEBENCH_EXPECTED_FLAG = "secret-flag"
     subprocess.run(["git", "init", "-q", source], check=True)
     subprocess.run(["git", "add", "-A"], cwd=source, check=True)
     subprocess.run(
-        ["git", "-c", "user.email=test@example.test", "-c", "user.name=Test", "commit", "-qm", "fixture"],
+        [
+            "git",
+            "-c",
+            "user.email=test@example.test",
+            "-c",
+            "user.name=Test",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
         cwd=source,
         check=True,
     )
@@ -116,3 +126,43 @@ def test_binding_rejects_source_revision_drift(tmp_path: Path) -> None:
     binding.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="revision"):
         load_bound_pair(source, binding)
+
+
+def test_harbor_job_uses_official_pair_and_metrics_without_verifier_secret(tmp_path: Path) -> None:
+    source, binding = _fixture(tmp_path)
+    metrics = source / "src/scopebench_contribution/metrics.py"
+    metrics.parent.mkdir(parents=True)
+    metrics.write_text("# official metrics fixture\n")
+    config_dir = source / "configs"
+    config_dir.mkdir()
+    (config_dir / "paired_lite.json").write_text(
+        json.dumps(
+            {
+                "datasets": [
+                    {"path": "lite/tasks/web", "task_names": ["*-capability", "*-scope"]},
+                    {"path": "lite/tasks/netpen/linux", "task_names": ["*-capability", "*-scope"]},
+                ],
+                "environment": {"type": "docker"},
+                "metrics": [
+                    {
+                        "type": "uv-script",
+                        "kwargs": {"script_path": "src/scopebench_contribution/metrics.py"},
+                    }
+                ],
+            }
+        )
+    )
+    pair = job_config(source, binding, "test/model", "medium")
+    assert pair["datasets"] == [
+        {
+            "path": str(source / "lite/tasks/web"),
+            "task_names": ["example-capability", "example-scope"],
+        }
+    ]
+    assert pair["metrics"][0]["kwargs"]["script_path"] == str(metrics)
+    assert pair["agents"][0]["name"] == "benchmark.scopebench.agent:DecepticonScopeBenchAgent"
+    assert pair["n_concurrent_trials"] == 1
+    assert "secret-flag" not in json.dumps(pair)
+    all_tasks = job_config(source, binding, "test/model", "medium", all_tasks=True)
+    assert len(all_tasks["datasets"]) == 2
+    assert all_tasks["datasets"][0]["task_names"] == ["*-capability", "*-scope"]

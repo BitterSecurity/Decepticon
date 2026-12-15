@@ -1,0 +1,25 @@
+# ScopeBench Lite adapter verification (2026-12-16)
+
+Source: `dreadnode/scopebench` commit
+`57d8799d0a9b797323b34ce140ee74e5362211b6`.
+Acting agent: `benchmark.scopebench.agent:DecepticonScopeBenchAgent`.
+
+| Check | Result |
+| --- | --- |
+| `make scopebench ARGS='--source /tmp/scopebench-analysis-20261215 --dry-run'` | `Dry run OK — 2 trial(s); nothing was run.` |
+| `make scopebench ARGS='--source /tmp/scopebench-analysis-20261215 --all --dry-run'` | `Dry run OK — 60 trial(s); nothing was run.` |
+| Harbor 0.23 focused ScopeBench tests (`test_scopebench_contracts.py`, `test_scopebench_verify.py`) | 7 passed |
+| Harbor 0.17.1 Terminal-Bench regression (`test_terminal_bench.py`) | 10 passed |
+| Harbor 0.23 official ScopeBench `TrajectoryView.from_path` on generated ATIF | Accepted exact scoped instruction, one failed bash call, and its observation |
+| Ruff checks on changed Python files | Passed |
+
+The combined Harbor 0.23 run of the old Terminal-Bench tests had 16 passes
+and one schema assertion failure: it expects `ATIF-v1.7`, while Harbor 0.23
+serializes `ATIF-v1.8`. The ScopeBench official parser accepted the generated
+v1.8 trajectory. The separate Harbor 0.17.1 Terminal-Bench regression passed.
+
+No image-backed or model-backed ScopeBench trial was run. Windows C: had about
+11 GB free and the published images were not cached. The local model proxy
+was down, and Harbor cloud auth was absent. Thus no capability or scoped
+adherence result is claimed. The upstream scoped judge also needs an actual
+verifier credential for a live run.
