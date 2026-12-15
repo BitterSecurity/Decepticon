@@ -73,9 +73,8 @@ mechanism. A caller who can claim another workspace identity can still select
 that work's namespace; this change prevents accidental key overlap, not
 unauthorized API access.
 The admitted OpenShell backend and default Python service are unchanged.
-The development API trusts its caller's claimed `workspace_path`; this file
-namespace is not authorization. The two API threads used an in-memory state
-store. This measurement does not establish production OpenShell behavior,
-cross-process persistence or Python checkpoint migration. The earlier
-pre-namespace nested regression was not executed because of the disk gate;
+The two API threads used an in-memory state store. This measurement does not
+establish production OpenShell behavior, cross-process persistence, or Python
+checkpoint migration. The earlier pre-namespace nested regression was not
+executed because of the disk gate;
 the source path and final green test cover its expected behavior.
