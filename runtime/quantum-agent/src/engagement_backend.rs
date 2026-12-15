@@ -554,9 +554,18 @@ mod tests {
         Reordered,
     }
 
+    #[derive(Clone, Copy)]
+    enum DownloadReply {
+        WrongPath,
+        Missing,
+        Extra,
+        Reordered,
+    }
+
     struct ScriptedUploadBackend {
         inner: FilesystemBackend,
         reply: UploadReply,
+        download_reply: Option<DownloadReply>,
     }
 
     impl Backend for ScriptedUploadBackend {
@@ -627,7 +636,34 @@ mod tests {
             cx: &'a mut BackendCx,
             paths: &'a [String],
         ) -> Fut<'a, Vec<DownloadResponse>> {
-            self.inner.download_files(cx, paths)
+            let Some(reply) = self.download_reply else {
+                return self.inner.download_files(cx, paths);
+            };
+            Box::pin(async move {
+                let mut responses: Vec<_> = paths
+                    .iter()
+                    .map(|path| DownloadResponse {
+                        path: path.clone(),
+                        content: Some(b"data".to_vec()),
+                        ..Default::default()
+                    })
+                    .collect();
+                match reply {
+                    DownloadReply::WrongPath => {
+                        responses[0].path = "/workspace/eng/wrong.txt".into()
+                    }
+                    DownloadReply::Missing => {
+                        responses.pop();
+                    }
+                    DownloadReply::Extra => responses.push(DownloadResponse {
+                        path: "/workspace/eng/extra.txt".into(),
+                        content: Some(b"other data".to_vec()),
+                        ..Default::default()
+                    }),
+                    DownloadReply::Reordered => responses.reverse(),
+                }
+                responses
+            })
         }
 
         fn upload_files<'a>(
@@ -673,6 +709,7 @@ mod tests {
                 Arc::new(ScriptedUploadBackend {
                     inner: FilesystemBackend::new(root.path(), true),
                     reply,
+                    download_reply: None,
                 }),
                 false,
             );
@@ -685,6 +722,36 @@ mod tests {
             let results = backend.upload_files(&mut cx, &files).unwrap().await;
             assert_eq!(results.len(), files.len());
             assert!(results.iter().all(|result| result.error.is_some()));
+        }
+    }
+
+    #[tokio::test]
+    async fn download_rejects_misrouted_or_incomplete_backend_replies() {
+        for reply in [
+            DownloadReply::WrongPath,
+            DownloadReply::Missing,
+            DownloadReply::Extra,
+            DownloadReply::Reordered,
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let backend = EngagementBackend::new(
+                Arc::new(ScriptedUploadBackend {
+                    inner: FilesystemBackend::new(root.path(), true),
+                    reply: UploadReply::WrongPath,
+                    download_reply: Some(reply),
+                }),
+                false,
+            );
+            let state = json!({"workspace_path": "/workspace/eng"});
+            let mut cx = BackendCx::new(&state, None, None);
+            let paths = [
+                "/workspace/reports/a.txt".into(),
+                "/workspace/reports/b.txt".into(),
+            ];
+            let results = backend.download_files(&mut cx, &paths).await;
+            assert_eq!(results.len(), paths.len());
+            assert!(results.iter().all(|result| result.error.is_some()));
+            assert!(results.iter().all(|result| result.content.is_none()));
         }
     }
 
