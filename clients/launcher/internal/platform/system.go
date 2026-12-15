@@ -56,9 +56,8 @@ func LinuxDistro() string {
 	return ""
 }
 
-// Detect probes the host environment once. The Docker checks shell out
-// to the `docker` CLI; each is independently guarded so a missing binary
-// or stopped daemon degrades to a false flag rather than an error.
+// Detect probes the host environment once. An unavailable engine or Compose
+// provider is reported in the snapshot so onboarding can show a useful hint.
 func Detect() SystemInfo {
 	si := SystemInfo{
 		OS:     runtime.GOOS,

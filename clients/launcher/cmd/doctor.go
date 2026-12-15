@@ -149,7 +149,7 @@ func diagnose(ctx context.Context) doctorReport {
 	if graphErr != nil {
 		graphDetail = graphErr.Error()
 	}
-	add("langgraph", true, graphErr == nil, graphDetail, "Inspect LANGGRAPH_PORT and Docker published ports; compare host connectivity with container health using `decepticon logs langgraph`; retry `decepticon start --no-update`")
+	add("langgraph", true, graphErr == nil, graphDetail, "Inspect LANGGRAPH_PORT and published ports; compare host connectivity with container health using `decepticon logs langgraph`; retry `decepticon start --no-update`")
 	socket := infracontrol.HostSocketPath()
 	info, socketErr := os.Stat(socket)
 	add("opscontrol_socket", false, socketErr == nil && info.Mode()&os.ModeSocket != 0, "Opscontrol Unix socket presence", "Run `decepticon infracontrol status`; start with `decepticon start --no-update`")
