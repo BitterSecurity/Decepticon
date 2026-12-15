@@ -889,7 +889,7 @@ mod tests {
         );
         let state = json!({"workspace_path": "/workspace/eng"});
         let mut cx = BackendCx::new(&state, None, None);
-        let paths = [
+        let paths: [String; 2] = [
             "/workspace/reports/a.txt".into(),
             "/workspace/reports/b.txt".into(),
         ];
