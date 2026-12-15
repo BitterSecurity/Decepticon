@@ -718,19 +718,16 @@ mod tests {
                     }),
                     DownloadReply::Reordered => responses.reverse(),
                     DownloadReply::ErrorWithRealPath => {
-                        responses[0].content = None;
                         responses[0].error =
                             Some(format!("permission denied: {}", responses[0].path));
                     }
                     DownloadReply::ErrorWithOtherRealPath => {
-                        responses[0].content = None;
                         responses[0].error = Some(format!(
-                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; parent: /workspace/eng/reports; workspace: /workspace/eng; outside: /workspace/eng-other",
+                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; workspace: /workspace/eng.next; host: /mnt/private/secret",
                             responses[1].path
                         ));
-                        responses[1].content = None;
                         responses[1].error = Some(
-                            "No access to /workspace/eng. Retry /workspace/eng-; outside: /workspace/eng-other"
+                            "No access to /workspace/eng. Retry /workspace/eng-next; host: /mnt/private/secret"
                                 .into(),
                         );
                     }
@@ -769,11 +766,11 @@ mod tests {
                     }
                     UploadReply::ErrorWithOtherRealPath => {
                         responses[0].error = Some(format!(
-                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; parent: /workspace/eng/reports; workspace: /workspace/eng; outside: /workspace/eng-other",
+                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; workspace: /workspace/eng.next; host: /mnt/private/secret",
                             responses[1].path
                         ));
                         responses[1].error = Some(
-                            "No access to /workspace/eng. Retry /workspace/eng-; outside: /workspace/eng-other"
+                            "No access to /workspace/eng. Retry /workspace/eng-next; host: /mnt/private/secret"
                                 .into(),
                         );
                     }
@@ -863,7 +860,7 @@ mod tests {
         assert_eq!(uploaded[0].path, virtual_path);
         assert_eq!(
             uploaded[0].error.as_deref(),
-            Some("permission denied: /workspace/reports/a.txt")
+            Some("workspace backend file transfer failed")
         );
         assert!(!uploaded[0].error.as_ref().unwrap().contains(real_path));
 
@@ -873,14 +870,14 @@ mod tests {
         assert_eq!(downloaded[0].path, virtual_path);
         assert_eq!(
             downloaded[0].error.as_deref(),
-            Some("permission denied: /workspace/reports/a.txt")
+            Some("workspace backend file transfer failed")
         );
         assert!(!downloaded[0].error.as_ref().unwrap().contains(real_path));
         assert!(downloaded[0].content.is_none());
     }
 
     #[tokio::test]
-    async fn transfer_errors_mask_other_batch_paths_and_workspace_root() {
+    async fn transfer_errors_hide_arbitrary_backend_text_and_discard_content() {
         let root = tempfile::tempdir().unwrap();
         let backend = EngagementBackend::new(
             Arc::new(ScriptedUploadBackend {
@@ -896,9 +893,7 @@ mod tests {
             "/workspace/reports/a.txt".into(),
             "/workspace/reports/b.txt".into(),
         ];
-        let expected = "permission denied: /workspace/reports/b.txt; sibling: /workspace/reports/c.txt; parent: /workspace/reports; workspace: /workspace; outside: /workspace/eng-other";
-        let punctuated =
-            "No access to /workspace. Retry /workspace-; outside: /workspace/eng-other";
+        let expected = "workspace backend file transfer failed";
 
         let files = [
             (paths[0].clone(), b"a".to_vec()),
@@ -907,13 +902,14 @@ mod tests {
         let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
         assert_eq!(uploaded[0].path, paths[0]);
         assert_eq!(uploaded[0].error.as_deref(), Some(expected));
-        assert_eq!(uploaded[1].error.as_deref(), Some(punctuated));
+        assert_eq!(uploaded[1].error.as_deref(), Some(expected));
 
         let downloaded = backend.download_files(&mut cx, &paths).await;
         assert_eq!(downloaded[0].path, paths[0]);
         assert_eq!(downloaded[0].error.as_deref(), Some(expected));
-        assert_eq!(downloaded[1].error.as_deref(), Some(punctuated));
+        assert_eq!(downloaded[1].error.as_deref(), Some(expected));
         assert!(downloaded[0].content.is_none());
+        assert!(downloaded[1].content.is_none());
     }
 
     #[tokio::test]
