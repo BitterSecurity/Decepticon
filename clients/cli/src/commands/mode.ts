@@ -4,6 +4,7 @@ import { getAssistantOverride, setAssistantOverride } from "./assistantOverride.
 import { blueConfigPath, blueMonitorReady, blueUp, engagementLabel } from "./blue.js";
 
 const ASSISTANTS = {
+  intake: "decepticon_intake",
   plan: "soundwave",
   red: "decepticon",
   blue: "autobot",
@@ -13,6 +14,7 @@ type RunMode = keyof typeof ASSISTANTS;
 
 function currentMode(): RunMode {
   const assistant = getAssistantOverride() || process.env.DECEPTICON_ASSISTANT_ID;
+  if (assistant === "decepticon_intake") return "intake";
   if (assistant === "soundwave") return "plan";
   if (assistant === "autobot") return "blue";
   return "red";
@@ -20,9 +22,9 @@ function currentMode(): RunMode {
 
 const mode: Command = {
   name: "mode",
-  description: "Switch Plan, Red, or Blue conversation",
-  argumentHint: "[plan | red | blue]",
-  complete: (args) => ["plan", "red", "blue"].filter((value) => value.startsWith(args)),
+  description: "Switch Intake, Plan, Red, or Blue conversation",
+  argumentHint: "[intake | plan | red | blue]",
+  complete: (args) => ["intake", "plan", "red", "blue"].filter((value) => value.startsWith(args)),
   async execute(args, ctx) {
     const selected = args.trim().toLowerCase();
     if (!selected) {
@@ -30,6 +32,7 @@ const mode: Command = {
         ctx.openPicker({
           title: `Mode (current: ${currentMode()})`,
           options: [
+            { label: "Intake", value: "intake", description: "Draft scope with Decepticon; no approval or execution" },
             { label: "Plan", value: "plan", description: "Draft scope with Soundwave" },
             { label: "Red", value: "red", description: "Decepticon; enforces the engagement scope" },
             { label: "Blue", value: "blue", description: "Blue Cell; connect a local sensor for telemetry" },
@@ -38,11 +41,11 @@ const mode: Command = {
         });
         return;
       }
-      ctx.addSystemEvent(`Current mode: ${currentMode()}. Use /mode plan, /mode red, or /mode blue. Plan drafts do not start Red; Blue requires a connected local sensor.`);
+      ctx.addSystemEvent(`Current mode: ${currentMode()}. Use /mode intake, /mode plan, /mode red, or /mode blue. Intake drafts do not approve RoE or start execution; Blue requires a connected local sensor.`);
       return;
     }
-    if (selected !== "plan" && selected !== "red" && selected !== "blue") {
-      ctx.addSystemEvent("Usage: /mode plan | red | blue");
+    if (selected !== "intake" && selected !== "plan" && selected !== "red" && selected !== "blue") {
+      ctx.addSystemEvent("Usage: /mode intake | plan | red | blue");
       return;
     }
     const next = selected;
@@ -70,11 +73,12 @@ const mode: Command = {
         return;
       }
       setAssistantOverride(assistant);
+      if (next === "intake") ctx.addSystemEvent("Intake collects a draft scope. A trusted operator action must approve RoE before execution.");
       if (next === "red") ctx.addSystemEvent("Red enforces the engagement scope in plan/roe.json. Create the engagement with targets, or import a scope with /scope import <file> --confirm.");
       if (next === "blue") ctx.addSystemEvent("Blue conversation selected — the AutoBot sensor stack is running. Send target traffic to http://127.0.0.1:18080; use /blue status to inspect coverage.");
       ctx.addSystemEvent(`Mode: ${next}. The next message goes to ${assistant}.`);
     } catch (error) {
-      ctx.addSystemEvent(`Blue unavailable: ${error instanceof Error ? error.message : String(error)} — staying in ${currentMode()} mode.`);
+      ctx.addSystemEvent(`${next === "blue" ? "Blue" : next === "intake" ? "Intake" : "Mode"} unavailable: ${error instanceof Error ? error.message : String(error)} — staying in ${currentMode()} mode.`);
     }
   },
 };
