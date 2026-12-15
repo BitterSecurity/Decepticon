@@ -10,8 +10,12 @@ fn main() {
             owned::owned_connect,
             owned::owned_sessions,
             owned::owned_transcript,
+            owned::owned_start_planning,
+            owned::owned_run_status,
+            owned::owned_cancel_run,
             owned::owned_status,
-            owned::owned_disconnect
+            owned::owned_disconnect,
+            owned::owned_forget_exited
         ])
         .run(tauri::generate_context!())
         .expect("Decepticon desktop failed to start");

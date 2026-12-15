@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./agent-avatar";
 import { agents, coordinator } from "./avatars";
 import logo from "../../../assets/logo_banner.png";
-import { connectOwned, connection, disconnectOwned, nativeDesktop, sessions, transcript, type Connection, type Session, type Transcript } from "./quantum";
+import { cancelPlanningRun, connectOwned, connection, disconnectOwned, forgetExitedProcess, nativeDesktop, planningRunStatus, sessions, startPlanning, transcript, type Connection, type OwnedRun, type Session, type Transcript } from "./quantum";
 
 type View = "chat" | "sessions" | "findings" | "agents";
 const views: { id: View; label: string; description: string }[] = [
@@ -25,12 +25,34 @@ export function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState("");
+  const [activeRun, setActiveRun] = useState<OwnedRun | null>(null);
+  const [runError, setRunError] = useState("");
+  const [runBusy, setRunBusy] = useState(false);
+  const [conversationRevision, setConversationRevision] = useState(0);
   const [selectedAgent, setSelectedAgent] = useState(agents[0]?.id ?? "");
   const scopeGeneration = useRef(0);
   const disconnectPending = useRef<Promise<void>>(Promise.resolve());
   const connectPending = useRef<Promise<Connection> | null>(null);
 
-  useEffect(() => { void connection().then(setService); }, []);
+  useEffect(() => {
+    void connection().then(setService);
+    void planningRunStatus().then(setActiveRun).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!activeRun || !["pending", "running", "cancel_requested"].includes(activeRun.status)) return;
+    const timer = window.setInterval(() => {
+      void planningRunStatus().then(next => {
+        if (next?.runId === activeRun.runId) { setActiveRun(next); setRunError(""); }
+      }).catch(cause => setRunError(cause instanceof Error ? cause.message : "Could not read the local run."));
+    }, 1200);
+    return () => window.clearInterval(timer);
+  }, [activeRun?.runId, activeRun?.status]);
+  useEffect(() => {
+    if (!activeRun || ["pending", "running", "cancel_requested"].includes(activeRun.status)) return;
+    setConversationRevision(value => value + 1);
+    const workspace = namespace === "current" ? "/workspace" : `/workspace/${engagement.trim()}`;
+    void sessions(engagement.trim(), workspace).then(setRows).catch(() => {});
+  }, [activeRun?.runId, activeRun?.status]);
   useEffect(() => {
     if (!selected) { setConversation(null); setConversationError(""); setConversationLoading(false); return; }
     let cancelled = false;
@@ -44,7 +66,7 @@ export function App() {
       if (!cancelled) setConversationError(cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "Could not read the local checkpoint.");
     }).finally(() => { if (!cancelled) setConversationLoading(false); });
     return () => { cancelled = true; };
-  }, [selected, engagement, namespace]);
+  }, [selected, engagement, namespace, conversationRevision]);
   function changeScope() {
     ++scopeGeneration.current;
     if (nativeDesktop()) {
@@ -59,6 +81,7 @@ export function App() {
     }
     setRows([]);
     setSelected(null);
+    setActiveRun(null);
     setError("");
     setLoading(false);
   }
@@ -89,7 +112,7 @@ export function App() {
       connectPending.current = pending;
       const next = await pending;
       if (connectPending.current === pending) connectPending.current = null;
-      if (generation === scopeGeneration.current) setService(next);
+      if (generation === scopeGeneration.current) { setService(next); setActiveRun(null); }
     } catch (cause) {
       connectPending.current = null;
       if (generation === scopeGeneration.current) {
@@ -99,7 +122,48 @@ export function App() {
     }
   }
 
+  async function sendPlanning() {
+    if (!draft.trim() || runBusy || (activeRun && ["pending", "running", "cancel_requested"].includes(activeRun.status))) return;
+    setRunBusy(true);
+    setRunError("");
+    try {
+      const run = await startPlanning(draft, current?.assistantId === "soundwave" ? selected : null);
+      setActiveRun(run);
+      setDraft("");
+      setSelected(run.threadId);
+      setView("chat");
+      const workspace = namespace === "current" ? "/workspace" : `/workspace/${engagement.trim()}`;
+      void sessions(engagement.trim(), workspace).then(setRows).catch(() => {});
+    } catch (cause) {
+      setRunError(cause instanceof Error ? cause.message : "Could not start the local planning run.");
+    } finally {
+      setRunBusy(false);
+    }
+  }
+
+  async function cancelRun() {
+    setRunBusy(true);
+    setRunError("");
+    try { setActiveRun(await cancelPlanningRun()); }
+    catch (cause) { setRunError(cause instanceof Error ? cause.message : "Could not cancel the local run."); }
+    finally { setRunBusy(false); }
+  }
+
+  async function recoverExitedProcess() {
+    try {
+      await forgetExitedProcess();
+      setActiveRun(null);
+      setRows([]);
+      setSelected(null);
+      setService({ state: "unavailable", detail: "The previous local process exited. Start a new process to continue." });
+      setRunError("The previous run did not report completion. Its in-memory state cannot be recovered.");
+    } catch (cause) {
+      setRunError(cause instanceof Error ? cause.message : "Could not verify that the local process exited.");
+    }
+  }
+
   const current = rows.find(row => row.threadId === selected);
+  const runActive = activeRun?.status === "pending" || activeRun?.status === "running" || activeRun?.status === "cancel_requested";
   const activeAgent = agents.find(agent => agent.id === selectedAgent) ?? agents[0];
   return <div className="app-shell">
     <nav className="rail" aria-label="Main navigation">
@@ -120,7 +184,7 @@ export function App() {
           {conversation && <><div className="transcript-meta">{conversation.checkpointId ? `Checkpoint ${conversation.checkpointId}` : "No checkpoint ID"}{conversation.pendingNodes.length > 0 && <span>Next saved nodes: {conversation.pendingNodes.join(", ")}</span>}</div>{conversation.truncated && <p className="transcript-hint">Some checkpoint messages were shortened or omitted for display.</p>}{conversation.messages.length === 0 ? <p className="transcript-hint">This checkpoint has no conversation text.</p> : <div className="message-list">{conversation.messages.map((message, index) => <div className={`message ${message.role}`} key={`${index}-${message.role}`}><span>{message.role === "human" ? "You" : "Decepticon"}</span><p>{message.text}</p></div>)}</div>}</>}
         </div> : <div className="chat-intro"><div className="avatar-halo"><AgentAvatar definition={coordinator} color="#e49a7c" size={164} label="Decepticon coordinator" /></div><span className="eyebrow">YOUR SECURITY COMPANION</span><h1>What are we looking into?</h1><p>Start with a question, an authorized target, or a session you want to continue. Decepticon will keep the work and evidence together.</p></div>}
         {!selected && <div className="chat-spacer" />}
-        <div className="composer-wrap"><label className="composer" htmlFor="chat-draft"><textarea id="chat-draft" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask Decepticon about your authorized work…" rows={2} /><button type="button" disabled aria-label="Send message">↗</button></label><p className="composer-note">Messages become available after an owned local session is connected. This draft is not sent.</p></div>
+        <div className="composer-wrap"><label className="composer" htmlFor="chat-draft"><textarea id="chat-draft" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask Soundwave to plan your authorized work…" rows={2} /><button type="button" disabled={service.state !== "authenticated" || !draft.trim() || runBusy || runActive} onClick={() => void sendPlanning()} aria-label="Send planning message">↗</button></label><p className="composer-note">{service.state === "authenticated" ? "Planning chat uses Soundwave. Execution requires a verified scope and separate authorization." : "Connect a local process to send planning messages. This draft is not sent."}</p>{runError && <p className="alert" role="alert">{runError}</p>}</div>
       </section>}
       {view === "sessions" && <section className="content-view" aria-label="Sessions"><div className="section-heading"><span className="eyebrow">CONTINUE THE THREAD</span><h1>Sessions</h1><p>{service.state === "authenticated" ? "Read signed session pages from the local process started for this engagement. Native file and port ownership checks are pending." : "Read existing Rust Quantum sessions for one engagement. These records are unverified server metadata until the desktop owns the service."}</p></div>
         {error && <p className="alert" role="alert">{error}</p>}
@@ -130,8 +194,9 @@ export function App() {
       {view === "agents" && <section className="content-view agents-view" aria-label="Agents"><div className="section-heading"><span className="eyebrow">THE SPECIALIST TEAM</span><h1>Meet the agents</h1><p>{agents.length} specialists from the current Rust Quantum role roster. Pick one to see its glass avatar and area of work.</p></div><div className="agent-layout"><div className="agent-grid">{agents.map(agent => <button key={agent.id} type="button" className={activeAgent?.id === agent.id ? "agent-card selected" : "agent-card"} onClick={() => setSelectedAgent(agent.id)} aria-pressed={activeAgent?.id === agent.id}><AgentAvatar definition={agent.definition} color={agent.color} size={70} label="" still /><span>{agent.label}</span></button>)}</div>{activeAgent && <div className="agent-detail"><div className="agent-detail-avatar"><AgentAvatar definition={activeAgent.definition} color={activeAgent.color} size={180} label={`${activeAgent.label} avatar`} /></div><span className="eyebrow">QUANTUM SPECIALIST</span><h2>{activeAgent.label}</h2><p>{activeAgent.description}</p><small>Avatar preview only. Agent activity appears here after a local run is connected.</small></div>}</div></section>}
     </main>
     <aside className="workbench" aria-label="Local workbench"><div className="workbench-head"><span className="eyebrow">WORKBENCH</span><h2>Local service</h2><p className="service-detail">{service.detail}</p><button type="button" className="quiet-button" onClick={() => { setService({ state: "checking", detail: "Checking the local Rust service." }); void connection().then(setService); }}>Check again</button></div>
-      <form className="scope-form" onSubmit={event => { event.preventDefault(); void refresh(); }}><h3>Session scope</h3><label htmlFor="engagement">Engagement</label><input id="engagement" value={engagement} onChange={event => { changeScope(); setEngagement(event.target.value); }} placeholder="local-review" autoComplete="off" /><label htmlFor="namespace">Runtime workspace</label><select id="namespace" value={namespace} onChange={event => { changeScope(); setNamespace(event.target.value as "current" | "legacy"); }}><option value="current">Current · /workspace</option><option value="legacy">Legacy · /workspace/engagement</option></select>{nativeDesktop() && <button className="quiet-button" type="button" disabled={!engagement.trim() || service.state === "checking"} onClick={() => void connect()}>Start local process</button>}<button className="primary-button" disabled={loading || (service.state !== "available" && service.state !== "authenticated")} type="submit">{loading ? "Reading…" : "Read sessions"}</button><p>Reading does not start a run or grant execution.</p></form>
-      <div className="workbench-section"><span className="eyebrow">SELECTED SESSION</span>{current ? <><h3>{current.assistantId}</h3><p className="mono">{current.threadId}</p><div className="state-pill">{current.status}</div><p>{conversation ? `${conversation.messages.length} conversation messages in the saved checkpoint.` : "Select a session to read its saved conversation."} Run controls require a verified local service binding.</p><button type="button" className="quiet-button" onClick={() => setView("chat")}>Open conversation</button></> : <p>Choose a session to inspect its state and evidence.</p>}</div>
+      <form className="scope-form" onSubmit={event => { event.preventDefault(); void refresh(); }}><h3>Session scope</h3><label htmlFor="engagement">Engagement</label><input id="engagement" value={engagement} disabled={runActive} onChange={event => { changeScope(); setEngagement(event.target.value); }} placeholder="local-review" autoComplete="off" /><label htmlFor="namespace">Runtime workspace</label><select id="namespace" value={namespace} disabled={runActive} onChange={event => { changeScope(); setNamespace(event.target.value as "current" | "legacy"); }}><option value="current">Current · /workspace</option><option value="legacy">Legacy · /workspace/engagement</option></select>{nativeDesktop() && <button className="quiet-button" type="button" disabled={!engagement.trim() || service.state === "checking" || runActive} onClick={() => void connect()}>Start local process</button>}<button className="primary-button" disabled={loading || (service.state !== "available" && service.state !== "authenticated")} type="submit">{loading ? "Reading…" : "Read sessions"}</button><p>Reading does not start a run or grant execution.</p></form>
+      <div className="workbench-section"><span className="eyebrow">SELECTED SESSION</span>{current ? <><h3>{current.assistantId}</h3><p className="mono">{current.threadId}</p><div className="state-pill">{current.status}</div><p>{conversation ? `${conversation.messages.length} conversation messages in the saved checkpoint.` : "Select a session to read its saved conversation."} Execution controls require a verified local service binding.</p><button type="button" className="quiet-button" onClick={() => setView("chat")}>Open conversation</button></> : <p>Choose a session to inspect its state and evidence.</p>}</div>
+      {activeRun && <div className="workbench-section"><span className="eyebrow">PLANNING RUN</span><h3>{activeRun.status === "rolled_back" ? "Cancelled" : activeRun.status === "cancel_requested" ? "Cancelling" : activeRun.status}</h3><p className="mono">{activeRun.runId}</p><p>{activeRun.status === "rolled_back" ? "The server accepted rollback and removed this run record." : "Server run status. A disconnected view does not finish or cancel the run."}</p>{runActive && activeRun.status !== "cancel_requested" && <button type="button" className="quiet-button" disabled={runBusy} onClick={() => void cancelRun()}>Cancel run</button>}{runActive && runError && <button type="button" className="quiet-button" onClick={() => void recoverExitedProcess()}>Check exited process</button>}</div>}
       <div className="workbench-bottom">Decepticon OSS <span>·</span> Local preview</div>
     </aside>
   </div>;

@@ -4,6 +4,27 @@ export type Connection = { state: "checking" | "available" | "authenticated" | "
 export type Session = { threadId: string; assistantId: string; updatedAt: string; status: string };
 export type TranscriptMessage = { role: "human" | "ai"; text: string };
 export type Transcript = { threadId: string; checkpointId: string | null; messages: TranscriptMessage[]; pendingNodes: string[]; truncated: boolean };
+export type OwnedRun = { threadId: string; runId: string; assistantId: "soundwave"; status: "pending" | "running" | "cancel_requested" | "success" | "error" | "interrupted" | "timeout" | "rolled_back" };
+
+export async function startPlanning(message: string, threadId: string | null): Promise<OwnedRun> {
+  if (!nativeDesktop()) throw new Error("Open the native app to start a local planning run.");
+  return invoke<OwnedRun>("owned_start_planning", { message, threadId });
+}
+
+export async function planningRunStatus(): Promise<OwnedRun | null> {
+  if (!nativeDesktop()) return null;
+  return invoke<OwnedRun | null>("owned_run_status");
+}
+
+export async function cancelPlanningRun(): Promise<OwnedRun> {
+  if (!nativeDesktop()) throw new Error("Open the native app to cancel the local run.");
+  return invoke<OwnedRun>("owned_cancel_run");
+}
+
+export async function forgetExitedProcess(): Promise<void> {
+  if (!nativeDesktop()) return;
+  await invoke("owned_forget_exited");
+}
 
 const MAX_BYTES = 65_536;
 async function boundedJson(path: string, init?: RequestInit, maxBytes = MAX_BYTES): Promise<unknown> {
