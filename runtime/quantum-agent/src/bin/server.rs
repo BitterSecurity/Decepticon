@@ -425,7 +425,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     }))
 }
 
-fn main() {
+pub fn configure(setup: &mut Setup) -> Result<(), String> {
     let step_limit =
         step_budget::configured_steps(std::env::var("DECEPTICON_RECURSION_LIMIT").ok().as_deref());
     // Quantum API reads this process default for runs without an explicit
@@ -436,213 +436,215 @@ fn main() {
             step_budget::effective_recursion_limit(step_limit).to_string(),
         );
     }
-    quantum_agent_api::launch::main_with(|setup: &mut Setup| {
-        let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
-        let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
-        if std::fs::read_to_string(&key_file)
+    let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
+    let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
+    if std::fs::read_to_string(&key_file)
+        .ok()
+        .is_none_or(|key| key.trim().is_empty())
+    {
+        return Err(format!(
+            "DECEPTICON_QUANTUM_MODEL_KEY_FILE is missing, unreadable or empty: {key_file}"
+        ));
+    }
+    if [
+        "DECEPTICON_FORCED_MODEL",
+        "DECEPTICON_DESKTOP_MODEL",
+        "DECEPTICON_QUANTUM_MODEL",
+    ]
+    .iter()
+    .all(|key| {
+        std::env::var(key)
             .ok()
-            .is_none_or(|key| key.trim().is_empty())
-        {
-            return Err(format!(
-                "DECEPTICON_QUANTUM_MODEL_KEY_FILE is missing, unreadable or empty: {key_file}"
-            ));
-        }
-        if [
-            "DECEPTICON_FORCED_MODEL",
-            "DECEPTICON_DESKTOP_MODEL",
-            "DECEPTICON_QUANTUM_MODEL",
-        ]
-        .iter()
-        .all(|key| {
-            std::env::var(key)
-                .ok()
-                .is_none_or(|model| model.trim().is_empty())
-        }) && std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() != Ok("litellm")
-        {
-            return Err("role profile aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm with a LiteLLM proxy endpoint and registered routes".into());
-        }
-        let assignments =
-            Arc::new(RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?);
-        let budget = BudgetEnvironment::new(&base_url, &key_file)?;
-        let template = OpenAiConfig::new(base_url, "unused-template-model").api_key_file(key_file);
-        let (model, model_info, model_config, coordinator_assignment) =
-            role_model(&assignments, &template, "decepticon")?;
-        let prompt = system_prompt(&coordinator_assignment.primary)?;
-        let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
+            .is_none_or(|model| model.trim().is_empty())
+    }) && std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() != Ok("litellm")
+    {
+        return Err("role profile aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm with a LiteLLM proxy endpoint and registered routes".into());
+    }
+    let assignments =
+        Arc::new(RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?);
+    let budget = BudgetEnvironment::new(&base_url, &key_file)?;
+    let template = OpenAiConfig::new(base_url, "unused-template-model").api_key_file(key_file);
+    let (model, model_info, model_config, coordinator_assignment) =
+        role_model(&assignments, &template, "decepticon")?;
+    let prompt = system_prompt(&coordinator_assignment.primary)?;
+    let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
 
-        #[cfg(unix)]
-        let opscontrol = OpsClient::from_env()
-            .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
-        #[cfg(unix)]
-        let opscontrol = opscontrol.map(Arc::new);
-        let (
-            backend,
-            admitted_backend,
-            specialist_bash_tools,
-            specialist_web_tools,
-            verification_tool,
-            specialist_browser_tools,
-            sandbox_notification,
-        ) = openshell_graph_tools()?
-            .map(|tools| {
-                (
-                    tools.backend.clone(),
-                    Some(tools.backend),
-                    tools.bash,
-                    tools.web,
-                    Some(tools.verification),
-                    tools.browser,
-                    Some(tools.notification),
-                )
-            })
-            .unwrap_or_else(|| {
-                (
-                    Arc::new(StateBackend),
-                    None,
-                    Vec::new(),
-                    Vec::new(),
-                    None,
-                    Vec::new(),
-                    None,
-                )
-            });
-        let kg = optional_kg(kg_graph_services());
-        let specialist_environment = SpecialistEnvironment {
-            assignments: assignments.clone(),
-            model_template: template.clone(),
-            language: language.clone(),
-            backend: backend.clone(),
-            admitted_backend,
-            bash_tools: specialist_bash_tools,
-            web_tools: specialist_web_tools,
-            verification_tool,
-            browser_tools: specialist_browser_tools,
-            sandbox_notification: sandbox_notification.clone(),
-            kg,
-            budget: budget.clone(),
-        };
-        let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")
-            .unwrap_or_else(|_| "/workspace".into());
-        let planning_assignments = assignments.clone();
-        let planning_template = template.clone();
-        let planning_language = language.clone();
-        let planning_budget = budget.clone();
-        let planning_graph = move |graph_name: &'static str| {
-            let role = roles::graph_role(graph_name);
-            let (planning_model, planning_model_info, planning_model_config, planning_assignment) =
-                role_model(&planning_assignments, &planning_template, role)
-                    .map_err(|error| Fail::Py("ValueError", error))?;
-            let (planning_backend, marker_backend) =
-                planning::local_backend::local_backends(&planning_root)
-                    .map_err(|error| Fail::Py("ValueError", error))?;
-            let planning_prompt = prompt::render_at(
-                graph_name,
-                false,
-                chrono::Utc::now(),
-                &planning_language,
-                &planning_assignment.primary,
-                claude_compat_enabled(),
+    #[cfg(unix)]
+    let opscontrol = OpsClient::from_env()
+        .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
+    #[cfg(unix)]
+    let opscontrol = opscontrol.map(Arc::new);
+    let (
+        backend,
+        admitted_backend,
+        specialist_bash_tools,
+        specialist_web_tools,
+        verification_tool,
+        specialist_browser_tools,
+        sandbox_notification,
+    ) = openshell_graph_tools()?
+        .map(|tools| {
+            (
+                tools.backend.clone(),
+                Some(tools.backend),
+                tools.bash,
+                tools.web,
+                Some(tools.verification),
+                tools.browser,
+                Some(tools.notification),
             )
-            .map_err(|error| Fail::Py("ValueError", error))?;
-            let budget = planning_budget.for_role(
-                role,
-                planning_assignment.primary.clone(),
-                planning_assignment.fallbacks.clone(),
-            );
-            let options = AgentBuild {
-                model: planning_model.clone(),
-                role: role.into(),
-                system_prompt: planning_prompt,
-                backend: planning_backend.clone(),
-                subagents: vec![],
-                tools: vec![
-                    planning::ask_user::tool(),
-                    planning::complete::tool(planning_backend, marker_backend),
-                ],
-                model_info: planning_model_info.clone(),
-                step_budget: Some(200),
-                budget,
-                sandbox_notification: None,
+        })
+        .unwrap_or_else(|| {
+            (
+                Arc::new(StateBackend),
+                None,
+                Vec::new(),
+                Vec::new(),
+                None,
+                Vec::new(),
+                None,
+            )
+        });
+    let kg = optional_kg(kg_graph_services());
+    let specialist_environment = SpecialistEnvironment {
+        assignments: assignments.clone(),
+        model_template: template.clone(),
+        language: language.clone(),
+        backend: backend.clone(),
+        admitted_backend,
+        bash_tools: specialist_bash_tools,
+        web_tools: specialist_web_tools,
+        verification_tool,
+        browser_tools: specialist_browser_tools,
+        sandbox_notification: sandbox_notification.clone(),
+        kg,
+        budget: budget.clone(),
+    };
+    let planning_root =
+        std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT").unwrap_or_else(|_| "/workspace".into());
+    let planning_assignments = assignments.clone();
+    let planning_template = template.clone();
+    let planning_language = language.clone();
+    let planning_budget = budget.clone();
+    let planning_graph = move |graph_name: &'static str| {
+        let role = roles::graph_role(graph_name);
+        let (planning_model, planning_model_info, planning_model_config, planning_assignment) =
+            role_model(&planning_assignments, &planning_template, role)
+                .map_err(|error| Fail::Py("ValueError", error))?;
+        let (planning_backend, marker_backend) =
+            planning::local_backend::local_backends(&planning_root)
+                .map_err(|error| Fail::Py("ValueError", error))?;
+        let planning_prompt = prompt::render_at(
+            graph_name,
+            false,
+            chrono::Utc::now(),
+            &planning_language,
+            &planning_assignment.primary,
+            claude_compat_enabled(),
+        )
+        .map_err(|error| Fail::Py("ValueError", error))?;
+        let budget = planning_budget.for_role(
+            role,
+            planning_assignment.primary.clone(),
+            planning_assignment.fallbacks.clone(),
+        );
+        let options = AgentBuild {
+            model: planning_model.clone(),
+            role: role.into(),
+            system_prompt: planning_prompt,
+            backend: planning_backend.clone(),
+            subagents: vec![],
+            tools: vec![
+                planning::ask_user::tool(),
+                planning::complete::tool(planning_backend, marker_backend),
+            ],
+            model_info: planning_model_info.clone(),
+            step_budget: Some(200),
+            budget,
+            sandbox_notification: None,
+            model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
+                role.into(),
+                planning_model_config.clone(),
+            ))),
+            run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
+                role.into(),
+                planning_model_config,
+                planning_assignment.fallbacks,
+            ))),
+        };
+        if graph_name == "autohunt" {
+            build_autohunt_agent(options)
+        } else {
+            build_agent(options)
+        }
+    };
+    let autohunt_graph = planning_graph.clone();
+    setup.graph("soundwave", move || planning_graph("soundwave"))?;
+    setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
+    let roster = roles::builtin_roster();
+    for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
+        let graph_id = spec.name.clone();
+        let role_name = graph_id.clone();
+        let environment = specialist_environment.clone();
+        setup.graph(&graph_id, move || environment.build(&role_name))?;
+        setup.describe(&graph_id, &spec.description);
+    }
+    #[cfg(unix)]
+    let ops_notification = opscontrol
+        .as_ref()
+        .map(|client| Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef);
+    #[cfg(not(unix))]
+    let ops_notification: Option<MiddlewareRef> = None;
+    setup.graph("decepticon", move || {
+        let subagents = roles::compile_standard_subagents(|spec| {
+            specialist_environment.build_delegated(&spec.name)
+        })?;
+        #[cfg(unix)]
+        let ops_tools = opscontrol
+            .as_ref()
+            .map(|client| opscontrol::tools(client.clone()))
+            .unwrap_or_default();
+        #[cfg(not(unix))]
+        let ops_tools = Vec::new();
+        let mut coordinator_tools =
+            decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
+        coordinator_tools.extend(ops_tools);
+        let coordinator_budget = budget.for_role(
+            "decepticon",
+            coordinator_assignment.primary.clone(),
+            coordinator_assignment.fallbacks.clone(),
+        );
+        build_agent_with_ops(
+            AgentBuild {
+                model: model.clone(),
+                role: "decepticon".into(),
+                system_prompt: prompt.clone(),
+                backend: backend.clone(),
+                subagents,
+                tools: coordinator_tools,
+                model_info: model_info.clone(),
+                step_budget: Some(step_limit),
+                budget: coordinator_budget,
+                sandbox_notification: sandbox_notification.clone(),
                 model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                    role.into(),
-                    planning_model_config.clone(),
+                    "decepticon".into(),
+                    model_config.clone(),
                 ))),
                 run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                    role.into(),
-                    planning_model_config,
-                    planning_assignment.fallbacks,
+                    "decepticon".into(),
+                    model_config.clone(),
+                    coordinator_assignment.fallbacks.clone(),
                 ))),
-            };
-            if graph_name == "autohunt" {
-                build_autohunt_agent(options)
-            } else {
-                build_agent(options)
-            }
-        };
-        let autohunt_graph = planning_graph.clone();
-        setup.graph("soundwave", move || planning_graph("soundwave"))?;
-        setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
-        let roster = roles::builtin_roster();
-        for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
-            let graph_id = spec.name.clone();
-            let role_name = graph_id.clone();
-            let environment = specialist_environment.clone();
-            setup.graph(&graph_id, move || environment.build(&role_name))?;
-            setup.describe(&graph_id, &spec.description);
-        }
-        #[cfg(unix)]
-        let ops_notification = opscontrol.as_ref().map(|client| {
-            Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
-        });
-        #[cfg(not(unix))]
-        let ops_notification: Option<MiddlewareRef> = None;
-        setup.graph("decepticon", move || {
-            let subagents = roles::compile_standard_subagents(|spec| {
-                specialist_environment.build_delegated(&spec.name)
-            })?;
-            #[cfg(unix)]
-            let ops_tools = opscontrol
-                .as_ref()
-                .map(|client| opscontrol::tools(client.clone()))
-                .unwrap_or_default();
-            #[cfg(not(unix))]
-            let ops_tools = Vec::new();
-            let mut coordinator_tools =
-                decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
-            coordinator_tools.extend(ops_tools);
-            let coordinator_budget = budget.for_role(
-                "decepticon",
-                coordinator_assignment.primary.clone(),
-                coordinator_assignment.fallbacks.clone(),
-            );
-            build_agent_with_ops(
-                AgentBuild {
-                    model: model.clone(),
-                    role: "decepticon".into(),
-                    system_prompt: prompt.clone(),
-                    backend: backend.clone(),
-                    subagents,
-                    tools: coordinator_tools,
-                    model_info: model_info.clone(),
-                    step_budget: Some(step_limit),
-                    budget: coordinator_budget,
-                    sandbox_notification: sandbox_notification.clone(),
-                    model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                        "decepticon".into(),
-                        model_config.clone(),
-                    ))),
-                    run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                        "decepticon".into(),
-                        model_config.clone(),
-                        coordinator_assignment.fallbacks.clone(),
-                    ))),
-                },
-                ops_notification.clone(),
-            )
-        })?;
-        setup.routes(operator_api::routes(setup.graphs.ids()));
-        Ok(())
-    });
+            },
+            ops_notification.clone(),
+        )
+    })?;
+    setup.routes(operator_api::routes(setup.graphs.ids()));
+    Ok(())
+}
+
+fn main() {
+    quantum_agent_api::launch::main_with(configure);
 }
 
 #[cfg(test)]

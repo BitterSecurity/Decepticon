@@ -21,6 +21,7 @@ pub mod operator_api;
 pub mod opplan;
 #[cfg(unix)]
 pub mod opscontrol;
+pub mod owned_api;
 pub mod planning;
 pub mod prompt_injection_shield;
 pub mod references;
