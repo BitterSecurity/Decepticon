@@ -28,6 +28,8 @@ The next read-only unit projects one scoped Quantum checkpoint into `Transcript 
 
 The app starts with a locally useful desktop shell and read-only session observation. Development uses a web preview against the real local Quantum API for fast desktop QA; the packaged app uses a Rust host transport. The preview is explicitly labeled unverified until the owned service contract passes. The app's Run, Findings and optional tools advance as separately verifiable units, but release acceptance covers the complete flow.
 
+The host-side signed page verifier is being added against the separately proposed [owned server contract](https://github.com/BitterSecurity/Decepticon/blob/feat/quantum-local-service-proof/docs/design/quantum-owned-local-session.md) in PR #1368. A valid MAC alone does not establish child process or workspace ownership. The desktop will not relabel these existing session and transcript reads as owned until the child and port identity checks and native tests pass.
+
 ## Release acceptance
 
 Measure a real session from creation through progress, pause/reconnect, finding source and restart in a packaged Windows WebView2 app. Verify scope, ownership, workspace replacement, bounded payloads, cancellation, model/tool grants, optional tool availability, artifact provenance, local persistence and a signed installer/update. Preserve local profiles during upgrade. Audit licenses and assets and publish the source with matching binary receipts. Hosted CI is not an acceptance substitute while account billing prevents Actions from running.

@@ -18,10 +18,10 @@ pub struct Connection {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
-    thread_id: String,
-    assistant_id: String,
-    updated_at: String,
-    status: String,
+    pub(crate) thread_id: String,
+    pub(crate) assistant_id: String,
+    pub(crate) updated_at: String,
+    pub(crate) status: String,
 }
 
 #[derive(Serialize)]
