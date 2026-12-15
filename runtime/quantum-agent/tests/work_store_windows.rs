@@ -5,14 +5,20 @@ use std::{fs, path::Path, process::Command};
 use decepticon_quantum_runtime::work_store::{WorkState, WorkStore, WorkStoreError};
 
 fn junction(link: &Path, target: &Path) {
-    let command = format!("mklink /J \"{}\" \"{}\"", link.display(), target.display());
+    let output = Command::new("cmd.exe")
+        .args(["/C", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .current_dir(target.parent().unwrap())
+        .output()
+        .unwrap();
     assert!(
-        Command::new("cmd.exe")
-            .args(["/C", &command])
-            .output()
-            .unwrap()
-            .status
-            .success()
+        output.status.success(),
+        "mklink /J {} {}: stdout={:?}, stderr={:?}",
+        link.display(),
+        target.display(),
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 
@@ -49,7 +55,10 @@ async fn junction_final_path_is_rejected() {
     fs::create_dir_all(paths.workspace.parent().unwrap()).unwrap();
     let target = root.path().join("target");
     fs::create_dir(&target).unwrap();
-    junction(&paths.workspace, &target);
+    junction(
+        &root.path().join("workspace").join(work.id.as_str()),
+        &target,
+    );
     assert!(matches!(
         store.provision(&work.id).await,
         Err(WorkStoreError::UnsafePath(_))
