@@ -3,6 +3,8 @@
 //! The index is outside every sandbox-mounted workspace. This module does not
 //! approve scope, admit execution, or create a sandbox.
 
+#[cfg(windows)]
+use std::sync::Arc;
 use std::{
     fmt, fs,
     path::{Path, PathBuf},
@@ -18,6 +20,8 @@ use uuid::Uuid;
 
 mod migration;
 mod provisioning;
+#[cfg(windows)]
+mod windows_security;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
@@ -157,20 +161,42 @@ pub struct WorkPaths {
 pub struct WorkStore {
     pool: SqlitePool,
     home: PathBuf,
+    #[cfg(windows)]
+    _path_guards: Arc<Vec<Vec<fs::File>>>,
 }
 
 impl WorkStore {
     /// Open the host-owned work index. The caller must be the trusted local
     /// service, not an agent tool or a process inside an OpenShell sandbox.
     pub async fn open(home: &Path) -> Result<Self> {
+        #[cfg(windows)]
+        let absolute_home = if home.is_absolute() {
+            home.to_path_buf()
+        } else {
+            std::env::current_dir()?.join(home)
+        };
+        #[cfg(windows)]
+        let home = absolute_home.as_path();
+        #[cfg(windows)]
+        let home_guard = windows_security::ensure_directory_held(home)?;
+        #[cfg(not(windows))]
         ensure_directory(home)?;
         let home = home.canonicalize()?;
         let state = home.join("state");
         let engagements = state.join("engagements");
+        #[cfg(windows)]
+        let state_guard = windows_security::ensure_directory_held(&state)?;
+        #[cfg(not(windows))]
         ensure_directory(&state)?;
+        #[cfg(windows)]
+        let engagements_guard = windows_security::ensure_directory_held(&engagements)?;
+        #[cfg(not(windows))]
         ensure_directory(&engagements)?;
-        protect_directory(&state)?;
-        protect_directory(&engagements)?;
+        #[cfg(not(windows))]
+        {
+            protect_directory(&state)?;
+            protect_directory(&engagements)?;
+        }
 
         let database = engagements.join("index.sqlite");
         if let Ok(metadata) = fs::symlink_metadata(&database)
@@ -190,7 +216,12 @@ impl WorkStore {
             .connect_with(options.foreign_keys(true))
             .await?;
         protect_file(&database)?;
-        Ok(Self { pool, home })
+        Ok(Self {
+            pool,
+            home,
+            #[cfg(windows)]
+            _path_guards: Arc::new(vec![home_guard, state_guard, engagements_guard]),
+        })
     }
 
     /// The work and its first user turn commit together before any model call.
@@ -389,6 +420,7 @@ fn title_from_message(value: &str) -> String {
     normalized.chars().take(MAX_TITLE_CHARS).collect()
 }
 
+#[cfg(not(windows))]
 fn ensure_directory(path: &Path) -> Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => Ok(()),
@@ -417,7 +449,7 @@ fn sync_parent(path: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn sync_parent(_path: &Path) -> Result<()> {
     Ok(())
 }
@@ -429,7 +461,7 @@ fn protect_directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn protect_directory(_path: &Path) -> Result<()> {
     Ok(())
 }
@@ -441,7 +473,12 @@ fn protect_file(path: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn protect_file(path: &Path) -> Result<()> {
+    windows_security::protect_path(path, false)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn protect_file(_path: &Path) -> Result<()> {
     Ok(())
 }

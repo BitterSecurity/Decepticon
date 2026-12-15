@@ -1,0 +1,103 @@
+#![cfg(windows)]
+
+use std::{ffi::c_void, os::windows::ffi::OsStrExt, path::Path};
+
+use decepticon_quantum_runtime::work_store::WorkStore;
+use windows_sys::Win32::{
+    Foundation::LocalFree,
+    Security::{
+        ACCESS_ALLOWED_ACE, ACL,
+        Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT},
+        CreateWellKnownSid, DACL_SECURITY_INFORMATION, EqualSid, GetAce,
+        GetSecurityDescriptorControl, OWNER_SECURITY_INFORMATION, PSID, SE_DACL_PROTECTED,
+        WinLocalSystemSid,
+    },
+    Storage::FileSystem::FILE_ALL_ACCESS,
+};
+
+fn assert_private_acl(path: &Path) {
+    let wide = path
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect::<Vec<_>>();
+    let mut owner: PSID = std::ptr::null_mut();
+    let mut acl: *mut ACL = std::ptr::null_mut();
+    let mut descriptor = std::ptr::null_mut();
+    // SAFETY: the path and all output pointers are valid for this call.
+    let code = unsafe {
+        GetNamedSecurityInfoW(
+            wide.as_ptr(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+            &mut owner,
+            std::ptr::null_mut(),
+            &mut acl,
+            std::ptr::null_mut(),
+            &mut descriptor,
+        )
+    };
+    assert_eq!(code, 0, "security query failed for {}", path.display());
+    assert!(!descriptor.is_null());
+    assert!(!owner.is_null());
+    assert!(!acl.is_null());
+
+    let mut control = 0;
+    let mut revision = 0;
+    // SAFETY: descriptor and acl were returned by GetNamedSecurityInfoW.
+    assert_ne!(
+        unsafe { GetSecurityDescriptorControl(descriptor, &mut control, &mut revision) },
+        0
+    );
+    assert_ne!(control & SE_DACL_PROTECTED, 0);
+    assert_eq!(unsafe { (*acl).AceCount }, 2);
+
+    let mut system = [0u8; 68];
+    let mut system_size = system.len() as u32;
+    // SAFETY: the buffer has the documented maximum SID size.
+    assert_ne!(
+        unsafe {
+            CreateWellKnownSid(
+                WinLocalSystemSid,
+                std::ptr::null_mut(),
+                system.as_mut_ptr().cast(),
+                &mut system_size,
+            )
+        },
+        0
+    );
+    let mut saw_owner = false;
+    let mut saw_system = false;
+    for index in 0..2 {
+        let mut raw_ace: *mut c_void = std::ptr::null_mut();
+        // SAFETY: index is below the checked AceCount.
+        assert_ne!(unsafe { GetAce(acl, index, &mut raw_ace) }, 0);
+        let ace = raw_ace.cast::<ACCESS_ALLOWED_ACE>();
+        // SAFETY: the returned ACE is live until descriptor is freed.
+        assert_eq!(unsafe { (*ace).Header.AceType }, 0);
+        assert_eq!(unsafe { (*ace).Mask }, FILE_ALL_ACCESS);
+        let sid = unsafe { &mut (*ace).SidStart as *mut u32 as PSID };
+        saw_owner |= unsafe { EqualSid(sid, owner) } != 0;
+        saw_system |= unsafe { EqualSid(sid, system.as_mut_ptr().cast()) } != 0;
+    }
+    assert!(saw_owner && saw_system);
+    // SAFETY: GetNamedSecurityInfoW allocated descriptor with LocalAlloc.
+    unsafe { LocalFree(descriptor) };
+}
+
+#[tokio::test]
+async fn host_state_and_index_have_private_protected_acl() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let _store = WorkStore::open(&home).await.unwrap();
+    let state = home.join("state");
+    let engagements = state.join("engagements");
+    for path in [
+        &home,
+        &state,
+        &engagements,
+        &engagements.join("index.sqlite"),
+    ] {
+        assert_private_acl(path);
+    }
+}
