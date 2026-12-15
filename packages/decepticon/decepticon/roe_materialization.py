@@ -17,8 +17,32 @@ from pathlib import Path
 
 from decepticon.passive_discovery import Fetcher, expand_targets
 from decepticon_core.types.roe import build_engagement_roe, split_scope_targets
+from decepticon_core.utils.engagement_workspace import resolve_workspace_path
 
 log = logging.getLogger(__name__)
+
+
+def provision_engagement(
+    engagement_name: str,
+    targets: list[str],
+    out_of_scope: list[str] | None = None,
+    *,
+    fetch: Fetcher | None = None,
+) -> str:
+    """The one creation path: resolve the workspace, write the RoE there, return its path.
+
+    Every surface that creates an engagement (MCP ``start_engagement``,
+    ``decepticon-cli scan``, any future one) calls this and then dispatches the run
+    with the returned ``workspace_path``. The path comes from the same resolver the
+    runtime's binding contract defines, so no surface chooses its own and none can
+    materialize at one path while dispatching with another. A name the stack cannot
+    hold raises ``EngagementBindingError`` before any file is written.
+    """
+    workspace_path = resolve_workspace_path(engagement_name)
+    materialize_engagement_roe(
+        engagement_name, targets, out_of_scope, workspace_path=workspace_path, fetch=fetch
+    )
+    return workspace_path
 
 
 def materialize_engagement_roe(

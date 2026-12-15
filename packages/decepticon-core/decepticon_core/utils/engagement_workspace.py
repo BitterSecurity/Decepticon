@@ -10,16 +10,21 @@ the run with that same ``workspace_path`` string. Creators run inside the
 runtime's filesystem namespace (the LangGraph or CLI container), the same one the
 runtime reads from, so no path translation exists or is needed.
 
-The only variable is what ``/workspace`` holds in this stack, and the launcher
-already states it through ``DECEPTICON_RUNTIME_ENGAGEMENT``:
+One contract, identical for every surface. A surface that runs engagements (the
+CLI and TUI via ``decepticon start``/``attach``, Desktop and host clients via
+``decepticon serve``, MCP, ``decepticon-cli scan``, and any future one):
 
-* set: the launcher bound ``/workspace`` to that one engagement's directory, so its
-  ``workspace_path`` is ``/workspace`` and no other engagement exists in the stack.
-* unset: ``/workspace`` is the root that holds every engagement, so an engagement's
-  ``workspace_path`` is ``/workspace/<name>``.
+1. binds one engagement's directory to ``/workspace``, and
+2. declares that engagement's name in ``DECEPTICON_RUNTIME_ENGAGEMENT``.
 
-This module is the only reader of that variable for path purposes. Everything else
-derives the workspace from the run-state value.
+Given a declared name, ``/workspace`` is that engagement, so its ``workspace_path`` is
+``/workspace`` and no other engagement exists in the stack. The only stack that
+declares nothing is raw ``docker compose up`` for development, where ``/workspace``
+is the root that holds every engagement and the path is ``/workspace/<name>``.
+
+Nothing in this module, in the creation path (``provision_engagement``) or in the
+tools that read the workspace knows which surface it serves, and there is no
+per-surface branch. A new surface plugs in by satisfying the two lines above.
 """
 
 from __future__ import annotations

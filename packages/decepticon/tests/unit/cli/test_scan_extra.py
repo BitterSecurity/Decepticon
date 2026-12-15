@@ -7,9 +7,10 @@ Covers:
   instruction-file error → EXIT_CONFIG, SDK RuntimeError → EXIT_CONFIG,
   SDK generic error → EXIT_INTERNAL, happy-path flag forwarding
 
-materialize_engagement_roe is patched in the main() tests: the headless CLI
-dispatch tests must not touch the network (CT enrichment) or the operator's
-workspace; the materializer has its own test coverage.
+materialize_engagement_roe (reached through provision_engagement, the shared
+creation path) is patched in the main() tests: the headless CLI dispatch tests
+must not touch the network (CT enrichment) or the operator's workspace; the
+materializer has its own test coverage.
 """
 
 from __future__ import annotations
@@ -230,7 +231,7 @@ def test_main_sdk_runtime_error_returns_config_exit(
     capsys: pytest.CaptureFixture,
 ) -> None:
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch(
             "decepticon.cli.scan._dispatch_scan_via_sdk",
             side_effect=RuntimeError("langgraph-sdk is not installed"),
@@ -246,7 +247,7 @@ def test_main_sdk_generic_exception_returns_internal_exit(
     capsys: pytest.CaptureFixture,
 ) -> None:
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch(
             "decepticon.cli.scan._dispatch_scan_via_sdk",
             side_effect=ConnectionRefusedError("connection refused"),
@@ -261,7 +262,7 @@ def test_main_sdk_generic_exception_returns_internal_exit(
 def test_main_happy_path_exit_ok(capsys: pytest.CaptureFixture) -> None:
     mock_sdk_result: dict[str, Any] = {"thread_id": "t1", "event_count": 3, "last_event": "values"}
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", return_value=mock_sdk_result),
     ):
         rc = main(["--target", "https://app.example.com", "--scan-mode", "standard"])
@@ -271,7 +272,7 @@ def test_main_happy_path_exit_ok(capsys: pytest.CaptureFixture) -> None:
 def test_main_verbose_flag_sets_debug_logging(capsys: pytest.CaptureFixture) -> None:
     mock_sdk_result: dict[str, Any] = {"thread_id": "t4", "event_count": 0, "last_event": ""}
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", return_value=mock_sdk_result),
     ):
         rc = main(["--target", "https://app.example.com", "--verbose"])
@@ -286,7 +287,7 @@ def test_main_engagement_name_override(capsys: pytest.CaptureFixture) -> None:
         return {"thread_id": "t5", "event_count": 0, "last_event": ""}
 
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", side_effect=_fake_dispatch),
     ):
         rc = main(["--target", "https://app.example.com", "--engagement-name", "my-pentest-2025"])
@@ -312,7 +313,10 @@ def test_main_materializes_roe_before_dispatch(
         return {"thread_id": "t6", "event_count": 0, "last_event": ""}
 
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe", side_effect=_fake_materialize),
+        patch(
+            "decepticon.roe_materialization.materialize_engagement_roe",
+            side_effect=_fake_materialize,
+        ),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", side_effect=_fake_dispatch),
     ):
         rc = main(
@@ -338,7 +342,7 @@ def test_main_refuses_an_engagement_the_bound_stack_cannot_hold(
 ) -> None:
     monkeypatch.setenv(engagement_workspace.BOUND_ENGAGEMENT_ENV, "bound-eng")
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe") as materialize,
+        patch("decepticon.roe_materialization.materialize_engagement_roe") as materialize,
         patch("decepticon.cli.scan._dispatch_scan_via_sdk") as dispatch,
     ):
         rc = main(["--target", "https://app.example.com", "--engagement-name", "other"])
@@ -384,7 +388,7 @@ def test_main_materialization_failure_returns_config_error(
 ) -> None:
     """No derivable in-scope target → fail closed before any dispatch."""
     with patch(
-        "decepticon.cli.scan.materialize_engagement_roe",
+        "decepticon.roe_materialization.materialize_engagement_roe",
         side_effect=ValueError("engagement RoE requires at least one in-scope target"),
     ):
         rc = main(["--target", "https://app.example.com"])
@@ -401,7 +405,7 @@ def test_main_timeout_override(capsys: pytest.CaptureFixture) -> None:
         return {"thread_id": "t7", "event_count": 0, "last_event": ""}
 
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", side_effect=_fake_dispatch),
     ):
         rc = main(["--target", "https://app.example.com", "--timeout", "120"])
@@ -417,7 +421,7 @@ def test_main_default_timeout_uses_mode_default(capsys: pytest.CaptureFixture) -
         return {"thread_id": "t8", "event_count": 0, "last_event": ""}
 
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", side_effect=_fake_dispatch),
     ):
         rc = main(["--target", "https://app.example.com", "--scan-mode", "deep"])
@@ -433,7 +437,7 @@ def test_main_non_interactive_flag_forwarded(capsys: pytest.CaptureFixture) -> N
         return {"thread_id": "t9", "event_count": 0, "last_event": ""}
 
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", side_effect=_fake_dispatch),
     ):
         rc = main(["--target", "https://app.example.com", "--non-interactive"])
@@ -452,7 +456,7 @@ def test_main_langgraph_url_from_env(
         return {"thread_id": "t10", "event_count": 0, "last_event": ""}
 
     with (
-        patch("decepticon.cli.scan.materialize_engagement_roe"),
+        patch("decepticon.roe_materialization.materialize_engagement_roe"),
         patch("decepticon.cli.scan._dispatch_scan_via_sdk", side_effect=_fake_dispatch),
     ):
         # Re-parse so argparse picks up the new env var default

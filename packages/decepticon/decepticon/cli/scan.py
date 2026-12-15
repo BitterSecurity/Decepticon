@@ -39,8 +39,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from decepticon.roe_materialization import materialize_engagement_roe
-from decepticon_core.utils.engagement_workspace import resolve_workspace_path
+from decepticon.roe_materialization import provision_engagement
 
 
 def _bluecell():
@@ -312,23 +311,15 @@ def main(argv: list[str] | None = None) -> int:
 
     engagement_name = _resolve_engagement_name(args.engagement_name)
 
-    # One run-state path per engagement, shared with the MCP bridge: the RoE is
-    # written there and the run is dispatched with it.
-    try:
-        workspace_path = resolve_workspace_path(engagement_name)
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_CONFIG
-
     # Generate the enforced RoE from the creation scope before any run is
     # dispatched — the CLI is a first-class engagement surface and must leave
-    # the same plan/roe.json the MCP bridge does.
+    # the same plan/roe.json at the same run-state path the MCP bridge does. The
+    # shared creation path returns the workspace_path to dispatch with.
     try:
-        materialize_engagement_roe(
+        workspace_path = provision_engagement(
             engagement_name,
             args.target,
             out_of_scope=list(args.out_of_scope) or None,
-            workspace_path=workspace_path,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)

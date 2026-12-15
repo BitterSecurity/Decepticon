@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from decepticon.roe_materialization import materialize_engagement_roe
+from decepticon.roe_materialization import materialize_engagement_roe, provision_engagement
+from decepticon_core.utils import engagement_workspace
 
 
 @pytest.fixture()
@@ -166,3 +167,35 @@ def test_nonexistent_hostname_stays_network_target(workspace: Path) -> None:
     )
     roe = json.loads(_roe_path(workspace).read_text())
     assert roe["machine_enforcement"]["in_scope"] == ["unregistered-host.example"]
+
+
+@pytest.fixture()
+def runtime_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """``tmp_path`` stands in for the runtime's ``/workspace`` mount, nothing declared."""
+    monkeypatch.delenv(engagement_workspace.BOUND_ENGAGEMENT_ENV, raising=False)
+    monkeypatch.setattr(engagement_workspace, "RUNTIME_ROOT", str(tmp_path))
+    return tmp_path
+
+
+def test_provision_engagement_writes_the_roe_at_the_path_it_returns(runtime_root: Path) -> None:
+    path = provision_engagement("eng-p", ["elice.io"], fetch=_no_discovery)
+    assert path == f"{runtime_root}/eng-p"
+    assert (Path(path) / "plan" / "roe.json").is_file()
+
+
+def test_provision_engagement_with_a_declared_engagement_uses_the_mount_itself(
+    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(engagement_workspace.BOUND_ENGAGEMENT_ENV, "eng-p")
+    path = provision_engagement("eng-p", ["elice.io"], fetch=_no_discovery)
+    assert path == str(runtime_root)
+    assert _roe_path(runtime_root).is_file()
+
+
+def test_provision_engagement_refuses_a_foreign_name_before_writing(
+    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(engagement_workspace.BOUND_ENGAGEMENT_ENV, "eng-p")
+    with pytest.raises(engagement_workspace.EngagementBindingError):
+        provision_engagement("eng-other", ["elice.io"], fetch=_no_discovery)
+    assert list(runtime_root.iterdir()) == []

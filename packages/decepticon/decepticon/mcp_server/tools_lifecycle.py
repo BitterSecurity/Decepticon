@@ -23,7 +23,7 @@ from decepticon.mcp_server.models import (
     StartResult,
     StatusResult,
 )
-from decepticon.roe_materialization import materialize_engagement_roe
+from decepticon.roe_materialization import provision_engagement
 from decepticon_core.utils.engagement_scope import is_valid_engagement_label
 from decepticon_core.utils.engagement_workspace import (
     EngagementBindingError,
@@ -122,14 +122,14 @@ def register_lifecycle_tools(
                 f"invalid engagement_name {name!r}; must match "
                 "[A-Za-z0-9][A-Za-z0-9._-]{0,127} (no path separators or '..')"
             )
-        # One run-state path per engagement: the RoE is written there and the
-        # run is dispatched with it. Resolve it first so a name this stack
-        # cannot hold is refused before any file exists.
-        workspace_path = resolve_workspace_path(name)
-        # Generate the enforced RoE from the creation scope before any run is
-        # dispatched. No derivable in-scope target → fail closed (no engagement).
+        # The shared creation path resolves the run-state workspace, writes the
+        # enforced RoE there and returns the path to dispatch with. A name this
+        # stack cannot hold is refused before any file exists. No derivable
+        # in-scope target → fail closed (no engagement).
         try:
-            materialize_engagement_roe(name, targets, out_of_scope, workspace_path=workspace_path)
+            workspace_path = provision_engagement(name, targets, out_of_scope)
+        except EngagementBindingError:
+            raise
         except ValueError as exc:
             raise ValueError(
                 f"cannot start engagement {name!r}: {exc}. Provide at least one "

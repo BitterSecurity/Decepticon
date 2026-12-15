@@ -58,6 +58,34 @@ def test_process_without_the_runtime_mount_fails_closed(
         ew.resolve_workspace_path("eng-a")
 
 
+@pytest.mark.parametrize(
+    "surface_env",
+    [
+        pytest.param({}, id="cli-tui-serve-mcp-scan: only the two contract lines"),
+        pytest.param(
+            {
+                "DECEPTICON_DESKTOP_PROVIDER": "openai",
+                "DECEPTICON_DESKTOP_MODEL": "openai/gpt-5",
+                "DECEPTICON_DESKTOP_WORKSPACE_ID": "w" * 32,
+                "DECEPTICON_DESKTOP_ENGAGEMENT_ID": "e" * 32,
+            },
+            id="desktop serve",
+        ),
+        pytest.param({"DECEPTICON_STACK_NAME": "side-by-side"}, id="named stack"),
+        pytest.param({"DECEPTICON_ENGAGEMENT": "eng-a"}, id="cli container"),
+    ],
+)
+def test_a_declared_engagement_resolves_the_same_for_every_surface(
+    root: Path, monkeypatch: pytest.MonkeyPatch, surface_env: dict[str, str]
+) -> None:
+    for key, value in surface_env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv(ew.BOUND_ENGAGEMENT_ENV, "eng-a")
+    assert ew.resolve_workspace_path("eng-a") == str(root)
+    with pytest.raises(ew.EngagementBindingError):
+        ew.resolve_workspace_path("eng-b")
+
+
 def test_the_environment_override_of_the_old_model_is_ignored(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
