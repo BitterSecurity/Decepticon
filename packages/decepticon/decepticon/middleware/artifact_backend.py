@@ -6,6 +6,22 @@ from decepticon.middleware.filesystem import EngagementFilesystemBackend
 
 
 class ArtifactFilesystemBackend(EngagementFilesystemBackend):
+    @property
+    def supports_immutable_snapshots(self) -> bool:
+        # The admitted OpenShell workload has a local Linux filesystem.
+        # The SaaS HTTP daemon may be backed by gcsfuse, which requires a
+        # separate native GCS generation-precondition publisher.
+        from decepticon.backends.openshell_sandbox import OpenShellSandbox
+
+        backend = self._backend
+        if isinstance(backend, CompositeBackend):
+            if self._root is None or any(
+                f"{self._root}/plan/artifacts/".startswith(prefix) for prefix in backend.routes
+            ):
+                return False
+            backend = backend.default
+        return isinstance(backend, OpenShellSandbox)
+
     def put_immutable(self, path: str, content: bytes) -> ImmutablePublishResponse:
         try:
             real = self._real("/workspace/" + path)

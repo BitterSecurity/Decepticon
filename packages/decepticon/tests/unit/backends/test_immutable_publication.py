@@ -6,12 +6,17 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pytest
 from decepticon_sandbox.kernel.daemon import DaemonSandbox
 from decepticon_sandbox.kernel.immutable import put_immutable
 from decepticon_sandbox.kernel.protocol import ImmutablePublishResponse
 from deepagents.backends import CompositeBackend
+from deepagents.backends.protocol import FileDownloadResponse, FileUploadResponse
 from fastapi.testclient import TestClient
 
+from decepticon.artifacts.storage import MaterializationError, _snapshot
+from decepticon.backends.http_transport import HTTPTransportSandbox
+from decepticon.backends.openshell_sandbox import OpenShellSandbox
 from decepticon.middleware.artifact_backend import ArtifactFilesystemBackend
 
 
@@ -148,3 +153,74 @@ def test_artifact_backend_maps_only_default_route_and_checks_echo() -> None:
     captured = CompositeBackend(default=publisher, routes={"/workspace/": publisher})
     unsafe = ArtifactFilesystemBackend(captured, "/workspace/engagement")
     assert unsafe.put_immutable("plan/artifacts/1.json", b"content").status == "unsupported"
+
+
+def test_atomic_snapshot_uses_create_only_contract_without_upload() -> None:
+    class AtomicBackend:
+        supports_immutable_snapshots = True
+        uploaded = False
+
+        def put_immutable(self, path: str, content: bytes) -> ImmutablePublishResponse:
+            assert path == "plan/artifacts/1.json"
+            assert content == b"complete"
+            return ImmutablePublishResponse(path, "created")
+
+        def upload_files(self, files):
+            self.uploaded = True
+            raise AssertionError("immutable snapshot used generic upload")
+
+        def download_files(self, paths):
+            raise AssertionError("immutable snapshot used read-then-upload")
+
+    backend = AtomicBackend()
+    _snapshot(backend, "plan/artifacts/1.json", b"complete")
+    assert not backend.uploaded
+
+
+def test_only_admitted_openshell_backend_selects_atomic_snapshots() -> None:
+    openshell = object.__new__(OpenShellSandbox)
+    http = object.__new__(HTTPTransportSandbox)
+    allowed = ArtifactFilesystemBackend(
+        CompositeBackend(default=openshell, routes={"/skills/": http}),
+        "/workspace/engagement",
+    )
+    saas = ArtifactFilesystemBackend(http, "/workspace/engagement")
+    captured = ArtifactFilesystemBackend(
+        CompositeBackend(default=openshell, routes={"/workspace/engagement/plan/": http}),
+        "/workspace/engagement",
+    )
+
+    assert allowed.supports_immutable_snapshots
+    assert not saas.supports_immutable_snapshots
+    assert not captured.supports_immutable_snapshots
+
+
+@pytest.mark.parametrize("status", ["conflict", "unsupported"])
+def test_atomic_snapshot_fails_closed_on_conflict_or_unsupported(status: str) -> None:
+    class AtomicBackend:
+        supports_immutable_snapshots = True
+
+        def put_immutable(self, path: str, content: bytes) -> ImmutablePublishResponse:
+            return ImmutablePublishResponse(path, status)
+
+        def upload_files(self, files):
+            raise AssertionError("generic upload must not run")
+
+    with pytest.raises(MaterializationError, match="Immutable"):
+        _snapshot(AtomicBackend(), "plan/artifacts/1.json", b"complete")
+
+
+def test_non_openshell_snapshot_preserves_current_upload_path() -> None:
+    class LegacyBackend:
+        uploaded = False
+
+        def download_files(self, paths):
+            return [FileDownloadResponse(path=paths[0], content=None, error="file_not_found")]
+
+        def upload_files(self, files):
+            self.uploaded = True
+            return [FileUploadResponse(path=files[0][0], error=None)]
+
+    backend = LegacyBackend()
+    _snapshot(backend, "plan/artifacts/1.json", b"complete")
+    assert backend.uploaded

@@ -24,10 +24,6 @@ _FILE_FLAGS = (
     | getattr(os, "O_CLOEXEC", 0)
 )
 _AT_EMPTY_PATH = 0x1000
-_LINKAT = getattr(ctypes.CDLL(None, use_errno=True), "linkat", None)
-if _LINKAT is not None:
-    _LINKAT.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
-    _LINKAT.restype = ctypes.c_int
 
 
 def _relative_parts(root: str, path: str) -> tuple[str, ...] | None:
@@ -70,16 +66,20 @@ def _read_existing(directory_fd: int, name: str, expected: bytes) -> str:
 
 
 def _link_unnamed(source_fd: int, directory_fd: int, name: str) -> None:
-    if _LINKAT is None:
+    try:
+        linkat = ctypes.CDLL(None, use_errno=True).linkat
+    except (OSError, AttributeError):
         raise OSError(errno.ENOSYS, "linkat unavailable")
-    if _LINKAT(source_fd, b"", directory_fd, os.fsencode(name), _AT_EMPTY_PATH) != 0:
+    linkat.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+    linkat.restype = ctypes.c_int
+    if linkat(source_fd, b"", directory_fd, os.fsencode(name), _AT_EMPTY_PATH) != 0:
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error))
 
 
 def put_immutable(root: str, path: str, content: bytes) -> ImmutablePublishResponse:
     """Stage in an unnamed inode, sync, and publish via a create-only link."""
-    if os.name != "posix" or not hasattr(os, "O_TMPFILE") or _LINKAT is None:
+    if os.name != "posix" or not hasattr(os, "O_TMPFILE"):
         return ImmutablePublishResponse(path, "unsupported")
     parts = _relative_parts(root, path)
     if parts is None:
