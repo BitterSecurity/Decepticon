@@ -85,11 +85,15 @@ impl EngagementBackend {
         while let Some(offset) = remaining.find(root) {
             masked.push_str(&remaining[..offset]);
             remaining = &remaining[offset + root.len()..];
-            if remaining
-                .chars()
-                .next()
-                .is_some_and(|next| next.is_alphanumeric() || matches!(next, '_' | '-' | '.'))
-            {
+            let mut suffix = remaining.chars();
+            let extends_component = match suffix.next() {
+                Some(next) if next.is_alphanumeric() || next == '_' => true,
+                Some('-' | '.') => suffix
+                    .next()
+                    .is_some_and(|next| next.is_alphanumeric() || next == '_'),
+                _ => false,
+            };
+            if extends_component {
                 masked.push_str(root);
             } else {
                 masked.push_str("/workspace");
