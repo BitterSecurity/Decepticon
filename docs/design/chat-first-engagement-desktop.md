@@ -140,6 +140,17 @@ that the validated bytes are the bytes eventually enforced. The current Rust
 endpoint cannot be assumed to validate Go output. A string authorization
 reference is a record, not proof of legal authorization.
 
+Path publication uses a random work nonce held in the host database. For each
+path, the service creates a sibling temporary directory, writes and flushes a
+marker containing the work ID, nonce and path kind, then renames the directory
+to its final name. Recovery accepts a final directory only when its marker
+matches the database and the path passes canonical and symlink checks. It can
+finish a missing sibling path after a crash. A temporary directory left before
+rename is not a registered work path. The marker checks identity; it grants no
+RoE or execution authority. A marker in the agent-visible workspace may be
+changed by an agent later, so admission still checks the protected database,
+approved RoE and live sandbox binding.
+
 The authoritative approval receipt and exact RoE bytes live in the host work
 database. The trusted operator action commits both with an `ApprovalPending`
 state before the service publishes the create-only `plan/roe.json`. Recovery

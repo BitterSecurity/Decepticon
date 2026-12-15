@@ -47,3 +47,8 @@ sandboxes, compares complete workspace path inventories before and after the
 copy, checks file hashes and refuses a changed backup.
 These protocols still require crash tests and an actual restore test before
 the service can claim durability.
+The path publication design uses a host database nonce and a marked temporary
+directory for each final path. The rename boundary makes a post-rename path
+verifiable on retry; the marker is not execution authority. The Rust
+implementation still needs migration, interrupted-publication and path-conflict
+tests before this transition can be used by a desktop client.
