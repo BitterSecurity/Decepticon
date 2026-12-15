@@ -48,11 +48,13 @@ export function App() {
   function changeScope() {
     ++scopeGeneration.current;
     if (nativeDesktop()) {
-      const priorConnect = connectPending.current;
-      disconnectPending.current = disconnectPending.current
-        .then(() => priorConnect?.then(() => {}, () => {}))
-        .then(() => disconnectOwned())
-        .catch(() => {});
+      if (service.state === "authenticated" || connectPending.current) {
+        const priorConnect = connectPending.current;
+        disconnectPending.current = disconnectPending.current
+          .then(() => priorConnect?.then(() => {}, () => {}))
+          .then(() => disconnectOwned())
+          .catch(() => {});
+      }
       setService({ state: "unavailable", detail: "Start a scoped local Quantum process to read its sessions." });
     }
     setRows([]);
