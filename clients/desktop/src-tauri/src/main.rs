@@ -6,7 +6,8 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             quantum::quantum_status,
-            quantum::quantum_sessions
+            quantum::quantum_sessions,
+            quantum::quantum_transcript
         ])
         .run(tauri::generate_context!())
         .expect("Decepticon desktop failed to start");

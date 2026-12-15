@@ -24,6 +24,8 @@ Chat is the lowest-friction entry for a request or follow-up, but a security ope
 
 `DesktopInstallation` binds one selected executable, server process and local workspace. `EngagementSelection` binds one engagement and runtime namespace. `SessionView` is a typed projection of provider-owned thread/run state, and `FindingView` references a provider artifact revision and independent verification state. The desktop host stores grants and selection; Quantum stores checkpoints, messages, runs and artifacts. A session read cursor never grants start, resume, cancel, model disclosure or tool execution. The renderer receives projections and opaque IDs, not a path or auth secret.
 
+The next read-only unit projects one scoped Quantum checkpoint into `Transcript { threadId, checkpointId, messages, pendingNodes, truncated }`. The Rust host fetches the thread record and the state separately, checks the exact engagement and workspace in the thread metadata and any checkpoint scope fields, then passes only human and AI text to React. The web development adapter follows the same contract. `pendingNodes` names nodes in the last saved checkpoint; it is not a live run indicator. A later owned-service transport must preserve this contract while adding run events, cancellation and provenance.
+
 The app starts with a locally useful desktop shell and read-only session observation. Development uses a web preview against the real local Quantum API for fast desktop QA; the packaged app uses a Rust host transport. The preview is explicitly labeled unverified until the owned service contract passes. The app's Run, Findings and optional tools advance as separately verifiable units, but release acceptance covers the complete flow.
 
 ## Release acceptance

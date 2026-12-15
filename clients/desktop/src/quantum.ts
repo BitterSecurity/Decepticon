@@ -2,9 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Connection = { state: "checking" | "available" | "unavailable" | "incompatible"; detail: string };
 export type Session = { threadId: string; assistantId: string; updatedAt: string; status: string };
+export type TranscriptMessage = { role: "human" | "ai"; text: string };
+export type Transcript = { threadId: string; checkpointId: string | null; messages: TranscriptMessage[]; pendingNodes: string[]; truncated: boolean };
 
 const MAX_BYTES = 65_536;
-async function boundedJson(path: string, init?: RequestInit): Promise<unknown> {
+async function boundedJson(path: string, init?: RequestInit, maxBytes = MAX_BYTES): Promise<unknown> {
   const response = await fetch(path, { ...init, signal: AbortSignal.timeout(4_000), redirect: "error" });
   if (!response.ok) throw new Error(`Local Quantum returned ${response.status}.`);
   const reader = response.body?.getReader();
@@ -16,7 +18,7 @@ async function boundedJson(path: string, init?: RequestInit): Promise<unknown> {
       const next = await reader.read();
       if (next.done) break;
       length += next.value.byteLength;
-      if (length > MAX_BYTES) throw new Error("Local Quantum response is too large.");
+      if (length > maxBytes) throw new Error("Local Quantum response is too large.");
       chunks.push(next.value);
     }
   } finally { await reader.cancel().catch(() => {}); }
@@ -64,4 +66,51 @@ export async function sessions(engagement: string, workspacePath: string): Promi
     if (!["decepticon", "soundwave", "autohunt", "autobot"].includes(assistantId as string) || Number.isNaN(Date.parse(record.updated_at))) throw new Error("Local Quantum returned unsupported session metadata.");
     return { threadId: record.thread_id, assistantId: assistantId as string, updatedAt: record.updated_at, status: typeof record.status === "string" ? record.status : "unknown" };
   });
+}
+
+function shortenText(value: string): { text: string; shortened: boolean } {
+  const chars = [...value];
+  return { text: chars.slice(0, 8192).join(""), shortened: chars.length > 8192 };
+}
+
+function textContent(value: unknown): { text: string; shortened: boolean } | null {
+  if (typeof value === "string") return shortenText(value);
+  if (!Array.isArray(value)) return null;
+  const full = value.filter((part): part is { type: "text"; text: string } => part?.type === "text" && typeof part.text === "string")
+    .map(part => part.text).join("\n");
+  return shortenText(full);
+}
+
+export async function transcript(threadId: string, engagement: string, workspacePath: string): Promise<Transcript> {
+  if (!/^[0-9a-f-]{36}$/i.test(threadId) || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(engagement) ||
+      (workspacePath !== "/workspace" && workspacePath !== `/workspace/${engagement}`)) throw new Error("Choose a valid scoped session.");
+  if ("__TAURI_INTERNALS__" in window) return invoke<Transcript>("quantum_transcript", { threadId, engagement, legacy: workspacePath !== "/workspace" });
+  const record = await boundedJson(`/quantum/threads/${threadId}`) as Record<string, unknown>;
+  const metadata = record?.metadata as Record<string, unknown> | undefined;
+  if (record?.thread_id !== threadId || metadata?.engagement_name !== engagement || metadata.workspace_path !== workspacePath) {
+    throw new Error("Local Quantum returned a session outside this scope.");
+  }
+  const state = await boundedJson(`/quantum/threads/${threadId}/state`, undefined, 1_048_576) as Record<string, unknown>;
+  const values = state?.values as Record<string, unknown> | undefined;
+  if (!values || (values.engagement_name !== undefined && values.engagement_name !== engagement) ||
+      (values.workspace_path !== undefined && values.workspace_path !== workspacePath) ||
+      (values.messages !== undefined && !Array.isArray(values.messages)) || !Array.isArray(state.next)) {
+    throw new Error("Local Quantum returned an invalid scoped checkpoint.");
+  }
+  const rawMessages = (values.messages ?? []) as unknown[];
+  const pendingNodes = state.next;
+  if (pendingNodes.length > 32 || pendingNodes.some(node => typeof node !== "string" || node.length > 128)) throw new Error("Local Quantum returned invalid next nodes.");
+  let truncated = rawMessages.length > 200;
+  const messages = rawMessages.slice(-200).flatMap((raw): TranscriptMessage[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const message = raw as Record<string, unknown>;
+    if (message.type !== "human" && message.type !== "ai") return [];
+    const content = textContent(message.content);
+    if (!content) return [];
+    truncated ||= content.shortened;
+    return content.text.trim() ? [{ role: message.type, text: content.text }] : [];
+  });
+  if (typeof state.checkpoint_id === "string" && state.checkpoint_id.length > 128) throw new Error("Local Quantum returned an invalid checkpoint ID.");
+  return { threadId, checkpointId: typeof state.checkpoint_id === "string" ? state.checkpoint_id : null,
+    messages, pendingNodes: pendingNodes as string[], truncated };
 }

@@ -1,6 +1,6 @@
 # Decepticon Desktop (source preview)
 
-This is the public React desktop interface under development for Decepticon OSS. Chat is the entry point; sessions, progress and evidence will remain visible in the adjacent workbench. The current source preview reads only existing Rust Quantum session metadata. It does not start or resume a run, load findings, or authenticate the service process. The disabled composer is a draft input, not a working agent chat.
+This is the public React desktop interface under development for Decepticon OSS. Chat is the entry point; sessions, progress and evidence will remain visible in the adjacent workbench. The current source preview reads existing Rust Quantum session metadata and scoped checkpoint conversation text. It does not start or resume a run, load findings, or authenticate the service process. The disabled composer is a draft input, not a working agent chat.
 
 Run `npm ci` at the repository root, then `npm run dev -w clients/desktop`. The development server proxies `/quantum` to a Rust Quantum API on `127.0.0.1:2025`; no cloud service is used. `npm run build -w clients/desktop` produces the frontend in `clients/desktop/dist`. This is a browser development build, not an installable native package.
 
