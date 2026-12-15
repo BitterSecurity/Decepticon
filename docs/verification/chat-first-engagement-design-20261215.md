@@ -13,6 +13,7 @@ OpenShell isolation, or Windows package was tested for this design change.
 | Purpose and workflow pins are thread-bound | `docs/design/engagement-session-contract.md`; `docs/design/extension-contract.md`; `runtime/quantum-agent/src/bin/server.rs` | Separate intake and execution threads fit the existing contract; one desktop timeline needs an explicit projection. |
 | Public web uses a second sandbox | `runtime/quantum-agent/src/sandbox/public_web.rs`; `docs/adr/0020-public-web-openshell-boundary.md` | The current `dcptw-*` path conflicts with one sandbox per work. Its separate egress boundary cannot be removed without a live replacement proof. |
 | Sandbox binding uses workspace and approval inputs | `runtime/quantum-agent/src/sandbox/roe.rs`; `runtime/quantum-agent/src/sandbox/provision.rs` | A stable canonical workspace is part of sandbox identity; a desktop-private work copy would change that identity. |
+| The sandbox workdir must not hold trusted state | `runtime/quantum-agent/src/sandbox/roe.rs` policy with `include_workdir: true`; `runtime/quantum-agent/src/filesystem.rs`; `runtime/quantum-agent/src/engagement_backend.rs` | The workspace is available to agent tools, while the current filesystem adapter filters tool calls rather than proving shell-level write protection. Keep SQLite, approval receipts and secrets outside the sandbox mount; require a live denied write to `plan/roe.json`. |
 
 Two independent design candidates and a cross-review are preserved under
 `.audit/chat-engagement-candidate-a.md`, `.audit/chat-engagement-candidate-b.md`
@@ -25,5 +26,8 @@ one-thread candidate's separate approval, sandbox and run states.
 The document's relative links were checked against this worktree, and
 `git diff --check` passed. The implementation PRs must supply the local tests,
 real OpenShell isolation probes, installed desktop flow and native artifact
-measurements listed in the design. Hosted GitHub Actions are unavailable under
-the account's billing limit; no hosted result is claimed.
+measurements listed in the design. Some hosted jobs subsequently reported a
+result on PR #1375, but no hosted result substitutes for those product gates.
+The trusted-state location was corrected after reviewing the workdir policy.
+The current source does not prove that the sandbox shell cannot write the RoE;
+the design treats that as an execution blocker until a live negative test passes.

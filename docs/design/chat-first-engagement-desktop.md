@@ -62,6 +62,7 @@ ID to simulate the transition.
 | `EngagementId` | Rust engagement service | Immutable generated slug, used in `engagement_name` and `$DECEPTICON_HOME/workspace/<slug>`; never derived from the title. |
 | Display title | Operator/client | Mutable label, never part of authorization or sandbox identity. |
 | Workspace | Trusted local service | One canonical directory, mounted as `/workspace` for that work; desktop, CLI and TUI discover the same root. |
+| Trusted work state | Rust engagement service | `$DECEPTICON_HOME/state/engagements/<slug>`; never mounted into an agent or OpenShell sandbox. |
 | Scope proposal | Intake coordinator or operator | Versioned candidate with exact preview bytes and digest; no execution authority. |
 | Approval receipt | Trusted operator channel | Binds work ID, candidate and exact RoE digests, operator action, time and local profile identity; the model cannot create it. |
 | `plan/roe.json` | Trusted service | Create-only approved machine RoE; agent tools cannot edit or replace it. |
@@ -77,6 +78,10 @@ workspaces are discovered in place. An imported legacy RoE and `.started` marker
 must be classified explicitly; importing never rewrites their path or approval
 bytes and never invents a modern approval receipt. Refuse a workspace whose
 canonical path, symlink/reparse components or owner binding cannot be trusted.
+The host resolves both the workspace and trusted state from the same slug.
+Only the workspace is mounted at `/workspace`. The trusted state contains the
+approval receipt, proposals, grants, database and Quantum checkpoints. The
+agent receives none of those paths or the host's database credentials.
 
 The local service provides a versioned API for work creation/listing, chat turns,
 scope proposal and preview, approval, run control, timeline pages, findings and
@@ -136,6 +141,10 @@ Legacy started work remains locked; scope changes create a new engagement.
 Execution reads the approved RoE and binding on each target-facing admission.
 Approval alone cannot create execution authority or infer sandbox health. An
 expired window, changed file, missing grant or policy mismatch blocks dispatch.
+The sandbox must be unable to change `plan/roe.json` through its shell as well
+as through filesystem tools. Prove that with a live denied-write test before
+admitting execution. A digest check detects tampering but does not replace
+write protection.
 The service never automatically replays a side-effecting tool call after a crash.
 An uncertain in-flight run is shown as uncertain until the operator resolves it.
 
@@ -165,8 +174,10 @@ The legacy shared Docker sandbox path cannot silently serve this work flow.
 
 ## Persistence and observation
 
-Store one per-work manifest, metadata/event SQLite database, Quantum checkpoint
-and store, and content-addressed evidence in the canonical workspace. Add a
+Store each work's manifest, metadata/event SQLite database, Quantum checkpoint
+and store in `$DECEPTICON_HOME/state/engagements/<slug>`, outside the sandbox
+mount. Keep operator-visible artifacts in the canonical workspace. Treat their
+contents as untrusted until the host records and verifies their digest. Add a
 SQLite Quantum `MetaStore` adapter: the current API has memory/Postgres metadata
 and SQLite checkpoints, while the development persister's periodic snapshots
 do not establish crash-durable chat. Use SQLite WAL, migrations, one active
@@ -194,9 +205,10 @@ as previews until their authority, durability and package gates pass.
 1. **Shared contract.** Land typed state/API and a Rust target normalizer with
    Go/Python golden-vector parity. Prove one Decepticon home and work discovery
    from desktop, CLI and TUI. Define legacy import and same-work locking.
-2. **Durable service.** Add per-work SQLite metadata/checkpoint/store, event
-   sequence, idempotency and crash reconciliation. Kill after an acknowledged
-   first message and at each approval file/receipt boundary; restart and compare
+2. **Durable service.** Add per-work SQLite metadata/checkpoint/store outside
+   the sandbox mount. Add an event sequence, idempotency and crash
+   reconciliation. Kill after an acknowledged first message and at each
+   approval file/receipt boundary; restart and compare
    exact transcript, proposal, RoE and run status. Exercise concurrent clients.
 3. **Intake and approval.** Add the no-execution coordinator graph, structured
    proposal and trusted approval action. Migrate Go's early `.started` write and
@@ -205,7 +217,8 @@ as previews until their authority, durability and package gates pass.
 4. **Execution and isolation.** Add the verified work-to-sandbox binding and
    intake-to-execution handoff. Run two works concurrently against a real
    OpenShell gateway; prove distinct IDs and denied cross-work file, process,
-   credential and network access. Check policy/image drift and failure recovery.
+   credential and network access. Prove the sandbox cannot read trusted state
+   or write `plan/roe.json`. Check policy/image drift and failure recovery.
    Remove the second public-web sandbox path from this flow before calling the
    one-sandbox guarantee complete.
 5. **Desktop and client parity.** Build the work list, continuous chat, review
