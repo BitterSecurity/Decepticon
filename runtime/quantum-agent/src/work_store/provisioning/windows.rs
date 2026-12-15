@@ -122,9 +122,11 @@ fn publish_or_verify(path: &Path, expected: &OwnerMarker, create_missing: bool) 
         }
         Err(_) if fs::symlink_metadata(path).is_ok() => {
             let existing = verify_child(path, expected);
-            let _ = fs::remove_file(stage.join(MARKER_NAME));
-            let _ = fs::remove_dir(&stage);
-            existing.map(|_| ())
+            let cleanup =
+                fs::remove_file(stage.join(MARKER_NAME)).and_then(|()| fs::remove_dir(&stage));
+            existing?;
+            cleanup?;
+            Ok(())
         }
         Err(error) => Err(error),
     }
@@ -183,9 +185,11 @@ fn rename_no_replace(
 }
 
 fn verify_child(path: &Path, expected: &OwnerMarker) -> Result<(u64, [u8; 16])> {
-    let directory = verify_private_path(path, true)?;
+    let directory = verify_private_path(path, true)
+        .map_err(|_| WorkStoreError::UnsafePath(path.to_path_buf()))?;
     let marker_path = path.join(MARKER_NAME);
-    let marker = verify_private_path(&marker_path, false)?;
+    let marker = verify_private_path(&marker_path, false)
+        .map_err(|_| WorkStoreError::UnsafePath(marker_path.clone()))?;
     let metadata = marker.metadata()?;
     if !metadata.is_file() || metadata.len() > MAX_MARKER_BYTES {
         return Err(WorkStoreError::UnsafePath(marker_path));
