@@ -33,6 +33,13 @@ The current source does not prove that the sandbox shell cannot write the RoE;
 the design treats that as an execution blocker until a live negative test passes.
 The persistence sketch now places the authoritative work list and timeline in
 one host-only SQLite database. This makes work creation, the first message and
-the request ID one transaction. Protected checkpoints and receipts remain in
+the request ID one transaction. Protected checkpoints and objects remain in
 separate per-work directories. This is an architecture decision, not a tested
 durability or concurrent-client claim; the store implementation must prove it.
+An independent review of this amendment found two missing recovery rules. The
+design now keeps a durable `Provisioning` state until the two work directories
+exist and pass path checks. It also makes the database approval receipt
+authoritative and treats the RoE file as a create-only publication of committed
+bytes. A coordinated backup pauses writers and snapshots the database,
+checkpoints and protected objects together. These protocols still require
+crash tests and an actual restore test before the service can claim durability.

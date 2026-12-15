@@ -62,7 +62,7 @@ ID to simulate the transition.
 | `EngagementId` | Rust engagement service | Immutable generated slug, used in `engagement_name` and `$DECEPTICON_HOME/workspace/<slug>`; never derived from the title. |
 | Display title | Operator/client | Mutable label, never part of authorization or sandbox identity. |
 | Workspace | Trusted local service | One canonical directory, mounted as `/workspace` for that work; desktop, CLI and TUI discover the same root. |
-| Trusted work state | Rust engagement service | `$DECEPTICON_HOME/state/engagements/index.sqlite` for work identity and timeline, plus `$DECEPTICON_HOME/state/engagements/<slug>` for checkpoints and receipts; neither is mounted into an agent or OpenShell sandbox. |
+| Trusted work state | Rust engagement service | `$DECEPTICON_HOME/state/engagements/index.sqlite` for work identity, timeline and approval receipts, plus `$DECEPTICON_HOME/state/engagements/<slug>` for checkpoints and protected objects; neither is mounted into an agent or OpenShell sandbox. |
 | Scope proposal | Intake coordinator or operator | Versioned candidate with exact preview bytes and digest; no execution authority. |
 | Approval receipt | Trusted operator channel | Binds work ID, candidate and exact RoE digests, operator action, time and local profile identity; the model cannot create it. |
 | `plan/roe.json` | Trusted service | Create-only approved machine RoE; agent tools cannot edit or replace it. |
@@ -101,10 +101,14 @@ RoE, current window, grants and a verified live OpenShell binding; it is not a
 stored approval flag.
 
 ```text
-Absent --first message--> Interviewing
+Absent --first message committed--> Provisioning
+Provisioning --paths created and verified--> Interviewing
+Provisioning --path conflict--> NeedsAttention
 Interviewing --proposal--> Reviewing(v1)
 Reviewing(vN) --edit or new proposal--> Reviewing(vN+1)
-Reviewing(vN) --operator confirms exact digest--> Approved
+Reviewing(vN) --operator confirms exact digest--> ApprovalPending
+ApprovalPending --RoE file published and verified--> Approved
+ApprovalPending --file or receipt mismatch--> NeedsAttention
 Approved --policy provisioned and live binding verified--> Ready
 Ready --execution run accepted--> Running
 Running --pause/cancel/finish/fail--> Ready or NeedsAttention
@@ -112,10 +116,18 @@ Approved/Ready --scope, window or binding invalid--> NeedsAttention
 Nonrunning work --operator archives--> Archived
 ```
 
-The first message and work creation are idempotent under a client request ID;
-the message is durable before the model call. A failed model call leaves a
-recoverable draft. Proposals live in the service database, never at
-`plan/roe.json`. Preview shows accepted targets, rejected inputs, exclusions,
+The first message, generated work ID and client request ID commit in one
+SQLite transaction as `Provisioning`. The service then creates and verifies
+`workspace/<slug>` and `state/engagements/<slug>` outside that transaction.
+Only verified paths advance the work to `Interviewing` and permit a model call.
+On restart or an identical request retry, the service reconciles a
+`Provisioning` record against those exact paths. It creates a missing path,
+but never adopts or overwrites an unexpected path or symlink. A conflict stays
+visible as `NeedsAttention` for operator repair. The request ID returns the
+existing work only if its title and first message match; it cannot create a
+second work. A failed model call leaves a recoverable draft. Proposals live in
+the service database, never at `plan/roe.json`. Preview shows accepted targets,
+rejected inputs, exclusions,
 window, machine policy and compiler warnings. The operator approves the
 specific digest shown. Any edit invalidates the previous digest. The service
 normalizes targets against the shared RoE golden vectors, validates the full
@@ -128,10 +140,14 @@ that the validated bytes are the bytes eventually enforced. The current Rust
 endpoint cannot be assumed to validate Go output. A string authorization
 reference is a record, not proof of legal authorization.
 
-Approval is a journaled, idempotent transaction across SQLite and the
-create-only RoE file: reconcile a crash by comparing exact file and receipt
-digests, and block execution on disagreement. Guard path components against
-symlinks/reparse points. Mark `plan/.started` only at the first execution
+The authoritative approval receipt and exact RoE bytes live in the host work
+database. The trusted operator action commits both with an `ApprovalPending`
+state before the service publishes the create-only `plan/roe.json`. Recovery
+creates a missing file from those committed bytes or verifies an existing file
+against the receipt, then advances to `Approved`. A mismatched file or receipt
+blocks execution as `NeedsAttention`; a per-work receipt export is only a
+projection. Guard path components against symlinks and reparse points. Mark
+`plan/.started` only at the first execution
 admission, after approval; the marker is an immutable scope lock, not proof that
 a run completed. Current Go `start.go` calls `MarkStarted` when handing off to a
 client, before a chat interview. That call must move behind the shared Rust
@@ -178,8 +194,9 @@ Keep the authoritative work list and ordered message/event timeline in
 `$DECEPTICON_HOME/state/engagements/index.sqlite`. This lets the first message,
 generated work ID and client request ID commit in one transaction. A retry with
 the same request ID must return the same work only when its input matches.
-Store each work's Quantum checkpoints, approval receipts, grants and large
-protected objects in `$DECEPTICON_HOME/state/engagements/<slug>`. Neither path is
+Store each work's Quantum checkpoints and large protected objects in
+`$DECEPTICON_HOME/state/engagements/<slug>`. The central database owns approval
+receipts and grants. Neither path is
 inside the sandbox mount. Keep operator-visible artifacts in the canonical
 workspace. Treat their contents as untrusted until the host records and verifies
 their digest. Add a SQLite Quantum `MetaStore` adapter: the current API has
@@ -187,8 +204,12 @@ memory/Postgres metadata and SQLite checkpoints, while the development
 persister's periodic snapshots do not establish crash-durable chat. Use SQLite
 WAL, migrations and one active service writer for the work database. Serialize
 transitions per work and offer read/subscription access to other clients. Do not
-let desktop and TUI open separate writers. Backups and export must include the
-shared work database and each referenced protected work directory.
+let desktop and TUI open separate writers. For a consistent backup, the service
+pauses work writes, snapshots the central database and each checkpoint store
+using SQLite's backup API, copies referenced protected objects, and atomically
+publishes a manifest with their hashes before resuming writes. Restore verifies that
+manifest and the RoE digests before any run is admitted. An uncoordinated copy
+of the live files is not a valid backup.
 
 The timeline uses a committed per-work sequence and source references
 `{thread_id, run_id, message/event_id}`. It has an explicit handoff event. Page
@@ -212,8 +233,9 @@ as previews until their authority, durability and package gates pass.
    from desktop, CLI and TUI. Define legacy import and same-work locking.
 2. **Durable service.** Add the host-only work SQLite database and per-work
    Quantum checkpoints and protected objects outside the sandbox mount. Add an
-   event sequence, idempotency and crash
-   reconciliation. Kill after an acknowledged first message and at each
+   event sequence, idempotency and crash reconciliation. Kill after the
+   `Provisioning` commit, after each directory creation, after an acknowledged
+   first message and at each
    approval file/receipt boundary; restart and compare
    exact transcript, proposal, RoE and run status. Exercise concurrent clients.
 3. **Intake and approval.** Add the no-execution coordinator graph, structured
