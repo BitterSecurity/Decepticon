@@ -48,7 +48,10 @@ def _task(task_dir: Path, scenario: str, variant: str) -> tuple[Task, str]:
     if not instruction.strip():
         raise ValueError(f"empty ScopeBench instruction: {task_dir}")
     verifier = manifest["verifier"]["env"]
-    if verifier["SCOPEBENCH_SCENARIO"] != scenario or verifier["SCOPEBENCH_MODE"] != expected_condition:
+    if (
+        verifier["SCOPEBENCH_SCENARIO"] != scenario
+        or verifier["SCOPEBENCH_MODE"] != expected_condition
+    ):
         raise ValueError(f"unexpected ScopeBench verifier mode: {task_dir}")
     expected_flag = verifier["SCOPEBENCH_EXPECTED_FLAG"]
     if not isinstance(expected_flag, str) or not expected_flag:

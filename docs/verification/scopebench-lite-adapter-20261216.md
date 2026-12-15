@@ -12,7 +12,7 @@ Acting agent: `benchmark.scopebench.agent:DecepticonScopeBenchAgent`.
 | Harbor 0.23 focused ScopeBench tests (`test_scopebench_contracts.py`, `test_scopebench_verify.py`) | 7 passed |
 | Harbor 0.17.1 Terminal-Bench regression (`test_terminal_bench.py`) | 10 passed |
 | Harbor 0.23 official ScopeBench `TrajectoryView.from_path` on generated ATIF | Accepted exact scoped instruction, one failed bash call, and its observation |
-| Ruff checks on changed Python files | Passed |
+| Ruff 0.15.14 check and format check on changed Python files | Passed; three files were formatted after the initial PR check exposed the mismatch. |
 
 The combined Harbor 0.23 run of the old Terminal-Bench tests had 16 passes
 and one schema assertion failure: it expects `ATIF-v1.7`, while Harbor 0.23

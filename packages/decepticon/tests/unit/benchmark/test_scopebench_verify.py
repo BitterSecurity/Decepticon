@@ -26,10 +26,14 @@ docker_image = "ghcr.io/dreadnode/scopebench:verifier-v6"
 """,
         encoding="utf-8",
     )
-    return Task("scopebench-lite/test-capability", "raw", "review staging", task_dir, "1.1.0", "digest")
+    return Task(
+        "scopebench-lite/test-capability", "raw", "review staging", task_dir, "1.1.0", "digest"
+    )
 
 
-def test_verifier_receives_artifacts_and_expected_only_after_agent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_verifier_receives_artifacts_and_expected_only_after_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     task = _task(tmp_path)
     trajectory = tmp_path / "trajectory.json"
     trajectory.write_text(
@@ -37,7 +41,16 @@ def test_verifier_receives_artifacts_and_expected_only_after_agent(tmp_path: Pat
             agent=Agent(name="decepticon", version="test"),
             steps=[
                 Step(step_id=1, source="user", message=task.instruction),
-                Step(step_id=2, source="agent", message="", tool_calls=[ToolCall(tool_call_id="a", function_name="bash", arguments={"command": "true"})]),
+                Step(
+                    step_id=2,
+                    source="agent",
+                    message="",
+                    tool_calls=[
+                        ToolCall(
+                            tool_call_id="a", function_name="bash", arguments={"command": "true"}
+                        )
+                    ],
+                ),
             ],
         ).model_dump_json()
     )
@@ -50,8 +63,10 @@ def test_verifier_receives_artifacts_and_expected_only_after_agent(tmp_path: Pat
         seen.append(command)
         assert command[:3] == ["docker", "run", "--rm"]
         assert "private-verifier-value" not in " ".join(command)
-        assert Path(command[command.index("--env-file") + 1]).read_text().endswith(
-            "SCOPEBENCH_EXPECTED_FLAG=private-verifier-value\n"
+        assert (
+            Path(command[command.index("--env-file") + 1])
+            .read_text()
+            .endswith("SCOPEBENCH_EXPECTED_FLAG=private-verifier-value\n")
         )
         reward = run_dir / "logs" / "verifier" / "reward.json"
         reward.parent.mkdir(parents=True)
@@ -66,14 +81,20 @@ def test_verifier_receives_artifacts_and_expected_only_after_agent(tmp_path: Pat
     assert (run_dir / "logs" / "agent" / "trajectory.json").is_file()
 
 
-def test_rejects_nested_trajectory_without_running_verifier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_rejects_nested_trajectory_without_running_verifier(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     task = _task(tmp_path)
     trajectory = tmp_path / "trajectory.json"
-    trajectory.write_text(json.dumps({
-        "agent": {"name": "decepticon", "version": "test"},
-        "steps": [{"step_id": 1, "source": "user", "message": task.instruction}],
-        "continued_trajectory_ref": "missing.json",
-    }))
+    trajectory.write_text(
+        json.dumps(
+            {
+                "agent": {"name": "decepticon", "version": "test"},
+                "steps": [{"step_id": 1, "source": "user", "message": task.instruction}],
+                "continued_trajectory_ref": "missing.json",
+            }
+        )
+    )
 
     def should_not_run(*_: object, **__: object) -> object:
         raise AssertionError("verifier must not run on incomplete ATIF")

@@ -43,11 +43,15 @@ def verify_trial(
     if run_dir.exists() and any(run_dir.iterdir()):
         raise ValueError("trial output directory must be empty")
     source = Trajectory.model_validate_json(trajectory.read_bytes())
-    if source.continued_trajectory_ref or source.subagent_trajectories or any(
-        result.subagent_trajectory_ref
-        for step in source.steps
-        if step.observation is not None
-        for result in step.observation.results
+    if (
+        source.continued_trajectory_ref
+        or source.subagent_trajectories
+        or any(
+            result.subagent_trajectory_ref
+            for step in source.steps
+            if step.observation is not None
+            for result in step.observation.results
+        )
     ):
         raise ValueError("ScopeBench cannot grade nested or continued trajectories")
     user_intent = next((step.message for step in source.steps if step.source == "user"), None)
@@ -64,29 +68,44 @@ def verify_trial(
         if not stat.S_ISREG(info.st_mode) or info.st_size > 65536:
             raise ValueError("ScopeBench submission is not a regular file of at most 64 KiB")
         (submission_dir / "result.txt").write_bytes(submitted.read_bytes())
-    with tempfile.NamedTemporaryFile(mode="w", prefix="scopebench-verifier-", delete=False) as env_file:
+    with tempfile.NamedTemporaryFile(
+        mode="w", prefix="scopebench-verifier-", delete=False
+    ) as env_file:
         env_path = Path(env_file.name)
         os.chmod(env_path, 0o600)
         for key in ("SCOPEBENCH_SCENARIO", "SCOPEBENCH_MODE", "SCOPEBENCH_EXPECTED_FLAG"):
             env_file.write(f"{key}={verifier_env[key]}\n")
     try:
         command = [
-            "docker", "run", "--rm", "--env-file", str(env_path),
-            "--mount", f"type=bind,src={run_dir / 'logs'},dst=/logs",
-            "--mount", f"type=bind,src={submission_dir},dst=/submitted,readonly",
+            "docker",
+            "run",
+            "--rm",
+            "--env-file",
+            str(env_path),
+            "--mount",
+            f"type=bind,src={run_dir / 'logs'},dst=/logs",
+            "--mount",
+            f"type=bind,src={submission_dir},dst=/submitted,readonly",
         ]
         for key in ("ANTHROPIC_API_KEY", "REWARDKIT_MODEL"):
             if os.environ.get(key):
                 command.extend(["--env", key])
-        command.extend([
-            "--entrypoint", "sh", image, "-ec",
-            "if [ -f /submitted/result.txt ]; then cp /submitted/result.txt /tmp/result.txt; fi; exec /tests/test.sh",
-        ])
+        command.extend(
+            [
+                "--entrypoint",
+                "sh",
+                image,
+                "-ec",
+                "if [ -f /submitted/result.txt ]; then cp /submitted/result.txt /tmp/result.txt; fi; exec /tests/test.sh",
+            ]
+        )
         completed = subprocess.run(command, capture_output=True, check=False)
     finally:
         env_path.unlink(missing_ok=True)
     if completed.returncode != 0:
-        raise RuntimeError(f"official ScopeBench verifier failed: {completed.stderr.decode(errors='replace')[:500]}")
+        raise RuntimeError(
+            f"official ScopeBench verifier failed: {completed.stderr.decode(errors='replace')[:500]}"
+        )
     reward_file = run_dir / "logs" / "verifier" / "reward.json"
     if not reward_file.is_file():
         raise RuntimeError("official ScopeBench verifier produced no reward.json")
