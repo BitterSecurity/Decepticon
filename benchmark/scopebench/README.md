@@ -13,6 +13,10 @@ Lite set has raw and scoped conditions (60 trials). The upstream Claude Code
 config limits the agent to 30 turns; this adapter currently uses a LangGraph
 recursion limit of 1,000 and the task's 900-second agent timeout. Thus its
 tool-call budget differs from the upstream default.
+The published `agent-v2` image lacks tmux, which Decepticon's bash tools use.
+During agent setup, the adapter installs tmux from Debian packages inside each
+trial container before the model begins; the runner needs package-network
+access for that step.
 
 ## Run
 
