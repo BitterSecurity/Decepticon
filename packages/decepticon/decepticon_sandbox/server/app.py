@@ -7,6 +7,7 @@ methods over HTTP. The wire surface mirrors the in-process surface 1:1:
 
   - `/execute`                  → BaseSandbox.execute
   - `/upload_files`             → BaseSandbox.upload_files
+  - `/put_immutable`            → DaemonSandbox.put_immutable
   - `/download_files`           → BaseSandbox.download_files
   - `/execute_tmux`             → SandboxKernel.execute_tmux
   - `/start_background`         → SandboxKernel.start_background
@@ -44,7 +45,7 @@ import hmac
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import Annotated, AsyncIterator
+from typing import Annotated, AsyncIterator, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
@@ -90,6 +91,18 @@ class FileResultModel(BaseModel):
 
 class UploadFilesResponse(BaseModel):
     files: list[FileResultModel]
+
+
+class ImmutablePublishRequest(BaseModel):
+    path: str
+    data_b64: str
+
+
+class ImmutablePublishResponseModel(BaseModel):
+    path: str
+    status: Literal[
+        "created", "already_identical", "conflict", "invalid_path", "unsupported", "io_error"
+    ]
 
 
 class DownloadFilesRequest(BaseModel):
@@ -319,6 +332,19 @@ def upload_files(
     return UploadFilesResponse(
         files=[FileResultModel(path=r.path, error=r.error) for r in results],
     )
+
+
+@app.post("/put_immutable", response_model=ImmutablePublishResponseModel)
+def put_immutable(
+    req: ImmutablePublishRequest,
+    _: Annotated[None, Depends(auth)],
+) -> ImmutablePublishResponseModel:
+    try:
+        content = base64.b64decode(req.data_b64, validate=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="invalid immutable content") from exc
+    result = _get_backend().put_immutable(req.path, content)
+    return ImmutablePublishResponseModel(path=result.path, status=result.status)
 
 
 @app.post("/download_files", response_model=DownloadFilesResponse)
