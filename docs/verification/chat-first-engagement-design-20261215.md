@@ -52,3 +52,6 @@ directory for each final path. The rename boundary makes a post-rename path
 verifiable on retry; the marker is not execution authority. The Rust
 implementation still needs migration, interrupted-publication and path-conflict
 tests before this transition can be used by a desktop client.
+An independent review found that ordinary POSIX rename can replace an existing
+empty final directory. The design now requires atomic no-replace publication,
+parent metadata flush and a conflict test for an empty occupied path.

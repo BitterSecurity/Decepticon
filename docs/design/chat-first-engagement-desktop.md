@@ -143,7 +143,12 @@ reference is a record, not proof of legal authorization.
 Path publication uses a random work nonce held in the host database. For each
 path, the service creates a sibling temporary directory, writes and flushes a
 marker containing the work ID, nonce and path kind, then renames the directory
-to its final name. Recovery accepts a final directory only when its marker
+to its final name with a platform no-replace operation. A plain POSIX `rename`
+can replace an existing empty directory and is forbidden here. If no atomic
+no-replace operation is available, publication fails closed. The service
+flushes the published directory and its parent metadata before advancing the
+database state. An occupied final path is a conflict, even when it is empty.
+Recovery accepts a final directory only when its marker
 matches the database and the path passes canonical and symlink checks. It can
 finish a missing sibling path after a crash. A temporary directory left before
 rename is not a registered work path. The marker checks identity; it grants no
