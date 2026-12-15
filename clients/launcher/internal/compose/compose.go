@@ -114,6 +114,13 @@ func (c *Compose) baseArgs() []string {
 	// use by another project" conflict on the next ops_start.
 	args = append(args, "-p", infracontrol.ComposeProjectName())
 	args = append(args, "-f", c.ComposeFile, "--env-file", c.EnvFile)
+	// Documented user override ($DECEPTICON_HOME/docker-compose.override.yml).
+	// Explicit `-f` disables Compose auto-discovery, so list it here or
+	// it is silently ignored. It merges over the base file; launcher
+	// overlays below stay last so launcher scalar/map invariants keep precedence.
+	if override, ok := infracontrol.UserComposeOverrideFile(c.ComposeFile); ok {
+		args = append(args, "-f", override)
+	}
 	if c.OverlayFile != "" {
 		args = append(args, "-f", c.OverlayFile)
 	}

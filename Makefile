@@ -117,7 +117,7 @@ dogfood: launcher
 	@ln -sfn $(CURDIR)/.env.example        $(DOGFOOD_HOME)/.env.example
 	@echo ""
 	@echo "[dogfood] Building images from local code (tag :dev)..."
-	DECEPTICON_VERSION=dev $(COMPOSE) --profile cli build
+	DECEPTICON_VERSION=dev $(COMPOSE) --profile cli --profile openshell build
 	@echo ""
 	@echo "[dogfood] Launching ./$(LAUNCHER_BIN) (DECEPTICON_HOME=$(DOGFOOD_HOME))"
 	@echo ""

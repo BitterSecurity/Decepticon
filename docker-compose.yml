@@ -554,6 +554,13 @@ services:
         condition: service_healthy
     networks:
       - decepticon-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://langgraph:2024/ok >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     restart: unless-stopped
 
   cli:

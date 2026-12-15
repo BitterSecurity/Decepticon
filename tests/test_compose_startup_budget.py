@@ -12,14 +12,9 @@ import pytest
 COMPOSE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
 
 
-@pytest.mark.parametrize("budget", [None, "", "600", "1200"])
-def test_health_startup_grace_respects_operator_budget(tmp_path: Path, budget: str | None) -> None:
+def _rendered_services(tmp_path: Path, env: dict[str, str]) -> dict:
     if shutil.which("docker") is None:
         pytest.skip("Docker CLI is unavailable")
-    env = os.environ.copy()
-    env.pop("DECEPTICON_STARTUP_TIMEOUT_SECONDS", None)
-    if budget is not None:
-        env["DECEPTICON_STARTUP_TIMEOUT_SECONDS"] = budget
     dotenv = tmp_path / ".env"
     dotenv.write_text("")
     result = subprocess.run(
@@ -42,7 +37,16 @@ def test_health_startup_grace_respects_operator_budget(tmp_path: Path, budget: s
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    services = json.loads(result.stdout)["services"]
+    return json.loads(result.stdout)["services"]
+
+
+@pytest.mark.parametrize("budget", [None, "", "600", "1200"])
+def test_health_startup_grace_respects_operator_budget(tmp_path: Path, budget: str | None) -> None:
+    env = os.environ.copy()
+    env.pop("DECEPTICON_STARTUP_TIMEOUT_SECONDS", None)
+    if budget is not None:
+        env["DECEPTICON_STARTUP_TIMEOUT_SECONDS"] = budget
+    services = _rendered_services(tmp_path, env)
     for name in ("litellm", "langgraph"):
         health = services[name]["healthcheck"]
         duration = health["start_period"]
@@ -53,3 +57,11 @@ def test_health_startup_grace_respects_operator_budget(tmp_path: Path, budget: s
         assert actual == int(budget or "600"), (name, duration)
         assert health["retries"] == 12
         assert health["test"][0] == "CMD"
+
+
+def test_time_window_resumer_health_probes_the_langgraph_service(tmp_path: Path) -> None:
+    health = _rendered_services(tmp_path, os.environ.copy())["time-window-resumer"]["healthcheck"]
+    probe = " ".join(health["test"])
+    assert not health.get("disable")
+    assert "http://langgraph:2024/ok" in probe
+    assert "localhost" not in probe

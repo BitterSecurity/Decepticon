@@ -869,6 +869,41 @@ def test_collect_requested_models_vllm_passes_through_qualified_id() -> None:
     assert "vllm/m" in collect_requested_models(env)
 
 
+_CUSTOM_OPENAI_ENV = {
+    "CUSTOM_OPENAI_API_BASE": "http://gateway.internal:8000/v1",
+    "CUSTOM_OPENAI_API_KEY": "gateway-key-without-vendor-prefix",
+    "CUSTOM_OPENAI_MODEL": "qwen3-coder",
+}
+
+
+def test_collect_requested_models_registers_onboarded_custom_openai_endpoint() -> None:
+    assert collect_requested_models(_CUSTOM_OPENAI_ENV) == {"custom/qwen3-coder"}
+    params = build_model_entry("custom/qwen3-coder")["litellm_params"]
+    assert params == {
+        "model": "openai/qwen3-coder",
+        "api_key": "os.environ/CUSTOM_OPENAI_API_KEY",
+        "api_base": "os.environ/CUSTOM_OPENAI_API_BASE",
+    }
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"CUSTOM_OPENAI_API_BASE": ""},
+        {"CUSTOM_OPENAI_MODEL": "none"},
+        {"CUSTOM_OPENAI_API_KEY": ""},
+        {"CUSTOM_OPENAI_API_KEY": "your-custom-key-here"},
+    ],
+)
+def test_collect_requested_models_skips_incomplete_custom_openai_endpoint(override) -> None:
+    assert collect_requested_models({**_CUSTOM_OPENAI_ENV, **override}) == set()
+
+
+def test_collect_requested_models_keeps_qualified_custom_openai_model() -> None:
+    env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": "custom/qwen3-coder"}
+    assert collect_requested_models(env) == {"custom/qwen3-coder"}
+
+
 def test_build_model_entry_vllm_uses_the_base_url_that_is_set(monkeypatch) -> None:
     """The emitted api_base must name whichever env var the operator set.
 

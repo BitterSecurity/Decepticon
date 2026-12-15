@@ -34,6 +34,10 @@ vi.mock("../commands/rolePurpose.js", () => ({
   rolePurpose: vi.fn(async (role: string) => role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
 }));
 
+vi.mock("../commands/assistantGraph.js", () => ({
+  assistantGraphRegistered: vi.fn(async () => true),
+}));
+
 vi.mock("../commands/planMode.js", () => ({
   assertRedApproved: vi.fn(async () => {}),
 }));
@@ -262,6 +266,25 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await result.current.selectAssistant("decepticon"); });
     expect(result.current.events.some((e) => e.content === "RED-ONLY-EVENT")).toBe(true);
     expect(result.current.events.some((e) => e.content === "BLUE-ONLY-EVENT")).toBe(false);
+  });
+
+  it("refuses to switch to Blue when the autobot graph is not registered on the server", async () => {
+    // Given a server without an autobot graph (e.g. the Rust Quantum
+    // server's closed registry, issue #1301).
+    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
+    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
+    const { result } = renderHook(() => useAgent());
+    const before = result.current.assistantId;
+
+    // When the operator tries to switch to Blue.
+    let switched: boolean | undefined;
+    await act(async () => { switched = await result.current.selectAssistant("autobot"); });
+
+    // Then the switch is refused before committing and the current mode stays.
+    expect(switched).toBe(false);
+    expect(result.current.assistantId).toBe(before);
+    expect(result.current.events.some((e) => e.content.includes("not registered on this server"))).toBe(true);
+    expect(result.current.error).toContain("not registered on this server");
   });
 
   it.each([["soundwave", "resume"], ["soundwave", "answerQuestion"], ["plugin-executor", "resume"], ["plugin-executor", "answerQuestion"], ["autobot", "resume"], ["autobot", "answerQuestion"]] as const)("isolates workflow namespaces for %s on submit and %s", async (assistant, method) => {
