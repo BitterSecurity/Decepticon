@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from "react";
+import { AgentAvatar } from "./agent-avatar";
+import { agents, coordinator } from "./avatars";
+import logo from "../../../assets/logo_banner.png";
+import { connection, sessions, type Connection, type Session } from "./quantum";
+
+type View = "chat" | "sessions" | "findings" | "agents";
+const views: { id: View; label: string; description: string }[] = [
+  { id: "chat", label: "Chat", description: "Talk to Decepticon" },
+  { id: "sessions", label: "Sessions", description: "Return to work" },
+  { id: "findings", label: "Findings", description: "Review evidence" },
+  { id: "agents", label: "Agents", description: "Meet the specialists" },
+];
+
+export function App() {
+  const [view, setView] = useState<View>("chat");
+  const [service, setService] = useState<Connection>({ state: "checking", detail: "Checking the local Rust service." });
+  const [engagement, setEngagement] = useState("");
+  const [namespace, setNamespace] = useState<"current" | "legacy">("current");
+  const [rows, setRows] = useState<Session[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [selectedAgent, setSelectedAgent] = useState(agents[0]?.id ?? "");
+  const scopeGeneration = useRef(0);
+
+  useEffect(() => { void connection().then(setService); }, []);
+  function changeScope() {
+    ++scopeGeneration.current;
+    setRows([]);
+    setSelected(null);
+    setError("");
+    setLoading(false);
+  }
+  async function refresh() {
+    const generation = ++scopeGeneration.current;
+    setLoading(true);
+    setError("");
+    setRows([]);
+    setSelected(null);
+    try {
+      const next = await sessions(engagement.trim(), namespace === "current" ? "/workspace" : `/workspace/${engagement.trim()}`);
+      if (generation === scopeGeneration.current) { setRows(next); setView("sessions"); }
+    } catch (cause) {
+      if (generation === scopeGeneration.current) setError(cause instanceof Error ? cause.message : "Could not read local sessions.");
+    } finally { if (generation === scopeGeneration.current) setLoading(false); }
+  }
+
+  const current = rows.find(row => row.threadId === selected);
+  const activeAgent = agents.find(agent => agent.id === selectedAgent) ?? agents[0];
+  return <div className="app-shell">
+    <nav className="rail" aria-label="Main navigation">
+      <div className="brand"><img src={logo} alt="Decepticon" /></div>
+      <div className="nav-group"><span className="rail-kicker">WORKSPACE</span>
+        {views.map(item => <button key={item.id} className={view === item.id ? "nav-item active" : "nav-item"} type="button" aria-current={view === item.id ? "page" : undefined} onClick={() => setView(item.id)}>
+          <span className="nav-symbol" aria-hidden="true">{item.id === "chat" ? "◈" : item.id === "sessions" ? "◷" : item.id === "agents" ? "✳" : "◇"}</span><span><strong>{item.label}</strong><small>{item.description}</small></span>
+        </button>)}
+      </div>
+      <div className="rail-footer"><span className={`status-light ${service.state}`} /><span><strong>Local runtime</strong><small>{service.state === "available" ? "API responsive" : service.state === "checking" ? "Checking" : "Unavailable"}</small></span></div>
+    </nav>
+    <main className="main-panel">
+      <header className="topbar"><div className="topbar-path">DECEPTICON <span>/</span> {view.toUpperCase()}</div><div className="topbar-meta">LOCAL WORKSPACE <span className="topbar-dot" /> PRIVATE TO THIS DEVICE</div></header>
+      {view === "chat" && <section className="chat-view" aria-label="Decepticon chat">
+        <div className="chat-intro"><div className="avatar-halo"><AgentAvatar definition={coordinator} color="#e49a7c" size={164} label="Decepticon coordinator" /></div><span className="eyebrow">YOUR SECURITY COMPANION</span><h1>What are we looking into?</h1><p>Start with a question, an authorized target, or a session you want to continue. Decepticon will keep the work and evidence together.</p></div>
+        <div className="chat-spacer" />
+        <div className="composer-wrap"><label className="composer" htmlFor="chat-draft"><textarea id="chat-draft" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask Decepticon about your authorized work…" rows={2} /><button type="button" disabled aria-label="Send message">↗</button></label><p className="composer-note">Messages become available after an owned local session is connected. This draft is not sent.</p></div>
+      </section>}
+      {view === "sessions" && <section className="content-view" aria-label="Sessions"><div className="section-heading"><span className="eyebrow">CONTINUE THE THREAD</span><h1>Sessions</h1><p>Read existing Rust Quantum sessions for one engagement. These records are unverified server metadata until the desktop owns the service.</p></div>
+        {error && <p className="alert" role="alert">{error}</p>}
+        {rows.length === 0 && !loading ? <div className="empty-state"><span className="empty-symbol">◷</span><h2>No sessions loaded</h2><p>Enter an engagement in the workbench, then read its local session history.</p></div> : <div className="session-list">{rows.map(row => <button key={row.threadId} type="button" className={selected === row.threadId ? "session-row selected" : "session-row"} onClick={() => setSelected(row.threadId)}><span><strong>{row.assistantId}</strong><small>{row.threadId}</small></span><span className="session-time">{row.status}<small>{new Date(row.updatedAt).toLocaleString()}</small></span></button>)}</div>}
+      </section>}
+      {view === "findings" && <section className="content-view" aria-label="Findings"><div className="section-heading"><span className="eyebrow">EVIDENCE FIRST</span><h1>Findings</h1><p>Verified and suspected findings will retain their source revision, scope and reviewer. No provider finding is connected yet.</p></div><div className="empty-state"><span className="empty-symbol">◇</span><h2>No findings loaded</h2><p>Finding data will come from the selected local Decepticon session, with its evidence and verification state.</p></div></section>}
+      {view === "agents" && <section className="content-view agents-view" aria-label="Agents"><div className="section-heading"><span className="eyebrow">THE SPECIALIST TEAM</span><h1>Meet the agents</h1><p>{agents.length} specialists from the current Rust Quantum role roster. Pick one to see its glass avatar and area of work.</p></div><div className="agent-layout"><div className="agent-grid">{agents.map(agent => <button key={agent.id} type="button" className={activeAgent?.id === agent.id ? "agent-card selected" : "agent-card"} onClick={() => setSelectedAgent(agent.id)} aria-pressed={activeAgent?.id === agent.id}><AgentAvatar definition={agent.definition} color={agent.color} size={70} label="" still /><span>{agent.label}</span></button>)}</div>{activeAgent && <div className="agent-detail"><div className="agent-detail-avatar"><AgentAvatar definition={activeAgent.definition} color={activeAgent.color} size={180} label={`${activeAgent.label} avatar`} /></div><span className="eyebrow">QUANTUM SPECIALIST</span><h2>{activeAgent.label}</h2><p>{activeAgent.description}</p><small>Avatar preview only. Agent activity appears here after a local run is connected.</small></div>}</div></section>}
+    </main>
+    <aside className="workbench" aria-label="Local workbench"><div className="workbench-head"><span className="eyebrow">WORKBENCH</span><h2>Local service</h2><p className="service-detail">{service.detail}</p><button type="button" className="quiet-button" onClick={() => { setService({ state: "checking", detail: "Checking the local Rust service." }); void connection().then(setService); }}>Check again</button></div>
+      <form className="scope-form" onSubmit={event => { event.preventDefault(); void refresh(); }}><h3>Session scope</h3><label htmlFor="engagement">Engagement</label><input id="engagement" value={engagement} onChange={event => { changeScope(); setEngagement(event.target.value); }} placeholder="local-review" autoComplete="off" /><label htmlFor="namespace">Runtime workspace</label><select id="namespace" value={namespace} onChange={event => { changeScope(); setNamespace(event.target.value as "current" | "legacy"); }}><option value="current">Current · /workspace</option><option value="legacy">Legacy · /workspace/engagement</option></select><button className="primary-button" disabled={loading || service.state !== "available"} type="submit">{loading ? "Reading…" : "Read sessions"}</button><p>Reading does not start a run or grant execution.</p></form>
+      <div className="workbench-section"><span className="eyebrow">SELECTED SESSION</span>{current ? <><h3>{current.assistantId}</h3><p className="mono">{current.threadId}</p><div className="state-pill">{current.status}</div><p>Transcript and run controls require a verified local service binding.</p></> : <p>Choose a session to inspect its state and evidence.</p>}</div>
+      <div className="workbench-bottom">Decepticon OSS <span>·</span> Local preview</div>
+    </aside>
+  </div>;
+}

@@ -1,0 +1,15 @@
+# OSS desktop source preview · 2026-12-15
+
+Base: Decepticon OSS `origin/main` at `37498c82d828f00a3c81211ae6f0ae5fa859e984`, after a fresh fetch. The separate Manul and SaaS source trees were read for design; no SaaS product code was copied. The initial desktop source lives in `clients/desktop`.
+
+| Check | Result |
+| --- | --- |
+| `npm ci --no-audit --no-fund` | Exit 0, 224 packages installed from the updated npm lockfile. An earlier attempt failed because the shared npm cache missed content; `npm cache verify` repaired the index before the successful install. |
+| `bash /home/catow/.local/bin/with-build-slot npm run build -w clients/desktop` | Exit 0 after adding Vite asset types; TypeScript and Vite production frontend build passed, 19 modules transformed. |
+| Local browser at 1280×800 | Chromium rendered the chat entry and, against a one-session local Quantum HTTP fixture, the session list and selected workbench. Browser screenshot: `/mnt/c/Users/catow/Pictures/Screenshots/decepticon-oss-desktop-initial-20261215.png` and `decepticon-oss-desktop-sessions-20261215.png`. |
+| Ego Lite desktop flow | Ego Lite loaded the same local preview, entered `local-review`, read the fixture-backed session and selected it. A first Ego bootstrap failed transiently; the retry succeeded. Screenshot: `/mnt/c/Users/catow/Pictures/Screenshots/decepticon-oss-desktop-ego-1280-20261215.png`, SHA-256 `d283c3420e2cc63992eb7adc7d80640e485d33097f4b86ecae463a328168be5c`. |
+| `npm run build -w clients/desktop` after glass avatar integration | Exit 0; TypeScript and Vite production build passed, 69 modules transformed. The coordinator and 18 specialist roles use `open-bot-avatar` 0.5.2 and its glass material. |
+| `cargo +1.100 check -p decepticon-oss-desktop --manifest-path clients/desktop/src-tauri/Cargo.toml` through the shared build slot | Exit 0 after making the Tauri command return type public. This checks the Rust desktop host, not a packaged Windows installer. |
+| Ego Lite avatar flow at 1280×800 | The Agents view rendered 18 cards with 18 canvas thumbnails and one selected detail canvas. Selecting Exploit changed the selected card and detail heading. The live glass renderer is visible in `/mnt/c/Users/catow/Pictures/Screenshots/decepticon-oss-glass-all-agents-1280-20261215.png`; the selection result is in `decepticon-oss-glass-exploit-1280-20261215.png`. The chat coordinator was captured in `decepticon-oss-glass-chat-20261215.png`. The browser's initial 907×700 window was changed to 1280×800 through CDP before the final desktop screenshot. |
+
+The fixture returned protocol version 1 and one `decepticon` thread in `local-review` and `/workspace`. It proves renderer and scoped read behavior against the development proxy, not real Quantum persistence or service ownership. The Tauri host compiles but has not been run or packaged on Windows. The installed Windows build, chat transport, run controls, evidence and release gates in the [design](../design/oss-desktop-app.md) remain open.

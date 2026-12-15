@@ -1,0 +1,31 @@
+# Decepticon OSS desktop app
+
+Status: in implementation, 2026-12-15. Baseline: OSS `37498c82`, SaaS desktop `36726ffc`, Manul `d42a31bd` plus the MANUL-053/054 integration branch. The product is a separate, publicly sourced Decepticon desktop app. Manul may later read its verified local status without owning its runs.
+
+## User result and boundaries
+
+The user can work with the same Decepticon engagements, conversations, runs, findings, evidence and progress available through the CLI/TUI, in a native desktop app. A Decepticon avatar and chat are the primary way to start and steer work. A persistent adjacent workbench shows the run phase, approval requests, agent activity and source-linked findings without making the user reconstruct them from chat. The UI offers session recovery, explicit authorization, optional Ghidra/BloodHound/browser capabilities and a local-only profile. It does not require SaaS sign-in, organization, billing or hosted storage. Rust owns the native host, session transport and privileged tools; React renders the desktop view. The Quantum runtime remains the provider of record. The current default Python runtime and the opt-in Rust server are distinguished until parity is verified.
+
+## Reuse assessment
+
+| Source | Reuse | Constraint |
+| --- | --- | --- |
+| Manul `src/desktop/saas-glass` | Liquid Glass component and tokens are MIT licensed by Fan Li; preserve its notice if copied. | The Manul app's other artwork and code have separate provenance and must not be assumed redistributable. |
+| [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) 0.5.2 | Use its glass material for the coordinator and all standard Quantum specialists, with one shape per role. | MIT license notice is bundled with the copied gallery definitions. Material rendering needs WebGL2 and falls back to the library's simpler renderer where unavailable. |
+| Manul `glass-navigation.css` and desktop layout | Use the interaction and focus treatment as a design reference. | Implement Decepticon navigation for its own information hierarchy and keep readable fallbacks for reduced transparency. |
+| SaaS `packages/product-ui` Run and Findings workspaces | Use the conversation/workbench and list/detail hierarchy. | The private package is not an OSS dependency. Port only code whose publication rights and dependencies are reviewed. |
+| OSS `clients/cli` and `clients/shared/streaming` | Share the Quantum event and session semantics, including interrupted, paused and resumed runs. | A web rendering cannot claim completion from a stream disconnect. |
+| OSS `runtime/quantum-agent` | Rust server, typed local session CLI and provider-owned checkpoints. | Current `quantum_local` metadata is unverified and read only. The Rust runtime has not passed full CLI/TUI parity. |
+| [ARTEX global edition](https://github.com/artex-global/artex-global) (checked 2026-12-15) | Its documented dashboard, findings and human-in-the-loop chat show the value of keeping task progress and evidence visible beside chat. | Use the information hierarchy as research, not its AGPL code or visual assets. The user's selected ARTEX fork is unconfirmed. |
+
+Chat is the lowest-friction entry for a request or follow-up, but a security operator also needs durable, inspectable state. A message can summarize a finding; the finding card must still show its scope, verification state and exact evidence revision. A message can say an agent is working; the workbench must still show the actual run ID, phase and pause/cancel state. The avatar reflects confirmed host state and never invents progress from a model reply. The roster currently contains 18 standard specialists; the UI reads the role IDs and descriptions from `role_roster.json`, so the earlier assumption of 16 is not embedded in the app. Idle avatar motion does not imply agent activity.
+
+## Types and ownership
+
+`DesktopInstallation` binds one selected executable, server process and local workspace. `EngagementSelection` binds one engagement and runtime namespace. `SessionView` is a typed projection of provider-owned thread/run state, and `FindingView` references a provider artifact revision and independent verification state. The desktop host stores grants and selection; Quantum stores checkpoints, messages, runs and artifacts. A session read cursor never grants start, resume, cancel, model disclosure or tool execution. The renderer receives projections and opaque IDs, not a path or auth secret.
+
+The app starts with a locally useful desktop shell and read-only session observation. Development uses a web preview against the real local Quantum API for fast desktop QA; the packaged app uses a Rust host transport. The preview is explicitly labeled unverified until the owned service contract passes. The app's Run, Findings and optional tools advance as separately verifiable units, but release acceptance covers the complete flow.
+
+## Release acceptance
+
+Measure a real session from creation through progress, pause/reconnect, finding source and restart in a packaged Windows WebView2 app. Verify scope, ownership, workspace replacement, bounded payloads, cancellation, model/tool grants, optional tool availability, artifact provenance, local persistence and a signed installer/update. Preserve local profiles during upgrade. Audit licenses and assets and publish the source with matching binary receipts. Hosted CI is not an acceptance substitute while account billing prevents Actions from running.
