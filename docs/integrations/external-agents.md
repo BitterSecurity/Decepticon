@@ -18,8 +18,10 @@ Coding agent  ──MCP stdio──▶  decepticon mcp serve  ──container ex
 The bridge is a thin control plane. The red-team work runs inside the
 Decepticon LangGraph server. The MCP layer translates tool calls into
 LangGraph runs (`decepticon.mcp_server`) and reads persisted transcript/state.
-Its current findings tool only reads `graph.json` and does not expose the
-canonical `findings/FIND-*.md` or `report/` artifacts.
+Its findings tool summarizes the canonical `findings/{severity}_{number}_{slug}.md`
+artifacts (and legacy `FIND-NNN.md`) from the engagement workspace, and falls back
+to the legacy `graph.json` (with full SARIF export) when that file exists. The
+engagement-level `report/` synthesis is not exposed.
 
 ## Tools
 
@@ -32,8 +34,8 @@ canonical `findings/FIND-*.md` or `report/` artifacts.
 | `decepticon_transcript` | Read the orchestrator narrative incrementally (watch) |
 | `decepticon_watch` | Tail the live sub-agent stream for a few seconds |
 | `decepticon_engagement_state` | Inspect OPPLAN / objectives / scope / phase |
-| `decepticon_engagement_status` | Latest run status + whether `graph.json` is visible |
-| `decepticon_engagement_findings` | `graph.json` summary / SARIF when that file is visible |
+| `decepticon_engagement_status` | Latest run status + whether findings exist (canonical `findings/*.md` or legacy `graph.json`) |
+| `decepticon_engagement_findings` | Findings summary: canonical `findings/*.md` counts, or `graph.json` summary / SARIF when that file is visible |
 | `decepticon_cancel_engagement` | Stop the active run |
 | `decepticon_blue_status` | Read receiver and monitor metrics |
 | `decepticon_blue_sources` / `decepticon_blue_events` | Read delivered sources and cursor-based target events |

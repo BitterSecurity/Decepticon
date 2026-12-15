@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 from decepticon.mcp_server.config import ServerConfig
 from decepticon.mcp_server.engagements import EngagementClient
 from decepticon.mcp_server.findings import (
+    load_canonical_findings,
     load_findings_graph,
     summarize_findings,
 )
@@ -171,7 +172,8 @@ def register_lifecycle_tools(
 
         ``status`` is the LangGraph run status (``pending``/``running``/
         ``success``/``error``/``timeout``/``interrupted``/``none``). Pass
-        ``engagement_name`` to also learn whether findings have been persisted.
+        ``engagement_name`` to also learn whether findings exist (canonical
+        ``findings/*.md`` documents or a persisted ``graph.json``).
         """
         if os.environ.get("DECEPTICON_ENGAGEMENT"):
             await selected_thread_state(engagements, thread_id)
@@ -182,9 +184,10 @@ def register_lifecycle_tools(
         if engagement_name and is_valid_engagement_label(engagement_name):
             # An engagement this stack cannot hold has no findings to read here.
             with contextlib.suppress(EngagementBindingError):
-                findings_available = (
-                    Path(resolve_workspace_path(engagement_name)) / "graph.json"
-                ).exists()
+                workspace = Path(resolve_workspace_path(engagement_name))
+                findings_available = (workspace / "graph.json").exists() or (
+                    load_canonical_findings(engagement_name) != []
+                )
         return StatusResult(
             thread_id=thread_id,
             run_id=run_id,
@@ -200,7 +203,9 @@ def register_lifecycle_tools(
 
         Returns counts by SARIF level plus, when ``include_sarif`` is true, the
         complete SARIF v2.1.0 document. ``available`` is false until the
-        orchestrator persists findings.
+        engagement records findings: canonical ``findings/{severity}_{number}_{slug}.md``
+        documents (and legacy ``FIND-NNN.md``) are summarized when present; a
+        persisted ``graph.json`` additionally enables the SARIF export.
         """
         graph = load_findings_graph(engagement_name)
         return summarize_findings(
