@@ -3,10 +3,13 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 )
 
 type dockerMount struct {
@@ -55,7 +58,13 @@ func checkDesktopSandboxMount(stackName, expected string) error {
 		container += "-" + stackName
 	}
 	container += "-sandbox"
-	out, err := exec.Command("docker", "inspect", "--type", "container", "--format", "{{json .Mounts}}", container).CombinedOutput()
+	rt, err := containerruntime.Detect()
+	if err != nil {
+		return fmt.Errorf("inspect existing sandbox: %w", err)
+	}
+	cmd := exec.Command(rt.ContainerBin(), "inspect", "--type", "container", "--format", "{{json .Mounts}}", container)
+	cmd.Env = rt.Apply(os.Environ())
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if strings.Contains(string(out), "No such object") || strings.Contains(string(out), "No such container") {
 			return nil

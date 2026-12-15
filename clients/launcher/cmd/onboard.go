@@ -183,10 +183,18 @@ func opencodeEnvValues(zenKey, goKey string) map[string]string {
 // systemCheckGroup renders the host-environment snapshot as the first
 // step of onboarding. It detects OS/architecture (so the user sees the
 // machine is recognized — be it Windows, macOS, a Linux pentest distro,
-// or a Raspberry Pi) and the Docker readiness state, with OS-specific
+// or a Raspberry Pi) and the container runtime readiness state, with OS-specific
 // remediation when something is missing. It never blocks: credentials
-// can be configured before Docker is sorted out.
+// can be configured before the runtime is sorted out.
 func systemCheckGroup(sys platform.SystemInfo) *huh.Group {
+	return huh.NewGroup(
+		huh.NewNote().
+			Title("System Check").
+			Description(systemCheckDescription(sys)),
+	)
+}
+
+func systemCheckDescription(sys platform.SystemInfo) string {
 	var b strings.Builder
 
 	osLine := sys.OSLabel() + "  (" + sys.Arch + ")"
@@ -195,32 +203,23 @@ func systemCheckGroup(sys platform.SystemInfo) *huh.Group {
 	}
 	b.WriteString("OS       " + osLine + "\n")
 
-	docker := "not installed"
-	if sys.DockerInstalled {
-		docker = "installed"
-		if sys.DockerRunning {
-			docker += " · running"
-		} else {
-			docker += " · stopped"
-		}
+	runtimeStatus := "unavailable"
+	if sys.Runtime.Name != "" {
+		runtimeStatus = sys.Runtime.Name + " · running"
 		if sys.ComposeAvailable {
-			docker += " · compose v2"
+			runtimeStatus += " · compose"
 		}
 	}
-	b.WriteString("Docker   " + docker + "\n\n")
+	b.WriteString("Runtime  " + runtimeStatus + "\n\n")
 
 	if sys.Ready() {
 		b.WriteString("This system is ready to run Decepticon.")
 	} else {
-		b.WriteString(sys.DockerHint() + "\n")
-		b.WriteString("You can still configure credentials now and sort out Docker before launching.")
+		b.WriteString(sys.RuntimeHint() + "\n")
+		b.WriteString("You can still configure credentials now and sort out the container runtime before launching.")
 	}
 
-	return huh.NewGroup(
-		huh.NewNote().
-			Title("System Check").
-			Description(b.String()),
-	)
+	return b.String()
 }
 
 func runOnboard(cmd *cobra.Command, args []string) error {
@@ -317,7 +316,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 
 	// Probe the host environment so the wizard can confirm — up front —
 	// that this machine (whatever OS/arch it is) can actually run the
-	// Docker stack, and surface remediation before the user spends time
+	// container stack, and surface remediation before the user spends time
 	// entering credentials.
 	sysInfo := platform.Detect()
 

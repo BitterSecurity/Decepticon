@@ -40,7 +40,7 @@ func (c *Compose) recoverAllocatedPort(args []string, port string) error {
 		} `json:"services"`
 	}
 	configArgs := append(c.baseArgs(), args[:slices.Index(args, "up")]...)
-	output, _, err := c.networkRecoveryOutput(append(configArgs, "config", "--format", "json"))
+	output, _, err := c.networkRecoveryOutput(c.Runtime.Bin, append(configArgs, "config", "--format", "json"))
 	if err != nil {
 		return fmt.Errorf("read published ports: %w", err)
 	}
@@ -83,7 +83,7 @@ func (c *Compose) recoverAllocatedPort(args []string, port string) error {
 		// changing the installation or reporting a successful remap.
 		previousEnv := c.ExtraEnv
 		c.ExtraEnv = append(slices.Clone(previousEnv), key+"="+value)
-		changed, _, renderErr := c.networkRecoveryOutput(append(configArgs, "config", "--format", "json"))
+		changed, _, renderErr := c.networkRecoveryOutput(c.Runtime.Bin, append(configArgs, "config", "--format", "json"))
 		c.ExtraEnv = previousEnv
 		if renderErr != nil {
 			listener.Close()

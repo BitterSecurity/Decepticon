@@ -105,12 +105,16 @@ func runRemove(cmd *cobra.Command, args []string) error {
 	}
 	c.RemoveOrphanedCLI()
 
-	// Phase 2: Remove Docker images
-	ui.Info("Removing Docker images...")
-	out, err := exec.Command("docker", "images", "--format", "{{.Repository}}:{{.Tag}}", "--filter", "reference=*decepticon*").Output()
+	// Phase 2: Remove images from the same engine that ran the stack.
+	ui.Info("Removing container images...")
+	images := exec.Command(c.Runtime.ContainerBin(), "images", "--format", "{{.Repository}}:{{.Tag}}", "--filter", "reference=*decepticon*")
+	images.Env = c.Runtime.Apply(os.Environ())
+	out, err := images.Output()
 	if err == nil {
 		for _, img := range strings.Fields(strings.TrimSpace(string(out))) {
-			_ = exec.Command("docker", "rmi", "-f", img).Run()
+			removeImage := exec.Command(c.Runtime.ContainerBin(), "rmi", "-f", img)
+			removeImage.Env = c.Runtime.Apply(os.Environ())
+			_ = removeImage.Run()
 		}
 	}
 

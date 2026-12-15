@@ -1,9 +1,51 @@
 package runtime
 
 import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestDetectContextStopsStalledEngineProbe(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte("#!/bin/sh\n/bin/sleep 5\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("DECEPTICON_CONTAINER_RUNTIME", "podman")
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	_, err := DetectContext(ctx)
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(started) > time.Second {
+		t.Fatalf("stalled engine did not honor deadline: %v", err)
+	}
+}
+
+func TestDetectPodmanComposeWrapperKeepsEngineBinary(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"podman":         "#!/bin/sh\ncase \"$*\" in 'compose --help') exit 1 ;; esac\nexit 0\n",
+		"podman-compose": "#!/bin/sh\nexit 0\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("DECEPTICON_CONTAINER_RUNTIME", "podman")
+	rt, err := Detect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rt.Bin != filepath.Join(dir, "podman-compose") || rt.ContainerBin() != filepath.Join(dir, "podman") || len(rt.ComposeArgs) != 0 {
+		t.Fatalf("wrapper split lost: Compose=%q Engine=%q Args=%v", rt.Bin, rt.ContainerBin(), rt.ComposeArgs)
+	}
+}
 
 func TestRuntime_String_OnlyName(t *testing.T) {
 	r := Runtime{Name: "docker"}
