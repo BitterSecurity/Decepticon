@@ -35,9 +35,23 @@ and [handle-based security descriptor operations](https://learn.microsoft.com/en
   the split.
 - `tests/work_store_private_windows.rs` now checks the protected DACL and
   current-owner/SYSTEM full-access entries on the home, state, engagements,
-  and SQLite paths. Its native execution is pending the C: headroom recovery.
+  and SQLite paths. The first exact-head native run compiled in 1m06s, then
+  failed 0/1 because `WorkStore::open` rejected `engagements/index.sqlite`
+  as `UnsafePath`.
+- A disposable native Windows ACL fixture showed that a newly created file's
+  owner matches the current token user SID. When given the original protected
+  `OICI` DACL, Windows reported `D:PAI(A;;FA;;;SY)(A;;FA;;;user)` for the
+  file: it removed both inheritance flags. The runtime now uses inheritable
+  ACEs for directories and non-inheritable ACEs for SQLite files, while
+  retaining the owner, reparse-point, protected-DACL and exact-ACE checks.
+  The integration test now asserts those ACE flags.
+- C: reached 1.8 GiB free after native compilation. Reversible NTFS
+  compression of generated `.rlib`, `.rmeta`, `.pdb`, `.o` and `.lib` files
+  in the task-specific target recovered it to 3.53 GiB. The latest test
+  executable and source evidence were preserved. The shared build slot's
+  5 GiB C: minimum still blocks a corrected native rerun; no pass is claimed.
 
-The native ACL and held-path behavior has not been executed or measured at
-the final commit. After C: recovers, rerun the native work-store tests and a
+The corrected ACL behavior has not been executed at the final commit. After
+C: recovers, rerun the native integration test, native work-store tests and a
 current-head check through the shared slot. Then rerun the Linux focused
 work-store tests and Clippy. This branch is not yet merge-ready.

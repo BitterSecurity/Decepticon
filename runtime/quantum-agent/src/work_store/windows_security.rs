@@ -108,7 +108,7 @@ pub(super) fn ensure_directory_held(path: &Path) -> Result<Vec<File>> {
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
     let mut held = open_chain(parent)?;
-    let descriptor = private_descriptor()?;
+    let descriptor = private_descriptor(true)?;
     let attributes = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: descriptor.0,
@@ -131,7 +131,7 @@ pub(super) fn protect_path(path: &Path, directory: bool) -> Result<()> {
             .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?,
     )?;
     let file = open_handle(path, directory, READ_ACCESS | WRITE_DAC, false)?;
-    let descriptor = private_descriptor()?;
+    let descriptor = private_descriptor(directory)?;
     let desired = descriptor.dacl()?;
     verify_owner(&file, path)?;
     // SAFETY: desired points inside a live private security descriptor.
@@ -254,8 +254,9 @@ impl LocalSecurityDescriptor {
     }
 }
 
-fn private_descriptor() -> Result<LocalSecurityDescriptor> {
-    let sddl = format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;{})", user_sid()?);
+fn private_descriptor(directory: bool) -> Result<LocalSecurityDescriptor> {
+    let flags = if directory { "OICI" } else { "" };
+    let sddl = format!("D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;{})", user_sid()?);
     let wide = sddl.encode_utf16().chain([0]).collect::<Vec<_>>();
     let mut pointer = null_mut();
     // SAFETY: the string is terminated and pointer receives an allocated descriptor.

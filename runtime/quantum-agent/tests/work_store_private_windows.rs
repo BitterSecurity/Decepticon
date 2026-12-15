@@ -8,9 +8,9 @@ use windows_sys::Win32::{
     Security::{
         ACCESS_ALLOWED_ACE, ACL,
         Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT},
-        CreateWellKnownSid, DACL_SECURITY_INFORMATION, EqualSid, GetAce,
-        GetSecurityDescriptorControl, OWNER_SECURITY_INFORMATION, PSID, SE_DACL_PROTECTED,
-        WinLocalSystemSid,
+        CONTAINER_INHERIT_ACE, CreateWellKnownSid, DACL_SECURITY_INFORMATION, EqualSid, GetAce,
+        GetSecurityDescriptorControl, OBJECT_INHERIT_ACE, OWNER_SECURITY_INFORMATION, PSID,
+        SE_DACL_PROTECTED, WinLocalSystemSid,
     },
     Storage::FileSystem::FILE_ALL_ACCESS,
 };
@@ -75,6 +75,12 @@ fn assert_private_acl(path: &Path) {
         let ace = raw_ace.cast::<ACCESS_ALLOWED_ACE>();
         // SAFETY: the returned ACE is live until descriptor is freed.
         assert_eq!(unsafe { (*ace).Header.AceType }, 0);
+        let expected_flags = if path.is_dir() {
+            OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
+        } else {
+            0
+        };
+        assert_eq!(unsafe { (*ace).Header.AceFlags } as u32, expected_flags);
         assert_eq!(unsafe { (*ace).Mask }, FILE_ALL_ACCESS);
         let sid = unsafe { &mut (*ace).SidStart as *mut u32 as PSID };
         saw_owner |= unsafe { EqualSid(sid, owner) } != 0;
