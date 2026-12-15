@@ -178,18 +178,18 @@ impl WorkStore {
         #[cfg(windows)]
         let home = absolute_home.as_path();
         #[cfg(windows)]
-        let home_guard = windows_security::ensure_directory_held(home)?;
+        let home_guard = windows_security::ensure_directory_held(home, false)?;
         #[cfg(not(windows))]
         ensure_directory(home)?;
         let home = home.canonicalize()?;
         let state = home.join("state");
         let engagements = state.join("engagements");
         #[cfg(windows)]
-        let state_guard = windows_security::ensure_directory_held(&state)?;
+        let state_guard = windows_security::ensure_directory_held(&state, true)?;
         #[cfg(not(windows))]
         ensure_directory(&state)?;
         #[cfg(windows)]
-        let mut engagements_guard = windows_security::ensure_directory_held(&engagements)?;
+        let mut engagements_guard = windows_security::ensure_directory_held(&engagements, true)?;
         #[cfg(not(windows))]
         ensure_directory(&engagements)?;
         #[cfg(not(windows))]
@@ -203,6 +203,12 @@ impl WorkStore {
         let index_guard = windows_security::ensure_file_held(&database)?;
         #[cfg(windows)]
         engagements_guard.push(index_guard);
+        #[cfg(windows)]
+        for suffix in ["-wal", "-shm"] {
+            windows_security::protect_existing_file(
+                &engagements.join(format!("index.sqlite{suffix}")),
+            )?;
+        }
         #[cfg(not(windows))]
         if let Ok(metadata) = fs::symlink_metadata(&database)
             && (metadata.file_type().is_symlink() || !metadata.is_file())
@@ -607,13 +613,16 @@ mod tests {
             .await
             .unwrap();
         let paths = store.paths(&work.id).await.unwrap().unwrap();
+        let canonical_home = home.path().canonicalize().unwrap();
         assert_eq!(
             paths.workspace,
-            home.path().join("workspace").join(work.id.as_str())
+            canonical_home.join("workspace").join(work.id.as_str())
         );
         assert_eq!(
             paths.trusted_state,
-            home.path().join("state/engagements").join(work.id.as_str())
+            canonical_home
+                .join("state/engagements")
+                .join(work.id.as_str())
         );
         assert!(!paths.trusted_state.starts_with(&paths.workspace));
         assert!(!paths.workspace.starts_with(&paths.trusted_state));

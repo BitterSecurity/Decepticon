@@ -15,7 +15,7 @@ use windows_sys::Win32::{
     Storage::FileSystem::FILE_ALL_ACCESS,
 };
 
-fn assert_private_acl(path: &Path) {
+fn assert_private_acl(path: &Path, protected: bool) {
     let wide = path
         .as_os_str()
         .encode_wide()
@@ -49,7 +49,9 @@ fn assert_private_acl(path: &Path) {
         unsafe { GetSecurityDescriptorControl(descriptor, &mut control, &mut revision) },
         0
     );
-    assert_ne!(control & SE_DACL_PROTECTED, 0);
+    if protected {
+        assert_ne!(control & SE_DACL_PROTECTED, 0);
+    }
     assert_eq!(unsafe { (*acl).AceCount }, 2);
 
     let mut system = [0u8; 68];
@@ -80,7 +82,9 @@ fn assert_private_acl(path: &Path) {
         } else {
             0
         };
-        assert_eq!(unsafe { (*ace).Header.AceFlags } as u32, expected_flags);
+        if protected {
+            assert_eq!(unsafe { (*ace).Header.AceFlags } as u32, expected_flags);
+        }
         assert_eq!(unsafe { (*ace).Mask }, FILE_ALL_ACCESS);
         let sid = unsafe { &mut (*ace).SidStart as *mut u32 as PSID };
         saw_owner |= unsafe { EqualSid(sid, owner) } != 0;
@@ -91,11 +95,43 @@ fn assert_private_acl(path: &Path) {
     unsafe { LocalFree(descriptor) };
 }
 
+fn acl_bytes(path: &Path) -> Vec<u8> {
+    let wide = path
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect::<Vec<_>>();
+    let mut acl: *mut ACL = std::ptr::null_mut();
+    let mut descriptor = std::ptr::null_mut();
+    let code = unsafe {
+        GetNamedSecurityInfoW(
+            wide.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut acl,
+            std::ptr::null_mut(),
+            &mut descriptor,
+        )
+    };
+    assert_eq!(code, 0);
+    assert!(!acl.is_null());
+    let bytes = unsafe { std::slice::from_raw_parts(acl.cast::<u8>(), (*acl).AclSize as usize) };
+    let snapshot = bytes.to_vec();
+    unsafe { LocalFree(descriptor) };
+    snapshot
+}
+
 #[tokio::test]
 async fn host_state_and_index_have_private_protected_acl() {
     let root = tempfile::tempdir().unwrap();
     let home = root.path().join("home");
-    let _store = WorkStore::open(&home).await.unwrap();
+    let store = WorkStore::open(&home).await.unwrap();
+    store
+        .create_from_first_message("acl-check", "Inspect scope")
+        .await
+        .unwrap();
     let state = home.join("state");
     let engagements = state.join("engagements");
     for path in [
@@ -104,8 +140,28 @@ async fn host_state_and_index_have_private_protected_acl() {
         &engagements,
         &engagements.join("index.sqlite"),
     ] {
-        assert_private_acl(path);
+        assert_private_acl(path, true);
     }
+    for suffix in ["-wal", "-shm"] {
+        let sidecar = engagements.join(format!("index.sqlite{suffix}"));
+        assert!(
+            sidecar.exists(),
+            "missing SQLite sidecar: {}",
+            sidecar.display()
+        );
+        assert_private_acl(&sidecar, false);
+    }
+}
+
+#[tokio::test]
+async fn existing_home_acl_is_not_rewritten() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("existing-home");
+    fs::create_dir(&home).unwrap();
+    let before = acl_bytes(&home);
+    let _store = WorkStore::open(&home).await.unwrap();
+    assert_eq!(acl_bytes(&home), before);
+    assert_private_acl(&home.join("state"), true);
 }
 
 #[tokio::test]
@@ -130,6 +186,31 @@ async fn existing_hardlinked_index_is_rejected_before_sqlite_reads_it() {
         Err(WorkStoreError::UnsafePath(path)) if path == canonical_index => {}
         Err(error) => panic!("expected unsafe index path, got {error}"),
         Ok(_) => panic!("hardlinked index was accepted"),
+    }
+    assert_eq!(fs::read(&outside).unwrap(), sentinel);
+}
+
+#[tokio::test]
+async fn existing_hardlinked_wal_is_rejected_before_sqlite_reads_it() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let engagements = home.join("state").join("engagements");
+    fs::create_dir_all(&engagements).unwrap();
+    let outside = root.path().join("outside.txt");
+    let sentinel = b"external WAL file must remain unchanged";
+    fs::write(&outside, sentinel).unwrap();
+    fs::hard_link(&outside, engagements.join("index.sqlite-wal")).unwrap();
+    let expected = home
+        .canonicalize()
+        .unwrap()
+        .join("state")
+        .join("engagements")
+        .join("index.sqlite-wal");
+
+    match WorkStore::open(&home).await {
+        Err(WorkStoreError::UnsafePath(path)) if path == expected => {}
+        Err(error) => panic!("expected unsafe WAL path, got {error}"),
+        Ok(_) => panic!("hardlinked WAL was accepted"),
     }
     assert_eq!(fs::read(&outside).unwrap(), sentinel);
 }

@@ -98,7 +98,7 @@ pub(super) fn open_chain(path: &Path) -> Result<Vec<File>> {
     Ok(held)
 }
 
-pub(super) fn ensure_directory_held(path: &Path) -> Result<Vec<File>> {
+pub(super) fn ensure_directory_held(path: &Path, protect_existing: bool) -> Result<Vec<File>> {
     let parent = path
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
@@ -115,9 +115,23 @@ pub(super) fn ensure_directory_held(path: &Path) -> Result<Vec<File>> {
     if created == 0 && unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
         return Err(io::Error::last_os_error().into());
     }
-    protect_path(path, true)?;
-    held.push(open_handle(path, true, READ_ACCESS)?);
+    held.push(if created != 0 || protect_existing {
+        protect_path(path, true)?
+    } else {
+        open_handle(path, true, READ_ACCESS)?
+    });
     Ok(held)
+}
+
+pub(super) fn protect_existing_file(path: &Path) -> Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(_) => {
+            let _guard = protect_path(path, false)?;
+            Ok(())
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 pub(super) fn protect_path(path: &Path, directory: bool) -> Result<File> {
