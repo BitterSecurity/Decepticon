@@ -32,7 +32,11 @@ from decepticon.artifacts import (
 from decepticon.middleware import artifact_tools as artifact_tools_module
 from decepticon.middleware import search_runtime as runtime_module
 from decepticon.middleware.artifact_tools import persist_artifacts
-from decepticon.middleware.search_evidence import SpecialistHandoff, import_specialist_edits
+from decepticon.middleware.search_evidence import (
+    SpecialistHandoff,
+    candidate_handoff_baselines,
+    import_specialist_edits,
+)
 from decepticon.middleware.search_policy import (
     SearchContractError,
     SearchSession,
@@ -860,8 +864,10 @@ def test_bugclaw_validator_cannot_write_alongside_another_task(tmp_path: Path) -
     assert all(message.status == "error" and "Serialize" in message.text for message in errors)
 
 
-def test_verifier_task_rejects_workspace_prefill_before_dispatch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.asyncio
+async def test_verifier_task_rejects_workspace_prefill_before_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_async: bool
 ) -> None:
     registry, scoped = candidate(tmp_path)
     finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
@@ -914,11 +920,39 @@ def test_verifier_task_rejects_workspace_prefill_before_dispatch(
         invoked = True
         return ToolMessage(content="Verifier returned unchanged", tool_call_id="verifier-task")
 
-    result = middleware.wrap_tool_call(request, handler)
+    async def async_handler(_request: object) -> ToolMessage:
+        return handler(_request)
+
+    result = (
+        await middleware.awrap_tool_call(request, async_handler)
+        if use_async
+        else middleware.wrap_tool_call(request, handler)
+    )
     assert isinstance(result, ToolMessage)
     assert result.status == "error"
     assert "publish_artifacts" in result.text
     assert not invoked
+
+
+def test_verifier_task_serializes_with_workspace_tools(tmp_path: Path) -> None:
+    middleware = SearchRuntimeMiddleware(FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    calls = [
+        {"id": "verifier", "name": "task", "args": {"subagent_type": "finding_verifier"}},
+        {"id": "workspace", "name": "execute", "args": {"command": "true"}},
+    ]
+    request = SimpleNamespace(
+        tool_call=calls[0],
+        state={
+            "messages": [AIMessage(content="", tool_calls=calls)],
+            "search_state": SearchSession(
+                thread_id="concurrent", run_id="run", started_at="2026-12-15T00:00:00Z"
+            ).model_dump_json(),
+        },
+    )
+    result = middleware._guard(request)
+    assert isinstance(result, ToolMessage)
+    assert result.status == "error"
+    assert "Serialize verifier" in result.text
 
 
 def test_registered_orchestrator_extension_gets_search_contract(tmp_path: Path) -> None:
@@ -1327,6 +1361,97 @@ def test_search_exhausted_rejects_self_asserted_independent_verification(
     assert final_hypothesis.revisions[-1].draft.metadata["status"] == "refuted"
 
 
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.asyncio
+async def test_verifier_task_stamps_only_edits_made_after_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_async: bool
+) -> None:
+    registry, scoped = candidate(tmp_path)
+    hypothesis = ArtifactDraft(
+        kind=ArtifactKind.HYPOTHESIS,
+        title="Alternate path",
+        slug="alternate-path",
+        body="A specific cross-tenant read path.",
+        metadata={"status": "open"},
+    )
+    registry = create(registry, hypothesis, "hypothesis")
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=0,
+            operation_key="candidate-commit",
+            reason="candidate",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    registry = persist_artifacts(registry, backend, "/workspace/engagement")
+    middleware = SearchRuntimeMiddleware(backend)
+    monkeypatch.setattr(middleware, "_enabled", lambda _state: True)
+    monkeypatch.setattr(
+        runtime_module,
+        "get_config",
+        lambda: {"configurable": {"research_scope_digest": SCOPE}},
+    )
+    args = {"subagent_type": "finding_verifier", "description": finding.current_path}
+    call = {"id": "verifier-task", "name": "task", "args": args}
+    request = SimpleNamespace(
+        tool_call=call,
+        state={
+            "messages": [AIMessage(content="", tool_calls=[call])],
+            "search_state": SearchSession(
+                thread_id="verified", run_id="run", started_at="2026-12-15T00:00:00Z"
+            ).model_dump_json(),
+            "artifact_registry": registry.model_dump_json(),
+            "workspace_path": "/workspace/engagement",
+        },
+    )
+
+    def handler(_request: object) -> ToolMessage:
+        path = "/workspace/" + finding.current_path
+        scoped.edit(
+            path, '"verification_status": "unverified"', '"verification_status": "verified"'
+        )
+        scoped.edit(
+            path,
+            '"verification_rationale": "pending"',
+            '"verification_rationale": "Reproduced candidate with matched control"',
+        )
+        reference = {
+            "document_uuid": str(item.document_uuid),
+            "revision": item.revision,
+            "content_hash": item.content_hash,
+        }
+        scoped.edit(
+            path,
+            '"result_kind": "vulnerability"',
+            '"candidate_verification": '
+            + json.dumps(reference)
+            + '\n"result_kind": "vulnerability"',
+        )
+        return ToolMessage(content="Verifier returned", tool_call_id="verifier-task")
+
+    async def async_handler(_request: object) -> ToolMessage:
+        return handler(_request)
+
+    result = (
+        await middleware.awrap_tool_call(request, async_handler)
+        if use_async
+        else middleware.wrap_tool_call(request, handler)
+    )
+    assert isinstance(result, Command)
+    assert result.update is not None
+    imported = ArtifactRegistry.model_validate_json(result.update["artifact_registry"])
+    assert (
+        "__decepticon_candidate_attestation"
+        in list_artifacts(imported, ArtifactKind.FINDING)[0].revisions[-1].draft.metadata
+    )
+
+
 def test_search_exhausted_accepts_verifier_attested_candidate(tmp_path: Path) -> None:
     registry, scoped = candidate(tmp_path)
     hypothesis = ArtifactDraft(
@@ -1350,6 +1475,7 @@ def test_search_exhausted_accepts_verifier_attested_candidate(tmp_path: Path) ->
     )
     item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
     finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    baselines = candidate_handoff_baselines(registry, scoped, finding.current_path)
     reference = {
         "document_uuid": str(item.document_uuid),
         "revision": item.revision,
@@ -1377,6 +1503,7 @@ def test_search_exhausted_accepts_verifier_attested_candidate(tmp_path: Path) ->
             context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
             assignment=finding.current_path,
             scope_digest=SCOPE,
+            baseline_hashes=baselines,
         ),
     )
     item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]

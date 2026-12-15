@@ -120,6 +120,7 @@ class SpecialistHandoff(BaseModel):
     context: ActorContext
     assignment: str
     scope_digest: str | None = None
+    baseline_hashes: tuple[tuple[str, str], ...] = ()
 
 
 class ProofContext(BaseModel):
@@ -146,6 +147,41 @@ def evidence_hashes(draft: ArtifactDraft, backend: BackendProtocol) -> dict[str,
             raise ArtifactError(f"Missing exact evidence bytes: {relative}")
         hashes[relative] = hashlib.sha256(response[0].content).hexdigest()
     return hashes
+
+
+def candidate_handoff_baselines(
+    registry: ArtifactRegistry, backend: BackendProtocol, assignment: str
+) -> tuple[tuple[str, str], ...]:
+    baselines: list[tuple[str, str]] = []
+    for artifact in registry.artifacts.values():
+        if artifact.draft.kind != ArtifactKind.FINDING or not artifact.revisions:
+            continue
+        if (
+            str(artifact.document_uuid) not in assignment
+            and artifact.current_path not in assignment
+        ):
+            continue
+        try:
+            response = backend.download_files(["/workspace/" + artifact.current_path])
+        except Exception as error:
+            raise ArtifactError(
+                "Cannot read assigned finding; call publish_artifacts before verifier task"
+            ) from error
+        if (
+            len(response) != 1
+            or response[0].error
+            or response[0].content != artifact.revisions[-1].markdown.encode()
+        ):
+            raise ArtifactError(
+                "Assigned finding differs from committed revision; call publish_artifacts before verifier task"
+            )
+        content = response[0].content
+        if content is None:
+            raise ArtifactError(
+                "Assigned finding is missing; call publish_artifacts before verifier task"
+            )
+        baselines.append((str(artifact.document_uuid), hashlib.sha256(content).hexdigest()))
+    return tuple(baselines)
 
 
 def import_specialist_edits(
@@ -207,8 +243,11 @@ def import_specialist_edits(
                     }
                 }
             )
-            attestation = _new_candidate_attestation(
-                registry, artifact, draft, handoff.scope_digest
+            baseline = dict(handoff.baseline_hashes).get(str(artifact.document_uuid))
+            attestation = (
+                _new_candidate_attestation(registry, artifact, draft, handoff.scope_digest)
+                if baseline == hashlib.sha256(artifact.revisions[-1].markdown.encode()).hexdigest()
+                else None
             )
             if attestation is not None:
                 draft = draft.model_copy(
