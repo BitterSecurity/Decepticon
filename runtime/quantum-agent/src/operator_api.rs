@@ -11,6 +11,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, sync::Arc};
 
+use crate::agent::intake;
+
 const MAX_ROE_BYTES: usize = 1_048_576;
 // These are the two OSS bundles in the Python graph manifest. Their order is
 // part of the CLI inventory response; enabled state comes from Quantum's
@@ -85,6 +87,7 @@ enum Purpose {
     Execution,
     Planning,
     Observation,
+    Intake,
 }
 
 #[derive(Serialize)]
@@ -302,9 +305,35 @@ async fn role_purpose(
         ));
     }
     let purpose = match role.as_str() {
+        intake::GRAPH_ID => Purpose::Intake,
         "soundwave" => Purpose::Planning,
         "blue_cell" => Purpose::Observation,
         _ => Purpose::Execution,
     };
     Ok(Json(RolePurpose { role, purpose }))
+}
+
+#[cfg(test)]
+mod intake_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn intake_purpose_is_distinct_from_execution_and_plan() {
+        let Json(purpose) = role_purpose(Path("decepticon_intake".into()))
+            .await
+            .ok()
+            .expect("intake purpose");
+        assert_eq!(
+            serde_json::to_value(purpose).expect("purpose JSON"),
+            serde_json::json!({"role": "decepticon_intake", "purpose": "intake"})
+        );
+        let Json(soundwave) = role_purpose(Path("soundwave".into()))
+            .await
+            .ok()
+            .expect("planning purpose");
+        assert_eq!(
+            serde_json::to_value(soundwave).expect("purpose JSON")["purpose"],
+            "planning"
+        );
+    }
 }
