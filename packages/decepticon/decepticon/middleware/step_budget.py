@@ -13,19 +13,23 @@ tool-calling or re-reporting until LangGraph kills the run and discards
 everything collected. Stripping ``tools`` is the graceful sibling of the
 runtime cap: the loop ends by the model delivering its result.
 
-The step estimate approximates graph supersteps from the current user turn's message count
-(one model round ≈ one message per step in a linear ReAct loop). It is an
-approximation by design — cheap, monotonic, and directionally correct; the
-hard cap stays with the runtime.
+The per-turn message count limits model work. LangGraph's managed
+``remaining_steps`` independently guards the actual graph superstep cap, which
+can advance faster during tool and subagent dispatch. Both paths remove tools
+before the runtime discards the run.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Annotated, Any, NotRequired
 
+from langchain.agents import AgentState
 from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware.types import OmitFromInput, OmitFromOutput
 from langchain_core.messages import HumanMessage, SystemMessage
+from langgraph.config import get_config
+from langgraph.managed import RemainingSteps
 from typing_extensions import override
 
 # The LangGraph ``recursion_limit`` config must sit ABOVE the step budget:
@@ -82,8 +86,14 @@ def effective_recursion_limit(budget: int, graph: Any = None) -> int:
     return scaled + max(RECURSION_MARGIN, 2 * per_model + 1)
 
 
+class StepBudgetState(AgentState):
+    remaining_steps: Annotated[NotRequired[RemainingSteps], OmitFromInput, OmitFromOutput]
+
+
 class StepBudgetMiddleware(AgentMiddleware):
     """Inject wrap-up guidance as the run approaches its step budget."""
+
+    state_schema = StepBudgetState
 
     def __init__(self, *, total_steps: int, warn_at_pct: float = 0.8) -> None:
         super().__init__()
@@ -140,6 +150,25 @@ class StepBudgetMiddleware(AgentMiddleware):
                 "findings and uncertainty collected so far.",
                 True,
             )
+        remaining = getattr(request, "state", {}).get("remaining_steps")
+        if isinstance(remaining, int):
+            try:
+                recursion_limit = int(
+                    get_config().get("recursion_limit", effective_recursion_limit(self._total))
+                )
+            except RuntimeError:
+                recursion_limit = effective_recursion_limit(self._total)
+            # Match the Quantum guard's 50-step production runway while
+            # allowing a small explicit recursion cap to perform some work.
+            runway = min(RECURSION_MARGIN, max(4, recursion_limit // 4))
+            if remaining <= runway:
+                return (
+                    f"[step budget] HARD STOP REACHED — graph recursion limit is "
+                    f"{remaining} supersteps away. "
+                    "Do not call any more tools. Return your final answer now with the "
+                    "findings and uncertainty collected so far.",
+                    True,
+                )
         if steps >= self._total * self._warn_at:
             return (
                 f"[step budget] {steps} of {self._total} steps used — approaching the "

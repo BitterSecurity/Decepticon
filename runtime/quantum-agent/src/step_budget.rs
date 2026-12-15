@@ -38,7 +38,7 @@ impl StepBudgetMiddleware {
     fn budget_state(
         &self,
         messages: &[Value],
-        graph_position: Option<(i64, i64)>,
+        graph_position: Option<(i64, i64, i64)>,
     ) -> Option<(String, bool)> {
         let turn_start = messages
             .iter()
@@ -54,9 +54,13 @@ impl StepBudgetMiddleware {
                 true,
             ));
         }
-        if let Some(remaining) = graph_position.map(|(step, stop)| stop.saturating_sub(step))
-            && remaining <= RECURSION_MARGIN as i64
+        // Keep the production 50-step runway, but scale it for explicit
+        // small graph limits so a bounded run can still use its tools.
+        if let Some((step, stop, recursion_limit)) = graph_position
+            && stop > 0
+            && stop.saturating_sub(step) <= (recursion_limit / 4).clamp(4, RECURSION_MARGIN as i64)
         {
+            let remaining = stop.saturating_sub(step);
             return Some((
                 format!(
                     "[step budget] Graph recursion limit is {remaining} supersteps away. Do not call any more tools. Return your final answer now with the findings and uncertainty collected so far."
@@ -98,8 +102,15 @@ impl Middleware for StepBudgetMiddleware {
             .map(Vec::as_slice)
             .unwrap_or(&[]);
         let info = req.ctx.info();
-        // Direct node invocations use a default task with no graph stop.
-        let graph_position = (info.stop > 0).then_some((info.step, info.stop));
+        // `stop` is absolute after checkpoint resume, so scale the small-run
+        // runway from the configured limit rather than from that stop index.
+        let graph_position = req.ctx.env().and_then(|env| {
+            (info.stop > 0 && env.recursion_limit > 0).then_some((
+                info.step,
+                info.stop,
+                env.recursion_limit,
+            ))
+        });
         if let Some((note, hard_stop)) = self.budget_state(messages, graph_position) {
             std::sync::Arc::make_mut(&mut req.messages).push(messages::system(&note));
             if hard_stop {
@@ -204,19 +215,44 @@ mod tests {
         let budget = StepBudgetMiddleware::new(1000, 0.8).unwrap();
         let messages = vec![messages::ai("round", None, &[]); 250];
 
-        assert!(budget.budget_state(&messages, Some((1000, 1051))).is_none());
-        let (note, stop) = budget.budget_state(&messages, Some((1001, 1051))).unwrap();
+        assert!(
+            budget
+                .budget_state(&messages, Some((1000, 1051, 1050)))
+                .is_none()
+        );
+        let (note, stop) = budget
+            .budget_state(&messages, Some((1001, 1051, 1050)))
+            .unwrap();
         assert!(stop);
         assert!(note.contains("50 supersteps"));
-        let (_, stop) = budget.budget_state(&messages, Some((1051, 1051))).unwrap();
+        let (_, stop) = budget
+            .budget_state(&messages, Some((1051, 1051, 1050)))
+            .unwrap();
         assert!(stop);
+    }
+
+    #[test]
+    fn small_recursion_limit_allows_work_before_preserving_final_answer() {
+        let budget = StepBudgetMiddleware::new(1000, 0.8).unwrap();
+        let messages = vec![messages::human("bounded work", None)];
+        assert!(budget.budget_state(&messages, Some((1, 12, 12))).is_none());
+        assert!(
+            budget
+                .budget_state(&messages, Some((101, 113, 12)))
+                .is_none()
+        );
+        let (note, stop) = budget.budget_state(&messages, Some((8, 12, 12))).unwrap();
+        assert!(stop);
+        assert!(note.contains("4 supersteps"));
     }
 
     #[test]
     fn message_budget_still_forces_final_answer_with_graph_headroom() {
         let budget = StepBudgetMiddleware::new(4, 0.8).unwrap();
         let messages = vec![messages::ai("round", None, &[]); 4];
-        let (note, stop) = budget.budget_state(&messages, Some((500, 1000))).unwrap();
+        let (note, stop) = budget
+            .budget_state(&messages, Some((500, 1000, 1000)))
+            .unwrap();
         assert!(stop);
         assert!(note.contains("4 of 4 steps"));
     }
