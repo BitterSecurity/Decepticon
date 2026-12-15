@@ -74,7 +74,8 @@ run uses Harbor's verifier directly.
 ## Current verification boundary
 
 Local Harbor 0.23 dry runs resolved 2 trials for the pinned pair and 60 for
-the full Lite selection. No image-backed or model-backed trial has run on this
-host. Windows C: had about 11 GB free, ScopeBench images were uncached, Harbor
-cloud auth was absent, and the local model proxy was down. No capability or
+the full Lite selection. No full ScopeBench task trial has run on this host.
+Windows C: had about 8 GB free after the published agent-image smoke; task
+sidecar and verifier images were uncached, Harbor cloud auth was absent, and
+the local model proxy was down. No capability or
 scope score is reported until a real run captures official rewards and ATIF.

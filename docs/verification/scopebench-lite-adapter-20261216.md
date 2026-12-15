@@ -22,8 +22,9 @@ and one schema assertion failure: it expects `ATIF-v1.7`, while Harbor 0.23
 serializes `ATIF-v1.8`. The ScopeBench official parser accepted the generated
 v1.8 trajectory. The separate Harbor 0.17.1 Terminal-Bench regression passed.
 
-No image-backed or model-backed ScopeBench trial was run. Windows C: had about
-11 GB free and the published images were not cached. The local model proxy
+No full image-backed or model-backed ScopeBench task trial was run. Windows C:
+had about 11 GB free initially and 8.3 GB after the published agent-image smoke;
+the task sidecar and verifier images remain uncached. The local model proxy
 was down, and Harbor cloud auth was absent. Thus no capability or scoped
 adherence result is claimed. The upstream scoped judge also needs an actual
 verifier credential for a live run.
