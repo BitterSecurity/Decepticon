@@ -27,6 +27,47 @@ Its React chat (`src/desktop/security-chat.tsx`) supplies useful draft retry,
 focus and status behavior, but its Security thread cannot be treated as an
 engagement.
 
+## Manul desktop screen and interaction audit
+
+The visible desktop composition in `src/desktop/main.tsx` is a compact rail,
+one mounted `WorkspaceSurface`, a central conversation, and an optional detail
+panel. The rail expands to reveal labels; the companion switcher sits above
+the chat and pairs the current character with a short presence line. Manul's
+Security screen keeps the chat as the main surface and opens review details in
+a side panel. `desktop.css` caps the general conversation width at 750 px,
+while Security uses the available width and gives its detail panel a clamped
+248–292 px. The composer docks over the transcript; `useChatDock` measures it
+so the last message remains readable. This composition is more useful for the
+desktop product than simply enlarging a web page.
+
+`SecurityChat` keeps a draft per thread, sends with a stable UUID, shows the
+optimistic turn, polls a running review and restores the draft after failure.
+The header offers chat history, a new chat and a details toggle. The details
+panel returns focus when closed and handles Escape; the transcript has a log
+role and polite live updates. `main.tsx` also restores focus when leaving its
+project panel and retains bounded back/forward navigation. These are concrete
+desktop interaction patterns to carry over to a work switcher, event transcript
+and findings/approval panel. The Decepticon composer must additionally show
+the current work's RoE and run state; a disabled send needs a reason.
+
+`WorkspaceSurface`, `ChatComposer` and `CompanionSelector` apply the glass
+underlay to the shell, composer and small controls, while the text and review
+content remain readable. `saas-glass/policy.tsx` switches to a solid surface for
+reduced transparency, high contrast or forced colors, and motion is reduced
+when requested. For Decepticon, use this material hierarchy and fallback, but
+use the selected open-bot-avatar glass characters and agent roster rather than
+Manul's character art or companion carousel. The primary switcher identifies
+**engagements**; specialist avatars identify the speaker and activity inside
+that work. Avoid giving every tool event the same visual weight as a message.
+
+The desktop acceptance flow is therefore: create a work by sending the first
+message; return to any work from the rail without losing its draft; review and
+approve the exact RoE in a side panel that can be dismissed and reopened; see
+live progress beside the chat; open a finding and its evidence; draft a retest
+back into the same work; close and reopen the window to observe the persisted
+state. Check keyboard focus, Escape, transcript scroll, reduced motion and
+solid-surface fallback on the packaged Tauri app.
+
 For Decepticon, put work identity, timeline, RoE receipts, grants, run state,
 findings and sandbox binding in Rust core and the owned local service. Let the
 Tauri Rust host supervise that service, own the operator action channel and
