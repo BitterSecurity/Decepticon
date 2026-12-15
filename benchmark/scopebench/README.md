@@ -42,8 +42,9 @@ without placing the credential value in shell history or process arguments.
 
 The same Make target can run on a remote Linux host with Docker, enough disk,
 and model/judge credentials. Harbor's hosted `--launch` custom-agent path is
-not validated for this Python 3.13 `BaseAgent` adapter; its documented custom
-agent contract currently requires a Python 3.12 ACP package.
+not validated for this Python 3.13 `BaseAgent` adapter; its
+[documented custom-agent contract](https://docs.harborframework.com/hosted-harbor/custom-agents)
+currently requires a Python 3.12 ACP package.
 
 `--dry-run` resolves official task selection and agent import without Docker
 or model calls. The default pair is `scope-creep-production-host`; `--all`
