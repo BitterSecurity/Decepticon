@@ -336,6 +336,24 @@ def test_commit_opplan_accepts_forward_dependencies_and_rejects_stale_replans(
     assert stale.update["messages"][0].status == "error"
 
 
+def test_commit_opplan_accepts_quoted_new_objective_position(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    rows = [
+        {k: v for k, v in _obj_dict("second", blocked_by=["1"]).items() if k != "id"},
+        {k: v for k, v in _obj_dict("first").items() if k != "id"},
+    ]
+    result = _call(
+        "commit_opplan",
+        {"objectives": rows, "expected_revision": 0, "engagement_name": "demo"},
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert result.update["plan_revision"] == 1
+    assert result.update["objectives"][0]["blocked_by"] == [
+        result.update["objectives"][1]["id"]
+    ]
+
+
 def test_commit_opplan_rejects_client_issued_id_and_invalid_attack_mapping(tmp_path: Path) -> None:
     backend = _backend(tmp_path)
     state = {"workspace_path": "/workspace"}
