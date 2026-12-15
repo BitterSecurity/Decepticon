@@ -86,8 +86,10 @@ class _Renderer:
 
 def _saved_plan(backend: FilesystemBackend) -> dict:
     scoped = _scoped_opplan_backend(backend, "/workspace/engagement")
+    assert scoped is not None
     result = scoped.read("/workspace/plan/opplan.json")
     assert result.error is None
+    assert result.file_data is not None
     return json.loads(result.file_data["content"])
 
 
@@ -217,6 +219,7 @@ def test_revision_conflict_fails_closed_without_overwriting_plan(tmp_path) -> No
         "delegation_failure_events": {"call-1": {"task_id": "OBJ-1", "subagent_type": "recon"}},
     }
     result = OPPLANMiddleware(backend).before_model(state, SimpleNamespace(config={}))
+    assert result is not None
     assert result["jump_to"] == "end"
     assert "not saved" in result["messages"][0].text
     assert "objectives" not in result
@@ -245,6 +248,7 @@ def test_completed_objective_failure_fails_closed_without_false_blocked_claim(tm
         "delegation_failure_events": {"call-1": {"task_id": "OBJ-1", "subagent_type": "recon"}},
     }
     result = OPPLANMiddleware(backend).before_model(state, SimpleNamespace(config={}))
+    assert result is not None
     assert result["jump_to"] == "end"
     assert "could not be recorded as blocked" in result["messages"][0].text
     assert "delegation_failure_handled" not in result
@@ -278,16 +282,21 @@ def test_failure_write_before_checkpoint_reconciles_only_matching_disk(
     }
     middleware = OPPLANMiddleware(backend)
     first = middleware.before_model(state, SimpleNamespace(config={}))
+    assert first is not None
     assert first["plan_revision"] == 2
     if not disk_matches:
         scoped = _scoped_opplan_backend(backend, "/workspace/engagement")
+        assert scoped is not None
         path = "/workspace/plan/opplan.json"
-        original_text = scoped.read(path).file_data["content"]
+        original = scoped.read(path)
+        assert original.file_data is not None
+        original_text = original.file_data["content"]
         divergent = json.loads(original_text)
         divergent["objectives"][0]["notes"] = "Different update after the failure"
         assert scoped.edit(path, original_text, json.dumps(divergent)).error is None
 
     replay = middleware.before_model(state, SimpleNamespace(config={}))
+    assert replay is not None
     assert replay["jump_to"] == "end"
     if disk_matches:
         assert replay["plan_revision"] == 2
