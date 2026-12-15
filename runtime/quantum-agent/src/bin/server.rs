@@ -213,6 +213,10 @@ struct OpenShellGraphTools {
     notification: MiddlewareRef,
 }
 
+fn development_state_backend() -> BackendRef {
+    Arc::new(StateBackend)
+}
+
 impl SpecialistEnvironment {
     fn build(&self, name: &str) -> Result<Graph, Fail> {
         self.build_with_mode(name, false)
@@ -497,7 +501,7 @@ fn main() {
             })
             .unwrap_or_else(|| {
                 (
-                    Arc::new(StateBackend),
+                    development_state_backend(),
                     None,
                     Vec::new(),
                     Vec::new(),
@@ -647,7 +651,69 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, optional_kg};
+    use super::{
+        KgToolKind, development_state_backend, has_kg_slot, kg_prompt_notice, kg_tool_manifest,
+        optional_kg,
+    };
+    use quantum_agent_harness::backends::BackendCx;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn development_state_files_are_scoped_to_each_work() {
+        let backend = development_state_backend();
+        let mut first = BackendCx::new(&json!({"workspace_path": "/workspace/run-a"}), None, None);
+        let written = backend
+            .write(&mut first, "/workspace/plan/note.txt", "first")
+            .await;
+        assert!(written.error.is_none());
+        assert_eq!(written.path.as_deref(), Some("/workspace/plan/note.txt"));
+        assert!(first.pending.contains_key("/workspace/run-a/plan/note.txt"));
+        assert!(!first.pending.contains_key("/workspace/plan/note.txt"));
+
+        let mut second = BackendCx::new(
+            &json!({"workspace_path": "/workspace/run-b", "files": first.pending}),
+            None,
+            None,
+        );
+        let other = backend
+            .read(&mut second, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("second work read");
+        assert!(other.content.is_none());
+        assert!(other.error.is_some());
+        assert!(
+            backend
+                .write(&mut second, "/workspace/plan/note.txt", "second")
+                .await
+                .error
+                .is_none()
+        );
+        assert!(
+            second
+                .pending
+                .contains_key("/workspace/run-b/plan/note.txt")
+        );
+        let own = backend
+            .read(&mut second, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("own read");
+        assert_eq!(own.content.as_deref(), Some("second"));
+    }
+
+    #[tokio::test]
+    async fn development_state_does_not_claim_legacy_unscoped_files() {
+        let backend = development_state_backend();
+        let legacy = json!({"workspace_path": "/workspace/run-a", "files": {
+            "/workspace/plan/old.txt": {"content": ["legacy"]}
+        }});
+        let mut cx = BackendCx::new(&legacy, None, None);
+        let read = backend
+            .read(&mut cx, "/workspace/plan/old.txt", 0, 2000)
+            .await
+            .expect("legacy read");
+        assert!(read.content.is_none());
+        assert!(read.error.is_some());
+    }
 
     #[test]
     fn only_standard_kg_roles_receive_the_slot() {
