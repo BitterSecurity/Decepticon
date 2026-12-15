@@ -1,12 +1,23 @@
 use chrono::DateTime;
 use data_encoding::HEXLOWER;
 use hmac::{Hmac, Mac};
+use reqwest::{Client, redirect::Policy};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::Sha256;
+use std::{
+    io::Write,
+    net::TcpListener,
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    time::{Duration, Instant},
+};
 use subtle::ConstantTimeEq;
+use tauri::State;
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use crate::quantum::Session;
+use crate::quantum::{self, Session, Transcript};
 
 const MAX_PAGE_BYTES: usize = 65_536;
 type HmacSha256 = Hmac<Sha256>;
@@ -119,9 +130,365 @@ pub(crate) fn verify_page(
         .collect()
 }
 
+#[derive(Default)]
+pub(crate) struct OwnedRuntime {
+    child: Mutex<Option<OwnedChild>>,
+}
+
+struct OwnedChild {
+    child: Child,
+    origin: String,
+    auth_token: String,
+    page_key: [u8; 32],
+    generation: Option<String>,
+    engagement: String,
+    workspace_path: String,
+}
+
+impl Drop for OwnedChild {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn derive(master: &[u8; 32], label: &[u8]) -> [u8; 32] {
+    let mut mac = HmacSha256::new_from_slice(master).expect("HMAC key length");
+    mac.update(label);
+    mac.finalize().into_bytes().into()
+}
+
+fn server_binary() -> Result<PathBuf, String> {
+    #[cfg(debug_assertions)]
+    if let Some(path) = std::env::var_os("DECEPTICON_DESKTOP_SERVER_BIN") {
+        return std::fs::canonicalize(path)
+            .map_err(|_| "The configured desktop Quantum binary is unavailable.".into());
+    }
+    let executable =
+        std::env::current_exe().map_err(|_| "The desktop application path is unavailable.")?;
+    let name = if cfg!(windows) {
+        "desktop_server.exe"
+    } else {
+        "desktop_server"
+    };
+    executable
+        .parent()
+        .ok_or_else(|| "The desktop application directory is unavailable.".into())
+        .map(|directory| directory.join(name))
+}
+
+fn fresh_secret() -> [u8; 32] {
+    let mut secret = [0; 32];
+    secret[..16].copy_from_slice(Uuid::new_v4().as_bytes());
+    secret[16..].copy_from_slice(Uuid::new_v4().as_bytes());
+    secret
+}
+
+fn spawn_child(engagement: String, workspace_path: String) -> Result<OwnedChild, String> {
+    let listener =
+        TcpListener::bind("127.0.0.1:0").map_err(|_| "Could not reserve a local Quantum port.")?;
+    let port = listener
+        .local_addr()
+        .map_err(|_| "Could not read the local Quantum port.")?
+        .port();
+    drop(listener);
+    let master = fresh_secret();
+    let page_key = derive(&master, b"decepticon-desktop-page-v1");
+    let auth_token = HEXLOWER.encode(&derive(&master, b"decepticon-desktop-api-v1"));
+    let mut child = Command::new(server_binary()?)
+        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        .env("DECEPTICON_OWNED_BOOTSTRAP", "1")
+        .env("DECEPTICON_ENGAGEMENT", &engagement)
+        .env("DECEPTICON_RUNTIME_WORKSPACE_PATH", &workspace_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "Could not start the local Rust Quantum server.")?;
+    if child
+        .stdin
+        .take()
+        .ok_or("The local Quantum bootstrap channel is unavailable.")?
+        .write_all(&master)
+        .is_err()
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Could not complete the local Quantum bootstrap.".into());
+    }
+    Ok(OwnedChild {
+        child,
+        origin: format!("http://127.0.0.1:{port}"),
+        auth_token,
+        page_key,
+        generation: None,
+        engagement,
+        workspace_path,
+    })
+}
+
+fn local_client() -> Result<Client, String> {
+    Client::builder()
+        .no_proxy()
+        .redirect(Policy::none())
+        .timeout(Duration::from_secs(4))
+        .build()
+        .map_err(|_| "Could not initialize the owned Quantum client.".into())
+}
+
+async fn bounded_body(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
+    if !response.status().is_success() {
+        return Err(format!(
+            "Owned Quantum returned HTTP {}.",
+            response.status()
+        ));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "The owned Quantum response failed.")?
+    {
+        if chunk.len() > MAX_PAGE_BYTES - body.len() {
+            return Err("The owned session page is too large.".into());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+fn untrusted_generation(body: &[u8]) -> Result<String, String> {
+    let value: serde_json::Value =
+        serde_json::from_slice(body).map_err(|_| "The owned session page is malformed.")?;
+    value
+        .get("page")
+        .and_then(|page| page.get("generation"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|generation| Uuid::parse_str(generation).is_ok())
+        .map(str::to_owned)
+        .ok_or_else(|| "The owned server generation is missing.".into())
+}
+
+impl OwnedChild {
+    async fn sessions(&mut self, client: &Client) -> Result<Vec<Session>, String> {
+        if self
+            .child
+            .try_wait()
+            .map_err(|_| "Could not inspect the local Quantum process.")?
+            .is_some()
+        {
+            return Err("The local Quantum process has exited.".into());
+        }
+        let nonce = Uuid::new_v4().to_string();
+        let response = client
+            .get(format!(
+                "{}/_decepticon/owned/sessions?nonce={nonce}",
+                self.origin
+            ))
+            .header("x-decepticon-desktop-auth", &self.auth_token)
+            .send()
+            .await
+            .map_err(|_| "Could not read the owned Quantum session page.")?;
+        let body = bounded_body(response).await?;
+        let generation = match &self.generation {
+            Some(generation) => generation.clone(),
+            None => untrusted_generation(&body)?,
+        };
+        let expected = ExpectedPage {
+            nonce: &nonce,
+            generation: &generation,
+            engagement: &self.engagement,
+            workspace_path: &self.workspace_path,
+            offset: 0,
+        };
+        let sessions = verify_page(&body, &self.page_key, &expected)?;
+        if self
+            .child
+            .try_wait()
+            .map_err(|_| "Could not inspect the local Quantum process.")?
+            .is_some()
+        {
+            return Err("The local Quantum process exited during the read.".into());
+        }
+        self.generation.get_or_insert(generation);
+        Ok(sessions)
+    }
+}
+
+#[derive(Serialize)]
+pub(crate) struct OwnedStatus {
+    state: &'static str,
+    detail: &'static str,
+}
+
+#[tauri::command]
+pub(crate) async fn owned_connect(
+    engagement: String,
+    legacy: bool,
+    runtime: State<'_, OwnedRuntime>,
+) -> Result<OwnedStatus, String> {
+    if !crate::quantum::valid_engagement(&engagement) {
+        return Err("Enter a valid engagement name.".into());
+    }
+    let workspace_path = if legacy {
+        format!("/workspace/{engagement}")
+    } else {
+        "/workspace".into()
+    };
+    let mut child = spawn_child(engagement, workspace_path)?;
+    let client = local_client()?;
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        if child
+            .child
+            .try_wait()
+            .map_err(|_| "Could not inspect the local Quantum process.")?
+            .is_some()
+        {
+            return Err("The local Quantum server exited during startup. Check its model and workspace configuration.".into());
+        }
+        if client
+            .get(format!("{}/ok", child.origin))
+            .send()
+            .await
+            .is_ok_and(|response| response.status().is_success())
+        {
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err("The local Quantum server did not become ready.".into());
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    child.sessions(&client).await?;
+    *runtime.child.lock().await = Some(child);
+    Ok(OwnedStatus {
+        state: "authenticated",
+        detail: "A child Quantum process returned a signed session page. Native port and file ownership checks are pending.",
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn owned_sessions(
+    engagement: String,
+    legacy: bool,
+    runtime: State<'_, OwnedRuntime>,
+) -> Result<Vec<Session>, String> {
+    let workspace_path = if legacy {
+        format!("/workspace/{engagement}")
+    } else {
+        "/workspace".into()
+    };
+    let mut slot = runtime.child.lock().await;
+    let child = slot
+        .as_mut()
+        .ok_or("Connect the local Quantum process first.")?;
+    if child.engagement != engagement || child.workspace_path != workspace_path {
+        return Err("The connected process belongs to a different scope.".into());
+    }
+    child.sessions(&local_client()?).await
+}
+
+#[tauri::command]
+pub(crate) async fn owned_transcript(
+    thread_id: String,
+    engagement: String,
+    legacy: bool,
+    runtime: State<'_, OwnedRuntime>,
+) -> Result<Transcript, String> {
+    if Uuid::parse_str(&thread_id).is_err() {
+        return Err("Choose a valid scoped session.".into());
+    }
+    let workspace_path = if legacy {
+        format!("/workspace/{engagement}")
+    } else {
+        "/workspace".into()
+    };
+    let mut slot = runtime.child.lock().await;
+    let child = slot
+        .as_mut()
+        .ok_or("Connect the local Quantum process first.")?;
+    if child.engagement != engagement || child.workspace_path != workspace_path {
+        return Err("The connected process belongs to a different scope.".into());
+    }
+    let client = local_client()?;
+    if !child
+        .sessions(&client)
+        .await?
+        .iter()
+        .any(|session| session.thread_id == thread_id)
+    {
+        return Err("The selected session is not on the signed page.".into());
+    }
+    let record = quantum::read_limit(
+        client
+            .get(format!("{}/threads/{thread_id}", child.origin))
+            .header("x-decepticon-desktop-auth", &child.auth_token)
+            .send()
+            .await
+            .map_err(|_| "Could not read the authenticated thread.")?,
+        MAX_PAGE_BYTES,
+    )
+    .await?;
+    if record.get("thread_id").and_then(Value::as_str) != Some(&thread_id)
+        || !record
+            .get("metadata")
+            .is_some_and(|metadata| quantum::scoped(metadata, &engagement, &workspace_path))
+    {
+        return Err("The authenticated thread belongs to a different scope.".into());
+    }
+    let state = quantum::read_limit(
+        client
+            .get(format!("{}/threads/{thread_id}/state", child.origin))
+            .header("x-decepticon-desktop-auth", &child.auth_token)
+            .send()
+            .await
+            .map_err(|_| "Could not read the authenticated checkpoint.")?,
+        1_048_576,
+    )
+    .await?;
+    let transcript = quantum::parse_transcript(state, &thread_id, &engagement, &workspace_path)?;
+    if !child
+        .sessions(&client)
+        .await?
+        .iter()
+        .any(|session| session.thread_id == thread_id)
+    {
+        return Err("The selected session changed during the read.".into());
+    }
+    Ok(transcript)
+}
+
+#[tauri::command]
+pub(crate) async fn owned_status(runtime: State<'_, OwnedRuntime>) -> Result<OwnedStatus, String> {
+    let mut slot = runtime.child.lock().await;
+    let active = slot
+        .as_mut()
+        .is_some_and(|child| matches!(child.child.try_wait(), Ok(None)));
+    if active {
+        Ok(OwnedStatus {
+            state: "authenticated",
+            detail: "A signed local Quantum process is connected. Native port and file ownership checks are pending.",
+        })
+    } else {
+        *slot = None;
+        Ok(OwnedStatus {
+            state: "unavailable",
+            detail: "Start a scoped local Quantum process to read its sessions.",
+        })
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn owned_disconnect(runtime: State<'_, OwnedRuntime>) -> Result<(), String> {
+    *runtime.child.lock().await = None;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn signed_page() -> (Vec<u8>, [u8; 32], String, String) {
         let key = [7; 32];
@@ -217,5 +584,50 @@ mod tests {
         assert!(verify_page(&serde_json::to_vec(&changed).unwrap(), &key, &expected).is_err());
         assert!(verify_page(&body[..body.len() - 1], &key, &expected).is_err());
         assert!(verify_page(&vec![b' '; MAX_PAGE_BYTES + 1], &key, &expected).is_err());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires DECEPTICON_DESKTOP_SERVER_BIN and an inert local model configuration"]
+    async fn starts_a_real_child_and_reads_its_signed_session() {
+        let mut child = spawn_child("local-review".into(), "/workspace".into()).unwrap();
+        let client = local_client().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            assert!(
+                matches!(child.child.try_wait(), Ok(None)),
+                "desktop server exited during startup"
+            );
+            if client
+                .get(format!("{}/ok", child.origin))
+                .send()
+                .await
+                .is_ok_and(|response| response.status().is_success())
+            {
+                break;
+            }
+            assert!(Instant::now() < deadline, "desktop server did not start");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(child.sessions(&client).await.unwrap().is_empty());
+        let thread_id = Uuid::new_v4().to_string();
+        let response = client
+            .post(format!("{}/threads", child.origin))
+            .header("x-decepticon-desktop-auth", &child.auth_token)
+            .json(&json!({
+                "thread_id": thread_id,
+                "metadata": {
+                    "engagement_name": "local-review",
+                    "workspace_path": "/workspace",
+                    "assistantId": "decepticon"
+                }
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert!(response.status().is_success());
+        let sessions = child.sessions(&client).await.unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].thread_id, thread_id);
+        assert!(child.generation.is_some());
     }
 }

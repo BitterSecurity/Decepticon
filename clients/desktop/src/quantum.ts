@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Connection = { state: "checking" | "available" | "unavailable" | "incompatible"; detail: string };
+export type Connection = { state: "checking" | "available" | "authenticated" | "unavailable" | "incompatible"; detail: string };
 export type Session = { threadId: string; assistantId: string; updatedAt: string; status: string };
 export type TranscriptMessage = { role: "human" | "ai"; text: string };
 export type Transcript = { threadId: string; checkpointId: string | null; messages: TranscriptMessage[]; pendingNodes: string[]; truncated: boolean };
@@ -29,7 +29,7 @@ async function boundedJson(path: string, init?: RequestInit, maxBytes = MAX_BYTE
 }
 
 export async function connection(): Promise<Connection> {
-  if ("__TAURI_INTERNALS__" in window) return invoke<Connection>("quantum_status");
+  if ("__TAURI_INTERNALS__" in window) return invoke<Connection>("owned_status");
   try {
     const value = await boundedJson("/quantum/_decepticon/local/protocol");
     if (!value || typeof value !== "object") throw new Error("Invalid local protocol.");
@@ -41,10 +41,21 @@ export async function connection(): Promise<Connection> {
   }
 }
 
+export function nativeDesktop(): boolean { return "__TAURI_INTERNALS__" in window; }
+
+export async function connectOwned(engagement: string, workspacePath: string): Promise<Connection> {
+  if (!nativeDesktop()) throw new Error("Open the native app to start the local process.");
+  return invoke<Connection>("owned_connect", { engagement, legacy: workspacePath !== "/workspace" });
+}
+
+export async function disconnectOwned(): Promise<void> {
+  if (nativeDesktop()) await invoke("owned_disconnect");
+}
+
 export async function sessions(engagement: string, workspacePath: string): Promise<Session[]> {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(engagement)) throw new Error("Enter a valid engagement name.");
   if (workspacePath !== "/workspace" && workspacePath !== `/workspace/${engagement}`) throw new Error("Choose a supported runtime workspace.");
-  if ("__TAURI_INTERNALS__" in window) return invoke<Session[]>("quantum_sessions", { engagement, legacy: workspacePath !== "/workspace" });
+  if (nativeDesktop()) return invoke<Session[]>("owned_sessions", { engagement, legacy: workspacePath !== "/workspace" });
   const value = await boundedJson("/quantum/threads/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -84,7 +95,7 @@ function textContent(value: unknown): { text: string; shortened: boolean } | nul
 export async function transcript(threadId: string, engagement: string, workspacePath: string): Promise<Transcript> {
   if (!/^[0-9a-f-]{36}$/i.test(threadId) || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(engagement) ||
       (workspacePath !== "/workspace" && workspacePath !== `/workspace/${engagement}`)) throw new Error("Choose a valid scoped session.");
-  if ("__TAURI_INTERNALS__" in window) return invoke<Transcript>("quantum_transcript", { threadId, engagement, legacy: workspacePath !== "/workspace" });
+  if (nativeDesktop()) return invoke<Transcript>("owned_transcript", { threadId, engagement, legacy: workspacePath !== "/workspace" });
   const record = await boundedJson(`/quantum/threads/${threadId}`) as Record<string, unknown>;
   const metadata = record?.metadata as Record<string, unknown> | undefined;
   if (record?.thread_id !== threadId || metadata?.engagement_name !== engagement || metadata.workspace_path !== workspacePath) {

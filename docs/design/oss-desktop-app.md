@@ -28,7 +28,7 @@ The next read-only unit projects one scoped Quantum checkpoint into `Transcript 
 
 The app starts with a locally useful desktop shell and read-only session observation. Development uses a web preview against the real local Quantum API for fast desktop QA; the packaged app uses a Rust host transport. The preview is explicitly labeled unverified until the owned service contract passes. The app's Run, Findings and optional tools advance as separately verifiable units, but release acceptance covers the complete flow.
 
-The host-side signed page verifier is being added against the separately proposed [owned server contract](https://github.com/BitterSecurity/Decepticon/blob/feat/quantum-local-service-proof/docs/design/quantum-owned-local-session.md) in PR #1368. A valid MAC alone does not establish child process or workspace ownership. The desktop will not relabel these existing session and transcript reads as owned until the child and port identity checks and native tests pass.
+The host can start the separately proposed [owned server contract](https://github.com/BitterSecurity/Decepticon/blob/feat/quantum-local-service-proof/docs/design/quantum-owned-local-session.md) in PR #1368, pass a fresh startup secret, authenticate the API and verify a signed session page before displaying rows. A checkpoint read is bracketed by signed page reads and rechecks its exact scope. The current development path inherits model settings and uses the server's in-memory session store unless a persistent store is separately configured. A valid MAC and live child alone do not establish executable, port or workspace file ownership. The UI labels this state as authenticated with native ownership checks pending.
 
 ## Release acceptance
 

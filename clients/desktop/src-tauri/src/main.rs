@@ -5,10 +5,13 @@ mod quantum;
 
 fn main() {
     tauri::Builder::default()
+        .manage(owned::OwnedRuntime::default())
         .invoke_handler(tauri::generate_handler![
-            quantum::quantum_status,
-            quantum::quantum_sessions,
-            quantum::quantum_transcript
+            owned::owned_connect,
+            owned::owned_sessions,
+            owned::owned_transcript,
+            owned::owned_status,
+            owned::owned_disconnect
         ])
         .run(tauri::generate_context!())
         .expect("Decepticon desktop failed to start");
