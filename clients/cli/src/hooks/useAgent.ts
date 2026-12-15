@@ -88,7 +88,12 @@ interface LangChainMessage {
     name: string;
     args: Record<string, unknown>;
   }>;
-  readonly invalid_tool_calls?: readonly unknown[];
+  readonly invalid_tool_calls?: readonly {
+    name?: string | null;
+    args?: string | null;
+    id?: string | null;
+    error?: string | null;
+  }[];
   tool_call_id?: string;
   status?: string; // "success" | "error" on tool messages
   response_metadata?: {
@@ -695,12 +700,25 @@ export function useAgent({
               addEvent({ type: "ai_message", content: text });
             }
 
-            const invalidToolCount = msg.invalid_tool_calls?.length ?? 0;
+            const invalidToolCalls = msg.invalid_tool_calls ?? [];
+            const invalidToolCount = invalidToolCalls.length;
             if (invalidToolCount > 0) {
               const runReference = runIdRef.current ? ` Run: ${runIdRef.current}.` : "";
+              // Surface each offending call so an id-less / malformed tool call from a
+              // custom OpenAI-compatible gateway is diagnosable instead of opaque (#1321).
+              // args are intentionally omitted — they can carry engagement/target data;
+              // name + error + a null-id flag is enough to tell a dropped id from a bad shape.
+              const details = invalidToolCalls
+                .map((tc) => {
+                  const name = tc.name ?? "<unknown>";
+                  const idNote = tc.id == null ? " (id=null)" : "";
+                  const reason = tc.error ? `: ${tc.error}` : "";
+                  return `  • ${name}${idNote}${reason}`;
+                })
+                .join("\n");
               addEvent({
                 type: "system",
-                content: `The model returned invalid tool calls. Inspect the model response format.${runReference}`,
+                content: `The model returned ${invalidToolCount} invalid tool call(s). Inspect the model response format.${runReference}\n${details}`,
               });
             }
 

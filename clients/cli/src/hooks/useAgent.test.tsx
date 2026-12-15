@@ -760,7 +760,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
       { event: "metadata", data: { run_id: "run-invalid-tool" } },
       { event: "values", data: { messages: [{
         type: "ai", content,
-        invalid_tool_calls: [{ name: "format_note", args: "not-json", error: "Invalid JSON" }],
+        invalid_tool_calls: [{ name: "format_note", args: "not-json", id: null, error: "Invalid JSON" }],
       }] } },
     ]));
     const { result } = renderHook(() => useAgent());
@@ -772,6 +772,9 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]?.content).toContain("invalid tool call");
     expect(notices[0]?.content).toContain("run-invalid-tool");
+    expect(notices[0]?.content).toContain("format_note");
+    expect(notices[0]?.content).toContain("id=null");
+    expect(notices[0]?.content).toContain("Invalid JSON");
   });
 
   it("reports a failed history lookup without claiming the session was loaded", async () => {
