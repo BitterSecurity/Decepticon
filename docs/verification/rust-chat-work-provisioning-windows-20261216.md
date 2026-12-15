@@ -7,10 +7,11 @@ machine, and creates no RoE, run or OpenShell sandbox.
 
 The Windows code opens each existing path component with a directory handle
 that refuses reparse points and does not share deletion. It holds the home,
-state and engagements ancestors while SQLite is open. Directories are created
-with a protected DACL allowing only the current user and SYSTEM, and the
-trusted SQLite file gets the same DACL. The code reads the owner, protected
-flag and DACL back from handles. Staging uses a random name and the existing
+state and engagements ancestors while SQLite is open. Existing home ACLs are
+preserved; app-owned state and workspace descendants get a protected DACL for
+the current user and SYSTEM. The trusted SQLite index and its sidecars are
+checked before SQLite opens them. The code reads the owner, protected flag and
+DACL back from handles. Staging uses a random name and the existing
 work marker; `SetFileInformationByHandle(FileRenameInfo)` sets
 `ReplaceIfExists=false` with the held parent as `RootDirectory`. The final
 path's volume and file ID must match the staged directory. Path identity and
