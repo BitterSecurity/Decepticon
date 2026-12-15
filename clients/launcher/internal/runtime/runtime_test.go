@@ -5,12 +5,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	stdRuntime "runtime"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestDetectContextStopsStalledEngineProbe(t *testing.T) {
+	if stdRuntime.GOOS == "windows" {
+		t.Skip("stalled shell fixture requires a POSIX host")
+	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte("#!/bin/sh\n/bin/sleep 5\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -28,11 +32,21 @@ func TestDetectContextStopsStalledEngineProbe(t *testing.T) {
 
 func TestDetectPodmanComposeWrapperKeepsEngineBinary(t *testing.T) {
 	dir := t.TempDir()
+	ext := ""
+	if stdRuntime.GOOS == "windows" {
+		ext = ".cmd"
+	}
 	for name, body := range map[string]string{
 		"podman":         "#!/bin/sh\ncase \"$*\" in 'compose --help') exit 1 ;; esac\nexit 0\n",
 		"podman-compose": "#!/bin/sh\nexit 0\n",
 	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+		if stdRuntime.GOOS == "windows" {
+			body = "@echo off\r\nexit /b 0\r\n"
+			if name == "podman" {
+				body = "@echo off\r\nif \"%1 %2\"==\"compose --help\" exit /b 1\r\nexit /b 0\r\n"
+			}
+		}
+		if err := os.WriteFile(filepath.Join(dir, name+ext), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -42,7 +56,7 @@ func TestDetectPodmanComposeWrapperKeepsEngineBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rt.Bin != filepath.Join(dir, "podman-compose") || rt.ContainerBin() != filepath.Join(dir, "podman") || len(rt.ComposeArgs) != 0 {
+	if rt.Bin != filepath.Join(dir, "podman-compose"+ext) || rt.ContainerBin() != filepath.Join(dir, "podman"+ext) || len(rt.ComposeArgs) != 0 {
 		t.Fatalf("wrapper split lost: Compose=%q Engine=%q Args=%v", rt.Bin, rt.ContainerBin(), rt.ComposeArgs)
 	}
 }

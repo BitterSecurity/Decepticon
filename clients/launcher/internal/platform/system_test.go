@@ -12,8 +12,14 @@ import (
 )
 
 func TestComposeProbeUsesSelectedPodmanSocket(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "podman-compose")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$DOCKER_HOST\" = 'unix:///tmp/podman-test.sock' ]\n"), 0o755); err != nil {
+	name := "podman-compose"
+	script := "#!/bin/sh\n[ \"$DOCKER_HOST\" = 'unix:///tmp/podman-test.sock' ]\n"
+	if runtime.GOOS == "windows" {
+		name = "podman-compose.cmd"
+		script = "@echo off\r\nif \"%DOCKER_HOST%\"==\"unix:///tmp/podman-test.sock\" (exit /b 0) else (exit /b 1)\r\n"
+	}
+	bin := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if !composeProbe(containerruntime.Runtime{

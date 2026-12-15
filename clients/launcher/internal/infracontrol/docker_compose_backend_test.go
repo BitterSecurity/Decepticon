@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -12,8 +13,14 @@ import (
 
 func TestPodmanBackendUsesSelectedBinaryAndComposePrefix(t *testing.T) {
 	dir := t.TempDir()
-	bin := filepath.Join(dir, "podman")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s\\n' \"$*\"\n"), 0o755); err != nil {
+	name := "podman"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\"\n"
+	if runtime.GOOS == "windows" {
+		name = "podman.cmd"
+		script = "@echo off\r\necho %*\r\n"
+	}
+	bin := filepath.Join(dir, name)
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	b := &DockerComposeBackend{
@@ -32,22 +39,30 @@ func TestPodmanBackendUsesSelectedBinaryAndComposePrefix(t *testing.T) {
 
 func TestPodmanComposeWrapperUsesEngineForDirectCommands(t *testing.T) {
 	dir := t.TempDir()
-	engine := filepath.Join(dir, "podman")
-	compose := filepath.Join(dir, "podman-compose")
+	ext := ""
+	if runtime.GOOS == "windows" {
+		ext = ".cmd"
+	}
+	engine := filepath.Join(dir, "podman"+ext)
+	compose := filepath.Join(dir, "podman-compose"+ext)
 	for path, label := range map[string]string{engine: "engine", compose: "compose"} {
-		if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf '"+label+" %s\\n' \"$*\"\n"), 0o755); err != nil {
+		script := "#!/bin/sh\nprintf '" + label + " %s\\n' \"$*\"\n"
+		if runtime.GOOS == "windows" {
+			script = "@echo off\r\necho " + label + " %*\r\n"
+		}
+		if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	b := &DockerComposeBackend{Runtime: containerruntime.Runtime{Name: "podman", Bin: compose, EngineBin: engine}}
 	for _, verb := range []string{"ps", "stop", "rm", "inspect"} {
 		out, err := b.engineCommand(context.Background(), verb).Output()
-		if err != nil || string(out) != "engine "+verb+"\n" {
+		if err != nil || strings.TrimSpace(string(out)) != "engine "+verb {
 			t.Fatalf("%s dispatched to %q: %v", verb, out, err)
 		}
 	}
 	out, err := b.command(context.Background(), "version").Output()
-	if err != nil || string(out) != "compose version\n" {
+	if err != nil || strings.TrimSpace(string(out)) != "compose version" {
 		t.Fatalf("Compose dispatched to %q: %v", out, err)
 	}
 }

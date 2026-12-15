@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -16,8 +17,13 @@ import (
 func TestPodmanOnlyOnboardAndStartPreflight(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "calls")
+	name := "podman"
 	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$PODMAN_TEST_LOG\"\ncase \"$*\" in\n  'info'*|'version'*|'compose --help'|'compose version') exit 0 ;;\n  *) exit 9 ;;\nesac\n"
-	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte(script), 0o755); err != nil {
+	if runtime.GOOS == "windows" {
+		name = "podman.cmd"
+		script = "@echo off\r\necho %*>>\"%PODMAN_TEST_LOG%\"\r\nexit /b 0\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
