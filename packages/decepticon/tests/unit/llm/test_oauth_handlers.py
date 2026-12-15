@@ -572,3 +572,27 @@ class TestCodexReasoningBody:
     def test_env_effort_override(self, monkeypatch) -> None:
         monkeypatch.setenv("DECEPTICON_GPT_EFFORT", "low")
         assert self._body({})["reasoning"] == {"effort": "low"}
+
+    def test_chatgpt_route_uses_selected_model_and_blue_program(self, monkeypatch) -> None:
+        monkeypatch.setenv("DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM", "daybreak_blue")
+        body = codex._request_body(
+            "codex-oauth/oauth-gpt-6-sol",
+            [{"role": "user", "content": "hi"}],
+            {},
+        )
+        assert body["model"] == "gpt-6-sol"
+        assert body["access_programs"] == {"cyber": "daybreak_blue"}
+
+    def test_no_implicit_program_or_caller_override(self, monkeypatch) -> None:
+        monkeypatch.delenv("DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM", raising=False)
+        assert "access_programs" not in self._body({"access_programs": {"cyber": "daybreak_red"}})
+
+    @pytest.mark.parametrize("program", ["standard", "daybreak_blue", "daybreak_red"])
+    def test_supported_explicit_programs(self, monkeypatch, program) -> None:
+        monkeypatch.setenv("DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM", program)
+        assert self._body({})["access_programs"] == {"cyber": program}
+
+    def test_invalid_program_is_rejected(self, monkeypatch) -> None:
+        monkeypatch.setenv("DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM", "blue")
+        with pytest.raises(ValueError, match="DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM"):
+            self._body({})

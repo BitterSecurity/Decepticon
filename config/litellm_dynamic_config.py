@@ -938,6 +938,13 @@ _SUBSCRIPTION_ROUTES: dict[str, list[dict[str, Any]]] = {
             },
         },
         {
+            "model_name": "auth/gpt-6-sol",
+            "litellm_params": {
+                "model": "codex-oauth/oauth-gpt-6-sol",
+                "allowed_openai_params": ["reasoning_effort"],
+            },
+        },
+        {
             "model_name": "auth/gpt-6.1-sol",
             "litellm_params": {
                 "model": "codex-oauth/oauth-gpt-6.1-sol",

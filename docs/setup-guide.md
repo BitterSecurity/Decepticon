@@ -513,62 +513,43 @@ CLAUDE_CODE_CREDENTIALS_PATH=/custom/path/credentials.json
 
 ### ChatGPT Pro/Plus Subscription (OAuth)
 
-Use your ChatGPT Pro, Plus, or Team subscription instead of OpenAI API billing.
+Use a signed-in Codex CLI ChatGPT account for the `auth/gpt-*` subscription
+routes. Available models depend on your account. The current routes include
+`auth/gpt-6-sol`, `auth/gpt-6-luna`, `auth/gpt-6-astra`,
+`auth/gpt-6.1-sol`, and the GPT-5.6 subscription models.
 
-**Supported tiers:**
-
-| Tier | Models Available (via `auth/gpt-5.x` route) |
-|------|--------------------------------------------|
-| ChatGPT Plus ($20/mo) | `auth/gpt-5.5`, `auth/gpt-5.4`, `auth/gpt-5.4-mini` |
-| ChatGPT Pro ($200/mo) | `auth/gpt-5.5`, `auth/gpt-5.4`, `auth/gpt-5.4-mini` |
-| ChatGPT Team | `auth/gpt-5.5`, `auth/gpt-5.4`, `auth/gpt-5.4-mini` + admin controls |
-
-**Setup:**
-
-1. Configure Decepticon:
+Sign in on the host, then select the ChatGPT credential in `decepticon onboard`:
 
 ```bash
+codex login
 decepticon onboard
-# Select: ChatGPT
-# Select: Profile (eco/max/test)
-```
-
-Or edit `~/.decepticon/.env`:
-
-```bash
-DECEPTICON_AUTH_CHATGPT=true
-```
-
-2. Launch:
-
-```bash
 decepticon
 ```
 
-**How it works:**
-
-- Decepticon exposes ChatGPT subscription models as `auth/gpt-5.5`
-  and `auth/gpt-5.4`.
-- LiteLLM dynamic config maps those aliases through Decepticon's custom
-  `auth/` handler (`codex_chatgpt_handler`) only when
-  `DECEPTICON_AUTH_CHATGPT=true`.
-- `docker-compose.yml` mounts the host's Codex CLI credential file
-  (`~/.codex/auth.json`) into the LiteLLM container at
-  `/root/.codex/auth.json` (read-write, so the in-container refresh path
-  can persist rotated tokens back to the host).
-- The `auth/` handler reads and writes the same `auth.json` the Codex CLI
-  itself uses, so a host-side `codex login` is visible to the running
-  container without a restart, and a refresh inside the container is
-  visible to the host CLI on the next call.
-
-**Setup:**
+To require GPT-6 Sol with Daybreak Blue, set these values in
+`~/.decepticon/.env` before launching:
 
 ```bash
-# Install the Codex CLI and run the device-code login on the host:
-codex login
-# Confirm the file exists:
-ls ~/.codex/auth.json
+DECEPTICON_AUTH_CHATGPT=true
+DECEPTICON_FORCED_MODEL=auth/gpt-6-sol
+DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM=daybreak_blue
 ```
+
+`DECEPTICON_FORCED_MODEL` selects the requested model for every agent role and
+disables model fallbacks for that run. The
+Daybreak setting sends `access_programs.cyber=daybreak_blue` on every ChatGPT
+subscription request. It does not grant access: the signed-in account and
+model must be eligible, and an unavailable selection fails upstream. Omit the
+setting to use the service's default selection. `standard` and
+`daybreak_red` are also accepted values. See the [OpenAI Daybreak guide](https://developers.openai.com/api/docs/guides/daybreak)
+for model eligibility.
+
+The launcher mounts `~/.codex/auth.json` into the LiteLLM container at
+`/root/.codex/auth.json` with read-write access so token refreshes persist.
+The custom handler reads that file; it does not use browser cookies or an
+OpenAI API key. If invoking Docker Compose directly, set `CODEX_AUTH_VOLUME`
+to the absolute path of your Codex auth file. Keep that file and its contents
+out of logs and assessment artifacts.
 
 ---
 

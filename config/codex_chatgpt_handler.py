@@ -16,8 +16,8 @@ Key behaviors:
     second attempt also 401s, raise ``AuthenticationError`` with the
     response body so the user knows to rerun ``codex login``.
 
-Registration: dispatched from ``auth_handler.py`` via the ``auth/gpt-*``
-model prefix.
+Registration: ``litellm_dynamic_config.py`` maps ``auth/gpt-*`` routes to
+``codex-oauth/oauth-gpt-*``; ``litellm_startup.py`` registers this handler.
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ CHATGPT_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
 
 DEFAULT_ORIGINATOR = "codex_cli_rs"
 DEFAULT_USER_AGENT = "codex_cli_rs/0.0.0 (Unknown 0; unknown) unknown"
+_CYBER_ACCESS_PROGRAMS = frozenset({"standard", "daybreak_blue", "daybreak_red"})
 
 
 def _codex_auth_path() -> Path:
@@ -345,6 +346,18 @@ def _request_body(
         body["reasoning"] = {"effort": opts["reasoning_effort"]}
     else:
         body["reasoning"] = {"effort": os.environ.get("DECEPTICON_GPT_EFFORT", "medium")}
+
+    # Select a Cyber access program explicitly when the operator configured
+    # one. The ChatGPT account and model must have access; an unavailable
+    # program is rejected by the upstream service rather than downgraded.
+    program = os.environ.get("DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM", "").strip().lower()
+    if program:
+        if program not in _CYBER_ACCESS_PROGRAMS:
+            raise ValueError(
+                "DECEPTICON_CHATGPT_CYBER_ACCESS_PROGRAM must be standard, "
+                "daybreak_blue, or daybreak_red"
+            )
+        body["access_programs"] = {"cyber": program}
     return body
 
 

@@ -339,6 +339,10 @@ def test_merge_dynamic_models_registers_only_supported_chatgpt_oauth_routes() ->
             "model": "codex-oauth/oauth-gpt-6-astra",
             "allowed_openai_params": ["reasoning_effort"],
         },
+        "auth/gpt-6-sol": {
+            "model": "codex-oauth/oauth-gpt-6-sol",
+            "allowed_openai_params": ["reasoning_effort"],
+        },
         "auth/gpt-6.1-sol": {
             "model": "codex-oauth/oauth-gpt-6.1-sol",
             "allowed_openai_params": ["reasoning_effort"],
