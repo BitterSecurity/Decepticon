@@ -287,7 +287,7 @@ async fn upload(
     let new = std::str::from_utf8(content)
         .map_err(|error| format!("Cannot materialize {relative}: {error}"))?;
     let old = download(backend, cx, relative).await?;
-    let error = if let Some(old) = old {
+    let result = if let Some(old) = old {
         let old = std::str::from_utf8(&old)
             .map_err(|error| format!("Cannot materialize {relative}: {error}"))?;
         if old == new {
@@ -298,10 +298,21 @@ async fn upload(
                 "Cannot materialize {relative}: backend cannot replace an empty file without upload_files"
             ));
         }
-        backend.edit(cx, &requested, old, new, false).await.error
+        let result = backend.edit(cx, &requested, old, new, false).await;
+        (result.path, result.error)
     } else {
-        backend.write(cx, &requested, new).await.error
+        let result = backend.write(cx, &requested, new).await;
+        (result.path, result.error)
     };
+    fallback_result(&requested, relative, result.0.as_deref(), result.1.as_deref())
+}
+
+fn fallback_result(
+    _requested: &str,
+    relative: &str,
+    _path: Option<&str>,
+    error: Option<&str>,
+) -> Result<(), String> {
     error.map_or(Ok(()), |_| {
         Err(format!(
             "Cannot materialize {relative}: backend write failed"
@@ -481,6 +492,15 @@ mod tests {
             error: Some("upload_files unsupported".into()),
         };
         assert!(!upload_result(requested, relative, &[response]).unwrap());
+    }
+
+    #[test]
+    fn fallback_write_must_confirm_the_requested_virtual_path() {
+        let requested = "/workspace/plan/artifact-registry.json";
+        let relative = "plan/artifact-registry.json";
+        assert!(fallback_result(requested, relative, Some("/foreign"), None).is_err());
+        assert!(fallback_result(requested, relative, None, None).is_err());
+        assert!(fallback_result(requested, relative, Some(requested), None).is_ok());
     }
 
     #[test]
