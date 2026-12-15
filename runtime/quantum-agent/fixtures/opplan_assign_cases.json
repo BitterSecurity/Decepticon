@@ -145,13 +145,57 @@
     "input_objectives": [
       {
         "title": "bad",
-        "blocked_by": [
-          true
-        ]
+        "blocked_by": [true]
       }
     ],
     "input_facts": [],
     "existing_ids": [],
     "error": "Invalid objective reference True; use an ID or array position"
+  },
+  {
+    "input_objectives": [
+      {"title": "root"},
+      {"title": "child", "parent_id": "0", "blocked_by": ["0"], "any_of": [["0"]]}
+    ],
+    "input_facts": [{"id": "fact", "producer_id": "1"}],
+    "existing_ids": [],
+    "expected_objectives": [
+      {"title": "root", "id": "generated-1", "blocked_by": [], "any_of": []},
+      {"title": "child", "parent_id": "generated-1", "blocked_by": ["generated-1"], "any_of": [["generated-1"]], "id": "generated-2"}
+    ],
+    "expected_facts": [{"id": "fact", "producer_id": "generated-2"}],
+    "issued": [[0, "generated-1"], [1, "generated-2"]]
+  },
+  {
+    "input_objectives": [
+      {"id": "1", "title": "existing"},
+      {"title": "new", "blocked_by": ["1"]}
+    ],
+    "input_facts": [],
+    "existing_ids": ["1"],
+    "expected_objectives": [
+      {"id": "1", "title": "existing", "blocked_by": [], "any_of": []},
+      {"title": "new", "blocked_by": ["1"], "any_of": [], "id": "generated-1"}
+    ],
+    "expected_facts": [],
+    "issued": [[1, "generated-1"]]
+  },
+  {
+    "input_objectives": [{"title": "bad", "blocked_by": ["01"]}],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Invalid objective position '01'; use a zero-based decimal without signs, whitespace, or leading zeros"
+  },
+  {
+    "input_objectives": [{"title": "bad", "blocked_by": ["1"]}],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Objective position 1 is outside this DAG submission"
+  },
+  {
+    "input_objectives": [{"title": "bad", "blocked_by": ["-1"]}],
+    "input_facts": [],
+    "existing_ids": [],
+    "error": "Invalid objective position '-1'; use a zero-based decimal without signs, whitespace, or leading zeros"
   }
 ]
