@@ -546,6 +546,148 @@ mod tests {
     use serde_json::json;
     use std::sync::Arc;
 
+    #[derive(Clone, Copy)]
+    enum UploadReply {
+        WrongPath,
+        Missing,
+        Extra,
+        Reordered,
+    }
+
+    struct ScriptedUploadBackend {
+        inner: FilesystemBackend,
+        reply: UploadReply,
+    }
+
+    impl Backend for ScriptedUploadBackend {
+        fn ls<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+        ) -> Fut<'a, Result<LsResult, Fail>> {
+            self.inner.ls(cx, path)
+        }
+
+        fn read<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+            offset: i64,
+            limit: i64,
+        ) -> Fut<'a, Result<ReadResult, Fail>> {
+            self.inner.read(cx, path, offset, limit)
+        }
+
+        fn write<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+            content: &'a str,
+        ) -> Fut<'a, WriteResult> {
+            self.inner.write(cx, path, content)
+        }
+
+        fn edit<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+            old: &'a str,
+            new: &'a str,
+            replace_all: bool,
+        ) -> Fut<'a, EditResult> {
+            self.inner.edit(cx, path, old, new, replace_all)
+        }
+
+        fn delete<'a>(&'a self, cx: &'a mut BackendCx, path: &'a str) -> Fut<'a, DeleteResult> {
+            self.inner.delete(cx, path)
+        }
+
+        fn grep<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            pattern: &'a str,
+            path: Option<&'a str>,
+            glob: Option<&'a str>,
+            max_count: Option<usize>,
+        ) -> Fut<'a, GrepResult> {
+            self.inner.grep(cx, pattern, path, glob, max_count)
+        }
+
+        fn glob<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            pattern: &'a str,
+            path: Option<&'a str>,
+        ) -> Fut<'a, Result<GlobResult, Fail>> {
+            self.inner.glob(cx, pattern, path)
+        }
+
+        fn download_files<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            paths: &'a [String],
+        ) -> Fut<'a, Vec<DownloadResponse>> {
+            self.inner.download_files(cx, paths)
+        }
+
+        fn upload_files<'a>(
+            &'a self,
+            _cx: &'a mut BackendCx,
+            files: &'a [(String, Vec<u8>)],
+        ) -> Option<Fut<'a, Vec<UploadResponse>>> {
+            let reply = self.reply;
+            Some(Box::pin(async move {
+                let mut responses: Vec<_> = files
+                    .iter()
+                    .map(|(path, _)| UploadResponse {
+                        path: path.clone(),
+                        error: None,
+                    })
+                    .collect();
+                match reply {
+                    UploadReply::WrongPath => responses[0].path = "/workspace/eng/wrong.txt".into(),
+                    UploadReply::Missing => {
+                        responses.pop();
+                    }
+                    UploadReply::Extra => responses.push(UploadResponse {
+                        path: "/workspace/eng/extra.txt".into(),
+                        error: None,
+                    }),
+                    UploadReply::Reordered => responses.reverse(),
+                }
+                responses
+            }))
+        }
+    }
+
+    #[tokio::test]
+    async fn upload_rejects_misrouted_or_incomplete_backend_replies() {
+        for reply in [
+            UploadReply::WrongPath,
+            UploadReply::Missing,
+            UploadReply::Extra,
+            UploadReply::Reordered,
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let backend = EngagementBackend::new(
+                Arc::new(ScriptedUploadBackend {
+                    inner: FilesystemBackend::new(root.path(), true),
+                    reply,
+                }),
+                false,
+            );
+            let state = json!({"workspace_path": "/workspace/eng"});
+            let mut cx = BackendCx::new(&state, None, None);
+            let files = [
+                ("/workspace/reports/a.txt".into(), b"a".to_vec()),
+                ("/workspace/reports/b.txt".into(), b"b".to_vec()),
+            ];
+            let results = backend.upload_files(&mut cx, &files).unwrap().await;
+            assert_eq!(results.len(), files.len());
+            assert!(results.iter().all(|result| result.error.is_some()));
+        }
+    }
+
     #[tokio::test]
     async fn binary_upload_stays_in_engagement_and_preserves_operator_files() {
         let root = tempfile::tempdir().unwrap();
