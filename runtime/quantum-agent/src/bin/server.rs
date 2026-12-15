@@ -215,7 +215,7 @@ struct OpenShellGraphTools {
 }
 
 fn development_state_backend() -> BackendRef {
-    Arc::new(EngagementBackend::new(Arc::new(StateBackend), false))
+    Arc::new(EngagementBackend::development_state())
 }
 
 impl SpecialistEnvironment {
@@ -670,7 +670,13 @@ mod tests {
             .await;
         assert!(written.error.is_none());
         assert_eq!(written.path.as_deref(), Some("/workspace/plan/note.txt"));
-        assert!(first.pending.contains_key("/workspace/run-a/plan/note.txt"));
+        let first_key = first
+            .pending
+            .keys()
+            .find(|key| key.ends_with("/plan/note.txt"))
+            .expect("first work file key")
+            .clone();
+        assert!(first_key.starts_with("/workspace/.decepticon-dev-state/"));
         assert!(!first.pending.contains_key("/workspace/plan/note.txt"));
 
         let mut second = BackendCx::new(
@@ -691,18 +697,21 @@ mod tests {
                 .error
                 .is_none()
         );
-        assert!(
-            second
-                .pending
-                .contains_key("/workspace/run-b/plan/note.txt")
-        );
+        let second_key = second
+            .pending
+            .keys()
+            .find(|key| key.ends_with("/plan/note.txt"))
+            .expect("second work file key")
+            .clone();
+        assert!(second_key.starts_with("/workspace/.decepticon-dev-state/"));
+        assert_ne!(first_key, second_key);
         let own = backend
             .read(&mut second, "/workspace/plan/note.txt", 0, 2000)
             .await
             .expect("own read");
         assert_eq!(own.content.as_deref(), Some("second"));
-        assert!(second.files.contains_key("/workspace/run-a/plan/note.txt"));
-        assert!(second.files.contains_key("/workspace/run-b/plan/note.txt"));
+        assert!(second.files.contains_key(&first_key));
+        assert!(second.files.contains_key(&second_key));
         let mut resumed_first = BackendCx::new(
             &json!({"workspace_path": "/workspace/run-a", "files": second.files}),
             None,
@@ -777,6 +786,18 @@ mod tests {
             "parent read a nested work's content"
         );
         assert!(read.error.is_some());
+        let child_key = child
+            .files
+            .keys()
+            .find(|key| key.ends_with("/plan/secret.txt"))
+            .expect("child storage key")
+            .clone();
+        let direct_probe = backend
+            .read(&mut parent, &child_key, 0, 2000)
+            .await
+            .expect("direct storage key probe");
+        assert!(direct_probe.content.is_none());
+        assert!(direct_probe.error.is_some());
     }
 
     #[tokio::test]

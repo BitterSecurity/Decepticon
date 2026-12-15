@@ -15,6 +15,7 @@ pub struct EngagementBackend {
     source: BackendSource,
     plan_only: bool,
     uses_state: bool,
+    development_state: bool,
 }
 
 pub type BackendResolver =
@@ -31,6 +32,17 @@ impl EngagementBackend {
             uses_state: inner.uses_state(),
             source: BackendSource::Fixed(inner),
             plan_only,
+            development_state: false,
+        }
+    }
+
+    pub fn development_state() -> Self {
+        let inner: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        Self {
+            uses_state: inner.uses_state(),
+            source: BackendSource::Fixed(inner),
+            plan_only: false,
+            development_state: true,
         }
     }
 
@@ -39,6 +51,7 @@ impl EngagementBackend {
             source: BackendSource::PerRun(resolver),
             plan_only,
             uses_state,
+            development_state: false,
         }
     }
 
@@ -50,7 +63,11 @@ impl EngagementBackend {
     }
 
     fn scope(&self, cx: &BackendCx) -> Result<WorkspaceScope, String> {
-        WorkspaceScope::new(workspace_from_run(cx), self.plan_only).map_err(str::to_string)
+        if self.development_state {
+            WorkspaceScope::development_state(workspace_from_run(cx)).map_err(str::to_string)
+        } else {
+            WorkspaceScope::new(workspace_from_run(cx), self.plan_only).map_err(str::to_string)
+        }
     }
 
     async fn scoped_backend(&self, cx: &BackendCx) -> Result<(WorkspaceScope, BackendRef), String> {
