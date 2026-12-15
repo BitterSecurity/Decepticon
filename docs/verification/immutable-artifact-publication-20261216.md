@@ -1,0 +1,19 @@
+# Immutable artifact publication: local protocol stage
+
+Issue: [#1396](https://github.com/BitterSecurity/Decepticon/issues/1396). Status: proposed, not released and not a complete fix.
+
+## Root cause and contract
+
+`artifacts/storage.py::_snapshot` checks whether a final path exists, then uses the generic `upload_files` operation. The daemon's `upload_files` writes directly to that final path. An interrupted write can leave partial bytes there; the next materialization treats the path as an immutable conflict and cannot recover. Rust Quantum's draft artifact publisher uses the same generic transfer contract, so the Rust port needs the same create-only primitive.
+
+This change adds `/put_immutable` separately from mutable upload. On a Linux filesystem that supports `O_TMPFILE` and `linkat(AT_EMPTY_PATH)`, the daemon writes and fsyncs an unnamed inode, links it to the final name only if absent, then fsyncs the directory. Equal existing regular-file bytes return `already_identical`; different bytes return `conflict`. Parent directories are opened relative to the trusted configured workspace root with `O_NOFOLLOW`. Existing final symlinks and non-regular files are rejected. The configured root itself is trusted deployment configuration. Unsupported operating systems and filesystems return `unsupported`.
+
+## Local evidence
+
+The first committed test run failed 2/2 because `put_immutable` was absent. After implementation, 30/30 `test_immutable_publication.py` and `test_daemon_client.py` tests passed locally using the existing Python environment; focused cases cover injected fsync failure and retry, parent/final symlinks, FIFO, concurrent different bytes, HTTP route, route ownership and response echo. Ruff checks passed. This measures WSL ext4 behavior only.
+
+## Integration gates
+
+The Python `_snapshot` function still uses the old generic upload. Switching it universally now would break the production silo: Cloud Storage FUSE does not support hard links and does not promise POSIX atomic rename ([overview](https://docs.cloud.google.com/storage/docs/cloud-storage-fuse/overview)). The silo needs an authorized native Cloud Storage create with `ifGenerationMatch=0`, mapped from trusted provisioner bucket/object metadata, then a read/hash on HTTP 412 to distinguish identical retry from conflict ([preconditions](https://docs.cloud.google.com/storage/docs/request-preconditions)). Unknown backends must fail closed; falling back to generic upload would retain the bug.
+
+The OpenShell workload filesystem and admission path need live verification of `O_TMPFILE`, `linkat(AT_EMPTY_PATH)`, create-only results and scope. Rust Quantum's draft publisher must rebase onto and call this contract. No live OpenShell or GCS silo was available locally. Do not close #1396 or mark the PR ready until both production paths and Rust integration are verified. The current shared-UID process model also needs a deployment review of `/proc` access to daemon file descriptors and parent-directory ownership before making an adversarial immutability claim.

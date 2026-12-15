@@ -6,9 +6,10 @@ limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-Do not edit `CHAGELOG.md`: a workflow appends an Unreleased entry from each
-merged PR automatically (add the `skip-changelog` label to opt out). Do not
-create another changelog. On release, move entries into a dated section using
+Before opening or updating each PR, add a concise Unreleased entry to the
+repository-root `CHAGELOG.md` with the PR link, behavior and compatibility notes.
+Preserve its full history and do not create another changelog. The merge workflow
+must not duplicate an entry already added by the PR. On release, move entries into a dated section using
 the actual version or immutable release identifier. Do not invent dates, bump
 unrelated versions or edit another dirty worktree. SaaS releases and OSS package
 versions are independent.
