@@ -62,7 +62,7 @@ ID to simulate the transition.
 | `EngagementId` | Rust engagement service | Immutable generated slug, used in `engagement_name` and `$DECEPTICON_HOME/workspace/<slug>`; never derived from the title. |
 | Display title | Operator/client | Mutable label, never part of authorization or sandbox identity. |
 | Workspace | Trusted local service | One canonical directory, mounted as `/workspace` for that work; desktop, CLI and TUI discover the same root. |
-| Trusted work state | Rust engagement service | `$DECEPTICON_HOME/state/engagements/<slug>`; never mounted into an agent or OpenShell sandbox. |
+| Trusted work state | Rust engagement service | `$DECEPTICON_HOME/state/engagements/index.sqlite` for work identity and timeline, plus `$DECEPTICON_HOME/state/engagements/<slug>` for checkpoints and receipts; neither is mounted into an agent or OpenShell sandbox. |
 | Scope proposal | Intake coordinator or operator | Versioned candidate with exact preview bytes and digest; no execution authority. |
 | Approval receipt | Trusted operator channel | Binds work ID, candidate and exact RoE digests, operator action, time and local profile identity; the model cannot create it. |
 | `plan/roe.json` | Trusted service | Create-only approved machine RoE; agent tools cannot edit or replace it. |
@@ -80,7 +80,7 @@ bytes and never invents a modern approval receipt. Refuse a workspace whose
 canonical path, symlink/reparse components or owner binding cannot be trusted.
 The host resolves both the workspace and trusted state from the same slug.
 Only the workspace is mounted at `/workspace`. The trusted state contains the
-approval receipt, proposals, grants, database and Quantum checkpoints. The
+work database, approval receipts, proposals, grants and Quantum checkpoints. The
 agent receives none of those paths or the host's database credentials.
 
 The local service provides a versioned API for work creation/listing, chat turns,
@@ -174,16 +174,21 @@ The legacy shared Docker sandbox path cannot silently serve this work flow.
 
 ## Persistence and observation
 
-Store each work's manifest, metadata/event SQLite database, Quantum checkpoint
-and store in `$DECEPTICON_HOME/state/engagements/<slug>`, outside the sandbox
-mount. Keep operator-visible artifacts in the canonical workspace. Treat their
-contents as untrusted until the host records and verifies their digest. Add a
-SQLite Quantum `MetaStore` adapter: the current API has memory/Postgres metadata
-and SQLite checkpoints, while the development persister's periodic snapshots
-do not establish crash-durable chat. Use SQLite WAL, migrations, one active
-writer per work and read/subscription access for other clients. A global work
-index may be rebuilt from manifests. Do not let desktop and TUI start separate
-writers on the same work.
+Keep the authoritative work list and ordered message/event timeline in
+`$DECEPTICON_HOME/state/engagements/index.sqlite`. This lets the first message,
+generated work ID and client request ID commit in one transaction. A retry with
+the same request ID must return the same work only when its input matches.
+Store each work's Quantum checkpoints, approval receipts, grants and large
+protected objects in `$DECEPTICON_HOME/state/engagements/<slug>`. Neither path is
+inside the sandbox mount. Keep operator-visible artifacts in the canonical
+workspace. Treat their contents as untrusted until the host records and verifies
+their digest. Add a SQLite Quantum `MetaStore` adapter: the current API has
+memory/Postgres metadata and SQLite checkpoints, while the development
+persister's periodic snapshots do not establish crash-durable chat. Use SQLite
+WAL, migrations and one active service writer for the work database. Serialize
+transitions per work and offer read/subscription access to other clients. Do not
+let desktop and TUI open separate writers. Backups and export must include the
+shared work database and each referenced protected work directory.
 
 The timeline uses a committed per-work sequence and source references
 `{thread_id, run_id, message/event_id}`. It has an explicit handoff event. Page
@@ -205,8 +210,9 @@ as previews until their authority, durability and package gates pass.
 1. **Shared contract.** Land typed state/API and a Rust target normalizer with
    Go/Python golden-vector parity. Prove one Decepticon home and work discovery
    from desktop, CLI and TUI. Define legacy import and same-work locking.
-2. **Durable service.** Add per-work SQLite metadata/checkpoint/store outside
-   the sandbox mount. Add an event sequence, idempotency and crash
+2. **Durable service.** Add the host-only work SQLite database and per-work
+   Quantum checkpoints and protected objects outside the sandbox mount. Add an
+   event sequence, idempotency and crash
    reconciliation. Kill after an acknowledged first message and at each
    approval file/receipt boundary; restart and compare
    exact transcript, proposal, RoE and run status. Exercise concurrent clients.

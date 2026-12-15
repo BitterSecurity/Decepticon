@@ -31,3 +31,8 @@ result on PR #1375, but no hosted result substitutes for those product gates.
 The trusted-state location was corrected after reviewing the workdir policy.
 The current source does not prove that the sandbox shell cannot write the RoE;
 the design treats that as an execution blocker until a live negative test passes.
+The persistence sketch now places the authoritative work list and timeline in
+one host-only SQLite database. This makes work creation, the first message and
+the request ID one transaction. Protected checkpoints and receipts remain in
+separate per-work directories. This is an architecture decision, not a tested
+durability or concurrent-client claim; the store implementation must prove it.
