@@ -65,8 +65,14 @@ message; return to any work from the rail without losing its draft; review and
 approve the exact RoE in a side panel that can be dismissed and reopened; see
 live progress beside the chat; open a finding and its evidence; draft a retest
 back into the same work; close and reopen the window to observe the persisted
-state. Check keyboard focus, Escape, transcript scroll, reduced motion and
-solid-surface fallback on the packaged Tauri app.
+state. The same flow must show path provisioning and model failure as
+recoverable work states, hold an explicit approval pending state, and show
+sandbox provisioning failure as `NeedsAttention`. Stream loss must retain the
+last committed events and display an uncertain run until the host reconciles
+it. A denied or revoked tool grant must update the panel and explain why the
+instrument is unavailable, without widening RoE. Check keyboard focus, Escape,
+transcript scroll, reduced motion and solid-surface fallback on the packaged
+Tauri app.
 
 For Decepticon, put work identity, timeline, RoE receipts, grants, run state,
 findings and sandbox binding in Rust core and the owned local service. Let the
@@ -82,7 +88,7 @@ app, including restart and process exit behavior, before calling it complete.
 | SaaS source and observed transition | UX value | Decepticon desktop contract |
 | --- | --- | --- |
 | `packages/product-ui/src/engagement-create-form.tsx` defines seven creation steps: engagement, scope, domain control, test access, conditions, hours and review. `engagement-wizard.tsx` saves a draft and resets the authority confirmation when the scope key changes. | Operators can see and correct each part of the authorization before submission. | The first chat message commits a work and opens intake. The coordinator asks for missing fields in chat; a persistent RoE review panel shows normalized targets, exclusions, access, schedule, restrictions and exact approval bytes. Every edit invalidates approval. No seven-step gate before a work exists. |
-| `engagement-roe-intake.ts` parses exact hosts and optional wildcard scope, rejects URL paths, custom ports and credentials in domain scope, and separately validates exclusions, C2 and schedule. `scope-approval-workbench.tsx` shows readiness, signed documents, ownership and next-run drafts. | Scope is a machine rule with explicit exclusions and a visible readiness explanation. | Reuse the Rust RoE normalizer and golden vectors as the only authority. Chat extraction is a proposal. Show parser rejection, compiler warnings and signed approval state; keep next-run drafts separate from the running approved scope. |
+| `engagement-roe-intake.ts` parses exact hosts and optional wildcard scope, rejects URL paths, custom ports and credentials in domain scope, and separately validates exclusions, C2 and schedule. `scope-approval-workbench.tsx` shows readiness, signed documents, ownership and next-run drafts. | Scope is a machine rule with explicit exclusions and a visible readiness explanation. | Implement the Rust RoE normalizer and shared golden vectors, then use them as the only authority. Chat extraction is a proposal. Show parser rejection, compiler warnings, the exact digest and operator approval receipt status; keep next-run drafts separate from the running approved scope. |
 | `planning-conversation.tsx` renders Soundwave turns, pending question, retry, working status, jump-to-latest and a composer that changes with state. | The question remains in the conversational context while activity continues. | Project intake and execution Quantum threads into one ordered work chat. Render structured questions inline, preserve drafts and scroll position per work, and show why sending is blocked. Soundwave remains an optional planning role, not the RoE authority. |
 | `run/use-decepticon.ts` hydrates from authoritative state, deduplicates run events, distinguishes user abort from transport loss, and rehydrates after a dropped stream. `run-view.tsx` places chat beside progress and a workbench. | A closed tab or lost stream does not silently end a run. | Rust service persists event sequence and run state. Tauri host reconnects or displays an uncertain run. React renders committed pages plus live events; it never infers completion from stream closure. |
 | `run/console/panel-tabs.ts` keys OPPLAN, agent, research, file, findings and instrument panels. A desktop instrument replaces the previous desktop instrument while file tabs can coexist. `run-console-panel.tsx` opens browser, terminal, Ghidra and BloodHound from actual run context. | Chat remains the anchor while details open on demand. | Use one chat-centered workspace with a contextual panel. Keep per-work panel selection locally; show an instrument only when its work-scoped grant and admitted sandbox/service are live. Do not expose the SaaS observer URL or cloud tenancy route model. |
