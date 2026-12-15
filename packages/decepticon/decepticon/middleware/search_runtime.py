@@ -42,6 +42,7 @@ from decepticon.middleware.search_evidence import (
     scoped_backend,
 )
 from decepticon.middleware.search_policy import (
+    TERMINAL_CANDIDATE_STATUS_TEXT,
     SearchContractError,
     SearchSession,
     current_events,
@@ -108,7 +109,7 @@ def merge_recovery_events(
     return {**(left or {}), **(right or {})}
 
 
-_POLICY = """<artifact-search-v2>
+_POLICY = f"""<artifact-search-v2>
 Greetings, explanations and read-only status questions are conversational turns,
 not instructions to start or finish an assessment. Answer them without mission
 bootstrap or target-facing work. A conversational answer leaves the search pending;
@@ -120,6 +121,11 @@ Use create_artifact/edit_artifact for working drafts, commit_artifact at a plan,
 experiment, verification or publication milestone; inspect_artifacts to reuse work.
 HYP_01_title.md hypotheses, AP_01_title.md candidate paths and PATH_01_title.md
 executed paths have UUID links. Preserve supported/refuted/unresolved hypotheses.
+For search_exhausted, every hypothesis and attack_plan must have a committed
+metadata.status of {TERMINAL_CANDIDATE_STATUS_TEXT}. Supported or
+unresolved candidates remain valid during the search, but cannot close it.
+Use edit_artifact to record the evidence-backed status and commit_artifact to
+save each changed candidate before retrying finalize_search.
 Informational observations, negatives, blocked and untested coverage belong to
 info_entry records in one information log; only vulnerabilities get finding files.
 The orchestrator is the single registry writer. Specialists edit their assigned

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
@@ -12,6 +12,10 @@ from decepticon_core.types.engagement import ACTIONABLE_OBJECTIVE_STATUSES, Obje
 Disposition = Literal[
     "goal_met", "budget_exhausted", "search_exhausted", "blocked", "operator_stopped"
 ]
+TERMINAL_CANDIDATE_STATUSES: Final = ("refuted", "blocked", "independently_verified")
+TERMINAL_CANDIDATE_STATUS_TEXT: Final = (
+    ", ".join(TERMINAL_CANDIDATE_STATUSES[:-1]) + ", or " + TERMINAL_CANDIDATE_STATUSES[-1]
+)
 
 
 class SearchContractError(ValueError):
