@@ -1,4 +1,4 @@
-export type RolePurpose = "execution" | "planning" | "observation";
+export type RolePurpose = "execution" | "planning" | "observation" | "intake";
 
 export async function rolePurpose(assistant: string, apiUrl: string): Promise<RolePurpose> {
   const response = await fetch(`${apiUrl}/_decepticon/roles/${encodeURIComponent(assistant)}/purpose`, { signal: AbortSignal.timeout(10_000) });
@@ -6,7 +6,7 @@ export async function rolePurpose(assistant: string, apiUrl: string): Promise<Ro
   const result: unknown = await response.json();
   if (typeof result !== "object" || result === null || !("role" in result) || result.role !== assistant || !("purpose" in result)) throw new Error("Invalid assistant purpose response.");
   switch (result.purpose) {
-    case "execution": case "planning": case "observation": return result.purpose;
+    case "execution": case "planning": case "observation": case "intake": return result.purpose;
     default: throw new Error("Unknown assistant purpose; execution is blocked.");
   }
 }

@@ -1,0 +1,16 @@
+# Decepticon intake graph local verification
+
+The `decepticon_intake` Quantum graph uses the Decepticon model assignment. It has its own prompt and purpose. The graph builder passes no tools, middleware, or structured output strategy to Quantum Harness. The existing `decepticon` execution graph and Soundwave graph keep their current builders.
+
+On 2026-12-16, the following checks ran in `/home/catow/GIT/decepticon-chat-intake-graph`:
+
+| Check | Result |
+| --- | --- |
+| `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib intake` | 2 passed. The compiled graph had no `tools` node, and the mock model received no tool definitions. The purpose handler returned `intake` for `decepticon_intake` and kept Soundwave as `planning`. |
+| `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin server` | Exit 0. The server binary compiled with intake graph registration. |
+| `bash scripts/dev-rust.sh --focused clippy -p decepticon-quantum-runtime --lib --bin server -- -D warnings` | Exit 0. |
+| `npm --workspace @decepticon/cli test -- src/hooks/useAgent.test.tsx src/commands/rolePurpose.test.ts` | 87 passed. Switching from Soundwave to intake created a distinct thread. The intake request had no execution or planning configuration, model override, or run controls, and did not call Red approval preflight. The client accepted `intake` and rejected unknown and unavailable purposes. |
+| `bash /home/catow/.local/bin/with-build-slot npm --workspace @decepticon/streaming run build` then `npm --workspace @decepticon/cli run typecheck` | Both exited 0. The first typecheck attempt could not resolve the unbuilt local `@decepticon/streaming` package; building that workspace package resolved it. |
+| `bash scripts/dev-rust.sh --focused fmt --all -- --check` and `git diff --check` | Exit 0. |
+
+These checks prove the compiled intake graph's tool boundary and its role purpose contract with a mock model. They do not prove a real model answer, WorkStore persistence, thread purpose pinning, proposal approval, OpenShell isolation, or desktop behavior. The graph cannot approve RoE or start execution. A later service unit must bind its thread to one work and persist a structured proposal through a trusted operator path.

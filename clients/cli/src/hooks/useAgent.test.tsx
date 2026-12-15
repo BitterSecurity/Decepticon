@@ -31,7 +31,7 @@ vi.mock("../utils/threadStore.js", () => ({
 }));
 
 vi.mock("../commands/rolePurpose.js", () => ({
-  rolePurpose: vi.fn(async (role: string) => role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
+  rolePurpose: vi.fn(async (role: string) => role === "decepticon_intake" ? "intake" : role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
 }));
 
 vi.mock("../commands/assistantGraph.js", () => ({
@@ -266,6 +266,28 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await result.current.selectAssistant("decepticon"); });
     expect(result.current.events.some((e) => e.content === "RED-ONLY-EVENT")).toBe(true);
     expect(result.current.events.some((e) => e.content === "BLUE-ONLY-EVENT")).toBe(false);
+  });
+
+  it("starts intake on its own thread without approval or execution configuration", async () => {
+    const client = mockState.client!;
+    client.threads.create
+      .mockResolvedValueOnce({ thread_id: "plan-thread" })
+      .mockResolvedValueOnce({ thread_id: "intake-thread" });
+    const { assertRedApproved } = await import("../commands/planMode.js");
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("Plan an authorized review"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    const planningThread = result.current.threadId;
+    await act(async () => { await result.current.selectAssistant("decepticon_intake"); });
+    act(() => result.current.submit("Assess example.com"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.threadId).not.toBe(planningThread);
+    expect(client.threads.create).toHaveBeenCalledTimes(2);
+    const intakeRun = client.runs.stream.mock.calls.at(-1);
+    expect(intakeRun?.[1]).toBe("decepticon_intake");
+    expect(intakeRun?.[2]).not.toHaveProperty("config");
+    expect(intakeRun?.[2].input).toEqual({ messages: [{ role: "user", content: "Assess example.com" }] });
+    expect(assertRedApproved).not.toHaveBeenCalled();
   });
 
   it("refuses to switch to Blue when the autobot graph is not registered on the server", async () => {

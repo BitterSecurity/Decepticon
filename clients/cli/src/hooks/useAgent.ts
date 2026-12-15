@@ -47,10 +47,11 @@ function workflowSetting(name: string, version = false): string | undefined {
 // Engagement/workspace/target configuration, read fresh on every submit,
 // structured-answer and resume request so all three agree on the same
 // runtime workspace defaults — a stale copy on any one path can resume a
-// planning interview against the wrong workspace (#973). Model selection
-// goes through the declared `model_override` graph input channel instead,
-// since it must survive checkpointing rather than reset per request.
+// planning interview against the wrong workspace (#973). Non-intake model
+// selection uses the declared `model_override` graph input channel so it
+// survives checkpointing.
 function buildConfigurable(purpose: RolePurpose, workspacePath: string): Record<string, unknown> | undefined {
+  if (purpose === "intake") return undefined;
   readRunControls();
   const configurable: Record<string, unknown> = {};
   if (purpose === "planning") {
@@ -1103,9 +1104,11 @@ export function useAgent({
         const client = clientRef.current;
         setError(null);
 
+        let purpose: RolePurpose;
         let configurable: Record<string, unknown> | undefined;
         try {
-          configurable = buildConfigurable(await assertAssistantReady(selectedAssistant, apiUrl), workspaceRef.current);
+          purpose = await assertAssistantReady(selectedAssistant, apiUrl);
+          configurable = buildConfigurable(purpose, workspaceRef.current);
         } catch (error) {
           if (abortController.signal.aborted) return;
           const denied = error instanceof Error ? error.message : "Mode prerequisite failed.";
@@ -1154,13 +1157,13 @@ export function useAgent({
         setActiveAgent(selectedAssistant);
         setStreamStats({ startTime: Date.now(), totalTokens: 0, promptTokens: 0, completionTokens: 0 });
 
-        // Engagement metadata is hydrated from configurable; model selection
-        // uses a declared graph input channel so it survives checkpointing.
         const input: Record<string, unknown> = {
           messages: [{ role: "user", content: message }],
-          model_override: getModelOverride(),
-          ...runControlInput(),
         };
+        if (purpose !== "intake") {
+          input.model_override = getModelOverride();
+          Object.assign(input, runControlInput());
+        }
 
         const streamConfig = configurable ? { configurable } : undefined;
 
@@ -1205,10 +1208,11 @@ export function useAgent({
   const submitRef = useRef(submit);
   submitRef.current = submit;
 
-  const prepareResume = useCallback(async (controller: AbortController): Promise<{ readonly configurable: Record<string, unknown> | undefined } | null> => {
+  const prepareResume = useCallback(async (controller: AbortController): Promise<{ readonly purpose: RolePurpose; readonly configurable: Record<string, unknown> | undefined } | null> => {
     try {
-      const configurable = buildConfigurable(await assertAssistantReady(threadAssistantRef.current, apiUrl), workspaceRef.current);
-      return controller.signal.aborted ? null : { configurable };
+      const purpose = await assertAssistantReady(threadAssistantRef.current, apiUrl);
+      const configurable = buildConfigurable(purpose, workspaceRef.current);
+      return controller.signal.aborted ? null : { purpose, configurable };
     } catch (error) {
       if (controller.signal.aborted) return null;
       const denied = error instanceof Error ? error.message : "Mode prerequisite failed.";
@@ -1277,7 +1281,12 @@ export function useAgent({
             threadIdRef.current!,
             threadAssistantRef.current,
             {
-              command: { resume: value, update: { model_override: getModelOverride(), ...runControlInput() } },
+              command: {
+                resume: value,
+                ...(prepared.purpose === "intake"
+                  ? {}
+                  : { update: { model_override: getModelOverride(), ...runControlInput() } }),
+              },
               ...(configurable ? { config: { configurable } } : {}),
               ...STREAM_OPTIONS,
               onDisconnect: "continue",
@@ -1345,7 +1354,12 @@ export function useAgent({
               threadIdRef.current!,
               threadAssistantRef.current,
               {
-                command: { resume: value ?? true, update: { model_override: getModelOverride(), ...runControlInput() } },
+                command: {
+                  resume: value ?? true,
+                  ...(prepared.purpose === "intake"
+                    ? {}
+                    : { update: { model_override: getModelOverride(), ...runControlInput() } }),
+                },
                 ...(configurable ? { config: { configurable } } : {}),
                 ...STREAM_OPTIONS,
                 onDisconnect: "continue",
