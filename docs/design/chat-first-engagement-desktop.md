@@ -209,8 +209,10 @@ runs and sandboxes are stopped and the service holds its write lock. It
 snapshots the central database and each checkpoint store using SQLite's backup
 API, then copies referenced protected objects and every canonical work
 workspace, including the approved RoE, findings, evidence and user notes. It
-hashes copied files and checks their source hashes again before publishing a
-manifest. A changed source aborts the backup. Restore verifies the manifest,
+enumerates every workspace path and file type before and after the copy, and
+compares both inventories with the copied tree. It also checks each copied
+file's hash against its source after the copy. A new, removed or changed entry
+aborts the backup before the manifest is published. Restore verifies the manifest,
 the approved RoE digest and every database-referenced artifact before any run
 is admitted. A missing or changed file leaves the work in `NeedsAttention`.
 An uncoordinated copy of live files is not a valid backup.
