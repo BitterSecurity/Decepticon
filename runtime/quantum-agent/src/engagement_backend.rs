@@ -724,6 +724,11 @@ mod tests {
                             "permission denied: {}; sibling: /workspace/eng/reports/c.txt; parent: /workspace/eng/reports; workspace: /workspace/eng; outside: /workspace/eng-other",
                             responses[1].path
                         ));
+                        responses[1].content = None;
+                        responses[1].error = Some(
+                            "No access to /workspace/eng. Retry /workspace/eng-; outside: /workspace/eng-other"
+                                .into(),
+                        );
                     }
                 }
                 responses
@@ -763,6 +768,10 @@ mod tests {
                             "permission denied: {}; sibling: /workspace/eng/reports/c.txt; parent: /workspace/eng/reports; workspace: /workspace/eng; outside: /workspace/eng-other",
                             responses[1].path
                         ));
+                        responses[1].error = Some(
+                            "No access to /workspace/eng. Retry /workspace/eng-; outside: /workspace/eng-other"
+                                .into(),
+                        );
                     }
                 }
                 responses
@@ -884,6 +893,8 @@ mod tests {
             "/workspace/reports/b.txt".into(),
         ];
         let expected = "permission denied: /workspace/reports/b.txt; sibling: /workspace/reports/c.txt; parent: /workspace/reports; workspace: /workspace; outside: /workspace/eng-other";
+        let punctuated =
+            "No access to /workspace. Retry /workspace-; outside: /workspace/eng-other";
 
         let files = [
             (paths[0].clone(), b"a".to_vec()),
@@ -892,10 +903,12 @@ mod tests {
         let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
         assert_eq!(uploaded[0].path, paths[0]);
         assert_eq!(uploaded[0].error.as_deref(), Some(expected));
+        assert_eq!(uploaded[1].error.as_deref(), Some(punctuated));
 
         let downloaded = backend.download_files(&mut cx, &paths).await;
         assert_eq!(downloaded[0].path, paths[0]);
         assert_eq!(downloaded[0].error.as_deref(), Some(expected));
+        assert_eq!(downloaded[1].error.as_deref(), Some(punctuated));
         assert!(downloaded[0].content.is_none());
     }
 
