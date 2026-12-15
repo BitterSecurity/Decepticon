@@ -1103,3 +1103,161 @@ def test_operator_question_and_answer_do_not_start_assessment_work(tmp_path: Pat
     assert not any(
         message.additional_kwargs.get("decepticon_internal") for message in result["messages"]
     )
+
+
+def test_search_exhausted_rejects_self_asserted_independent_verification(
+    tmp_path: Path,
+) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    registry = ArtifactRegistry()
+    hypothesis_draft = ArtifactDraft(
+        kind=ArtifactKind.HYPOTHESIS,
+        title="Check alternate path",
+        slug="alternate-path",
+        body="The alternate path claims verification without a verifier.",
+        metadata={"status": "independently_verified"},
+    )
+    registry = create(registry, hypothesis_draft, "hypothesis")
+    hypothesis = list_artifacts(registry)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=hypothesis.document_uuid,
+            expected_revision=0,
+            operation_key="hypothesis-initial",
+            reason="Register candidate",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    registry = create(
+        registry,
+        ArtifactDraft(
+            kind=ArtifactKind.ASSESSMENT_REPORT,
+            title="Assessment",
+            slug="security-assessment-report",
+            body="## Conclusion\nNo verified goal; alternate path refuted.",
+        ),
+        "report",
+    )
+    report = list_artifacts(registry, ArtifactKind.ASSESSMENT_REPORT)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=report.document_uuid,
+            expected_revision=0,
+            operation_key="report-commit",
+            reason="Record negative assessment",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    registry = persist_artifacts(registry, backend, "/workspace/engagement")
+    resolved_draft = hypothesis_draft.model_copy(update={"metadata": {"status": "refuted"}})
+    finalize_args = {
+        "request": {
+            "disposition": "search_exhausted",
+            "report_document_uuid": str(report.document_uuid),
+            "plan_revision": 0,
+            "reason": "The reviewed alternative was refuted",
+        }
+    }
+    responses = [
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "id": "review",
+                    "name": "review_search",
+                    "args": {
+                        "request": {
+                            "plan_revision": 0,
+                            "rationale": "The returned experiment refuted the only candidate path.",
+                        }
+                    },
+                }
+            ],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[{"id": "first-finalize", "name": "finalize_search", "args": finalize_args}],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "id": "edit-hypothesis",
+                    "name": "edit_artifact",
+                    "args": {
+                        "update": {
+                            "document_uuid": str(hypothesis.document_uuid),
+                            "expected_draft_version": 1,
+                            "draft": resolved_draft.model_dump(mode="json"),
+                        }
+                    },
+                }
+            ],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "id": "commit-hypothesis",
+                    "name": "commit_artifact",
+                    "args": {
+                        "request": {
+                            "document_uuid": str(hypothesis.document_uuid),
+                            "expected_revision": 1,
+                            "operation_key": "hypothesis-refuted",
+                            "reason": "The experiment refuted the candidate",
+                        }
+                    },
+                }
+            ],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[{"id": "finalize", "name": "finalize_search", "args": finalize_args}],
+        ),
+        AIMessage(content="Search exhausted with the candidate refuted."),
+    ]
+    graph = create_agent(
+        ToolModel(responses=responses),
+        middleware=[SearchRuntimeMiddleware(backend)],
+        state_schema=GoalState,
+        checkpointer=InMemorySaver(),
+    )
+    config = {
+        "recursion_limit": 80,
+        "configurable": {
+            "thread_id": "search-exhausted-thread",
+            "search_policy_version": 2,
+            "search_run_id": "run-1",
+        },
+    }
+    session = SearchSession(
+        thread_id="search-exhausted-thread",
+        run_id="run-1",
+        started_at="2026-12-15T00:00:00Z",
+    )
+    graph.update_state(
+        config,
+        {
+            "artifact_registry": registry.model_dump_json(),
+            "search_state": session.model_dump_json(),
+            "search_task_events": {"run-1:experiment": "OBJ-01"},
+            "workspace_path": "/workspace/engagement",
+        },
+        as_node="tools",
+    )
+    result = graph.invoke({"messages": [HumanMessage(content="Close the reviewed search")]}, config)
+    rejection = next(
+        message
+        for message in result["messages"]
+        if isinstance(message, ToolMessage) and message.tool_call_id == "first-finalize"
+    )
+    assert rejection.status == "error"
+    assert str(hypothesis.document_uuid) in rejection.text
+    assert "independently_verified" in rejection.text
+    assert json.loads(result["search_receipt"])["disposition"] == "search_exhausted"
+    resolved = ArtifactRegistry.model_validate_json(result["artifact_registry"])
+    final_hypothesis = resolved.artifacts[str(hypothesis.document_uuid)]
+    assert final_hypothesis.revisions[-1].draft.metadata["status"] == "refuted"
