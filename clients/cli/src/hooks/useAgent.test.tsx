@@ -425,6 +425,25 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.events.map(event => event.content)).toEqual(["previous request", "previous answer"]);
   });
 
+  it("restores an intake conversation and continues without Red approval or execution config", async () => {
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-intake");
+    const store = await import("../utils/threadStore.js");
+    vi.mocked(store.validateThread).mockResolvedValueOnce({ threadId: "saved-intake", assistantId: "decepticon_intake", lastUsed: "today", title: "Scope interview", engagementName: "eng-abc", workspacePath: "/workspace", legacyMetadata: false });
+    mockState.client!.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "Review example.com" }, { type: "ai", content: "What time window is authorized?" }] }, tasks: [] });
+    const { assertRedApproved } = await import("../commands/planMode.js");
+    const { result } = renderHook(() => useAgent());
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current).toMatchObject({ assistantId: "decepticon_intake", threadId: "saved-intake" });
+    expect(result.current.events.map(event => event.content)).toEqual(["Review example.com", "What time window is authorized?"]);
+    act(() => result.current.submit("Tuesday afternoon"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(mockState.client!.runs.stream).toHaveBeenCalledWith("saved-intake", "decepticon_intake", expect.objectContaining({
+      input: { messages: [{ role: "user", content: "Tuesday afternoon" }] },
+    }));
+    expect(mockState.client!.runs.stream.mock.calls.at(-1)?.[2]).not.toHaveProperty("config");
+    expect(assertRedApproved).not.toHaveBeenCalled();
+  });
+
   describe("saved Blue resume", () => {
     const apiUrl = "https://synthetic.invalid";
     const searchUrl = `${apiUrl}/assistants/search`;

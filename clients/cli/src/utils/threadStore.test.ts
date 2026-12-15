@@ -143,3 +143,42 @@ it("resumes only sessions bound to the current engagement and runtime workspace"
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+it("reopens a saved current intake thread after restart without adopting legacy intake", async () => {
+  let metadata: Record<string, unknown> = { engagement_name: "owned", workspace_path: "/workspace", assistantId: "decepticon_intake", title: "Scope interview" };
+  const server = createServer(async (request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "PATCH") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      metadata = { ...metadata, ...JSON.parse(body).metadata };
+    }
+    response.end(JSON.stringify({
+      thread_id: request.url?.includes("legacy-intake") ? "legacy-intake" : "current-intake",
+      updated_at: "2026-12-16T00:00:00Z",
+      metadata: request.url?.includes("legacy-intake") ? { decepticon_assistant: "decepticon_intake" } : metadata,
+    }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "owned");
+  vi.stubEnv("DECEPTICON_RUNTIME_WORKSPACE_PATH", "/workspace");
+  try {
+    const initial = await import("./threadStore.js");
+    await initial.saveThread("current-intake", "decepticon_intake", "Scope interview");
+    vi.resetModules();
+    const restarted = await import("./threadStore.js");
+    await expect(restarted.validateThread("current-intake")).resolves.toMatchObject({
+      assistantId: "decepticon_intake", engagementName: "owned", workspacePath: "/workspace",
+    });
+    await expect(restarted.claimLegacyThread("legacy-intake")).rejects.toThrow("no supported assistant");
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});

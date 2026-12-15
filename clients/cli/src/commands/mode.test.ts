@@ -95,4 +95,12 @@ describe("CLI run modes", () => {
     expect(selected).toEqual(["decepticon"]);
     expect(getAssistantOverride()).toBe("decepticon");
   });
+
+  it("reports the current intake conversation as intake rather than Red", async () => {
+    setAssistantOverride("decepticon_intake");
+    const { ctx, messages } = context();
+    await mode.execute("", ctx);
+    expect(messages.at(-1)).toContain("Current mode: intake");
+    expect(messages.at(-1)).not.toContain("Current mode: red");
+  });
 });
