@@ -106,5 +106,6 @@ and [handle-based security descriptor operations](https://learn.microsoft.com/en
 - `cargo +1.100 fmt --all -- --check` and `git diff --check` passed. The source
   is unchanged by the later documentation update.
 
-The tested source still needs independent final review before a PR opens. The
-work path publication branch is separate and unverified.
+Independent final review of `45860a65` found no merge-blocking defect and
+recounted 396 runtime-code lines across eight changed files. The reviewer did
+not rerun the tests. The work path publication branch is separate and unverified.
