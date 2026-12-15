@@ -179,7 +179,23 @@ const INITIAL_ASSISTANT_ID =
 const SESSION_RESTORE_ERROR_PREFIX = "Session restore failed: ";
 let _nextEventId = 0;
 
+async function assertIntakeGraphRegistered(apiUrl: string): Promise<void> {
+  let registered: boolean;
+  try {
+    registered = await assistantGraphRegistered("decepticon_intake", apiUrl);
+  } catch (cause) {
+    throw new Error("Could not verify Intake graph registration. Check the server and retry.", { cause });
+  }
+  if (!registered) {
+    throw new Error("Intake graph (decepticon_intake) is not registered on this server. Connect to a Rust Quantum server with Intake support.");
+  }
+}
+
 async function assertSavedAssistantAvailable(assistant: string, apiUrl: string): Promise<void> {
+  if (assistant === "decepticon_intake") {
+    await assertIntakeGraphRegistered(apiUrl);
+    return;
+  }
   if (assistant !== "autobot") return;
 
   let catalog: unknown;
@@ -202,7 +218,11 @@ async function assertSavedAssistantAvailable(assistant: string, apiUrl: string):
 }
 
 async function assertAssistantReady(assistant: string, apiUrl: string): Promise<RolePurpose> {
+  if (assistant === "decepticon_intake") await assertIntakeGraphRegistered(apiUrl);
   const purpose = await rolePurpose(assistant, apiUrl);
+  if (assistant === "decepticon_intake" && purpose !== "intake") {
+    throw new Error("This server does not identify Decepticon Intake as an intake graph.");
+  }
   if (assistant === "autobot") {
     if (purpose !== "observation") {
       throw new DOMException("AutoBot is unavailable as an observation assistant. Check the server and retry.", "NotAllowedError");
@@ -975,12 +995,17 @@ export function useAgent({
       return false;
     }
     const current = assistantIdRef.current;
-    if (next === current && !commit) {
+    if (next === current && !commit && next !== "decepticon_intake") {
       clearBlueRestoreBlock();
       return true;
     }
     switchingRef.current = true;
     try {
+      if (next === "decepticon_intake") await assertIntakeGraphRegistered(apiUrl);
+      if (next === current && !commit) {
+        clearBlueRestoreBlock();
+        return true;
+      }
       // Fail closed before committing a Blue switch the server cannot
       // serve: the Rust Quantum server registers a closed graph set, so
       // `autobot` may be absent even with a running sensor (#1301).
