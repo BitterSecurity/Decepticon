@@ -194,3 +194,47 @@ func TestImageTag(t *testing.T) {
 		}
 	}
 }
+
+func TestBaseArgs_UserOverride(t *testing.T) {
+	t.Setenv("DECEPTICON_STACK_NAME", "")
+	home := t.TempDir()
+	c := &Compose{
+		Home:        home,
+		ComposeFile: filepath.Join(home, "docker-compose.yml"),
+		EnvFile:     filepath.Join(home, ".env"),
+		OverlayFile: filepath.Join(home, "launcher-overlay.yml"),
+	}
+	userOverride := filepath.Join(home, "docker-compose.override.yml")
+
+	// Absent: user override must not be passed.
+	for _, arg := range c.baseArgs() {
+		if arg == userOverride {
+			t.Fatalf("baseArgs included absent user override: %v", c.baseArgs())
+		}
+	}
+
+	// Present: merged after the base file, before launcher overlays so
+	// launcher invariants keep final precedence.
+	if err := os.WriteFile(userOverride, []byte("services: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := c.baseArgs()
+	index := func(path string) int {
+		for i, arg := range args {
+			if arg == path {
+				return i
+			}
+		}
+		return -1
+	}
+	base, user, overlay := index(c.ComposeFile), index(userOverride), index(c.OverlayFile)
+	if user < 0 {
+		t.Fatalf("baseArgs omitted existing user override %q: %v", userOverride, args)
+	}
+	if !(base < user && user < overlay) {
+		t.Fatalf("merge order = base %d, user %d, overlay %d; want base < user < overlay in %v", base, user, overlay, args)
+	}
+	if args[user-1] != "-f" {
+		t.Fatalf("user override not passed with -f: %v", args)
+	}
+}

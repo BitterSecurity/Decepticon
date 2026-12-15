@@ -489,6 +489,18 @@ def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"hosted_vllm/{model}"
 
 
+def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
+    base = _clean_model(source.get("CUSTOM_OPENAI_API_BASE"))
+    model = _clean_model(source.get("CUSTOM_OPENAI_MODEL"))
+    if base is None or model is None:
+        return None
+    if not _configured_credential(source.get("CUSTOM_OPENAI_API_KEY")):
+        return None
+    if model.lower().startswith("custom/"):
+        return model
+    return f"custom/{model}"
+
+
 def _clean_compat_gateway_model(value: str | None) -> str | None:
     model = (value or "").strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
@@ -571,6 +583,10 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     vllm_model = _vllm_model_from_env(source)
     if vllm_model is not None:
         models.add(vllm_model)
+
+    custom_openai_model = _custom_openai_model_from_env(source)
+    if custom_openai_model is not None:
+        models.add(custom_openai_model)
 
     models.update(_compat_gateway_models_from_env(source))
 
