@@ -155,3 +155,43 @@ def test_unbound_stage_objectives_still_reported_by_bindings() -> None:
     error = validate_workflow_plan(workflow(), [producer, target], _pass)
     assert error is not None
     assert "unregistered workflow_stage" in error
+
+
+def test_rejection_names_title_not_an_uncommitted_id() -> None:
+    """A rejected submission's issued IDs are discarded, so the message must
+    not offer them as references — the agent would quote them back forever."""
+    target = _target().model_copy(update={"title": "Map the attack surface"})
+    error = validate_workflow_plan(workflow(), [target], _pass, facts=[])
+    assert error is not None
+    assert "objective 'Map the attack surface'" in error
+    assert "objective target" not in error
+    assert "declares no objective in stage 'analyze'" in error
+
+
+def test_missing_prerequisite_stage_says_add_an_objective() -> None:
+    target = _target()
+    error = validate_workflow_plan(workflow(), [target], _pass, facts=[])
+    assert error is not None
+    assert "declares no dependency edge" in error
+    assert "declares no objective in stage 'analyze'" in error
+    assert "workflow_stage: analyze" in error
+
+
+def test_present_prerequisite_stage_names_its_objectives() -> None:
+    producer = _producer()
+    target = _target()
+    error = validate_workflow_plan(workflow(), [producer, target], _pass, facts=[])
+    assert error is not None
+    assert "stage 'analyze' already has objective(s) 'producer'" in error
+
+
+def test_all_failing_leaves_reported_at_once() -> None:
+    first = objective("first", "analyze", "reverser", ObjectiveStatus.PENDING)
+    second = objective("second", "analyze", "reverser", ObjectiveStatus.PENDING)
+    target = _target()
+    error = validate_workflow_plan(workflow(), [first, second, target], _pass, facts=[])
+    assert error is not None
+    # Both analyze leaves have no prerequisite stages, so only the verify leaf
+    # is reported — naming the two analyze objectives it can wire to.
+    assert error.count("declares no dependency edge") == 1
+    assert "'first'" in error and "'second'" in error

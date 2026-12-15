@@ -26,13 +26,20 @@ def validate_workflow_bindings(
     stages = {stage.id: stage for stage in snapshot.document.metadata.stages}
     if not stages:
         return None
+    registered = ", ".join(sorted(stages))
     for objective in objectives:
         if objective.workflow_stage is not None and objective.workflow_stage not in stages:
-            return f"objective {objective.id} names an unregistered workflow_stage"
+            return (
+                f"objective '{objective.title}' names an unregistered workflow_stage"
+                f" '{objective.workflow_stage}'; registered stages: {registered}"
+            )
     for objective in _leaves(objectives):
         stage = stages.get(objective.workflow_stage or "")
         if stage is None:
-            return f"objective {objective.id} requires a registered workflow_stage"
+            return (
+                f"objective '{objective.title}' requires a registered workflow_stage;"
+                f" registered stages: {registered}"
+            )
         if objective.owner and not stage.allows(objective.owner):
             return f"workflow stage {stage.id} requires specialist {stage.specialist}"
     return None
@@ -141,10 +148,16 @@ def _declared_edges_error(
     satisfied, so a plan that omits them commits successfully and then blocks
     every dispatch with "workflow prerequisite stage incomplete". Reject such
     plans at commit time with an actionable message instead.
+
+    Every failing leaf is reported at once, and objectives are identified by
+    title: the IDs issued by a rejected submission are discarded with it, so
+    naming them invites the agent to reference IDs that do not exist and to
+    retry forever.
     """
     stages = {stage.id: stage for stage in snapshot.document.metadata.stages}
     if not stages:
         return None
+    problems: list[str] = []
     for objective in _leaves(objectives):
         stage = stages.get(objective.workflow_stage or "")
         if stage is None:
@@ -154,14 +167,29 @@ def _declared_edges_error(
             continue
         declared = _declared_component_stages(objective, objectives, facts)
         missing = sorted(needed - declared)
-        if missing:
-            return (
-                f"objective {objective.id} (stage {stage.id}) declares no dependency edge "
-                f"into workflow stage(s) {', '.join(missing)}; declare blocked_by, any_of "
-                "or required_fact_ids referencing an objective in each prerequisite stage "
-                "so its proof is reachable"
-            )
-    return None
+        if not missing:
+            continue
+        details: list[str] = []
+        for stage_id in missing:
+            holders = sorted(row.title for row in objectives if row.workflow_stage == stage_id)
+            if holders:
+                quoted = ", ".join(f"'{title}'" for title in holders)
+                details.append(
+                    f"stage '{stage_id}' already has objective(s) {quoted}"
+                    " — declare blocked_by, any_of or required_fact_ids referencing them"
+                )
+            else:
+                details.append(
+                    f"this plan declares no objective in stage '{stage_id}' — add one with"
+                    f" workflow_stage: {stage_id} and declare an edge into it"
+                )
+        problems.append(
+            f"objective '{objective.title}' (stage {stage.id}) declares no dependency edge"
+            f" into workflow stage(s) {', '.join(missing)}: " + "; ".join(details)
+        )
+    if not problems:
+        return None
+    return "\n".join(problems)
 
 
 def validate_workflow_transition(

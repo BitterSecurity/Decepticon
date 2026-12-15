@@ -364,6 +364,58 @@ def test_commit_opplan_rejects_client_issued_id_and_invalid_attack_mapping(tmp_p
     assert not _opplan_path(tmp_path).exists()
 
 
+def test_commit_opplan_hint_explains_reference_to_uncommitted_id(tmp_path: Path) -> None:
+    """IDs issued by a rejected submission are discarded; quoting one back must
+    come with an explanation or the agent retries the dead reference forever."""
+    backend = _backend(tmp_path)
+    row = {k: v for k, v in _obj_dict("new", title="scan").items() if k != "id"}
+    row["blocked_by"] = ["d94f70b7-56da-45ca-81b4-7c42b8e66795"]
+    cmd = _call(
+        "commit_opplan",
+        {"objectives": [row], "expected_revision": 0},
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    message = cmd.update["messages"][0]
+    assert message.status == "error"
+    assert "missing_dependency:" in message.content
+    assert "d94f70b7-56da-45ca-81b4-7c42b8e66795" in message.content
+    assert "discarded; reference a new node by its zero-based position" in message.content
+    assert not _opplan_path(tmp_path).exists()
+
+
+def test_commit_opplan_hint_for_committed_reference_not_resubmitted(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    state = {"workspace_path": "/workspace"}
+    first = _call(
+        "commit_opplan",
+        {
+            "objectives": [
+                {k: v for k, v in _obj_dict("first", title="scan").items() if k != "id"}
+            ],
+            "expected_revision": 0,
+        },
+        state=state,
+        backend=backend,
+    )
+    assert first.update["plan_revision"] == 1
+    committed_id = first.update["objectives"][0]["id"]
+    row = {k: v for k, v in _obj_dict("second", title="verify").items() if k != "id"}
+    row["blocked_by"] = [committed_id]
+    cmd = _call(
+        "commit_opplan",
+        {"objectives": [row], "expected_revision": 1},
+        state={**state, **first.update},
+        backend=backend,
+    )
+    message = cmd.update["messages"][0]
+    assert message.status == "error"
+    assert "missing_dependency:" in message.content
+    assert "committed, but not part of this submission — include the node with its ID" in (
+        message.content
+    )
+
+
 def test_commit_opplan_canonicalizes_attack_descriptions(tmp_path: Path) -> None:
     backend = _backend(tmp_path)
     row = {

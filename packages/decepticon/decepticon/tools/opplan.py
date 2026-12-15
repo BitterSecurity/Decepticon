@@ -104,19 +104,57 @@ def _inspect_objective_rows(
     )
 
 
-def _graph_rejection(inspection: PlanInspection, tool_call_id: str) -> Command[Any]:
+def _graph_rejection(
+    inspection: PlanInspection, tool_call_id: str, *, hint: str | None = None
+) -> Command[Any]:
     details = "; ".join(issue.describe() for issue in inspection.issues)
+    content = f"Invalid OPPLAN graph: {details}"
+    if hint:
+        content = f"{content}\n{hint}"
     return Command(
         update={
             "messages": [
                 ToolMessage(
-                    content=f"Invalid OPPLAN graph: {details}",
+                    content=content,
                     tool_call_id=tool_call_id,
                     status="error",
                 )
             ]
         }
     )
+
+
+def _stale_reference_hint(
+    inspection: PlanInspection, committed: dict[str, Objective]
+) -> str | None:
+    """Explain why a string reference matched no objective in ``committed``.
+
+    IDs issued by a rejected or superseded submission are discarded with that
+    submission, so an agent quoting them back gets ``missing_dependency``
+    forever unless the tool says why and how to reference instead.
+    """
+    stale = sorted(
+        {
+            issue.related_id
+            for issue in inspection.issues
+            if issue.code == "missing_dependency" and issue.related_id is not None
+        }
+    )
+    if not stale:
+        return None
+    lines = [
+        f"  {reference}:"
+        + (
+            " committed, but not part of this submission — include the node with its"
+            " ID in objectives"
+            if reference in committed
+            else " no committed objective by this ID — IDs issued by rejected or"
+            " superseded submissions are discarded; reference a new node by its"
+            " zero-based position in this submission instead"
+        )
+        for reference in stale
+    ]
+    return "Why the reference is missing:\n" + "\n".join(lines)
 
 
 def _assign_objective_ids(
@@ -661,7 +699,9 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
         except Exception as exc:
             return _tool_error(tool_call_id, f"Invalid OPPLAN payload: {exc}")
         if inspection.issues:
-            return _graph_rejection(inspection, tool_call_id)
+            return _graph_rejection(
+                inspection, tool_call_id, hint=_stale_reference_hint(inspection, old)
+            )
         if not proposed:
             return _tool_error(tool_call_id, "OPPLAN must contain at least one objective.")
         pin = state.get("workflow_snapshot")
