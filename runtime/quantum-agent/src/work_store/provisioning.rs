@@ -154,10 +154,19 @@ fn publish_or_verify(path: &Path, marker: &OwnerMarker, create_missing: bool) ->
 #[cfg(target_os = "linux")]
 fn verify_path(path: &Path, expected: &OwnerMarker) -> Result<()> {
     use rustix::fs::{Mode, OFlags, openat};
+    use std::os::unix::fs::MetadataExt;
+    let owner = rustix::process::geteuid().as_raw();
     let parent = path
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
     let parent_dir = File::open(parent)?;
+    let parent_metadata = parent_dir.metadata()?;
+    if !parent_metadata.is_dir()
+        || parent_metadata.uid() != owner
+        || parent_metadata.mode() & 0o022 != 0
+    {
+        return Err(WorkStoreError::UnsafePath(parent.to_path_buf()));
+    }
     let name = path
         .file_name()
         .ok_or_else(|| WorkStoreError::UnsafePath(path.to_path_buf()))?;
@@ -169,6 +178,10 @@ fn verify_path(path: &Path, expected: &OwnerMarker) -> Result<()> {
     )
     .map_err(|_| WorkStoreError::UnsafePath(path.to_path_buf()))?;
     let directory = File::from(directory_fd);
+    let directory_metadata = directory.metadata()?;
+    if directory_metadata.uid() != owner || directory_metadata.mode() & 0o7777 != 0o700 {
+        return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
+    }
     let marker_fd = openat(
         &directory,
         MARKER_NAME,
@@ -178,7 +191,11 @@ fn verify_path(path: &Path, expected: &OwnerMarker) -> Result<()> {
     .map_err(|_| WorkStoreError::UnsafePath(path.join(MARKER_NAME)))?;
     let marker_file = File::from(marker_fd);
     let metadata = marker_file.metadata()?;
-    if !metadata.is_file() || metadata.len() > MAX_MARKER_BYTES {
+    if !metadata.is_file()
+        || metadata.uid() != owner
+        || metadata.mode() & 0o7777 != 0o600
+        || metadata.len() > MAX_MARKER_BYTES
+    {
         return Err(WorkStoreError::UnsafePath(path.join(MARKER_NAME)));
     }
     let mut content = Vec::with_capacity(metadata.len() as usize);

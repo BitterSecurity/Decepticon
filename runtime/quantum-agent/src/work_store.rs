@@ -854,4 +854,50 @@ mod tests {
             WorkState::NeedsAttention
         );
     }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn tampered_directory_or_marker_permissions_require_attention() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+
+        let directory_work = store
+            .create_from_first_message("directory", "example.com")
+            .await
+            .unwrap();
+        store.provision(&directory_work.id).await.unwrap();
+        let directory_path = store.paths(&directory_work.id).await.unwrap().unwrap();
+        fs::set_permissions(&directory_path.workspace, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(matches!(
+            store.provision(&directory_work.id).await,
+            Err(WorkStoreError::UnsafePath(_))
+        ));
+        assert_eq!(
+            store.get(&directory_work.id).await.unwrap().unwrap().state,
+            WorkState::NeedsAttention
+        );
+
+        let marker_work = store
+            .create_from_first_message("marker", "another.example")
+            .await
+            .unwrap();
+        store.provision(&marker_work.id).await.unwrap();
+        let marker_path = store
+            .paths(&marker_work.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .workspace
+            .join(".decepticon-work.json");
+        fs::set_permissions(&marker_path, fs::Permissions::from_mode(0o666)).unwrap();
+        assert!(matches!(
+            store.provision(&marker_work.id).await,
+            Err(WorkStoreError::UnsafePath(_))
+        ));
+        assert_eq!(
+            store.get(&marker_work.id).await.unwrap().unwrap().state,
+            WorkState::NeedsAttention
+        );
+    }
 }
