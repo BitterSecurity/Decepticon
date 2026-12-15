@@ -579,6 +579,7 @@ mod tests {
         Extra,
         Reordered,
         ErrorWithRealPath,
+        ErrorWithOtherRealPath,
     }
 
     #[derive(Clone, Copy)]
@@ -588,6 +589,7 @@ mod tests {
         Extra,
         Reordered,
         ErrorWithRealPath,
+        ErrorWithOtherRealPath,
     }
 
     struct ScriptedUploadBackend {
@@ -694,6 +696,13 @@ mod tests {
                         responses[0].error =
                             Some(format!("permission denied: {}", responses[0].path));
                     }
+                    DownloadReply::ErrorWithOtherRealPath => {
+                        responses[0].content = None;
+                        responses[0].error = Some(format!(
+                            "permission denied: {}; workspace: /workspace/eng",
+                            responses[1].path
+                        ));
+                    }
                 }
                 responses
             })
@@ -726,6 +735,12 @@ mod tests {
                     UploadReply::ErrorWithRealPath => {
                         responses[0].error =
                             Some(format!("permission denied: {}", responses[0].path));
+                    }
+                    UploadReply::ErrorWithOtherRealPath => {
+                        responses[0].error = Some(format!(
+                            "permission denied: {}; workspace: /workspace/eng",
+                            responses[1].path
+                        ));
                     }
                 }
                 responses
@@ -826,6 +841,53 @@ mod tests {
             Some("permission denied: /workspace/reports/a.txt")
         );
         assert!(!downloaded[0].error.as_ref().unwrap().contains(real_path));
+        assert!(downloaded[0].content.is_none());
+    }
+
+    #[tokio::test]
+    async fn transfer_errors_mask_other_batch_paths_and_workspace_root() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = EngagementBackend::new(
+            Arc::new(ScriptedUploadBackend {
+                inner: FilesystemBackend::new(root.path(), true),
+                reply: UploadReply::ErrorWithOtherRealPath,
+                download_reply: Some(DownloadReply::ErrorWithOtherRealPath),
+            }),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let paths = [
+            "/workspace/reports/a.txt".into(),
+            "/workspace/reports/b.txt".into(),
+        ];
+        let expected = "permission denied: /workspace/reports/b.txt; workspace: /workspace";
+
+        let files = [
+            (paths[0].clone(), b"a".to_vec()),
+            (paths[1].clone(), b"b".to_vec()),
+        ];
+        let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
+        assert_eq!(uploaded[0].path, paths[0]);
+        assert_eq!(uploaded[0].error.as_deref(), Some(expected));
+        assert!(
+            !uploaded[0]
+                .error
+                .as_ref()
+                .unwrap()
+                .contains("/workspace/eng")
+        );
+
+        let downloaded = backend.download_files(&mut cx, &paths).await;
+        assert_eq!(downloaded[0].path, paths[0]);
+        assert_eq!(downloaded[0].error.as_deref(), Some(expected));
+        assert!(
+            !downloaded[0]
+                .error
+                .as_ref()
+                .unwrap()
+                .contains("/workspace/eng")
+        );
         assert!(downloaded[0].content.is_none());
     }
 
