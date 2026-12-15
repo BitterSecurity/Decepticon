@@ -78,4 +78,25 @@ func TestUserComposeOverrideFile(t *testing.T) {
 	if got, ok := UserComposeOverrideFile(base); !ok || got != override {
 		t.Errorf("regular override = %q, %v; want %q, true", got, ok, override)
 	}
+
+	// Invalid content: the helper must not parse-and-drop it. It is
+	// passed to compose, which errors loudly on the bad YAML instead
+	// of booting without the user's settings.
+	if err := os.WriteFile(override, []byte("services: [unclosed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := UserComposeOverrideFile(base); !ok || got != override {
+		t.Errorf("invalid-content override = %q, %v; want %q, true (compose must see and reject it)", got, ok, override)
+	}
+	if err := os.Remove(override); err != nil {
+		t.Fatal(err)
+	}
+
+	// Directory at the override path: same fail-loud pass-through.
+	if err := os.Mkdir(override, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := UserComposeOverrideFile(base); !ok || got != override {
+		t.Errorf("directory override = %q, %v; want %q, true", got, ok, override)
+	}
 }
