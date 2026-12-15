@@ -59,6 +59,23 @@ func TestCreateDirectEngagement_MachineScopeFromCreationData(t *testing.T) {
 	}
 }
 
+func TestDirectScopeSharedRustPreflightFixture(t *testing.T) {
+	raw, err := buildRoeDocument("work-123", scopeLists{
+		InScope:    []string{"example.test", "app.example.test"},
+		OutOfScope: []string{"admin.example.test"},
+	}, scopeOptions{}, time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "packages", "decepticon-core", "tests", "testdata", "go-direct-roe.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != string(fixture) {
+		t.Fatalf("Go RoE output differs from the Rust preflight fixture:\n%s", raw)
+	}
+}
+
 func TestCreateDirectEngagement_RejectsEmptyScopeWithoutWorkspace(t *testing.T) {
 	for _, targets := range []string{"", "*.", "   ", ".."} {
 		t.Run(targets, func(t *testing.T) {
