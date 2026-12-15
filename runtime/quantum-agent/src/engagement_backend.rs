@@ -445,18 +445,26 @@ impl Backend for EngagementBackend {
                     }
                 };
             let responses = backend.download_files(cx, &real_paths).await;
+            if responses.len() != real_paths.len()
+                || responses
+                    .iter()
+                    .zip(&real_paths)
+                    .any(|(response, real)| response.path != *real)
+            {
+                return paths
+                    .iter()
+                    .map(|path| DownloadResponse {
+                        path: path.clone(),
+                        error: Some("workspace backend returned different paths or count".into()),
+                        ..Default::default()
+                    })
+                    .collect();
+            }
             responses
                 .into_iter()
-                .enumerate()
-                .map(|(index, mut response)| {
-                    if let Some(requested) = paths.get(index) {
-                        if real_paths.get(index) != Some(&response.path) {
-                            response.content = None;
-                            response.error =
-                                Some("workspace backend returned a different path".into());
-                        }
-                        response.path = requested.clone();
-                    }
+                .zip(paths)
+                .map(|(mut response, requested)| {
+                    response.path = requested.clone();
                     response
                 })
                 .collect()
@@ -519,14 +527,24 @@ impl Backend for EngagementBackend {
                         .collect();
                 }
             };
-            let mut responses = responses.into_iter();
-            files
-                .iter()
-                .map(|(requested, _)| {
-                    let mut response = responses.next().unwrap_or_else(|| UploadResponse {
+            if responses.len() != mapped.len()
+                || responses
+                    .iter()
+                    .zip(&mapped)
+                    .any(|(response, (real, _))| response.path != *real)
+            {
+                return files
+                    .iter()
+                    .map(|(requested, _)| UploadResponse {
                         path: requested.clone(),
-                        error: Some("upload_files returned no result".into()),
-                    });
+                        error: Some("workspace backend returned different paths or count".into()),
+                    })
+                    .collect();
+            }
+            responses
+                .into_iter()
+                .zip(files)
+                .map(|(mut response, (requested, _))| {
                     response.path = requested.clone();
                     response
                 })
