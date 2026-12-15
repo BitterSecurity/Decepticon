@@ -27,6 +27,7 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/openshell"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/starprompt"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
@@ -244,16 +245,17 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		os.Unsetenv("DECEPTICON_DESKTOP_API_KEY")
 	}
 
-	ui.Info("[2/5] Check · verifying Docker and Compose")
-	// Verify Docker is available
-	if _, err := exec.LookPath("docker"); err != nil {
-		return fmt.Errorf("Docker is not installed or not in PATH. Install from https://docs.docker.com/get-docker/")
+	ui.Info("[2/5] Check · verifying container runtime and Compose")
+	rt, err := containerruntime.Detect()
+	if err != nil {
+		return fmt.Errorf("no container runtime available (%w). Install Docker (https://docs.docker.com/get-docker/) or Podman (https://podman.io/getting-started/installation)", err)
 	}
-	// Verify Docker Compose V2
+	// Verify Compose is available for the detected runtime
+	composeArgs := append(append([]string{}, rt.ComposeArgs...), "version")
 	if err := checkComposeVersion(cmd.Context(), func(ctx context.Context) ([]byte, error) {
-		return exec.CommandContext(ctx, "docker", "compose", "version").CombinedOutput()
+		return exec.CommandContext(ctx, rt.Bin, composeArgs...).CombinedOutput()
 	}); errors.Is(err, errComposeProbeTimeout) {
-		ui.Info("Docker Compose version discovery is slow; checking the actual startup command.")
+		ui.Info("Compose version discovery is slow; checking the actual startup command.")
 	} else if err != nil {
 		return err
 	}
