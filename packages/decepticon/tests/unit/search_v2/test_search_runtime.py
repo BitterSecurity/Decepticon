@@ -1112,6 +1112,67 @@ def test_bugclaw_validator_cannot_write_alongside_another_task(tmp_path: Path) -
     assert all(message.status == "error" and "Serialize" in message.text for message in errors)
 
 
+def test_verifier_task_rejects_workspace_prefill_before_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry, scoped = candidate(tmp_path)
+    finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    scoped.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_status": "unverified"',
+        '"verification_status": "verified"',
+    )
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    middleware = SearchRuntimeMiddleware(backend)
+    monkeypatch.setattr(middleware, "_enabled", lambda _state: True)
+    monkeypatch.setattr(
+        runtime_module,
+        "get_config",
+        lambda: {"configurable": {"research_scope_digest": SCOPE}},
+    )
+    request = SimpleNamespace(
+        tool_call={
+            "id": "verifier-task",
+            "name": "task",
+            "args": {"subagent_type": "finding_verifier", "description": finding.current_path},
+        },
+        state={
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "id": "verifier-task",
+                            "name": "task",
+                            "args": {
+                                "subagent_type": "finding_verifier",
+                                "description": finding.current_path,
+                            },
+                        }
+                    ],
+                )
+            ],
+            "search_state": SearchSession(
+                thread_id="prefill", run_id="run", started_at="2026-12-15T00:00:00Z"
+            ).model_dump_json(),
+            "artifact_registry": registry.model_dump_json(),
+            "workspace_path": "/workspace/engagement",
+        },
+    )
+    invoked = False
+
+    def handler(_request: object) -> ToolMessage:
+        nonlocal invoked
+        invoked = True
+        return ToolMessage(content="Verifier returned unchanged", tool_call_id="verifier-task")
+
+    result = middleware.wrap_tool_call(request, handler)
+    assert isinstance(result, ToolMessage)
+    assert result.status == "error"
+    assert "publish_artifacts" in result.text
+    assert not invoked
+
+
 def test_registered_orchestrator_extension_gets_search_contract(tmp_path: Path) -> None:
     backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
     RoleRegistry.register(
