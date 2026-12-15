@@ -29,3 +29,7 @@ Linux tests do not prove Windows ACL or reparse-point hardening, OpenShell
 mount isolation or recovery of future workspace/protected-state creation.
 Before model calls or execution, the future service must verify the canonical
 workspace, protected state path and live binding on the target platform.
+Independent review found no blocking issue in this metadata-only unit. The
+store still permits separate processes to open writer pools; service ownership
+must enforce one writer before CLI, TUI and desktop share it. Schema migration
+and version checks are required before the first database schema change.
