@@ -38,6 +38,7 @@ from decepticon.middleware.artifact_tools import (
 )
 from decepticon.middleware.search_evidence import (
     SpecialistHandoff,
+    candidate_handoff_baselines,
     import_specialist_edits,
     scoped_backend,
 )
@@ -100,6 +101,7 @@ _DOCUMENT_WRITERS = frozenset(
         "report_drafter",
     }
 )
+_VERIFIER_WRITERS = frozenset({"verifier", "finding_verifier", "validator", "bugclaw_validator"})
 
 
 def merge_recovery_events(
@@ -345,6 +347,15 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                 status="error",
             )
         if request.tool_call["name"] == "task":
+            if (
+                request.tool_call["args"].get("subagent_type") in _VERIFIER_WRITERS
+                and len(calls) > 1
+            ):
+                return ToolMessage(
+                    content="Serialize verifier tasks separately from all other tool calls.",
+                    tool_call_id=request.tool_call["id"],
+                    status="error",
+                )
             session = SearchSession.model_validate_json(request.state["search_state"])
             recovery = request.state.get("search_recovery_events", {})
             if any(
@@ -393,7 +404,10 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         return None
 
     def _returned(
-        self, request: ToolCallRequest, result: ToolMessage | Command[str]
+        self,
+        request: ToolCallRequest,
+        result: ToolMessage | Command[str],
+        baseline_hashes: tuple[tuple[str, str], ...] = (),
     ) -> ToolMessage | Command[str]:
         if request.tool_call["name"] == "publish_artifacts":
             if isinstance(result, Command) and result.update:
@@ -466,6 +480,7 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                     ),
                     assignment=json.dumps(args),
                     scope_digest=get_config().get("configurable", {}).get("research_scope_digest"),
+                    baseline_hashes=baseline_hashes,
                 ),
             )
             if imported != registry:
@@ -524,7 +539,15 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         if not self._enabled(request.state):
             return handler(request)
         error = self._guard(request)
-        return error if error else self._returned(request, handler(request))
+        if error:
+            return error
+        try:
+            baselines = self._verifier_baselines(request)
+        except ArtifactError as error:
+            return ToolMessage(
+                content=str(error), tool_call_id=request.tool_call["id"], status="error"
+            )
+        return self._returned(request, handler(request), baselines)
 
     async def awrap_tool_call(
         self,
@@ -536,8 +559,26 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         error = self._guard(request)
         if error:
             return error
+        try:
+            baselines = await to_thread.run_sync(self._verifier_baselines, request)
+        except ArtifactError as error:
+            return ToolMessage(
+                content=str(error), tool_call_id=request.tool_call["id"], status="error"
+            )
         result = await handler(request)
-        return await to_thread.run_sync(self._returned, request, result)
+        return await to_thread.run_sync(self._returned, request, result, baselines)
+
+    def _verifier_baselines(self, request: ToolCallRequest) -> tuple[tuple[str, str], ...]:
+        if (
+            request.tool_call["name"] != "task"
+            or request.tool_call["args"].get("subagent_type") not in _VERIFIER_WRITERS
+        ):
+            return ()
+        return candidate_handoff_baselines(
+            registry_from_state(request.state.get("artifact_registry")),
+            scoped_backend(self.backend, request.state.get("workspace_path")),
+            json.dumps(request.tool_call["args"]),
+        )
 
 
 def get_search_middleware(

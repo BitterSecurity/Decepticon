@@ -20,6 +20,7 @@ from decepticon.middleware.artifact_tools import persist_artifacts
 from decepticon.middleware.search_evidence import (
     ProofContext,
     SpecialistHandoff,
+    candidate_handoff_baselines,
     import_specialist_edits,
     qualifying_findings,
     scoped_backend,
@@ -171,6 +172,7 @@ def test_candidate_attestation_requires_new_verifier_reference(tmp_path: Path) -
         "content_hash": list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0].content_hash,
     }
     finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    baselines = candidate_handoff_baselines(registry, backend, finding.current_path)
     backend.edit(
         "/workspace/" + finding.current_path,
         '"verification_status": "unverified"',
@@ -190,6 +192,14 @@ def test_candidate_attestation_requires_new_verifier_reference(tmp_path: Path) -
         context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
         assignment=finding.current_path,
         scope_digest=SCOPE,
+        baseline_hashes=baselines,
+    )
+    unstamped = import_specialist_edits(
+        registry, backend, handoff.model_copy(update={"baseline_hashes": ()})
+    )
+    assert (
+        "__decepticon_candidate_attestation"
+        not in list_artifacts(unstamped, ArtifactKind.FINDING)[0].revisions[-1].draft.metadata
     )
     verified = import_specialist_edits(registry, backend, handoff)
     assert import_specialist_edits(verified, backend, handoff) == verified
