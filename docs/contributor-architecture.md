@@ -95,5 +95,6 @@ split milestones. A new additive API can warrant a minor release; removing a
 public contract requires compatibility assessment and migration guidance. A patch
 number is not an example of a SemVer minor bump.
 
-Every PR updates the single root [CHAGELOG.md](../CHAGELOG.md), including
-maintenance/docs changes. A merged change is not automatically released.
+The changelog is generated automatically: a workflow appends a
+[CHAGELOG.md](../CHAGELOG.md) Unreleased entry per merged PR; contributors do
+not edit it. A merged change is not automatically released.

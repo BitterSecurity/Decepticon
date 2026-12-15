@@ -90,10 +90,9 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Before every PR (including maintenance/docs), update root
-   single [CHAGELOG.md](CHAGELOG.md), preserving full history, with PR
-   links and compatibility/upgrade notes. Pending work stays under Unreleased;
-   linked PR state distinguishes proposed from merged. Preserve historical entries.
+1. Do not hand-edit [CHAGELOG.md](CHAGELOG.md) in PRs — a workflow appends an
+   Unreleased entry from each merged PR automatically. Pending work stays under
+   Unreleased; linked PR state distinguishes proposed from merged.
 2. Record the selected SHA and version rationale. Tag only after pre-tag gates:
    ```bash
    git tag -a vX.Y.Z <verified-main-sha> -F <reviewed-release-notes-file>

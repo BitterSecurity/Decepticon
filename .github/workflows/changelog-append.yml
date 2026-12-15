@@ -1,0 +1,102 @@
+# Appends an [Unreleased] entry to CHAGELOG.md for every merged PR, so
+# contributors and agents never edit the file by hand (per-PR edits to the top
+# of [Unreleased] were the one recurring merge conflict).
+#
+# pull_request_target/closed is used so the job has base-repo write access for
+# fork PRs. It checks out only the base branch (main) and reads trusted PR
+# metadata (title, number, URL) through env vars, never the PR head code, so
+# this specific use is safe. The title is passed via env, not interpolated into
+# the script.
+#
+# NOTE: Pushing to a protected `main` requires the GitHub Actions bot
+# (github-actions[bot]) to be a bypass actor on the branch ruleset. This
+# workflow does NOT change the ruleset; a maintainer must enable that bypass
+# for the push to succeed. Until then the append will fail on push and the
+# entry can be backfilled at release.
+name: Changelog Append
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: changelog-append
+  cancel-in-progress: false
+
+jobs:
+  append:
+    name: Append Unreleased entry
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.pull_request.merged == true &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-changelog')
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Append entry and push
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          append_entry() {
+            python3 - <<'PY'
+          import os, re, sys
+
+          path = "CHAGELOG.md"
+          title = " ".join(os.environ["PR_TITLE"].split())
+          num = os.environ["PR_NUM"]
+          url = os.environ["PR_URL"]
+          marker = f"[PR #{num}]("
+
+          text = open(path, encoding="utf-8").read()
+          if marker in text:
+              sys.exit(3)  # already recorded (retry or re-run)
+          entry = f"- {title} ([PR #{num}]({url}))."
+          new, n = re.subn(
+              r"^## \[Unreleased\][^\n]*\n(?:[ \t]*\n)*",
+              lambda m: m.group(0) + entry + "\n",
+              text,
+              count=1,
+              flags=re.M,
+          )
+          if n != 1:
+              sys.exit("no '## [Unreleased]' heading found in " + path)
+          open(path, "w", encoding="utf-8").write(new)
+          PY
+          }
+
+          # Concurrent merges race on the same lines, so on each retry start
+          # again from the latest main and re-apply the insertion instead of
+          # rebasing a conflicting commit.
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git reset --hard origin/main
+            rc=0
+            append_entry || rc=$?
+            if [ "$rc" -eq 3 ]; then
+              echo "PR #${PR_NUM} already in CHAGELOG.md; nothing to do."
+              exit 0
+            elif [ "$rc" -ne 0 ]; then
+              exit "$rc"
+            fi
+            git add CHAGELOG.md
+            git commit --quiet -m "docs(changelog): record PR #${PR_NUM} [skip ci]"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "push attempt ${attempt} failed; retrying"
+            sleep $((attempt * 3))
+          done
+          echo "::error::could not push changelog entry after 5 attempts (is github-actions[bot] a ruleset bypass actor on main?)"
+          exit 1
