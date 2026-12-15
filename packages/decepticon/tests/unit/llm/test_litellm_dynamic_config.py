@@ -869,6 +869,68 @@ def test_collect_requested_models_vllm_passes_through_qualified_id() -> None:
     assert "vllm/m" in collect_requested_models(env)
 
 
+def test_collect_requested_models_picks_up_custom_openai_shortcut() -> None:
+    """CUSTOM_OPENAI_* registers ``custom/<model>`` without a DECEPTICON_MODEL* line.
+
+    ``decepticon onboard`` writes only CUSTOM_OPENAI_API_BASE / _API_KEY /
+    _MODEL for a bring-your-own OpenAI-compatible endpoint, so without this
+    shortcut the ``custom/<model>`` route is never requested and the agent
+    factory's ``custom/<CUSTOM_OPENAI_MODEL>`` call 404s at the proxy. Parity
+    with the OLLAMA_MODEL / VLLM_MODEL / OPENAI_COMPAT_GATEWAY shortcuts.
+    """
+    env = {
+        "CUSTOM_OPENAI_API_BASE": "https://gateway.example/v1",
+        "CUSTOM_OPENAI_API_KEY": "sk-real-provider-key-abcdefghijklmnop",
+        "CUSTOM_OPENAI_MODEL": "glm-5.3-flash",
+    }
+    assert "custom/glm-5.3-flash" in collect_requested_models(env)
+
+
+def test_collect_requested_models_custom_openai_needs_base_key_and_model() -> None:
+    """All three of base URL, real key, and model are required.
+
+    A partial configuration must register nothing so a half-filled or
+    commented-out .env section stays DEFAULT OFF rather than emitting a route
+    that 404s on every call.
+    """
+    key = "sk-real-provider-key-abcdefghijklmnop"
+    assert (
+        collect_requested_models(
+            {"CUSTOM_OPENAI_API_BASE": "https://gw/v1", "CUSTOM_OPENAI_API_KEY": key}
+        )
+        == set()
+    )
+    assert (
+        collect_requested_models(
+            {"CUSTOM_OPENAI_API_KEY": key, "CUSTOM_OPENAI_MODEL": "glm-5.3-flash"}
+        )
+        == set()
+    )
+    assert (
+        collect_requested_models(
+            {"CUSTOM_OPENAI_API_BASE": "https://gw/v1", "CUSTOM_OPENAI_MODEL": "glm-5.3-flash"}
+        )
+        == set()
+    )
+
+
+def test_collect_requested_models_custom_openai_placeholder_key_stays_off() -> None:
+    """A template/placeholder key must not opt the custom endpoint in.
+
+    Mirrors the OPENAI_COMPAT_GATEWAY guard: a stock .env left as a template
+    registers no route, so no vendor endpoint is contacted until the operator
+    supplies a real key.
+    """
+    models = collect_requested_models(
+        {
+            "CUSTOM_OPENAI_API_BASE": "https://gw/v1",
+            "CUSTOM_OPENAI_API_KEY": "your-opencode-zen-key-here",
+            "CUSTOM_OPENAI_MODEL": "glm-5.3-flash",
+        }
+    )
+    assert not any(m.startswith("custom/") for m in models)
+
+
 def test_build_model_entry_vllm_uses_the_base_url_that_is_set(monkeypatch) -> None:
     """The emitted api_base must name whichever env var the operator set.
 

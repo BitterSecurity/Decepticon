@@ -489,6 +489,37 @@ def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"hosted_vllm/{model}"
 
 
+def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
+    """Derive ``custom/<model>`` from CUSTOM_OPENAI_API_BASE / _API_KEY / _MODEL.
+
+    ``build_model_entry`` already handles the ``custom/`` prefix, but the
+    launcher's ``onboard`` writes only CUSTOM_OPENAI_API_BASE / _API_KEY /
+    _MODEL for a bring-your-own OpenAI-compatible endpoint -- it never emits a
+    DECEPTICON_MODEL* line. Without this shortcut the ``custom/<model>`` route
+    is never requested, so the agent factory's ``custom/<CUSTOM_OPENAI_MODEL>``
+    call 404s at the proxy. Mirrors the OLLAMA_MODEL / VLLM_MODEL /
+    OPENAI_COMPAT_GATEWAY shortcuts.
+
+    Requires the base URL, a real (non-placeholder) key, and a model name so a
+    stock .env with the section commented out or left as a template stays
+    DEFAULT OFF.
+    """
+    base = _clean_model(source.get("CUSTOM_OPENAI_API_BASE"))
+    model = _clean_model(source.get("CUSTOM_OPENAI_MODEL"))
+    key = (source.get("CUSTOM_OPENAI_API_KEY") or "").strip()
+    if base is None or model is None or not key:
+        return None
+    lower_key = key.lower()
+    if lower_key.startswith("your-") or lower_key.endswith("-key-here") or len(key) < 24:
+        return None
+    if any(
+        token in lower_key
+        for token in ("placeholder", "not-used", "not_used", "dummy", "fake", "example")
+    ):
+        return None
+    return model if model.lower().startswith("custom/") else f"custom/{model}"
+
+
 def _clean_compat_gateway_model(value: str | None) -> str | None:
     model = (value or "").strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
@@ -571,6 +602,10 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     vllm_model = _vllm_model_from_env(source)
     if vllm_model is not None:
         models.add(vllm_model)
+
+    custom_model = _custom_openai_model_from_env(source)
+    if custom_model is not None:
+        models.add(custom_model)
 
     models.update(_compat_gateway_models_from_env(source))
 
