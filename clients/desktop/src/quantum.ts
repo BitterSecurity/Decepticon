@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Connection = { state: "checking" | "available" | "authenticated" | "unavailable" | "incompatible"; detail: string };
+export type Connection = { state: "checking" | "available" | "authenticated" | "unavailable" | "incompatible"; detail: string; engagement?: string | null; workspacePath?: string | null; run?: OwnedRun | null };
 export type Session = { threadId: string; assistantId: string; updatedAt: string; status: string };
 export type TranscriptMessage = { role: "human" | "ai"; text: string };
 export type Transcript = { threadId: string; checkpointId: string | null; messages: TranscriptMessage[]; pendingNodes: string[]; truncated: boolean };

@@ -38,6 +38,8 @@ The first chat path uses the planning assistant `soundwave` without execution to
 
 While a planning run is pending or running, scope controls are disabled and the native host rejects child replacement or disconnect. A polling failure leaves the run state unknown. The UI can discard the ticket only after the host confirms that its child process exited; it does not turn a transport error into a successful or cancelled run. This recovery path is still lossy with the current in-memory server and must be replaced by durable local storage before release.
 
+When a renderer window opens again while its native host remains alive, the host returns the selected engagement, workspace and last run ticket. The renderer restores the scope, selected thread and polling. If the child has exited, the host retains a known run ticket until the renderer explicitly checks the exited process; it does not silently convert an unknown run into a completed one. Restarting the entire app still loses in-memory state.
+
 The Quantum API's rollback cancellation returns HTTP 202 and deletes the run record asynchronously. The desktop keeps a local cancel-requested state while the server still reports an active run. It treats a later 404, bracketed by a signed session read, as a rolled back action: an acknowledged cancellation rather than a server RunStatus value. A 404 on ordinary polling remains an error, so an unrelated missing run cannot look cancelled.
 
 ## Release acceptance

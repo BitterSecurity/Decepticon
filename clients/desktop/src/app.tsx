@@ -35,8 +35,17 @@ export function App() {
   const connectPending = useRef<Promise<Connection> | null>(null);
 
   useEffect(() => {
-    void connection().then(setService);
-    void planningRunStatus().then(setActiveRun).catch(() => {});
+    void connection().then(status => {
+      setService(status);
+      if (!nativeDesktop() || !status.engagement || !status.workspacePath) return;
+      setEngagement(status.engagement);
+      setNamespace(status.workspacePath === "/workspace" ? "current" : "legacy");
+      setActiveRun(status.run ?? null);
+      if (status.run) setSelected(status.run.threadId);
+      if (status.state === "authenticated") {
+        void sessions(status.engagement, status.workspacePath).then(setRows).catch(() => {});
+      }
+    });
   }, []);
   useEffect(() => {
     if (!activeRun || !["pending", "running", "cancel_requested"].includes(activeRun.status)) return;
@@ -164,6 +173,7 @@ export function App() {
 
   const current = rows.find(row => row.threadId === selected);
   const runActive = activeRun?.status === "pending" || activeRun?.status === "running" || activeRun?.status === "cancel_requested";
+  const scopeLocked = runActive || (service.state === "unavailable" && activeRun !== null);
   const activeAgent = agents.find(agent => agent.id === selectedAgent) ?? agents[0];
   return <div className="app-shell">
     <nav className="rail" aria-label="Main navigation">
@@ -194,9 +204,9 @@ export function App() {
       {view === "agents" && <section className="content-view agents-view" aria-label="Agents"><div className="section-heading"><span className="eyebrow">THE SPECIALIST TEAM</span><h1>Meet the agents</h1><p>{agents.length} specialists from the current Rust Quantum role roster. Pick one to see its glass avatar and area of work.</p></div><div className="agent-layout"><div className="agent-grid">{agents.map(agent => <button key={agent.id} type="button" className={activeAgent?.id === agent.id ? "agent-card selected" : "agent-card"} onClick={() => setSelectedAgent(agent.id)} aria-pressed={activeAgent?.id === agent.id}><AgentAvatar definition={agent.definition} color={agent.color} size={70} label="" still /><span>{agent.label}</span></button>)}</div>{activeAgent && <div className="agent-detail"><div className="agent-detail-avatar"><AgentAvatar definition={activeAgent.definition} color={activeAgent.color} size={180} label={`${activeAgent.label} avatar`} /></div><span className="eyebrow">QUANTUM SPECIALIST</span><h2>{activeAgent.label}</h2><p>{activeAgent.description}</p><small>Avatar preview only. Agent activity appears here after a local run is connected.</small></div>}</div></section>}
     </main>
     <aside className="workbench" aria-label="Local workbench"><div className="workbench-head"><span className="eyebrow">WORKBENCH</span><h2>Local service</h2><p className="service-detail">{service.detail}</p><button type="button" className="quiet-button" onClick={() => { setService({ state: "checking", detail: "Checking the local Rust service." }); void connection().then(setService); }}>Check again</button></div>
-      <form className="scope-form" onSubmit={event => { event.preventDefault(); void refresh(); }}><h3>Session scope</h3><label htmlFor="engagement">Engagement</label><input id="engagement" value={engagement} disabled={runActive} onChange={event => { changeScope(); setEngagement(event.target.value); }} placeholder="local-review" autoComplete="off" /><label htmlFor="namespace">Runtime workspace</label><select id="namespace" value={namespace} disabled={runActive} onChange={event => { changeScope(); setNamespace(event.target.value as "current" | "legacy"); }}><option value="current">Current · /workspace</option><option value="legacy">Legacy · /workspace/engagement</option></select>{nativeDesktop() && <button className="quiet-button" type="button" disabled={!engagement.trim() || service.state === "checking" || runActive} onClick={() => void connect()}>Start local process</button>}<button className="primary-button" disabled={loading || (service.state !== "available" && service.state !== "authenticated")} type="submit">{loading ? "Reading…" : "Read sessions"}</button><p>Reading does not start a run or grant execution.</p></form>
+      <form className="scope-form" onSubmit={event => { event.preventDefault(); void refresh(); }}><h3>Session scope</h3><label htmlFor="engagement">Engagement</label><input id="engagement" value={engagement} disabled={scopeLocked} onChange={event => { changeScope(); setEngagement(event.target.value); }} placeholder="local-review" autoComplete="off" /><label htmlFor="namespace">Runtime workspace</label><select id="namespace" value={namespace} disabled={scopeLocked} onChange={event => { changeScope(); setNamespace(event.target.value as "current" | "legacy"); }}><option value="current">Current · /workspace</option><option value="legacy">Legacy · /workspace/engagement</option></select>{nativeDesktop() && <button className="quiet-button" type="button" disabled={!engagement.trim() || service.state === "checking" || scopeLocked} onClick={() => void connect()}>Start local process</button>}<button className="primary-button" disabled={loading || (service.state !== "available" && service.state !== "authenticated")} type="submit">{loading ? "Reading…" : "Read sessions"}</button><p>Reading does not start a run or grant execution.</p></form>
       <div className="workbench-section"><span className="eyebrow">SELECTED SESSION</span>{current ? <><h3>{current.assistantId}</h3><p className="mono">{current.threadId}</p><div className="state-pill">{current.status}</div><p>{conversation ? `${conversation.messages.length} conversation messages in the saved checkpoint.` : "Select a session to read its saved conversation."} Execution controls require a verified local service binding.</p><button type="button" className="quiet-button" onClick={() => setView("chat")}>Open conversation</button></> : <p>Choose a session to inspect its state and evidence.</p>}</div>
-      {activeRun && <div className="workbench-section"><span className="eyebrow">PLANNING RUN</span><h3>{activeRun.status === "rolled_back" ? "Cancelled" : activeRun.status === "cancel_requested" ? "Cancelling" : activeRun.status}</h3><p className="mono">{activeRun.runId}</p><p>{activeRun.status === "rolled_back" ? "The server accepted rollback and removed this run record." : "Server run status. A disconnected view does not finish or cancel the run."}</p>{runActive && activeRun.status !== "cancel_requested" && <button type="button" className="quiet-button" disabled={runBusy} onClick={() => void cancelRun()}>Cancel run</button>}{runActive && runError && <button type="button" className="quiet-button" onClick={() => void recoverExitedProcess()}>Check exited process</button>}</div>}
+      {activeRun && <div className="workbench-section"><span className="eyebrow">PLANNING RUN</span><h3>{activeRun.status === "rolled_back" ? "Cancelled" : activeRun.status === "cancel_requested" ? "Cancelling" : activeRun.status}</h3><p className="mono">{activeRun.runId}</p><p>{activeRun.status === "rolled_back" ? "The server accepted rollback and removed this run record." : "Server run status. A disconnected view does not finish or cancel the run."}</p>{runActive && activeRun.status !== "cancel_requested" && service.state === "authenticated" && <button type="button" className="quiet-button" disabled={runBusy} onClick={() => void cancelRun()}>Cancel run</button>}{(service.state === "unavailable" || (runActive && runError)) && <button type="button" className="quiet-button" onClick={() => void recoverExitedProcess()}>Check exited process</button>}</div>}
       <div className="workbench-bottom">Decepticon OSS <span>·</span> Local preview</div>
     </aside>
   </div>;

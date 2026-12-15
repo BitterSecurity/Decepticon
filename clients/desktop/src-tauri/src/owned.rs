@@ -516,9 +516,41 @@ impl OwnedChild {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct OwnedStatus {
     state: &'static str,
     detail: &'static str,
+    engagement: Option<String>,
+    workspace_path: Option<String>,
+    run: Option<OwnedRun>,
+}
+
+impl OwnedChild {
+    fn status_snapshot(&mut self) -> Result<Option<OwnedStatus>, String> {
+        let exited = self
+            .child
+            .try_wait()
+            .map_err(|_| "Could not inspect the local Quantum process.")?
+            .is_some();
+        if exited && self.active_run.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(OwnedStatus {
+            state: if exited {
+                "unavailable"
+            } else {
+                "authenticated"
+            },
+            detail: if exited {
+                "The local Quantum process exited. Check its last run before starting a new process."
+            } else {
+                "A signed local Quantum process is connected. Native port and file ownership checks are pending."
+            },
+            engagement: Some(self.engagement.clone()),
+            workspace_path: Some(self.workspace_path.clone()),
+            run: self.active_run.clone(),
+        }))
+    }
 }
 
 #[tauri::command]
@@ -574,6 +606,9 @@ pub(crate) async fn owned_connect(
     Ok(OwnedStatus {
         state: "authenticated",
         detail: "A child Quantum process returned a signed session page. Native port and file ownership checks are pending.",
+        engagement: slot.as_ref().map(|child| child.engagement.clone()),
+        workspace_path: slot.as_ref().map(|child| child.workspace_path.clone()),
+        run: None,
     })
 }
 
@@ -744,21 +779,19 @@ pub(crate) async fn owned_cancel_run(runtime: State<'_, OwnedRuntime>) -> Result
 #[tauri::command]
 pub(crate) async fn owned_status(runtime: State<'_, OwnedRuntime>) -> Result<OwnedStatus, String> {
     let mut slot = runtime.child.lock().await;
-    let active = slot
-        .as_mut()
-        .is_some_and(|child| matches!(child.child.try_wait(), Ok(None)));
-    if active {
-        Ok(OwnedStatus {
-            state: "authenticated",
-            detail: "A signed local Quantum process is connected. Native port and file ownership checks are pending.",
-        })
-    } else {
+    if let Some(child) = slot.as_mut() {
+        if let Some(status) = child.status_snapshot()? {
+            return Ok(status);
+        }
         *slot = None;
-        Ok(OwnedStatus {
-            state: "unavailable",
-            detail: "Start a scoped local Quantum process to read its sessions.",
-        })
     }
+    Ok(OwnedStatus {
+        state: "unavailable",
+        detail: "Start a scoped local Quantum process to read its sessions.",
+        engagement: None,
+        workspace_path: None,
+        run: None,
+    })
 }
 
 #[tauri::command]
@@ -997,5 +1030,16 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         }
+        let snapshot = child.status_snapshot().unwrap().unwrap();
+        assert_eq!(snapshot.state, "authenticated");
+        assert_eq!(snapshot.engagement.as_deref(), Some("local-review"));
+        assert_eq!(snapshot.workspace_path.as_deref(), Some("/workspace"));
+        let last_run_id = child.active_run.as_ref().unwrap().run_id.clone();
+        assert_eq!(snapshot.run.as_ref().unwrap().run_id, last_run_id);
+        child.child.kill().unwrap();
+        child.child.wait().unwrap();
+        let exited = child.status_snapshot().unwrap().unwrap();
+        assert_eq!(exited.state, "unavailable");
+        assert_eq!(exited.run.as_ref().unwrap().run_id, last_run_id);
     }
 }
