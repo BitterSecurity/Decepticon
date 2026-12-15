@@ -56,12 +56,12 @@ func (b *DockerComposeBackend) Name() string { return "docker-compose" }
 // ignored. Shared by the launcher and this daemon so both merge the
 // same file in the same position.
 func UserComposeOverrideFile(composeFile string) (string, bool) {
-	composeFile = strings.TrimSpace(composeFile)
-	if composeFile == "" || filepath.Base(composeFile) == "docker-compose.override.yml" {
+	composeFile = filepath.Clean(strings.TrimSpace(composeFile))
+	if composeFile == "." || filepath.Base(composeFile) == "docker-compose.override.yml" {
 		return "", false
 	}
-	// Resolve relative paths once so launcher and daemon, which may run
-	// with different working directories, look in the same place.
+	// Resolve relative paths so the override path handed to compose is
+	// unambiguous for this process.
 	if abs, err := filepath.Abs(composeFile); err == nil {
 		composeFile = abs
 	}
@@ -382,6 +382,11 @@ func (b *DockerComposeBackend) listServices(ctx context.Context, profile string)
 	cmd.Env = ComposeCommandEnv()
 	out, err := cmd.Output()
 	if err != nil {
+		// Include compose stderr: with an invalid user override this
+		// is the first compose call, and its diagnostic names the file.
+		if exitErr, ok := err.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
+			return nil, fmt.Errorf("compose config --services profile=%q: %w: %s", profile, err, strings.TrimSpace(string(exitErr.Stderr)))
+		}
 		return nil, fmt.Errorf("compose config --services profile=%q: %w", profile, err)
 	}
 	var names []string

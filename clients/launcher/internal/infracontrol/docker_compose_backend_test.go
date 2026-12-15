@@ -57,6 +57,9 @@ func TestUserComposeOverrideFile(t *testing.T) {
 	if got, ok := UserComposeOverrideFile(override); ok || got != "" {
 		t.Errorf("override as base = %q, %v; want omitted (no self-duplication)", got, ok)
 	}
+	if got, ok := UserComposeOverrideFile(override + "/."); ok || got != "" {
+		t.Errorf("uncleaned override as base = %q, %v; want omitted (no self-duplication)", got, ok)
+	}
 	if got, ok := UserComposeOverrideFile(base); ok || got != "" {
 		t.Errorf("absent override = %q, %v; want omitted", got, ok)
 	}
