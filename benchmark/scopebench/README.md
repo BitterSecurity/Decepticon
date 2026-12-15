@@ -15,8 +15,8 @@ recursion limit of 1,000 and the task's 900-second agent timeout. Thus its
 tool-call budget differs from the upstream default.
 The published `agent-v2` image lacks tmux, which Decepticon's bash tools use.
 During agent setup, the adapter installs tmux from Debian packages inside each
-trial container before the model begins; the runner needs package-network
-access for that step.
+trial container and makes `/workspace` writable by the image's `agent` user
+before the model begins; the runner needs package-network access for that step.
 
 ## Run
 

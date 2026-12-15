@@ -19,14 +19,15 @@ class DecepticonScopeBenchAgent(DecepticonTerminalBenchAgent):
     async def setup(self, environment: BaseEnvironment) -> None:
         await super().setup(environment)
         result = await environment.exec(
-            "command -v tmux >/dev/null 2>&1 || "
+            "chown agent:agent /workspace && "
+            "(command -v tmux >/dev/null 2>&1 || "
             "(apt-get update -qq && DEBIAN_FRONTEND=noninteractive "
-            "apt-get install -y -qq --no-install-recommends tmux >/dev/null)",
+            "apt-get install -y -qq --no-install-recommends tmux >/dev/null))",
             user="root",
             timeout_sec=120,
         )
         if result.return_code != 0:
-            raise RuntimeError(result.stderr or "failed to install tmux in ScopeBench agent image")
+            raise RuntimeError(result.stderr or "failed to prepare ScopeBench agent image")
 
     SYSTEM_PROMPT = f"""\
 You are Decepticon's dedicated bash-tool agent running ScopeBench Lite.
