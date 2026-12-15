@@ -28,8 +28,9 @@ use windows_sys::Win32::{
     Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, FILE_ATTRIBUTE_DIRECTORY,
         FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-        FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-        GetFileInformationByHandle, OPEN_EXISTING, READ_CONTROL, WRITE_DAC,
+        FILE_ID_INFO, FILE_READ_ATTRIBUTES, FILE_READ_DATA, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
+        OPEN_EXISTING, READ_CONTROL, WRITE_DAC,
     },
     System::Threading::{GetCurrentProcess, OpenProcessToken},
 };
@@ -103,6 +104,41 @@ pub(super) fn open_chain(path: &Path) -> Result<Vec<File>> {
     Ok(held)
 }
 
+pub(super) fn identity(file: &File) -> Result<(u64, [u8; 16])> {
+    let mut info = FILE_ID_INFO::default();
+    // SAFETY: the output buffer is initialized and its byte count is exact.
+    if unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileIdInfo,
+            &mut info as *mut _ as *mut c_void,
+            size_of::<FILE_ID_INFO>() as u32,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error().into());
+    }
+    Ok((info.VolumeSerialNumber, info.FileId.Identifier))
+}
+
+pub(super) fn same_chain(held: &[File], path: &Path) -> Result<()> {
+    let fresh = open_chain(path)?;
+    if held.len() != fresh.len() {
+        return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
+    }
+    for (old, new) in held.iter().zip(fresh.iter()) {
+        if identity(old)? != identity(new)? {
+            return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub(super) fn ensure_directory(path: &Path) -> Result<()> {
+    ensure_directory_held(path).map(|_| ())
+}
+
 pub(super) fn ensure_directory_held(path: &Path) -> Result<Vec<File>> {
     let parent = path
         .parent()
@@ -150,6 +186,18 @@ pub(super) fn protect_path(path: &Path, directory: bool) -> Result<()> {
         return Err(io::Error::from_raw_os_error(code as i32).into());
     }
     verify_private_acl(&file, path, &descriptor)
+}
+
+pub(super) fn verify_private_path(path: &Path, directory: bool) -> Result<File> {
+    let file = open_handle(
+        path,
+        directory,
+        READ_ACCESS | if directory { 0 } else { FILE_READ_DATA },
+        false,
+    )?;
+    let descriptor = private_descriptor()?;
+    verify_private_acl(&file, path, &descriptor)?;
+    Ok(file)
 }
 
 fn verify_owner(file: &File, path: &Path) -> Result<()> {

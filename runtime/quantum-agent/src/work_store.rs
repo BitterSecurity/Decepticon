@@ -182,6 +182,8 @@ impl WorkStore {
         #[cfg(not(windows))]
         ensure_directory(home)?;
         let home = home.canonicalize()?;
+        #[cfg(windows)]
+        windows_security::same_chain(&home_guard, &home)?;
         let state = home.join("state");
         let engagements = state.join("engagements");
         #[cfg(windows)]

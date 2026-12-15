@@ -1,4 +1,4 @@
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,10 @@ use super::{Result, Work, WorkId, WorkPaths, WorkState, WorkStore, WorkStoreErro
 mod linux;
 #[cfg(target_os = "linux")]
 use linux::provision_filesystem;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::provision_filesystem;
 
 #[derive(Clone, Copy)]
 enum PathKind {
@@ -120,10 +124,10 @@ impl WorkStore {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 struct PublishedWorkPaths;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 fn provision_filesystem(
     _home: &Path,
     _paths: &WorkPaths,
@@ -134,7 +138,7 @@ fn provision_filesystem(
     Err(WorkStoreError::UnsupportedPublication)
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 impl PublishedWorkPaths {
     fn recheck(
         &self,
