@@ -8,8 +8,9 @@
 <h1 align="center">Decepticon — 자율 레드팀 에이전트</h1>
 
 > **프로젝트 상태:** Decepticon 전체를 Rust로 옮기고 있습니다. Windows,
-> Linux, macOS용 데스크톱 앱을 준비 중입니다. 현재 OSS CLI/TUI는
-> Docker Compose를 통해 로컬에서 사용할 수 있습니다.
+> Linux, macOS용 네이티브 데스크톱 앱은 아직 개발 중이며 사용할 수 없습니다.
+> 현재 최종 사용자 배포는 Docker Compose 기반 셀프 호스트 웹 워크스페이스와
+> 터미널 CLI입니다.
 
 <p align="center"><i>"또 AI 해킹 툴이야? nmap 돌리고 리포트 쓰는 거 아니야?"</i></p>
 
@@ -78,7 +79,9 @@
 ## 설치
 
 아래 명령은 현재 공개된 OSS 버전을 설치합니다. 런처가 Docker Compose로
-로컬 서비스를 시작하고 터미널 CLI를 엽니다.
+로컬 서비스를 시작하고 터미널 CLI와 라이브 워크스페이스 화면을 엽니다.
+워크스페이스는 운영자가 소유한 격리 랩 또는 CTF 환경을 위한 것입니다.
+네이티브 데스크톱 앱은 개발 중이므로 아직 데스크톱 설치 안내가 없습니다.
 
 **사전 요구사항**: [Docker](https://docs.docker.com/get-docker/) 와 Docker Compose v2.
 
@@ -98,11 +101,14 @@ decepticon onboard
 decepticon
 ```
 
-→ **[빠른 시작](docs/getting-started.md)** · **[전체 셋업 가이드](docs/setup-guide.md)**
+→ **[초보자 셀프 호스트 워크스페이스 가이드](docs/beginner-workspace-guide.md)** ·
+**[빠른 시작](docs/getting-started.md)** · **[전체 셋업 가이드](docs/setup-guide.md)**
 
-### 라이브러리로 사용 (pip)
+### SDK 및 플러그인 개발 (최종 사용자 앱이 아닙니다)
 
-에이전트 위에 무언가를 만드시나요 — 제품, 연구 통합, 커스텀 오케스트레이터? SDK 를 PyPI 에서 설치하세요:
+`decepticon` 패키지는 제품, 연구 통합, 커스텀 오케스트레이터를 위한 개발 SDK입니다.
+별도의 데스크톱 또는 웹 애플리케이션이 아니며, SDK 에이전트를 실행하려면
+Docker 워크스페이스 또는 호환 런타임 서비스가 필요합니다.
 
 ```bash
 pip install decepticon              # 코어 SDK

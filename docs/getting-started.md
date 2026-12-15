@@ -1,5 +1,9 @@
 # Getting Started
 
+For a plain-language, step-by-step installation and first-run walkthrough,
+start with the [beginner self-hosted workspace guide](beginner-workspace-guide.md).
+This page remains the short setup reference.
+
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2
@@ -67,7 +71,10 @@ entries. The web form has a separate stricter root-URL/IP-range validator;
 its constraints are not the CLI's target contract. See
 [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
 
-> **Important**: Only run Decepticon against systems you own or have explicit written authorization to test. See the disclaimer in the main README.
+> **Important**: Use Decepticon only in an operator-owned isolated lab or CTF
+> environment, or against systems you own or have explicit written authorization
+> to test. Do not use this guide for third-party-target workflows. See the
+> disclaimer in the main README.
 
 ### Find your way around the chat
 

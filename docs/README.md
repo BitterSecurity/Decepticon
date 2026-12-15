@@ -9,7 +9,7 @@ in the root [CHAGELOG.md](../CHAGELOG.md).
 
 | Task | Guide |
 | --- | --- |
-| Install and start | [Getting started](getting-started.md), [setup](setup-guide.md) |
+| Install and start | [Beginner workspace guide](beginner-workspace-guide.md), [getting started](getting-started.md), [setup](setup-guide.md) |
 | Use the terminal | [CLI reference](cli-reference.md), [runtime controls](runtime-controls.md) |
 | Operate an engagement | [Engagement workflow](engagement-workflow.md), [RoE provisioning](roe-provisioning.md) |
 | Observe Blue Cell | [Blue Cell](features/blue-cell.md) |

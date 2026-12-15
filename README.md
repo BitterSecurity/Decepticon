@@ -7,7 +7,7 @@
 
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
-> **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.
+> **Project status:** We’re porting all of Decepticon to Rust. The native desktop app for Windows, Linux, and macOS is in progress and is not available yet.
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
@@ -50,11 +50,17 @@
 
 ---
 
-## Coming soon: Self-hosted web workspace
+## Self-hosted web workspace
 
-The desktop app is taking longer than I thought. In the meantime, I figured I’d release the web app we used to charge for as a free, self-hosted Docker image.
+The current end-user distribution is the self-hosted Docker workspace: it runs
+the core services locally, includes the terminal CLI and live workspace view,
+and brings the browser, Ghidra, and BloodHound surfaces together for review.
+The native desktop app for Windows, Linux, and macOS is still in progress;
+there is no desktop installer or desktop setup walkthrough yet.
 
-The web workspace brings the terminal, browser, Ghidra, and BloodHound together in one place. You can watch the agents use them live, right from your browser.
+The workspace is intended for operator-owned isolated labs and CTF-style
+environments. Do not point it at third-party targets or use this guide to run
+workflows outside an authorization boundary you control.
 
 **[Try the interactive preview](https://decepticon.red/#workspace-preview)**
 
@@ -72,10 +78,11 @@ The web workspace brings the terminal, browser, Ghidra, and BloodHound together 
 
 ---
 
-## Install
+## Install the Docker workspace
 
 These commands install the current OSS release. The launcher starts the
-services on your machine with Docker Compose and opens the terminal CLI.
+self-hosted services on your machine with Docker Compose and opens the
+terminal CLI; use the live workspace view from the running CLI session.
 
 **Prerequisites**: [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2.
 Supported on macOS (Apple Silicon + Intel), Linux (amd64 + arm64), and Windows (amd64 + arm64) — native via PowerShell or via WSL2 (Ubuntu / Kali).
@@ -99,6 +106,7 @@ decepticon
 ```
 
 → **[Quick start](docs/getting-started.md)** · **[Full setup walkthrough](docs/setup-guide.md)**
+· **[Beginner self-hosted workspace guide](docs/beginner-workspace-guide.md)**
 
 ### Inside the interactive CLI
 
@@ -144,9 +152,12 @@ Use the command for the coding agent you have installed, then run
 [external agent guide](docs/integrations/external-agents.md) for the Agent Skill,
 tool workflow, and source installation path.
 
-### Use as a library (pip)
+### SDK and plugin development (not the end-user app)
 
-Building on top of the agents — a product, a research integration, or a custom orchestrator? Install the SDK from PyPI:
+The `decepticon` package is a development SDK for products, research
+integrations, and custom orchestrators. It is not a separate desktop or web
+application; running SDK agents still requires the Docker workspace or
+compatible runtime services.
 
 ```bash
 pip install decepticon              # core SDK
@@ -292,7 +303,10 @@ Join the [Discord](https://discord.gg/TZUYsZgrRG) — ask questions, share engag
 
 ## Disclaimer
 
-Do not use this project on any system or network without explicit written authorization from the system owner. Unauthorized access to computer systems is illegal. You are solely responsible for your actions. The authors and contributors assume no liability for misuse.
+Use this project only in an operator-owned isolated lab or CTF environment, or
+against a system with explicit written authorization from the system owner.
+Unauthorized access to computer systems is illegal. You are solely responsible
+for your actions. The authors and contributors assume no liability for misuse.
 
 ---
 
