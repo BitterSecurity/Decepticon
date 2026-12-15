@@ -323,6 +323,19 @@ impl WorkStore {
         rows.iter().map(work_from_row).collect()
     }
 
+    /// Select a page in the host-owned index; callers set their own page cap.
+    pub async fn list_page(&self, offset: u32, limit: u32) -> Result<Vec<Work>> {
+        let rows = sqlx::query(
+            "SELECT id, title, state, created_at FROM works \
+             ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+        )
+        .bind(i64::from(limit))
+        .bind(i64::from(offset))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(work_from_row).collect()
+    }
+
     /// Change only the display label. Identity and authorization never use it.
     pub async fn rename(&self, id: &WorkId, title: &str) -> Result<Option<Work>> {
         let title = title.trim();
