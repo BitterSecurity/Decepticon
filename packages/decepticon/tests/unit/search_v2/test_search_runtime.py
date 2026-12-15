@@ -22,14 +22,17 @@ from decepticon.artifacts import (
     ArtifactLink,
     ArtifactRegistry,
     CommitRequest,
+    DraftUpdate,
     MaterializationError,
     commit,
     create,
     list_artifacts,
+    update_draft,
 )
 from decepticon.middleware import artifact_tools as artifact_tools_module
 from decepticon.middleware import search_runtime as runtime_module
 from decepticon.middleware.artifact_tools import persist_artifacts
+from decepticon.middleware.search_evidence import SpecialistHandoff, import_specialist_edits
 from decepticon.middleware.search_policy import (
     SearchContractError,
     SearchSession,
@@ -1261,3 +1264,164 @@ def test_search_exhausted_rejects_self_asserted_independent_verification(
     resolved = ArtifactRegistry.model_validate_json(result["artifact_registry"])
     final_hypothesis = resolved.artifacts[str(hypothesis.document_uuid)]
     assert final_hypothesis.revisions[-1].draft.metadata["status"] == "refuted"
+
+
+def test_search_exhausted_accepts_verifier_attested_candidate(tmp_path: Path) -> None:
+    registry, scoped = candidate(tmp_path)
+    hypothesis = ArtifactDraft(
+        kind=ArtifactKind.HYPOTHESIS,
+        title="Alternate path",
+        slug="alternate-path",
+        body="A specific cross-tenant read path.",
+        metadata={"status": "open"},
+    )
+    registry = create(registry, hypothesis, "hypothesis")
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=0,
+            operation_key="hypothesis-commit",
+            reason="candidate",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    reference = {
+        "document_uuid": str(item.document_uuid),
+        "revision": item.revision,
+        "content_hash": item.content_hash,
+    }
+    scoped.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_status": "unverified"',
+        '"verification_status": "verified"',
+    )
+    scoped.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_rationale": "pending"',
+        '"verification_rationale": "Reproduced candidate and matched control"',
+    )
+    scoped.edit(
+        "/workspace/" + finding.current_path,
+        '"result_kind": "vulnerability"',
+        '"candidate_verification": ' + json.dumps(reference) + '\n"result_kind": "vulnerability"',
+    )
+    registry = import_specialist_edits(
+        registry,
+        scoped,
+        SpecialistHandoff(
+            context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
+            assignment=finding.current_path,
+            scope_digest=SCOPE,
+        ),
+    )
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    registry = update_draft(
+        registry,
+        DraftUpdate(
+            document_uuid=item.document_uuid,
+            expected_draft_version=item.draft_version,
+            draft=hypothesis.model_copy(update={"metadata": {"status": "independently_verified"}}),
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=1,
+            operation_key="hypothesis-status",
+            reason="independent verifier confirmed claim",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    registry = create(
+        registry,
+        ArtifactDraft(
+            kind=ArtifactKind.ASSESSMENT_REPORT,
+            title="Assessment",
+            slug="security-assessment-report",
+            body="## Conclusion\nVerified alternate path.",
+        ),
+        "report",
+    )
+    report = list_artifacts(registry, ArtifactKind.ASSESSMENT_REPORT)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=report.document_uuid,
+            expected_revision=0,
+            operation_key="report-commit",
+            reason="assessment",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    registry = persist_artifacts(registry, backend, "/workspace/engagement")
+    responses = [
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "id": "review",
+                    "name": "review_search",
+                    "args": {
+                        "request": {
+                            "plan_revision": 0,
+                            "rationale": "Verifier confirmed the alternate path.",
+                        }
+                    },
+                }
+            ],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "id": "finalize",
+                    "name": "finalize_search",
+                    "args": {
+                        "request": {
+                            "disposition": "search_exhausted",
+                            "report_document_uuid": str(report.document_uuid),
+                            "plan_revision": 0,
+                            "reason": "All registered paths were reviewed.",
+                        }
+                    },
+                }
+            ],
+        ),
+        AIMessage(content="Reviewed search closed."),
+    ]
+    graph = create_agent(
+        ToolModel(responses=responses),
+        middleware=[SearchRuntimeMiddleware(backend)],
+        state_schema=GoalState,
+        checkpointer=InMemorySaver(),
+    )
+    config = {
+        "recursion_limit": 40,
+        "configurable": {
+            "thread_id": "attested-candidate",
+            "search_policy_version": 2,
+            "search_run_id": "run",
+            "research_scope_digest": SCOPE,
+        },
+    }
+    graph.update_state(
+        config,
+        {
+            "artifact_registry": registry.model_dump_json(),
+            "search_state": SearchSession(
+                thread_id="attested-candidate", run_id="run", started_at="2026-12-15T00:00:00Z"
+            ).model_dump_json(),
+            "search_task_events": {"run:experiment": "OBJ-01"},
+            "workspace_path": "/workspace/engagement",
+        },
+        as_node="tools",
+    )
+    result = graph.invoke({"messages": [HumanMessage(content="Close reviewed search")]}, config)
+    assert json.loads(result["search_receipt"])["disposition"] == "search_exhausted"

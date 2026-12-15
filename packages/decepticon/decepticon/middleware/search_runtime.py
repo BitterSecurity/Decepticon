@@ -124,6 +124,10 @@ Informational observations, negatives, blocked and untested coverage belong to
 info_entry records in one information log; only vulnerabilities get finding files.
 The orchestrator is the single registry writer. Specialists edit their assigned
 committed finding in place; runtime imports verifier/reporter edits with their role.
+For a candidate marked independently_verified, dispatch finding_verifier with the
+current committed HYP/AP UUID, revision, content hash, specific claim and finding
+path. The verifier must newly add candidate_verification to that finding after
+independently checking the claim; a prefilled reference is not an attestation.
 Never overwrite raw evidence: capture a new file for each independent experiment.
 After every specialist return inspect recon, prior experiments, HYP/AP/PATH and
 current reviewed research facts. Reuse capabilities and negative results, propose
