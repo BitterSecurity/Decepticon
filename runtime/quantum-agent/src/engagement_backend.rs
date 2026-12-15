@@ -75,6 +75,30 @@ impl EngagementBackend {
         )
     }
 
+    fn mask_transfer_error(scope: &WorkspaceScope, error: &str) -> String {
+        let root = scope.root();
+        if root == "/workspace" {
+            return error.to_string();
+        }
+        let mut masked = String::with_capacity(error.len());
+        let mut remaining = error;
+        while let Some(offset) = remaining.find(root) {
+            masked.push_str(&remaining[..offset]);
+            remaining = &remaining[offset + root.len()..];
+            if remaining
+                .chars()
+                .next()
+                .is_some_and(|next| next.is_alphanumeric() || matches!(next, '_' | '-' | '.'))
+            {
+                masked.push_str(root);
+            } else {
+                masked.push_str("/workspace");
+            }
+        }
+        masked.push_str(remaining);
+        masked
+    }
+
     fn masked_fail(scope: &WorkspaceScope, error: Fail, real_path: &str) -> Fail {
         match error {
             Fail::Py(kind, message) => Fail::Py(kind, Self::mask(scope, &message, real_path)),
@@ -463,10 +487,9 @@ impl Backend for EngagementBackend {
             responses
                 .into_iter()
                 .zip(paths)
-                .zip(&real_paths)
-                .map(|((mut response, requested), real)| {
+                .map(|(mut response, requested)| {
                     if let Some(error) = response.error.as_mut() {
-                        *error = Self::mask(&scope, error, real);
+                        *error = Self::mask_transfer_error(&scope, error);
                     }
                     response.path = requested.clone();
                     response
@@ -548,10 +571,9 @@ impl Backend for EngagementBackend {
             responses
                 .into_iter()
                 .zip(files)
-                .zip(&mapped)
-                .map(|((mut response, (requested, _)), (real, _))| {
+                .map(|(mut response, (requested, _))| {
                     if let Some(error) = response.error.as_mut() {
-                        *error = Self::mask(&scope, error, real);
+                        *error = Self::mask_transfer_error(&scope, error);
                     }
                     response.path = requested.clone();
                     response
