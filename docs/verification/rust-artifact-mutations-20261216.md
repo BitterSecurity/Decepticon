@@ -1,0 +1,81 @@
+# Rust Quantum artifact mutation verification, 2026-12-16
+
+## Scope
+
+This unit adds coordinator artifact create, edit, commit and publication retry
+over the protected Rust checkpoint registry. The run-owned engagement backend
+publishes immutable revision snapshots, current Markdown, redirects, the
+information log and the registry envelope. Verifier import and search
+finalization remain outside this unit; Python remains the default service.
+
+## Recorded Python format
+
+`runtime/quantum-agent/fixtures/artifact_registry_cases.json` records the
+Python artifact registry used by existing pure Rust parity tests. Python
+`ArtifactRevision.model_dump_json(indent=2)` for its committed finding has
+SHA-256 `eafb3fd8a0a1727d096ae5ec84a7eb68ff90edf9b969b287e521a1f269a4611a`.
+The published `ArtifactRegistry.model_dump_json(indent=2)` has SHA-256
+`f885309249fceeb4dc0e986b3ed2da616f3c208f255cc7bd10434fc2eb0dd8f1`;
+its compact checkpoint JSON has SHA-256
+`d44fe036e432087b7c6329d1553f222cba5dc4e22d3e6cf1365f6e15e0fca669`.
+
+`artifact_info_projection_python.json` contains a Python-committed fixed-UUID
+INFO entry and Python-recorded SHA-256 values for the aggregate Markdown and
+`InformationLogProjection.model_dump_json(indent=2)`. The fixture was made
+with `ArtifactRegistry`, `commit`, `render_info_log` and Pydantic's
+`model_dump_json`; it contains no credentials or live target data. Rust tests
+compare actual publication bytes with these values.
+
+## Local evidence
+
+- At the test-only commit `92557cc5`, the coordinator graph test failed as
+  expected because `create_artifact` was absent from the model tool list:
+  `0 passed, 1 failed, 454 filtered`; assertion `request.tools` contains
+  `create_artifact` failed.
+- The first implementation compile identified an owned `CommitRequest` where
+  `&CommitRequest` is required and an unnecessary `.as_str()` on `&str`.
+  Both were corrected before the next test.
+- `search::runtime::tests::` on the implementation source passed: 21 passed,
+  0 failed, 442 filtered. This includes graph create, edit/commit, workspace
+  isolation, parallel rejection and checkpoint publication retry.
+- The fallback write path regression failed as expected at test-only commit
+  `93208df8`: a backend write returning `/foreign` with no error was accepted.
+  The fix requires the exact virtual path and rejects a missing path. The
+  focused publisher suite then passed: 6 passed, 0 failed, 459 filtered.
+- Before the final fallback-path correction, the full package library test
+  passed: 449 passed, 0 failed, 15 ignored. The final correction has its focused
+  6/6 result; the broad package rerun remains pending. Focused commands used
+  `bash scripts/dev-rust.sh --focused` and acquired
+  the shared build slot. A `clippy --lib -- -D warnings` run passed after a
+  `collapsible_if` syntax correction. Rustfmt and `git diff --check` passed.
+  The current-source development `server` binary built through
+  `bash scripts/dev-rust.sh build -p decepticon-quantum-runtime --bin server`.
+- A loopback Quantum API with the current binary, in-memory checkpoints and
+  a local scripted OpenAI-compatible model answered `/ok` with HTTP 200 and
+  listed 21 assistants. The model saw all four artifact mutation tools.
+  A thread created a `HYP-01` draft, then committed revision 1 in a second
+  `/threads/{id}/runs/wait`; both returned HTTP 200. The checkpoint advanced,
+  and its registry was `materialized=true` with one revision. It stored the
+  immutable snapshot, current Markdown and registry envelope in `values.files`.
+  This was a synthetic StateBackend measurement, with no provider credential
+  or target data.
+- The same API run exposed a development-mode workspace gap: checkpoint
+  `values.workspace_path` was `/workspace/run-a`, but `values.files` keys were
+  `/workspace/plan/...` rather than `/workspace/run-a/plan/...`. The server
+  selects a raw StateBackend without OpenShell; the graph tests use a scoped
+  EngagementBackend. This result does not verify workspace confinement of the
+  server's development fallback. The default Python service and admitted
+  OpenShell path were not exercised.
+
+## Limits
+
+The code does not migrate Python checkpoints, prove atomic filesystem CAS,
+enable verifier provenance or permit Rust search finalization. A real Quantum
+API run with an OpenShell-admitted workspace is still required before this unit
+is represented as operational parity. Publication retry after a partial
+immutable snapshot write remains unresolved ([issue #1396](https://github.com/BitterSecurity/Decepticon/issues/1396));
+the shared transfer-response boundary fix ([PR #1395](https://github.com/BitterSecurity/Decepticon/pull/1395))
+must land and then be tested with this branch before review readiness.
+At this measurement, the host had no OpenShell CLI and no listener on the
+configured gateway's usual port 8080. The development API can use its
+`StateBackend`, but that does not establish OpenShell file persistence.
