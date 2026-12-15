@@ -186,13 +186,21 @@ def test_only_admitted_openshell_backend_selects_atomic_snapshots() -> None:
     )
     saas = ArtifactFilesystemBackend(http, "/workspace/engagement")
     captured = ArtifactFilesystemBackend(
-        CompositeBackend(default=openshell, routes={"/workspace/engagement/plan/": http}),
+        CompositeBackend(default=openshell, routes={"/workspace/engagement/plan/artifacts/1/": http}),
         "/workspace/engagement",
     )
 
     assert allowed.supports_immutable_snapshots
     assert not saas.supports_immutable_snapshots
-    assert not captured.supports_immutable_snapshots
+    assert captured.supports_immutable_snapshots
+    assert captured.put_immutable("plan/artifacts/1/000001.json", b"complete").status == "unsupported"
+
+    def reject_upload(files):
+        raise AssertionError("captured route fell back to generic upload")
+
+    captured.upload_files = reject_upload
+    with pytest.raises(MaterializationError, match="Immutable publication failed"):
+        _snapshot(captured, "plan/artifacts/1/000001.json", b"complete")
 
 
 @pytest.mark.parametrize("status", ["conflict", "unsupported"])

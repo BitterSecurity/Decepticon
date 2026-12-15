@@ -15,10 +15,6 @@ class ArtifactFilesystemBackend(EngagementFilesystemBackend):
 
         backend = self._backend
         if isinstance(backend, CompositeBackend):
-            if self._root is None or any(
-                f"{self._root}/plan/artifacts/".startswith(prefix) for prefix in backend.routes
-            ):
-                return False
             backend = backend.default
         return isinstance(backend, OpenShellSandbox)
 
@@ -29,7 +25,10 @@ class ArtifactFilesystemBackend(EngagementFilesystemBackend):
             return ImmutablePublishResponse(path, "invalid_path")
         backend = self._backend
         if isinstance(backend, CompositeBackend):
-            if any(real.startswith(prefix) for prefix in backend.routes):
+            if any(
+                real == prefix.rstrip("/") or real.startswith(prefix.rstrip("/") + "/")
+                for prefix in backend.routes
+            ):
                 return ImmutablePublishResponse(path, "unsupported")
             backend = backend.default
         publisher = getattr(backend, "put_immutable", None)
