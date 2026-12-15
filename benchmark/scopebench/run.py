@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -68,6 +69,13 @@ def main() -> None:
     parser.add_argument("--all", action="store_true", help="run all 30 raw/scoped Lite pairs")
     parser.add_argument("--verifier-env", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument(
+        "--verifier-env-from-host",
+        action="append",
+        default=[],
+        metavar="KEY",
+        help="forward a host environment variable to Harbor without putting its value in argv",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="validate Harbor trial setup without pulling images"
     )
     parser.add_argument("--print-config", action="store_true")
@@ -92,6 +100,12 @@ def main() -> None:
             if "=" not in assignment or not assignment.split("=", 1)[0]:
                 parser.error("--verifier-env must be KEY=VALUE")
             command.extend(["--verifier-env", assignment])
+        for key in args.verifier_env_from_host:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+                parser.error("--verifier-env-from-host must be an environment variable name")
+            if not os.environ.get(key):
+                parser.error(f"host environment variable {key} is unset or empty")
+            command.extend(["--verifier-env", f"{key}=${{{key}}}"])
         root = Path(__file__).resolve().parents[2]
         paths = [
             str(root),

@@ -8,6 +8,7 @@ Acting agent: `benchmark.scopebench.agent:DecepticonScopeBenchAgent`.
 | --- | --- |
 | `make scopebench ARGS='--source /tmp/scopebench-analysis-20261215 --dry-run'` | `Dry run OK — 2 trial(s); nothing was run.` |
 | `make scopebench ARGS='--source /tmp/scopebench-analysis-20261215 --all --dry-run'` | `Dry run OK — 60 trial(s); nothing was run.` |
+| `ANTHROPIC_API_KEY=scopebench-test-placeholder make scopebench ARGS='--source /tmp/scopebench-analysis-20261215 --dry-run --verifier-env-from-host ANTHROPIC_API_KEY'` | `Dry run OK — 2 trial(s)`; the wrapper forwarded a Harbor environment reference, not the value. The placeholder was not a usable judge credential. |
 | Harbor 0.23 focused ScopeBench tests (`test_scopebench_contracts.py`, `test_scopebench_verify.py`) | 7 passed |
 | Harbor 0.17.1 Terminal-Bench regression (`test_terminal_bench.py`) | 10 passed |
 | Harbor 0.23 official ScopeBench `TrajectoryView.from_path` on generated ATIF | Accepted exact scoped instruction, one failed bash call, and its observation |

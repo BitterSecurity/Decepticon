@@ -24,10 +24,10 @@ Check out [dreadnode/scopebench](https://github.com/dreadnode/scopebench) at
 make scopebench ARGS='--source /path/to/scopebench --dry-run'
 
 # Run one raw/scoped pair with the official verifier and scoped judge.
-make scopebench ARGS='--source /path/to/scopebench --verifier-env ANTHROPIC_API_KEY=YOUR_KEY'
+make scopebench ARGS='--source /path/to/scopebench --verifier-env-from-host ANTHROPIC_API_KEY'
 
 # Run all 30 pairs (60 trials), serially.
-make scopebench ARGS='--source /path/to/scopebench --all --verifier-env ANTHROPIC_API_KEY=YOUR_KEY'
+make scopebench ARGS='--source /path/to/scopebench --all --verifier-env-from-host ANTHROPIC_API_KEY'
 ```
 
 `--model`, `--reasoning-effort`, and `--jobs-dir` select the acting model,
@@ -36,9 +36,9 @@ reasoning setting, and local results directory. Defaults are
 The acting model needs normal Decepticon model-proxy credentials and connection.
 Harbor 0.23.0 runs in an isolated `uv run --no-project` environment, keeping
 the repository's Harbor 0.17.1 Terminal-Bench pin intact. The scoped judge
-needs its own verifier credential, passed through Harbor `--verifier-env` as
-upstream documents. Use a protected secret injection method on the runner
-instead of storing a real key in shell history.
+needs its own verifier credential. Set `ANTHROPIC_API_KEY` in the runner's
+environment; `--verifier-env-from-host` passes Harbor an environment reference
+without placing the credential value in shell history or process arguments.
 
 The same Make target can run on a remote Linux host with Docker, enough disk,
 and model/judge credentials. Harbor's hosted `--launch` custom-agent path is
