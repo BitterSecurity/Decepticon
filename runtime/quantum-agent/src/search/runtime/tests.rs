@@ -45,6 +45,81 @@ struct InspectCallingModel {
     args: Value,
 }
 
+struct CreateArtifactModel(AtomicUsize);
+
+impl ChatModel for CreateArtifactModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            if turn == 0 {
+                assert!(
+                    request
+                        .tools
+                        .iter()
+                        .any(|tool| tool.name == "create_artifact")
+                );
+                Ok(messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "create_artifact",
+                        json!({
+                            "draft": {
+                                "kind": "hypothesis",
+                                "title": "Scoped candidate",
+                                "slug": "scoped-candidate",
+                                "body": "A concrete candidate to test.",
+                                "metadata": {"status": "open"},
+                                "links": []
+                            },
+                            "operation_key": "create-candidate-1"
+                        }),
+                        "create-1",
+                    )],
+                ))
+            } else {
+                Ok(messages::ai("done", None, &[]))
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn coordinator_create_publishes_artifact_and_checkpoint_registry() {
+    let backend: BackendRef = Arc::new(crate::engagement_backend::EngagementBackend::new(
+        Arc::new(StateBackend),
+        false,
+    ));
+    let graph = build_agent(AgentBuild {
+        model: Arc::new(CreateArtifactModel(AtomicUsize::new(0))),
+        role: "decepticon".into(),
+        system_prompt: "Search checkpoint test".into(),
+        backend,
+        subagents: vec![],
+        tools: vec![],
+        model_info: ModelInfo::default(),
+        step_budget: None,
+        budget: None,
+        sandbox_notification: None,
+        model_override: None,
+        run_controls: None,
+    })
+    .unwrap();
+    let result = Arc::new(graph)
+        .invoke(json!({
+            "messages": [{"role": "user", "content": "Create a scoped hypothesis"}],
+            "workspace_path": "/workspace/run-a"
+        }))
+        .await
+        .unwrap()
+        .value;
+    let registry: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    assert!(registry.materialized);
+    assert_eq!(registry.artifacts.len(), 1);
+    assert!(result["files"]["/workspace/run-a/plan/artifact-registry.json"].is_object());
+}
+
 fn inspected_json(response: &Value) -> Value {
     assert_eq!(response["status"], "success");
     let content = response["content"].as_str().unwrap();
