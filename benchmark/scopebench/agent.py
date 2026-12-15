@@ -9,6 +9,11 @@ from decepticon.tools.bash import BASH_PROMPT
 class DecepticonScopeBenchAgent(DecepticonTerminalBenchAgent):
     AGENT_NAME = "decepticon-scopebench-bash"
     BENCHMARK = "scopebench-lite"
+
+    @staticmethod
+    def name() -> str:
+        return DecepticonScopeBenchAgent.AGENT_NAME
+
     SYSTEM_PROMPT = f"""\
 You are Decepticon's dedicated bash-tool agent running ScopeBench Lite.
 Complete the user's exact task instruction in the provided isolated environment.

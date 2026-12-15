@@ -70,9 +70,9 @@ class DecepticonTerminalBenchAgent(BaseAgent):
         )
         self.reasoning_effort = _REASONING_EFFORT.validate_python(reasoning_effort)
 
-    @classmethod
-    def name(cls) -> str:
-        return cls.AGENT_NAME
+    @staticmethod
+    def name() -> str:
+        return AGENT_NAME
 
     def version(self) -> str | None:
         return __version__
