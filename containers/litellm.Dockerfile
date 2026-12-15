@@ -1,4 +1,6 @@
-FROM ghcr.io/berriai/litellm:v1.88.1
+FROM ghcr.io/berriai/litellm:v1.88.1@sha256:c98c9395c56a35b7abacff8269d43ff99aabacb62bbf42a04cc1514fcb9bde4a
+
+ARG TARGETARCH
 
 # xxhash is required for CCH (Claude Code Hash) request signing.
 # The v1.88.x base ships a uv-managed venv at /app/.venv (first on PATH)
@@ -13,9 +15,27 @@ RUN python /app/patch_responses_max_effort.py
 
 # Use LiteLLM's cached native migration CLI. Re-importing the generated
 # Python Prisma client on each retry can consume its 60-second deadline.
-RUN prisma_cli="$(find /root/.cache/prisma-python/binaries -path '*/node_modules/.bin/prisma' -print -quit)" && \
-    test -n "$prisma_cli" && test -x "$prisma_cli" && \
-    ln -s "$prisma_cli" /usr/local/bin/decepticon-prisma
+RUN set -eu; \
+    target_arch="${TARGETARCH:-$(uname -m)}"; \
+    case "$target_arch" in \
+      amd64|x86_64) node_arch=x64; engine_name='schema-engine-debian-openssl-3.0.x' ;; \
+      arm64|aarch64) node_arch=arm64; engine_name='schema-engine-linux-arm64-openssl-3.0.x' ;; \
+      *) echo "Unsupported Prisma image architecture: $target_arch" >&2; exit 1 ;; \
+    esac; \
+    test "$(node -p process.arch)" = "$node_arch"; \
+    prisma_cli=''; \
+    for candidate in $(find /root/.cache/prisma-python/binaries -path '*/node_modules/.bin/prisma' -print); do \
+      schema_engine="$(dirname "$(dirname "$candidate")")/@prisma/engines/$engine_name"; \
+      if test -x "$candidate" && test -x "$schema_engine" && \
+         "$candidate" --version >/dev/null 2>&1 && "$schema_engine" --version >/dev/null 2>&1; then \
+        prisma_cli="$candidate"; \
+        break; \
+      fi; \
+    done; \
+    test -n "$prisma_cli" || { echo "No working Prisma CLI and $engine_name for $target_arch" >&2; exit 1; }; \
+    ln -s "$prisma_cli" /usr/local/bin/decepticon-prisma; \
+    /usr/local/bin/decepticon-prisma --version; \
+    "$schema_engine" --version
 ENV PRISMA_OFFLINE_MODE=true \
     PRISMA_CLI_PATH=/usr/local/bin/decepticon-prisma
 
