@@ -18,6 +18,12 @@ parent remains open without delete sharing. The final
 path's volume and file ID must match the staged directory. Path identity and
 marker checks repeat before the state advances to `Interviewing`.
 
+`publish_or_verify` is 53 physical lines because staging, no-replace
+publication, identity verification and collision cleanup share one held-parent
+operation. The collision branch accepts only an already private directory with
+the expected marker and propagates stage cleanup errors; splitting this flow
+would separate the success decision from its handle and cleanup lifetime.
+
 The API choices follow Microsoft's [CreateFileW directory and reparse-point
 rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew),
 [FILE_RENAME_INFO no-replace and RootDirectory contract](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info),
@@ -33,35 +39,53 @@ destination returned 183 and left the source intact. The fixture was removed.
 
 ## Checks on 2026-12-16
 
-- Native Windows `cargo.exe +1.100 check --lib` through
-  `bash ~/.local/bin/with-build-slot` passed in 2m58s. The task-specific target
-  is `C:\Users\catow\AppData\Local\decepticon-quantum-target`. This check
-  compiled an earlier Windows source revision. Handle lifetime and tests were
-  strengthened afterward, so the final branch still needs a fresh check.
-  `cargo check` did not execute the path operations.
-- The first native `cargo.exe +1.100 test --locked --lib work_store::` compiled
-  dependencies, then failed before running tests because pre-existing
-  `references/hydrate.rs` tests imported `std::os::unix`. This branch keeps
-  the portable defaults test on Windows and gates only the fake-shell tests to
-  Unix. This is a Windows test-compilation prerequisite, not a runtime change.
-- The immediate native test retry was deferred by the shared build slot with
-  exit 75. It measured Windows C: at 4.7 GiB free against a 5 GiB minimum and
-  WSL at 755 GiB free against a 20 GiB minimum. The Linux focused work-store
-  test command was deferred by the same C: gate. The verified Windows target
-  was preserved. Native runtime behavior, Windows ACLs and the rename
-  primitive remain unverified until a successful retry.
-- `cargo +1.100 fmt --all` and `git diff --check` passed after these edits.
+- Final native runs used the shared build slot, Windows Cargo 1.100 and
+  `C:\Users\catow\AppData\Local\decepticon-quantum-target` with four jobs.
+  The tested source commit was `ae0d9263a83431ef454ffd640e97d6a4459a324a`.
+- `cargo.exe +1.100 test --locked --lib work_store:: -- --nocapture` passed
+  **10/10** in the Windows test profile. It exercised native publication,
+  private workspace and state ACLs, no-replace conflict and reopening.
+- `cargo.exe +1.100 test --locked --test work_store_private_windows -- --nocapture`
+  passed **5/5**. It checked that provisioning leaves an existing home ACL
+  unchanged, plus private index/sidecars and rejection of hardlinked SQLite
+  files before SQLite accesses them.
+- `cargo.exe +1.100 test --locked --test work_store_windows -- --nocapture`
+  passed **5/5**. An occupied final path was preserved and final or parent
+  junctions were rejected without writing through them. Removing a published
+  marker and reopening moved the work to `NeedsAttention`; two works retained
+  distinct workspace and trusted-state paths and owner markers across reopen.
+- An earlier Windows integration run passed 1/3 because two `mklink` fixtures
+  failed before runtime code. Passing separate `cmd.exe` arguments from a local
+  C: working directory fixed the fixtures. An earlier native unit run passed
+  9/10; the success path returned Windows error 87 from the relative rename
+  form. The measured absolute rename fix passed all final native tests.
+- The initial native unit test compilation exposed pre-existing Unix-only
+  fake-shell tests in `references/hydrate.rs`. This branch gates those tests
+  to Unix and preserves the portable test on Windows. A temporary C: free
+  space shortage made the shared slot return 75; transparent compression
+  preserved the Windows target. The offline Rust 1.100 `rust-docs` component
+  was removed with rustup under the build lock to recover 578,871,296 bytes
+  without changing `rustc` or `rust-std`; final native tests then ran. This
+  removes local offline Rust documentation until reinstalled. The Windows
+  test configuration emitted one unrelated `references::fetch::Git::at`
+  dead-code warning.
+- `cargo +1.100 fmt --all -- --check` and `git diff --check` passed at
+  `ae0d9263a83431ef454ffd640e97d6a4459a324a`.
+- `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib
+  work_store:: -- --nocapture` passed **17/17** on Linux at the same source.
+  `bash scripts/dev-rust.sh --focused clippy -p decepticon-quantum-runtime
+  --lib -- -D warnings` passed. Both used the shared build slot and the
+  Git-common Cargo target.
+- Relative to PR #1397 head `a4d5f281`, this unit changes nine files and
+  347 raw runtime Rust lines (341 added, six deleted); tests and docs are
+  outside that runtime count.
 
-## Remaining gate
+## Scope and recovery
 
-After measured C: recovery, rerun native `cargo.exe +1.100 test --locked
---lib work_store::` and `cargo.exe +1.100 test --locked --test
-work_store_windows` through the shared slot. The tests must demonstrate a
-successful native publication and reopen, exact private ACLs on both work
-paths and the SQLite file, no replacement of an occupied final directory,
-and rejection of final and parent junctions. Then rerun the Linux focused
-work-store tests and Clippy. No merge-ready claim is supported before those
-checks pass.
+The exact source propagates temporary-stage cleanup errors and maps a missing
+owner marker to `UnsafePath` so the work enters `NeedsAttention`. Independent
+review found no remaining code blocker. No desktop integration or package test
+is claimed by this path-publication unit.
 
 The cited Win32 rename documentation does not establish a parent-directory
 flush guarantee. A crash after rename and before the
