@@ -48,6 +48,24 @@ func NewDockerComposeBackend() *DockerComposeBackend {
 
 func (b *DockerComposeBackend) Name() string { return "docker-compose" }
 
+// UserComposeOverrideFile returns the documented user override next to
+// the base compose file ($DECEPTICON_HOME/docker-compose.override.yml)
+// when it exists. Passing an explicit `-f` disables Compose's own
+// override auto-discovery, so callers must list the file themselves or
+// user settings (for example sandbox network isolation) are silently
+// ignored. Shared by the launcher and this daemon so both merge the
+// same file in the same position.
+func UserComposeOverrideFile(composeFile string) (string, bool) {
+	if composeFile == "" {
+		return "", false
+	}
+	override := filepath.Join(filepath.Dir(composeFile), "docker-compose.override.yml")
+	if _, err := os.Stat(override); err != nil {
+		return "", false
+	}
+	return override, true
+}
+
 // baseArgs returns the shared prefix for every compose call. The
 // `-p PROJECT` flag is explicit and shares the value with the
 // launcher's compose.baseArgs() through ComposeProjectName(), so both
@@ -61,6 +79,12 @@ func (b *DockerComposeBackend) baseArgs() []string {
 		"-p", ComposeProjectName(),
 		"-f", b.ComposeFile,
 		"--env-file", b.EnvFile,
+	}
+	// User override merges over the base file; ExtraFiles (daemon
+	// overlays such as opscontrol) stay last so launcher invariants
+	// keep final precedence.
+	if override, ok := UserComposeOverrideFile(b.ComposeFile); ok {
+		args = append(args, "-f", override)
 	}
 	for _, f := range b.ExtraFiles {
 		args = append(args, "-f", f)
