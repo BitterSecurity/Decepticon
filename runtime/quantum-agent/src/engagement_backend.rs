@@ -699,7 +699,7 @@ mod tests {
                     DownloadReply::ErrorWithOtherRealPath => {
                         responses[0].content = None;
                         responses[0].error = Some(format!(
-                            "permission denied: {}; workspace: /workspace/eng",
+                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; parent: /workspace/eng/reports; workspace: /workspace/eng; outside: /workspace/eng-other",
                             responses[1].path
                         ));
                     }
@@ -738,7 +738,7 @@ mod tests {
                     }
                     UploadReply::ErrorWithOtherRealPath => {
                         responses[0].error = Some(format!(
-                            "permission denied: {}; workspace: /workspace/eng",
+                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; parent: /workspace/eng/reports; workspace: /workspace/eng; outside: /workspace/eng-other",
                             responses[1].path
                         ));
                     }
@@ -861,7 +861,7 @@ mod tests {
             "/workspace/reports/a.txt".into(),
             "/workspace/reports/b.txt".into(),
         ];
-        let expected = "permission denied: /workspace/reports/b.txt; workspace: /workspace";
+        let expected = "permission denied: /workspace/reports/b.txt; sibling: /workspace/reports/c.txt; parent: /workspace/reports; workspace: /workspace; outside: /workspace/eng-other";
 
         let files = [
             (paths[0].clone(), b"a".to_vec()),
@@ -870,24 +870,10 @@ mod tests {
         let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
         assert_eq!(uploaded[0].path, paths[0]);
         assert_eq!(uploaded[0].error.as_deref(), Some(expected));
-        assert!(
-            !uploaded[0]
-                .error
-                .as_ref()
-                .unwrap()
-                .contains("/workspace/eng")
-        );
 
         let downloaded = backend.download_files(&mut cx, &paths).await;
         assert_eq!(downloaded[0].path, paths[0]);
         assert_eq!(downloaded[0].error.as_deref(), Some(expected));
-        assert!(
-            !downloaded[0]
-                .error
-                .as_ref()
-                .unwrap()
-                .contains("/workspace/eng")
-        );
         assert!(downloaded[0].content.is_none());
     }
 
