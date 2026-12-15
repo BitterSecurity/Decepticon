@@ -41,5 +41,8 @@ design now keeps a durable `Provisioning` state until the two work directories
 exist and pass path checks. It also makes the database approval receipt
 authoritative and treats the RoE file as a create-only publication of committed
 bytes. A coordinated backup pauses writers and snapshots the database,
-checkpoints and protected objects together. These protocols still require
-crash tests and an actual restore test before the service can claim durability.
+checkpoints, protected objects and canonical workspaces together. A second
+review caught the missing workspace files. The design now stops owned runs and
+sandboxes, checks source hashes during the copy and refuses a changed backup.
+These protocols still require crash tests and an actual restore test before
+the service can claim durability.

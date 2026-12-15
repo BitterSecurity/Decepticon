@@ -204,12 +204,16 @@ memory/Postgres metadata and SQLite checkpoints, while the development
 persister's periodic snapshots do not establish crash-durable chat. Use SQLite
 WAL, migrations and one active service writer for the work database. Serialize
 transitions per work and offer read/subscription access to other clients. Do not
-let desktop and TUI open separate writers. For a consistent backup, the service
-pauses work writes, snapshots the central database and each checkpoint store
-using SQLite's backup API, copies referenced protected objects, and atomically
-publishes a manifest with their hashes before resuming writes. Restore verifies that
-manifest and the RoE digests before any run is admitted. An uncoordinated copy
-of the live files is not a valid backup.
+let desktop and TUI open separate writers. Backup runs only while all owned
+runs and sandboxes are stopped and the service holds its write lock. It
+snapshots the central database and each checkpoint store using SQLite's backup
+API, then copies referenced protected objects and every canonical work
+workspace, including the approved RoE, findings, evidence and user notes. It
+hashes copied files and checks their source hashes again before publishing a
+manifest. A changed source aborts the backup. Restore verifies the manifest,
+the approved RoE digest and every database-referenced artifact before any run
+is admitted. A missing or changed file leaves the work in `NeedsAttention`.
+An uncoordinated copy of live files is not a valid backup.
 
 The timeline uses a committed per-work sequence and source references
 `{thread_id, run_id, message/event_id}`. It has an explicit handoff event. Page
