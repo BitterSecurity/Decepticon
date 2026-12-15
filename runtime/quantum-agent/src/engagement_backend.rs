@@ -466,8 +466,10 @@ impl Backend for EngagementBackend {
                 .into_iter()
                 .zip(paths)
                 .map(|(mut response, requested)| {
-                    if response.error.is_some() {
-                        response.error = Some(BACKEND_TRANSFER_ERROR.into());
+                    if let Some(error) = response.error.as_deref() {
+                        if error != "file_not_found" {
+                            response.error = Some(BACKEND_TRANSFER_ERROR.into());
+                        }
                         response.content = None;
                     }
                     response.path = requested.clone();
