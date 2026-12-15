@@ -570,6 +570,7 @@ mod tests {
         Missing,
         Extra,
         Reordered,
+        ErrorWithRealPath,
     }
 
     #[derive(Clone, Copy)]
@@ -578,6 +579,7 @@ mod tests {
         Missing,
         Extra,
         Reordered,
+        ErrorWithRealPath,
     }
 
     struct ScriptedUploadBackend {
@@ -679,6 +681,11 @@ mod tests {
                         ..Default::default()
                     }),
                     DownloadReply::Reordered => responses.reverse(),
+                    DownloadReply::ErrorWithRealPath => {
+                        responses[0].content = None;
+                        responses[0].error =
+                            Some(format!("permission denied: {}", responses[0].path));
+                    }
                 }
                 responses
             })
@@ -708,6 +715,10 @@ mod tests {
                         error: None,
                     }),
                     UploadReply::Reordered => responses.reverse(),
+                    UploadReply::ErrorWithRealPath => {
+                        responses[0].error =
+                            Some(format!("permission denied: {}", responses[0].path));
+                    }
                 }
                 responses
             }))
@@ -771,6 +782,43 @@ mod tests {
             assert!(results.iter().all(|result| result.error.is_some()));
             assert!(results.iter().all(|result| result.content.is_none()));
         }
+    }
+
+    #[tokio::test]
+    async fn matched_transfer_errors_use_virtual_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = EngagementBackend::new(
+            Arc::new(ScriptedUploadBackend {
+                inner: FilesystemBackend::new(root.path(), true),
+                reply: UploadReply::ErrorWithRealPath,
+                download_reply: Some(DownloadReply::ErrorWithRealPath),
+            }),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let virtual_path = "/workspace/reports/a.txt";
+        let real_path = "/workspace/eng/reports/a.txt";
+        let files = [(virtual_path.into(), b"data".to_vec())];
+
+        let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
+        assert_eq!(uploaded[0].path, virtual_path);
+        assert_eq!(
+            uploaded[0].error.as_deref(),
+            Some("permission denied: /workspace/reports/a.txt")
+        );
+        assert!(!uploaded[0].error.as_ref().unwrap().contains(real_path));
+
+        let downloaded = backend
+            .download_files(&mut cx, &[virtual_path.into()])
+            .await;
+        assert_eq!(downloaded[0].path, virtual_path);
+        assert_eq!(
+            downloaded[0].error.as_deref(),
+            Some("permission denied: /workspace/reports/a.txt")
+        );
+        assert!(!downloaded[0].error.as_ref().unwrap().contains(real_path));
+        assert!(downloaded[0].content.is_none());
     }
 
     #[tokio::test]
