@@ -12,8 +12,9 @@ server's bundle API.
   `list_engagements`). The active run for a thread is resolved automatically —
   you never pass a `run_id`.
 - **`engagement_name`** is the thread's human slug. The installed stack binds
-  the CLI-selected workspace at `/workspace`; an MCP-created name does not
-  change that bind mount or create a matching host directory.
+  the CLI-selected workspace at `/workspace`; an MCP-created name cannot change
+  that bind mount, so on the installed stack only the CLI-selected engagement's
+  own name is accepted.
 - Tools return structured objects (shown below). Counts/cursors are integers.
 
 ---
@@ -36,9 +37,11 @@ Recent engagements, most-recently-updated first — for browse / resume.
 
 ## decepticon_start_engagement(targets, instruction="", scan_mode="standard", engagement_name=None, assistant=None)
 
-Launch a **background** engagement. Returns immediately. On the installed
-Docker stack, this tool does not select or mount a new engagement workspace;
-use the CLI-selected engagement unless workspace mapping has been verified.
+Launch a **background** engagement. Returns immediately. The workspace is
+derived from the stack, never passed in: on the installed Docker stack only the
+CLI-selected engagement's name is accepted (any other name is refused before
+anything is written); on a stack whose `/workspace` mount holds many
+engagements the engagement lives at `/workspace/<engagement_name>`.
 
 - **Args:**
   - `targets` (list[str], required) — URLs, hostnames/CIDRs, repo URLs, or paths.

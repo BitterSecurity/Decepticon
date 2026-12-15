@@ -30,6 +30,16 @@ from decepticon.cli.scan import (
     _emit_jsonl_event,
     main,
 )
+from decepticon_core.utils import engagement_workspace
+
+
+@pytest.fixture(autouse=True)
+def _runtime_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A stack that holds many engagements; ``tmp_path`` stands in for ``/workspace``."""
+    monkeypatch.delenv(engagement_workspace.BOUND_ENGAGEMENT_ENV, raising=False)
+    monkeypatch.setattr(engagement_workspace, "RUNTIME_ROOT", str(tmp_path))
+    return tmp_path
+
 
 # ---------------------------------------------------------------------------
 # _emit_jsonl_event
@@ -67,6 +77,7 @@ def test_dispatch_scan_raises_runtime_error_when_sdk_missing() -> None:
                 langgraph_url="http://localhost:2024",
                 assistant="decepticon",
                 engagement_name="test-eng",
+                workspace_path="/workspace/test-eng",
                 targets=["https://example.com"],
                 instruction="",
                 scan_mode="standard",
@@ -99,6 +110,7 @@ def test_dispatch_scan_happy_path_non_interactive(capsys: pytest.CaptureFixture)
             langgraph_url="http://localhost:2024",
             assistant="decepticon",
             engagement_name="test-eng",
+            workspace_path="/workspace/test-eng",
             targets=["https://example.com"],
             instruction="test instruction",
             scan_mode="standard",
@@ -137,6 +149,7 @@ def test_dispatch_scan_happy_path_interactive(capsys: pytest.CaptureFixture) -> 
             langgraph_url="http://localhost:2024",
             assistant="decepticon",
             engagement_name="test-eng",
+            workspace_path="/workspace/test-eng",
             targets=["https://example.com"],
             instruction="",
             scan_mode="standard",
@@ -168,6 +181,7 @@ def test_dispatch_scan_propagates_asyncio_timeout() -> None:
                 langgraph_url="http://localhost:2024",
                 assistant="decepticon",
                 engagement_name="test-eng",
+                workspace_path="/workspace/test-eng",
                 targets=["https://example.com"],
                 instruction="",
                 scan_mode="standard",
@@ -280,12 +294,16 @@ def test_main_engagement_name_override(capsys: pytest.CaptureFixture) -> None:
     assert captured_kwargs["engagement_name"] == "my-pentest-2025"
 
 
-def test_main_materializes_roe_before_dispatch(capsys: pytest.CaptureFixture) -> None:
+def test_main_materializes_roe_before_dispatch(
+    capsys: pytest.CaptureFixture, _runtime_root: Path
+) -> None:
     """The CLI must leave the same plan/roe.json the MCP bridge does."""
     calls: list[tuple[Any, ...]] = []
+    materialized_at: list[str] = []
 
-    def _fake_materialize(name, targets, out_of_scope=None, **_kw):
+    def _fake_materialize(name, targets, out_of_scope=None, **kw):
         calls.append((name, targets, out_of_scope))
+        materialized_at.append(kw["workspace_path"])
 
     captured_kwargs: dict[str, Any] = {}
 
@@ -310,6 +328,55 @@ def test_main_materializes_roe_before_dispatch(capsys: pytest.CaptureFixture) ->
     assert rc == EXIT_OK
     assert captured_kwargs["engagement_name"] == "roe-check"
     assert calls == [("roe-check", ["https://app.example.com"], ["admin.example.com"])]
+    # The RoE lands at exactly the path the run is dispatched with.
+    assert materialized_at == [f"{_runtime_root}/roe-check"]
+    assert captured_kwargs["workspace_path"] == materialized_at[0]
+
+
+def test_main_refuses_an_engagement_the_bound_stack_cannot_hold(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(engagement_workspace.BOUND_ENGAGEMENT_ENV, "bound-eng")
+    with (
+        patch("decepticon.cli.scan.materialize_engagement_roe") as materialize,
+        patch("decepticon.cli.scan._dispatch_scan_via_sdk") as dispatch,
+    ):
+        rc = main(["--target", "https://app.example.com", "--engagement-name", "other"])
+    assert rc == EXIT_CONFIG
+    assert "bound to engagement 'bound-eng'" in capsys.readouterr().err
+    materialize.assert_not_called()
+    dispatch.assert_not_called()
+
+
+def test_dispatch_binds_the_run_to_the_workspace_path_in_input_and_config() -> None:
+    from decepticon.cli.scan import _dispatch_scan_via_sdk
+
+    async def _empty_stream(*_a, **_kw):
+        return
+        yield  # pragma: no cover - makes this an async generator
+
+    mock_client = MagicMock()
+    mock_client.threads.create = AsyncMock(return_value={"thread_id": "t1"})
+    mock_client.runs.stream = MagicMock(return_value=_empty_stream())
+    mock_sdk = MagicMock()
+    mock_sdk.get_client.return_value = mock_client
+
+    with patch.dict(sys.modules, {"langgraph_sdk": mock_sdk}):
+        _dispatch_scan_via_sdk(
+            langgraph_url="http://localhost:2024",
+            assistant="decepticon",
+            engagement_name="eng-x",
+            workspace_path="/workspace/eng-x",
+            targets=["https://example.com"],
+            instruction="",
+            scan_mode="standard",
+            timeout_seconds=10,
+            non_interactive=False,
+        )
+
+    kwargs = mock_client.runs.stream.call_args.kwargs
+    assert kwargs["input"]["workspace_path"] == "/workspace/eng-x"
+    assert kwargs["config"]["configurable"]["workspace_path"] == "/workspace/eng-x"
 
 
 def test_main_materialization_failure_returns_config_error(

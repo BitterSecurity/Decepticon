@@ -17,34 +17,8 @@ from pathlib import Path
 
 from decepticon.passive_discovery import Fetcher, expand_targets
 from decepticon_core.types.roe import build_engagement_roe, split_scope_targets
-from decepticon_core.utils.engagement_scope import is_valid_engagement_label
 
 log = logging.getLogger(__name__)
-
-
-def engagement_workspace(engagement_name: str) -> Path:
-    """Resolve the workspace directory for an engagement.
-
-    Mirrors ``decepticon.cli.scan`` so the MCP bridge and the headless CLI
-    resolve the same path (``DECEPTICON_ENGAGEMENT_WORKSPACE`` override, else
-    ``~/.decepticon/workspace/<slug>``).
-
-    ``engagement_name`` arrives from a remote MCP caller, so it is validated
-    against the engagement-label contract before it is ever joined onto a
-    filesystem path. Without this guard a value like ``../../etc`` or an
-    absolute ``/root/.ssh`` would escape the workspace root (pathlib discards
-    the left operand of ``/`` when the right side is absolute), turning the
-    findings/status tools into an arbitrary-file read + existence oracle.
-    """
-    if not is_valid_engagement_label(engagement_name):
-        raise ValueError(
-            f"invalid engagement name {engagement_name!r}; must match "
-            "[A-Za-z0-9][A-Za-z0-9._-]{0,127} (no path separators or '..')"
-        )
-    override = os.environ.get("DECEPTICON_ENGAGEMENT_WORKSPACE")
-    if override:
-        return Path(override)
-    return Path.home() / ".decepticon" / "workspace" / engagement_name
 
 
 def materialize_engagement_roe(
@@ -52,9 +26,15 @@ def materialize_engagement_roe(
     targets: list[str],
     out_of_scope: list[str] | None = None,
     *,
+    workspace_path: str,
     fetch: Fetcher | None = None,
 ) -> None:
     """Generate the engagement's enforced ``plan/roe.json`` from creation data.
+
+    ``workspace_path`` is the run-state value the run will be dispatched with
+    (``decepticon_core.utils.engagement_workspace.resolve_workspace_path``). The
+    RoE is written at exactly the path the runtime reads, so creation and
+    enforcement cannot disagree about where the engagement lives.
 
     The creation inputs *are* the scope. Targets (URLs, hosts, CIDRs, globs,
     git remotes) compile to ``ScopeRule`` entries via ``build_engagement_roe``,
@@ -71,7 +51,7 @@ def materialize_engagement_roe(
     fragments = split_scope_targets(targets)
     network = expand_targets(fragments, fetch=fetch)
     roe = build_engagement_roe(engagement_name, network, out_of_scope or [])
-    plan = engagement_workspace(engagement_name) / "plan"
+    plan = Path(workspace_path) / "plan"
     plan.mkdir(parents=True, exist_ok=True)
     destination = plan / "roe.json"
     if destination.is_symlink():

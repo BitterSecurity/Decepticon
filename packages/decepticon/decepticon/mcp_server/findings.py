@@ -8,11 +8,12 @@ exporter the headless CLI uses so the MCP surface and CI agree on findings.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from decepticon.mcp_server.models import FindingsResult
-from decepticon.roe_materialization import engagement_workspace
 from decepticon_core.utils.engagement_scope import is_valid_engagement_label
+from decepticon_core.utils.engagement_workspace import resolve_workspace_path
 from decepticon_core.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -26,12 +27,14 @@ def load_findings_graph(engagement_name: str) -> KnowledgeGraph | None:
 
     An unsafe ``engagement_name`` is treated as "no findings" (returns ``None``)
     rather than reading an attacker-chosen path, so the findings tool never
-    surfaces an out-of-tree file or distinguishes "rejected" from "absent".
+    surfaces an out-of-tree file or distinguishes "rejected" from "absent". An
+    engagement this stack cannot hold (a stack bound to a different one) raises
+    ``EngagementBindingError`` so the caller sees why nothing is readable.
     """
     if not is_valid_engagement_label(engagement_name):
         log.warning("rejecting unsafe engagement name %r for findings load", engagement_name)
         return None
-    graph_path = engagement_workspace(engagement_name) / "graph.json"
+    graph_path = Path(resolve_workspace_path(engagement_name)) / "graph.json"
     if not graph_path.exists():
         log.info("no graph.json at %s; treating as zero findings", graph_path)
         return None

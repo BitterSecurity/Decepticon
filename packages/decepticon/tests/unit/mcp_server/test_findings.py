@@ -11,7 +11,11 @@ from decepticon.mcp_server.findings import (
     load_findings_graph,
     summarize_findings,
 )
-from decepticon.roe_materialization import engagement_workspace
+from decepticon_core.utils.engagement_workspace import (
+    BOUND_ENGAGEMENT_ENV,
+    EngagementBindingError,
+    resolve_workspace_path,
+)
 
 
 class _Node:
@@ -53,16 +57,36 @@ def test_summarize_include_sarif_attaches_document() -> None:
     assert result.sarif["version"] == "2.1.0"
 
 
-def test_engagement_workspace_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("DECEPTICON_ENGAGEMENT_WORKSPACE", str(tmp_path))
-    assert engagement_workspace("anything") == tmp_path
-
-
-def test_load_findings_graph_absent_returns_none(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("DECEPTICON_ENGAGEMENT_WORKSPACE", str(tmp_path))
+def test_load_findings_graph_absent_returns_none(runtime_root: Path) -> None:
     assert load_findings_graph("eng") is None
+
+
+def test_load_findings_graph_reads_the_run_workspace(
+    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from decepticon_core.types.kg import KnowledgeGraph
+
+    (runtime_root / "eng").mkdir()
+    (runtime_root / "eng" / "graph.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        KnowledgeGraph, "from_json", classmethod(lambda cls, text: ("graph", text)), raising=False
+    )
+    assert load_findings_graph("eng") == ("graph", "{}")
+
+
+def test_load_findings_graph_on_a_bound_stack_reads_only_the_bound_engagement(
+    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from decepticon_core.types.kg import KnowledgeGraph
+
+    monkeypatch.setenv(BOUND_ENGAGEMENT_ENV, "bound")
+    (runtime_root / "graph.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        KnowledgeGraph, "from_json", classmethod(lambda cls, text: ("graph", text)), raising=False
+    )
+    assert load_findings_graph("bound") == ("graph", "{}")
+    with pytest.raises(EngagementBindingError, match="bound to engagement 'bound'"):
+        load_findings_graph("other")
 
 
 # ── path-traversal hardening (engagement_name is remote MCP input) ──────────
@@ -83,9 +107,10 @@ _UNSAFE_NAMES = [
 
 
 @pytest.mark.parametrize("bad_name", _UNSAFE_NAMES)
-def test_engagement_workspace_rejects_unsafe_names(bad_name: str) -> None:
+def test_workspace_resolution_rejects_unsafe_names(bad_name: str, runtime_root: Path) -> None:
     with pytest.raises(ValueError):
-        engagement_workspace(bad_name)
+        resolve_workspace_path(bad_name)
+    assert load_findings_graph(bad_name) is None
 
 
 @pytest.mark.parametrize("bad_name", _UNSAFE_NAMES)

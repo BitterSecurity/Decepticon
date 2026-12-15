@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from decepticon.roe_materialization import materialize_engagement_roe
+from decepticon_core.utils.engagement_workspace import resolve_workspace_path
 
 
 def _bluecell():
@@ -210,6 +211,7 @@ def _dispatch_scan_via_sdk(
     langgraph_url: str,
     assistant: str,
     engagement_name: str,
+    workspace_path: str,
     targets: list[str],
     instruction: str,
     scan_mode: str,
@@ -249,11 +251,13 @@ def _dispatch_scan_via_sdk(
             }
         ],
         "engagement_name": engagement_name,
+        "workspace_path": workspace_path,
         "scan_scope": scope_payload,
     }
     config = {
         "configurable": {
             "engagement_name": engagement_name,
+            "workspace_path": workspace_path,
             "scan_mode": scan_mode,
         }
     }
@@ -308,6 +312,14 @@ def main(argv: list[str] | None = None) -> int:
 
     engagement_name = _resolve_engagement_name(args.engagement_name)
 
+    # One run-state path per engagement, shared with the MCP bridge: the RoE is
+    # written there and the run is dispatched with it.
+    try:
+        workspace_path = resolve_workspace_path(engagement_name)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_CONFIG
+
     # Generate the enforced RoE from the creation scope before any run is
     # dispatched — the CLI is a first-class engagement surface and must leave
     # the same plan/roe.json the MCP bridge does.
@@ -316,6 +328,7 @@ def main(argv: list[str] | None = None) -> int:
             engagement_name,
             args.target,
             out_of_scope=list(args.out_of_scope) or None,
+            workspace_path=workspace_path,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -353,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             langgraph_url=args.langgraph_url,
             assistant=args.assistant,
             engagement_name=engagement_name,
+            workspace_path=workspace_path,
             targets=args.target,
             instruction=instruction,
             scan_mode=args.scan_mode,
