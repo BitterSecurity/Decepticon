@@ -304,20 +304,31 @@ async fn upload(
         let result = backend.write(cx, &requested, new).await;
         (result.path, result.error)
     };
-    fallback_result(&requested, relative, result.0.as_deref(), result.1.as_deref())
+    fallback_result(
+        &requested,
+        relative,
+        result.0.as_deref(),
+        result.1.as_deref(),
+    )
 }
 
 fn fallback_result(
-    _requested: &str,
+    requested: &str,
     relative: &str,
-    _path: Option<&str>,
+    path: Option<&str>,
     error: Option<&str>,
 ) -> Result<(), String> {
-    error.map_or(Ok(()), |_| {
-        Err(format!(
+    if error.is_some() {
+        return Err(format!(
             "Cannot materialize {relative}: backend write failed"
-        ))
-    })
+        ));
+    }
+    if path != Some(requested) {
+        return Err(format!(
+            "Cannot materialize {relative}: backend write response mismatch"
+        ));
+    }
+    Ok(())
 }
 
 fn upload_result(
