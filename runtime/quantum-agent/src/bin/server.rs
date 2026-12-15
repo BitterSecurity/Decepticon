@@ -712,6 +712,20 @@ mod tests {
             .await
             .expect("resumed first read");
         assert_eq!(original.content.as_deref(), Some("first"));
+        let listing = backend
+            .ls(&mut resumed_first, "/workspace/plan")
+            .await
+            .expect("first listing");
+        assert!(listing.error.is_none());
+        let entries = listing.entries.expect("first plan entries");
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.path == "/workspace/plan/note.txt")
+        );
+        assert!(entries.iter().all(|entry| {
+            entry.path.starts_with("/workspace/plan/") && !entry.path.contains("/workspace/run-b/")
+        }));
     }
 
     #[tokio::test]
@@ -735,6 +749,34 @@ mod tests {
             .expect("legacy read");
         assert!(read.content.is_none());
         assert!(read.error.is_some());
+    }
+
+    #[tokio::test]
+    async fn development_state_rejects_missing_work_identity() {
+        let backend = development_state_backend();
+        let mut cx = BackendCx::new(&json!({}), None, None);
+        let written = backend
+            .write(&mut cx, "/workspace/plan/note.txt", "unbound")
+            .await;
+        assert!(
+            written
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("No engagement workspace")
+        );
+        assert!(cx.pending.is_empty());
+        let read = backend
+            .read(&mut cx, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("unbound read");
+        assert!(read.content.is_none());
+        assert!(
+            read.error
+                .as_deref()
+                .unwrap()
+                .contains("No engagement workspace")
+        );
     }
 
     #[test]
