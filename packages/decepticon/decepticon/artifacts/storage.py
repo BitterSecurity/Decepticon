@@ -38,6 +38,20 @@ def _upload(backend: BackendProtocol, path: str, content: bytes) -> None:
 
 
 def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
+    if getattr(backend, "supports_immutable_snapshots", False):
+        publisher = getattr(backend, "put_immutable", None)
+        if not callable(publisher):
+            raise MaterializationError(path, "Immutable publication unavailable")
+        try:
+            result = publisher(path, content)
+            status = result.status if result.path == path else "io_error"
+        except Exception as error:
+            raise MaterializationError(path, "Immutable publication failed") from error
+        if status in {"created", "already_identical"}:
+            return
+        if status == "conflict":
+            raise MaterializationError(path, "Immutable snapshot differs")
+        raise MaterializationError(path, "Immutable publication failed")
     try:
         responses = backend.download_files([path])
     except Exception as error:

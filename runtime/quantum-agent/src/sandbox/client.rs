@@ -168,6 +168,30 @@ pub struct SandboxDaemonClient {
     observed: Mutex<HashMap<String, Instant>>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImmutablePublishStatus {
+    Created,
+    AlreadyIdentical,
+    Conflict,
+    InvalidPath,
+    Unsupported,
+    IoError,
+}
+
+impl ImmutablePublishStatus {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "created" => Ok(Self::Created),
+            "already_identical" => Ok(Self::AlreadyIdentical),
+            "conflict" => Ok(Self::Conflict),
+            "invalid_path" => Ok(Self::InvalidPath),
+            "unsupported" => Ok(Self::Unsupported),
+            "io_error" => Ok(Self::IoError),
+            _ => Err("Invalid immutable publication response".into()),
+        }
+    }
+}
+
 impl SandboxDaemonClient {
     pub fn new(transport: Arc<OpenShellTransport>) -> Self {
         Self::with_request_transport(transport)
@@ -331,6 +355,29 @@ impl SandboxDaemonClient {
                 })
             })
             .collect()
+    }
+
+    pub async fn put_immutable(
+        &self,
+        path: &str,
+        content: &[u8],
+    ) -> Result<ImmutablePublishStatus, String> {
+        let data = self
+            .transport
+            .request(
+                "/put_immutable",
+                json!({"path":path,"data_b64":STANDARD.encode(content)}),
+                self.timeout,
+            )
+            .await?;
+        if data.get("path").and_then(Value::as_str) != Some(path) {
+            return Err("Invalid immutable publication response".into());
+        }
+        let status = data
+            .get("status")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "Invalid immutable publication response".to_string())?;
+        ImmutablePublishStatus::parse(status)
     }
 
     pub async fn download_files(&self, paths: &[String]) -> Result<Vec<DownloadResponse>, String> {
@@ -638,6 +685,43 @@ mod tests {
             json!({"files":[{"path":"bad","data_b64":"not base64"}]}),
         );
         assert!(client.download_files(&["bad".into()]).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn immutable_publication_requires_exact_echo_and_status() {
+        let fake = Arc::new(FakeTransport::new([(
+            "/put_immutable",
+            json!({"path":"/workspace/plan/artifacts/1.json","status":"created"}),
+        )]));
+        let client = SandboxDaemonClient::with_request_transport(fake.clone());
+        let result = client
+            .put_immutable("/workspace/plan/artifacts/1.json", b"complete")
+            .await
+            .expect("create-only publication");
+        assert_eq!(result, ImmutablePublishStatus::Created);
+        assert_eq!(fake.last().0, "/put_immutable");
+        assert_eq!(fake.last().1["data_b64"], "Y29tcGxldGU=");
+
+        fake.set(
+            "/put_immutable",
+            json!({"path":"/workspace/foreign/private","status":"created"}),
+        );
+        assert!(
+            client
+                .put_immutable("/workspace/plan/artifacts/1.json", b"complete")
+                .await
+                .is_err()
+        );
+        fake.set(
+            "/put_immutable",
+            json!({"path":"/workspace/plan/artifacts/1.json","status":"unknown"}),
+        );
+        assert!(
+            client
+                .put_immutable("/workspace/plan/artifacts/1.json", b"complete")
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]

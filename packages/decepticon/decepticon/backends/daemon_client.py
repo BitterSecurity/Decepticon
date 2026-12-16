@@ -26,6 +26,7 @@ import logging
 import re
 
 from decepticon_sandbox.kernel import BackgroundJob, BackgroundJobTracker
+from decepticon_sandbox.kernel.protocol import ImmutablePublishResponse
 from deepagents.backends.protocol import (
     ExecuteResponse,
     FileDownloadResponse,
@@ -135,6 +136,29 @@ class SandboxDaemonClient(BaseSandbox):
         return [
             FileUploadResponse(path=item["path"], error=item.get("error")) for item in data["files"]
         ]
+
+    def put_immutable(self, path: str, content: bytes) -> ImmutablePublishResponse:
+        response = self._request(
+            "post",
+            "/put_immutable",
+            json={"path": path, "data_b64": base64.b64encode(content).decode("ascii")},
+        )
+        data = response.json()
+        allowed = {
+            "created",
+            "already_identical",
+            "conflict",
+            "invalid_path",
+            "unsupported",
+            "io_error",
+        }
+        if (
+            not isinstance(data, dict)
+            or data.get("path") != path
+            or data.get("status") not in allowed
+        ):
+            raise SandboxError("invalid immutable publication response")
+        return ImmutablePublishResponse(path=path, status=data["status"])
 
     def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
         response = self._request("post", "/download_files", json={"paths": paths})
