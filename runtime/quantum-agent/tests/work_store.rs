@@ -1,4 +1,4 @@
-use decepticon_quantum_runtime::work_store::{WorkState, WorkStore, WorkStoreError};
+use decepticon_quantum_runtime::work_store::{WorkId, WorkState, WorkStore, WorkStoreError};
 #[cfg(unix)]
 use std::fs;
 
@@ -57,6 +57,67 @@ async fn concurrent_clients_create_one_work_for_one_request() {
     );
     assert_eq!(left.unwrap(), right.unwrap());
     assert_eq!(desktop.list().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn rename_changes_only_the_display_label() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("one", "example.com")
+        .await
+        .unwrap();
+    let paths = store.paths(&work.id).await.unwrap();
+    let renamed = store
+        .rename(&work.id, "  Acme review  ")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(renamed.id, work.id);
+    assert_eq!(renamed.title, "Acme review");
+    assert_eq!(renamed.state, WorkState::Provisioning);
+    assert_eq!(store.paths(&work.id).await.unwrap(), paths);
+    assert_eq!(
+        store
+            .first_message(&work.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .content,
+        "example.com"
+    );
+    assert!(matches!(
+        store.rename(&work.id, "\n").await,
+        Err(WorkStoreError::InvalidInput(_))
+    ));
+    let unknown: WorkId = "work-00000000-0000-0000-0000-000000000000".parse().unwrap();
+    assert!(store.rename(&unknown, "Unknown").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn host_state_is_separate_from_mountable_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("one", "example.com")
+        .await
+        .unwrap();
+    let paths = store.paths(&work.id).await.unwrap().unwrap();
+    assert_eq!(
+        paths.workspace,
+        home.path().join("workspace").join(work.id.as_str())
+    );
+    assert_eq!(
+        paths.trusted_state,
+        home.path().join("state/engagements").join(work.id.as_str())
+    );
+    assert!(!paths.trusted_state.starts_with(&paths.workspace));
+    assert!(!paths.workspace.starts_with(&paths.trusted_state));
+    assert!(!paths.trusted_state.exists());
+    assert!(!paths.workspace.exists());
+    assert!(home.path().join("state/engagements/index.sqlite").exists());
+    let unknown: WorkId = "work-00000000-0000-0000-0000-000000000000".parse().unwrap();
+    assert!(store.paths(&unknown).await.unwrap().is_none());
 }
 
 #[tokio::test]
