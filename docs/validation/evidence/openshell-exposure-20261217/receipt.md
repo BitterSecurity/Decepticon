@@ -76,7 +76,13 @@ corrections. No release or deployment is implied.
   and mount-root paths now use POSIX `path` operations; local disk paths still
   use `filepath`. Focused and full Go tests passed locally. Windows amd64
   affected test-package cross-compilation passed; its binary was removed
-  without execution. Exact-head hosted Ubuntu and Windows reruns are pending.
+  without execution.
+- Hosted source head `18a70042` passed Dependency review, Semgrep, Compose YAML,
+  and Launcher tests on Ubuntu, macOS, and Windows. The prior Ubuntu and
+  Windows cgroup failures did not recur. The Rust Quantum and other completed
+  image jobs also passed. Docker sandbox was still running when this receipt
+  was written. Hosted checks do not exercise the pinned BHCE account recovery
+  or live OpenShell sandbox admission.
 - `go test ./...` in `clients/launcher`: exit 0 across all packages.
 - Current-head focused `go test ./internal/infracontrol -count=1`: pass.
   Failing regression commit `83d97f23` measured `probed=false error=<nil>`
