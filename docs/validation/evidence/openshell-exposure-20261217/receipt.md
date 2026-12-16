@@ -46,6 +46,15 @@ corrections. No release or deployment is implied.
   `go mod verify`, focused tests, and `go test ./... -count=1` passed after
   the update. Windows amd64 `go test -c` cross-compilation passed for
   `./internal/infracontrol` and `./cmd`; the binaries were not run.
+- A 2026-12-17 OSV version query for `golang.org/x/crypto v0.52.0` returned
+  GO-2026-5932 (`openpgp`) and GO-2026-6303, GO-2026-6354, GO-2026-6355
+  (`ssh`). `go list -deps ./...` includes only `x/crypto/argon2` and
+  `x/crypto/blake2b`, so those reported package paths are not in the launcher
+  build. The first stable version that clears that OSV module query is
+  v0.59.0, which requires Go 1.26; v0.52.0 is the smallest Go 1.25-compatible
+  fix for the Dependency review findings. This import check does not prove
+  all future use of the module safe. `go mod tidy -diff` and `go vet ./...`
+  passed on the updated launcher.
 - Hosted Ubuntu Launcher at `638561fc` failed the matching admin test with
   `cannot measure cgroup memory ... incomplete cgroup memory data`. The
   process cgroup path was being appended to the mount point without accounting
