@@ -111,7 +111,9 @@ class CiAggregateTests(unittest.TestCase):
             ".github/workflows/ci.yml",
         ):
             self.assertTrue(any(fnmatch.fnmatchcase(path, pattern) for pattern in rust_paths), path)
-        self.assertFalse(any(fnmatch.fnmatchcase("clients/cli/src/index.ts", pattern) for pattern in rust_paths))
+        self.assertFalse(
+            any(fnmatch.fnmatchcase("clients/cli/src/index.ts", pattern) for pattern in rust_paths)
+        )
         self.assertIn("rust", workflow["jobs"]["ci-ok"]["needs"])
         rust_job = workflow["jobs"]["rust"]
         self.assertEqual(rust_job["if"], "needs.changes.outputs.rust == 'true'")
