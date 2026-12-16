@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 mod migration;
 pub mod provisioning;
+mod transition;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
@@ -36,6 +37,7 @@ pub enum WorkStoreError {
     InvalidStoredState(String),
     UnsupportedSchema(i64),
     UnsupportedPublication,
+    NeedsAttention,
 }
 
 impl fmt::Display for WorkStoreError {
@@ -53,6 +55,7 @@ impl fmt::Display for WorkStoreError {
             Self::UnsupportedPublication => {
                 write!(f, "work path publication is unsupported on this host")
             }
+            Self::NeedsAttention => write!(f, "work path conflict requires operator attention"),
         }
     }
 }
