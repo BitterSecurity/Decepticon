@@ -151,39 +151,44 @@ fn identity(value: Option<&Value>, field: &str, blockers: &mut Vec<String>) -> O
     }
 }
 
-fn reconcile_identity(
-    metadata: Option<&Value>,
-    values: Option<&Value>,
+fn reconcile_identity<'a>(
+    sources: impl IntoIterator<Item = Option<&'a Value>>,
     field: &str,
     blockers: &mut Vec<String>,
 ) -> Option<String> {
-    let from_metadata = identity(metadata.and_then(|m| m.get(field)), field, blockers);
-    let from_values = identity(values.and_then(|v| v.get(field)), field, blockers);
-    if from_metadata.is_some() && from_values.is_some() && from_metadata != from_values {
-        blockers.push(format!("Conflicting {field} evidence"));
-        return None;
+    let mut resolved = None;
+    for source in sources {
+        let value = identity(source.and_then(|value| value.get(field)), field, blockers);
+        if let Some(value) = value {
+            if resolved.as_ref().is_some_and(|prior| prior != &value) {
+                blockers.push(format!("Conflicting {field} evidence"));
+                return None;
+            }
+            resolved = Some(value);
+        }
     }
-    from_metadata.or(from_values)
+    resolved
 }
 
 fn classify(thread: RawThread) -> ThreadSource {
     let mut blockers = Vec::new();
-    let values = thread
-        .doc
-        .as_ref()
-        .and_then(|doc| doc.get("values"))
-        .or(thread.vals.as_ref())
-        .or_else(|| thread.data.as_ref().and_then(|data| data.get("values")));
-    let metadata = thread
-        .doc
-        .as_ref()
-        .and_then(|doc| doc.get("metadata"))
-        .or_else(|| thread.data.as_ref().and_then(|data| data.get("metadata")));
-    let current_registry = values
-        .and_then(|v| v.get("artifact_registry"))
-        .is_some_and(|v| !v.is_null());
-    let engagement = reconcile_identity(metadata, values, "engagement_name", &mut blockers);
-    let workspace = reconcile_identity(metadata, values, "workspace_path", &mut blockers);
+    let values = [
+        thread.doc.as_ref().and_then(|doc| doc.get("values")),
+        thread.vals.as_ref(),
+        thread.data.as_ref().and_then(|data| data.get("values")),
+    ];
+    let metadata = [
+        thread.doc.as_ref().and_then(|doc| doc.get("metadata")),
+        thread.data.as_ref().and_then(|data| data.get("metadata")),
+    ];
+    let current_registry = values.iter().flatten().any(|value| {
+        value
+            .get("artifact_registry")
+            .is_some_and(|registry| !registry.is_null())
+    });
+    let evidence = metadata.into_iter().chain(values);
+    let engagement = reconcile_identity(evidence.clone(), "engagement_name", &mut blockers);
+    let workspace = reconcile_identity(evidence, "workspace_path", &mut blockers);
     if current_registry || thread.historical_registry {
         if engagement.is_none() || workspace.is_none() {
             blockers.push("Artifact-bearing thread has no trusted workspace binding".into());
@@ -313,6 +318,23 @@ mod tests {
         let result = classify(source);
         assert!(result.current_registry);
         assert!(result.blockers.iter().any(|b| b.contains("missing parent")));
+    }
+
+    #[test]
+    fn parallel_thread_shapes_cannot_hide_a_registry_or_conflicting_identity() {
+        let mut source = thread();
+        source.doc = Some(json!({
+            "metadata": {"engagement_name": "e", "workspace_path": "/workspace/other"},
+            "values": {}
+        }));
+        let result = classify(source);
+        assert!(result.current_registry);
+        assert!(
+            result
+                .blockers
+                .iter()
+                .any(|blocker| blocker.contains("Conflicting workspace_path"))
+        );
     }
 
     #[tokio::test]
