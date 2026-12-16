@@ -48,6 +48,8 @@ fn main() {
             work::work_run_observe,
             work::work_finding_detail,
             work::work_evidence_detail,
+            work::work_instrument_get,
+            work::work_instrument_set,
             work::work_run_start,
             work::work_run_start_status,
         ])

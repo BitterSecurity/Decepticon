@@ -24,14 +24,37 @@ export type RunEvent = { sequence: number; data: RunEventData; created_at: strin
 export type RunObservation = { run: RunSnapshot | null; events: RunEvent[] };
 export type EvidenceDetail = { id: string; finding_id: string; revision: number; path: string; sha256: string; text: string | null; data_b64: string | null };
 export type FindingDetail = { id: string; revision: number; label: string; title: string; severity: string; markdown: string; content_hash: string };
+export type InstrumentSelection = { revision: number; browser_enabled: boolean };
+const DEMO_INSTRUMENT_KEY = "decepticon-desktop-instrument-preview-v1";
+function demoInstrumentSelection(id: string): InstrumentSelection {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(`${DEMO_INSTRUMENT_KEY}:${id}`) ?? "null") as InstrumentSelection | null;
+    if (saved && Number.isInteger(saved.revision) && typeof saved.browser_enabled === "boolean") return saved;
+  } catch { /* A damaged preview value starts with the default selection. */ }
+  return { revision: 0, browser_enabled: false };
+}
+export async function instrumentSelection(id: string): Promise<InstrumentSelection> {
+  if (nativeDesktop()) return invoke<InstrumentSelection>("work_instrument_get", { id });
+  requireDemo();
+  return demoInstrumentSelection(id);
+}
+export async function setInstrumentSelection(id: string, requestId: string, expectedRevision: number, browserEnabled: boolean): Promise<InstrumentSelection> {
+  if (nativeDesktop()) return invoke<InstrumentSelection>("work_instrument_set", { id, requestId, expectedRevision, browserEnabled });
+  requireDemo();
+  const current = await instrumentSelection(id);
+  if (current.revision !== expectedRevision) throw new Error("Instrument selection changed. Review it again.");
+  const next = { revision: current.revision + 1, browser_enabled: browserEnabled };
+  sessionStorage.setItem(`${DEMO_INSTRUMENT_KEY}:${id}`, JSON.stringify(next));
+  return next;
+}
 export type RunStartStatus =
   | { state: "preparing"; request_id: string }
   | { state: "claimed"; request_id: string; intent_id: string }
   | { state: "rejected"; request_id: string; code: string }
   | { state: "unknown"; request_id: string };
 
-export async function startRun(id: string, requestId: string, candidateId: string, displayedSha: string): Promise<RunStartStatus> {
-  if (nativeDesktop()) return invoke<RunStartStatus>("work_run_start", { id, requestId, candidateId, displayedSha });
+export async function startRun(id: string, requestId: string, candidateId: string, displayedSha: string, selectionRevision: number): Promise<RunStartStatus> {
+  if (nativeDesktop()) return invoke<RunStartStatus>("work_run_start", { id, requestId, candidateId, displayedSha, selectionRevision });
   throw new Error("Start requires the native desktop app.");
 }
 

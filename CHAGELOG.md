@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed work-scoped browser selection (PR link pending): save an operator Browser choice per work, pin its revision with the Start intent and register Obscura tools only when the chosen browser exists in that work's admitted OpenShell sandbox. Changes during a run affect later runs. Ghidra and BloodHound remain unavailable until their same-sandbox runtimes and Rust adapters exist. [Verification](docs/verification/desktop-browser-selection-20261216.md).
+
 - Proposed desktop evidence capture ([PR #1443](https://github.com/BitterSecurity/Decepticon/pull/1443)): read only explicit Finding evidence references through the admitted work sandbox with bounded, no-follow file access; atomically save SHA-256 snapshots and Evidence events with the completed run, then show pinned evidence detail in Findings. Existing events without a saved snapshot remain observation-only. Native Rust verification is pending local build headroom. [Design](docs/design/desktop-evidence-capture.md) and [verification](docs/verification/desktop-evidence-capture-20261216.md).
 
 - Proposed saved Finding detail view ([PR #1440](https://github.com/BitterSecurity/Decepticon/pull/1440)): open the exact immutable revision pinned to a completed work's Finding event through a protected host read. Legacy events without a revision remain readable as events; they do not offer a detail action. [Design](docs/design/desktop-finding-detail.md) and [verification](docs/verification/desktop-finding-detail-20261216.md).

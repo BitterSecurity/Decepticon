@@ -199,11 +199,14 @@ enum Request {
         event_sequence: i64,
     },
     EvidenceDetail { id: String, event_sequence: i64 },
+    InstrumentGet { id: String },
+    InstrumentSet { id: String, request_id: String, expected_revision: i64, browser_enabled: bool },
     RunStart {
         id: String,
         request_id: String,
         candidate_id: String,
         displayed_sha: String,
+        selection_revision: i64,
     },
     RunStartStatus {
         id: String,
@@ -261,6 +264,20 @@ struct EvidenceDetailRecord { id: String, finding_id: String, revision: u64, pat
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EvidenceDetailView { detail: Option<EvidenceDetailRecord> }
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct InstrumentSelectionView { revision: i64, browser_enabled: bool }
+
+#[tauri::command]
+pub(crate) async fn work_instrument_get(runtime: State<'_, WorkRuntime>, id: String) -> Result<InstrumentSelectionView, String> {
+    runtime.request(Request::InstrumentGet { id: work_id(&id)? }).await
+}
+
+#[tauri::command]
+pub(crate) async fn work_instrument_set(runtime: State<'_, WorkRuntime>, id: String, request_id: String, expected_revision: i64, browser_enabled: bool) -> Result<InstrumentSelectionView, String> {
+    runtime.request(Request::InstrumentSet { id: work_id(&id)?, request_id, expected_revision, browser_enabled }).await
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -670,6 +687,7 @@ pub(crate) async fn work_run_start(
     request_id: String,
     candidate_id: String,
     displayed_sha: String,
+    selection_revision: i64,
 ) -> Result<RunStartView, String> {
     runtime
         .request(Request::RunStart {
@@ -677,6 +695,7 @@ pub(crate) async fn work_run_start(
             request_id,
             candidate_id,
             displayed_sha,
+            selection_revision,
         })
         .await
 }

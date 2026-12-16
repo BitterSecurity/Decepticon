@@ -75,11 +75,21 @@ enum Request {
         id: String,
         event_sequence: i64,
     },
+    InstrumentGet {
+        id: String,
+    },
+    InstrumentSet {
+        id: String,
+        request_id: String,
+        expected_revision: i64,
+        browser_enabled: bool,
+    },
     RunStart {
         id: String,
         request_id: String,
         candidate_id: String,
         displayed_sha: String,
+        selection_revision: i64,
     },
     RunStartStatus {
         id: String,
@@ -189,6 +199,7 @@ enum Payload {
     RunObservation(RunObservationView),
     FindingDetail(FindingDetailView),
     EvidenceDetail(EvidenceDetailView),
+    Instruments(crate::work_store::InstrumentSelection),
     RunStart(StartStatus),
 }
 
@@ -392,15 +403,41 @@ async fn dispatch(
                 .map_err(map)?;
             Ok(Payload::EvidenceDetail(EvidenceDetailView { detail }))
         }
+        Request::InstrumentGet { id: raw } => Ok(Payload::Instruments(
+            store.instrument_selection(&id(&raw)?).await.map_err(map)?,
+        )),
+        Request::InstrumentSet {
+            id: raw,
+            request_id,
+            expected_revision,
+            browser_enabled,
+        } => Ok(Payload::Instruments(
+            store
+                .set_instrument_selection(
+                    &id(&raw)?,
+                    &request_id,
+                    expected_revision,
+                    browser_enabled,
+                )
+                .await
+                .map_err(map)?,
+        )),
         Request::RunStart {
             id: raw,
             request_id,
             candidate_id,
             displayed_sha,
+            selection_revision,
         } => {
             let work_id = id(&raw)?;
             let status = match starts
-                .start(work_id, request_id.clone(), candidate_id, displayed_sha)
+                .start_with_selection(
+                    work_id,
+                    request_id.clone(),
+                    candidate_id,
+                    displayed_sha,
+                    selection_revision,
+                )
                 .await
             {
                 Ok(status) => status,
@@ -503,6 +540,7 @@ mod start_tests {
                 request_id: request_id.clone(),
                 candidate_id: "invalid".into(),
                 displayed_sha: "0".repeat(64),
+                selection_revision: 0,
             },
         )
         .await

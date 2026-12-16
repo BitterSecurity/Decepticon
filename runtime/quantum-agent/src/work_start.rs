@@ -40,6 +40,7 @@ struct Entry {
     request_id: String,
     candidate_id: String,
     sha: String,
+    selection_revision: i64,
     status: StartStatus,
 }
 
@@ -153,10 +154,23 @@ impl StartCoordinator {
         candidate_id: String,
         sha: String,
     ) -> Result<StartStatus, &'static str> {
+        self.start_with_selection(work_id, request_id, candidate_id, sha, 0)
+            .await
+    }
+
+    pub async fn start_with_selection(
+        &self,
+        work_id: WorkId,
+        request_id: String,
+        candidate_id: String,
+        sha: String,
+        selection_revision: i64,
+    ) -> Result<StartStatus, &'static str> {
         if uuid::Uuid::parse_str(&request_id)
             .ok()
             .is_none_or(|id| id.to_string() != request_id)
             || uuid::Uuid::parse_str(&candidate_id).is_err()
+            || selection_revision < 0
             || sha.len() != 64
             || !sha
                 .bytes()
@@ -174,6 +188,7 @@ impl StartCoordinator {
                 return if existing.request_id == request_id
                     && existing.candidate_id == candidate_id
                     && existing.sha == sha
+                    && existing.selection_revision == selection_revision
                 {
                     Ok(existing.status.clone())
                 } else {
@@ -190,13 +205,15 @@ impl StartCoordinator {
                 request_id: request_id.clone(),
                 candidate_id: candidate_id.clone(),
                 sha: sha.clone(),
+                selection_revision,
                 status: status.clone(),
             },
         );
         drop(entries);
         let this = self.clone();
         let task = tokio::spawn(async move {
-            this.run(work_id, request_id, candidate_id, sha).await;
+            this.run(work_id, request_id, candidate_id, sha, selection_revision)
+                .await;
         });
         let mut tasks = self.tasks.lock().await;
         tasks.retain(|handle| !handle.is_finished());
@@ -222,7 +239,14 @@ impl StartCoordinator {
         }
     }
 
-    async fn run(&self, work_id: WorkId, request_id: String, candidate_id: String, sha: String) {
+    async fn run(
+        &self,
+        work_id: WorkId,
+        request_id: String,
+        candidate_id: String,
+        sha: String,
+        selection_revision: i64,
+    ) {
         let (resolver, config) = match preflight().await {
             Ok(value) => value,
             Err(code) => {
@@ -231,9 +255,33 @@ impl StartCoordinator {
                 return;
             }
         };
+        match self.store.instrument_selection(&work_id).await {
+            Ok(selection)
+                if selection.revision == selection_revision
+                    && selection.browser_enabled
+                    && config.browser_provider.as_deref() != Some("obscura") =>
+            {
+                self.set_status(
+                    &work_id,
+                    StartStatus::Rejected {
+                        request_id,
+                        code: "browser_provider_unavailable",
+                    },
+                )
+                .await;
+                return;
+            }
+            _ => {}
+        }
         let intent = match self
             .store
-            .request_run_intent(&work_id, &request_id, &candidate_id, &sha)
+            .request_run_intent_with_selection(
+                &work_id,
+                &request_id,
+                &candidate_id,
+                &sha,
+                Some(selection_revision),
+            )
             .await
         {
             Ok(value) => value,

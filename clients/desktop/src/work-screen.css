@@ -64,3 +64,8 @@
 .work-evidence-binary { display: grid; gap: 12px; justify-items: start; }
 .work-evidence-binary img { display: block; max-width: 100%; max-height: 560px; object-fit: contain; border-radius: 8px; }
 .work-evidence-binary a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.work-instrument-card { display: grid; gap: 8px; padding: 16px; border: 1px solid rgba(232,125,105,.24); border-radius: 14px; background: rgba(232,125,105,.05); }
+.work-instrument-card strong { font-size: 13px; }
+.work-instrument-card p, .work-instrument-card small { margin: 0; color: var(--work-muted, #a5adb3); font-size: 12px; line-height: 1.5; }
+.work-instrument-card button { justify-self: start; border: 1px solid rgba(232,125,105,.45); border-radius: 8px; background: rgba(232,125,105,.12); color: #f4b9a9; padding: 7px 10px; cursor: pointer; }
+.work-instrument-card button:disabled { opacity: .5; cursor: not-allowed; }

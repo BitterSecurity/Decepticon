@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 12;
+const SCHEMA_VERSION: i64 = 13;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -76,7 +76,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         9 => verify_v9(&mut transaction).await?,
         10 => verify_v10(&mut transaction).await?,
         11 => verify_v11(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v12(&mut transaction).await?,
+        12 => verify_v12(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v13(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     if version < 9 {
@@ -89,7 +90,10 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         if version < 11 {
             migrate_v11(&mut transaction).await?;
         }
-        migrate_v12(&mut transaction).await?;
+        if version < 12 {
+            migrate_v12(&mut transaction).await?;
+        }
+        migrate_v13(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -100,6 +104,52 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v13(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    for query in [
+        "CREATE TABLE work_instrument_selection (work_id TEXT PRIMARY KEY REFERENCES works(id), revision INTEGER NOT NULL CHECK(revision > 0), browser_enabled INTEGER NOT NULL CHECK(browser_enabled IN (0,1)))",
+        "CREATE TABLE work_instrument_requests (work_id TEXT NOT NULL REFERENCES works(id), request_id TEXT NOT NULL, expected_revision INTEGER NOT NULL, browser_enabled INTEGER NOT NULL CHECK(browser_enabled IN (0,1)), result_revision INTEGER NOT NULL, PRIMARY KEY(work_id, request_id))",
+        "CREATE TABLE work_run_instruments (intent_id TEXT PRIMARY KEY REFERENCES work_run_intents(id), work_id TEXT NOT NULL REFERENCES works(id), selection_revision INTEGER NOT NULL, browser_enabled INTEGER NOT NULL CHECK(browser_enabled IN (0,1)))",
+    ] {
+        sqlx::query(query).execute(&mut **transaction).await?;
+    }
+    sqlx::query("PRAGMA user_version = 13")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v13(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v12(transaction).await?;
+    for (name, columns) in [
+        (
+            "work_instrument_selection",
+            &["work_id", "revision", "browser_enabled"][..],
+        ),
+        (
+            "work_instrument_requests",
+            &[
+                "work_id",
+                "request_id",
+                "expected_revision",
+                "browser_enabled",
+                "result_revision",
+            ][..],
+        ),
+        (
+            "work_run_instruments",
+            &[
+                "intent_id",
+                "work_id",
+                "selection_revision",
+                "browser_enabled",
+            ][..],
+        ),
+    ] {
+        verify_columns(transaction, name, columns).await?;
+    }
     Ok(())
 }
 
