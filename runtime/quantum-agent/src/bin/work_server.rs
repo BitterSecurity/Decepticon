@@ -32,6 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("bootstrap secret must be exactly 32 bytes".into());
     }
     let store = WorkStore::open(&home).await?;
+    let _lease = store.acquire_server_lease()?;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
