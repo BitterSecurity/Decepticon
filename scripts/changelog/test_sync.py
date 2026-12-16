@@ -1,6 +1,7 @@
 """Behavioral checks for protected-branch changelog generation."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,61 @@ def row(number, merged="2026-12-16T12:00:00Z", title="Fix [scope]", labels=()):
         "url": f"https://github.com/BitterSecurity/Decepticon/pull/{number}",
         "labels": [{"name": label} for label in labels],
     }
+
+
+def test_merged_prs_fetches_every_page_and_preserves_metadata(monkeypatch):
+    monkeypatch.setattr(sync, "PAGE_SIZE", 2)
+    pages = [
+        [row(1), row(2, merged=None)],
+        [row(3, labels=("skip-changelog",)), row(4)],
+        [row(5)],
+    ]
+    calls = []
+
+    def fake_check_output(command, *, text):
+        assert text is True
+        calls.append(command)
+        page = len(calls)
+        assert f"page={page}" in command[2]
+        return json.dumps([
+            {
+                "number": item["number"],
+                "title": item["title"],
+                "merged_at": item["mergedAt"],
+                "html_url": item["url"],
+                "labels": item["labels"],
+            }
+            for item in pages[page - 1]
+        ])
+
+    monkeypatch.setattr(sync.subprocess, "check_output", fake_check_output)
+    assert sync.merged_prs("BitterSecurity/Decepticon") == [
+        row(1), row(3, labels=("skip-changelog",)), row(4), row(5)
+    ]
+    assert len(calls) == 3
+
+
+def test_merged_prs_rejects_malformed_page(monkeypatch):
+    monkeypatch.setattr(
+        sync.subprocess, "check_output", lambda _command, *, text: json.dumps({"error": "partial"})
+    )
+    with pytest.raises(ValueError, match="invalid PR page 1"):
+        sync.merged_prs("BitterSecurity/Decepticon")
+
+
+def test_merged_prs_rejects_repeated_page_rows(monkeypatch):
+    monkeypatch.setattr(sync, "PAGE_SIZE", 1)
+    item = row(99)
+    wire = json.dumps([{
+        "number": item["number"],
+        "title": item["title"],
+        "merged_at": item["mergedAt"],
+        "html_url": item["url"],
+        "labels": item["labels"],
+    }])
+    monkeypatch.setattr(sync.subprocess, "check_output", lambda _command, *, text: wire)
+    with pytest.raises(ValueError, match="duplicate or invalid PR number on page 2"):
+        sync.merged_prs("BitterSecurity/Decepticon")
 
 
 def test_merge_order_preserves_history_and_is_idempotent():
