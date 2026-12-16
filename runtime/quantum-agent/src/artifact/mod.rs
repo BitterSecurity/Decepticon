@@ -3,6 +3,7 @@
 mod model;
 mod registry;
 mod render;
+pub mod workspace_authority;
 
 pub use model::{
     ActorContext, Artifact, ArtifactDraft, ArtifactError, ArtifactKind, ArtifactLink,
