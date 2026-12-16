@@ -277,8 +277,17 @@ class TestPreflight:
 
     def test_skip_env_bypasses_endpoint_checks(self, monkeypatch):
         monkeypatch.setenv("DECEPTICON_SKIP_MODEL_PREFLIGHT", "1")
-        report = preflight_model_configuration()
+        report = preflight_model_configuration(
+            inventory_fn=lambda: SimpleNamespace(resolved_chain=(AuthMethod.OLLAMA_LOCAL,))
+        )
         assert report.warnings
+
+    def test_skip_env_still_rejects_missing_provider(self, monkeypatch):
+        monkeypatch.setenv("DECEPTICON_SKIP_MODEL_PREFLIGHT", "1")
+        with pytest.raises(ModelPreflightError, match="No usable model provider"):
+            preflight_model_configuration(
+                inventory_fn=lambda: SimpleNamespace(resolved_chain=())
+            )
 
 
 class TestAuditFindings:
