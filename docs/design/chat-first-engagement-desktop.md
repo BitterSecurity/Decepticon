@@ -297,6 +297,64 @@ live sandbox before accepting another run. Opening another work never stops an
 active one. A supervisor keys owned processes and secrets by work ID, with a
 bounded concurrency policy and orphan recovery.
 
+### Findings and evidence as committed work records
+
+The desktop's current Findings view reads `Finding` and `Evidence` run events.
+Those event variants are stored, but the live work runner currently emits only
+progress and assistant text. The event stream cannot be the source of truth for
+a finding. The Rust artifact model already defines document UUIDs, revisions,
+content hashes and links; its mutation and publication path is being developed
+for search sessions. Reuse the `ArtifactRegistry` model and publication rules
+in a new work-owned trusted store. The current search checkpoint registry is
+not shared with a work. Any migration from it must name the source session and
+preserve document IDs, revisions and hashes. Do not introduce a desktop-only
+finding database or parse model replies for result cards.
+
+A committed finding is identified by `{work_id, document_uuid, revision}`.
+The trusted service records its canonical path, content and rendered Markdown
+hashes, source run intent and generation, author, result kind, severity, evidence
+references and publication state. It reads only the selected work's registry.
+An agent may create a draft and propose a commit through its admitted work
+binding. The service validates the current claim and RoE, checks the artifact
+and evidence paths, and saves an immutable protected revision and evidence
+copies with hashes in a pending state. It publishes the canonical workspace
+projection with an idempotent create-only operation and checks the published
+hashes. Only then does the host writer commit a database transaction that marks
+the revision visible and appends its notification to a durable outbox. A crash
+after file publication but before that transaction leaves a pending revision.
+A retry checks the equal bytes and completes the transaction. A failed or
+conflicting publication never appears as a complete result. The outbox emits a
+run event that references the revision, not raw tool output or a second content
+copy. The current `append_run_event` accepts only a claimed run, so the host
+needs a separate idempotent artifact-notice insertion. It checks the immutable
+work, run intent and generation binding and can finish after the run ends.
+Replays dedupe by the work, document and revision tuple.
+
+`verification_status` in agent-authored frontmatter is an assertion. Show it
+as such until an independent verifier receipt binds the same revision and
+evidence hashes. Distinguish agent verification from operator review. A later
+committed edit creates a new revision and does not inherit either receipt. The
+detail view reads the protected immutable finding and evidence copies. It
+labels an unavailable, changed or unsafe workspace original as needing
+attention. It never substitutes that mutable file for the protected copy. Do
+not infer verification from a successful structural `check_finding_report`
+call or from the `Finding` run event alone.
+
+Legacy `findings/*.md` files can be offered through a separate read-only import
+path. Accept only canonical filenames, bounded regular files and held
+work-owned path components. Reject symlinks, Windows reparse points, oversized
+files and changed files during a read. Show malformed documents as import
+errors, not an empty result set; imported text has no modern run or verifier
+receipt until the operator reviews and imports it. The desktop must not infer
+which run wrote a legacy file from its modification time.
+
+Verify the contract with two concurrent works, a failed publication followed
+by restart and retry, a changed finding revision, missing or swapped evidence,
+an interrupted write, malicious paths, symlinks and reparse points. The same
+work-scoped read API must serve desktop, TUI, CLI and MCP. The installed Windows
+desktop test must inspect a real finding and its evidence after reopening the
+work, while the other work remains inaccessible through that result ID.
+
 ## Migration and delivery order
 
 Each unit is a distinct PR, with a root `CHAGELOG.md` Unreleased entry and local

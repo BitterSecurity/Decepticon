@@ -17,6 +17,9 @@ OpenShell isolation, or Windows package was tested for this design change.
 | OSS Browser uses one sandbox-local provider | `runtime/quantum-agent/src/browser.rs`; `packages/decepticon/decepticon_sandbox/browser/provider.py`; `packages/decepticon/decepticon_sandbox/browser/providers/obscura.py` | The current provider registry contains `obscura`. Its process and profile live under the work's browser directory. A live two-work network and profile isolation test is still required. |
 | SaaS instrument tabs use runtime state and capabilities | `apps/web/src/app/[slug]/engagements/[id]/run/console/instrument-policy.ts`; `packages/desktop-ui/src/cloud-remote-desktop.tsx` in the SaaS checkout | Browser and Ghidra tab status comes from overall runtime state and provisioned capabilities; companion status and live-view checks are separate. The Cloud websocket grant and URL are not a local desktop authority. |
 | Ghidra and BloodHound lack OSS work adapters | `runtime/quantum-agent/src`; `packages/decepticon/decepticon_sandbox` | No work-bound Ghidra or BloodHound runtime adapter was found. The local desktop must report them unavailable until a scoped adapter and live isolation proof exist. |
+| The work runner does not yet emit result records | `runtime/quantum-agent/src/work_store/observed_run.rs`, `runtime/quantum-agent/src/work_store/run_event.rs`, and `clients/desktop/src/work-screen.tsx` on draft PR #1434 | The stored event enum and desktop view accept finding and evidence events, but live projection currently emits progress and assistant messages. `append_run_event` also requires a claimed run, so a late publication notice needs a separate replayable insertion path. A populated result card is not yet proven. |
+| Rust has a revisioned artifact model, but its mutation path is search-bound | `runtime/quantum-agent/src/artifact/model.rs`; `runtime/quantum-agent/src/search/artifact_tools.rs` on draft PR #1399 | UUID, revision and content hash exist in the Rust model. The create-only publication behavior is in draft PR #1399. Its tools use protected search checkpoint state and still need a separate work-owned trusted store and live OpenShell proof. |
+| Canonical finding files are the legacy read surface | `packages/decepticon/decepticon/mcp_server/findings.py`; `runtime/quantum-agent/src/reporting/quality.rs` | Python MCP reads canonical finding Markdown or a legacy graph; the Rust checker validates structure and evidence paths. Neither proves an independent verifier receipt for a desktop work. |
 
 Two independent design candidates and a cross-review are preserved under
 `.audit/chat-engagement-candidate-a.md`, `.audit/chat-engagement-candidate-b.md`
@@ -61,3 +64,8 @@ parent metadata flush and a conflict test for an empty occupied path.
 The optional-instrument amendment defines separate operator choice, grant and
 observed runtime state. It does not claim that browser egress, Ghidra,
 BloodHound or a native operator view has passed the one-sandbox gate.
+The findings amendment chooses the existing revisioned artifact model as the
+work result contract. The proposed host registry, publication outbox, verifier
+receipt and legacy import are not implemented or tested by this design PR.
+PR #1434 verifies only the browser-preview empty state and work switch. A real
+finding, evidence read, recovery and cross-work denial remain product gates.
