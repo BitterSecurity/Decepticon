@@ -1,0 +1,381 @@
+//! Host-owned engagement identity and first-message persistence.
+//!
+//! The index is outside every sandbox-mounted workspace. This module does not
+//! approve scope, admit execution, or create a sandbox.
+
+use std::{
+    fmt, fs,
+    path::{Path, PathBuf},
+    str::FromStr,
+    time::Duration,
+};
+
+use sqlx::{
+    Row, SqlitePool,
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
+};
+use uuid::Uuid;
+
+const MAX_REQUEST_ID_BYTES: usize = 128;
+const MAX_MESSAGE_BYTES: usize = 1_048_576;
+const MAX_TITLE_CHARS: usize = 80;
+
+pub type Result<T> = std::result::Result<T, WorkStoreError>;
+
+#[derive(Debug)]
+pub enum WorkStoreError {
+    Io(std::io::Error),
+    Database(sqlx::Error),
+    InvalidInput(&'static str),
+    UnsafePath(PathBuf),
+    RequestConflict,
+    InvalidStoredState(String),
+}
+
+impl fmt::Display for WorkStoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(err) => write!(f, "work store filesystem error: {err}"),
+            Self::Database(err) => write!(f, "work store database error: {err}"),
+            Self::InvalidInput(reason) => write!(f, "invalid work input: {reason}"),
+            Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
+            Self::RequestConflict => write!(f, "client request ID already has different content"),
+            Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
+        }
+    }
+}
+
+impl std::error::Error for WorkStoreError {}
+
+impl From<std::io::Error> for WorkStoreError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<sqlx::Error> for WorkStoreError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+/// Generated identity, never derived from an editable title or a target name.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct WorkId(String);
+
+impl WorkId {
+    fn new() -> Self {
+        Self(format!("work-{}", Uuid::new_v4()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for WorkId {
+    type Err = WorkStoreError;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let uuid = value
+            .strip_prefix("work-")
+            .ok_or(WorkStoreError::InvalidInput("invalid work ID"))?;
+        let parsed =
+            Uuid::parse_str(uuid).map_err(|_| WorkStoreError::InvalidInput("invalid work ID"))?;
+        if parsed.to_string() != uuid {
+            return Err(WorkStoreError::InvalidInput("invalid work ID"));
+        }
+        Ok(Self(value.to_owned()))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WorkState {
+    Provisioning,
+    Interviewing,
+}
+
+impl WorkState {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Provisioning => "provisioning",
+            Self::Interviewing => "interviewing",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "provisioning" => Ok(Self::Provisioning),
+            "interviewing" => Ok(Self::Interviewing),
+            _ => Err(WorkStoreError::InvalidStoredState(value.to_owned())),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Work {
+    pub id: WorkId,
+    pub title: String,
+    pub state: WorkState,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FirstMessage {
+    pub id: String,
+    pub work_id: WorkId,
+    pub client_request_id: String,
+    pub content: String,
+    pub created_at: String,
+}
+
+#[derive(Clone)]
+pub struct WorkStore {
+    pool: SqlitePool,
+}
+
+impl WorkStore {
+    /// Open the host-owned work index. The caller must be the trusted local
+    /// service, not an agent tool or a process inside an OpenShell sandbox.
+    pub async fn open(home: &Path) -> Result<Self> {
+        ensure_directory(home)?;
+        let home = home.canonicalize()?;
+        let state = home.join("state");
+        let engagements = state.join("engagements");
+        ensure_directory(&state)?;
+        ensure_directory(&engagements)?;
+        protect_directory(&state)?;
+        protect_directory(&engagements)?;
+
+        let database = engagements.join("index.sqlite");
+        if let Ok(metadata) = fs::symlink_metadata(&database)
+            && (metadata.file_type().is_symlink() || !metadata.is_file())
+        {
+            return Err(WorkStoreError::UnsafePath(database));
+        }
+        let options = SqliteConnectOptions::new()
+            .filename(&database)
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Full)
+            .foreign_keys(true)
+            .busy_timeout(Duration::from_secs(5));
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await?;
+        protect_file(&database)?;
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS works (\
+             id TEXT PRIMARY KEY NOT NULL, \
+             create_request_id TEXT NOT NULL UNIQUE, \
+             title TEXT NOT NULL, \
+             state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing')), \
+             created_at TEXT NOT NULL)",
+        )
+        .execute(&pool)
+        .await?;
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS messages (\
+             id TEXT PRIMARY KEY NOT NULL, \
+             work_id TEXT NOT NULL REFERENCES works(id), \
+             client_request_id TEXT NOT NULL, \
+             role TEXT NOT NULL CHECK (role = 'user'), \
+             content TEXT NOT NULL, \
+             created_at TEXT NOT NULL, \
+             UNIQUE(work_id, client_request_id))",
+        )
+        .execute(&pool)
+        .await?;
+        sqlx::query(
+            "CREATE INDEX IF NOT EXISTS messages_work_idx ON messages(work_id, created_at, id)",
+        )
+        .execute(&pool)
+        .await?;
+        Ok(Self { pool })
+    }
+
+    /// The work and its first user turn commit together before any model call.
+    /// A retry with the same request ID returns the original work. Reusing the
+    /// ID with changed message bytes is rejected.
+    pub async fn create_from_first_message(
+        &self,
+        client_request_id: &str,
+        content: &str,
+    ) -> Result<Work> {
+        validate_request_id(client_request_id)?;
+        validate_message(content)?;
+        let id = WorkId::new();
+        let title = title_from_message(content);
+        let created_at = chrono::Utc::now().to_rfc3339();
+        let mut transaction = self.pool.begin().await?;
+        let inserted = sqlx::query(
+            "INSERT INTO works (id, create_request_id, title, state, created_at) \
+             VALUES (?, ?, ?, ?, ?) \
+             ON CONFLICT(create_request_id) DO NOTHING",
+        )
+        .bind(id.as_str())
+        .bind(client_request_id)
+        .bind(&title)
+        .bind(WorkState::Provisioning.as_str())
+        .bind(&created_at)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected()
+            == 1;
+
+        if inserted {
+            sqlx::query(
+                "INSERT INTO messages (id, work_id, client_request_id, role, content, created_at) \
+                 VALUES (?, ?, ?, 'user', ?, ?)",
+            )
+            .bind(Uuid::new_v4().to_string())
+            .bind(id.as_str())
+            .bind(client_request_id)
+            .bind(content)
+            .bind(&created_at)
+            .execute(&mut *transaction)
+            .await?;
+            transaction.commit().await?;
+            return Ok(Work {
+                id,
+                title,
+                state: WorkState::Provisioning,
+                created_at,
+            });
+        }
+
+        let row = sqlx::query(
+            "SELECT w.id, w.title, w.state, w.created_at, m.content \
+             FROM works w JOIN messages m ON m.work_id = w.id \
+             AND m.client_request_id = w.create_request_id AND m.role = 'user' \
+             WHERE w.create_request_id = ?",
+        )
+        .bind(client_request_id)
+        .fetch_one(&mut *transaction)
+        .await?;
+        if row.try_get::<String, _>("content")? != content {
+            return Err(WorkStoreError::RequestConflict);
+        }
+        let work = work_from_row(&row)?;
+        transaction.commit().await?;
+        Ok(work)
+    }
+
+    pub async fn get(&self, id: &WorkId) -> Result<Option<Work>> {
+        let row = sqlx::query("SELECT id, title, state, created_at FROM works WHERE id = ?")
+            .bind(id.as_str())
+            .fetch_optional(&self.pool)
+            .await?;
+        row.as_ref().map(work_from_row).transpose()
+    }
+
+    pub async fn list(&self) -> Result<Vec<Work>> {
+        let rows = sqlx::query(
+            "SELECT id, title, state, created_at FROM works ORDER BY created_at DESC, id DESC",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(work_from_row).collect()
+    }
+
+    pub async fn first_message(&self, id: &WorkId) -> Result<Option<FirstMessage>> {
+        let row = sqlx::query(
+            "SELECT m.id, m.work_id, m.client_request_id, m.content, m.created_at \
+             FROM messages m JOIN works w ON w.id = m.work_id \
+             AND w.create_request_id = m.client_request_id AND m.role = 'user' \
+             WHERE m.work_id = ?",
+        )
+        .bind(id.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|row| {
+            Ok(FirstMessage {
+                id: row.try_get("id")?,
+                work_id: row.try_get::<String, _>("work_id")?.parse()?,
+                client_request_id: row.try_get("client_request_id")?,
+                content: row.try_get("content")?,
+                created_at: row.try_get("created_at")?,
+            })
+        })
+        .transpose()
+    }
+}
+
+fn work_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Work> {
+    Ok(Work {
+        id: row.try_get::<String, _>("id")?.parse()?,
+        title: row.try_get("title")?,
+        state: WorkState::parse(&row.try_get::<String, _>("state")?)?,
+        created_at: row.try_get("created_at")?,
+    })
+}
+
+fn validate_request_id(value: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > MAX_REQUEST_ID_BYTES {
+        return Err(WorkStoreError::InvalidInput(
+            "request ID must be 1 to 128 bytes",
+        ));
+    }
+    if value.chars().any(char::is_control) {
+        return Err(WorkStoreError::InvalidInput(
+            "request ID contains a control character",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_message(value: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > MAX_MESSAGE_BYTES {
+        return Err(WorkStoreError::InvalidInput(
+            "first message must be 1 to 1048576 bytes",
+        ));
+    }
+    Ok(())
+}
+
+fn title_from_message(value: &str) -> String {
+    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    normalized.chars().take(MAX_TITLE_CHARS).collect()
+}
+
+fn ensure_directory(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => Ok(()),
+        Ok(_) => Err(WorkStoreError::UnsafePath(path.to_path_buf())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(path)?;
+            let metadata = fs::symlink_metadata(path)?;
+            if metadata.is_dir() && !metadata.file_type().is_symlink() {
+                Ok(())
+            } else {
+                Err(WorkStoreError::UnsafePath(path.to_path_buf()))
+            }
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(unix)]
+fn protect_directory(path: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn protect_directory(_path: &Path) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(unix)]
+fn protect_file(path: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn protect_file(_path: &Path) -> Result<()> {
+    Ok(())
+}
