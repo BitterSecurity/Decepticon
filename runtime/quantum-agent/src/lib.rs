@@ -46,6 +46,7 @@ pub mod work_execution_graph;
 pub mod work_intake;
 pub mod work_run_owner;
 pub mod work_service;
+pub mod work_start;
 pub mod work_stdio;
 pub mod work_store;
 pub mod workflow;

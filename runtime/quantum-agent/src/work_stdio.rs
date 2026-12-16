@@ -8,6 +8,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::{
     work_intake::IntakeEngine,
     work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
+    work_start::{StartCoordinator, StartStatus},
     work_store::{
         RoeApproval, RoeCandidate, ScopeDraft, WorkId, WorkRunEventData, WorkStore, WorkStoreError,
     },
@@ -65,6 +66,16 @@ enum Request {
         id: String,
         after_sequence: i64,
         limit: u32,
+    },
+    RunStart {
+        id: String,
+        request_id: String,
+        candidate_id: String,
+        displayed_sha: String,
+    },
+    RunStartStatus {
+        id: String,
+        request_id: String,
     },
 }
 
@@ -158,6 +169,7 @@ enum Payload {
     RoeApproval(RoeApprovalView),
     RoeApprovalStatus(RoeApprovalStatusView),
     RunObservation(RunObservationView),
+    RunStart(StartStatus),
 }
 
 #[derive(Serialize)]
@@ -191,6 +203,7 @@ fn found<T>(value: Option<T>) -> Result<T, Reply> {
 async fn dispatch(
     store: &WorkStore,
     engine: &IntakeEngine,
+    starts: &StartCoordinator,
     request: Request,
 ) -> Result<Payload, Reply> {
     let map = |e| match e {
@@ -339,6 +352,28 @@ async fn dispatch(
                     .collect(),
             }))
         }
+        Request::RunStart {
+            id: raw,
+            request_id,
+            candidate_id,
+            displayed_sha,
+        } => {
+            let work_id = id(&raw)?;
+            let status = match starts
+                .start(work_id, request_id.clone(), candidate_id, displayed_sha)
+                .await
+            {
+                Ok(status) => status,
+                Err(code) => StartStatus::Rejected { request_id, code },
+            };
+            Ok(Payload::RunStart(status))
+        }
+        Request::RunStartStatus {
+            id: raw,
+            request_id,
+        } => Ok(Payload::RunStart(
+            starts.status(&id(&raw)?, &request_id).await,
+        )),
     }
 }
 
@@ -389,6 +424,7 @@ pub async fn serve(store: WorkStore) -> std::io::Result<()> {
         .await
         .map_err(std::io::Error::other)?;
     let engine = IntakeEngine::from_env(store.clone());
+    let starts = StartCoordinator::new(store.clone());
     engine.resume_pending().await;
     let mut input = tokio::io::stdin();
     let mut output = tokio::io::stdout();
@@ -397,11 +433,44 @@ pub async fn serve(store: WorkStore) -> std::io::Result<()> {
         let request: Request = serde_json::from_slice(&bytes).map_err(|_| {
             std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid work request")
         })?;
-        let reply = match dispatch(&store, &engine, request).await {
+        let reply = match dispatch(&store, &engine, &starts, request).await {
             Ok(ok) => Reply::Ok { ok },
             Err(error) => error,
         };
         write_frame(&mut output, &reply).await?;
     }
+    starts.shutdown().await;
     Ok(())
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn invalid_start_is_a_definite_rejection_receipt() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let engine = IntakeEngine::from_env(store.clone());
+        let starts = StartCoordinator::new(store.clone());
+        let request_id = uuid::Uuid::new_v4().to_string();
+        let result = dispatch(
+            &store,
+            &engine,
+            &starts,
+            Request::RunStart {
+                id: "work-550e8400-e29b-41d4-a716-446655440000".into(),
+                request_id: request_id.clone(),
+                candidate_id: "invalid".into(),
+                displayed_sha: "0".repeat(64),
+            },
+        )
+        .await
+        .unwrap_or_else(|_| panic!("valid work ID must yield a Start receipt"));
+        let wire = serde_json::to_value(Reply::Ok { ok: result }).unwrap();
+        assert_eq!(wire["ok"]["state"], "rejected");
+        assert_eq!(wire["ok"]["request_id"], request_id);
+        assert_eq!(wire["ok"]["code"], "invalid_input");
+        starts.shutdown().await;
+    }
 }

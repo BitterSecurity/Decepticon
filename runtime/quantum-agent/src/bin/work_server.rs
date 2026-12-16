@@ -61,7 +61,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if port.is_none() {
         let store = WorkStore::open(&home).await?;
         let _lease = store.acquire_server_lease()?;
-        store.mark_interrupted_claims().await?;
         return Ok(work_stdio::serve(store).await?);
     }
     let mut secret = [0u8; 32];

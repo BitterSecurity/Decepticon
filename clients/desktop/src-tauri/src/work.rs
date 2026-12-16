@@ -194,6 +194,35 @@ enum Request {
         after_sequence: i64,
         limit: u32,
     },
+    RunStart {
+        id: String,
+        request_id: String,
+        candidate_id: String,
+        displayed_sha: String,
+    },
+    RunStartStatus {
+        id: String,
+        request_id: String,
+    },
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub(crate) enum RunStartView {
+    Preparing {
+        request_id: String,
+    },
+    Claimed {
+        request_id: String,
+        intent_id: String,
+    },
+    Rejected {
+        request_id: String,
+        code: String,
+    },
+    Unknown {
+        request_id: String,
+    },
 }
 
 #[derive(Deserialize, Serialize)]
@@ -561,7 +590,45 @@ pub(crate) async fn work_run_observe(
     if after_sequence < 0 || !(1..=4).contains(&limit) {
         return Err("Invalid run event page.".into());
     }
-    runtime.request(Request::RunObserve { id: work_id(&id)?, after_sequence, limit }).await
+    runtime
+        .request(Request::RunObserve {
+            id: work_id(&id)?,
+            after_sequence,
+            limit,
+        })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_run_start(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    request_id: String,
+    candidate_id: String,
+    displayed_sha: String,
+) -> Result<RunStartView, String> {
+    runtime
+        .request(Request::RunStart {
+            id: work_id(&id)?,
+            request_id,
+            candidate_id,
+            displayed_sha,
+        })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_run_start_status(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    request_id: String,
+) -> Result<RunStartView, String> {
+    runtime
+        .request(Request::RunStartStatus {
+            id: work_id(&id)?,
+            request_id,
+        })
+        .await
 }
 
 #[cfg(test)]

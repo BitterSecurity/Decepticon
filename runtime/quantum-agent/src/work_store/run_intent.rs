@@ -76,6 +76,16 @@ fn decode(row: sqlx::sqlite::SqliteRow) -> Result<WorkRunIntent> {
 }
 
 impl WorkStore {
+    /// Close the exact intent when claiming fails or its post-claim check fails.
+    pub async fn mark_failed_claim_attention(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+    ) -> Result<bool> {
+        let changed = sqlx::query("UPDATE work_run_intents SET state = 'needs_attention' WHERE work_id = ? AND id = ? AND state IN ('pending', 'claimed')")
+            .bind(work_id.as_str()).bind(intent_id).execute(&self.pool).await?.rows_affected();
+        Ok(changed == 1)
+    }
     pub(crate) async fn begin_claim_execution(&self, claim: &ClaimedWorkRun) -> Result<bool> {
         let changed = sqlx::query("INSERT INTO work_run_invocations (intent_id, generation, started_at) SELECT id, run_generation, ? FROM work_run_intents WHERE id = ? AND work_id = ? AND state = 'claimed' AND run_generation = ? AND run_generation IS NOT NULL ON CONFLICT(intent_id) DO NOTHING")
             .bind(Utc::now().to_rfc3339())
