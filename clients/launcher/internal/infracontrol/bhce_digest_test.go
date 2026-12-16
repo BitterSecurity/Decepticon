@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+func cgroupMountInfo(t *testing.T, root, mountRoot string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "mountinfo")
+	line := "1 0 0:1 " + mountRoot + " " + root + " rw - cgroup2 cgroup rw\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestBHCECgroupMemoryAvailable(t *testing.T) {
 	dir := t.TempDir()
 	membership := filepath.Join(t.TempDir(), "cgroup")
@@ -17,7 +27,7 @@ func TestBHCECgroupMemoryAvailable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := bhceCgroupMemoryAvailable(dir, membership)
+	got, err := bhceCgroupMemoryAvailable(dir, membership, cgroupMountInfo(t, dir, "/"))
 	if err != nil || got != 536870912 {
 		t.Fatalf("available=%d error=%v", got, err)
 	}
@@ -37,7 +47,7 @@ func TestBHCECgroupV1MemoryAvailable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := bhceCgroupMemoryAvailable(filepath.Dir(dir), membership)
+	got, err := bhceCgroupMemoryAvailable(filepath.Dir(dir), membership, cgroupMountInfo(t, dir, "/"))
 	if err != nil || got != 536870912 {
 		t.Fatalf("available=%d error=%v", got, err)
 	}
@@ -61,14 +71,39 @@ func TestBHCECgroupNestedLimitAndTraversal(t *testing.T) {
 	if err := os.WriteFile(membership, []byte("0::/nested\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := bhceCgroupMemoryAvailable(root, membership)
+	got, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/"))
 	if err != nil || got != 536870912 {
 		t.Fatalf("nested available=%d error=%v", got, err)
 	}
 	if err := os.WriteFile(membership, []byte("0::/../../escape\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bhceCgroupMemoryAvailable(root, membership); err == nil {
+	if _, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/")); err == nil {
 		t.Fatal("traversal accepted")
+	}
+}
+
+func TestBHCECgroupMountRootMapsProcessPath(t *testing.T) {
+	root := t.TempDir()
+	membership := filepath.Join(t.TempDir(), "cgroup")
+	if err := os.WriteFile(membership, []byte("0::/runner/work\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, value := range map[string]string{
+		"memory.max": "max\n", "memory.current": "0\n",
+		"work/memory.max": "2147483648\n", "work/memory.current": "1610612736\n",
+	} {
+		file := filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The mount exposes /runner as its root, so /runner/work is root/work.
+	got, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/runner"))
+	if err != nil || got != 536870912 {
+		t.Fatalf("mapped available=%d error=%v", got, err)
 	}
 }
