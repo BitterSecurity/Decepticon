@@ -9,6 +9,8 @@ the first LLM call.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import httpx
 import pytest
 
@@ -201,6 +203,21 @@ def _transport(handler):
 
 
 class TestPreflight:
+    def test_explicit_remote_priority_does_not_block_on_local_fallback(self):
+        def handler(request):
+            return httpx.Response(503)
+
+        inventory = SimpleNamespace(
+            resolved_chain=[AuthMethod.OPENAI_API, AuthMethod.OLLAMA_LOCAL],
+            priority_explicit=True,
+        )
+        report = preflight_model_configuration(
+            transport=_transport(handler), inventory_fn=lambda: inventory
+        )
+        assert report.checked_methods == []
+        assert len(report.warnings) == 1
+        assert "Ollama fallback will likely fail" in report.warnings[0]
+
     def test_no_configured_method_fails_fast(self, monkeypatch):
         monkeypatch.setenv("LMSTUDIO_API_BASE", "http://host.docker.internal:1234/v1")
         monkeypatch.setenv("LMSTUDIO_MODEL", "your-lmstudio-model-here")
