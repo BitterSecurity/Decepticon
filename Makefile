@@ -138,7 +138,20 @@ dogfood: launcher
 	@ln -sfn $(CURDIR)/.env.example        $(DOGFOOD_HOME)/.env.example
 	@echo ""
 	@echo "[dogfood] Building images from local code (tag :dev)..."
-	DECEPTICON_VERSION=dev $(COMPOSE) --profile cli --profile openshell build
+	# Render-only placeholders: no .env exists until the launcher onboards
+	# into .dogfood, and Compose requires every installation secret even
+	# for build. Never persisted and never starts a service (same pattern
+	# as the installers' pre-onboard pull).
+	DECEPTICON_VERSION=dev \
+	LITELLM_MASTER_KEY=decepticon-render-only-placeholder \
+	LITELLM_SALT_KEY=decepticon-render-only-placeholder \
+	POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+	NEO4J_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_NEO4J_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_DEFAULT_ADMIN_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_JWT_SIGNING_KEY=decepticon-render-only-placeholder \
+	$(COMPOSE) --profile cli --profile openshell build
 	@echo ""
 	@echo "[dogfood] Launching ./$(LAUNCHER_BIN) (DECEPTICON_HOME=$(DOGFOOD_HOME))"
 	@echo ""
