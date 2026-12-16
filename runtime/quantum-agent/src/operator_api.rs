@@ -13,7 +13,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use crate::agent::intake;
 
-mod roe_preflight;
+pub(crate) mod roe_preflight;
 
 const MAX_ROE_BYTES: usize = 1_048_576;
 // These are the two OSS bundles in the Python graph manifest. Their order is

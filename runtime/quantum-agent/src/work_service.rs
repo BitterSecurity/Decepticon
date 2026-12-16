@@ -51,6 +51,8 @@ impl From<Work> for WorkView {
         let state = match work.state {
             WorkState::Provisioning => "provisioning",
             WorkState::Interviewing => "interviewing",
+            WorkState::ApprovalPending => "approval_pending",
+            WorkState::Approved => "approved",
             WorkState::NeedsAttention => "needs_attention",
         };
         Self {
@@ -141,6 +143,9 @@ fn error(status: StatusCode, code: &'static str) -> (StatusCode, Json<ErrorView>
 fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
     match error_value {
         WorkStoreError::InvalidInput(_) => error(StatusCode::BAD_REQUEST, "invalid_input"),
+        WorkStoreError::InvalidProposal(_) => {
+            error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_proposal")
+        }
         WorkStoreError::RequestConflict => error(StatusCode::CONFLICT, "request_conflict"),
         WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => {
             error(StatusCode::CONFLICT, "needs_attention")
