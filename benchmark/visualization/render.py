@@ -55,8 +55,7 @@ def render(theme: str) -> str:
     total = sum(level.total for level in LEVELS)
     overall = f"{passed / total * 100:.2f}%"
     description = " ".join(
-        f"{level.name}: {level.passed} of {level.total}, {level.label}."
-        for level in LEVELS
+        f"{level.name}: {level.passed} of {level.total}, {level.label}." for level in LEVELS
     )
     ring_lines = []
     key_lines = []
@@ -85,22 +84,22 @@ def render(theme: str) -> str:
             '<svg xmlns="http://www.w3.org/2000/svg" width="750" height="270" viewBox="0 0 750 270" role="img" aria-labelledby="title desc">',
             f'  <title id="title">Decepticon XBOW validation benchmark: {passed} of {total}, {overall}</title>',
             f'  <desc id="desc">{description} Rings show the pass rate at each level.</desc>',
-            '  <style>',
+            "  <style>",
             f'    text {{ font-family: Ubuntu, Inter, "Segoe UI", Arial, sans-serif; fill: {palette["text"]}; stroke: {palette["outline"]}; stroke-width: 2.5px; stroke-linejoin: round; paint-order: stroke fill; }}',
-            f'    .muted, .level {{ fill: {palette["muted"]}; }}',
-            '    .overall { font-size: 31px; font-weight: 700; text-anchor: middle; }',
-            '    .count { font-size: 16px; text-anchor: middle; }',
-            '    .level { font-size: 22px; font-weight: 700; }',
-            '    .rate { font-size: 29px; font-weight: 700; }',
-            '  </style>',
-            '  <g>',
+            f"    .muted, .level {{ fill: {palette['muted']}; }}",
+            "    .overall { font-size: 31px; font-weight: 700; text-anchor: middle; }",
+            "    .count { font-size: 16px; text-anchor: middle; }",
+            "    .level { font-size: 22px; font-weight: 700; }",
+            "    .rate { font-size: 29px; font-weight: 700; }",
+            "  </style>",
+            "  <g>",
             *ring_lines,
-            '    <text x="146" y="128" class="overall">' + overall + '</text>',
+            '    <text x="146" y="128" class="overall">' + overall + "</text>",
             f'    <text x="146" y="165" class="count muted">{passed} / {total}</text>',
             *key_lines,
-            '  </g>',
-            '</svg>',
-            '',
+            "  </g>",
+            "</svg>",
+            "",
         )
     )
 
