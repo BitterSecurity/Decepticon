@@ -173,6 +173,10 @@ fn provision_filesystem(
 
 #[cfg(not(any(target_os = "linux", windows)))]
 impl PublishedWorkPaths {
+    fn verify_roe(&self, _paths: &WorkPaths, _bytes: &[u8]) -> Result<()> {
+        Err(WorkStoreError::UnsupportedPublication)
+    }
+
     fn publish_roe(&self, _paths: &WorkPaths, _bytes: &[u8]) -> Result<()> {
         Err(WorkStoreError::UnsupportedPublication)
     }

@@ -47,7 +47,7 @@ impl PublishedWorkPaths {
             return Err(WorkStoreError::NeedsAttention);
         }
         let mut actual = Vec::new();
-        file.read_to_end(&mut actual)?;
+        file.take(bytes.len() as u64 + 1).read_to_end(&mut actual)?;
         if actual != bytes {
             return Err(WorkStoreError::NeedsAttention);
         }
@@ -90,7 +90,7 @@ impl PublishedWorkPaths {
             return Err(WorkStoreError::NeedsAttention);
         }
         let mut actual = Vec::new();
-        file.read_to_end(&mut actual)?;
+        file.take(bytes.len() as u64 + 1).read_to_end(&mut actual)?;
         if actual != bytes {
             return Err(WorkStoreError::NeedsAttention);
         }
