@@ -105,11 +105,14 @@ impl WorkStore {
             let document = revision.document_uuid.to_string();
             let encoded = serde_json::to_vec(saved)
                 .map_err(|_| WorkStoreError::InvalidInput("invalid artifact revision"))?;
-            let existing = sqlx::query("SELECT revision_json FROM work_artifact_revisions WHERE work_id = ? AND document_uuid = ? AND revision = ?")
+            let existing = sqlx::query("SELECT revision_json, revision_hash, content_hash FROM work_artifact_revisions WHERE work_id = ? AND document_uuid = ? AND revision = ?")
                 .bind(claim.intent.work_id.as_str()).bind(&document).bind(number).fetch_optional(&mut *tx).await?;
             if let Some(row) = existing {
-                if row.get::<Vec<u8>, _>("revision_json") != encoded {
-                    return Err(WorkStoreError::RequestConflict);
+                if row.get::<Vec<u8>, _>("revision_json") != encoded
+                    || row.get::<String, _>("revision_hash") != sha256_hex(&encoded)
+                    || row.get::<String, _>("content_hash") != revision.content_hash
+                {
+                    return Err(WorkStoreError::NeedsAttention);
                 }
             } else {
                 sqlx::query("INSERT INTO work_artifact_revisions (work_id, document_uuid, revision, intent_id, generation, content_hash, revision_hash, revision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -388,6 +391,76 @@ mod tests {
                 .len(),
             2
         );
+    }
+
+    #[tokio::test]
+    async fn final_projection_rejects_corrupt_pending_revision_without_ending_run() {
+        for column in ["revision_hash", "content_hash"] {
+            let home = tempfile::tempdir().unwrap();
+            let store = WorkStore::open(home.path()).await.unwrap();
+            let claim = claimed_fixture(&store, column).await;
+            assert!(store.begin_claim_execution(&claim).await.unwrap());
+            let registry = two_revision_finding();
+            let artifact = registry.artifacts.values().next().unwrap();
+            let first = crate::artifact::Artifact {
+                draft: artifact.revisions[0].draft.clone(),
+                revisions: artifact.revisions[..1].to_vec(),
+                ..artifact.clone()
+            };
+            store
+                .prepare_artifact_revision(&claim, &first)
+                .await
+                .unwrap();
+            let query = match column {
+                "revision_hash" => {
+                    "UPDATE work_artifact_revisions SET revision_hash = 'corrupt' WHERE work_id = ?"
+                }
+                _ => {
+                    "UPDATE work_artifact_revisions SET content_hash = 'corrupt' WHERE work_id = ?"
+                }
+            };
+            sqlx::query(query)
+                .bind(claim.intent.work_id.as_str())
+                .execute(&store.pool)
+                .await
+                .unwrap();
+            assert!(matches!(
+                store
+                    .finish_claim_success_with_artifacts(&claim, &registry)
+                    .await,
+                Err(WorkStoreError::NeedsAttention)
+            ));
+            assert_eq!(
+                store
+                    .latest_run_snapshot(&claim.intent.work_id)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .state,
+                "claimed"
+            );
+            assert!(
+                store
+                    .run_events(
+                        &claim.intent.work_id,
+                        &claim.intent.id,
+                        &claim.generation,
+                        0,
+                        10
+                    )
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            let count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM work_artifact_revisions WHERE work_id = ?",
+            )
+            .bind(claim.intent.work_id.as_str())
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+            assert_eq!(count, 1);
+        }
     }
 
     #[tokio::test]
