@@ -5,7 +5,16 @@ mod work;
 use tauri::{Manager, path::BaseDirectory};
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    builder
         .setup(|app| {
             let binary = if cfg!(debug_assertions) {
                 if let Some(path) = std::env::var_os("DECEPTICON_DESKTOP_WORK_SERVER") {

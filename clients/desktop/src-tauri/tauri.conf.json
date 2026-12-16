@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Decepticon",
         "width": 1120,
         "height": 780,
