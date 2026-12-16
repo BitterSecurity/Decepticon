@@ -6,7 +6,7 @@ use std::{
     path::PathBuf,
 };
 
-use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
+use decepticon_quantum_runtime::{work_intake::IntakeEngine, work_service, work_store::WorkStore};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -33,9 +33,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
+    store.mark_interrupted_intake().await?;
+    let intake = IntakeEngine::from_env(store.clone());
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
-    axum::serve(listener, work_service::router(store, secret)).await?;
+    intake.resume_pending().await;
+    axum::serve(
+        listener,
+        work_service::router_with_intake(store, secret, intake),
+    )
+    .await?;
     Ok(())
 }

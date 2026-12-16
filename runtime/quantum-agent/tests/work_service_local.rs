@@ -382,3 +382,64 @@ async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
     invalid.stdin.take().unwrap().write_all(&[7; 31]).unwrap();
     assert!(!invalid.wait().unwrap().success());
 }
+
+#[tokio::test]
+async fn binary_restart_marks_claimed_intake_uncertain_without_replaying() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("first", "Assess example.com")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let claimed = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(claimed.state, "running");
+    drop(store);
+
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        sender
+            .send(BufReader::new(stdout).read_line(&mut line).map(|_| line))
+            .unwrap();
+    });
+    let line = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .unwrap()
+        .unwrap();
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    let url = format!(
+        "http://127.0.0.1:{port}/v1/works/{}/intake-turns",
+        work.id.as_str()
+    );
+    let turns: Vec<serde_json::Value> = client()
+        .get(url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(turns.len(), 1);
+    assert_eq!(turns[0]["state"], "uncertain");
+    assert_eq!(turns[0]["assistant_content"], serde_json::Value::Null);
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
