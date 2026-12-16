@@ -445,6 +445,28 @@ impl WorkStore {
         if work_state != WorkState::Interviewing.as_str() {
             return Err(WorkStoreError::NeedsAttention);
         }
+        let existing = sqlx::query(
+            "SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, created_at \
+             FROM intake_turns WHERE work_id = ? AND client_request_id = ?",
+        )
+        .bind(work_id.as_str())
+        .bind(client_request_id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        if let Some(row) = existing {
+            if row.try_get::<String, _>("user_content")? != content {
+                return Err(WorkStoreError::RequestConflict);
+            }
+            return Ok(Some(intake_turn_from_row(&row)?));
+        }
+        let approved: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM roe_approvals WHERE work_id = ?")
+                .bind(work_id.as_str())
+                .fetch_one(&mut *transaction)
+                .await?;
+        if approved != 0 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query(
             "INSERT INTO intake_turns (id, work_id, client_request_id, user_content, state, created_at, updated_at) \

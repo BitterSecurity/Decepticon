@@ -294,12 +294,15 @@ impl WorkStore {
         } else {
             None
         };
-        let context_turn_sequence: i64 =
-            sqlx::query_scalar("SELECT MAX(sequence) FROM intake_turns WHERE work_id = ?")
+        let (context_turn_sequence, context_state): (i64, String) =
+            sqlx::query_as("SELECT sequence, state FROM intake_turns WHERE work_id = ? ORDER BY sequence DESC LIMIT 1")
                 .bind(work_id.as_str())
-                .fetch_one(&mut *transaction)
+                .fetch_optional(&mut *transaction)
                 .await?
                 .ok_or(WorkStoreError::NeedsAttention)?;
+        if context_state != "completed" {
+            return Err(WorkStoreError::NeedsAttention);
+        }
         let version: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(version), 0) + 1 FROM roe_candidates WHERE work_id = ?",
         )
@@ -449,6 +452,23 @@ mod tests {
             prohibited_actions: vec![],
             permitted_actions: vec![],
         };
+        assert!(matches!(
+            store.propose_roe_draft(&work.id, &draft).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        let first_turn = store
+            .claim_intake_turn(&work.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(
+            store.propose_roe_draft(&work.id, &draft).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        store
+            .complete_intake_turn(&first_turn, "Scope reviewed.")
+            .await
+            .unwrap();
         let first = store.propose_roe_draft(&work.id, &draft).await.unwrap();
         let preview: serde_json::Value = serde_json::from_slice(&first.document).unwrap();
         assert_eq!(
@@ -463,21 +483,6 @@ mod tests {
             store.latest_roe_candidate(&work.id).await.unwrap(),
             Some(second)
         );
-        assert!(matches!(
-            store
-                .approve_roe(&work.id, &second.id, &second.sha256)
-                .await,
-            Err(WorkStoreError::NeedsAttention)
-        ));
-        let first_turn = store
-            .claim_intake_turn(&work.id, "test-model")
-            .await
-            .unwrap()
-            .unwrap();
-        store
-            .complete_intake_turn(&first_turn, "Scope reviewed.")
-            .await
-            .unwrap();
         let next_turn = store
             .submit_intake_turn(&work.id, "changed-scope", "Exclude staging.example.test")
             .await
@@ -542,6 +547,25 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(operator, operator_identity(home.path()).unwrap());
+        assert!(matches!(
+            store
+                .submit_intake_turn(&work.id, "after-approval", "Change targets")
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        assert_eq!(
+            store.reconcile_roe_approval(&work.id).await.unwrap(),
+            approved
+        );
+        assert_eq!(
+            store
+                .submit_intake_turn(&work.id, "changed-scope", "Exclude staging.example.test")
+                .await
+                .unwrap()
+                .unwrap()
+                .id,
+            next_turn.id
+        );
         assert!(store.propose_roe_draft(&work.id, &draft).await.is_err());
         sqlx::query("UPDATE roe_approvals SET policy_sha256 = 'stale' WHERE work_id = ?")
             .bind(work.id.as_str())
@@ -562,7 +586,6 @@ mod tests {
             .await
             .unwrap();
         store.provision(&other.id).await.unwrap();
-        let candidate = store.propose_roe_draft(&other.id, &draft).await.unwrap();
         let other_turn = store
             .claim_intake_turn(&other.id, "test-model")
             .await
@@ -572,6 +595,7 @@ mod tests {
             .complete_intake_turn(&other_turn, "Scope reviewed.")
             .await
             .unwrap();
+        let candidate = store.propose_roe_draft(&other.id, &draft).await.unwrap();
         let occupied = home
             .path()
             .join("workspace")
