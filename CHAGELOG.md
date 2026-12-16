@@ -14,6 +14,9 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs: map desktop and Quantum stack integration ([PR #1519](https://github.com/BitterSecurity/Decepticon/pull/1519)).
+- fix\(ci\): validate scripts and config changes in Python lane ([PR #1517](https://github.com/BitterSecurity/Decepticon/pull/1517)).
+- fix\(deps\): update Vite and telemetry audit lockfiles ([PR #1518](https://github.com/BitterSecurity/Decepticon/pull/1518)).
 - fix\(opplan\): persist failed specialist dispatch outcomes ([PR #1513](https://github.com/BitterSecurity/Decepticon/pull/1513)).
 - fix\(search\): require verifier provenance for candidate closure ([PR #1511](https://github.com/BitterSecurity/Decepticon/pull/1511)).
 - fix\(search\): explain exhausted candidate status repairs ([PR #1508](https://github.com/BitterSecurity/Decepticon/pull/1508)).
