@@ -409,12 +409,14 @@ async fn get_roe_approval(
     Path(id): Path<String>,
 ) -> ApiResult<Json<RoeApprovalView>> {
     Ok(Json(
-        state
-            .store
-            .reconcile_roe_approval(&parse_id(&id)?)
-            .await
-            .map_err(store_error)?
-            .into(),
+        found(
+            state
+                .store
+                .roe_approval(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
     ))
 }
 

@@ -100,6 +100,10 @@ async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
     assert_eq!(latest, candidate);
     let approval_url = format!("{url}/v1/works/{}/roe-approval", work.id.as_str());
     assert_eq!(
+        client().get(&approval_url).send().await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
         client()
             .post(&approval_url)
             .json(&json!({"candidate_id":candidate.id,"displayed_sha":"bad"}))
