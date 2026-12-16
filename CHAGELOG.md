@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(work-store\): publish Windows work paths without replacement ([PR #1477](https://github.com/BitterSecurity/Decepticon/pull/1477)).
+- feat\(work-store\): protect native Windows host state on current store ([PR #1476](https://github.com/BitterSecurity/Decepticon/pull/1476)).
 - feat\(blue\): add bounded observation pages and loopback API ([PR #1474](https://github.com/BitterSecurity/Decepticon/pull/1474)).
 - feat\(engagement\): transition verified work paths to interviewing ([PR #1473](https://github.com/BitterSecurity/Decepticon/pull/1473)).
 - Remove unapproved Refuseless sponsor banner ([PR #1472](https://github.com/BitterSecurity/Decepticon/pull/1472)).
