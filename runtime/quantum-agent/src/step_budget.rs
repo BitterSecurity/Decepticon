@@ -278,9 +278,10 @@ mod tests {
             )
             .expect("graph"),
         );
+        let saver = Saver::memory();
         let output = invoke_v2(
             &graph,
-            &Saver::memory(),
+            &saver,
             "graph-headroom",
             Input::Value(json!({"messages":[messages::human("start", None)]})),
             &RunOpts {
@@ -291,12 +292,34 @@ mod tests {
         .await
         .expect("graph finishes before recursion limit");
 
-        let calls = calls.lock().expect("calls");
-        assert!(calls.iter().any(|call| call.tools > 0));
-        let final_call = calls.last().expect("final call");
+        let recorded = calls.lock().expect("calls");
+        assert!(recorded.iter().any(|call| call.tools > 0));
+        let final_call = recorded.last().expect("final call");
         assert_eq!(final_call.tools, 0);
         assert_eq!(final_call.tool_choice, None);
         assert!(final_call.graph_note);
         assert!(output.value.to_string().contains("final answer"));
+
+        // A new turn reuses the saved graph thread. Its absolute stop advances,
+        // while the runway must still scale with this invocation's limit.
+        let prior_calls = recorded.len();
+        drop(recorded);
+        let resumed = invoke_v2(
+            &graph,
+            &saver,
+            "graph-headroom",
+            Input::Value(json!({"messages":[messages::human("follow up", None)]})),
+            &RunOpts {
+                recursion_limit: 12,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("checkpointed follow-up finishes before recursion limit");
+        let recorded = calls.lock().expect("calls");
+        let follow_up = &recorded[prior_calls..];
+        assert!(follow_up.iter().any(|call| call.tools > 0));
+        assert_eq!(follow_up.last().expect("follow-up final call").tools, 0);
+        assert!(resumed.value.to_string().contains("final answer"));
     }
 }
