@@ -36,7 +36,7 @@ export function App() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState("");
-  const [panel, setPanel] = useState(true);
+  const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -163,9 +163,9 @@ export function App() {
   }
 
   return <div className="desktop-frame">
-    <div className="window-strip"><span>DECEPTICON</span><span>Local work</span></div>
+    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span>DECEPTICON</span><span className="toolbar-location">Local work</span></div></header>
     <aside className="desktop-rail" data-expanded={rail} aria-label="Work navigation">
-      <button className="mark" aria-label="Expand navigation" onClick={() => setRail(!rail)}><AgentAvatar definition={coordinator} color="#b84150" size={32} label="Decepticon" still /></button>
+      <button className="mark" aria-label="New Decepticon work" title="New work" onClick={() => { selectWork(null); setError(""); }}><span className="brand-mark">D</span>{rail && <strong>Decepticon</strong>}</button>
       <button className="rail-action" title="New work" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New work"}</button>
       <div className="rail-rule" />
       {works.map(work => <button key={work.id} className="rail-work" aria-current={selected === work.id || undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}
@@ -174,11 +174,10 @@ export function App() {
     <main className="workspace-surface" data-panel={panel}>
       <WorkGlassUnderlay />
       <section className="conversation" aria-label="Decepticon work conversation">
-        <header className="conversation-header"><div><span className="eyebrow">WORKSPACE</span><h1>{active?.title ?? "New work"}</h1></div><button ref={panelTrigger} className="text-button" onClick={openPanel} aria-label="Show work details">Work details</button></header>
+        <header className="conversation-header"><div className="conversation-title"><span className="eyebrow">WORKSPACE</span><h1>{active?.title ?? "New work"}</h1></div><div className="companion-identity"><AgentAvatar definition={coordinator} color="#b84150" size={130} label="Decepticon" still /><span className="presence"><span className="presence-dot" />Ready to listen</span>{!active && <div className="welcome-hero"><h2>What would you like to assess?</h2><p>Tell Decepticon about an authorized engagement. Your first message creates a local work.</p></div>}</div><button ref={panelTrigger} className="text-button" onClick={openPanel} aria-label="Show work details" aria-expanded={panel}>Work details</button></header>
         {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
         <div ref={transcript} className="transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
           <div ref={content} className="transcript-content">
-            {!active && <div className="welcome"><AgentAvatar definition={coordinator} color="#b84150" size={65} label="Decepticon" still /><h2>What would you like to assess?</h2><p>Tell Decepticon about an authorized engagement. Your first message creates a local work.</p></div>}
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
             {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
@@ -186,7 +185,7 @@ export function App() {
         </div>
         <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>
       </section>
-      {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Decepticon</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-avatar"><AgentAvatar definition={coordinator} color="#b84150" size={94} label="Decepticon" still /><p>Waiting for you</p></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
+      {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Work details</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
     </main>
   </div>;
 }
