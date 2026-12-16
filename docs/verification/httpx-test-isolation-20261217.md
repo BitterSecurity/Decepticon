@@ -13,5 +13,8 @@ The three handler tests now use `patch.dict("sys.modules", ...)` only while load
 | Same directory after all three stub fixes | Collection failed: two errors; Gemini could not import `http_client`, and the subsequent OAuth module was partial. |
 | Five directly affected test modules after all fixes | 76 passed, exit 0. |
 | Broader directory after all fixes | Printed `620 passed, 3 warnings in 20.41s`, but a Ctrl+C sent after the summary produced a KeyboardInterrupt trace. Exit status was not captured separately; treat this run as inconclusive. |
+| `timeout 120 uv run --extra mcp pytest -q packages/decepticon/tests/unit/llm` rerun | 871 passed, 3 deprecation warnings, exit 0 in 17.59s. The test directory collected and finished cleanly in one process. |
+| `uv run ruff check` and `uv run ruff format --check` on the four changed Python tests | Passed; all four files already formatted. |
+| `git diff --check` | Passed. |
 
-The local `uv` version warns that it does not recognize the repository's `exclude-dependencies` setting. It installed locked dependencies and ran the focused tests. The broader directory should be rerun to a clean exit when disk headroom permits. No user data or shared cache was removed.
+The local `uv` version warns that it does not recognize the repository's `exclude-dependencies` setting. It installed locked dependencies and ran the focused tests. The later broad rerun exited cleanly. No user data or shared cache was removed.
