@@ -1,5 +1,9 @@
 # Tauri work host boundary
 
+This document records the earlier loopback implementation. The current native
+transport uses [framed stdio](chat-work-stdio.md); the typed command boundary
+and WorkStore ownership below remain applicable.
+
 The desktop must commit the first chat message to the protected work index
 before starting an intake model. This unit connects the native host to the
 private Rust work service; it does not change the renderer or start a model.

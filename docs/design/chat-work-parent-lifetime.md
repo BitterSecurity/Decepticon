@@ -1,5 +1,10 @@
 # Work server lifetime follows its desktop host
 
+This document records the earlier opt-in loopback parent-watch mode. The
+current Tauri host uses [framed stdio](chat-work-stdio.md), where closing the
+request pipe provides the same parent-exit signal. The compatibility mode
+remains available for existing loopback callers.
+
 The Tauri work host owns a child `work_server`, but `Child::Drop` is not an OS
 parent-death guarantee. A forced desktop exit leaves a child holding the
 same-home server lease and can block recovery. The server must observe a

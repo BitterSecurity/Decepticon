@@ -7,7 +7,7 @@
 
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
-> **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.
+> **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS. The proposed native Works host uses [framed child-process pipes](docs/design/chat-work-stdio.md) for chat work storage and recovery; agent intake and execution are still in progress.
 
 The Windows desktop Works preview is being packaged from source. It saves a new work from the first chat message, reopens that message, and prepares private local paths. Scope intake, model chat, RoE approval, findings, execution and sandbox tools are not connected yet. A packaged Windows preview can be built with `bash ~/.local/bin/with-build-slot --windows-package /path/to/scripts/desktop/package-windows.ps1` from a native Windows x64 MSVC environment with Node.js; see [the package design](docs/design/chat-work-windows-package.md) and [local verification](docs/verification/chat-work-windows-package-20261216.md). This is not an OSS release or a published download.
 

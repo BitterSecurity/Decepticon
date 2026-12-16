@@ -110,6 +110,18 @@ fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
     }
 }
 
+pub(crate) fn stdio_store_error(error_value: WorkStoreError) -> &'static str {
+    match error_value {
+        WorkStoreError::InvalidInput(_) => "invalid_input",
+        WorkStoreError::RequestConflict => "request_conflict",
+        WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => "needs_attention",
+        other => {
+            eprintln!("work service storage error: {other}");
+            "storage_error"
+        }
+    }
+}
+
 fn parse_id(raw: &str) -> ApiResult<WorkId> {
     WorkId::from_str(raw).map_err(store_error)
 }

@@ -2,7 +2,7 @@
 
 ## Scope
 
-This record covers the native packaging source and local attempts for the proposed Windows Works preview. The package contains the Rust work server and the Tauri UI; it does not connect intake, model chat, RoE approval, findings, a run, or an OpenShell sandbox. The existing HTTP loopback transport has an unresolved child-exit/port-rebind race; installed-app use does not close that security boundary.
+This record covers the native packaging source and local attempts for the proposed Windows Works preview. The intended package includes the Rust work server and the Tauri UI; it does not connect intake, model chat, RoE approval, findings, a run, or an OpenShell sandbox. The integrated native host now uses owned stdio pipes instead of the earlier loopback transport. The separate standalone loopback mode remains available to other clients. See [stdio verification](chat-work-stdio-20261216.md); this package head has not yet passed a native Tauri compile or installed-app flow.
 
 ## Source checks
 
@@ -11,6 +11,7 @@ This record covers the native packaging source and local attempts for the propos
 - Native Windows `node.exe` kept the UNC worktree as `process.cwd()` and its adjacent `npm-cli.js` resolved the `@decepticon/desktop` workspace. The script uses these direct Node calls to avoid `npm.cmd` resetting a UNC cwd.
 - Rust format, Tauri JSON parsing and `git diff --check` passed after formatting.
 - `cargo +1.100 check --locked --manifest-path clients/desktop/src-tauri/Cargo.toml` entered the shared build slot and compiled dependencies, but was stopped with exit 130 before checking the local crate when C: fell to 4.3 GiB. This is incomplete, not a pass. Its partial shared cache was preserved.
+- The integrated stdio server branch had a separate real Linux process suite pass 2/2 before merge. The merged package head has not rerun that suite because C: is below the build-slot floor.
 
 ## Build and package measurements
 
