@@ -12,6 +12,7 @@ use decepticon_quantum_runtime::{
     build_delegated_agent_with_kg,
     engagement_backend::EngagementBackend,
     kg_context::KgContextMiddleware,
+    model_inventory::fetch_proxy_routes,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
     research::{
@@ -441,7 +442,38 @@ fn main() {
             step_budget::effective_recursion_limit(step_limit).to_string(),
         );
     }
-    quantum_agent_api::launch::main_with(|setup: &mut Setup| {
+    let explicit_model = [
+        "DECEPTICON_FORCED_MODEL",
+        "DECEPTICON_DESKTOP_MODEL",
+        "DECEPTICON_QUANTUM_MODEL",
+    ]
+    .iter()
+    .any(|key| {
+        std::env::var(key)
+            .ok()
+            .is_some_and(|value| !value.trim().is_empty())
+    });
+    let inventory = if !explicit_model
+        && std::env::args().nth(1).as_deref() != Some("healthcheck")
+        && std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() == Ok("litellm")
+    {
+        (|| {
+            let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
+            let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
+            let key = std::fs::read_to_string(&key_file)
+                .map_err(|_| "Quantum model key file is unreadable".to_string())?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|_| "LiteLLM inventory runtime is unavailable".to_string())?;
+            runtime
+                .block_on(fetch_proxy_routes(&base_url, &key))
+                .map(Some)
+        })()
+    } else {
+        Ok(None)
+    };
+    quantum_agent_api::launch::main_with(move |setup: &mut Setup| {
         let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
         let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
         if std::fs::read_to_string(&key_file)
@@ -466,8 +498,12 @@ fn main() {
         {
             return Err("role profile aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm with a LiteLLM proxy endpoint and registered routes".into());
         }
-        let assignments =
-            Arc::new(RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?);
+        let catalog = RoleModelCatalog::builtin();
+        let routes = inventory?;
+        let assignments = Arc::new(match routes.as_ref() {
+            Some(routes) => catalog.resolve_with_routes(&|key| std::env::var(key).ok(), routes)?,
+            None => catalog.resolve(&|key| std::env::var(key).ok())?,
+        });
         let budget = BudgetEnvironment::new(&base_url, &key_file)?;
         let template = OpenAiConfig::new(base_url, "unused-template-model").api_key_file(key_file);
         let (model, model_info, model_config, coordinator_assignment) =
