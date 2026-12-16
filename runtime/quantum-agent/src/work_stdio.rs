@@ -82,6 +82,10 @@ enum Request {
         id: String,
         event_sequence: i64,
     },
+    BrowserFrameDetail {
+        id: String,
+        event_sequence: i64,
+    },
     InstrumentGet {
         id: String,
     },
@@ -133,6 +137,11 @@ struct FindingDetailView {
 #[derive(Serialize)]
 struct EvidenceDetailView {
     detail: Option<crate::work_store::EvidenceDetail>,
+}
+
+#[derive(Serialize)]
+struct BrowserFrameDetailView {
+    detail: Option<crate::work_store::BrowserFrameDetail>,
 }
 
 #[derive(Serialize)]
@@ -208,6 +217,7 @@ enum Payload {
     RunHistory(Vec<crate::work_store::WorkRunHistoryEntry>),
     FindingDetail(FindingDetailView),
     EvidenceDetail(EvidenceDetailView),
+    BrowserFrameDetail(BrowserFrameDetailView),
     Instruments(crate::work_store::InstrumentSelection),
     RunStart(StartStatus),
 }
@@ -439,6 +449,18 @@ async fn dispatch(
                 .await
                 .map_err(map)?;
             Ok(Payload::EvidenceDetail(EvidenceDetailView { detail }))
+        }
+        Request::BrowserFrameDetail {
+            id: raw,
+            event_sequence,
+        } => {
+            let detail = store
+                .browser_frame_detail(&id(&raw)?, event_sequence)
+                .await
+                .map_err(map)?;
+            Ok(Payload::BrowserFrameDetail(BrowserFrameDetailView {
+                detail,
+            }))
         }
         Request::InstrumentGet { id: raw } => Ok(Payload::Instruments(
             store.instrument_selection(&id(&raw)?).await.map_err(map)?,

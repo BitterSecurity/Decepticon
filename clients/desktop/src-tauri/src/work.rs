@@ -129,7 +129,7 @@ struct RoeLatestView {
     candidate: Option<RoeCandidateView>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RoeApprovalView {
     candidate_id: String,
@@ -208,6 +208,10 @@ enum Request {
         id: String,
         event_sequence: i64,
     },
+    BrowserFrameDetail {
+        id: String,
+        event_sequence: i64,
+    },
     InstrumentGet {
         id: String,
     },
@@ -250,14 +254,14 @@ pub(crate) enum RunStartView {
 }
 
 #[derive(Deserialize, Serialize)]
-struct RunObservationView {
+pub(crate) struct RunObservationView {
     run: Option<serde_json::Value>,
     events: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct FindingDetailRecord {
+pub(crate) struct FindingDetailRecord {
     id: String,
     revision: u64,
     label: String,
@@ -275,7 +279,7 @@ struct FindingDetailView {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct EvidenceDetailRecord {
+pub(crate) struct EvidenceDetailRecord {
     id: String,
     finding_id: String,
     revision: u64,
@@ -289,6 +293,24 @@ struct EvidenceDetailRecord {
 #[serde(deny_unknown_fields)]
 struct EvidenceDetailView {
     detail: Option<EvidenceDetailRecord>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BrowserFrameDetailRecord {
+    event_sequence: i64,
+    sha256: String,
+    bytes: u64,
+    width: u32,
+    height: u32,
+    data_b64: String,
+    created_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrowserFrameDetailView {
+    detail: Option<BrowserFrameDetailRecord>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -751,6 +773,24 @@ pub(crate) async fn work_evidence_detail(
     }
     let response: EvidenceDetailView = runtime
         .request(Request::EvidenceDetail {
+            id: work_id(&id)?,
+            event_sequence,
+        })
+        .await?;
+    Ok(response.detail)
+}
+
+#[tauri::command]
+pub(crate) async fn work_browser_frame_detail(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    event_sequence: i64,
+) -> Result<Option<BrowserFrameDetailRecord>, String> {
+    if event_sequence <= 0 {
+        return Err("Invalid browser frame event sequence.".into());
+    }
+    let response: BrowserFrameDetailView = runtime
+        .request(Request::BrowserFrameDetail {
             id: work_id(&id)?,
             event_sequence,
         })

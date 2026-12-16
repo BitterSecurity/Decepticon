@@ -52,6 +52,7 @@ ACTIONS: frozenset[str] = frozenset(
         "pdf",
         "close",
         "capabilities",
+        "observe_instance",
     }
 )
 
@@ -123,6 +124,7 @@ class BrowserResult:
     provider: str
     text: str = ""
     artifacts: list[Artifact] = field(default_factory=list)
+    instance_id: str | None = None
     error_code: str = ""
     error: str = ""
 

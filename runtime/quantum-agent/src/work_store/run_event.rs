@@ -48,6 +48,10 @@ pub enum WorkRunEventData {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revision: Option<u64>,
     },
+    BrowserFrame {
+        sha256: String,
+        bytes: u64,
+    },
     Status {
         state: String,
     },
@@ -61,6 +65,7 @@ impl WorkRunEventData {
             Self::Specialist { .. } => "specialist",
             Self::Finding { .. } => "finding",
             Self::Evidence { .. } => "evidence",
+            Self::BrowserFrame { .. } => "browser_frame",
             Self::Status { .. } => "status",
         }
     }
@@ -412,6 +417,7 @@ mod tests {
             render_artifact(artifact, revision.revision, &revision.content_hash).unwrap();
         revision.markdown_sha256 = sha256_hex(revision.markdown.as_bytes());
         artifact.revisions.push(revision);
+        registry.materialized = true;
         registry
     }
 
@@ -1121,17 +1127,15 @@ mod tests {
             .await
             .unwrap();
         for table in [
-            "work_run_order",
-            "work_run_instruments",
-            "work_instrument_requests",
-            "work_instrument_selection",
-            "work_evidence",
-            "work_artifact_revisions",
+            "DROP TABLE work_browser_frames",
+            "DROP TABLE work_run_order",
+            "DROP TABLE work_run_instruments",
+            "DROP TABLE work_instrument_requests",
+            "DROP TABLE work_instrument_selection",
+            "DROP TABLE work_evidence",
+            "DROP TABLE work_artifact_revisions",
         ] {
-            sqlx::query(&format!("DROP TABLE {table}"))
-                .execute(&store.pool)
-                .await
-                .unwrap();
+            sqlx::query(table).execute(&store.pool).await.unwrap();
         }
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
@@ -1155,7 +1159,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 14);
+        assert_eq!(version, 15);
         assert!(
             reopened
                 .run_events(&work.id, "missing", "generation", 0, 1)

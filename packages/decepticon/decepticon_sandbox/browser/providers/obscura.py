@@ -128,7 +128,7 @@ _MAP: dict[str, Callable[[dict[str, Any]], tuple[str, dict[str, Any]]]] = {
     "close": lambda a: ("browser_close", {}),
 }
 
-_LOCAL_ACTIONS = frozenset({"capabilities", "storage_export", "storage_import"})
+_LOCAL_ACTIONS = frozenset({"capabilities", "observe_instance", "storage_export", "storage_import"})
 CAPABILITIES: frozenset[str] = frozenset(_MAP) | _LOCAL_ACTIONS
 
 
@@ -158,6 +158,10 @@ def _pid_alive(pid: int) -> bool:
     except OSError:
         return True
     return stat.rpartition(")")[2].split()[:1] != ["Z"]
+
+
+def _valid_instance_id(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 32 and all(c in "0123456789abcdef" for c in value)
 
 
 class ObscuraProvider:
@@ -242,7 +246,7 @@ class ObscuraProvider:
                 cwd=str(self.state_dir),
                 start_new_session=True,
             )
-        state = {"pid": proc.pid, "port": port, "token": token, "started_at": time.time()}
+        state = {"pid": proc.pid, "port": port, "token": token, "started_at": time.time(), "instance_id": secrets.token_hex(16)}
         deadline = time.monotonic() + _START_TIMEOUT_S
         while time.monotonic() < deadline:
             if proc.poll() is not None:
@@ -275,7 +279,8 @@ class ObscuraProvider:
 
     def _ensure(self) -> dict[str, Any]:
         state = self._read_state()
-        if state and self._healthy(state):
+        instance_id = state.get("instance_id") if state else None
+        if state and _valid_instance_id(instance_id) and self._healthy(state):
             return state
         if state:
             self._kill(state)
@@ -344,6 +349,11 @@ class ObscuraProvider:
                     text=json.dumps(sorted(CAPABILITIES)),
                 )
             with self._locked():
+                if action == "observe_instance":
+                    state = self._read_state()
+                    if not state or not _valid_instance_id(state.get("instance_id")) or not self._healthy(state):
+                        return BrowserResult.failure(action, NAME, "provider_unavailable", "browser instance is not running")
+                    return BrowserResult(ok=True, action=action, provider=NAME, instance_id=state["instance_id"])
                 state = self._ensure()
                 if action == "storage_export":
                     return self._storage_export(state, args)
@@ -399,7 +409,7 @@ class ObscuraProvider:
         text = "\n".join(texts)
         if result.get("isError"):
             return BrowserResult.failure(action, NAME, "action_failed", text or "action failed")
-        return BrowserResult(ok=True, action=action, provider=NAME, text=text, artifacts=artifacts)
+        return BrowserResult(ok=True, action=action, provider=NAME, text=text, artifacts=artifacts, instance_id=state["instance_id"])
 
     def _write_artifact(self, action: str, b64: str, mime: str) -> Artifact:
         data = base64.b64decode(b64)

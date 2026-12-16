@@ -430,6 +430,34 @@ impl SandboxDaemonClient {
         Ok(bytes)
     }
 
+    pub async fn read_browser_frame(&self, relative: &str) -> Result<Vec<u8>, String> {
+        if !relative.starts_with("evidence/browser/") {
+            return Err("Invalid browser frame path".into());
+        }
+        let data = self
+            .transport
+            .request(
+                "/read_browser_frame",
+                json!({"path": relative}),
+                self.timeout,
+            )
+            .await?;
+        if data.get("path").and_then(Value::as_str) != Some(relative) {
+            return Err("Browser frame response path mismatch".into());
+        }
+        let encoded = data
+            .get("data_b64")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "Browser frame response is missing bytes".to_string())?;
+        let bytes = STANDARD
+            .decode(encoded)
+            .map_err(|_| "Invalid browser frame encoding".to_string())?;
+        if bytes.len() > 4 * 1024 * 1024 {
+            return Err("Browser frame is too large".into());
+        }
+        Ok(bytes)
+    }
+
     pub async fn execute_tmux_async(
         &self,
         command: &str,

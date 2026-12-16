@@ -523,7 +523,7 @@ mod tests {
         assert_ne!(second.sha256, first.sha256);
         assert_eq!(
             store.latest_roe_candidate(&work.id).await.unwrap(),
-            Some(second)
+            Some(second.clone())
         );
         let next_turn = store
             .submit_intake_turn(&work.id, "changed-scope", "Exclude staging.example.test")

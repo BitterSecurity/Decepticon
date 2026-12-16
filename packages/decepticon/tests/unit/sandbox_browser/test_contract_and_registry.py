@@ -60,6 +60,36 @@ def test_obscura_declares_only_contract_actions() -> None:
     assert CAPABILITIES == ACTIONS  # obscura implements the whole contract today
 
 
+def test_observe_instance_never_starts_browser(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = ObscuraProvider(tmp_path)
+    monkeypatch.setattr(provider, "_start", lambda: pytest.fail("observation started browser"))
+    missing = provider.invoke(BrowserRequest("observe_instance"))
+    assert not missing.ok
+    provider.state_dir.mkdir(parents=True, exist_ok=True)
+    provider._state_file.write_text(json.dumps({"instance_id": "a" * 32, "pid": 12}))
+    monkeypatch.setattr(provider, "_healthy", lambda _state: True)
+    observed = provider.invoke(BrowserRequest("observe_instance"))
+    assert observed.ok and observed.instance_id == "a" * 32
+
+
+def test_screenshot_result_carries_current_instance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = ObscuraProvider(tmp_path)
+    monkeypatch.setattr(provider, "_rpc", lambda *_args, **_kwargs: {"content": [{"type": "image", "mimeType": "image/png", "data": base64.b64encode(b"png").decode()}]})
+    result = provider._call({"instance_id": "b" * 32}, "screenshot", "browser_screenshot", {}, 5)
+    assert result.ok and result.instance_id == "b" * 32
+    assert result.artifacts[0].sha256
+
+
+def test_legacy_browser_state_is_restarted_before_tool_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = ObscuraProvider(tmp_path)
+    provider.state_dir.mkdir(parents=True)
+    provider._state_file.write_text(json.dumps({"pid": 12, "token": "legacy"}))
+    monkeypatch.setattr(provider, "_healthy", lambda _state: True)
+    monkeypatch.setattr(provider, "_kill", lambda _state: None)
+    monkeypatch.setattr(provider, "_start", lambda: {"instance_id": "c" * 32})
+    assert provider._ensure()["instance_id"] == "c" * 32
+
+
 def test_builtin_provider_loads(tmp_path: Path) -> None:
     provider = registry.load_provider("obscura", tmp_path)
     assert isinstance(provider, ObscuraProvider)

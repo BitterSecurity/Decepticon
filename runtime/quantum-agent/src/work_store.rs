@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 mod admission;
 mod artifact_revision;
+mod browser_frame;
 mod checkpoint;
 pub(crate) mod evidence;
 mod instruments;
@@ -36,6 +37,7 @@ mod windows_security;
 
 pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
 pub use artifact_revision::FindingDetail;
+pub use browser_frame::BrowserFrameDetail;
 pub use checkpoint::WorkCheckpoint;
 pub use evidence::EvidenceDetail;
 pub use instruments::InstrumentSelection;
@@ -1146,7 +1148,7 @@ mod tests {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-        assert_eq!(version, 14);
+        assert_eq!(version, 15);
         assert_eq!(
             store.intake_timeline(&id, 0, 1).await.unwrap().unwrap()[0].user_content,
             "example.com"

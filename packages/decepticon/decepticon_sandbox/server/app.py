@@ -130,11 +130,14 @@ class EvidenceReadResponse(BaseModel):
 
 
 _EVIDENCE_LIMIT = 1024 * 1024
+_BROWSER_FRAME_LIMIT = 4 * 1024 * 1024
 _EVIDENCE_ROOTS = ("findings/evidence/", "recon/evidence/", "exploit/evidence/", "evidence/")
 
 
-def _read_bounded_evidence(relative: str, root: str = "/workspace") -> bytes:
-    if (not relative or len(relative) > 1024 or not relative.startswith(_EVIDENCE_ROOTS)
+def _read_bounded_evidence(relative: str, root: str = "/workspace", *,
+                           allowed_roots: tuple[str, ...] = _EVIDENCE_ROOTS,
+                           limit: int = _EVIDENCE_LIMIT) -> bytes:
+    if (not relative or len(relative) > 1024 or not relative.startswith(allowed_roots)
             or any(part in ("", ".", "..") for part in relative.split("/"))
             or any(char in relative for char in "\\?#%:")
             or any(char.isspace() for char in relative)
@@ -155,13 +158,13 @@ def _read_bounded_evidence(relative: str, root: str = "/workspace") -> bytes:
                 raise ValueError("evidence is not a regular file")
             chunks = []
             size = 0
-            while size <= _EVIDENCE_LIMIT:
-                chunk = os.read(descriptor, min(65536, _EVIDENCE_LIMIT + 1 - size))
+            while size <= limit:
+                chunk = os.read(descriptor, min(65536, limit + 1 - size))
                 if not chunk:
                     break
                 chunks.append(chunk)
                 size += len(chunk)
-            if size > _EVIDENCE_LIMIT:
+            if size > limit:
                 raise ValueError("evidence is too large")
             return b"".join(chunks)
         finally:
@@ -428,6 +431,19 @@ def read_evidence(
         content = _read_bounded_evidence(req.path)
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="invalid evidence file") from exc
+    return EvidenceReadResponse(path=req.path, data_b64=base64.b64encode(content).decode("ascii"))
+
+
+@app.post("/read_browser_frame", response_model=EvidenceReadResponse)
+def read_browser_frame(
+    req: EvidenceReadRequest,
+    _: Annotated[None, Depends(auth)],
+) -> EvidenceReadResponse:
+    try:
+        content = _read_bounded_evidence(req.path, allowed_roots=("evidence/browser/",),
+                                         limit=_BROWSER_FRAME_LIMIT)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="invalid browser frame") from exc
     return EvidenceReadResponse(path=req.path, data_b64=base64.b64encode(content).decode("ascii"))
 
 

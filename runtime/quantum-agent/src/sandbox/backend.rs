@@ -57,7 +57,7 @@ fn work_snapshot_path(relative: &str) -> Result<String, String> {
     };
     let uuid = Uuid::parse_str(document).map_err(|_| "Invalid work artifact UUID")?;
     if uuid.to_string() != *document
-        || revision == "000000.json"
+        || *revision == "000000.json"
         || revision.len() != 11
         || !revision.ends_with(".json")
         || !revision.as_bytes()[..6].iter().all(u8::is_ascii_digit)

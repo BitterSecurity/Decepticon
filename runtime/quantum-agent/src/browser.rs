@@ -125,40 +125,122 @@ impl BrowserCall {
     }
 
     async fn execute(&self, resolver: &ClientResolver) -> String {
+        self.execute_observed(resolver).await.0
+    }
+
+    async fn execute_observed(&self, resolver: &ClientResolver) -> (String, Option<Value>) {
         let client = match resolver(self.workspace.clone()).await {
             Ok(client) => client,
-            Err(error) => return format!("[browser {}] ERROR no_sandbox: {error}", self.action),
+            Err(error) => {
+                return (
+                    format!("[browser {}] ERROR no_sandbox: {error}", self.action),
+                    None,
+                );
+            }
         };
         let result = match client
             .execute_with_stdin(&self.command(), Some(self.timeout), &self.request)
             .await
         {
             Ok(result) => result,
-            Err(error) => return format!("[browser {}] ERROR transport: {error}", self.action),
+            Err(error) => {
+                return (
+                    format!("[browser {}] ERROR transport: {error}", self.action),
+                    None,
+                );
+            }
         };
         if result.truncated {
-            return format!(
-                "[browser {}] ERROR runner: sandbox output was truncated",
-                self.action
+            return (
+                format!(
+                    "[browser {}] ERROR runner: sandbox output was truncated",
+                    self.action
+                ),
+                None,
+            );
+        }
+        if result.exit_code != Some(0) {
+            return (
+                last_json(&result.output)
+                    .filter(|data| data.get("ok").and_then(Value::as_bool) == Some(false))
+                    .map_or_else(
+                        || {
+                            format!(
+                                "[browser {}] ERROR runner: sandbox command failed",
+                                self.action
+                            )
+                        },
+                        |data| format_result(&data),
+                    ),
+                None,
             );
         }
         match last_json(&result.output) {
-            Some(data) => format_result(&data),
-            None => format!(
-                "[browser {}] ERROR runner: no result from sandbox runner\n{}",
-                self.action,
-                result
-                    .output
-                    .chars()
-                    .rev()
-                    .take(2000)
-                    .collect::<String>()
-                    .chars()
-                    .rev()
-                    .collect::<String>()
+            Some(data) => {
+                let frame = frame_candidate(&self.action, &data).or_else(|| {
+                    (self.action == "screenshot"
+                        && data.get("ok").and_then(Value::as_bool) == Some(true))
+                    .then(|| json!({"type":"browser_frame_unavailable"}))
+                });
+                (format_result(&data), frame)
+            }
+            None => (
+                format!(
+                    "[browser {}] ERROR runner: no result from sandbox runner\n{}",
+                    self.action,
+                    result
+                        .output
+                        .chars()
+                        .rev()
+                        .take(2000)
+                        .collect::<String>()
+                        .chars()
+                        .rev()
+                        .collect::<String>()
+                ),
+                None,
             ),
         }
     }
+}
+
+fn frame_candidate(action: &str, data: &Value) -> Option<Value> {
+    if action != "screenshot"
+        || data.get("ok")?.as_bool() != Some(true)
+        || data.get("provider")?.as_str() != Some("obscura")
+    {
+        return None;
+    }
+    let instance_id = data.get("instance_id")?.as_str()?;
+    let artifact = data.get("artifacts")?.as_array()?.as_slice();
+    if artifact.len() != 1
+        || instance_id.len() != 32
+        || !instance_id
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    {
+        return None;
+    }
+    let artifact = &artifact[0];
+    let path = artifact.get("path")?.as_str()?;
+    let sha256 = artifact.get("sha256")?.as_str()?;
+    let bytes = artifact.get("bytes")?.as_u64()?;
+    if !path.starts_with("/workspace/evidence/browser/")
+        || path.len() > 1024
+        || path.split('/').any(|part| part == "." || part == "..")
+        || artifact.get("mime_type")?.as_str() != Some("image/png")
+        || bytes == 0
+        || bytes > 4 * 1024 * 1024
+        || sha256.len() != 64
+        || !sha256
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    {
+        return None;
+    }
+    Some(
+        json!({"type":"browser_frame_candidate","path":path,"sha256":sha256,"bytes":bytes,"instance_id":instance_id}),
+    )
 }
 
 fn last_json(output: &str) -> Option<Value> {
@@ -252,7 +334,11 @@ fn tools_with_resolver(resolver: ClientResolver, provider: &str) -> Vec<ToolRef>
                     async move {
                         let call = BrowserCall::parse(&action, &provider, args, &runtime.state)
                             .map_err(|error| Fail::Py("ValueError", error))?;
-                        Ok(Value::String(call.execute(&resolver).await))
+                        let (text, frame) = call.execute_observed(&resolver).await;
+                        if let Some(frame) = frame {
+                            runtime.ctx.write(frame);
+                        }
+                        Ok(Value::String(text))
                     }
                 },
             )
@@ -290,6 +376,19 @@ mod tests {
         BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
     };
     use std::sync::Mutex;
+
+    #[test]
+    fn screenshot_candidate_requires_structured_instance_and_bounded_png() {
+        let valid = json!({"ok":true,"provider":"obscura","instance_id":"a".repeat(32),"artifacts":[{"path":"/workspace/evidence/browser/frame.png","mime_type":"image/png","bytes":64,"sha256":"b".repeat(64)}]});
+        assert!(frame_candidate("screenshot", &valid).is_some());
+        assert!(frame_candidate("navigate", &valid).is_none());
+        let mut forged = valid.clone();
+        forged["artifacts"][0]["path"] = "/workspace/evidence/browser/../secret".into();
+        assert!(frame_candidate("screenshot", &forged).is_none());
+        forged = valid.clone();
+        forged["artifacts"][0]["bytes"] = (4 * 1024 * 1024 + 1).into();
+        assert!(frame_candidate("screenshot", &forged).is_none());
+    }
 
     #[tokio::test]
     #[ignore = "requires an OpenShell gateway and current-source Decepticon sandbox image"]

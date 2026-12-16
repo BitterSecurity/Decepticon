@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 14;
+const SCHEMA_VERSION: i64 = 15;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -78,7 +78,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         11 => verify_v11(&mut transaction).await?,
         12 => verify_v12(&mut transaction).await?,
         13 => verify_v13(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v14(&mut transaction).await?,
+        14 => verify_v14(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v15(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     if version < 9 {
@@ -97,7 +98,10 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         if version < 13 {
             migrate_v13(&mut transaction).await?;
         }
-        migrate_v14(&mut transaction).await?;
+        if version < 14 {
+            migrate_v14(&mut transaction).await?;
+        }
+        migrate_v15(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -112,6 +116,34 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
 }
 
 const RUN_ORDER_TRIGGER: &str = "CREATE TRIGGER work_run_intents_order_insert AFTER INSERT ON work_run_intents BEGIN INSERT INTO work_run_order(intent_id) VALUES (NEW.id); END";
+
+async fn migrate_v15(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_browser_frames (event_sequence INTEGER PRIMARY KEY REFERENCES work_run_events(sequence), work_id TEXT NOT NULL REFERENCES works(id), intent_id TEXT NOT NULL REFERENCES work_run_intents(id), generation TEXT NOT NULL, instance_id TEXT NOT NULL, path TEXT NOT NULL, sha256 TEXT NOT NULL, content BLOB NOT NULL)")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 15")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v15(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v14(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_browser_frames",
+        &[
+            "event_sequence",
+            "work_id",
+            "intent_id",
+            "generation",
+            "instance_id",
+            "path",
+            "sha256",
+            "content",
+        ],
+    )
+    .await
+}
 
 async fn migrate_v14(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
     sqlx::query("CREATE TABLE work_run_order (sequence INTEGER PRIMARY KEY AUTOINCREMENT, intent_id TEXT NOT NULL UNIQUE REFERENCES work_run_intents(id))")
@@ -834,6 +866,12 @@ async fn verify_columns(
         "work_run_intents" => "PRAGMA table_info(work_run_intents)",
         "work_run_order" => "PRAGMA table_info(work_run_order)",
         "work_run_events" => "PRAGMA table_info(work_run_events)",
+        "work_run_invocations" => "PRAGMA table_info(work_run_invocations)",
+        "work_browser_frames" => "PRAGMA table_info(work_browser_frames)",
+        "work_evidence" => "PRAGMA table_info(work_evidence)",
+        "work_instrument_selection" => "PRAGMA table_info(work_instrument_selection)",
+        "work_instrument_requests" => "PRAGMA table_info(work_instrument_requests)",
+        "work_run_instruments" => "PRAGMA table_info(work_run_instruments)",
         "work_artifact_revisions" => "PRAGMA table_info(work_artifact_revisions)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(

@@ -8,10 +8,10 @@ use rusqlite::{Connection, OpenFlags};
 use super::{ClaimedWorkRun, Result, WorkStore, WorkStoreError};
 
 pub struct WorkCheckpoint {
-    saver: Saver,
-    thread_id: String,
-    claim: ClaimedWorkRun,
-    _store: WorkStore,
+    pub(super) saver: Saver,
+    pub(super) thread_id: String,
+    pub(super) claim: ClaimedWorkRun,
+    pub(super) _store: WorkStore,
 }
 
 impl WorkCheckpoint {

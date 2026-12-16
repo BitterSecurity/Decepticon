@@ -49,6 +49,7 @@ fn main() {
             work::work_run_history,
             work::work_finding_detail,
             work::work_evidence_detail,
+            work::work_browser_frame_detail,
             work::work_instrument_get,
             work::work_instrument_set,
             work::work_run_start,

@@ -136,6 +136,7 @@ impl WorkRunOwner {
                         ..RunOpts::default()
                     },
                     Arc::new(RunControl::default()),
+                    scope.clone(),
                 )
                 .await
                 .map_err(|error| error.to_string())?;
