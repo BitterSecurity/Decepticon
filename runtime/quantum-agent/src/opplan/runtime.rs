@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::{Objective, PlanFact, graph::inspect_plan, status::format_status};
 
-const PROTECTED: &[&str] = &[
+pub(crate) const PROTECTED: &[&str] = &[
     "objectives",
     "threat_profile",
     "plan_revision",
