@@ -128,7 +128,7 @@ _MAP: dict[str, Callable[[dict[str, Any]], tuple[str, dict[str, Any]]]] = {
     "close": lambda a: ("browser_close", {}),
 }
 
-_LOCAL_ACTIONS = frozenset({"capabilities", "storage_export", "storage_import"})
+_LOCAL_ACTIONS = frozenset({"capabilities", "observe_instance", "storage_export", "storage_import"})
 CAPABILITIES: frozenset[str] = frozenset(_MAP) | _LOCAL_ACTIONS
 
 
@@ -242,7 +242,7 @@ class ObscuraProvider:
                 cwd=str(self.state_dir),
                 start_new_session=True,
             )
-        state = {"pid": proc.pid, "port": port, "token": token, "started_at": time.time()}
+        state = {"pid": proc.pid, "port": port, "token": token, "started_at": time.time(), "instance_id": secrets.token_hex(16)}
         deadline = time.monotonic() + _START_TIMEOUT_S
         while time.monotonic() < deadline:
             if proc.poll() is not None:
@@ -344,6 +344,11 @@ class ObscuraProvider:
                     text=json.dumps(sorted(CAPABILITIES)),
                 )
             with self._locked():
+                if action == "observe_instance":
+                    state = self._read_state()
+                    if not state or not isinstance(state.get("instance_id"), str) or not self._healthy(state):
+                        return BrowserResult.failure(action, NAME, "provider_unavailable", "browser instance is not running")
+                    return BrowserResult(ok=True, action=action, provider=NAME, instance_id=state["instance_id"])
                 state = self._ensure()
                 if action == "storage_export":
                     return self._storage_export(state, args)
@@ -399,7 +404,7 @@ class ObscuraProvider:
         text = "\n".join(texts)
         if result.get("isError"):
             return BrowserResult.failure(action, NAME, "action_failed", text or "action failed")
-        return BrowserResult(ok=True, action=action, provider=NAME, text=text, artifacts=artifacts)
+        return BrowserResult(ok=True, action=action, provider=NAME, text=text, artifacts=artifacts, instance_id=state["instance_id"])
 
     def _write_artifact(self, action: str, b64: str, mime: str) -> Artifact:
         data = base64.b64decode(b64)
