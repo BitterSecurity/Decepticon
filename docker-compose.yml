@@ -34,7 +34,9 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
       - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?LITELLM_SALT_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
@@ -460,7 +462,9 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${LANGGRAPH_PORT:-2024}:2024"
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_LLM__PROXY_URL=http://litellm:4000

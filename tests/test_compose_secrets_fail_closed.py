@@ -19,8 +19,13 @@ rendered-config tests:
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ROOT / "docker-compose.yml"
@@ -85,3 +90,31 @@ def test_dogfood_build_supplies_render_only_placeholders() -> None:
             "recipe line: no .env exists until the launcher onboards, "
             "and Compose resolves required interpolations even for build"
         )
+
+
+def test_pre_onboard_compose_renders_without_env_file(tmp_path: Path) -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+    if subprocess.run(["docker", "compose", "version"], capture_output=True).returncode:
+        pytest.skip("Docker Compose plugin is unavailable")
+    shutil.copyfile(COMPOSE, tmp_path / "docker-compose.yml")
+    env = os.environ.copy()
+    for key in tuple(env):
+        if key in REQUIRED_SECRETS or key.startswith("COMPOSE_"):
+            env.pop(key)
+
+    def render() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["docker", "compose", "--profile", "cli", "--profile", "openshell", "config", "--quiet"],
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    missing = render()
+    assert missing.returncode != 0, "missing secrets must fail closed before onboarding"
+    for key in REQUIRED_SECRETS:
+        env[key] = "decepticon-render-only-placeholder"
+    rendered = render()
+    assert rendered.returncode == 0, rendered.stderr

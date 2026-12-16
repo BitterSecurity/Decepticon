@@ -146,10 +146,6 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 		"BHCE_JWT_SIGNING_KEY":        secrets.BhceJWTSigningKey,
 	}
 	updates := map[string]string{}
-	neo4jPresence := bhceVolumeUnknown
-	neo4jProbed := false
-	postgresPresence := bhceVolumeUnknown
-	postgresProbed := false
 	keptExisting := false
 	generatedAny := false
 	for key := range bhceCredentialDefaults {
@@ -157,19 +153,11 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 			continue
 		}
 		if key == "BHCE_NEO4J_PASSWORD" || key == "BHCE_DEFAULT_ADMIN_PASSWORD" {
-			presence := bhceVolumeUnknown
+			var presence bhceVolumePresence
 			if key == "BHCE_NEO4J_PASSWORD" {
-				if !neo4jProbed {
-					neo4jPresence = bhceNeo4jVolumePresenceFn()
-					neo4jProbed = true
-				}
-				presence = neo4jPresence
+				presence = bhceNeo4jVolumePresenceFn()
 			} else {
-				if !postgresProbed {
-					postgresPresence = bhcePostgresVolumePresenceFn()
-					postgresProbed = true
-				}
-				presence = postgresPresence
+				presence = bhcePostgresVolumePresenceFn()
 			}
 			if presence != bhceVolumeAbsent {
 				keptExisting = true
