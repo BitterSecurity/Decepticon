@@ -15,8 +15,13 @@ starts a run or chooses a checkpoint sink.
 | Move coordinator and specialist graph construction into the runtime library | Each host owns its registration, lifecycle and authority; both use the same agent construction. |
 
 Choose the second shape. `SpecialistEnvironment` owns role model assignments,
-the backend and role tool capabilities. `CoordinatorEnvironment` owns the
-coordinator model, the specialist environment, budget and optional ops tools.
+one `GraphBackend`, budget, sandbox notification and role tool capabilities.
+The backend is either development state or an admitted backend; KG ingest and
+the other graph tools receive the same admitted instance. `CoordinatorEnvironment`
+owns its model, the specialist environment and optional ops tools. The
+coordinator reads the backend, budget and sandbox notification from that one
+specialist environment, so delegated roles cannot be configured for a different
+work by accident.
 The API binary still constructs its legacy `LocalBindingResolver`, reads its
 environment and registers intake and planning graphs. The work host will later
 construct these environments only from its verified work binding. No default

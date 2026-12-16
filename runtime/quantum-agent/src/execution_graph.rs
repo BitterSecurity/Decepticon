@@ -1,4 +1,4 @@
-//! Host-neutral construction of Decepticon Quantum role graphs.
+//! Shared construction of Decepticon Quantum role graphs.
 
 use crate::{
     AgentBuild,
@@ -22,12 +22,32 @@ use quantum_agent_harness::prelude::*;
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone)]
+pub enum GraphBackend {
+    Development(BackendRef),
+    Admitted(BackendRef),
+}
+
+impl GraphBackend {
+    fn backend(&self) -> BackendRef {
+        match self {
+            Self::Development(backend) | Self::Admitted(backend) => backend.clone(),
+        }
+    }
+
+    fn admitted_backend(&self) -> Option<BackendRef> {
+        match self {
+            Self::Development(_) => None,
+            Self::Admitted(backend) => Some(backend.clone()),
+        }
+    }
+}
+
+#[derive(Clone)]
 pub struct SpecialistEnvironment {
     pub assignments: Arc<BTreeMap<String, RoleModelAssignment>>,
     pub model_template: OpenAiConfig,
     pub language: String,
-    pub backend: BackendRef,
-    pub admitted_backend: Option<BackendRef>,
+    pub backend: GraphBackend,
     pub bash_tools: Vec<ToolRef>,
     pub web_tools: Vec<ToolRef>,
     pub verification_tool: Option<ToolRef>,
@@ -46,10 +66,7 @@ pub struct CoordinatorEnvironment {
     pub model_config: OpenAiConfig,
     pub assignment: RoleModelAssignment,
     pub prompt: String,
-    pub backend: BackendRef,
     pub step_limit: usize,
-    pub budget: BudgetEnvironment,
-    pub sandbox_notification: Option<MiddlewareRef>,
     pub ops_tools: Vec<ToolRef>,
     pub ops_notification: Option<MiddlewareRef>,
 }
@@ -60,7 +77,7 @@ impl CoordinatorEnvironment {
             roles::compile_standard_subagents(|spec| self.specialists.build_delegated(&spec.name))?;
         let mut tools = attack_lookup::tools_for_role("decepticon");
         tools.extend(self.ops_tools.clone());
-        let budget = self.budget.for_role(
+        let budget = self.specialists.budget.for_role(
             "decepticon",
             self.assignment.primary.clone(),
             self.assignment.fallbacks.clone(),
@@ -70,13 +87,13 @@ impl CoordinatorEnvironment {
                 model: self.model.clone(),
                 role: "decepticon".into(),
                 system_prompt: self.prompt.clone(),
-                backend: self.backend.clone(),
+                backend: self.specialists.backend.backend(),
                 subagents,
                 tools,
                 model_info: self.model_info.clone(),
                 step_budget: Some(self.step_limit),
                 budget,
-                sandbox_notification: self.sandbox_notification.clone(),
+                sandbox_notification: self.specialists.sandbox_notification.clone(),
                 model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
                     "decepticon".into(),
                     self.model_config.clone(),
@@ -268,9 +285,11 @@ impl SpecialistEnvironment {
         )
         .map_err(|error| Fail::Py("ValueError", error))?;
 
-        if let Some(notice) =
-            kg_prompt_notice(role, self.kg.is_some(), self.admitted_backend.is_some())
-        {
+        if let Some(notice) = kg_prompt_notice(
+            role,
+            self.kg.is_some(),
+            self.backend.admitted_backend().is_some(),
+        ) {
             specialist_prompt.push_str("\n\n");
             specialist_prompt.push_str(notice);
         }
@@ -283,16 +302,16 @@ impl SpecialistEnvironment {
             &self.bash_tools,
             &self.web_tools,
             &self.browser_tools,
-            &self.backend,
+            &self.backend.backend(),
         ));
         let kg_context = if let Some(kg) = &self.kg {
-            let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
+            let manifest = kg_tool_manifest(role, true, self.backend.admitted_backend().is_some());
             for kind in manifest {
                 let tool = match kind {
                     KgToolKind::Record => kg_record::neo4j_tool(kg.writer.clone(), role.to_owned()),
                     KgToolKind::Ingest => kg_ingest_tool::neo4j_tool(
-                        self.admitted_backend
-                            .clone()
+                        self.backend
+                            .admitted_backend()
                             .expect("ingest manifest requires admitted backend"),
                         kg.writer.clone(),
                         role.to_owned(),
@@ -320,7 +339,7 @@ impl SpecialistEnvironment {
             model,
             role: role.into(),
             system_prompt: specialist_prompt,
-            backend: self.backend.clone(),
+            backend: self.backend.backend(),
             subagents: vec![],
             tools,
             model_info,

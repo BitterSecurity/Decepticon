@@ -10,8 +10,8 @@ use decepticon_quantum_runtime::{
     build_agent, build_autohunt_agent,
     engagement_backend::EngagementBackend,
     execution_graph::{
-        BudgetEnvironment, CoordinatorEnvironment, SpecialistEnvironment, claude_compat_enabled,
-        kg_graph_services, optional_kg, role_model, system_prompt,
+        BudgetEnvironment, CoordinatorEnvironment, GraphBackend, SpecialistEnvironment,
+        claude_compat_enabled, kg_graph_services, optional_kg, role_model, system_prompt,
     },
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
@@ -172,7 +172,6 @@ fn main() {
         let opscontrol = opscontrol.map(Arc::new);
         let (
             backend,
-            admitted_backend,
             specialist_bash_tools,
             specialist_web_tools,
             verification_tool,
@@ -181,8 +180,7 @@ fn main() {
         ) = openshell_graph_tools()?
             .map(|tools| {
                 (
-                    tools.backend.clone(),
-                    Some(tools.backend),
+                    GraphBackend::Admitted(tools.backend),
                     tools.bash,
                     tools.web,
                     Some(tools.verification),
@@ -192,8 +190,7 @@ fn main() {
             })
             .unwrap_or_else(|| {
                 (
-                    development_state_backend(),
-                    None,
+                    GraphBackend::Development(development_state_backend()),
                     Vec::new(),
                     Vec::new(),
                     None,
@@ -206,8 +203,7 @@ fn main() {
             assignments: assignments.clone(),
             model_template: template.clone(),
             language: language.clone(),
-            backend: backend.clone(),
-            admitted_backend,
+            backend,
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
             verification_tool,
@@ -305,10 +301,7 @@ fn main() {
             model_config,
             assignment: coordinator_assignment,
             prompt,
-            backend,
             step_limit,
-            budget,
-            sandbox_notification,
             ops_tools,
             ops_notification,
         };
