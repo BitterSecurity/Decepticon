@@ -212,7 +212,10 @@ impl ManagedArtifactReader {
             self.scope.root(),
             self.revision()
         );
-        let result = self.backend.download_files(cx, &[path.clone()]).await;
+        let result = self
+            .backend
+            .download_files(cx, std::slice::from_ref(&path))
+            .await;
         let [response] = result.as_slice() else {
             return Err("Artifact view download returned an invalid response count".into());
         };
