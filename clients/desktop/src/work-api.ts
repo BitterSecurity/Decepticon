@@ -10,7 +10,7 @@ export type ScopeDraft = {
   testing_window: string; engagement_type: string; in_scope: string[]; out_of_scope: string[];
   authorized_windows: [string, string][]; prohibited_actions: string[]; permitted_actions: string[];
 };
-export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string };
+export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null };
 
 type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[] };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";

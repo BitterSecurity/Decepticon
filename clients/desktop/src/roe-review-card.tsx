@@ -37,7 +37,7 @@ function reviewedFields(candidate: RoeCandidate): ScopeDraft | null {
   } catch { return null; }
 }
 
-export function RoeReviewCard({ workId }: { workId: string }) {
+export function RoeReviewCard({ workId, completedTurnId }: { workId: string; completedTurnId: string | null }) {
   const [draft, setDraft] = useState<ScopeDraft>(emptyDraft);
   const [windowStart, setWindowStart] = useState("");
   const [windowEnd, setWindowEnd] = useState("");
@@ -46,18 +46,56 @@ export function RoeReviewCard({ workId }: { workId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const editGeneration = useRef(0);
+  const baseGeneration = useRef(0);
+  const displayedCandidateId = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
     const initialGeneration = ++editGeneration.current;
+    baseGeneration.current = initialGeneration;
+    displayedCandidateId.current = null;
     setCandidate(null); setDraft(emptyDraft); setWindowStart(""); setWindowEnd(""); setError(""); setLoading(true);
-    void latestRoe(workId).then(value => {
-      if (!alive || editGeneration.current !== initialGeneration) return;
-      setCandidate(value);
-      const fields = value && reviewedFields(value);
-      if (fields) setDraft(fields);
-    }).catch(cause => { if (alive) setError(String(cause)); }).finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+    let attempts = 0;
+    const timer = window.setInterval(() => { if (++attempts <= 50) void readLatest(); else window.clearInterval(timer); }, 3000);
+    async function readLatest() {
+      if (!alive || editGeneration.current !== initialGeneration) { window.clearInterval(timer); return; }
+      try {
+        const value = await latestRoe(workId);
+        if (!alive || editGeneration.current !== initialGeneration) return;
+        if (value) {
+          displayedCandidateId.current = value.id;
+          setCandidate(value);
+          const fields = reviewedFields(value);
+          if (fields) setDraft(fields);
+          window.clearInterval(timer);
+        }
+      } catch (cause) { if (alive) setError(String(cause)); window.clearInterval(timer); }
+      finally { if (alive) setLoading(false); }
+    }
+    void readLatest();
+    return () => { alive = false; window.clearInterval(timer); };
   }, [workId]);
+  useEffect(() => {
+    if (!completedTurnId) return;
+    let alive = true;
+    let attempts = 0;
+    const timer = window.setInterval(() => { if (++attempts <= 50) void refresh(); else window.clearInterval(timer); }, 3000);
+    async function refresh() {
+      if (!alive || editGeneration.current !== baseGeneration.current) { window.clearInterval(timer); return; }
+      try {
+        const value = await latestRoe(workId);
+        if (!alive || editGeneration.current !== baseGeneration.current || !value) return;
+        if (value.id !== displayedCandidateId.current) {
+          displayedCandidateId.current = value.id;
+          setCandidate(value);
+          const fields = reviewedFields(value);
+          if (fields) setDraft(fields);
+        }
+        if (value.source_turn_id === completedTurnId) window.clearInterval(timer);
+      } catch { window.clearInterval(timer); }
+    }
+    void refresh();
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [workId, completedTurnId]);
   function edit<K extends keyof ScopeDraft>(key: K, value: ScopeDraft[K]) {
     ++editGeneration.current;
     setDraft(current => ({ ...current, [key]: value }));
@@ -70,12 +108,13 @@ export function RoeReviewCard({ workId }: { workId: string }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError("");
-    const submittedGeneration = editGeneration.current;
+    const submittedGeneration = ++editGeneration.current;
     try {
       const windows = windowStart || windowEnd ? [[localDateTime(windowStart), localDateTime(windowEnd)] as [string, string]] : draft.authorized_windows;
       const result = await proposeRoe(workId, { ...draft, authorized_windows: windows });
       if (editGeneration.current !== submittedGeneration) return;
       setCandidate(result);
+      displayedCandidateId.current = result.id;
       const fields = reviewedFields(result);
       if (fields) setDraft(fields);
       setWindowStart(""); setWindowEnd("");
@@ -106,6 +145,6 @@ export function RoeReviewCard({ workId }: { workId: string }) {
       {error && <p className="roe-card-error" role="alert">{error}</p>}
       <button type="submit" disabled={busy}>{busy ? "Validating…" : candidate ? "Revalidate candidate" : "Prepare review candidate"}</button>
     </form>}
-    {candidate && <section className="roe-candidate" aria-label="Exact candidate"><div><span>Candidate {candidate.version}</span><strong>Awaiting explicit operator approval</strong></div><p>SHA-256 of the exact reviewed document</p><code>{candidate.sha256}</code><details><summary>Inspect exact RoE JSON</summary><pre>{candidate.document_text}</pre></details><p className="roe-card-windows">Editing any field clears this displayed digest. No sandbox or agent run is started.</p></section>}
+    {candidate && <section className="roe-candidate" aria-label="Exact candidate"><div><span>Candidate {candidate.version}</span><strong>{candidate.source_turn_id && completedTurnId && candidate.source_turn_id !== completedTurnId ? "Older chat suggestion · awaiting refresh" : "Awaiting explicit operator approval"}</strong></div>{candidate.source_turn_id && <p>Suggested from saved chat turn {candidate.source_turn_id} · {candidate.source_workflow_revision}. Check every field; the model cannot approve it.</p>}<p>SHA-256 of the exact reviewed document</p><code>{candidate.sha256}</code><details><summary>Inspect exact RoE JSON</summary><pre>{candidate.document_text}</pre></details><p className="roe-card-windows">Editing any field clears this displayed digest. No sandbox or agent run is started.</p></section>}
   </article>;
 }

@@ -61,6 +61,8 @@ struct RoeCandidateView {
     document_text: String,
     sha256: String,
     policy_sha256: String,
+    source_turn_id: Option<String>,
+    source_workflow_revision: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -77,6 +79,8 @@ fn roe_view(value: RoeCandidate) -> Result<RoeCandidateView, Reply> {
         document_text,
         sha256: value.sha256,
         policy_sha256: value.policy_sha256,
+        source_turn_id: value.source_turn_id,
+        source_workflow_revision: value.source_workflow_revision,
     })
 }
 

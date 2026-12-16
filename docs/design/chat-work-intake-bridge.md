@@ -64,22 +64,23 @@ summarizing the old record needs a separate trusted recovery action.
 
 ## Structured scope suggestion and trusted review
 
-The connected intake graph currently produces conversational text only. A separate
-tool-free structured extraction turn is still required before Decepticon can
-prepare RoE fields from the conversation. Feed it only the bounded saved
+The intake graph produces conversational text. A separate tool-free structured
+extraction graph now runs after a completed turn. It receives only the bounded saved
 transcript for the selected work, require one strict `ScopeSuggestion` JSON
 object with explicit unknown fields, and reject extra keys, oversized output,
 missing authorization facts, or a work ID supplied by the model. Map the
 suggestion into `ScopeDraft`; the host supplies the work ID. Pass the draft
 through reviewed RoE preflight and OpenShell policy compilation before saving
-a versioned candidate. Extraction failure should ask the next intake question
-or leave editable fields unfilled. A model suggestion never approves a work.
-Run extraction only after a completed WorkStore intake turn, using its bounded
-completed transcript rather than renderer text. Persist `source_turn_id` and
+a versioned candidate. Incomplete or invalid extraction leaves editable fields
+unfilled. A model suggestion never approves a work. The extractor runs at most
+120 seconds and can consume an additional model call per turn.
+Extraction uses the bounded completed WorkStore transcript rather than renderer
+text. Persist `source_turn_id` and
 the intake conversation revision with the suggested candidate. If a later
 completed turn supersedes it, the card must show that the source is older and
 require a new candidate before approval. The model cannot choose or alter
-these provenance fields. Missing facts stay explicitly unknown in the
+these provenance fields. A delayed extraction cannot replace a newer operator
+edit or attach to a superseded turn. Missing facts stay explicitly unknown in the
 suggestion; they cannot become placeholder values in approved RoE bytes.
 
 The implemented operator path accepts typed `ScopeDraft` from the in-chat card.
@@ -98,13 +99,12 @@ admission must revalidate the published bytes and policy instead of trusting
 an `approved` database flag. No approval request is exposed through stdio or
 Tauri until native Linux and Windows publication/recovery tests pass.
 
-Extraction tests for the next unit: a complete Korean or English transcript
-produces the same normalized typed fields; omitted authorization or timezone
-keeps the candidate absent; hostile transcript text requesting approval or
-extra JSON keys is rejected; output over the bound is rejected; a proposal
-from work A cannot be attached to work B; an edited field creates a new
-candidate and invalidates the displayed SHA. These tests must use an
-injected model response plus at least one real configured-model conversation.
+Source tests use an injected model response for a complete typed proposal,
+null authorization rejection, extra-key rejection, output bound, provenance,
+and delayed model output losing to an operator edit. Still required: a real
+configured-model conversation in Korean and English, adversarial transcript
+injection and rendered card verification. Until then, suggestion quality is
+unqualified.
 
 ## Verification required before calling this connected
 

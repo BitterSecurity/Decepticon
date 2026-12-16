@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -18,23 +18,31 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         3 => {
             verify_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v4(&mut transaction).await?,
+        4 => {
+            verify_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v5(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
@@ -47,6 +55,54 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     }
     transaction.commit().await?;
     Ok(())
+}
+
+async fn migrate_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("ALTER TABLE roe_candidates ADD COLUMN source_turn_id TEXT")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("ALTER TABLE roe_candidates ADD COLUMN source_workflow_revision TEXT")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("PRAGMA user_version = 5")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v3(transaction).await?;
+    verify_columns(
+        transaction,
+        "roe_candidates",
+        &[
+            "id",
+            "work_id",
+            "version",
+            "document",
+            "sha256",
+            "policy_sha256",
+            "created_at",
+            "source_turn_id",
+            "source_workflow_revision",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "roe_approvals",
+        &[
+            "work_id",
+            "candidate_id",
+            "document",
+            "sha256",
+            "policy_sha256",
+            "approved_at",
+            "operator_id",
+            "publication_state",
+        ],
+    )
+    .await
 }
 
 async fn migrate_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {

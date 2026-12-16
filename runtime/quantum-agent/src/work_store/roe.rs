@@ -15,6 +15,8 @@ pub struct RoeCandidate {
     pub document: Vec<u8>,
     pub sha256: String,
     pub policy_sha256: String,
+    pub source_turn_id: Option<String>,
+    pub source_workflow_revision: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -117,15 +119,25 @@ impl WorkStore {
         if state.as_deref() != Some("interviewing") {
             return Err(WorkStoreError::NeedsAttention);
         }
-        let row = sqlx::query("SELECT id, document, sha256, policy_sha256 FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+        let row = sqlx::query("SELECT id, document, sha256, policy_sha256, source_turn_id, source_workflow_revision FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?
             .ok_or(WorkStoreError::NeedsAttention)?;
         let id: String = row.try_get("id")?;
         let document: Vec<u8> = row.try_get("document")?;
         let sha256: String = row.try_get("sha256")?;
         let policy_sha256: String = row.try_get("policy_sha256")?;
+        let source_turn_id: Option<String> = row.try_get("source_turn_id")?;
+        let source_revision: Option<String> = row.try_get("source_workflow_revision")?;
         if id != candidate_id || sha256 != displayed_sha {
             return Err(WorkStoreError::RequestConflict);
+        }
+        if let Some(source_turn_id) = source_turn_id {
+            let latest_revision: Option<String> = sqlx::query_scalar("SELECT c.workflow_revision FROM intake_turns t JOIN intake_conversations c ON c.work_id = t.work_id WHERE t.work_id = ? AND t.id = ? AND t.state = 'completed' AND t.sequence = (SELECT MAX(sequence) FROM intake_turns WHERE work_id = ?)")
+                .bind(work_id.as_str()).bind(source_turn_id).bind(work_id.as_str())
+                .fetch_optional(&mut *transaction).await?;
+            if latest_revision != source_revision {
+                return Err(WorkStoreError::NeedsAttention);
+            }
         }
         let checked = match preflight_reviewed(&document, work_id.as_str()).await {
             Ok(value) => value,
@@ -202,9 +214,33 @@ impl WorkStore {
         let document = draft.document(work_id)?;
         self.propose_roe(work_id, &document).await
     }
+    pub async fn propose_roe_suggestion(
+        &self,
+        work_id: &WorkId,
+        source_turn_id: &str,
+        expected_candidate_id: Option<&str>,
+        draft: &ScopeDraft,
+    ) -> Result<RoeCandidate> {
+        let document = draft.document(work_id)?;
+        self.propose_roe_with_source(
+            work_id,
+            &document,
+            Some((source_turn_id, expected_candidate_id)),
+        )
+        .await
+    }
     /// An untrusted model suggestion or operator edit becomes a candidate only
     /// after strict reviewed-document preflight. It never grants authority.
     pub async fn propose_roe(&self, work_id: &WorkId, document: &[u8]) -> Result<RoeCandidate> {
+        self.propose_roe_with_source(work_id, document, None).await
+    }
+
+    async fn propose_roe_with_source(
+        &self,
+        work_id: &WorkId,
+        document: &[u8],
+        source: Option<(&str, Option<&str>)>,
+    ) -> Result<RoeCandidate> {
         let checked = preflight_reviewed(document, work_id.as_str())
             .await
             .map_err(WorkStoreError::InvalidProposal)?;
@@ -224,6 +260,25 @@ impl WorkStore {
         if approved != 0 {
             return Err(WorkStoreError::NeedsAttention);
         }
+        let source_turn_id = source.map(|(turn, _)| turn);
+        if let Some((_, expected_id)) = source {
+            let latest: Option<(String, Option<String>)> = sqlx::query_as("SELECT id, source_turn_id FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+                .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?;
+            if latest.as_ref().map(|(id, _)| id.as_str()) != expected_id
+                || latest.is_some_and(|(_, source_id)| source_id.is_none())
+            {
+                return Err(WorkStoreError::RequestConflict);
+            }
+        }
+        let source_workflow_revision: Option<String> = if let Some(turn_id) = source_turn_id {
+            sqlx::query_scalar("SELECT c.workflow_revision FROM intake_turns t JOIN intake_conversations c ON c.work_id = t.work_id WHERE t.work_id = ? AND t.id = ? AND t.state = 'completed' AND t.sequence = (SELECT MAX(sequence) FROM intake_turns WHERE work_id = ?)")
+                .bind(work_id.as_str()).bind(turn_id).bind(work_id.as_str())
+                .fetch_optional(&mut *transaction).await?
+                .ok_or(WorkStoreError::NeedsAttention)
+                .map(Some)?
+        } else {
+            None
+        };
         let version: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(version), 0) + 1 FROM roe_candidates WHERE work_id = ?",
         )
@@ -231,10 +286,10 @@ impl WorkStore {
         .fetch_one(&mut *transaction)
         .await?;
         let id = Uuid::new_v4().to_string();
-        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, source_turn_id, source_workflow_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
             .bind(&id).bind(work_id.as_str()).bind(version).bind(document)
             .bind(&checked.sha256).bind(&checked.policy_sha256)
-            .bind(chrono::Utc::now().to_rfc3339()).execute(&mut *transaction).await?;
+            .bind(chrono::Utc::now().to_rfc3339()).bind(source_turn_id).bind(&source_workflow_revision).execute(&mut *transaction).await?;
         transaction.commit().await?;
         Ok(RoeCandidate {
             id,
@@ -243,11 +298,13 @@ impl WorkStore {
             document: document.to_vec(),
             sha256: checked.sha256,
             policy_sha256: checked.policy_sha256,
+            source_turn_id: source_turn_id.map(str::to_owned),
+            source_workflow_revision,
         })
     }
 
     pub async fn latest_roe_candidate(&self, work_id: &WorkId) -> Result<Option<RoeCandidate>> {
-        let row = sqlx::query("SELECT id, version, document, sha256, policy_sha256 FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+        let row = sqlx::query("SELECT id, version, document, sha256, policy_sha256, source_turn_id, source_workflow_revision FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
         row.map(|row| {
             Ok(RoeCandidate {
@@ -257,6 +314,8 @@ impl WorkStore {
                 document: row.try_get("document")?,
                 sha256: row.try_get("sha256")?,
                 policy_sha256: row.try_get("policy_sha256")?,
+                source_turn_id: row.try_get("source_turn_id")?,
+                source_workflow_revision: row.try_get("source_workflow_revision")?,
             })
         })
         .transpose()
@@ -266,6 +325,83 @@ impl WorkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn operator_edit_wins_over_delayed_model_suggestion() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("suggestion", "Assess example.test")
+            .await
+            .unwrap();
+        store.provision(&work.id).await.unwrap();
+        let turn = store
+            .claim_intake_turn(&work.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .complete_intake_turn(&turn, "I can prepare a draft.")
+            .await
+            .unwrap();
+        let mut draft = ScopeDraft {
+            client: "Synthetic client".into(),
+            authorization_reference: "Synthetic reference".into(),
+            start_date: "2026-12-15".into(),
+            end_date: "2026-12-15".into(),
+            testing_window: "PST daytime".into(),
+            engagement_type: "external".into(),
+            in_scope: vec!["example.test".into()],
+            out_of_scope: vec![],
+            authorized_windows: vec![[
+                "2026-12-15T09:00:00-08:00".into(),
+                "2026-12-15T17:00:00-08:00".into(),
+            ]],
+            prohibited_actions: vec![],
+            permitted_actions: vec![],
+        };
+        let suggested = store
+            .propose_roe_suggestion(&work.id, &turn.id, None, &draft)
+            .await
+            .unwrap();
+        assert_eq!(suggested.source_turn_id.as_deref(), Some(turn.id.as_str()));
+        assert_eq!(
+            suggested.source_workflow_revision.as_deref(),
+            Some("intake-v1")
+        );
+        store
+            .submit_intake_turn(&work.id, "later", "Exclude staging")
+            .await
+            .unwrap();
+        let later = store
+            .claim_intake_turn(&work.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .complete_intake_turn(&later, "What else is excluded?")
+            .await
+            .unwrap();
+        assert!(matches!(
+            store
+                .propose_roe_suggestion(&work.id, &turn.id, Some(&suggested.id), &draft)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        draft.authorization_reference = "Operator corrected reference".into();
+        let edited = store.propose_roe_draft(&work.id, &draft).await.unwrap();
+        assert!(edited.source_turn_id.is_none());
+        assert!(matches!(
+            store
+                .propose_roe_suggestion(&work.id, &turn.id, Some(&suggested.id), &draft)
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        assert_eq!(
+            store.latest_roe_candidate(&work.id).await.unwrap(),
+            Some(edited)
+        );
+    }
 
     #[tokio::test]
     async fn edited_draft_produces_new_candidate_and_digest() {

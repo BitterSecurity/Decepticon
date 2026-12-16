@@ -118,6 +118,8 @@ pub(crate) struct RoeCandidateView {
     document_text: String,
     sha256: String,
     policy_sha256: String,
+    source_turn_id: Option<String>,
+    source_workflow_revision: Option<String>,
 }
 
 #[derive(Deserialize)]
