@@ -8,7 +8,7 @@ use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use super::runtime::{inspection_enabled, inspection_registry};
+use super::runtime::{ArtifactEligibility, inspection_registry};
 use crate::artifact::{
     ActorContext, ArtifactDraft, ArtifactKind, ArtifactRegistry, CommitRequest, DraftUpdate,
     InformationLogEntry, InformationLogProjection, commit, create, render_info_log, sha256_hex,
@@ -73,7 +73,11 @@ fn draft_schema() -> Value {
     })
 }
 
-pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>) -> Vec<ToolRef> {
+pub(super) fn tools(
+    backend: BackendRef,
+    publisher: Option<SnapshotPublisherRef>,
+    eligibility: ArtifactEligibility,
+) -> Vec<ToolRef> {
     let create_backend = backend.clone();
     let create_publisher = publisher.clone();
     let create_tool = tool_fn(
@@ -84,7 +88,7 @@ pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>
             let backend = create_backend.clone();
             let publisher = create_publisher.clone();
             async move {
-                mutate(&backend, publisher.as_ref(), args, runtime, |registry, args| {
+                mutate(&backend, publisher.as_ref(), eligibility, args, runtime, |registry, args| {
                     let draft: ArtifactDraft = input(&args, "draft")?;
                     let key: String = input(&args, "operation_key")?;
                     create(&registry, draft, &key).map_err(|error| error.to_string())
@@ -102,7 +106,7 @@ pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>
             let backend = edit_backend.clone();
             let publisher = edit_publisher.clone();
             async move {
-                mutate(&backend, publisher.as_ref(), args, runtime, |registry, args| {
+                mutate(&backend, publisher.as_ref(), eligibility, args, runtime, |registry, args| {
                     let update: DraftUpdate = input(&args, "update")?;
                     update_draft(&registry, update, &actor()).map_err(|error| error.to_string())
                 }).await
@@ -119,7 +123,7 @@ pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>
             let backend = commit_backend.clone();
             let publisher = commit_publisher.clone();
             async move {
-                mutate(&backend, publisher.as_ref(), args, runtime, |registry, args| {
+                mutate(&backend, publisher.as_ref(), eligibility, args, runtime, |registry, args| {
                     let request: CommitRequest = input(&args, "request")?;
                     commit(&registry, &request, &actor()).map_err(|error| error.to_string())
                 }).await
@@ -134,7 +138,7 @@ pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>
             let backend = backend.clone();
             let publisher = publisher.clone();
             async move {
-                let registry = match eligible_registry(&runtime) {
+                let registry = match eligible_registry(&runtime, eligibility) {
                     Ok(registry) => registry,
                     Err(error) => return Ok::<_, Fail>(response(&runtime, error, "error")),
                 };
@@ -145,12 +149,15 @@ pub(super) fn tools(backend: BackendRef, publisher: Option<SnapshotPublisherRef>
     vec![create_tool, edit_tool, commit_tool, publish_tool]
 }
 
-fn eligible_registry(runtime: &ToolRuntime) -> Result<ArtifactRegistry, String> {
+fn eligible_registry(
+    runtime: &ToolRuntime,
+    eligibility: ArtifactEligibility,
+) -> Result<ArtifactRegistry, String> {
     let state = runtime
         .state
         .as_object()
         .ok_or_else(|| "Invalid search state".to_string())?;
-    if !inspection_enabled(state, runtime.ctx.context()) {
+    if !eligibility.allows(state, runtime.ctx.context()) {
         return Err("Artifact mutations unavailable outside an eligible search session".into());
     }
     inspection_registry(&runtime.state)
@@ -159,12 +166,13 @@ fn eligible_registry(runtime: &ToolRuntime) -> Result<ArtifactRegistry, String> 
 async fn mutate(
     backend: &BackendRef,
     publisher: Option<&SnapshotPublisherRef>,
+    eligibility: ArtifactEligibility,
     args: Map<String, Value>,
     runtime: ToolRuntime,
     operation: impl FnOnce(ArtifactRegistry, Map<String, Value>) -> Result<ArtifactRegistry, String>
     + Send,
 ) -> Result<ToolOutput, Fail> {
-    let registry = match eligible_registry(&runtime) {
+    let registry = match eligible_registry(&runtime, eligibility) {
         Ok(registry) => registry,
         Err(error) => return Ok(response(&runtime, error, "error")),
     };

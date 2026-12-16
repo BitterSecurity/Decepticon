@@ -80,6 +80,7 @@ pub enum ArtifactToolPolicy {
     Disabled,
     Development,
     Admitted(search::artifact_tools::SnapshotPublisherRef),
+    BoundWork(search::artifact_tools::SnapshotPublisherRef),
 }
 
 impl CoordinatorEnvironment {
@@ -91,12 +92,20 @@ impl CoordinatorEnvironment {
         let publisher = match &self.artifact_tools {
             ArtifactToolPolicy::Disabled => None,
             ArtifactToolPolicy::Development => Some(None),
-            ArtifactToolPolicy::Admitted(publisher) => Some(Some(publisher.clone())),
+            ArtifactToolPolicy::Admitted(publisher) | ArtifactToolPolicy::BoundWork(publisher) => {
+                Some(Some(publisher.clone()))
+            }
+        };
+        let eligibility = match &self.artifact_tools {
+            ArtifactToolPolicy::BoundWork(_) => search::runtime::ArtifactEligibility::BoundWork,
+            ArtifactToolPolicy::Disabled => search::runtime::ArtifactEligibility::Disabled,
+            _ => search::runtime::ArtifactEligibility::SearchSession,
         };
         if let Some(publisher) = publisher {
             tools.extend(search::runtime::artifact_mutation_tools(
                 self.specialists.backend.backend(),
                 publisher,
+                eligibility,
             ));
         }
         let budget = self.specialists.budget.for_role(
@@ -128,6 +137,7 @@ impl CoordinatorEnvironment {
             },
             self.ops_notification.clone(),
             self.specialists.observation,
+            eligibility,
         )
     }
 }

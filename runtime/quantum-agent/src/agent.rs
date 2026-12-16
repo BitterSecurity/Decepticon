@@ -48,6 +48,7 @@ pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
         None,
         None,
         GraphObservationPolicy::default(),
+        search::runtime::ArtifactEligibility::SearchSession,
     )
 }
 
@@ -64,7 +65,16 @@ pub(crate) fn build_agent_with_kg_observed(
     observation: GraphObservationPolicy,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, kg_context, None, observation)
+    build_agent_named(
+        options,
+        name,
+        true,
+        None,
+        kg_context,
+        None,
+        observation,
+        search::runtime::ArtifactEligibility::SearchSession,
+    )
 }
 
 /// Attach the launcher's workload notifications only to the coordinator.
@@ -78,17 +88,33 @@ pub fn build_agent_with_ops(
         .extend(search::runtime::artifact_mutation_tools(
             options.backend.clone(),
             publisher,
+            search::runtime::ArtifactEligibility::SearchSession,
         ));
-    build_agent_with_ops_observed(options, notification, GraphObservationPolicy::default())
+    build_agent_with_ops_observed(
+        options,
+        notification,
+        GraphObservationPolicy::default(),
+        search::runtime::ArtifactEligibility::SearchSession,
+    )
 }
 
 pub(crate) fn build_agent_with_ops_observed(
     options: AgentBuild,
     notification: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
+    eligibility: search::runtime::ArtifactEligibility,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None, notification, observation)
+    build_agent_named(
+        options,
+        name,
+        true,
+        None,
+        None,
+        notification,
+        observation,
+        eligibility,
+    )
 }
 
 /// Build a specialist for delegation, with its invocation transcript in graph state.
@@ -124,6 +150,7 @@ pub(crate) fn build_delegated_agent_with_kg_observed(
         kg_context,
         None,
         observation,
+        search::runtime::ArtifactEligibility::SearchSession,
     )?;
 
     // The parent checkpoint already has prior transcript entries. A child must
@@ -152,6 +179,7 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
         None,
         None,
         GraphObservationPolicy::default(),
+        search::runtime::ArtifactEligibility::SearchSession,
     )
 }
 
@@ -163,6 +191,7 @@ fn build_agent_named(
     kg_context: Option<MiddlewareRef>,
     opscontrol_notification: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
+    eligibility: search::runtime::ArtifactEligibility,
 ) -> Result<Graph, Fail> {
     let AgentBuild {
         model,
@@ -215,8 +244,10 @@ fn build_agent_named(
         ));
     }
     if role == "decepticon" {
-        tools.push(search::runtime::inspect_artifacts_tool());
-        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
+        tools.push(search::runtime::inspect_artifacts_tool(eligibility));
+        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware(
+            eligibility,
+        )));
     }
     let mut subagents = Some(subagents);
     for slot in role_slots {

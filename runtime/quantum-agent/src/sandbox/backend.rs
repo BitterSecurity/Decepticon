@@ -57,6 +57,7 @@ fn work_snapshot_path(relative: &str) -> Result<String, String> {
     };
     let uuid = Uuid::parse_str(document).map_err(|_| "Invalid work artifact UUID")?;
     if uuid.to_string() != *document
+        || revision == "000000.json"
         || revision.len() != 11
         || !revision.ends_with(".json")
         || !revision.as_bytes()[..6].iter().all(u8::is_ascii_digit)
@@ -80,6 +81,21 @@ impl ImmutableSnapshotPublisher for WorkArtifactPublisher {
                 .and_then(serde_json::Value::as_str);
             WorkToolScope::require_workspace_path(workspace)?;
             let path = work_snapshot_path(relative)?;
+            let snapshot: serde_json::Value = serde_json::from_slice(content)
+                .map_err(|_| "Invalid work artifact snapshot content")?;
+            let parts: Vec<_> = relative.split('/').collect();
+            let expected_revision: u64 = parts[3][..6]
+                .parse()
+                .map_err(|_| "Invalid work artifact snapshot path")?;
+            if snapshot
+                .get("document_uuid")
+                .and_then(serde_json::Value::as_str)
+                != Some(parts[2])
+                || snapshot.get("revision").and_then(serde_json::Value::as_u64)
+                    != Some(expected_revision)
+            {
+                return Err("Work artifact snapshot content does not match its path".into());
+            }
             let daemon = self
                 .scope
                 .daemon_for_workspace(WorkToolScope::GRAPH_WORKSPACE)?;
@@ -101,6 +117,7 @@ mod work_publisher_tests {
         );
         for path in [
             format!("plan/artifacts/{uuid}/1.json"),
+            format!("plan/artifacts/{uuid}/000000.json"),
             format!("plan/artifacts/{uuid}/000001.json/extra"),
             format!("plan/artifacts/{uuid}/../000001.json"),
             format!("plan/artifacts/{}/000001.json", uuid.to_uppercase()),

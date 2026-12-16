@@ -12,7 +12,7 @@ use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 use serde_json::{Map, Value, json};
 
 use super::*;
-use crate::agent::{AgentBuild, build_agent};
+use crate::agent::{AgentBuild, build_agent, build_agent_with_ops};
 use crate::search::{Disposition, SearchSession, SearchStatus};
 use crate::workflow::WorkflowSnapshot;
 
@@ -45,6 +45,66 @@ struct InspectCallingModel {
     args: Value,
 }
 
+struct ToolVisibilityModel {
+    seen: Arc<Mutex<Vec<String>>>,
+}
+
+impl ChatModel for ToolVisibilityModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        *self.seen.lock().unwrap() = request.tools.iter().map(|tool| tool.name.clone()).collect();
+        Box::pin(async { Ok(messages::ai("done", None, &[])) })
+    }
+}
+
+#[tokio::test]
+async fn work_eligibility_exposes_artifacts_without_search_state() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let backend: BackendRef = Arc::new(StateBackend);
+    let tools = artifact_mutation_tools(backend.clone(), None, ArtifactEligibility::BoundWork);
+    let graph = crate::agent::build_agent_with_ops_observed(
+        AgentBuild {
+            model: Arc::new(ToolVisibilityModel { seen: seen.clone() }),
+            role: "decepticon".into(),
+            system_prompt: "Artifact visibility".into(),
+            backend,
+            subagents: vec![],
+            tools,
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        },
+        None,
+        crate::agent::GraphObservationPolicy::RuntimeEventsOnly,
+        ArtifactEligibility::BoundWork,
+    )
+    .unwrap();
+    graph
+        .invoke(
+            json!({"messages":[{"role":"user","content":"Inspect"}],"workspace_path":"/workspace"}),
+        )
+        .await
+        .unwrap();
+    let names = seen.lock().unwrap();
+    assert!(names.iter().any(|name| name == "inspect_artifacts"));
+    assert!(names.iter().any(|name| name == "create_artifact"));
+}
+
+#[tokio::test]
+async fn search_eligibility_hides_artifacts_without_search_state() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = artifact_graph(Arc::new(ToolVisibilityModel { seen: seen.clone() }));
+    graph.invoke(json!({"messages":[{"role":"user","content":"Inspect"}],"workspace_path":"/workspace/run-a"})).await.unwrap();
+    let names = seen.lock().unwrap();
+    assert!(
+        !names
+            .iter()
+            .any(|name| name == "inspect_artifacts" || name == "create_artifact")
+    );
+}
+
 struct CreateArtifactModel(AtomicUsize);
 
 fn artifact_graph(model: Arc<dyn ChatModel>) -> Graph {
@@ -52,20 +112,24 @@ fn artifact_graph(model: Arc<dyn ChatModel>) -> Graph {
         Arc::new(StateBackend),
         false,
     ));
-    build_agent(AgentBuild {
-        model,
-        role: "decepticon".into(),
-        system_prompt: "Search checkpoint test".into(),
-        backend,
-        subagents: vec![],
-        tools: vec![],
-        model_info: ModelInfo::default(),
-        step_budget: None,
-        budget: None,
-        sandbox_notification: None,
-        model_override: None,
-        run_controls: None,
-    })
+    build_agent_with_ops(
+        AgentBuild {
+            model,
+            role: "decepticon".into(),
+            system_prompt: "Search checkpoint test".into(),
+            backend,
+            subagents: vec![],
+            tools: vec![],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        },
+        None,
+        None,
+    )
     .unwrap()
 }
 

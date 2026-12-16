@@ -22,7 +22,27 @@ use super::{SearchEvents, SearchSession, merge_search_events};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
-pub struct SearchCheckpointMiddleware;
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ArtifactEligibility {
+    SearchSession,
+    BoundWork,
+    Disabled,
+}
+
+impl ArtifactEligibility {
+    pub(crate) fn allows(self, state: &Map<String, Value>, context: Option<&Value>) -> bool {
+        match self {
+            Self::SearchSession => inspection_enabled(state, context),
+            Self::BoundWork => {
+                state.get("workspace_path").and_then(Value::as_str)
+                    == Some(crate::sandbox::work::WorkToolScope::GRAPH_WORKSPACE)
+            }
+            Self::Disabled => false,
+        }
+    }
+}
+
+pub struct SearchCheckpointMiddleware(pub(crate) ArtifactEligibility);
 
 const PROTECTED: [&str; 7] = [
     "artifact_registry",
@@ -69,8 +89,9 @@ const SERIAL_MUTATIONS: [&str; 12] = [
 pub(crate) fn artifact_mutation_tools(
     backend: BackendRef,
     publisher: Option<artifact_tools::SnapshotPublisherRef>,
+    eligibility: ArtifactEligibility,
 ) -> Vec<ToolRef> {
-    artifact_tools::tools(backend, publisher)
+    artifact_tools::tools(backend, publisher, eligibility)
 }
 
 fn search_error(message: impl Into<String>) -> Fail {
@@ -147,14 +168,14 @@ fn inspect_artifacts(state: &Value, document_uuid: Option<&str>) -> Result<Strin
     .map_err(|error| error.to_string())
 }
 
-pub(crate) fn inspect_artifacts_tool() -> ToolRef {
+pub(crate) fn inspect_artifacts_tool(eligibility: ArtifactEligibility) -> ToolRef {
     tool_fn(
         "inspect_artifacts",
         "Read the protected artifact registry: UUID, label, path, draft, committed revisions, hashes and links. Optionally select one document UUID. Use it before reusing or editing a document.",
         json!({"type":"object","properties":{"document_uuid":{"type":"string"}}}),
-        |args, runtime| async move {
+        move |args, runtime| async move {
             let result = if !runtime.state.as_object().is_some_and(|state| {
-                inspection_enabled(state, runtime.ctx.context())
+                eligibility.allows(state, runtime.ctx.context())
             }) {
                 Err("inspect_artifacts unavailable outside an eligible search session".into())
             } else {
@@ -404,7 +425,7 @@ impl Middleware for SearchCheckpointMiddleware {
         mut request: ModelCall,
         next: Next<'a>,
     ) -> Fut<'a, Result<ModelResult, Fail>> {
-        if !inspection_enabled(&request.state, request.ctx.context()) {
+        if !self.0.allows(&request.state, request.ctx.context()) {
             request.tools.retain(|tool| {
                 tool.name() != "inspect_artifacts" && !ARTIFACT_MUTATIONS.contains(&tool.name())
             });
@@ -417,14 +438,15 @@ impl Middleware for SearchCheckpointMiddleware {
     }
 
     fn tool_wrapper(&self) -> Option<ToolCallWrapper> {
+        let eligibility = self.0;
         Some(Arc::new(
-            |request: ToolCallRequest, execute: ToolExecute| {
+            move |request: ToolCallRequest, execute: ToolExecute| {
                 Box::pin(async move {
                     let protected = request.tool_call.name == "inspect_artifacts"
                         || ARTIFACT_MUTATIONS.contains(&request.tool_call.name.as_str());
                     if protected
                         && !request.state.as_object().is_some_and(|state| {
-                            inspection_enabled(state, request.runtime.ctx.context())
+                            eligibility.allows(state, request.runtime.ctx.context())
                         })
                     {
                         let message = if request.tool_call.name == "inspect_artifacts" {

@@ -72,7 +72,7 @@ pub fn build_work_graph(scope: WorkToolScope, config: WorkGraphConfig) -> Result
         step_limit: config.step_limit,
         ops_tools: Vec::new(),
         ops_notification: None,
-        artifact_tools: ArtifactToolPolicy::Admitted(publisher),
+        artifact_tools: ArtifactToolPolicy::BoundWork(publisher),
     }
     .build()
 }
