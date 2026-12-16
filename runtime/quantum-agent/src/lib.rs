@@ -11,6 +11,7 @@ pub mod engagement_backend;
 pub mod event_log;
 pub mod evidence;
 pub mod evidence_chain;
+pub mod execution_graph;
 pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
