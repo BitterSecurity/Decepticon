@@ -178,10 +178,17 @@ impl StartCoordinator {
         {
             return Err("invalid_input");
         }
+        let latest = self
+            .store
+            .latest_run_snapshot(&work_id)
+            .await
+            .map_err(|_| "needs_attention")?;
         let mut entries = self.entries.lock().await;
         if let Some(existing) = entries.get(&work_id) {
+            let completed = matches!((&existing.status, &latest),
+                (StartStatus::Claimed { intent_id, .. }, Some(run)) if run.intent_id == intent_id.as_str() && run.state == "ended");
             if existing.request_id != request_id
-                && matches!(&existing.status, StartStatus::Rejected { .. })
+                && (matches!(&existing.status, StartStatus::Rejected { .. }) || completed)
             {
                 entries.remove(&work_id);
             } else {

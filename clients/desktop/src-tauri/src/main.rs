@@ -46,6 +46,7 @@ fn main() {
             work::work_roe_approve,
             work::work_roe_approval,
             work::work_run_observe,
+            work::work_run_history,
             work::work_finding_detail,
             work::work_evidence_detail,
             work::work_instrument_get,

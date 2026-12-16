@@ -66,6 +66,13 @@ enum Request {
         id: String,
         after_sequence: i64,
         limit: u32,
+        #[serde(default)]
+        intent_id: Option<String>,
+    },
+    RunHistory {
+        id: String,
+        before_sequence: Option<i64>,
+        limit: u32,
     },
     FindingDetail {
         id: String,
@@ -100,6 +107,7 @@ enum Request {
 #[derive(Serialize)]
 struct RunSnapshotView {
     intent_id: String,
+    client_request_id: String,
     generation: Option<String>,
     state: String,
 }
@@ -197,6 +205,7 @@ enum Payload {
     RoeApproval(RoeApprovalView),
     RoeApprovalStatus(RoeApprovalStatusView),
     RunObservation(RunObservationView),
+    RunHistory(Vec<crate::work_store::WorkRunHistoryEntry>),
     FindingDetail(FindingDetailView),
     EvidenceDetail(EvidenceDetailView),
     Instruments(crate::work_store::InstrumentSelection),
@@ -348,13 +357,23 @@ async fn dispatch(
             id: raw,
             after_sequence,
             limit,
+            intent_id,
         } => {
             if after_sequence < 0 || !(1..=4).contains(&limit) {
                 return Err(error("invalid_page"));
             }
             let work_id = id(&raw)?;
             found(store.get(&work_id).await.map_err(map)?)?;
-            let snapshot = store.latest_run_snapshot(&work_id).await.map_err(map)?;
+            let snapshot = if let Some(intent_id) = intent_id {
+                store
+                    .run_snapshot(&work_id, &intent_id)
+                    .await
+                    .map_err(map)?
+                    .ok_or_else(|| error("not_found"))?
+                    .into()
+            } else {
+                store.latest_run_snapshot(&work_id).await.map_err(map)?
+            };
             let events = if let Some(run) = &snapshot {
                 if let Some(generation) = &run.generation {
                     store
@@ -370,6 +389,7 @@ async fn dispatch(
             Ok(Payload::RunObservation(RunObservationView {
                 run: snapshot.map(|run| RunSnapshotView {
                     intent_id: run.intent_id,
+                    client_request_id: run.client_request_id,
                     generation: run.generation,
                     state: run.state,
                 }),
@@ -382,6 +402,23 @@ async fn dispatch(
                     })
                     .collect(),
             }))
+        }
+        Request::RunHistory {
+            id: raw,
+            before_sequence,
+            limit,
+        } => {
+            if !(1..=50).contains(&limit) || before_sequence.is_some_and(|value| value <= 0) {
+                return Err(error("invalid_page"));
+            }
+            let work_id = id(&raw)?;
+            found(store.get(&work_id).await.map_err(map)?)?;
+            Ok(Payload::RunHistory(
+                store
+                    .run_history(&work_id, before_sequence, limit)
+                    .await
+                    .map_err(map)?,
+            ))
         }
         Request::FindingDetail {
             id: raw,

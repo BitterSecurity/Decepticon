@@ -40,7 +40,9 @@ pub use checkpoint::WorkCheckpoint;
 pub use evidence::EvidenceDetail;
 pub use instruments::InstrumentSelection;
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
-pub use run_event::{SpecialistPhase, WorkRunEvent, WorkRunEventData, WorkRunSnapshot};
+pub use run_event::{
+    SpecialistPhase, WorkRunEvent, WorkRunEventData, WorkRunHistoryEntry, WorkRunSnapshot,
+};
 pub use run_intent::{ClaimedWorkRun, WorkRunIntent, WorkRunIntentState};
 pub use server_lease::WorkServerLease;
 
@@ -1144,7 +1146,7 @@ mod tests {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 14);
         assert_eq!(
             store.intake_timeline(&id, 0, 1).await.unwrap().unwrap()[0].user_content,
             "example.com"

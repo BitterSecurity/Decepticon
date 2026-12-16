@@ -352,7 +352,12 @@ mod tests {
     use crate::work_store::ScopeDraft;
 
     async fn remove_later_schema(store: &WorkStore) {
+        sqlx::query("DROP TRIGGER work_run_intents_order_insert")
+            .execute(&store.pool)
+            .await
+            .unwrap();
         for table in [
+            "work_run_order",
             "work_run_instruments",
             "work_instrument_requests",
             "work_instrument_selection",
@@ -416,7 +421,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM work_run_invocations")
                 .fetch_one(&reopened.pool)
@@ -457,7 +462,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         assert_eq!(count, 0);
     }
 
@@ -504,7 +509,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
             .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
         assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
