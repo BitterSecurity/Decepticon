@@ -14,6 +14,13 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- Remove unapproved Refuseless sponsor banner ([PR #1472](https://github.com/BitterSecurity/Decepticon/pull/1472)).
+- Add bounded Rust Blue observer status CLI ([PR #1469](https://github.com/BitterSecurity/Decepticon/pull/1469)).
+- Publish Linux work paths with held no-follow handles ([PR #1470](https://github.com/BitterSecurity/Decepticon/pull/1470)).
+- Migrate host work index before path provisioning ([PR #1386](https://github.com/BitterSecurity/Decepticon/pull/1386)).
+- Expose safe work metadata rename and path references ([PR #1468](https://github.com/BitterSecurity/Decepticon/pull/1468)).
+- Persist chat work identity and first message atomically ([PR #1380](https://github.com/BitterSecurity/Decepticon/pull/1380)).
+- Preflight executable RoE for chat-first local work ([PR #1378](https://github.com/BitterSecurity/Decepticon/pull/1378)).
 - Port engagement target normalization to Rust ([PR #1376](https://github.com/BitterSecurity/Decepticon/pull/1376)).
 - fix\(roe\): fail closed when machine RoE is absent or empty ([PR #1458](https://github.com/BitterSecurity/Decepticon/pull/1458)).
 - feat\(quantum\): guide eligible coordinator search turns ([PR #1465](https://github.com/BitterSecurity/Decepticon/pull/1465)).
