@@ -513,6 +513,8 @@ mod tests {
         draft.out_of_scope.push("staging.example.test".into());
         let third = store.propose_roe_draft(&work.id, &draft).await.unwrap();
         assert_eq!(third.version, second.version + 1);
+        assert!(store.admission_snapshot(&work.id).await.is_err());
+        assert!(store.admission_snapshot(&WorkId::new()).await.is_err());
         let latest = store.latest_roe_candidate(&work.id).await.unwrap().unwrap();
         assert!(matches!(
             store.approve_roe(&work.id, &first.id, &first.sha256).await,
@@ -523,6 +525,26 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(approved.publication_state, "approved");
+        let snapshot = store.admission_snapshot(&work.id).await.unwrap();
+        assert_eq!(snapshot.work_id, work.id);
+        assert_eq!(snapshot.candidate_id, latest.id);
+        assert_eq!(snapshot.roe_sha256, latest.sha256);
+        assert_eq!(snapshot.policy_sha256, latest.policy_sha256);
+        assert_eq!(snapshot.context_turn_sequence, next_turn.sequence);
+        #[cfg(unix)]
+        {
+            let roe = snapshot.canonical_workspace.join("plan/roe.json");
+            std::fs::write(&roe, b"tampered").unwrap();
+            assert!(store.admission_snapshot(&work.id).await.is_err());
+            std::fs::write(&roe, &latest.document).unwrap();
+            assert_eq!(store.admission_snapshot(&work.id).await.unwrap(), snapshot);
+            let original = snapshot.canonical_workspace.join("plan/roe.original");
+            std::fs::rename(&roe, &original).unwrap();
+            std::os::unix::fs::symlink(&original, &roe).unwrap();
+            assert!(store.admission_snapshot(&work.id).await.is_err());
+            std::fs::remove_file(&roe).unwrap();
+            std::fs::rename(&original, &roe).unwrap();
+        }
         assert_eq!(
             std::fs::read(
                 home.path()
@@ -572,6 +594,7 @@ mod tests {
             .execute(&store.pool)
             .await
             .unwrap();
+        assert!(store.admission_snapshot(&work.id).await.is_err());
         assert!(store.reconcile_roe_approval(&work.id).await.is_err());
         let after_drift: String =
             sqlx::query_scalar("SELECT publication_state FROM roe_approvals WHERE work_id = ?")

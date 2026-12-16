@@ -32,6 +32,28 @@ pub(super) struct PublishedWorkPaths {
 }
 
 impl PublishedWorkPaths {
+    pub(super) fn verify_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        let plan = open_child_directory(&self.workspace, "plan", Path::new("plan"))?;
+        let fd = openat(
+            &plan,
+            "roe.json",
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        )
+        .map_err(|_| WorkStoreError::NeedsAttention)?;
+        let mut file = File::from(fd);
+        let metadata = file.metadata()?;
+        if !metadata.is_file() || metadata.len() != bytes.len() as u64 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let mut actual = Vec::new();
+        file.read_to_end(&mut actual)?;
+        if actual != bytes {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        Ok(())
+    }
+
     pub(super) fn publish_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
         match mkdirat(&self.workspace, "plan", Mode::from_raw_mode(0o700)) {
             Ok(()) => self.workspace.sync_all()?,
@@ -58,12 +80,13 @@ impl PublishedWorkPaths {
         let fd = openat(
             &plan,
             "roe.json",
-            OFlags::RDONLY | OFlags::NOFOLLOW,
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK,
             Mode::empty(),
         )
         .map_err(|_| WorkStoreError::NeedsAttention)?;
         let mut file = File::from(fd);
-        if file.metadata()?.len() != bytes.len() as u64 {
+        let metadata = file.metadata()?;
+        if !metadata.is_file() || metadata.len() != bytes.len() as u64 {
             return Err(WorkStoreError::NeedsAttention);
         }
         let mut actual = Vec::new();

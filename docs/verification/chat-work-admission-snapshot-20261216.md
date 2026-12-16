@@ -1,0 +1,5 @@
+# Local verification — work admission snapshot
+
+- The source adds a read-only WorkStore snapshot for an already approved work. It rejects absent or pending receipts, changed candidate/receipt bytes, a changed latest intake turn, a changed reviewed-policy digest, and a changed published file. Platform path guards reopen the exact RoE without following Linux symlinks or Windows reparse points. It does not call approval reconciliation, publish a file, create a sandbox or admit an agent tool.
+- The existing RoE test now asserts rejection before approval, rejection for another work ID, exact snapshot fields after approval, Linux file drift and symlink rejection, and receipt-policy drift rejection. These Rust assertions were **not run** because C: free space is below the shared build slot's 5 GiB floor.
+- `cargo +1.100 fmt --all -- --check` in `runtime/quantum-agent` and `git diff --check` passed. Windows native execution, live OpenShell binding, time-window/grant checks and installed desktop QA remain pending.
