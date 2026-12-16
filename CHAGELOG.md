@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(design\): define work-owned OpenShell admission ([PR #1533](https://github.com/BitterSecurity/Decepticon/pull/1533)).
 - fix\(launcher\): use selected container runtime across Podman paths ([PR #1369](https://github.com/BitterSecurity/Decepticon/pull/1369)).
 - feat\(work\): persist bounded intake timeline ([PR #1521](https://github.com/BitterSecurity/Decepticon/pull/1521)).
 - docs: map desktop and Quantum stack integration ([PR #1519](https://github.com/BitterSecurity/Decepticon/pull/1519)).
