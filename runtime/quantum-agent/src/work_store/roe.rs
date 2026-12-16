@@ -99,6 +99,27 @@ impl ScopeDraft {
 }
 
 impl WorkStore {
+    /// Inspect the stored receipt without publishing files or changing work state.
+    pub async fn roe_approval(&self, work_id: &WorkId) -> Result<Option<RoeApproval>> {
+        let row = sqlx::query(
+            "SELECT candidate_id, sha256, policy_sha256, publication_state, context_turn_sequence, operator_action_id FROM roe_approvals WHERE work_id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|row| {
+            Ok(RoeApproval {
+                candidate_id: row.try_get("candidate_id")?,
+                sha256: row.try_get("sha256")?,
+                policy_sha256: row.try_get("policy_sha256")?,
+                publication_state: row.try_get("publication_state")?,
+                context_turn_sequence: row.try_get("context_turn_sequence")?,
+                operator_action_id: row.try_get("operator_action_id")?,
+            })
+        })
+        .transpose()
+    }
+
     async fn publish_approved_roe(&self, work_id: &WorkId, bytes: &[u8]) -> Result<()> {
         let nonce: String = sqlx::query_scalar("SELECT owner_nonce FROM works WHERE id = ?")
             .bind(work_id.as_str())
@@ -558,12 +579,6 @@ mod tests {
             .unwrap(),
             second.document
         );
-        drop(store);
-        let reopened = WorkStore::open(home.path()).await.unwrap();
-        assert_eq!(
-            reopened.reconcile_roe_approval(&id).await.unwrap(),
-            approved
-        );
     }
 
     #[tokio::test]
@@ -637,6 +652,13 @@ mod tests {
             .unwrap();
         drop(store);
         let reopened = WorkStore::open(home.path()).await.unwrap();
+        let pending = reopened.roe_approval(&id).await.unwrap().unwrap();
+        assert_eq!(pending.publication_state, "pending");
+        assert!(!roe.exists());
+        assert_eq!(
+            reopened.get(&id).await.unwrap().unwrap().state,
+            WorkState::ApprovalPending
+        );
         assert_eq!(
             reopened.reconcile_roe_approval(&id).await.unwrap(),
             approved

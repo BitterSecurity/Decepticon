@@ -8,7 +8,9 @@ use std::{
 };
 
 use decepticon_quantum_runtime::{
-    work_service::{self, FirstMessageView, IntakeTurnView, WorkView},
+    work_service::{
+        self, FirstMessageView, IntakeTurnView, RoeApprovalView, RoeCandidateView, WorkView,
+    },
     work_store::WorkStore,
 };
 use reqwest::{Client, StatusCode};
@@ -16,6 +18,160 @@ use serde_json::json;
 use tokio::task::JoinHandle;
 
 const SECRET: [u8; 32] = [0x42; 32];
+
+#[tokio::test]
+async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("first", "Assess example.test")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let turn = store
+        .claim_intake_turn(&work.id, "synthetic-model")
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .complete_intake_turn(&turn, "Confirm the authorized scope.")
+        .await
+        .unwrap();
+    let (url, server) = serve(home.path()).await;
+    let endpoint = format!("{url}/v1/works/{}/roe-candidates", work.id.as_str());
+    let draft = json!({
+        "client":"Synthetic client", "authorization_reference":"Synthetic authorization",
+        "start_date":"2026-12-15", "end_date":"2026-12-22",
+        "testing_window":"UTC window", "engagement_type":"external",
+        "in_scope":["example.test"], "out_of_scope":[],
+        "authorized_windows":[["2026-12-15T00:00:00Z","2026-12-22T00:00:00Z"]],
+        "prohibited_actions":[], "permitted_actions":[]
+    });
+    assert_eq!(
+        Client::new()
+            .post(&endpoint)
+            .json(&draft)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        client()
+            .post(&endpoint)
+            .json(&json!({"client":"Synthetic client"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let candidate: RoeCandidateView = client()
+        .post(&endpoint)
+        .json(&draft)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let raw = base64::Engine::decode(
+        &base64::engine::general_purpose::STANDARD,
+        &candidate.document_base64,
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&raw).unwrap()["client"],
+        "Synthetic client"
+    );
+    let latest: RoeCandidateView = client()
+        .get(format!("{endpoint}/latest"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(latest, candidate);
+    let approval_url = format!("{url}/v1/works/{}/roe-approval", work.id.as_str());
+    assert_eq!(
+        client().get(&approval_url).send().await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        client()
+            .post(&approval_url)
+            .json(&json!({"candidate_id":candidate.id,"displayed_sha":"bad"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let newest: RoeCandidateView = client()
+        .post(&endpoint)
+        .json(&draft)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_ne!(newest.id, candidate.id);
+    assert_eq!(
+        client()
+            .post(&approval_url)
+            .json(&json!({"candidate_id":candidate.id,"displayed_sha":candidate.sha256}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let receipt: RoeApprovalView = client()
+        .post(&approval_url)
+        .json(&json!({"candidate_id":newest.id,"displayed_sha":newest.sha256}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(receipt.publication_state, "approved");
+    let retry: RoeApprovalView = client()
+        .post(&approval_url)
+        .json(&json!({"candidate_id":newest.id,"displayed_sha":newest.sha256}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(retry, receipt);
+    let recovered: RoeApprovalView = client()
+        .get(&approval_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(recovered, receipt);
+    server.abort();
+}
 
 async fn serve(home: &Path) -> (String, JoinHandle<()>) {
     let store = WorkStore::open(home).await.expect("open work store");

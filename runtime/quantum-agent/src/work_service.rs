@@ -11,12 +11,14 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
-    FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    FirstMessage, IntakeTurn, RoeApproval, RoeCandidate, ScopeDraft, Work, WorkId, WorkState,
+    WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -127,6 +129,65 @@ struct IntakePage {
 struct SubmitIntakeTurnRequest {
     request_id: String,
     content: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct RoeCandidateView {
+    pub id: String,
+    pub work_id: String,
+    pub version: i64,
+    pub context_turn_sequence: i64,
+    pub source_turn_id: Option<String>,
+    pub source_workflow_revision: Option<String>,
+    pub document_base64: String,
+    pub sha256: String,
+    pub policy_sha256: String,
+}
+
+impl From<RoeCandidate> for RoeCandidateView {
+    fn from(candidate: RoeCandidate) -> Self {
+        Self {
+            id: candidate.id,
+            work_id: candidate.work_id.as_str().to_owned(),
+            version: candidate.version,
+            context_turn_sequence: candidate.context_turn_sequence,
+            source_turn_id: candidate.source_turn_id,
+            source_workflow_revision: candidate.source_workflow_revision,
+            document_base64: base64::engine::general_purpose::STANDARD.encode(candidate.document),
+            sha256: candidate.sha256,
+            policy_sha256: candidate.policy_sha256,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ApproveRoeRequest {
+    candidate_id: String,
+    displayed_sha: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct RoeApprovalView {
+    pub candidate_id: String,
+    pub sha256: String,
+    pub policy_sha256: String,
+    pub publication_state: String,
+    pub context_turn_sequence: i64,
+    pub operator_action_id: String,
+}
+
+impl From<RoeApproval> for RoeApprovalView {
+    fn from(approval: RoeApproval) -> Self {
+        Self {
+            candidate_id: approval.candidate_id,
+            sha256: approval.sha256,
+            policy_sha256: approval.policy_sha256,
+            publication_state: approval.publication_state,
+            context_turn_sequence: approval.context_turn_sequence,
+            operator_action_id: approval.operator_action_id,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -299,6 +360,66 @@ async fn provision(
     Ok(Json(work.into()))
 }
 
+async fn propose_roe(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(draft): Json<ScopeDraft>,
+) -> ApiResult<Json<RoeCandidateView>> {
+    let candidate = state
+        .store
+        .propose_roe_draft(&parse_id(&id)?, &draft)
+        .await
+        .map_err(store_error)?;
+    Ok(Json(candidate.into()))
+}
+
+async fn latest_roe(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<RoeCandidateView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .latest_roe_candidate(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
+async fn approve_roe(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<ApproveRoeRequest>,
+) -> ApiResult<Json<RoeApprovalView>> {
+    Ok(Json(
+        state
+            .store
+            .approve_roe(&parse_id(&id)?, &body.candidate_id, &body.displayed_sha)
+            .await
+            .map_err(store_error)?
+            .into(),
+    ))
+}
+
+async fn get_roe_approval(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<RoeApprovalView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .roe_approval(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
@@ -330,6 +451,12 @@ fn router_with_optional_intake(
             post(submit_intake_turn).get(intake_timeline),
         )
         .route("/v1/works/{id}/provision", post(provision))
+        .route("/v1/works/{id}/roe-candidates", post(propose_roe))
+        .route("/v1/works/{id}/roe-candidates/latest", get(latest_roe))
+        .route(
+            "/v1/works/{id}/roe-approval",
+            post(approve_roe).get(get_roe_approval),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(from_fn_with_state(state.clone(), authorize))
         .with_state(state)
