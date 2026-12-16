@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use decepticon_quantum_runtime::opscontrol::{self, OpsClient, OpsNotificationMiddleware};
 use decepticon_quantum_runtime::{
     AgentBuild,
-    agent::prompt,
+    agent::{intake, prompt},
     bash::admitted_bash_tools,
     browser::admitted_browser_tools,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
@@ -474,6 +474,15 @@ fn main() {
             role_model(&assignments, &template, "decepticon")?;
         let prompt = system_prompt(&coordinator_assignment.primary)?;
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
+        let intake_model = model.clone();
+        let intake_model_info = model_info.clone();
+        setup.graph(intake::GRAPH_ID, move || {
+            intake::build_intake_agent(intake_model.clone(), intake_model_info.clone())
+        })?;
+        setup.describe(
+            intake::GRAPH_ID,
+            "Decepticon engagement intake without execution tools",
+        );
 
         #[cfg(unix)]
         let opscontrol = OpsClient::from_env()
