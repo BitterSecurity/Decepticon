@@ -147,8 +147,13 @@ pub fn load_recipes(root: Option<&Path>, limit: usize) -> Vec<Recipe> {
     recipes
 }
 
-pub fn invalidate_cache() {
-    CACHE.lock().expect("recipe cache mutex").clear();
+pub(super) fn invalidate_cache_for_root(root: &Path) {
+    if let Some(repo) = confined_repo(Some(root), "book-of-secret-knowledge") {
+        CACHE
+            .lock()
+            .expect("recipe cache mutex")
+            .retain(|(path, _), _| path != &repo);
+    }
 }
 
 pub fn search(topic: &str, limit: i64, root: Option<&Path>) -> Vec<Recipe> {

@@ -353,10 +353,19 @@ fn load_corpus_with_cache(root: Option<&Path>, cache: &Mutex<CorpusCache>) -> Ar
     reports
 }
 
-pub fn invalidate_cache() {
-    invalidate_cache_for(&CACHE);
+pub(super) fn invalidate_cache_for_root(root: &Path) {
+    if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
+        invalidate_cache_for_repo(&CACHE, &repo);
+    }
 }
 
+fn invalidate_cache_for_repo(cache: &Mutex<CorpusCache>, repo: &Path) {
+    let mut state = cache.lock().expect("HackerOne cache mutex");
+    state.epoch = state.epoch.wrapping_add(1);
+    state.entries.remove(repo);
+}
+
+#[cfg(test)]
 fn invalidate_cache_for(cache: &Mutex<CorpusCache>) {
     let mut state = cache.lock().expect("HackerOne cache mutex");
     state.epoch = state.epoch.wrapping_add(1);

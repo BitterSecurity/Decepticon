@@ -337,8 +337,10 @@ pub fn lookup_poc(cve_id: &str, root: Option<&Path>) -> Vec<String> {
     cached_index(root).lookup(cve_id)
 }
 
-pub fn invalidate_cache() {
-    CACHE.lock().expect("PoC cache mutex").clear();
+pub(crate) fn invalidate_cache_for_root(root: &Path) {
+    if let Ok(root) = root.canonicalize() {
+        CACHE.lock().expect("PoC cache mutex").remove(&root);
+    }
 }
 
 fn tool_at(root: Option<PathBuf>) -> ToolRef {

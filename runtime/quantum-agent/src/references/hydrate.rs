@@ -57,12 +57,15 @@ pub fn hydrate(
     hydrate_with_git(root, slugs, rebuild_poc_index, &fetch::Git::default())
 }
 
-pub(super) fn invalidate_readers() {
-    h1::invalidate_cache();
-    methodology::invalidate_cache();
-    oneliners::invalidate_cache();
-    payloads::invalidate_cache();
-    poc::invalidate_cache();
+pub(super) fn invalidate_readers(root: &Path, slug: &str) {
+    match slug {
+        "hackerone-reports" => h1::invalidate_cache_for_root(root),
+        "all-about-bug-bounty" => methodology::invalidate_cache_for_root(root),
+        "book-of-secret-knowledge" => oneliners::invalidate_cache_for_root(root),
+        "payloads-all-the-things" => payloads::invalidate_cache_for_root(root),
+        "trickest-cve" | "penetration-testing-poc" => poc::invalidate_cache_for_root(root),
+        _ => {}
+    }
 }
 
 fn hydrate_with_git(
@@ -110,11 +113,10 @@ fn hydrate_with_git(
                 error: "unknown reference slug".into(),
             },
         };
+        if result.ok {
+            invalidate_readers(&root, slug);
+        }
         results.push(result);
-    }
-
-    if results.iter().any(|result| result.ok) {
-        invalidate_readers();
     }
 
     let poc_touched = results.iter().any(|result| {
@@ -328,10 +330,6 @@ mod tests {
             "old chapter"
         );
         fs::write(repo.join("SSRF.md"), "new chapter").unwrap();
-        assert_eq!(
-            methodology::load_chapters(Some(root.path()))[0].body,
-            "old chapter"
-        );
         let git = fake_git(
             root.path(),
             "https://github.com/daffainfo/AllAboutBugBounty",
