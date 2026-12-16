@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -97,17 +98,49 @@ impl ScopeDraft {
 
 impl WorkStore {
     pub async fn roe_approval(&self, work_id: &WorkId) -> Result<Option<RoeApproval>> {
-        let row = sqlx::query("SELECT candidate_id, sha256, policy_sha256, publication_state FROM roe_approvals WHERE work_id = ?")
+        let row = sqlx::query("SELECT a.candidate_id, a.document, a.sha256, a.policy_sha256, a.publication_state, c.document AS candidate_document, c.sha256 AS candidate_sha256, c.policy_sha256 AS candidate_policy_sha256, c.context_turn_sequence FROM roe_approvals a JOIN roe_candidates c ON c.id = a.candidate_id AND c.work_id = a.work_id WHERE a.work_id = ?")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
-        row.map(|row| {
-            Ok(RoeApproval {
-                candidate_id: row.try_get("candidate_id")?,
-                sha256: row.try_get("sha256")?,
-                policy_sha256: row.try_get("policy_sha256")?,
-                publication_state: row.try_get("publication_state")?,
+        let Some(row) = row else { return Ok(None) };
+        let mut approval = RoeApproval {
+            candidate_id: row.try_get("candidate_id")?,
+            sha256: row.try_get("sha256")?,
+            policy_sha256: row.try_get("policy_sha256")?,
+            publication_state: row.try_get("publication_state")?,
+        };
+        if approval.publication_state != "approved" {
+            return Ok(Some(approval));
+        }
+        let document: Vec<u8> = row.try_get("document")?;
+        let candidate_document: Vec<u8> = row.try_get("candidate_document")?;
+        let candidate_sha256: String = row.try_get("candidate_sha256")?;
+        let candidate_policy_sha256: String = row.try_get("candidate_policy_sha256")?;
+        let context_sequence: Option<i64> = row.try_get("context_turn_sequence")?;
+        let latest_turn: Option<(i64, String)> = sqlx::query_as("SELECT sequence, state FROM intake_turns WHERE work_id = ? ORDER BY sequence DESC LIMIT 1")
+            .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
+        let path = self.paths_for(work_id).workspace.join("plan/roe.json");
+        let published = std::fs::symlink_metadata(&path)
+            .ok()
+            .filter(|metadata| {
+                metadata.file_type().is_file() && metadata.len() == document.len() as u64
             })
-        })
-        .transpose()
+            .and_then(|_| std::fs::read(&path).ok());
+        let valid = document == candidate_document
+            && approval.sha256 == candidate_sha256
+            && approval.policy_sha256 == candidate_policy_sha256
+            && matches!(self.provision(work_id).await, Ok(Some(_)))
+            && format!("{:x}", Sha256::digest(&document)) == approval.sha256
+            && matches!((context_sequence, latest_turn), (Some(bound), Some((latest, state))) if bound == latest && state == "completed")
+            && published.as_deref() == Some(document.as_slice())
+            && preflight_reviewed(&document, work_id.as_str())
+                .await
+                .is_ok_and(|checked| {
+                    checked.sha256 == approval.sha256
+                        && checked.policy_sha256 == approval.policy_sha256
+                });
+        if !valid {
+            approval.publication_state = "needs_attention".into();
+        }
+        Ok(Some(approval))
     }
 
     async fn mark_roe_attention(&self, work_id: &WorkId) -> Result<()> {
@@ -545,6 +578,22 @@ mod tests {
             store.roe_approval(&work.id).await.unwrap(),
             Some(approved.clone())
         );
+        let published_path = home
+            .path()
+            .join("workspace")
+            .join(work.id.as_str())
+            .join("plan/roe.json");
+        std::fs::write(&published_path, b"altered scope").unwrap();
+        assert_eq!(
+            store
+                .roe_approval(&work.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .publication_state,
+            "needs_attention"
+        );
+        std::fs::write(&published_path, &latest.document).unwrap();
         assert_eq!(
             std::fs::read(
                 home.path()

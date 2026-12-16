@@ -39,7 +39,7 @@ function reviewedFields(candidate: RoeCandidate): ScopeDraft | null {
   } catch { return null; }
 }
 
-export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, hasPendingTurn, onCandidateChange, previewOnly = false }: { workId: string; completedTurnId: string | null; latestTurnSequence: number | null; hasPendingTurn: boolean; onCandidateChange?: (candidate: RoeCandidate | null) => void; previewOnly?: boolean }) {
+export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, hasPendingTurn, onCandidateChange, onApprovalChange, previewOnly = false }: { workId: string; completedTurnId: string | null; latestTurnSequence: number | null; hasPendingTurn: boolean; onCandidateChange?: (candidate: RoeCandidate | null) => void; onApprovalChange?: (approval: RoeApproval | null | undefined) => void; previewOnly?: boolean }) {
   const [draft, setDraft] = useState<ScopeDraft>(() => unsavedByWork.get(workId)?.draft ?? emptyDraft);
   const [windowStart, setWindowStart] = useState(() => unsavedByWork.get(workId)?.windowStart ?? "");
   const [windowEnd, setWindowEnd] = useState(() => unsavedByWork.get(workId)?.windowEnd ?? "");
@@ -47,7 +47,7 @@ export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, has
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [approval, setApproval] = useState<RoeApproval | null>(null);
+  const [approval, setApproval] = useState<RoeApproval | null | undefined>(undefined);
   const [confirming, setConfirming] = useState(false);
   const editGeneration = useRef(0);
   const baseGeneration = useRef(0);
@@ -55,10 +55,11 @@ export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, has
   const staleCandidate = candidate && (candidate.context_turn_sequence === null || latestTurnSequence !== candidate.context_turn_sequence || hasPendingTurn);
   const approvedCandidate = candidate && approval?.candidate_id === candidate.id && approval.sha256 === candidate.sha256 && approval.publication_state === "approved";
   useEffect(() => { onCandidateChange?.(candidate); }, [candidate, onCandidateChange]);
+  useEffect(() => { onApprovalChange?.(approval); }, [approval, onApprovalChange]);
   useEffect(() => {
     let alive = true;
-    setApproval(null); setConfirming(false);
-    void roeApproval(workId).then(value => { if (alive) setApproval(value); }).catch(cause => { if (alive) setError(String(cause)); });
+    setApproval(undefined); setConfirming(false);
+    void roeApproval(workId).then(value => { if (alive) setApproval(value); }).catch(cause => { if (alive) { setApproval(undefined); setError(`Approval status unavailable: ${String(cause)}`); } });
     return () => { alive = false; };
   }, [workId]);
   useEffect(() => {
@@ -123,7 +124,7 @@ export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, has
     setConfirming(false);
   }
   async function confirmApproval() {
-    if (!candidate || staleCandidate || previewOnly || approval || busy) return;
+    if (!candidate || staleCandidate || previewOnly || approval !== null || busy) return;
     const id = candidate.id;
     const digest = candidate.sha256;
     setBusy(true); setConfirming(false); setError("");
@@ -133,7 +134,7 @@ export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, has
       setError(`${String(cause)} Approval status is being checked before retry.`);
     } finally {
       try { setApproval(await roeApproval(workId)); }
-      catch (cause) { setError(`${String(cause)} Approval status is unknown. Reopen this work before retrying.`); }
+      catch (cause) { setApproval(undefined); setError(`${String(cause)} Approval status is unknown. Reopen this work before retrying.`); }
       setBusy(false);
     }
   }
@@ -178,6 +179,6 @@ export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, has
       {error && <p className="roe-card-error" role="alert">{error}</p>}
       <button type="submit" disabled={busy}>{busy ? previewOnly ? "Preparing preview…" : "Validating…" : previewOnly ? "Preview candidate" : candidate ? "Revalidate candidate" : "Prepare review candidate"}</button>
     </fieldset></form>}
-    {candidate && <section className="roe-candidate" aria-label="Exact candidate"><div><span>Candidate {candidate.version}</span><strong>{staleCandidate ? "Needs revalidation after newer chat" : previewOnly ? "Visual preview · no approval" : approvedCandidate ? "Scope approved" : approval ? `Publication ${approval.publication_state.replace("_", " ")}` : "Awaiting explicit operator approval"}</strong></div>{candidate.source_turn_id && <p>Suggested from saved chat turn {candidate.source_turn_id} · {candidate.source_workflow_revision}. Check every field; the model cannot approve it.</p>}<p>SHA-256 of the {previewOnly ? "preview" : "exact reviewed"} document</p><code>{candidate.sha256}</code><details><summary>Inspect {previewOnly ? "preview" : "exact RoE"} JSON</summary><pre>{candidate.document_text}</pre></details><p className="roe-card-windows">{staleCandidate ? "A newer chat turn changed the review context. Prepare a new candidate before approval." : "Editing any field clears this displayed digest. No sandbox or agent run is started."}</p>{!previewOnly && !staleCandidate && !approval && !confirming && <button type="button" disabled={busy} onClick={() => setConfirming(true)}>Approve scope…</button>}{confirming && <div className="roe-approval-confirm" role="group" aria-label="Confirm scope approval"><strong>Approve this exact scope?</strong><p>Work {workId} · candidate {candidate.version}</p><code>{candidate.sha256}</code><p>Confirming publishes the reviewed RoE. It does not start a sandbox or run.</p><div><button type="button" disabled={busy} onClick={() => void confirmApproval()}>Confirm approval</button><button type="button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button></div></div>}</section>}
+    {candidate && <section className="roe-candidate" aria-label="Exact candidate"><div><span>Candidate {candidate.version}</span><strong>{staleCandidate ? "Needs revalidation after newer chat" : previewOnly ? "Visual preview · no approval" : approvedCandidate ? "Scope approved" : approval === undefined ? "Approval status unavailable" : approval ? `Publication ${approval.publication_state.replace("_", " ")}` : "Awaiting explicit operator approval"}</strong></div>{candidate.source_turn_id && <p>Suggested from saved chat turn {candidate.source_turn_id} · {candidate.source_workflow_revision}. Check every field; the model cannot approve it.</p>}<p>SHA-256 of the {previewOnly ? "preview" : "exact reviewed"} document</p><code>{candidate.sha256}</code><details><summary>Inspect {previewOnly ? "preview" : "exact RoE"} JSON</summary><pre>{candidate.document_text}</pre></details><p className="roe-card-windows">{staleCandidate ? "A newer chat turn changed the review context. Prepare a new candidate before approval." : "Editing any field clears this displayed digest. No sandbox or agent run is started."}</p>{!previewOnly && !staleCandidate && approval === null && !confirming && <button type="button" disabled={busy} onClick={() => setConfirming(true)}>Approve scope…</button>}{confirming && <div className="roe-approval-confirm" role="group" aria-label="Confirm scope approval"><strong>Approve this exact scope?</strong><p>Work {workId} · candidate {candidate.version}</p><code>{candidate.sha256}</code><p>Confirming publishes the reviewed RoE. It does not start a sandbox or run.</p><div><button type="button" disabled={busy} onClick={() => void confirmApproval()}>Confirm approval</button><button type="button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button></div></div>}</section>}
   </article>;
 }
