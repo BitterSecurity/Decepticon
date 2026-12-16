@@ -2,6 +2,7 @@ package infracontrol
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,23 +65,42 @@ func TestProbeBHCEInstallationStates(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			fake := filepath.Join(dir, "docker")
-			body := "#!/bin/sh\nquery=$(cat)\ncase \"$query\" in\n  *pg_database*) result=$MOCK_DATABASE;;\n  *to_regclass*) result=$MOCK_TABLE;;\n  *public.installations*) result=$MOCK_ROWS;;\n  *) exit 7;;\nesac\nif [ \"$result\" = error ]; then exit 7; fi\nprintf '%s\\n' \"$result\"\n"
-			if err := os.WriteFile(fake, []byte(body), 0o700); err != nil {
-				t.Fatal(err)
-			}
 			path := filepath.Join(dir, ".env")
 			if err := os.WriteFile(path, []byte("BHCE_POSTGRES_DB=bloodhound\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-			t.Setenv("MOCK_DATABASE", tc.database)
-			t.Setenv("MOCK_TABLE", tc.table)
-			t.Setenv("MOCK_ROWS", tc.rows)
+			calls := 0
 			b := &DockerComposeBackend{ComposeFile: filepath.Join(dir, "compose.yml"), EnvFile: path}
+			b.runBHCEQuery = func(_ context.Context, args []string, sql string) ([]byte, error) {
+				calls++
+				if !strings.Contains(strings.Join(args, " "), "exec -T postgres psql") || !strings.HasSuffix(sql, "\n") {
+					t.Fatalf("unexpected psql invocation: %v %q", args, sql)
+				}
+				var result string
+				switch {
+				case strings.Contains(sql, "pg_database"):
+					result = tc.database
+					if !strings.Contains(strings.Join(args, " "), "bhce_db=bloodhound") {
+						t.Fatal("database name not bound as psql variable")
+					}
+				case strings.Contains(sql, "to_regclass"):
+					result = tc.table
+				case strings.Contains(sql, "public.installations"):
+					result = tc.rows
+				default:
+					t.Fatalf("unexpected query: %q", sql)
+				}
+				if result == "error" {
+					return nil, errors.New("probe failed")
+				}
+				return []byte(result + "\n"), nil
+			}
 			installed, err := b.hasBHCEInstallation(context.Background())
 			if installed != tc.installed || (err != nil) != tc.wantError {
 				t.Fatalf("installed=%v error=%v", installed, err)
+			}
+			if calls == 0 {
+				t.Fatal("installation probe did not issue a query")
 			}
 		})
 	}

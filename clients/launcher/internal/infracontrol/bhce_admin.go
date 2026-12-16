@@ -50,10 +50,11 @@ func (b *DockerComposeBackend) hasBHCEInstallation(ctx context.Context) (bool, e
 	query := func(database, sql string, vars ...string) (bool, error) {
 		args := append(b.baseArgs(), "exec", "-T", "postgres", "psql", "-X", "-v", "ON_ERROR_STOP=1", "--username", "decepticon", "--dbname", database, "-t", "-A")
 		args = append(args, vars...)
-		cmd := exec.CommandContext(ctx, "docker", args...)
-		cmd.Env = ComposeCommandEnv()
-		cmd.Stdin = strings.NewReader(sql + "\n")
-		out, err := cmd.CombinedOutput()
+		runner := b.runBHCEQuery
+		if runner == nil {
+			runner = runBHCEComposeQuery
+		}
+		out, err := runner(ctx, args, sql+"\n")
 		if err != nil {
 			return false, fmt.Errorf("query BHCE installation state: %w", err)
 		}
@@ -75,4 +76,11 @@ func (b *DockerComposeBackend) hasBHCEInstallation(ctx context.Context) (bool, e
 		return false, err
 	}
 	return query(db, "SELECT EXISTS (SELECT 1 FROM public.installations)")
+}
+
+func runBHCEComposeQuery(ctx context.Context, args []string, sql string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Env = ComposeCommandEnv()
+	cmd.Stdin = strings.NewReader(sql)
+	return cmd.CombinedOutput()
 }

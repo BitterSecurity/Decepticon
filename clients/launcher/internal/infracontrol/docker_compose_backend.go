@@ -35,6 +35,7 @@ type DockerComposeBackend struct {
 	WaitTimeoutSeconds    int
 	Runtime               containerruntime.Runtime
 	probeBHCEInstallation func(context.Context) (bool, error)
+	runBHCEQuery          func(context.Context, []string, string) ([]byte, error)
 	runs                  sync.Map
 }
 

@@ -555,7 +555,9 @@ def test_client_passes_bearer_token_when_env_set(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("DECEPTICON_OPENSHELL_BEARER_TOKEN", "test-token-123")
 
     openshell_local._client()
-    assert calls == [(("openshell-gateway:8080",), {"timeout": 30.0, "bearer_token": "test-token-123"})]
+    assert calls == [
+        (("openshell-gateway:8080",), {"timeout": 30.0, "bearer_token": "test-token-123"})
+    ]
 
     calls.clear()
     monkeypatch.delenv("DECEPTICON_OPENSHELL_BEARER_TOKEN")
