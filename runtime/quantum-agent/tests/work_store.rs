@@ -552,6 +552,69 @@ async fn v2_upgrade_keeps_pending_turn_and_adds_pinned_conversation() {
 }
 
 #[tokio::test]
+async fn v3_open_rejects_corrupt_intake_state_and_conversation_binding() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("first", "Assess example.com")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let claimed = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    drop(store);
+
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    sqlx::query("PRAGMA ignore_check_constraints = ON")
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE intake_turns SET state = 'invalid' WHERE id = ?")
+        .bind(&claimed.id)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    drop(connection);
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    sqlx::query("UPDATE intake_turns SET state = 'running' WHERE id = ?")
+        .bind(&claimed.id)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA ignore_check_constraints = ON")
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE intake_conversations SET graph_id = 'execution' WHERE work_id = ?")
+        .bind(work.id.as_str())
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    drop(connection);
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+}
+
+#[tokio::test]
 async fn concurrent_open_serializes_initial_schema_creation() {
     let home = tempfile::tempdir().unwrap();
     let (left, right) = tokio::join!(WorkStore::open(home.path()), WorkStore::open(home.path()));

@@ -117,7 +117,27 @@ async fn verify_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
             "created_at",
         ],
     )
-    .await
+    .await?;
+    let invalid_turns: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM intake_turns WHERE state NOT IN \
+         ('pending', 'running', 'uncertain', 'blocked', 'completed') \
+         OR (state = 'completed' AND assistant_content IS NULL) \
+         OR (state != 'completed' AND assistant_content IS NOT NULL)",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let invalid_conversations: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM intake_conversations WHERE graph_id != 'decepticon_intake' \
+         OR workflow_revision != 'intake-v1' OR initial_model_route = ''",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if invalid_turns != 0 || invalid_conversations != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid intake state or conversation binding".into(),
+        ));
+    }
+    Ok(())
 }
 
 async fn migrate_v2(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {

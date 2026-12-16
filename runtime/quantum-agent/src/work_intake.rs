@@ -9,7 +9,7 @@ use crate::{
     agent::intake,
     model_override,
     role_models::RoleModelCatalog,
-    work_store::{WorkId, WorkStore},
+    work_store::{WorkId, WorkStore, WorkStoreError},
 };
 
 #[derive(Clone)]
@@ -120,8 +120,12 @@ impl IntakeEngine {
             let context = match store.intake_context(&turn).await {
                 Ok(context) => context,
                 Err(error) => {
-                    eprintln!("intake context blocked: {error}");
-                    let _ = store.block_intake_turn(&turn).await;
+                    eprintln!("intake context failed: {error}");
+                    if matches!(error, WorkStoreError::InvalidStoredState(_)) {
+                        let _ = store.block_intake_turn(&turn).await;
+                    } else {
+                        let _ = store.fail_intake_turn(&turn).await;
+                    }
                     break;
                 }
             };
