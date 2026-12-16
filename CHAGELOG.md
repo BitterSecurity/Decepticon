@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- style\(changelog\): restore Ruff format gate ([PR #1506](https://github.com/BitterSecurity/Decepticon/pull/1506)).
 - docs\(readme\): remove sponsor banner ([PR #1504](https://github.com/BitterSecurity/Decepticon/pull/1504)).
 - fix\(changelog\): paginate merged PR metadata ([PR #1498](https://github.com/BitterSecurity/Decepticon/pull/1498)).
 - fix\(tests\): scope LLM httpx stubs to handler imports ([PR #1496](https://github.com/BitterSecurity/Decepticon/pull/1496)).
