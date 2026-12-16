@@ -750,12 +750,16 @@ services:
       BHCE_POSTGRES_DB: ${BHCE_POSTGRES_DB:-bloodhound}
       BHCE_POSTGRES_USER: ${BHCE_POSTGRES_USER:-bloodhound}
       BHCE_POSTGRES_PASSWORD: ${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
+      BHCE_DEFAULT_ADMIN_PASSWORD: ${BHCE_DEFAULT_ADMIN_PASSWORD:?BHCE_DEFAULT_ADMIN_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
     volumes:
       - ./containers/postgres-init/02-bloodhound-db.sh:/decepticon/ensure-bloodhound-db.sh:ro
+      - ./containers/postgres-init/reject-legacy-bhce-admin.sh:/decepticon/reject-legacy-bhce-admin.sh:ro
     command:
       - bash
       - -c
       - |
+        set -e
+        bash /decepticon/reject-legacy-bhce-admin.sh
         bash /decepticon/ensure-bloodhound-db.sh
         exec sleep 2147483647
     depends_on:
