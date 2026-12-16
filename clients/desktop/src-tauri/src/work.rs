@@ -194,6 +194,10 @@ enum Request {
         after_sequence: i64,
         limit: u32,
     },
+    FindingDetail {
+        id: String,
+        event_sequence: i64,
+    },
     RunStart {
         id: String,
         request_id: String,
@@ -229,6 +233,24 @@ pub(crate) enum RunStartView {
 struct RunObservationView {
     run: Option<serde_json::Value>,
     events: Vec<serde_json::Value>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct FindingDetailRecord {
+    id: String,
+    revision: u64,
+    label: String,
+    title: String,
+    severity: String,
+    markdown: String,
+    content_hash: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FindingDetailView {
+    detail: Option<FindingDetailRecord>,
 }
 
 #[derive(Deserialize)]
@@ -604,6 +626,21 @@ pub(crate) async fn work_run_observe(
             limit,
         })
         .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_finding_detail(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    event_sequence: i64,
+) -> Result<Option<FindingDetailRecord>, String> {
+    if event_sequence <= 0 {
+        return Err("Invalid finding event sequence.".into());
+    }
+    let response: FindingDetailView = runtime
+        .request(Request::FindingDetail { id: work_id(&id)?, event_sequence })
+        .await?;
+    Ok(response.detail)
 }
 
 #[tauri::command]

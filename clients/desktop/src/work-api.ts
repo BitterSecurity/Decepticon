@@ -17,11 +17,12 @@ export type RunEventData =
   | { type: "assistant"; role: string; text: string }
   | { type: "progress"; role: string; summary: string }
   | { type: "specialist"; agent: string; session_id: string; phase: "started" | "ended" }
-  | { type: "finding"; id: string; title: string; severity: string }
+  | { type: "finding"; id: string; title: string; severity: string; revision?: number }
   | { type: "evidence"; id: string; label: string }
   | { type: "status"; state: string };
 export type RunEvent = { sequence: number; data: RunEventData; created_at: string };
 export type RunObservation = { run: RunSnapshot | null; events: RunEvent[] };
+export type FindingDetail = { id: string; revision: number; label: string; title: string; severity: string; markdown: string; content_hash: string };
 export type RunStartStatus =
   | { state: "preparing"; request_id: string }
   | { state: "claimed"; request_id: string; intent_id: string }
@@ -41,14 +42,26 @@ export async function startRunStatus(id: string, requestId: string): Promise<Run
 export async function observeRun(id: string, afterSequence = 0, limit = 4): Promise<RunObservation> {
   if (nativeDesktop()) return invoke<RunObservation>("work_run_observe", { id, afterSequence, limit });
   requireDemo();
-  if (activityPreview && demoRecords().some(record => record.work.id === id)) {
+  if ((activityPreview || findingPreview) && demoRecords().some(record => record.work.id === id)) {
     const events: RunEvent[] = [
-      { sequence: 1, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "started" }, created_at: "2026-12-16T00:00:00Z" },
-      { sequence: 2, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "ended" }, created_at: "2026-12-16T00:01:00Z" },
+      ...(activityPreview ? [
+        { sequence: 1, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "started" } as RunEventData, created_at: "2026-12-16T00:00:00Z" },
+        { sequence: 2, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "ended" } as RunEventData, created_at: "2026-12-16T00:01:00Z" },
+      ] : []),
+      ...(findingPreview ? [{ sequence: 3, data: { type: "finding", id: "11111111-1111-4111-8111-111111111111", title: "Preview finding", severity: "medium", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:00Z" }] : []),
     ];
     return { run: { intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
   }
   return { run: null, events: [] };
+}
+
+export async function findingDetail(id: string, eventSequence: number): Promise<FindingDetail | null> {
+  if (nativeDesktop()) return invoke<FindingDetail | null>("work_finding_detail", { id, eventSequence });
+  requireDemo();
+  if (findingPreview && eventSequence === 3 && demoRecords().some(record => record.work.id === id)) {
+    return { id: "11111111-1111-4111-8111-111111111111", revision: 1, label: "FIND-01", title: "Preview finding", severity: "medium", markdown: "# Preview finding\n\nSynthetic browser layout data. No target was scanned and no finding was verified.", content_hash: "visual-preview-only" };
+  }
+  return null;
 }
 
 type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[]; candidate?: RoeCandidate };
@@ -56,6 +69,7 @@ const DEMO_KEY = "decepticon-desktop-work-demo-v1";
 
 export const workDemo = !nativeDesktop() && import.meta.env.DEV;
 export const activityPreview = workDemo && new URLSearchParams(window.location.search).has("activity-preview");
+export const findingPreview = workDemo && new URLSearchParams(window.location.search).has("findings-preview");
 
 function demoRecords(): DemoRecord[] {
   try {

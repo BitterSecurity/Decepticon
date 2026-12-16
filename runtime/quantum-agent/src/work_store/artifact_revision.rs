@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use uuid::Uuid;
 
-use super::{ClaimedWorkRun, Result, WorkStore, WorkStoreError};
+use super::{ClaimedWorkRun, Result, WorkId, WorkRunEventData, WorkStore, WorkStoreError};
 use crate::artifact::{
     Artifact, ArtifactKind, ArtifactRegistry, ArtifactRevision, canonical_content, render_artifact,
     sha256_hex,
@@ -72,6 +72,49 @@ pub struct PendingArtifactRevision {
     pub number: u64,
     pub kind: ArtifactKind,
     pub revision: ArtifactRevision,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FindingDetail {
+    pub id: String,
+    pub revision: u64,
+    pub label: String,
+    pub title: String,
+    pub severity: String,
+    pub markdown: String,
+    pub content_hash: String,
+}
+
+fn decode_saved_revision(
+    bytes: &[u8],
+    revision_hash: &str,
+    content_hash: &str,
+    document: Uuid,
+    revision: u64,
+) -> Result<PendingArtifactRevision> {
+    if bytes.len() > MAX_REVISION_BYTES || sha256_hex(bytes) != revision_hash {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    let saved: PendingArtifactRevision =
+        serde_json::from_slice(bytes).map_err(|_| WorkStoreError::NeedsAttention)?;
+    if saved.revision.document_uuid != document
+        || saved.revision.revision != revision
+        || saved.revision.content_hash != content_hash
+        || saved.kind != saved.revision.draft.kind
+    {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    let artifact = Artifact {
+        document_uuid: document,
+        label: saved.label.clone(),
+        number: saved.number,
+        draft: saved.revision.draft.clone(),
+        draft_version: 1,
+        revisions: Vec::new(),
+        aliases: Vec::new(),
+    };
+    validate_content(&artifact, &saved.revision).map_err(|_| WorkStoreError::NeedsAttention)?;
+    Ok(saved)
 }
 
 fn validate_content(artifact: &Artifact, revision: &ArtifactRevision) -> Result<()> {
@@ -218,31 +261,74 @@ impl WorkStore {
             return Ok(None);
         };
         let bytes: Vec<u8> = row.try_get("revision_json")?;
-        if bytes.len() > MAX_REVISION_BYTES
-            || sha256_hex(&bytes) != row.try_get::<String, _>("revision_hash")?
-        {
-            return Err(WorkStoreError::NeedsAttention);
+        Ok(Some(decode_saved_revision(
+            &bytes,
+            &row.try_get::<String, _>("revision_hash")?,
+            &row.try_get::<String, _>("content_hash")?,
+            document,
+            revision,
+        )?))
+    }
+
+    /// Read only the immutable revision named by a finding event in this ended work.
+    pub async fn finding_detail(
+        &self,
+        work_id: &WorkId,
+        event_sequence: i64,
+    ) -> Result<Option<FindingDetail>> {
+        if event_sequence <= 0 {
+            return Err(WorkStoreError::InvalidInput(
+                "invalid finding event sequence",
+            ));
         }
-        let saved: PendingArtifactRevision =
-            serde_json::from_slice(&bytes).map_err(|_| WorkStoreError::NeedsAttention)?;
-        if saved.revision.document_uuid != document
-            || saved.revision.revision != revision
-            || saved.revision.content_hash != row.try_get::<String, _>("content_hash")?
-            || saved.kind != saved.revision.draft.kind
-        {
-            return Err(WorkStoreError::NeedsAttention);
-        }
-        let artifact = Artifact {
-            document_uuid: document,
-            label: saved.label.clone(),
-            number: saved.number,
-            draft: saved.revision.draft.clone(),
-            draft_version: 1,
-            revisions: Vec::new(),
-            aliases: Vec::new(),
+        let event = sqlx::query("SELECT e.payload FROM work_run_events e JOIN work_run_intents i ON i.id = e.intent_id WHERE e.sequence = ? AND i.work_id = ? AND i.state = 'ended' AND e.generation = i.run_generation AND e.kind = 'finding'")
+            .bind(event_sequence).bind(work_id.as_str()).fetch_optional(&self.pool).await?;
+        let Some(event) = event else { return Ok(None) };
+        let payload: String = event.try_get("payload")?;
+        let event: WorkRunEventData =
+            serde_json::from_str(&payload).map_err(|_| WorkStoreError::NeedsAttention)?;
+        let (id, title, severity, revision) = match event {
+            WorkRunEventData::Finding { revision: None, .. } => return Ok(None),
+            WorkRunEventData::Finding {
+                id,
+                title,
+                severity,
+                revision: Some(revision),
+            } => (id, title, severity, revision),
+            _ => return Err(WorkStoreError::NeedsAttention),
         };
-        validate_content(&artifact, &saved.revision).map_err(|_| WorkStoreError::NeedsAttention)?;
-        Ok(Some(saved))
+        let document = Uuid::parse_str(&id).map_err(|_| WorkStoreError::NeedsAttention)?;
+        if document.to_string() != id || revision == 0 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let number = i64::try_from(revision).map_err(|_| WorkStoreError::NeedsAttention)?;
+        let row = sqlx::query("SELECT revision_json, revision_hash, content_hash FROM work_artifact_revisions WHERE work_id = ? AND document_uuid = ? AND revision = ?")
+            .bind(work_id.as_str()).bind(&id).bind(number).fetch_optional(&self.pool).await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let bytes: Vec<u8> = row.try_get("revision_json")?;
+        let saved = decode_saved_revision(
+            &bytes,
+            &row.try_get::<String, _>("revision_hash")?,
+            &row.try_get::<String, _>("content_hash")?,
+            document,
+            revision,
+        )?;
+        let draft = &saved.revision.draft;
+        if saved.kind != ArtifactKind::Finding
+            || draft.title != title
+            || draft.severity.map(|value| value.as_str()) != Some(severity.as_str())
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        Ok(Some(FindingDetail {
+            id,
+            revision,
+            label: saved.label,
+            title,
+            severity,
+            markdown: saved.revision.markdown,
+            content_hash: saved.revision.content_hash,
+        }))
     }
 }
 

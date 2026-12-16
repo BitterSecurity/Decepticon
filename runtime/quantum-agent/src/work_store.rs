@@ -33,6 +33,7 @@ mod server_lease;
 mod windows_security;
 
 pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
+pub use artifact_revision::FindingDetail;
 pub use checkpoint::WorkCheckpoint;
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
 pub use run_event::{SpecialistPhase, WorkRunEvent, WorkRunEventData, WorkRunSnapshot};
