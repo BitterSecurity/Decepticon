@@ -37,4 +37,4 @@ Use pure naming and inventory tests plus a fake OpenShell gateway for zero, one,
 
 ## Accepted implementation deviations
 
-None yet. Update this section only after a deviation is reviewed and accepted.
+The first implementation unit exposes a read-only, unfiltered inventory inspection and a protected identity observation. It does not create an OpenShell workspace or sandbox. Creation waits for the explicit run-grant boundary so an ordinary scope review cannot allocate execution resources. The intended state sequence above remains the target.

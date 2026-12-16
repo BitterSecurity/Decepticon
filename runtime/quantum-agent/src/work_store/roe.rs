@@ -537,6 +537,12 @@ mod tests {
         assert_eq!(snapshot.context_turn_sequence, next_turn.sequence);
         let observation = store.admission_window_at(&work.id, inside).await.unwrap();
         assert_eq!(observation.snapshot, snapshot);
+        let identity = store.sandbox_identity_at(&work.id, inside).await.unwrap();
+        let suffix = work.id.as_str().strip_prefix("work-").unwrap();
+        assert_eq!(identity.window, observation);
+        assert_eq!(identity.openshell_workspace, format!("dcptw-{suffix}"));
+        assert_eq!(identity.sandbox_name, format!("dcpt-{suffix}"));
+        assert!(uuid::Uuid::parse_str(&identity.owner_nonce).is_ok());
         assert_eq!(
             observation.valid_until.to_rfc3339(),
             "2026-12-22T00:00:00+00:00"

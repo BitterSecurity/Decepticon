@@ -30,6 +30,16 @@ pub struct WorkWindowObservation {
     pub valid_until: DateTime<Utc>,
 }
 
+/// Protected identity for a work-owned OpenShell workspace. This is an
+/// observation, not an execution grant.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkSandboxIdentity {
+    pub window: WorkWindowObservation,
+    pub owner_nonce: String,
+    pub openshell_workspace: String,
+    pub sandbox_name: String,
+}
+
 fn strict_windows(
     value: Option<&Value>,
     required: bool,
@@ -105,6 +115,34 @@ fn window_end(document: &[u8], now: DateTime<Utc>) -> Result<DateTime<Utc>> {
 }
 
 impl WorkStore {
+    pub async fn sandbox_identity_at(
+        &self,
+        id: &WorkId,
+        now: DateTime<Utc>,
+    ) -> Result<WorkSandboxIdentity> {
+        let window = self.admission_window_at(id, now).await?;
+        let owner_nonce: String = sqlx::query_scalar("SELECT owner_nonce FROM works WHERE id = ?")
+            .bind(id.as_str())
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let parsed =
+            uuid::Uuid::parse_str(&owner_nonce).map_err(|_| WorkStoreError::NeedsAttention)?;
+        if parsed.to_string() != owner_nonce || self.admission_window_at(id, now).await? != window {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let suffix = id
+            .as_str()
+            .strip_prefix("work-")
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        Ok(WorkSandboxIdentity {
+            window,
+            owner_nonce,
+            openshell_workspace: format!("dcptw-{suffix}"),
+            sandbox_name: format!("dcpt-{suffix}"),
+        })
+    }
+
     /// Check the exact approved RoE at an injected clock instant. The caller
     /// must repeat this check with a fresh clock immediately before each
     /// target-facing operation and compare that clock with `valid_until`.
