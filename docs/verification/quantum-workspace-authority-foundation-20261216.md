@@ -10,7 +10,7 @@ from another thread's checkpoint.
 
 This PR introduces `artifact::workspace_authority`, backed by Decepticon-owned
 PostgreSQL tables. Its key comprises an explicitly supplied installation ID,
-engagement ID and canonical `/workspace/<name>` path. OpenShell sandbox IDs,
+engagement ID and normalized non-root `/workspace/...` path. OpenShell sandbox IDs,
 policy hashes, binding generations and thread IDs must not be part of that key.
 Callers still need to validate the current sandbox binding and authorization on
 each access. No production artifact tool calls this authority yet.
@@ -23,7 +23,8 @@ registry and accepts only equal domain histories after decoding.
 Different histories, duplicate source identifiers and empty inventories fail.
 `Authority::import` inserts the reconciled registry only if the durable row is
 absent; an existing different row fails rather than being overwritten. The
-import records the source identifiers. Operators must not treat an incomplete
+import records the source identifiers and rejects a later import with a
+different source list. Operators must not treat an incomplete
 candidate list as a completed migration. There is no automatic import or
 production switch in this PR.
 
@@ -31,7 +32,8 @@ production switch in this PR.
 checks a previously committed operation key before the expected revision, so
 an exact retry returns its original revision and registry. Reusing the key with
 different content fails. A fresh operation with a stale revision fails. A
-missing row fails closed, including in the DB-less development path. Registry
+missing row is rejected; `connect` also rejects an empty database URI. Current
+production tools do not call this API, including in DB-less development. Registry
 JSON is stored as text so artifact `IndexMap` ordering survives PostgreSQL
 round trips. This is a registry transaction only; it does not yet make mutable
 workspace files or publication atomic.

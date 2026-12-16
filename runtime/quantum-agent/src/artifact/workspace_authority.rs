@@ -78,6 +78,7 @@ impl Inventory {
             }
             sources.push(source);
         }
+        sources.sort();
         Ok(Self {
             sources,
             registry: first.registry,
@@ -154,12 +155,18 @@ impl Authority {
             &[&key.installation_id, &key.engagement_id, &key.workspace_path, &registry, &sources],
         ).await.map_err(db_error)?;
         let row = tx.query_one(
-            "SELECT revision, registry FROM decepticon_artifact_workspace WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 FOR UPDATE",
+            "SELECT revision, registry, migration_sources FROM decepticon_artifact_workspace WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 FOR UPDATE",
             &[&key.installation_id, &key.engagement_id, &key.workspace_path],
         ).await.map_err(db_error)?;
         let existing = decode(row.get(0), row.get(1))?;
         if existing.registry != inventory.registry {
             return Err("Durable artifact registry conflicts with migration inventory".into());
+        }
+        let existing_sources: String = row.get(2);
+        if existing_sources != sources {
+            return Err(
+                "Durable artifact inventory source list conflicts with migration inventory".into(),
+            );
         }
         tx.commit().await.map_err(db_error)?;
         Ok(existing)
@@ -349,23 +356,36 @@ mod tests {
                 .unwrap_err()
                 .contains("reused")
         );
-        let (winner, loser) = tokio::join!(
+        let (first_result, second_result) = tokio::join!(
             first.compare_and_swap(&key, 2, "op-c", &base),
             second.compare_and_swap(&key, 2, "op-d", &next),
         );
-        assert_eq!(winner.unwrap().revision, 3);
-        assert!(loser.unwrap_err().contains("conflict"));
+        let (expected_current, conflicting) = match (first_result, second_result) {
+            (Ok(winner), Err(loser)) => {
+                assert_eq!(winner.revision, 3);
+                assert!(loser.contains("conflict"));
+                (base.clone(), next.clone())
+            }
+            (Err(loser), Ok(winner)) => {
+                assert_eq!(winner.revision, 3);
+                assert!(loser.contains("conflict"));
+                (next.clone(), base.clone())
+            }
+            other => panic!("expected exactly one CAS winner: {other:?}"),
+        };
         let old_replay = second
             .compare_and_swap(&key, 1, "op-a", &next)
             .await
             .unwrap();
         assert_eq!(old_replay.revision, 2);
         assert_eq!(old_replay.registry, next);
-        assert_eq!(second.read(&key).await.unwrap().unwrap().registry, base);
-        assert_eq!(second.import(&key, &inventory).await.unwrap().revision, 3);
+        assert_eq!(
+            second.read(&key).await.unwrap().unwrap().registry,
+            expected_current
+        );
         let conflicting_inventory = Inventory::reconcile(vec![LegacyCandidate {
-            source: "checkpoint:thread-b".into(),
-            registry: next,
+            source: "checkpoint:thread-a".into(),
+            registry: conflicting,
         }])
         .unwrap();
         assert!(
@@ -374,6 +394,18 @@ mod tests {
                 .await
                 .unwrap_err()
                 .contains("conflicts")
+        );
+        let different_sources = Inventory::reconcile(vec![LegacyCandidate {
+            source: "checkpoint:thread-b".into(),
+            registry: expected_current,
+        }])
+        .unwrap();
+        assert!(
+            second
+                .import(&key, &different_sources)
+                .await
+                .unwrap_err()
+                .contains("source list conflicts")
         );
     }
 }
