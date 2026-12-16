@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { latestRoe, proposeRoe, type RoeCandidate, type ScopeDraft } from "./work-api";
 
 const emptyDraft: ScopeDraft = {
@@ -12,6 +12,8 @@ function localDateTime(value: string): string {
   if (!value) return "";
   const instant = new Date(value);
   if (Number.isNaN(instant.getTime())) throw new Error("Enter a valid local testing time.");
+  const roundTrip = `${instant.getFullYear()}-${String(instant.getMonth() + 1).padStart(2, "0")}-${String(instant.getDate()).padStart(2, "0")}T${String(instant.getHours()).padStart(2, "0")}:${String(instant.getMinutes()).padStart(2, "0")}`;
+  if (roundTrip !== value) throw new Error("This local time does not exist in the current timezone. Choose another time.");
   const eastMinutes = -instant.getTimezoneOffset();
   const sign = eastMinutes < 0 ? "-" : "+";
   const hours = String(Math.floor(Math.abs(eastMinutes) / 60)).padStart(2, "0");
@@ -43,11 +45,13 @@ export function RoeReviewCard({ workId }: { workId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const editGeneration = useRef(0);
   useEffect(() => {
     let alive = true;
+    const initialGeneration = ++editGeneration.current;
     setCandidate(null); setDraft(emptyDraft); setWindowStart(""); setWindowEnd(""); setError(""); setLoading(true);
     void latestRoe(workId).then(value => {
-      if (!alive) return;
+      if (!alive || editGeneration.current !== initialGeneration) return;
       setCandidate(value);
       const fields = value && reviewedFields(value);
       if (fields) setDraft(fields);
@@ -55,18 +59,22 @@ export function RoeReviewCard({ workId }: { workId: string }) {
     return () => { alive = false; };
   }, [workId]);
   function edit<K extends keyof ScopeDraft>(key: K, value: ScopeDraft[K]) {
+    ++editGeneration.current;
     setDraft(current => ({ ...current, [key]: value }));
     setCandidate(null);
   }
   function editWindow(start: string, end: string) {
+    ++editGeneration.current;
     setWindowStart(start); setWindowEnd(end); setCandidate(null);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError("");
+    const submittedGeneration = editGeneration.current;
     try {
       const windows = windowStart || windowEnd ? [[localDateTime(windowStart), localDateTime(windowEnd)] as [string, string]] : draft.authorized_windows;
       const result = await proposeRoe(workId, { ...draft, authorized_windows: windows });
+      if (editGeneration.current !== submittedGeneration) return;
       setCandidate(result);
       const fields = reviewedFields(result);
       if (fields) setDraft(fields);
@@ -88,10 +96,11 @@ export function RoeReviewCard({ workId }: { workId: string }) {
       <label>In scope targets <textarea value={joined(draft.in_scope)} onChange={event => edit("in_scope", lines(event.target.value))} placeholder="One domain, IP or CIDR per line" required /></label>
       <label>Excluded targets <textarea value={joined(draft.out_of_scope)} onChange={event => edit("out_of_scope", lines(event.target.value))} placeholder="One excluded target per line" /></label>
       <div className="roe-card-grid">
-        <label>Window starts (local time) <input type="datetime-local" value={windowStart} onChange={event => editWindow(event.target.value, windowEnd)} /></label>
-        <label>Window ends (local time) <input type="datetime-local" value={windowEnd} onChange={event => editWindow(windowStart, event.target.value)} /></label>
+        <label>Window starts (device local time) <input type="datetime-local" value={windowStart} onChange={event => editWindow(event.target.value, windowEnd)} /></label>
+        <label>Window ends (device local time) <input type="datetime-local" value={windowEnd} onChange={event => editWindow(windowStart, event.target.value)} /></label>
       </div>
-      {draft.authorized_windows.length > 0 && <p className="roe-card-windows">Saved UTC windows: {draft.authorized_windows.map(([start, end]) => `${start} → ${end}`).join(" · ")}. Enter both local times to replace them.</p>}
+      <p className="roe-card-windows">For repeated clock times at daylight saving fall-back, the earlier occurrence is used. Inspect the saved numeric offset before approval.</p>
+      {draft.authorized_windows.length > 0 && <p className="roe-card-windows">Saved authorized windows (with offsets): {draft.authorized_windows.map(([start, end]) => `${start} → ${end}`).join(" · ")}. Enter both local times to replace them.</p>}
       <label>Prohibited actions <textarea value={joined(draft.prohibited_actions)} onChange={event => edit("prohibited_actions", lines(event.target.value))} placeholder="One action per line" /></label>
       <label>Permitted actions <textarea value={joined(draft.permitted_actions)} onChange={event => edit("permitted_actions", lines(event.target.value))} placeholder="One action per line" /></label>
       {error && <p className="roe-card-error" role="alert">{error}</p>}
