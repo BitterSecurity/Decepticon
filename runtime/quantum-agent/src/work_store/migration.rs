@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -17,17 +17,24 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v0(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v3(&mut transaction).await?,
+        3 => {
+            verify_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v4(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
@@ -39,6 +46,80 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE works_v4 (id TEXT PRIMARY KEY NOT NULL, \
+        create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, \
+        state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'approval_pending', 'approved', 'needs_attention')), \
+        created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)")
+        .execute(&mut **transaction).await?;
+    sqlx::query("INSERT INTO works_v4 SELECT id, create_request_id, title, state, created_at, owner_nonce FROM works")
+        .execute(&mut **transaction).await?;
+    sqlx::query("DROP TABLE works")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("ALTER TABLE works_v4 RENAME TO works")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query(
+        "CREATE TABLE roe_candidates (id TEXT PRIMARY KEY NOT NULL, \
+        work_id TEXT NOT NULL REFERENCES works(id), version INTEGER NOT NULL, \
+        context_turn_sequence INTEGER NOT NULL, document BLOB NOT NULL, sha256 TEXT NOT NULL, \
+        policy_sha256 TEXT NOT NULL, source_turn_id TEXT, source_workflow_revision TEXT, \
+        created_at TEXT NOT NULL, UNIQUE(work_id, version))",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("CREATE TABLE roe_approvals (work_id TEXT PRIMARY KEY NOT NULL REFERENCES works(id), \
+        candidate_id TEXT NOT NULL REFERENCES roe_candidates(id), context_turn_sequence INTEGER NOT NULL, \
+        document BLOB NOT NULL, sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, \
+        approved_at TEXT NOT NULL, operator_id TEXT NOT NULL, operator_action_id TEXT NOT NULL UNIQUE, \
+        publication_state TEXT NOT NULL CHECK (publication_state IN ('pending', 'approved', 'needs_attention')))")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 4")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v3(transaction).await?;
+    verify_columns(
+        transaction,
+        "roe_candidates",
+        &[
+            "id",
+            "work_id",
+            "version",
+            "context_turn_sequence",
+            "document",
+            "sha256",
+            "policy_sha256",
+            "source_turn_id",
+            "source_workflow_revision",
+            "created_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "roe_approvals",
+        &[
+            "work_id",
+            "candidate_id",
+            "context_turn_sequence",
+            "document",
+            "sha256",
+            "policy_sha256",
+            "approved_at",
+            "operator_id",
+            "operator_action_id",
+            "publication_state",
+        ],
+    )
+    .await?;
     Ok(())
 }
 
@@ -331,6 +412,8 @@ async fn verify_columns(
         "messages" => "PRAGMA table_info(messages)",
         "intake_turns" => "PRAGMA table_info(intake_turns)",
         "intake_conversations" => "PRAGMA table_info(intake_conversations)",
+        "roe_candidates" => "PRAGMA table_info(roe_candidates)",
+        "roe_approvals" => "PRAGMA table_info(roe_approvals)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
