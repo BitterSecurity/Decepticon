@@ -140,6 +140,22 @@ func TestComposeCommandEnvRefreshesLiteLLMUserFromCurrentConfig(t *testing.T) {
 	}
 }
 
+func TestComposeCommandEnvWithoutConfigUsesNonRootDefault(t *testing.T) {
+	t.Setenv("DECEPTICON_HOME", t.TempDir())
+	t.Setenv("DECEPTICON_LITELLM_USER", "")
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := LiteLLMRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(env, "DECEPTICON_LITELLM_USER="+want) {
+		t.Fatalf("missing non-root default user %q", want)
+	}
+}
+
 func TestStackName_SanitizesEnv(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"", ""},

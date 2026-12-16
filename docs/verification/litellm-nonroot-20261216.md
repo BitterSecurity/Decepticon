@@ -77,6 +77,19 @@ Ruff check/format and `git diff --check`. The earlier arm64 verifier and
 database readiness results used the same image bytes; its verifier did not
 mount a second Claude fixture.
 
+### Cross-platform launcher regression
+
+The first PR head `aaf82e7f` failed Launcher tests on Ubuntu, macOS and
+Windows runners with `load LiteLLM runtime user: open env file: ... .env: no
+such file or directory` (Windows reported a missing path). The shared Compose
+environment loader used `os.IsNotExist` on an error wrapped by `config.LoadEnv`;
+that helper did not recognize the wrapped missing-file error. The loader now
+uses `errors.Is(..., os.ErrNotExist)`, treating an absent `.env` as first-run
+state while still rejecting other read errors and invalid UID:GID values. A
+test runs the loader with a genuinely absent `.env`. On the corrected local
+source, `go test ./internal/infracontrol ./internal/compose -count=1` passed.
+Hosted cross-platform reruns are pending.
+
 ## Limits and next checks
 
 - Subscription credentials were represented by fake files. No real provider

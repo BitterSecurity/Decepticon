@@ -7,6 +7,7 @@
 package infracontrol
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -201,7 +202,7 @@ func ComposeCommandEnv() ([]string, error) {
 	env := os.Environ()
 	requested := os.Getenv("DECEPTICON_LITELLM_USER")
 	configured, loadErr := config.LoadEnv(config.EnvPath())
-	if loadErr != nil && !os.IsNotExist(loadErr) {
+	if loadErr != nil && !errors.Is(loadErr, os.ErrNotExist) {
 		return nil, fmt.Errorf("load LiteLLM runtime user: %w", loadErr)
 	}
 	if value, found := configured["DECEPTICON_LITELLM_USER"]; found {
