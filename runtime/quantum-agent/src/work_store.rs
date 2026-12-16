@@ -937,7 +937,20 @@ mod tests {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-        assert_eq!(version, 1);
+        assert_eq!(version, 2);
+        assert_eq!(
+            store.intake_timeline(&id, 0, 100).await.unwrap().unwrap()[0].user_content,
+            "example.com"
+        );
+        assert_eq!(
+            store
+                .intake_timeline(&old_interviewing, 0, 100)
+                .await
+                .unwrap()
+                .unwrap()[0]
+                .user_content,
+            "another.example"
+        );
         assert!(
             sqlx::query("PRAGMA foreign_key_check")
                 .fetch_optional(&store.pool)
