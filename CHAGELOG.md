@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed repeat desktop runs (PR link pending): after a completed run, Start can pin a fresh selection under the same approved work and work-owned OpenShell sandbox. The run list keeps earlier findings and evidence reachable by exact run identity. Pending, claimed, and needs-attention runs still block another Start. [Verification](docs/verification/desktop-repeat-run-20261216.md).
+- Proposed repeat desktop runs ([PR #1452](https://github.com/BitterSecurity/Decepticon/pull/1452)): after a completed run, Start can pin a fresh selection under the same approved work and work-owned OpenShell sandbox. The run list keeps earlier findings and evidence reachable by exact run identity. Pending, claimed, and needs-attention runs still block another Start. [Verification](docs/verification/desktop-repeat-run-20261216.md).
 
 - Proposed work-scoped browser selection ([PR #1449](https://github.com/BitterSecurity/Decepticon/pull/1449)): save an operator Browser choice per work, pin its revision with the Start intent and register Obscura tools only when the chosen browser exists in that work's admitted OpenShell sandbox. Later selection edits leave the pinned run unchanged; same-work repeat Start is not yet implemented. Ghidra and BloodHound remain unavailable until their same-sandbox runtimes and Rust adapters exist. [Verification](docs/verification/desktop-browser-selection-20261216.md).
 

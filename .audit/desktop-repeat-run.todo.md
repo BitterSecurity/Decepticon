@@ -7,4 +7,4 @@
 - [ ] Verify on store, bridge, and rendered desktop surfaces. Typecheck, SQL probe, and synthetic desktop passed; Cargo, native bridge, and OpenShell remain blocked by shared slot exit 75.
 - [x] Rebase into small ordered commits and stack follow-up.
 - [x] Interrogate if design is contested; skip: two independent reviews agreed on the same four concrete corrections, then accepted the fixes.
-- [ ] Open PR with changelog and measured evidence.
+- [x] Open draft PR #1452 with changelog and measured evidence. Merge-readiness remains blocked by native verification.
