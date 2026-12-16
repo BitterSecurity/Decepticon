@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(search\): explain exhausted candidate status repairs ([PR #1508](https://github.com/BitterSecurity/Decepticon/pull/1508)).
 - style\(changelog\): restore Ruff format gate ([PR #1506](https://github.com/BitterSecurity/Decepticon/pull/1506)).
 - docs\(readme\): remove sponsor banner ([PR #1504](https://github.com/BitterSecurity/Decepticon/pull/1504)).
 - fix\(changelog\): paginate merged PR metadata ([PR #1498](https://github.com/BitterSecurity/Decepticon/pull/1498)).
