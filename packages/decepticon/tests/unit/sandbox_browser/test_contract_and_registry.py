@@ -80,6 +80,16 @@ def test_screenshot_result_carries_current_instance(tmp_path: Path, monkeypatch:
     assert result.artifacts[0].sha256
 
 
+def test_legacy_browser_state_is_restarted_before_tool_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = ObscuraProvider(tmp_path)
+    provider.state_dir.mkdir(parents=True)
+    provider._state_file.write_text(json.dumps({"pid": 12, "token": "legacy"}))
+    monkeypatch.setattr(provider, "_healthy", lambda _state: True)
+    monkeypatch.setattr(provider, "_kill", lambda _state: None)
+    monkeypatch.setattr(provider, "_start", lambda: {"instance_id": "c" * 32})
+    assert provider._ensure()["instance_id"] == "c" * 32
+
+
 def test_builtin_provider_loads(tmp_path: Path) -> None:
     provider = registry.load_provider("obscura", tmp_path)
     assert isinstance(provider, ObscuraProvider)

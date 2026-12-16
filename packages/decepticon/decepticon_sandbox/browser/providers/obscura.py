@@ -160,6 +160,10 @@ def _pid_alive(pid: int) -> bool:
     return stat.rpartition(")")[2].split()[:1] != ["Z"]
 
 
+def _valid_instance_id(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 32 and all(c in "0123456789abcdef" for c in value)
+
+
 class ObscuraProvider:
     name = NAME
 
@@ -275,7 +279,8 @@ class ObscuraProvider:
 
     def _ensure(self) -> dict[str, Any]:
         state = self._read_state()
-        if state and self._healthy(state):
+        instance_id = state.get("instance_id") if state else None
+        if state and _valid_instance_id(instance_id) and self._healthy(state):
             return state
         if state:
             self._kill(state)
@@ -346,7 +351,7 @@ class ObscuraProvider:
             with self._locked():
                 if action == "observe_instance":
                     state = self._read_state()
-                    if not state or not isinstance(state.get("instance_id"), str) or not self._healthy(state):
+                    if not state or not _valid_instance_id(state.get("instance_id")) or not self._healthy(state):
                         return BrowserResult.failure(action, NAME, "provider_unavailable", "browser instance is not running")
                     return BrowserResult(ok=True, action=action, provider=NAME, instance_id=state["instance_id"])
                 state = self._ensure()
