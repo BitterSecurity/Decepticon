@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 axum = "0.8"
 quantum-agent-harness = "=0.0.3"
+quantum-agent = "=0.0.1"
+quantum-agent-checkpoint-sqlite = "=0.0.1"
 quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
 quantum-agent-sdk = "=0.0.1"
 openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b9b535669d7348d109ca3193a8114eb30d53435" }
@@ -29,15 +31,20 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 serde_yaml = "0.9"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+rusqlite = "0.37"
 sha2 = "0.10"
 subtle = "2"
-tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tonic = "0.14.9"
 uuid = { version = "1", features = ["v4", "serde"] }
 url = "2"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.6", features = ["fs"] }
+rustix = { version = "1.1.6", features = ["fs", "process"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile = "3"
