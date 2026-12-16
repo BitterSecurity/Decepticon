@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 use std::{collections::HashSet, sync::Arc};
 
 mod roe_preflight;
+use crate::agent::intake;
 
 const MAX_ROE_BYTES: usize = 1_048_576;
 // These are the two OSS bundles in the Python graph manifest. Their order is
@@ -87,6 +88,7 @@ enum Purpose {
     Execution,
     Planning,
     Observation,
+    Intake,
 }
 
 #[derive(Serialize)]
@@ -312,6 +314,7 @@ async fn role_purpose(
         ));
     }
     let purpose = match role.as_str() {
+        intake::GRAPH_ID => Purpose::Intake,
         "soundwave" => Purpose::Planning,
         "blue_cell" => Purpose::Observation,
         _ => Purpose::Execution,
