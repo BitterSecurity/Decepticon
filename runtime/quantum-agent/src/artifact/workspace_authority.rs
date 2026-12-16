@@ -1,7 +1,9 @@
 //! Workspace-wide artifact authority for an explicitly inventoried migration.
 
 use super::ArtifactRegistry;
+use crate::sandbox::client::{ImmutablePublishStatus, SandboxDaemonClient};
 use crate::workspace::WorkspaceScope;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio_postgres::{Client, NoTls};
 
@@ -100,6 +102,149 @@ pub struct Snapshot {
     pub registry: ArtifactRegistry,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct ViewDigest {
+    pub relative_path: String,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewManifest {
+    views: Vec<ViewDigest>,
+    digest: String,
+}
+
+impl ViewManifest {
+    pub fn new(mut views: Vec<ViewDigest>) -> Result<Self, String> {
+        if views.is_empty() || views.len() > 128 {
+            return Err("Artifact view manifest must contain 1 to 128 views".into());
+        }
+        views.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+        for (index, view) in views.iter().enumerate() {
+            if !managed_view_path(&view.relative_path)
+                || view.sha256.len() != 64
+                || !view.sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+                || index > 0 && views[index - 1].relative_path == view.relative_path
+            {
+                return Err("Invalid artifact view manifest".into());
+            }
+        }
+        let raw = serde_json::to_string(&views).map_err(|error| error.to_string())?;
+        Ok(Self {
+            views,
+            digest: format!("{:x}", Sha256::digest(raw.as_bytes())),
+        })
+    }
+
+    pub fn views(&self) -> &[ViewDigest] {
+        &self.views
+    }
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+    fn raw(&self) -> Result<String, String> {
+        serde_json::to_string(&self.views).map_err(|error| error.to_string())
+    }
+}
+
+fn managed_view_path(path: &str) -> bool {
+    if path.starts_with('/')
+        || path
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        return false;
+    }
+    let parts: Vec<_> = path.split('/').collect();
+    match parts.as_slice() {
+        ["plan", "artifact-registry.json"] | ["report", "security-assessment-report.md"] => true,
+        ["findings", name] => name.ends_with(".md") && *name != ".md",
+        ["findings", "attack-paths", name]
+        | ["plan", "hypotheses", name]
+        | ["plan", "attack-plans", name] => name.ends_with(".md") && *name != ".md",
+        _ => false,
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum BeginPublication {
+    Pending(Snapshot),
+    AlreadyReady(i64),
+}
+
+#[derive(Clone, Debug)]
+pub struct ReadyPublication {
+    pub snapshot: Snapshot,
+    pub manifest: ViewManifest,
+}
+
+#[derive(Clone, Debug)]
+pub struct PreparedView {
+    pub relative_path: String,
+    pub content: Vec<u8>,
+}
+
+#[derive(Clone, Debug)]
+pub struct PreparedViews {
+    views: Vec<PreparedView>,
+    manifest: ViewManifest,
+}
+
+impl PreparedViews {
+    pub fn new(views: Vec<PreparedView>) -> Result<Self, String> {
+        if views.iter().map(|view| view.content.len()).sum::<usize>() > 5 * 1024 * 1024 {
+            return Err("Artifact views exceed publication size limit".into());
+        }
+        let hashes = views
+            .iter()
+            .map(|view| ViewDigest {
+                relative_path: view.relative_path.clone(),
+                sha256: format!("{:x}", Sha256::digest(&view.content)),
+            })
+            .collect();
+        let manifest = ViewManifest::new(hashes)?;
+        Ok(Self { views, manifest })
+    }
+
+    pub fn manifest(&self) -> &ViewManifest {
+        &self.manifest
+    }
+
+    pub async fn publish_immutable(
+        &self,
+        client: &SandboxDaemonClient,
+        key: &WorkspaceKey,
+        revision: i64,
+    ) -> Result<(), String> {
+        if revision < 1 {
+            return Err("Invalid artifact publication revision".into());
+        }
+        for view in &self.views {
+            let path = format!(
+                "{}/.decepticon-artifact-views/{revision:020}/{}",
+                key.workspace_path, view.relative_path
+            );
+            match client.put_immutable(&path, &view.content).await? {
+                ImmutablePublishStatus::Created | ImmutablePublishStatus::AlreadyIdentical => {}
+                status => {
+                    return Err(format!(
+                        "Immutable artifact view publication failed: {status:?}"
+                    ));
+                }
+            }
+            let downloaded = client.download_files(std::slice::from_ref(&path)).await?;
+            if downloaded.len() != 1
+                || downloaded[0].path != path
+                || downloaded[0].content.as_deref() != Some(view.content.as_slice())
+                || downloaded[0].error.is_some()
+            {
+                return Err("Immutable artifact view verification failed".into());
+            }
+        }
+        Ok(())
+    }
+}
+
 pub struct Authority {
     client: Client,
 }
@@ -172,19 +317,23 @@ impl Authority {
         Ok(existing)
     }
 
-    pub async fn compare_and_swap(
+    pub async fn begin_publication(
         &mut self,
         key: &WorkspaceKey,
         expected_revision: i64,
         operation_key: &str,
         registry: &ArtifactRegistry,
-    ) -> Result<Snapshot, String> {
+        manifest: &ViewManifest,
+    ) -> Result<BeginPublication, String> {
         if operation_key.trim().is_empty() || operation_key.len() > 256 {
             return Err("Invalid artifact operation key".into());
         }
         registry.validate().map_err(|error| error.to_string())?;
         let value = serde_json::to_string(registry).map_err(|error| error.to_string())?;
-        let digest = format!("{:x}", Sha256::digest(value.as_bytes()));
+        let manifest_raw = manifest.raw()?;
+        let payload = serde_json::to_string(&(registry, manifest.views()))
+            .map_err(|error| error.to_string())?;
+        let digest = format!("{:x}", Sha256::digest(payload.as_bytes()));
         let tx = self.client.transaction().await.map_err(db_error)?;
         let row = tx.query_opt(
             "SELECT revision, registry FROM decepticon_artifact_workspace WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 FOR UPDATE",
@@ -192,22 +341,47 @@ impl Authority {
         ).await.map_err(db_error)?.ok_or("Artifact workspace has not been inventoried and imported")?;
         let current = decode(row.get(0), row.get(1))?;
         if let Some(prior) = tx.query_opt(
-            "SELECT payload_sha256, revision, registry FROM decepticon_artifact_operation WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND operation_key=$4",
+            "SELECT payload_sha256, revision FROM decepticon_artifact_operation WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND operation_key=$4",
             &[&key.installation_id, &key.engagement_id, &key.workspace_path, &operation_key],
         ).await.map_err(db_error)? {
             let old_digest: String = prior.get(0);
             if old_digest != digest {
                 return Err("Artifact operation key reused with different payload".into());
             }
-            let committed = decode(prior.get(1), prior.get(2))?;
+            let prior_revision: i64 = prior.get(1);
+            if prior_revision != current.revision {
+                return Err("Artifact operation replay was superseded by a newer head".into());
+            }
+            let publication = tx.query_one(
+                "SELECT status, manifest_sha256 FROM decepticon_artifact_publication WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND revision=$4",
+                &[&key.installation_id, &key.engagement_id, &key.workspace_path, &prior_revision],
+            ).await.map_err(db_error)?;
+            let stored_digest: String = publication.get(1);
+            if stored_digest != manifest.digest() {
+                return Err("Artifact operation replay has a different manifest".into());
+            }
+            let status: String = publication.get(0);
             tx.commit().await.map_err(db_error)?;
-            return Ok(committed);
+            return match status.as_str() {
+                "pending" => Ok(BeginPublication::Pending(current)),
+                "ready" => Ok(BeginPublication::AlreadyReady(prior_revision)),
+                _ => Err("Invalid artifact publication status".into()),
+            };
         }
         if current.revision != expected_revision {
             return Err(format!(
                 "Artifact revision conflict: expected {expected_revision}, current {}",
                 current.revision
             ));
+        }
+        let pending = tx.query_opt(
+            "SELECT revision FROM decepticon_artifact_publication WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND status='pending'",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path],
+        ).await.map_err(db_error)?;
+        if pending.is_some() {
+            return Err(
+                "Artifact publication pending; finish or recover it before another mutation".into(),
+            );
         }
         let next = current
             .revision
@@ -221,11 +395,89 @@ impl Authority {
             "INSERT INTO decepticon_artifact_operation (installation_id, engagement_id, workspace_path, operation_key, payload_sha256, revision, registry) VALUES ($1,$2,$3,$4,$5,$6,$7)",
             &[&key.installation_id, &key.engagement_id, &key.workspace_path, &operation_key, &digest, &next, &value],
         ).await.map_err(db_error)?;
+        tx.execute(
+            "INSERT INTO decepticon_artifact_publication (installation_id, engagement_id, workspace_path, revision, registry, manifest, manifest_sha256, status) VALUES ($1,$2,$3,$4,$5,$6,$7,'pending')",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path, &next, &value, &manifest_raw, &manifest.digest],
+        ).await.map_err(db_error)?;
         tx.commit().await.map_err(db_error)?;
-        Ok(Snapshot {
+        Ok(BeginPublication::Pending(Snapshot {
             revision: next,
             registry: registry.clone(),
-        })
+        }))
+    }
+
+    pub async fn mark_ready(
+        &mut self,
+        key: &WorkspaceKey,
+        revision: i64,
+        manifest_sha256: &str,
+    ) -> Result<(), String> {
+        let tx = self.client.transaction().await.map_err(db_error)?;
+        let row = tx.query_opt(
+            "SELECT revision, ready_revision FROM decepticon_artifact_workspace WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 FOR UPDATE",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path],
+        ).await.map_err(db_error)?.ok_or("Artifact workspace has not been inventoried and imported")?;
+        let head: i64 = row.get(0);
+        let ready: i64 = row.get(1);
+        if revision != head || revision < ready {
+            return Err("Stale artifact publication cannot advance ready revision".into());
+        }
+        let publication = tx.query_opt(
+            "SELECT manifest_sha256, status FROM decepticon_artifact_publication WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND revision=$4",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path, &revision],
+        ).await.map_err(db_error)?.ok_or("Artifact publication intent is missing")?;
+        let stored_digest: String = publication.get(0);
+        if stored_digest != manifest_sha256 {
+            return Err("Artifact publication manifest digest mismatch".into());
+        }
+        let status: String = publication.get(1);
+        if status == "ready" && ready == revision {
+            tx.commit().await.map_err(db_error)?;
+            return Ok(());
+        }
+        if status != "pending" || ready >= revision {
+            return Err("Artifact publication is not pending".into());
+        }
+        tx.execute(
+            "UPDATE decepticon_artifact_publication SET status='ready' WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND revision=$4",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path, &revision],
+        ).await.map_err(db_error)?;
+        tx.execute(
+            "UPDATE decepticon_artifact_workspace SET ready_revision=$4 WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path, &revision],
+        ).await.map_err(db_error)?;
+        tx.commit().await.map_err(db_error)
+    }
+
+    pub async fn read_ready(&self, key: &WorkspaceKey) -> Result<Option<ReadyPublication>, String> {
+        let row = self.client.query_opt(
+            "SELECT ready_revision FROM decepticon_artifact_workspace WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path],
+        ).await.map_err(db_error)?.ok_or("Artifact workspace has not been inventoried and imported")?;
+        let revision: i64 = row.get(0);
+        if revision == 0 {
+            return Ok(None);
+        }
+        let row = self.client.query_one(
+            "SELECT registry, manifest, manifest_sha256, status FROM decepticon_artifact_publication WHERE installation_id=$1 AND engagement_id=$2 AND workspace_path=$3 AND revision=$4",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path, &revision],
+        ).await.map_err(db_error)?;
+        let status: String = row.get(3);
+        if status != "ready" {
+            return Err("Ready artifact publication record is invalid".into());
+        }
+        let raw: String = row.get(1);
+        let views: Vec<ViewDigest> =
+            serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+        let manifest = ViewManifest::new(views)?;
+        let digest: String = row.get(2);
+        if manifest.digest != digest {
+            return Err("Ready artifact publication digest mismatch".into());
+        }
+        Ok(Some(ReadyPublication {
+            snapshot: decode(revision, row.get(0))?,
+            manifest,
+        }))
     }
 }
 
@@ -246,7 +498,38 @@ fn db_error(error: tokio_postgres::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
+    use crate::sandbox::client::SessionRequest;
+    use quantum_agent_harness::prelude::Fut;
+    use serde_json::{Value, json};
+    use std::sync::Arc;
+
+    struct EchoViews {
+        corrupt: bool,
+    }
+
+    impl SessionRequest for EchoViews {
+        fn request<'a>(
+            &'a self,
+            path: &'a str,
+            body: Value,
+            _timeout: f64,
+        ) -> Fut<'a, Result<Value, String>> {
+            Box::pin(async move {
+                let requested = if path == "/put_immutable" {
+                    body["path"].as_str().unwrap()
+                } else {
+                    body["paths"][0].as_str().unwrap()
+                };
+                match path {
+                    "/put_immutable" => Ok(json!({"path":requested,"status":"created"})),
+                    "/download_files" => Ok(
+                        json!({"files":[{"path":requested,"data_b64":if self.corrupt {"YmFk"} else {"dmlldw=="}}]}),
+                    ),
+                    _ => Err("unexpected route".into()),
+                }
+            })
+        }
+    }
 
     fn registry() -> ArtifactRegistry {
         let fixture: Value =
@@ -307,8 +590,54 @@ mod tests {
         );
     }
 
+    #[test]
+    fn prepared_views_reject_unmanaged_paths_and_duplicate_views() {
+        let view = |path: &str| PreparedView {
+            relative_path: path.into(),
+            content: b"view".to_vec(),
+        };
+        assert!(PreparedViews::new(vec![view("plan/roe.json")]).is_err());
+        assert!(PreparedViews::new(vec![view("../findings/a.md")]).is_err());
+        assert!(PreparedViews::new(vec![view("findings/a.md"), view("findings/a.md")]).is_err());
+        let prepared = PreparedViews::new(vec![
+            view("plan/artifact-registry.json"),
+            view("findings/a.md"),
+        ])
+        .unwrap();
+        assert_eq!(prepared.manifest().views().len(), 2);
+        assert!(
+            ViewManifest::new(vec![ViewDigest {
+                relative_path: "findings/a.md".into(),
+                sha256: "wrong".into()
+            }])
+            .is_err()
+        );
+    }
+
     #[tokio::test]
-    async fn postgres_import_and_cas_across_connections() {
+    async fn immutable_view_adapter_verifies_downloaded_bytes() {
+        let key = WorkspaceKey::new("install", "eng", "/workspace/eng").unwrap();
+        let views = PreparedViews::new(vec![PreparedView {
+            relative_path: "findings/a.md".into(),
+            content: b"view".to_vec(),
+        }])
+        .unwrap();
+        let good =
+            SandboxDaemonClient::with_request_transport(Arc::new(EchoViews { corrupt: false }));
+        views.publish_immutable(&good, &key, 2).await.unwrap();
+        let bad =
+            SandboxDaemonClient::with_request_transport(Arc::new(EchoViews { corrupt: true }));
+        assert!(
+            views
+                .publish_immutable(&bad, &key, 2)
+                .await
+                .unwrap_err()
+                .contains("verification")
+        );
+    }
+
+    #[tokio::test]
+    async fn postgres_publication_intent_ready_and_replay_are_monotonic() {
         let Ok(uri) = std::env::var("DECEPTICON_ARTIFACT_TEST_DATABASE_URI") else {
             return;
         };
@@ -316,7 +645,7 @@ mod tests {
         let mut second = Authority::connect(&uri).await.unwrap();
         first.install_schema().await.unwrap();
         let key = WorkspaceKey::new(
-            &format!("test-{}", uuid::Uuid::new_v4()),
+            &format!("publish-{}", uuid::Uuid::new_v4()),
             "eng",
             "/workspace/eng",
         )
@@ -327,85 +656,128 @@ mod tests {
             registry: base.clone(),
         }])
         .unwrap();
-        assert_eq!(first.import(&key, &inventory).await.unwrap().revision, 1);
+        first.import(&key, &inventory).await.unwrap();
+        assert!(first.read_ready(&key).await.unwrap().is_none());
+        let views = PreparedViews::new(vec![PreparedView {
+            relative_path: "plan/artifact-registry.json".into(),
+            content: b"registry".to_vec(),
+        }])
+        .unwrap();
         let mut next = base.clone();
         next.materialized = !next.materialized;
-        let updated = first
-            .compare_and_swap(&key, 1, "op-a", &next)
+        let begin = first
+            .begin_publication(&key, 1, "op-a", &next, views.manifest())
             .await
             .unwrap();
-        assert_eq!(updated.revision, 2);
-        assert_eq!(second.read(&key).await.unwrap().unwrap().registry, next);
+        assert!(matches!(
+            begin,
+            BeginPublication::Pending(Snapshot { revision: 2, .. })
+        ));
         assert!(
             second
-                .compare_and_swap(&key, 1, "op-b", &base)
+                .begin_publication(&key, 2, "op-b", &base, views.manifest())
                 .await
                 .unwrap_err()
-                .contains("conflict")
+                .contains("pending")
         );
-        let replay = second
-            .compare_and_swap(&key, 1, "op-a", &next)
-            .await
-            .unwrap();
-        assert_eq!(replay.revision, 2);
-        assert_eq!(replay.registry, next);
-        assert!(
+        assert!(matches!(
             second
-                .compare_and_swap(&key, 2, "op-a", &base)
+                .begin_publication(&key, 1, "op-a", &next, views.manifest())
+                .await
+                .unwrap(),
+            BeginPublication::Pending(Snapshot { revision: 2, .. })
+        ));
+        assert!(
+            first
+                .mark_ready(&key, 2, &"0".repeat(64))
                 .await
                 .unwrap_err()
-                .contains("reused")
+                .contains("digest")
         );
-        let (first_result, second_result) = tokio::join!(
-            first.compare_and_swap(&key, 2, "op-c", &base),
-            second.compare_and_swap(&key, 2, "op-d", &next),
-        );
-        let (expected_current, conflicting) = match (first_result, second_result) {
-            (Ok(winner), Err(loser)) => {
-                assert_eq!(winner.revision, 3);
-                assert!(loser.contains("conflict"));
-                (base.clone(), next.clone())
-            }
-            (Err(loser), Ok(winner)) => {
-                assert_eq!(winner.revision, 3);
-                assert!(loser.contains("conflict"));
-                (next.clone(), base.clone())
-            }
-            other => panic!("expected exactly one CAS winner: {other:?}"),
-        };
-        let old_replay = second
-            .compare_and_swap(&key, 1, "op-a", &next)
+        first
+            .mark_ready(&key, 2, views.manifest().digest())
             .await
             .unwrap();
-        assert_eq!(old_replay.revision, 2);
-        assert_eq!(old_replay.registry, next);
+        first
+            .mark_ready(&key, 2, views.manifest().digest())
+            .await
+            .unwrap();
+        let ready = second.read_ready(&key).await.unwrap().unwrap();
+        assert_eq!(ready.snapshot.revision, 2);
+        assert_eq!(ready.snapshot.registry, next);
+        assert_eq!(&ready.manifest, views.manifest());
+        assert!(matches!(
+            second
+                .begin_publication(&key, 1, "op-a", &next, views.manifest())
+                .await
+                .unwrap(),
+            BeginPublication::AlreadyReady(2)
+        ));
+        assert!(matches!(
+            second
+                .begin_publication(&key, 2, "op-b", &base, views.manifest())
+                .await
+                .unwrap(),
+            BeginPublication::Pending(Snapshot { revision: 3, .. })
+        ));
+        assert!(
+            first
+                .begin_publication(&key, 1, "op-a", &next, views.manifest())
+                .await
+                .unwrap_err()
+                .contains("superseded")
+        );
+        assert!(
+            first
+                .mark_ready(&key, 2, views.manifest().digest())
+                .await
+                .unwrap_err()
+                .contains("Stale")
+        );
         assert_eq!(
-            second.read(&key).await.unwrap().unwrap().registry,
-            expected_current
-        );
-        let conflicting_inventory = Inventory::reconcile(vec![LegacyCandidate {
-            source: "checkpoint:thread-a".into(),
-            registry: conflicting,
-        }])
-        .unwrap();
-        assert!(
-            second
-                .import(&key, &conflicting_inventory)
+            first
+                .read_ready(&key)
                 .await
-                .unwrap_err()
-                .contains("conflicts")
+                .unwrap()
+                .unwrap()
+                .snapshot
+                .revision,
+            2
         );
-        let different_sources = Inventory::reconcile(vec![LegacyCandidate {
-            source: "checkpoint:thread-b".into(),
-            registry: expected_current,
-        }])
-        .unwrap();
-        assert!(
-            second
-                .import(&key, &different_sources)
+        second
+            .mark_ready(&key, 3, views.manifest().digest())
+            .await
+            .unwrap();
+        assert_eq!(
+            first
+                .read_ready(&key)
                 .await
-                .unwrap_err()
-                .contains("source list conflicts")
+                .unwrap()
+                .unwrap()
+                .snapshot
+                .revision,
+            3
+        );
+        let (left, right) = tokio::join!(
+            first.begin_publication(&key, 3, "op-c", &next, views.manifest()),
+            second.begin_publication(&key, 3, "op-d", &base, views.manifest()),
+        );
+        match (left, right) {
+            (Ok(BeginPublication::Pending(Snapshot { revision: 4, .. })), Err(error))
+            | (Err(error), Ok(BeginPublication::Pending(Snapshot { revision: 4, .. }))) => {
+                assert!(error.contains("pending") || error.contains("conflict"));
+            }
+            other => panic!("expected one pending publication winner: {other:?}"),
+        }
+        assert_eq!(
+            first
+                .read_ready(&key)
+                .await
+                .unwrap()
+                .unwrap()
+                .snapshot
+                .revision,
+            3
         );
     }
 }
