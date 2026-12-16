@@ -1,13 +1,15 @@
 //! Admission for an OPPLAN-bound specialist task.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use quantum_agent_harness::agents::messages::tool_message;
 use quantum_agent_harness::prelude::{BackendRef, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
+use crate::artifact::{ArtifactKind, ArtifactRegistry};
 use crate::workflow::{WorkflowSnapshot, opplan::validate_transition};
 
 use super::{ObjectiveStatus, Opplan, evidence, graph, persist};
@@ -26,7 +28,7 @@ fn reject(runtime: &ToolRuntime, reason: impl AsRef<str>) -> ToolOutput {
 pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
     assert_eq!(original.name(), "task", "expected Harness task tool");
     let description = format!(
-        "{} Bind each dispatch to task_id and current plan_revision; the OPPLAN graph is checked before the subagent runs.",
+        "{} Bind each dispatch to task_id and current plan_revision. Document writers must name assigned_document_uuids when editing committed findings; the OPPLAN graph is checked before the subagent runs.",
         original.description()
     );
     tool_fn(
@@ -38,7 +40,8 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                 "description":{"type":"string","description":"Complete specialist handoff and expected output"},
                 "subagent_type":{"type":"string","description":"Registered specialist type"},
                 "task_id":{"type":"string","description":"Current OPPLAN leaf objective ID"},
-                "plan_revision":{"type":"integer","minimum":0,"description":"Revision observed when selecting task_id"}
+                "plan_revision":{"type":"integer","minimum":0,"description":"Revision observed when selecting task_id"},
+                "assigned_document_uuids":{"type":"array","items":{"type":"string","format":"uuid"},"description":"Committed finding UUIDs assigned for specialist document edits"}
             },
             "required":["description","subagent_type","task_id","plan_revision"]
         }),
@@ -56,9 +59,21 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                 let Some(revision) = args.remove("plan_revision").and_then(|value| value.as_u64()) else {
                     return Ok(reject(&runtime, "plan_revision must be a non-negative integer"));
                 };
-                let Some(role) = args.get("subagent_type").and_then(Value::as_str) else {
+                let Some(role) = args.get("subagent_type").and_then(Value::as_str).map(str::to_owned) else {
                     return Ok(reject(&runtime, "subagent_type is required"));
                 };
+                let assigned: Vec<Uuid> = match args.remove("assigned_document_uuids") {
+                    Some(raw) => match serde_json::from_value(raw) {
+                        Ok(ids) => ids,
+                        Err(_) => return Ok(reject(&runtime, "assigned_document_uuids must contain UUID strings")),
+                    },
+                    None => Vec::new(),
+                };
+                if is_document_writer(&role) && runtime.state.get("search_state").is_some() {
+                    if let Some(reason) = invalid_document_assignment(&runtime.state, &assigned) {
+                        return Ok(reject(&runtime, reason));
+                    }
+                }
                 if runtime
                     .state
                     .get("objectives")
@@ -91,7 +106,7 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                     &plan,
                     &task_id,
                     revision,
-                    role,
+                    &role,
                     workflow.as_ref(),
                     |paths| {
                         required.lock().expect("artifact paths lock").extend_from_slice(paths);
@@ -114,6 +129,52 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
         },
     )
     .into_ref()
+}
+
+fn is_document_writer(role: &str) -> bool {
+    matches!(
+        role,
+        "verifier"
+            | "finding_verifier"
+            | "validator"
+            | "bugclaw_validator"
+            | "report"
+            | "finding_reporter"
+            | "report_drafter"
+    )
+}
+
+fn invalid_document_assignment(state: &Value, assigned: &[Uuid]) -> Option<String> {
+    let registry = match state.get("artifact_registry") {
+        None | Some(Value::Null) => ArtifactRegistry::default(),
+        Some(Value::String(raw)) if raw.is_empty() => ArtifactRegistry::default(),
+        Some(Value::String(raw)) => match serde_json::from_str::<ArtifactRegistry>(raw) {
+            Ok(registry) if registry.validate().is_ok() => registry,
+            _ => return Some("invalid artifact registry for document assignment".into()),
+        },
+        Some(_) => return Some("invalid artifact registry for document assignment".into()),
+    };
+    let has_findings = registry.artifacts.values().any(|artifact| {
+        artifact.draft.kind == ArtifactKind::Finding && !artifact.revisions.is_empty()
+    });
+    if has_findings && assigned.is_empty() {
+        return Some("document writer requires assigned_document_uuids".into());
+    }
+    let mut seen = HashSet::new();
+    for id in assigned {
+        if !seen.insert(id) {
+            return Some("duplicate assigned document UUID".into());
+        }
+        let Some(artifact) = registry.artifacts.get(&id.to_string()) else {
+            return Some(format!("unknown assigned document UUID: {id}"));
+        };
+        if artifact.draft.kind != ArtifactKind::Finding || artifact.revisions.is_empty() {
+            return Some(format!(
+                "assigned document is not a committed finding: {id}"
+            ));
+        }
+    }
+    None
 }
 
 fn status_name(status: ObjectiveStatus) -> &'static str {
@@ -225,6 +286,30 @@ mod tests {
     use super::*;
     use crate::opplan::{Objective, PlanFact};
     use serde::Deserialize;
+
+    #[test]
+    fn document_writer_requires_exact_committed_assignment() {
+        assert!(is_document_writer("finding_verifier"));
+        assert!(!is_document_writer("recon"));
+        let cases: Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let registry = &cases["committed_registry"];
+        let id = Uuid::parse_str(
+            registry["artifacts"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .next()
+                .unwrap(),
+        )
+        .unwrap();
+        let state = json!({"artifact_registry":registry.to_string()});
+        assert!(invalid_document_assignment(&state, &[id]).is_none());
+        assert!(invalid_document_assignment(&state, &[]).is_some());
+        assert!(invalid_document_assignment(&state, &[id, id]).is_some());
+        assert!(invalid_document_assignment(&state, &[Uuid::nil()]).is_some());
+    }
 
     #[derive(Deserialize)]
     struct Case {
