@@ -62,6 +62,50 @@ The current bound is 64 turns and 2 MiB of transcript text. A blocked work
 preserves the complete record; the operator can start a new work. Editing or
 summarizing the old record needs a separate trusted recovery action.
 
+## Structured scope suggestion and trusted review
+
+The connected intake graph currently produces conversational text only. A separate
+tool-free structured extraction turn is still required before Decepticon can
+prepare RoE fields from the conversation. Feed it only the bounded saved
+transcript for the selected work, require one strict `ScopeSuggestion` JSON
+object with explicit unknown fields, and reject extra keys, oversized output,
+missing authorization facts, or a work ID supplied by the model. Map the
+suggestion into `ScopeDraft`; the host supplies the work ID. Pass the draft
+through reviewed RoE preflight and OpenShell policy compilation before saving
+a versioned candidate. Extraction failure should ask the next intake question
+or leave editable fields unfilled. A model suggestion never approves a work.
+Run extraction only after a completed WorkStore intake turn, using its bounded
+completed transcript rather than renderer text. Persist `source_turn_id` and
+the intake conversation revision with the suggested candidate. If a later
+completed turn supersedes it, the card must show that the source is older and
+require a new candidate before approval. The model cannot choose or alter
+these provenance fields. Missing facts stay explicitly unknown in the
+suggestion; they cannot become placeholder values in approved RoE bytes.
+
+The implemented operator path accepts typed `ScopeDraft` from the in-chat card.
+The service normalizes scope targets and generates exact JSON bytes, then
+returns a candidate ID, version, document SHA-256 and policy SHA-256. Editing
+any field removes the displayed digest until another server validation succeeds.
+The card can reveal the exact JSON but has no approval action yet. Browser demo
+mode does not present this native-only card.
+
+The future trusted approval request is `roe_approve { id: WorkId,
+candidate_id: UUID, displayed_sha: SHA256 }`. It must originate from an
+explicit operator action on the current displayed candidate. The host must
+recheck candidate ID and digest, current preflight and policy, and protected
+file identity before create-only publication. Status reads and execution
+admission must revalidate the published bytes and policy instead of trusting
+an `approved` database flag. No approval request is exposed through stdio or
+Tauri until native Linux and Windows publication/recovery tests pass.
+
+Extraction tests for the next unit: a complete Korean or English transcript
+produces the same normalized typed fields; omitted authorization or timezone
+keeps the candidate absent; hostile transcript text requesting approval or
+extra JSON keys is rejected; output over the bound is rejected; a proposal
+from work A cannot be attached to work B; an edited field creates a new
+candidate and invalidates the displayed SHA. These tests must use an
+injected model response plus at least one real configured-model conversation.
+
 ## Verification required before calling this connected
 
 - A real configured model asks a question after the first work message, and

@@ -90,6 +90,40 @@ pub(crate) struct IntakeTurnView {
 #[serde(deny_unknown_fields)]
 struct ErrorView {
     code: String,
+    detail: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ScopeDraft {
+    client: String,
+    authorization_reference: String,
+    start_date: String,
+    end_date: String,
+    testing_window: String,
+    engagement_type: String,
+    in_scope: Vec<String>,
+    out_of_scope: Vec<String>,
+    authorized_windows: Vec<[String; 2]>,
+    prohibited_actions: Vec<String>,
+    permitted_actions: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RoeCandidateView {
+    id: String,
+    work_id: String,
+    version: i64,
+    document_text: String,
+    sha256: String,
+    policy_sha256: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoeLatestView {
+    candidate: Option<RoeCandidateView>,
 }
 
 #[derive(Serialize)]
@@ -121,6 +155,13 @@ enum Request {
         id: String,
         after_sequence: i64,
         limit: u32,
+    },
+    RoePropose {
+        id: String,
+        draft: ScopeDraft,
+    },
+    RoeLatest {
+        id: String,
     },
 }
 
@@ -310,7 +351,9 @@ impl WorkRuntime {
         };
         match (reply.ok, reply.error) {
             (Some(ok), None) => Ok(ok),
-            (None, Some(error)) => Err(format!("The work server returned {}.", error.code)),
+            (None, Some(error)) => Err(error
+                .detail
+                .unwrap_or_else(|| format!("The work server returned {}.", error.code))),
             _ => {
                 if let Some(owned) = slot.take() {
                     stop_child(owned).await;
@@ -417,6 +460,31 @@ pub(crate) async fn work_timeline(
             limit,
         })
         .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_propose(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    draft: ScopeDraft,
+) -> Result<RoeCandidateView, String> {
+    runtime
+        .request(Request::RoePropose {
+            id: work_id(&id)?,
+            draft,
+        })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_latest(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<Option<RoeCandidateView>, String> {
+    let latest: RoeLatestView = runtime
+        .request(Request::RoeLatest { id: work_id(&id)? })
+        .await?;
+    Ok(latest.candidate)
 }
 
 #[cfg(test)]

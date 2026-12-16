@@ -8,7 +8,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::{
     work_intake::IntakeEngine,
     work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
-    work_store::{WorkId, WorkStore},
+    work_store::{RoeCandidate, ScopeDraft, WorkId, WorkStore, WorkStoreError},
 };
 
 // One 1 MiB message can expand sixfold through JSON escapes; leave room for metadata.
@@ -44,6 +44,40 @@ enum Request {
         after_sequence: i64,
         limit: u32,
     },
+    RoePropose {
+        id: String,
+        draft: ScopeDraft,
+    },
+    RoeLatest {
+        id: String,
+    },
+}
+
+#[derive(Serialize)]
+struct RoeCandidateView {
+    id: String,
+    work_id: String,
+    version: i64,
+    document_text: String,
+    sha256: String,
+    policy_sha256: String,
+}
+
+#[derive(Serialize)]
+struct RoeLatestView {
+    candidate: Option<RoeCandidateView>,
+}
+
+fn roe_view(value: RoeCandidate) -> Result<RoeCandidateView, Reply> {
+    let document_text = String::from_utf8(value.document).map_err(|_| error("needs_attention"))?;
+    Ok(RoeCandidateView {
+        id: value.id,
+        work_id: value.work_id.as_str().to_owned(),
+        version: value.version,
+        document_text,
+        sha256: value.sha256,
+        policy_sha256: value.policy_sha256,
+    })
 }
 
 #[derive(Serialize)]
@@ -54,11 +88,15 @@ enum Payload {
     FirstMessage(FirstMessageView),
     IntakeTurn(IntakeTurnView),
     Timeline(Vec<IntakeTurnView>),
+    RoeCandidate(RoeCandidateView),
+    RoeLatest(RoeLatestView),
 }
 
 #[derive(Serialize)]
 struct ErrorView {
     code: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -70,7 +108,7 @@ enum Reply {
 
 fn error(code: &'static str) -> Reply {
     Reply::Error {
-        error: ErrorView { code },
+        error: ErrorView { code, detail: None },
     }
 }
 
@@ -87,7 +125,15 @@ async fn dispatch(
     engine: &IntakeEngine,
     request: Request,
 ) -> Result<Payload, Reply> {
-    let map = |e| error(stdio_store_error(e));
+    let map = |e| match e {
+        WorkStoreError::InvalidProposal(detail) => Reply::Error {
+            error: ErrorView {
+                code: "invalid_proposal",
+                detail: Some(detail.chars().take(500).collect()),
+            },
+        },
+        other => error(stdio_store_error(other)),
+    };
     match request {
         Request::Create {
             request_id,
@@ -156,6 +202,19 @@ async fn dispatch(
             .map(Into::into)
             .collect(),
         )),
+        Request::RoePropose { id: raw, draft } => {
+            let candidate = store
+                .propose_roe_draft(&id(&raw)?, &draft)
+                .await
+                .map_err(map)?;
+            Ok(Payload::RoeCandidate(roe_view(candidate)?))
+        }
+        Request::RoeLatest { id: raw } => {
+            let candidate = store.latest_roe_candidate(&id(&raw)?).await.map_err(map)?;
+            Ok(Payload::RoeLatest(RoeLatestView {
+                candidate: candidate.map(roe_view).transpose()?,
+            }))
+        }
     }
 }
 

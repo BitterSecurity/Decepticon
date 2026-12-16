@@ -125,6 +125,15 @@ mod desktop_tests {
                 .await
                 .is_err()
         );
+        reviewed["start_date"] = json!("2026-12-15");
+        reviewed["end_date"] = json!("2026-12-15");
+        reviewed["machine_enforcement"]["authorized_windows"] =
+            json!([["2026-12-15T09:00:00-08:00", "2026-12-15T17:00:00-08:00"]]);
+        assert!(
+            preflight_reviewed(&serde_json::to_vec(&reviewed).unwrap(), "work-123")
+                .await
+                .is_ok()
+        );
     }
 }
 

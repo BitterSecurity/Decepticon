@@ -5,6 +5,12 @@ export type WorkState = "provisioning" | "interviewing" | "needs_attention";
 export type Work = { id: string; title: string; state: WorkState; created_at: string };
 export type FirstMessage = { id: string; work_id: string; request_id: string; content: string; created_at: string };
 export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: "pending" | "running" | "uncertain" | "blocked" | "completed"; created_at: string };
+export type ScopeDraft = {
+  client: string; authorization_reference: string; start_date: string; end_date: string;
+  testing_window: string; engagement_type: string; in_scope: string[]; out_of_scope: string[];
+  authorized_windows: [string, string][]; prohibited_actions: string[]; permitted_actions: string[];
+};
+export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string };
 
 type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[] };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
@@ -103,4 +109,15 @@ export async function sendIntakeTurn(id: string, requestId: string, text: string
   record.turns = [...(record.turns ?? []), turn];
   saveDemo(records);
   return turn;
+}
+
+export async function proposeRoe(id: string, draft: ScopeDraft): Promise<RoeCandidate> {
+  if (nativeDesktop()) return invoke<RoeCandidate>("work_roe_propose", { id, draft });
+  throw new Error("RoE candidate review requires the native desktop app.");
+}
+
+export async function latestRoe(id: string): Promise<RoeCandidate | null> {
+  if (nativeDesktop()) return invoke<RoeCandidate | null>("work_roe_latest", { id });
+  requireDemo();
+  return null;
 }

@@ -93,6 +93,16 @@ impl ScopeDraft {
 }
 
 impl WorkStore {
+    async fn mark_roe_attention(&self, work_id: &WorkId) -> Result<()> {
+        sqlx::query(
+            "UPDATE roe_approvals SET publication_state = 'needs_attention' WHERE work_id = ?",
+        )
+        .bind(work_id.as_str())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub async fn approve_roe(
         &self,
         work_id: &WorkId,
@@ -117,10 +127,17 @@ impl WorkStore {
         if id != candidate_id || sha256 != displayed_sha {
             return Err(WorkStoreError::RequestConflict);
         }
-        let checked = preflight_reviewed(&document, work_id.as_str())
-            .await
-            .map_err(WorkStoreError::InvalidProposal)?;
+        let checked = match preflight_reviewed(&document, work_id.as_str()).await {
+            Ok(value) => value,
+            Err(reason) => {
+                drop(transaction);
+                self.mark_roe_attention(work_id).await?;
+                return Err(WorkStoreError::InvalidProposal(reason));
+            }
+        };
         if checked.sha256 != sha256 || checked.policy_sha256 != policy_sha256 {
+            drop(transaction);
+            self.mark_roe_attention(work_id).await?;
             return Err(WorkStoreError::NeedsAttention);
         }
         let existing: Option<(String, String)> =
@@ -152,19 +169,19 @@ impl WorkStore {
             publication_state: row.try_get("publication_state")?,
         };
         let document: Vec<u8> = row.try_get("document")?;
-        let checked = preflight_reviewed(&document, work_id.as_str())
-            .await
-            .map_err(WorkStoreError::InvalidProposal)?;
+        let checked = match preflight_reviewed(&document, work_id.as_str()).await {
+            Ok(value) => value,
+            Err(reason) => {
+                self.mark_roe_attention(work_id).await?;
+                return Err(WorkStoreError::InvalidProposal(reason));
+            }
+        };
         if checked.sha256 != approval.sha256 || checked.policy_sha256 != approval.policy_sha256 {
+            self.mark_roe_attention(work_id).await?;
             return Err(WorkStoreError::NeedsAttention);
         }
         if let Err(error) = self.publish_approved_roe(work_id, &document).await {
-            sqlx::query(
-                "UPDATE roe_approvals SET publication_state = 'needs_attention' WHERE work_id = ?",
-            )
-            .bind(work_id.as_str())
-            .execute(&self.pool)
-            .await?;
+            self.mark_roe_attention(work_id).await?;
             return Err(error);
         }
         sqlx::query("UPDATE roe_approvals SET publication_state = 'approved' WHERE work_id = ?")
@@ -324,6 +341,19 @@ mod tests {
                 .unwrap();
         assert_eq!(operator, operator_identity(home.path()).unwrap());
         assert!(store.propose_roe_draft(&work.id, &draft).await.is_err());
+        sqlx::query("UPDATE roe_approvals SET policy_sha256 = 'stale' WHERE work_id = ?")
+            .bind(work.id.as_str())
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        assert!(store.reconcile_roe_approval(&work.id).await.is_err());
+        let after_drift: String =
+            sqlx::query_scalar("SELECT publication_state FROM roe_approvals WHERE work_id = ?")
+                .bind(work.id.as_str())
+                .fetch_one(&store.pool)
+                .await
+                .unwrap();
+        assert_eq!(after_drift, "needs_attention");
 
         let other = store
             .create_from_first_message("draft-two", "Assess another target")
