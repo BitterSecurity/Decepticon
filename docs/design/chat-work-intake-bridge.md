@@ -99,13 +99,15 @@ admission must revalidate the published bytes and policy instead of trusting
 an `approved` database flag. No approval request is exposed through stdio or
 Tauri until native Linux and Windows publication/recovery tests pass.
 
-The admission bridge first asks WorkStore for a read-only snapshot of an
+The admission bridge first asks WorkStore for a transient snapshot of an
 already approved work. It compares the receipt with the originating candidate,
 the latest completed intake turn, owned paths, the exact published RoE bytes and
 the current reviewed policy digest. The snapshot is an input to later live
 checks, not a run grant. It neither reconciles a pending receipt nor creates a
 sandbox. Work execution still needs the current time window, capability grants
 and a single verified OpenShell binding.
+Path reconciliation during this lookup may create a missing workspace parent
+or record a path conflict; the snapshot grants no execution authority.
 
 Source tests use an injected model response for a complete typed proposal,
 null authorization rejection, extra-key rejection, output bound, provenance,

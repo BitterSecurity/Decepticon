@@ -1,6 +1,7 @@
-//! Read-only snapshot of a desktop work's published approval.
+//! Transient snapshot of a desktop work's published approval.
 //!
-//! This is an input to later admission checks, not permission to run a tool.
+//! Path reconciliation may record a conflict. This does not grant execution
+//! or permission to create a sandbox.
 
 use std::path::PathBuf;
 
@@ -21,6 +22,8 @@ pub struct WorkAdmissionSnapshot {
 
 impl WorkStore {
     /// Check the protected receipt, owned paths, and exact published bytes.
+    /// Path reconciliation may create a missing workspace parent or record a
+    /// conflict, but this method never grants execution or creates a sandbox.
     /// A caller must recheck this snapshot after any asynchronous provisioning
     /// and still verify the live sandbox, time window and capability grants.
     pub async fn admission_snapshot(&self, id: &WorkId) -> Result<WorkAdmissionSnapshot> {
