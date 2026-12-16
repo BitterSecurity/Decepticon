@@ -20,6 +20,7 @@ rendered-config tests:
 from __future__ import annotations
 
 import os
+import json
 import re
 import shutil
 import subprocess
@@ -118,3 +119,35 @@ def test_pre_onboard_compose_renders_without_env_file(tmp_path: Path) -> None:
         env[key] = "decepticon-render-only-placeholder"
     rendered = render()
     assert rendered.returncode == 0, rendered.stderr
+
+
+@pytest.mark.parametrize("password,expected", [("DecepticonBhceLocal2026!", 1), ("random-installation-secret", 0)])
+def test_bhce_admin_legacy_guard(password: str, expected: int) -> None:
+    guard = ROOT / "containers/postgres-init/reject-legacy-bhce-admin.sh"
+    result = subprocess.run(
+        ["bash", str(guard)],
+        env={"PATH": os.environ["PATH"], "BHCE_DEFAULT_ADMIN_PASSWORD": password},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == expected
+    assert password not in result.stdout + result.stderr
+
+
+def test_bhce_sidecar_invokes_admin_guard() -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+    env = os.environ.copy()
+    for key in REQUIRED_SECRETS:
+        env[key] = "render-only-test-value"
+    result = subprocess.run(
+        ["docker", "compose", "--profile", "ad", "config", "--format", "json"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    sidecar = json.loads(result.stdout)["services"]["bhce-postgres-init"]
+    assert sidecar["environment"]["BHCE_DEFAULT_ADMIN_PASSWORD"] == "render-only-test-value"
+    assert "reject-legacy-bhce-admin.sh" in sidecar["command"][-1]
