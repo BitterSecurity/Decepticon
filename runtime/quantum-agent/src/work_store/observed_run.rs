@@ -9,10 +9,44 @@ use quantum_agent_harness::prelude::{
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::{Result, WorkCheckpoint, WorkRunEventData, WorkStoreError};
+use super::{ClaimedWorkRun, Result, WorkCheckpoint, WorkRunEventData, WorkStore, WorkStoreError};
 
 const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
+
+struct InvocationGuard {
+    store: WorkStore,
+    claim: ClaimedWorkRun,
+    control: Arc<RunControl>,
+    writer: Option<tokio::task::JoinHandle<Result<()>>>,
+    armed: bool,
+}
+
+impl Drop for InvocationGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        self.control
+            .request_cancel("work invocation stopped before completion");
+        if let Some(writer) = self.writer.take() {
+            writer.abort();
+        }
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let store = self.store.clone();
+            let claim = self.claim.clone();
+            runtime.spawn(async move {
+                let _ = store
+                    .mark_claim_attention(
+                        &claim.intent.work_id,
+                        &claim.intent.id,
+                        &claim.generation,
+                    )
+                    .await;
+            });
+        }
+    }
+}
 
 impl WorkCheckpoint {
     pub(crate) async fn invoke_observed(
@@ -75,6 +109,13 @@ impl WorkCheckpoint {
             }
             Ok::<(), WorkStoreError>(())
         });
+        let mut guard = InvocationGuard {
+            store: self._store.clone(),
+            claim: claim.clone(),
+            control: control.clone(),
+            writer: Some(writer),
+            armed: true,
+        };
 
         let mut tools = HashMap::new();
         let mut final_reply = None;
@@ -121,9 +162,13 @@ impl WorkCheckpoint {
             }
         }
         drop(sender);
-        let written = writer
+        let written = guard
+            .writer
+            .as_mut()
+            .expect("writer belongs to guard")
             .await
             .unwrap_or_else(|error| Err(WorkStoreError::Checkpoint(error.to_string())));
+        guard.writer.take();
         let current = self
             ._store
             .claimed_run_at(
@@ -145,6 +190,7 @@ impl WorkCheckpoint {
             self._store
                 .mark_claim_attention(&claim.intent.work_id, &claim.intent.id, &claim.generation)
                 .await?;
+            guard.armed = false;
             return Err(written.err().unwrap_or_else(|| {
                 WorkStoreError::Checkpoint(match run {
                     Err(error) => error.to_string(),
@@ -152,6 +198,7 @@ impl WorkCheckpoint {
                 })
             }));
         }
+        guard.armed = false;
         Ok(())
     }
 }
@@ -248,7 +295,79 @@ fn progress(summary: String) -> WorkRunEventData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use serde_json::json;
+
+    #[tokio::test]
+    async fn aborted_started_invocation_marks_exact_generation_for_attention() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("abort-work", "Assess example.test")
+            .await
+            .unwrap();
+        let candidate_id = uuid::Uuid::new_v4().to_string();
+        let intent_id = uuid::Uuid::new_v4().to_string();
+        let generation = uuid::Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, context_turn_sequence) VALUES (?, ?, 1, ?, 'roe', 'policy', '2026-12-16T00:00:00Z', 1)")
+            .bind(&candidate_id).bind(work.id.as_str()).bind(b"fixture".as_slice()).execute(&store.pool).await.unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state, run_generation, claimed_at) VALUES (?, ?, 'abort-intent', ?, 'roe', 'policy', 1, '2026-12-16T00:00:00Z', 'claimed', ?, '2026-12-16T00:00:00Z')")
+            .bind(&intent_id).bind(work.id.as_str()).bind(&candidate_id).bind(&generation).execute(&store.pool).await.unwrap();
+        let claim = ClaimedWorkRun {
+            intent: WorkRunIntent {
+                id: intent_id.clone(),
+                work_id: work.id,
+                client_request_id: "abort-intent".into(),
+                candidate_id,
+                roe_sha256: "roe".into(),
+                policy_sha256: "policy".into(),
+                context_turn_sequence: 1,
+                created_at: "2026-12-16T00:00:00Z".into(),
+                state: WorkRunIntentState::Claimed,
+            },
+            generation,
+        };
+        let (started, ready) = tokio::sync::oneshot::channel();
+        let running_store = store.clone();
+        let running_claim = claim.clone();
+        let task = tokio::spawn(async move {
+            assert!(
+                running_store
+                    .begin_claim_execution(&running_claim)
+                    .await
+                    .unwrap()
+            );
+            let _guard = InvocationGuard {
+                store: running_store,
+                claim: running_claim,
+                control: Arc::new(RunControl::default()),
+                writer: Some(tokio::spawn(std::future::pending::<Result<()>>())),
+                armed: true,
+            };
+            started.send(()).unwrap();
+            std::future::pending::<()>().await;
+        });
+        ready.await.unwrap();
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let state: String =
+                    sqlx::query_scalar("SELECT state FROM work_run_intents WHERE id = ?")
+                        .bind(&intent_id)
+                        .fetch_one(&store.pool)
+                        .await
+                        .unwrap();
+                if state == "needs_attention" {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(!store.begin_claim_execution(&claim).await.unwrap());
+    }
 
     #[test]
     fn root_reply_uses_only_latest_state_and_array_text() {

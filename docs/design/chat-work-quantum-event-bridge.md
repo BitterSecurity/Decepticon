@@ -8,4 +8,6 @@ Two shapes were considered. A synchronous callback could block on each SQLite in
 
 The v10 work index records one invocation start per intent in `work_run_invocations`. An atomic insert requires the exact claimed generation. A second checkpoint handle cannot start the same Quantum thread. The caller supplies the cancellation handle so the future native host can stop its run without replacing control inside the adapter. The latest root state alone determines the saved final answer.
 
+After the start record, an invocation guard owns the event writer until its drain finishes. Dropping the invocation cancels Quantum, aborts the writer, and schedules a generation-scoped `NeedsAttention` transition in the current Tokio runtime. Service startup marks interrupted claims for attention when the runtime itself shuts down before that transition can run.
+
 This is an internal execution prerequisite. It does not expose a desktop Start command or event reader. It also does not end a successful claimed run; the host must add an atomic terminal transition before surfacing a completed status. Native OpenShell execution and Windows packaging remain separate gates.
