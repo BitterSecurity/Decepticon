@@ -85,7 +85,7 @@ pub struct FindingDetail {
     pub content_hash: String,
 }
 
-fn decode_saved_revision(
+pub(super) fn decode_saved_revision(
     bytes: &[u8],
     revision_hash: &str,
     content_hash: &str,

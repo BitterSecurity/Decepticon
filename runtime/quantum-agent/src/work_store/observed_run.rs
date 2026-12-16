@@ -60,7 +60,7 @@ impl WorkCheckpoint {
         input: Input,
         mut opts: RunOpts,
         control: Arc<RunControl>,
-    ) -> Result<()> {
+    ) -> Result<ArtifactRegistry> {
         let claim = &self.claim;
         if self
             ._store
@@ -213,11 +213,8 @@ impl WorkCheckpoint {
             ));
         }
         let registry = final_registry(&saved.values_json())?;
-        self._store
-            .finish_claim_success_with_artifacts(claim, &registry)
-            .await?;
         guard.armed = false;
-        Ok(())
+        Ok(registry)
     }
 }
 

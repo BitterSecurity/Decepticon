@@ -98,7 +98,7 @@ impl WorkRunOwner {
                 .await
                 .map_err(|error| error.to_string())?;
             let graph = Arc::new(
-                build_work_graph(scope, self.graph_config.clone())
+                build_work_graph(scope.clone(), self.graph_config.clone())
                     .map_err(|error| error.to_string())?,
             );
             let checkpoint = self
@@ -106,7 +106,7 @@ impl WorkRunOwner {
                 .open_checkpoint(&claim)
                 .await
                 .map_err(|error| error.to_string())?;
-            checkpoint
+            let registry = checkpoint
                 .invoke_observed(
                     &graph,
                     input,
@@ -117,7 +117,15 @@ impl WorkRunOwner {
                     Arc::new(RunControl::default()),
                 )
                 .await
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())?;
+            let captures = crate::work_store::evidence::capture(&registry, &scope)
+                .await
+                .map_err(|error| error.to_string())?;
+            self.store
+                .finish_claim_success_with_evidence(&claim, &registry, &captures)
+                .await
+                .map_err(|error| error.to_string())?;
+            Ok(())
         }
         .await;
         if result.is_ok() {

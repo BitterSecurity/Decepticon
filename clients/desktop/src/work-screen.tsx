@@ -7,27 +7,55 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
-import { activityPreview, createWork, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+import { activityPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
 function isResultEvent(event: RunEvent): event is ResultEvent {
   return event.data.type === "finding" || event.data.type === "evidence";
 }
 
+function evidenceImageType(bytes: Uint8Array): string | null {
+  if (bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+function EvidenceContent({ detail }: { detail: EvidenceDetail }) {
+  const [file, setFile] = useState<{ url: string; image: boolean } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!detail.data_b64) return;
+    try {
+      const encoded = atob(detail.data_b64);
+      const bytes = Uint8Array.from(encoded, char => char.charCodeAt(0));
+      const mime = evidenceImageType(bytes);
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime ?? "application/octet-stream" }));
+      setFile({ url, image: mime !== null });
+      setError("");
+      return () => URL.revokeObjectURL(url);
+    } catch {
+      setError("The saved binary evidence could not be opened.");
+    }
+  }, [detail.data_b64]);
+  if (detail.text !== null) return <pre>{detail.text}</pre>;
+  return <div className="work-evidence-binary">{error && <p role="alert">{error}</p>}{file?.image && <img src={file.url} alt={`Saved evidence: ${detail.path}`} />}{file && <a href={file.url} download={detail.path.split("/").at(-1) || "evidence.bin"}>Save evidence file</a>}</div>;
+}
+
 function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
   const [open, setOpen] = useState(false);
-  const [detail, setDetail] = useState<FindingDetail | null>(null);
+  const [detail, setDetail] = useState<FindingDetail | EvidenceDetail | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
   const data = event.data;
-  const readable = data.type === "finding" && typeof data.revision === "number" && data.revision > 0;
+  const readable = typeof data.revision === "number" && data.revision > 0;
   useEffect(() => {
     if (!open || !readable || detail) return;
     let active = true;
     setLoading(true);
     setError("");
-    void findingDetail(workId, event.sequence).then(value => {
+    void (data.type === "finding" ? findingDetail(workId, event.sequence) : evidenceDetail(workId, event.sequence)).then(value => {
       if (!active) return;
       if (!value) setError("This saved revision is unavailable.");
       else setDetail(value);
@@ -38,16 +66,16 @@ function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
       setLoading(false);
     });
     return () => { active = false; };
-  }, [workId, event.sequence, open, readable, detail, retry]);
+  }, [workId, event.sequence, open, readable, detail, retry, data.type]);
   return <article className="work-result">
     <div><span className="work-result-kind">{data.type === "finding" ? "Finding" : "Evidence event"}</span>{data.type === "finding" && <span className="work-result-severity">{data.severity}</span>}</div>
     <h2>{data.type === "finding" ? data.title : data.label}</h2>
     <dl><dt>Record ID</dt><dd>{data.id}</dd><dt>Saved</dt><dd><time dateTime={event.created_at}>{event.created_at}</time></dd><dt>Event</dt><dd>{event.sequence}</dd></dl>
-    {readable && <button type="button" className="work-result-open" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "Close finding" : "Open saved finding"}</button>}
+    {readable && <button type="button" className="work-result-open" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "Close record" : data.type === "finding" ? "Open saved finding" : "Open saved evidence"}</button>}
     {open && readable && <div className="work-result-detail">
       {loading && <p role="status">Opening protected revision…</p>}
       {error && <p role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-      {detail && <><div className="work-result-detail-meta"><span>{detail.label} · revision {detail.revision}</span><span>{workDemo ? "Synthetic browser preview" : `SHA-256 ${detail.content_hash.slice(0, 12)}…`}</span></div><pre>{detail.markdown}</pre></>}
+      {detail && <><div className="work-result-detail-meta"><span>{"title" in detail ? `${detail.label} · revision ${detail.revision}` : `${detail.path} · finding revision ${detail.revision}`}</span><span>{workDemo ? "Synthetic browser preview" : `SHA-256 ${("content_hash" in detail ? detail.content_hash : detail.sha256).slice(0, 12)}…`}</span></div>{"markdown" in detail ? <pre>{detail.markdown}</pre> : <EvidenceContent detail={detail} />}</>}
     </div>}
   </article>;
 }

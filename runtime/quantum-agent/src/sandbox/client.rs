@@ -409,6 +409,27 @@ impl SandboxDaemonClient {
             .collect()
     }
 
+    pub async fn read_evidence(&self, relative: &str) -> Result<Vec<u8>, String> {
+        let data = self
+            .transport
+            .request("/read_evidence", json!({"path": relative}), self.timeout)
+            .await?;
+        if data.get("path").and_then(Value::as_str) != Some(relative) {
+            return Err("Evidence response path mismatch".into());
+        }
+        let encoded = data
+            .get("data_b64")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "Evidence response is missing bytes".to_string())?;
+        let bytes = STANDARD
+            .decode(encoded)
+            .map_err(|_| "Invalid evidence encoding".to_string())?;
+        if bytes.len() > 1024 * 1024 {
+            return Err("Evidence is too large".into());
+        }
+        Ok(bytes)
+    }
+
     pub async fn execute_tmux_async(
         &self,
         command: &str,
