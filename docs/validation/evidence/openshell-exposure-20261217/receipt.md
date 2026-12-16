@@ -1,7 +1,8 @@
 # OpenShell exposure and installation secrets, 2026-12-17
 
 Task branch: `fix/openshell-exposure-current`. It was created from fetched
-`origin/main` at `1de0738a` and rebased onto `3d21a793` before this review.
+`origin/main` at `1de0738a` and rebased onto `d2fc4c70` after the
+changelog formatter repair.
 The existing PR #1350 supplied the initial change; this branch carries its
 corrections. No release or deployment is implied.
 
@@ -28,6 +29,9 @@ corrections. No release or deployment is implied.
   8 passed after the host-port correction. The Compose test renders both
   profiles and checks their default published ports do not overlap.
 - Ruff check and format for the affected Compose test: exit 0.
+- Repository-wide Ruff check and format after the formatter repair: exit 0.
+- Hosted Windows Launcher passed at the pre-rebase head `c8f6e4ca` after
+  replacing the Unix-only fake Docker executable in the probe test.
 - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File
   tests/test_install_render_only.ps1`: pass for success and failure cleanup.
 - `bash -n` on the BHCE sidecar guard and `git diff --check`: exit 0.
