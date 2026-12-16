@@ -31,6 +31,61 @@ async fn first_message_is_atomic_and_idempotent_across_reopen() {
 }
 
 #[tokio::test]
+async fn intake_timeline_survives_reopen_and_binds_request_bytes() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("create", "Assess example.com")
+        .await
+        .unwrap();
+    assert!(matches!(
+        store
+            .submit_intake_turn(&work.id, "second", "Exclude staging")
+            .await,
+        Err(WorkStoreError::NeedsAttention)
+    ));
+    store.provision(&work.id).await.unwrap();
+    let first = store
+        .intake_timeline(&work.id, 0, 1)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].user_content, "Assess example.com");
+    let second = store
+        .submit_intake_turn(&work.id, "second", "Exclude staging")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        store
+            .submit_intake_turn(&work.id, "second", "Exclude staging")
+            .await
+            .unwrap(),
+        Some(second.clone())
+    );
+    assert!(matches!(
+        store
+            .submit_intake_turn(&work.id, "second", "Include staging")
+            .await,
+        Err(WorkStoreError::RequestConflict)
+    ));
+    drop(store);
+    let reopened = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        reopened
+            .intake_timeline(&work.id, first[0].sequence, 1)
+            .await
+            .unwrap(),
+        Some(vec![second])
+    );
+    assert!(matches!(
+        reopened.intake_timeline(&work.id, 0, 2).await,
+        Err(WorkStoreError::InvalidInput(_))
+    ));
+}
+
+#[tokio::test]
 async fn request_id_cannot_be_reused_with_different_message() {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
@@ -219,6 +274,10 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         "another.example"
     );
     assert_eq!(
+        store.intake_timeline(&second, 0, 1).await.unwrap().unwrap()[0].user_content,
+        "another.example"
+    );
+    assert_eq!(
         store
             .create_from_first_message("first-v0", "example.com")
             .await
@@ -234,13 +293,57 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 1);
+    assert_eq!(version, 2);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
             .await
             .unwrap()
             .is_none()
+    );
+}
+
+#[tokio::test]
+async fn v1_upgrade_backfills_first_turn_without_changing_work_identity() {
+    let home = tempfile::tempdir().unwrap();
+    let parent = home.path().join("state/engagements");
+    fs::create_dir_all(&parent).unwrap();
+    let database = parent.join("index.sqlite");
+    let old = SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(&database)
+            .create_if_missing(true),
+    )
+    .await
+    .unwrap();
+    sqlx::query("CREATE TABLE works (id TEXT PRIMARY KEY NOT NULL, create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'needs_attention')), created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)")
+        .execute(&old).await.unwrap();
+    sqlx::query("CREATE TABLE messages (id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role = 'user'), content TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(work_id, client_request_id))")
+        .execute(&old).await.unwrap();
+    let id: WorkId = "work-00000000-0000-0000-0000-000000000003".parse().unwrap();
+    sqlx::query("INSERT INTO works VALUES (?, 'v1-request', 'Legacy title', 'interviewing', '2026-12-16T00:00:00Z', 'owner')")
+        .bind(id.as_str()).execute(&old).await.unwrap();
+    sqlx::query("INSERT INTO messages VALUES ('v1-message', ?, 'v1-request', 'user', 'old target', '2026-12-16T00:00:00Z')")
+        .bind(id.as_str()).execute(&old).await.unwrap();
+    sqlx::query("PRAGMA user_version = 1")
+        .execute(&old)
+        .await
+        .unwrap();
+    old.close().await;
+
+    let upgraded = WorkStore::open(home.path()).await.unwrap();
+    let work = upgraded.get(&id).await.unwrap().unwrap();
+    assert_eq!(work.title, "Legacy title");
+    assert_eq!(work.state, WorkState::Interviewing);
+    let turns = upgraded.intake_timeline(&id, 0, 1).await.unwrap().unwrap();
+    assert_eq!(turns.len(), 1);
+    assert_eq!(turns[0].id, "v1-message");
+    assert_eq!(turns[0].user_content, "old target");
+    drop(upgraded);
+    let reopened = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        reopened.intake_timeline(&id, 0, 1).await.unwrap(),
+        Some(turns)
     );
 }
 
@@ -270,14 +373,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 2")
+    sqlx::query("PRAGMA user_version = 3")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(2))
+        Err(WorkStoreError::UnsupportedSchema(3))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -286,5 +389,5 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
 }

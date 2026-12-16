@@ -14,7 +14,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
-use crate::work_store::{FirstMessage, Work, WorkId, WorkState, WorkStore, WorkStoreError};
+use crate::work_store::{
+    FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+};
 
 const HEADER: &str = "x-decepticon-work-auth";
 // JSON may encode every message byte and all 128 request-ID bytes as six-byte escapes.
@@ -79,10 +81,48 @@ impl From<FirstMessage> for FirstMessageView {
     }
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct IntakeTurnView {
+    pub sequence: i64,
+    pub id: String,
+    pub work_id: String,
+    pub request_id: String,
+    pub user_content: String,
+    pub assistant_content: Option<String>,
+    pub state: String,
+    pub created_at: String,
+}
+
+impl From<IntakeTurn> for IntakeTurnView {
+    fn from(turn: IntakeTurn) -> Self {
+        Self {
+            sequence: turn.sequence,
+            id: turn.id,
+            work_id: turn.work_id.as_str().to_owned(),
+            request_id: turn.client_request_id,
+            user_content: turn.user_content,
+            assistant_content: turn.assistant_content,
+            state: turn.state,
+            created_at: turn.created_at,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Page {
     offset: Option<u32>,
     limit: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct IntakePage {
+    after_sequence: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct SubmitIntakeTurnRequest {
+    request_id: String,
+    content: String,
 }
 
 #[derive(Serialize)]
@@ -200,6 +240,42 @@ async fn first_message(
     ))
 }
 
+async fn submit_intake_turn(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<SubmitIntakeTurnRequest>,
+) -> ApiResult<Json<IntakeTurnView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .submit_intake_turn(&parse_id(&id)?, &body.request_id, &body.content)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
+async fn intake_timeline(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Query(page): Query<IntakePage>,
+) -> ApiResult<Json<Vec<IntakeTurnView>>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .intake_timeline(&parse_id(&id)?, page.after_sequence.unwrap_or(0), 1)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into_iter()
+        .map(Into::into)
+        .collect(),
+    ))
+}
+
 async fn provision(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
@@ -226,6 +302,10 @@ pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))
+        .route(
+            "/v1/works/{id}/intake-turns",
+            post(submit_intake_turn).get(intake_timeline),
+        )
         .route("/v1/works/{id}/provision", post(provision))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(from_fn_with_state(state.clone(), authorize))

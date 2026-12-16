@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -13,8 +13,15 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         .fetch_one(&mut *transaction)
         .await?;
     match version {
-        0 => migrate_v0(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v1(&mut transaction).await?,
+        0 => {
+            migrate_v0(&mut transaction).await?;
+            migrate_v2(&mut transaction).await?;
+        }
+        1 => {
+            verify_v1(&mut transaction).await?;
+            migrate_v2(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v2(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
@@ -27,6 +34,61 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     }
     transaction.commit().await?;
     Ok(())
+}
+
+async fn migrate_v2(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query(
+        "CREATE TABLE intake_turns (\
+         sequence INTEGER PRIMARY KEY AUTOINCREMENT, \
+         id TEXT NOT NULL UNIQUE, \
+         work_id TEXT NOT NULL REFERENCES works(id), \
+         client_request_id TEXT NOT NULL, \
+         user_content TEXT NOT NULL, \
+         assistant_content TEXT, \
+         state TEXT NOT NULL CHECK (state IN ('pending', 'uncertain', 'completed')), \
+         thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, \
+         UNIQUE(work_id, client_request_id))",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "INSERT INTO intake_turns (id, work_id, client_request_id, user_content, state, created_at, updated_at) \
+         SELECT m.id, m.work_id, m.client_request_id, m.content, 'pending', m.created_at, m.created_at \
+         FROM messages m JOIN works w ON w.id = m.work_id \
+         WHERE m.role = 'user' AND m.client_request_id = w.create_request_id \
+         ORDER BY m.created_at, m.id",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("CREATE INDEX intake_turns_work_idx ON intake_turns(work_id, sequence)")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("PRAGMA user_version = 2")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v2(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v1(transaction).await?;
+    verify_columns(
+        transaction,
+        "intake_turns",
+        &[
+            "sequence",
+            "id",
+            "work_id",
+            "client_request_id",
+            "user_content",
+            "assistant_content",
+            "state",
+            "thread_id",
+            "run_id",
+            "created_at",
+            "updated_at",
+        ],
+    )
+    .await
 }
 
 async fn migrate_v0(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
@@ -163,6 +225,7 @@ async fn verify_columns(
     let statement = match table {
         "works" => "PRAGMA table_info(works)",
         "messages" => "PRAGMA table_info(messages)",
+        "intake_turns" => "PRAGMA table_info(intake_turns)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
