@@ -171,6 +171,9 @@ impl WorkSandboxResolver {
         ) {
             return Err("OpenShell work sandbox inventory changed".into());
         }
+        // The image and inventory reads above are asynchronous. The approval
+        // or window can change while either read is in flight.
+        self.check_current(store, id, &identity).await?;
         Ok(runtime)
     }
 
@@ -266,27 +269,78 @@ fn classify_sandboxes(
     mut sandboxes: Vec<SandboxRef>,
     identity: &WorkSandboxIdentity,
 ) -> Result<WorkSandboxInventory, String> {
-    match sandboxes.len() {
-        0 => Ok(WorkSandboxInventory::Empty),
-        1 => {
-            let sandbox = sandboxes.pop().expect("one sandbox");
-            if sandbox.name != identity.sandbox_name
-                || sandbox.workspace != identity.openshell_workspace
-                || !owner_labels(identity)
-                    .iter()
-                    .all(|(key, value)| sandbox.labels.get(key) == Some(value))
-            {
-                return Err("OpenShell work sandbox identity changed".into());
-            }
-            Ok(WorkSandboxInventory::Existing(sandbox))
-        }
-        _ => Err("OpenShell work workspace contains multiple sandboxes".into()),
+    let existing = classify_sandbox_metadata(
+        sandboxes.iter().map(|sandbox| {
+            (
+                sandbox.name.as_str(),
+                sandbox.workspace.as_str(),
+                &sandbox.labels,
+            )
+        }),
+        identity,
+    )?;
+    if existing {
+        Ok(WorkSandboxInventory::Existing(
+            sandboxes.pop().expect("one sandbox"),
+        ))
+    } else {
+        Ok(WorkSandboxInventory::Empty)
     }
+}
+
+fn classify_sandbox_metadata<'a>(
+    entries: impl Iterator<Item = (&'a str, &'a str, &'a HashMap<String, String>)>,
+    identity: &WorkSandboxIdentity,
+) -> Result<bool, String> {
+    let mut found = false;
+    let owner = owner_labels(identity);
+    for (name, workspace, labels) in entries {
+        if found {
+            return Err("OpenShell work workspace contains multiple sandboxes".into());
+        }
+        found = true;
+        if name != identity.sandbox_name
+            || workspace != identity.openshell_workspace
+            || !owner
+                .iter()
+                .all(|(key, value)| labels.get(key) == Some(value))
+        {
+            return Err("OpenShell work sandbox identity changed".into());
+        }
+    }
+    Ok(found)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::require_pinned_image;
+    use super::{classify_sandbox_metadata, owner_labels, require_pinned_image};
+    use crate::work_store::{
+        WorkAdmissionSnapshot, WorkId, WorkSandboxIdentity, WorkWindowObservation,
+    };
+    use chrono::{DateTime, Utc};
+    use std::{collections::HashMap, path::PathBuf, str::FromStr};
+
+    fn identity() -> WorkSandboxIdentity {
+        let work_id = WorkId::from_str("work-123e4567-e89b-42d3-a456-426614174000").unwrap();
+        WorkSandboxIdentity {
+            window: WorkWindowObservation {
+                snapshot: WorkAdmissionSnapshot {
+                    work_id,
+                    canonical_workspace: PathBuf::from("/owned/workspace"),
+                    candidate_id: "candidate".into(),
+                    roe_sha256: "roe".into(),
+                    policy_sha256: "policy".into(),
+                    context_turn_sequence: 1,
+                },
+                valid_until: DateTime::parse_from_rfc3339("2026-12-16T17:00:00Z")
+                    .unwrap()
+                    .with_timezone(&Utc),
+            },
+            owner_nonce: "123e4567-e89b-42d3-a456-426614174001".into(),
+            openshell_workspace: "dcptw-123e4567-e89b-42d3-a456-426614174000".into(),
+            sandbox_name: "dcpt-123e4567-e89b-42d3-a456-426614174000".into(),
+        }
+    }
 
     #[test]
     fn work_image_requires_a_complete_digest_pin() {
@@ -295,5 +349,48 @@ mod tests {
         assert!(require_pinned_image("registry.example/sandbox:latest").is_err());
         assert!(require_pinned_image(&format!("@sha256:{digest}")).is_err());
         assert!(require_pinned_image("registry.example/sandbox@sha256:abcd").is_err());
+    }
+
+    #[test]
+    fn inventory_counts_every_entry_and_rejects_foreign_or_duplicate_sandboxes() {
+        let identity = identity();
+        let labels = owner_labels(&identity);
+        let valid = || {
+            (
+                identity.sandbox_name.as_str(),
+                identity.openshell_workspace.as_str(),
+                &labels,
+            )
+        };
+        assert!(!classify_sandbox_metadata(std::iter::empty(), &identity).unwrap());
+        assert!(classify_sandbox_metadata(std::iter::once(valid()), &identity).unwrap());
+        assert!(
+            classify_sandbox_metadata([valid(), valid()].into_iter(), &identity,)
+                .unwrap_err()
+                .contains("multiple")
+        );
+        let foreign = HashMap::new();
+        assert!(
+            classify_sandbox_metadata(
+                std::iter::once((
+                    identity.sandbox_name.as_str(),
+                    identity.openshell_workspace.as_str(),
+                    &foreign,
+                )),
+                &identity,
+            )
+            .is_err()
+        );
+        assert!(
+            classify_sandbox_metadata(
+                std::iter::once((
+                    "other-sandbox",
+                    identity.openshell_workspace.as_str(),
+                    &labels
+                )),
+                &identity,
+            )
+            .is_err()
+        );
     }
 }
