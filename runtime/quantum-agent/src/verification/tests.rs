@@ -13,6 +13,13 @@ use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, messages};
 
 const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
 
+#[test]
+fn work_verification_requires_explicit_private_root() {
+    assert!(workspace(&json!({"workspace_path":"/workspace"}), true).is_ok());
+    assert!(workspace(&json!({}), true).is_err());
+    assert!(workspace(&json!({"workspace_path":"/workspace/other"}), true).is_err());
+}
+
 struct FakeSession {
     outputs: Mutex<VecDeque<Result<String, String>>>,
     calls: Mutex<Vec<(String, Value)>>,
