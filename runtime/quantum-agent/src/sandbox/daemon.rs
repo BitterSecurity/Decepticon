@@ -27,15 +27,22 @@ struct ExecResult {
     exit_code: i32,
 }
 
-async fn guarded_command<G, GF, E, EF>(guard: &G, execute: E) -> Result<ExecResult, String>
+async fn guarded_command<G, GF, A, AF, C, E, EF>(
+    guard: &G,
+    acquire: A,
+    execute: E,
+) -> Result<ExecResult, String>
 where
     G: Fn() -> GF,
     GF: Future<Output = Result<(), String>>,
-    E: FnOnce() -> EF,
+    A: FnOnce() -> AF,
+    AF: Future<Output = Result<C, String>>,
+    E: FnOnce(C) -> EF,
     EF: Future<Output = Result<ExecResult, String>>,
 {
+    let connection = acquire().await?;
     guard().await?;
-    let result = execute().await;
+    let result = execute(connection).await;
     let checked = guard().await;
     match result {
         Err(error) => Err(error),
@@ -48,13 +55,18 @@ where
 
 /// One raw authenticated exec attempt. A failed stream can follow a
 /// successful command, so retrying this mutation would be unsafe.
-async fn exec_once(
+async fn exec_once<G, GF>(
     client: &OpenShellClient,
     sandbox: &str,
     workspace: &str,
     command: Vec<String>,
     stdin: Vec<u8>,
-) -> Result<ExecResult, String> {
+    guard: &G,
+) -> Result<ExecResult, String>
+where
+    G: Fn() -> GF,
+    GF: Future<Output = Result<(), String>>,
+{
     if stdin.len() > MAX_MESSAGE_BYTES {
         return Err("Approved scope exceeds the session message limit".into());
     }
@@ -70,43 +82,56 @@ async fn exec_once(
         }),
         ..Default::default()
     };
-    let mut grpc = client
-        .raw_grpc_fresh()
-        .await
-        .map_err(|_| "OpenShell daemon authentication unavailable".to_string())?;
-    let execution = async {
-        let mut stream = grpc
-            .exec_sandbox(request)
-            .await
-            .map_err(|_| "OpenShell daemon command failed; outcome may be unknown".to_string())?
-            .into_inner();
-        let mut stdout = Vec::new();
-        let mut exit_code = None;
-        while let Some(event) = stream.next().await {
-            let event = event.map_err(|_| {
-                "OpenShell daemon command failed; outcome may be unknown".to_string()
-            })?;
-            match event.payload {
-                Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
-                    if chunk.data.len() > MAX_MESSAGE_BYTES - stdout.len() {
-                        return Err("OpenShell daemon response too large".into());
+    guarded_command(
+        guard,
+        || async {
+            client
+                .raw_grpc_fresh()
+                .await
+                .map_err(|_| "OpenShell daemon authentication unavailable".to_string())
+        },
+        |mut grpc| async move {
+            let execution = async {
+                let mut stream = grpc
+                    .exec_sandbox(request)
+                    .await
+                    .map_err(|_| {
+                        "OpenShell daemon command failed; outcome may be unknown".to_string()
+                    })?
+                    .into_inner();
+                let mut stdout = Vec::new();
+                let mut exit_code = None;
+                while let Some(event) = stream.next().await {
+                    let event = event.map_err(|_| {
+                        "OpenShell daemon command failed; outcome may be unknown".to_string()
+                    })?;
+                    match event.payload {
+                        Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
+                            if chunk.data.len() > MAX_MESSAGE_BYTES - stdout.len() {
+                                return Err("OpenShell daemon response too large".into());
+                            }
+                            stdout.extend_from_slice(&chunk.data);
+                        }
+                        Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) => {
+                            exit_code = Some(exit.exit_code);
+                        }
+                        _ => {}
                     }
-                    stdout.extend_from_slice(&chunk.data);
                 }
-                Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) => {
-                    exit_code = Some(exit.exit_code);
-                }
-                _ => {}
-            }
-        }
-        Ok(ExecResult {
-            stdout,
-            exit_code: exit_code.ok_or("OpenShell daemon command returned no exit status")?,
-        })
-    };
-    tokio::time::timeout(EXEC_TIMEOUT + Duration::from_secs(5), execution)
-        .await
-        .map_err(|_| "OpenShell daemon command timed out; outcome may be unknown".to_string())?
+                Ok(ExecResult {
+                    stdout,
+                    exit_code: exit_code
+                        .ok_or("OpenShell daemon command returned no exit status")?,
+                })
+            };
+            tokio::time::timeout(EXEC_TIMEOUT + Duration::from_secs(5), execution)
+                .await
+                .map_err(|_| {
+                    "OpenShell daemon command timed out; outcome may be unknown".to_string()
+                })?
+        },
+    )
+    .await
 }
 
 fn startup_identity(stdout: &[u8]) -> Result<(u64, String), String> {
@@ -204,36 +229,35 @@ where
         "roe_sha256": approval_hash,
     }))
     .map_err(|_| "Approved scope cannot be encoded".to_string())?;
-    let started = guarded_command(&guard, || {
-        exec_once(
-            client,
-            name,
-            workspace,
-            vec!["/usr/bin/python3".into(), "-I".into(), MANAGED_START.into()],
-            wire,
-        )
-    })
+    let started = exec_once(
+        client,
+        name,
+        workspace,
+        vec!["/usr/bin/python3".into(), "-I".into(), MANAGED_START.into()],
+        wire,
+        &guard,
+    )
     .await?;
     if started.exit_code != 0 {
         return Err("OpenShell session daemon failed to start".into());
     }
     let (pid, start) = startup_identity(&started.stdout)?;
     let deadline = tokio::time::Instant::now() + READY_TIMEOUT;
+    let health_wire = serde_json::to_vec(&json!({"path": "/healthz", "body": {}, "timeout": 3}))
+        .map_err(|_| "OpenShell health request cannot be encoded".to_string())?;
     loop {
-        let health = guarded_command(&guard, || {
-            exec_once(
-                client,
-                name,
-                workspace,
-                vec![
-                    "/usr/bin/python3".into(),
-                    "-I".into(),
-                    MANAGED_BRIDGE.into(),
-                ],
-                serde_json::to_vec(&json!({"path": "/healthz", "body": {}, "timeout": 3}))
-                    .map_err(|_| "OpenShell health request cannot be encoded".to_string())?,
-            )
-        })
+        let health = exec_once(
+            client,
+            name,
+            workspace,
+            vec![
+                "/usr/bin/python3".into(),
+                "-I".into(),
+                MANAGED_BRIDGE.into(),
+            ],
+            health_wire.clone(),
+            &guard,
+        )
         .await?;
         if health.exit_code == 0 && ready_response(&health.stdout, pid, &start)? {
             return Ok(());
@@ -254,6 +278,7 @@ mod tests {
     async fn guard_brackets_single_command_and_prevents_refused_exec() {
         let events = Arc::new(Mutex::new(Vec::new()));
         let checked = events.clone();
+        let acquired = events.clone();
         let executed = events.clone();
         let result = guarded_command(
             &|| {
@@ -264,6 +289,10 @@ mod tests {
                 }
             },
             || async move {
+                acquired.lock().unwrap().push("acquire");
+                Ok(())
+            },
+            |()| async move {
                 executed.lock().unwrap().push("exec");
                 Ok(ExecResult {
                     stdout: vec![],
@@ -273,17 +302,24 @@ mod tests {
         )
         .await;
         assert!(result.is_ok());
-        assert_eq!(*events.lock().unwrap(), ["check", "exec", "check"]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            ["acquire", "check", "exec", "check"]
+        );
 
         let attempts = Arc::new(Mutex::new(0));
         let calls = attempts.clone();
-        let result = guarded_command(&|| async { Err("revoked".into()) }, || async move {
-            *calls.lock().unwrap() += 1;
-            Ok(ExecResult {
-                stdout: vec![],
-                exit_code: 0,
-            })
-        })
+        let result = guarded_command(
+            &|| async { Err("revoked".into()) },
+            || async { Ok(()) },
+            |()| async move {
+                *calls.lock().unwrap() += 1;
+                Ok(ExecResult {
+                    stdout: vec![],
+                    exit_code: 0,
+                })
+            },
+        )
         .await;
         assert_eq!(result.unwrap_err(), "revoked");
         assert_eq!(*attempts.lock().unwrap(), 0);
@@ -306,7 +342,8 @@ mod tests {
                     }
                 }
             },
-            || async {
+            || async { Ok(()) },
+            |()| async {
                 Ok(ExecResult {
                     stdout: vec![],
                     exit_code: 0,
@@ -336,13 +373,17 @@ mod tests {
         };
         for expected in [true, false] {
             let executions = executions.clone();
-            let outcome = guarded_command(&guard, || async move {
-                *executions.lock().unwrap() += 1;
-                Ok(ExecResult {
-                    stdout: vec![],
-                    exit_code: 0,
-                })
-            })
+            let outcome = guarded_command(
+                &guard,
+                || async { Ok(()) },
+                |()| async move {
+                    *executions.lock().unwrap() += 1;
+                    Ok(ExecResult {
+                        stdout: vec![],
+                        exit_code: 0,
+                    })
+                },
+            )
             .await;
             assert_eq!(outcome.is_ok(), expected);
         }

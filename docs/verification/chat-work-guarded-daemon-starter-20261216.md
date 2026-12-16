@@ -9,3 +9,5 @@ The retained Python session daemon still starts through one raw authenticated ex
 - `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime sandbox::daemon`: exit 75 before compilation. The coordinator measured Windows C: 2.9 GiB free (5 GiB required) and WSL: 749.5 GiB free (20 GiB required).
 
 No native work binding, OpenShell gateway round trip, or desktop Start action was exercised. Do not treat this source change as execution authorization until those checks pass.
+
+Follow-up source review moved health request encoding outside the async exec closure. The raw gRPC client is now acquired before the decisive admission check, immediately before `exec_sandbox`; fake command tests assert acquire → check → exec → check. `rustfmt --edition 2024` and `git diff --check` passed. A focused Cargo retry again exited 75 before compilation with C: 2.8 GiB free and WSL: 749.4 GiB free.
