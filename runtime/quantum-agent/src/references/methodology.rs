@@ -180,7 +180,6 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
     chapters
 }
 
-/// Invalidate only the updated repository. Other reference roots retain their cached chapters.
 pub(super) fn invalidate_cache_for_root(root: &Path) {
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
         invalidate_cached_repo(&mut CACHE.lock().expect("methodology cache mutex"), &repo);
