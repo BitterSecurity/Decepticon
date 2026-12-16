@@ -291,6 +291,17 @@ OPENAI_API_KEY=sk-proj-...
 
 If `api.z.ai` rejects the LiteLLM container's egress IP, you can try `ZAI_API_BASE=https://open.bigmodel.cn/api/paas/v4` in the `.env` file used by the LiteLLM service. Set `ZAI_API_KEY` to a key authorized for that endpoint, then restart the container. LiteLLM [documents separate credentials](https://docs.litellm.ai/docs/providers/bigmodel) for its international Z.AI and domestic BigModel platforms, so the same key might not work on both.
 
+Placeholder values (`your-…-here` and friends) never count as
+configuration, for any provider: a provider whose base, model, or key is
+still a template placeholder is treated as unconfigured and stays out of
+the model chain. This also applies to `.env` files written by older
+releases — updating excludes leftover stock placeholders at runtime (and
+the launcher comments the exact stock lines out, after a backup), without
+touching real values you set. Onboarding requires at least one valid
+provider before it finishes, and `decepticon-cli auth doctor` fails fast
+when no usable provider is configured or a selected local model is not
+loaded on its server.
+
 **Cloud platform providers:**
 
 | Provider | Required Env Vars |

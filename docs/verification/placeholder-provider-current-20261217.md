@@ -1,0 +1,24 @@
+# Placeholder provider configuration verification
+
+This port starts from remote `main` at `5b1cca5c2dbef5227897b6fb59da6e09096ec37b` and carries the provider-validation change from PR #1413 without editing `CHAGELOG.md`. The old branch conflicted only in that generated file. The stock LM Studio URL plus placeholder model still existed on main before this port.
+
+The port also aligns the Python, Go, TypeScript, and Rust placeholder predicates for the exact values `na`, `todo`, and `replace_me`. Before this correction, Python rejected them while the launcher, CLI, or Rust runtime could accept them. Each language now has an explicit regression case. The previously failing hosted Ruff format check is addressed on the three named Python files.
+
+| Local check, 2026-12-17 | Result |
+| --- | --- |
+| `uvx ruff format --check` and `uvx ruff check` on all nine changed Python files | Passed. |
+| `uv run --extra mcp pytest -q` on the three affected LLM unit files | 352 passed. The first run had one host-dependent failure because a real OAuth credential file was visible; the test now uses a disposable `HOME`. |
+| `go test ./internal/config ./internal/migrate ./cmd` | Passed. |
+| `go test ./...` from `clients/launcher` | Passed across launcher packages. |
+| `npm --workspace @decepticon/cli test -- src/commands/modelAvailability.test.ts` | 11 passed. |
+| `npm --workspace @decepticon/cli run typecheck` | Passed after building `@decepticon/streaming`. |
+| `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml --all --check` and `git diff --check` | Passed. |
+| `bash scripts/dev-rust.sh --focused test --locked --lib role_models` | Deferred before compilation, exit 75: C: 4.8 GiB free against the 5 GiB floor; WSL 755.9 GiB free against the 20 GiB floor. |
+
+In a disposable real PTY, an existing `.env` with a real LM Studio URL and `LMSTUDIO_MODEL=todo` entered the onboarding wizard instead of skipping it. Ctrl+C returned `setup cancelled: user aborted`; the `.env` SHA-256 stayed `06867b6b134e4716e33a12c1ac85cc3c9060c5229cb680ee2d12efefb440a643`. The pinned `huh/v2` keymap uses Ctrl+C for quit, so onboarding copy now names that key. The test used temporary `HOME` and `DECEPTICON_HOME` and did not alter operator settings. Two preliminary piped-terminal attempts sent Escape before the prompt and timed out; they are not counted as a cancellation result.
+
+A broader `packages/decepticon/tests/unit/llm` collection failed before running tests because existing import-time test stubs insert a bare `httpx` module into `sys.modules`; `langgraph_sdk` later expects `httpx.HTTPStatusError`. This reproduces without the affected test selection and is outside this provider-validation change. The focused tests and isolated factory file passed. The installed `uv` also warns that it does not recognize the repository's `exclude-dependencies` setting, but it installed the locked dependencies and ran the focused tests.
+
+Rust role-model tests and a complete application build have not run at this head because the shared build slot has not admitted compilation. The interactive smoke checked placeholder rejection and cancellation only; it did not prove successful provider setup or a live LLM response.
+
+The disposable TTY directory `/tmp/decepticon-placeholder-onboard-j1OpIz` remains after cleanup was blocked: automatic review rejected `rm -rf`, and exact-path cleanup could not remove a read-only Go module cache file. No permission change or broader deletion was attempted.

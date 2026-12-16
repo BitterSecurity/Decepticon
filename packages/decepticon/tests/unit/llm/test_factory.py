@@ -2070,7 +2070,7 @@ class TestOpenAICompatGatewayDetection:
     def test_requires_base_key_and_model(self, monkeypatch):
         from decepticon.llm.factory import _openai_compat_gateway_configured
 
-        monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.example.com/v1")
+        monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.internal.corp/v1")
         monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_KEY", "sk-compat-" + "a" * 24)
         # model still missing
         monkeypatch.delenv("OPENAI_COMPAT_GATEWAY_MODEL", raising=False)
@@ -2083,7 +2083,7 @@ class TestOpenAICompatGatewayDetection:
     def test_placeholder_key_rejected(self, monkeypatch):
         from decepticon.llm.factory import _openai_compat_gateway_configured
 
-        monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.example.com/v1")
+        monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.internal.corp/v1")
         monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_KEY", "your-openai-compat-gateway-key-here")
         monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_MODEL", "gpt-4o-mini")
         assert _openai_compat_gateway_configured() is False
@@ -2093,7 +2093,7 @@ class TestOpenAICompatGatewayDetection:
         from decepticon_core.types.llm import AuthMethod
 
         monkeypatch.setenv("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api")
-        monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.example.com/v1")
+        monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.internal.corp/v1")
         monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_KEY", "sk-compat-" + "a" * 24)
         monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_MODEL", "gpt-4o-mini")
         inv = auth_inventory()

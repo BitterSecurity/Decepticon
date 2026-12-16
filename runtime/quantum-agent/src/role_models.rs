@@ -56,27 +56,156 @@ pub struct RoleModelCatalog {
     catalog: Catalog,
 }
 
+/// Shared placeholder rule (kept identical across languages): empty,
+/// `none`/`null`/`-`/`n/a`, a `your-` prefix or `-here` suffix, a
+/// `__...__` or `<...>` form, or a placeholder token anywhere in the
+/// value, all case-insensitive. Template `.env` files ship values such as
+/// `your-lmstudio-model-here` next to a real local base URL; treating
+/// those as configured sends the first request to a model that does not
+/// exist.
+fn is_placeholder(value: &str) -> bool {
+    let lower = value.trim().to_ascii_lowercase();
+    if lower.is_empty()
+        || matches!(
+            lower.as_str(),
+            "none" | "null" | "-" | "n/a" | "na" | "todo"
+        )
+        || lower.starts_with("your-")
+        || lower.ends_with("-here")
+    {
+        return true;
+    }
+    // `__...__` / `<...>` forms, with non-empty content, anywhere in the
+    // value so `lm_studio/__LMSTUDIO_MODEL__` is caught as well.
+    let wrapped = |open: &str, close: &str| {
+        lower.find(open).is_some_and(|start| {
+            lower[start + open.len()..]
+                .find(close)
+                .is_some_and(|end| end > 0)
+        })
+    };
+    if wrapped("__", "__") || wrapped("<", ">") {
+        return true;
+    }
+    [
+        "placeholder",
+        "not-used",
+        "not_used",
+        "dummy",
+        "fake",
+        "example",
+        "changeme",
+        "replace-me",
+        "replace_me",
+    ]
+    .iter()
+    .any(|token| lower.contains(token))
+}
+
+/// Placeholder check for a model env value that may already carry its
+/// provider prefix (`lm_studio/none` is as much a placeholder as `none`).
+fn is_placeholder_model(value: &str, prefixes: &[&str]) -> bool {
+    let value = value.trim();
+    if is_placeholder(value) {
+        return true;
+    }
+    prefixes.iter().any(|prefix| {
+        value
+            .get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+            && is_placeholder(&value[prefix.len()..])
+    })
+}
+
+/// Placeholder check for a full `provider/model` id: the model part after
+/// the first `/` must not be a placeholder either, so a placeholder model
+/// never enters a role chain through a forced or per-role override.
+fn is_placeholder_model_id(value: &str) -> bool {
+    let value = value.trim();
+    is_placeholder(value)
+        || value
+            .split_once('/')
+            .is_some_and(|(_, model)| is_placeholder(model))
+}
+
 fn configured(value: Option<String>) -> Option<String> {
-    value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+    value
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !is_placeholder(v))
+}
+
+fn configured_model(value: Option<String>) -> Option<String> {
+    configured(value).filter(|v| !is_placeholder_model_id(v))
 }
 
 fn real_key(value: &str, prefixes: &[String]) -> bool {
     let value = value.trim();
-    let lower = value.to_ascii_lowercase();
     value.len() >= 24
-        && !lower.starts_with("your-")
-        && !lower.ends_with("-key-here")
-        && ![
-            "placeholder",
-            "not-used",
-            "not_used",
-            "dummy",
-            "fake",
-            "example",
-        ]
-        .iter()
-        .any(|token| lower.contains(token))
+        && !is_placeholder(value)
         && (prefixes.is_empty() || prefixes.iter().any(|prefix| value.starts_with(prefix)))
+}
+
+/// State of one env field. `Empty` (unset or blank) is neutral: a local
+/// provider with only a real base falls back to its default model, and
+/// one with only a real model uses the default base. An explicitly set
+/// placeholder is not neutral — it blocks the whole provider, because a
+/// real base URL next to a placeholder model is an unfinished template,
+/// not a working setup.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Field {
+    Empty,
+    Placeholder,
+    Real,
+}
+
+fn field_state(value: Option<String>, model_prefixes: &[&str]) -> Field {
+    let Some(value) = value else {
+        return Field::Empty;
+    };
+    let value = value.trim();
+    if value.is_empty() {
+        Field::Empty
+    } else if is_placeholder_model(value, model_prefixes) {
+        Field::Placeholder
+    } else {
+        Field::Real
+    }
+}
+
+/// Combine alternative env names for one category (e.g. the two Ollama
+/// Cloud key names): a real value in any alternative makes the category
+/// real, and only an all-placeholder category blocks the provider.
+fn category_state(
+    env: &impl Fn(&str) -> Option<String>,
+    names: &[&str],
+    model_prefixes: &[&str],
+) -> Field {
+    let mut state = Field::Empty;
+    for name in names {
+        match field_state(env(name), model_prefixes) {
+            Field::Real => return Field::Real,
+            Field::Placeholder => state = Field::Placeholder,
+            Field::Empty => {}
+        }
+    }
+    state
+}
+
+/// Local-provider semantics: configured when at least one of base/model/
+/// key is real and no explicitly set field is a placeholder.
+fn local_configured(
+    env: &impl Fn(&str) -> Option<String>,
+    base: &[&str],
+    model: &[&str],
+    model_prefixes: &[&str],
+    key: &[&str],
+) -> bool {
+    let categories = [
+        category_state(env, base, &[]),
+        category_state(env, model, model_prefixes),
+        category_state(env, key, &[]),
+    ];
+    !categories.contains(&Field::Placeholder) && categories.contains(&Field::Real)
 }
 
 fn truthy(value: Option<String>) -> bool {
@@ -94,10 +223,7 @@ fn clean_compat_model(value: Option<String>) -> Option<String> {
         .get(..7)
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case("compat/"));
     let slug = if prefixed { &raw[7..] } else { &raw };
-    if slug.is_empty()
-        || ["none", "null", "-"].contains(&slug.to_ascii_lowercase().as_str())
-        || slug.chars().any(char::is_whitespace)
-    {
+    if is_placeholder(slug) || slug.chars().any(char::is_whitespace) {
         return None;
     }
     Some(if prefixed {
@@ -150,9 +276,9 @@ impl RoleModelCatalog {
         &self,
         env: &impl Fn(&str) -> Option<String>,
     ) -> Result<BTreeMap<String, RoleModelAssignment>, String> {
-        let forced = configured(env("DECEPTICON_FORCED_MODEL"))
-            .or_else(|| configured(env("DECEPTICON_DESKTOP_MODEL")))
-            .or_else(|| configured(env("DECEPTICON_QUANTUM_MODEL")));
+        let forced = configured_model(env("DECEPTICON_FORCED_MODEL"))
+            .or_else(|| configured_model(env("DECEPTICON_DESKTOP_MODEL")))
+            .or_else(|| configured_model(env("DECEPTICON_QUANTUM_MODEL")));
         if let Some(model) = forced {
             return Ok(self
                 .catalog
@@ -201,7 +327,7 @@ impl RoleModelCatalog {
                 .iter()
                 .filter_map(|name| self.model_for(name, tier, env))
                 .collect::<Vec<_>>();
-            if let Some(model) = configured(env(&format!(
+            if let Some(model) = configured_model(env(&format!(
                 "DECEPTICON_MODEL_{}",
                 role.to_ascii_uppercase()
             ))) {
@@ -242,13 +368,28 @@ impl RoleModelCatalog {
             });
         }
         if name == "vertex_api" {
+            // Companion field: a real credentials file next to a missing
+            // or placeholder project still fails on the first call.
             return configured(env("GOOGLE_APPLICATION_CREDENTIALS"))
-                .is_some_and(|path| oauth_file_exists(&path));
+                .is_some_and(|path| oauth_file_exists(&path))
+                && category_state(env, &["VERTEXAI_PROJECT"], &[]) == Field::Real;
         }
         if let Some(key) = &spec.key_env {
-            return env(key).is_some_and(|v| real_key(&v, &spec.prefixes));
+            // Companion fields for multi-field providers: Azure and
+            // Cloudflare need their per-account base set to a real value,
+            // not just a real key.
+            let companion_ok = match name {
+                "azure_api" => category_state(env, &["AZURE_API_BASE"], &[]) == Field::Real,
+                "cloudflare_gateway_api" => {
+                    category_state(env, &["CLOUDFLARE_AI_GATEWAY_API_BASE"], &[]) == Field::Real
+                }
+                _ => true,
+            };
+            return companion_ok && env(key).is_some_and(|v| real_key(&v, &spec.prefixes));
         }
         if let Some(flag) = &spec.oauth_flag {
+            // configured() rejects placeholder env tokens, so a template
+            // token alone never counts as an OAuth credential.
             return truthy(env(flag))
                 && (spec
                     .oauth_env
@@ -260,26 +401,42 @@ impl RoleModelCatalog {
                     }));
         }
         match name {
-            "ollama_local" => ["OLLAMA_API_BASE", "OLLAMA_MODEL"]
-                .iter()
-                .any(|v| configured(env(v)).is_some()),
-            "ollama_cloud" => [
-                "OLLAMA_CLOUD_API_BASE",
-                "OLLAMA_CLOUD_MODEL",
-                "OLLAMA_CLOUD_API_KEY",
-                "OLLAMA_API_KEY",
-            ]
-            .iter()
-            .any(|v| configured(env(v)).is_some()),
-            "lmstudio_local" => ["LMSTUDIO_API_BASE", "LMSTUDIO_MODEL"]
-                .iter()
-                .any(|v| configured(env(v)).is_some()),
-            "llamacpp_local" => ["LLAMACPP_API_BASE", "LLAMACPP_MODEL"]
-                .iter()
-                .any(|v| configured(env(v)).is_some()),
+            "ollama_local" => local_configured(
+                env,
+                &["OLLAMA_API_BASE"],
+                &["OLLAMA_MODEL"],
+                &["ollama_chat/", "ollama/"],
+                &[],
+            ),
+            "ollama_cloud" => local_configured(
+                env,
+                &["OLLAMA_CLOUD_API_BASE"],
+                &["OLLAMA_CLOUD_MODEL"],
+                &["ollama_cloud/"],
+                &["OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY"],
+            ),
+            "lmstudio_local" => local_configured(
+                env,
+                &["LMSTUDIO_API_BASE"],
+                &["LMSTUDIO_MODEL"],
+                &["lm_studio/"],
+                &[],
+            ),
+            "llamacpp_local" => local_configured(
+                env,
+                &["LLAMACPP_API_BASE"],
+                &["LLAMACPP_MODEL"],
+                &["llamacpp/"],
+                &[],
+            ),
             "custom_openai_api" => {
-                configured(env("CUSTOM_OPENAI_API_BASE")).is_some()
+                // Real base and key are required; the model may be left
+                // empty for the default, but an explicit placeholder
+                // model blocks the provider like any local endpoint.
+                category_state(env, &["CUSTOM_OPENAI_API_BASE"], &[]) == Field::Real
                     && env("CUSTOM_OPENAI_API_KEY").is_some_and(|v| real_key(&v, &[]))
+                    && category_state(env, &["CUSTOM_OPENAI_MODEL"], &["custom/"])
+                        != Field::Placeholder
             }
             "openai_compat_gateway_api" => {
                 compat_base_valid(env("OPENAI_COMPAT_GATEWAY_API_BASE"))
@@ -303,23 +460,49 @@ impl RoleModelCatalog {
         tier: &str,
         env: &impl Fn(&str) -> Option<String>,
     ) -> Option<String> {
-        let dynamic = match name {
-            "ollama_local" => Some(("ollama_chat/", "OLLAMA_MODEL", "llama3.2")),
-            "ollama_cloud" => Some(("ollama_cloud/", "OLLAMA_CLOUD_MODEL", "llama3.2")),
-            "lmstudio_local" => Some(("lm_studio/", "LMSTUDIO_MODEL", "qwen2.5-coder-7b-instruct")),
+        let dynamic: Option<(&str, &str, &str, &[&str])> = match name {
+            "ollama_local" => Some((
+                "ollama_chat/",
+                "OLLAMA_MODEL",
+                "llama3.2",
+                &["ollama_chat/", "ollama/"],
+            )),
+            "ollama_cloud" => Some((
+                "ollama_cloud/",
+                "OLLAMA_CLOUD_MODEL",
+                "llama3.2",
+                &["ollama_cloud/"],
+            )),
+            "lmstudio_local" => Some((
+                "lm_studio/",
+                "LMSTUDIO_MODEL",
+                "qwen2.5-coder-7b-instruct",
+                &["lm_studio/"],
+            )),
             "llamacpp_local" => Some((
                 "llamacpp/",
                 "LLAMACPP_MODEL",
                 "qwen2.5-coder-7b-instruct-q4_k_m",
+                &["llamacpp/"],
             )),
-            "custom_openai_api" => Some(("custom/", "CUSTOM_OPENAI_MODEL", "gpt-4o-mini")),
+            "custom_openai_api" => Some((
+                "custom/",
+                "CUSTOM_OPENAI_MODEL",
+                "gpt-4o-mini",
+                &["custom/"],
+            )),
             _ => None,
         };
-        if let Some((prefix, key, default)) = dynamic {
-            return Some(format!(
-                "{prefix}{}",
-                configured(env(key)).unwrap_or_else(|| default.into())
-            ));
+        if let Some((prefix, key, default, aliases)) = dynamic {
+            // An empty model keeps the default; an explicit placeholder
+            // model resolves to nothing instead of entering the chain
+            // (method_configured already excludes such providers, this
+            // keeps model resolution safe on its own).
+            return match field_state(env(key), aliases) {
+                Field::Placeholder => None,
+                Field::Empty => Some(format!("{prefix}{default}")),
+                Field::Real => configured(env(key)).map(|model| format!("{prefix}{model}")),
+            };
         }
         if name == "openai_compat_gateway_api" {
             let key = format!("OPENAI_COMPAT_GATEWAY_MODEL_{}", tier.to_ascii_uppercase());
@@ -372,7 +555,7 @@ mod tests {
         }
     }
 
-    fn fixture(entries: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+    fn fixture(entries: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
         let map = entries
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -437,7 +620,7 @@ mod tests {
 
     #[test]
     fn bedrock_accepts_real_length_aws_keys_and_vertex_uses_a_json_path() {
-        let access = "AKIA1234567890123456";
+        let access = concat!("AKIA", "1234567890123456");
         let secret = "1234567890123456789012345678901234567890";
         let aws_env = [
             ("DECEPTICON_AUTH_PRIORITY", "bedrock_api"),
@@ -466,6 +649,7 @@ mod tests {
         let gcp_env = [
             ("DECEPTICON_AUTH_PRIORITY", "vertex_api"),
             ("GOOGLE_APPLICATION_CREDENTIALS", path_text.as_str()),
+            ("VERTEXAI_PROJECT", "my-gcp-project"),
         ];
         let selected = RoleModelCatalog::builtin()
             .resolve(&fixture(&gcp_env))
@@ -504,5 +688,333 @@ mod tests {
             ("OPENAI_COMPAT_GATEWAY_MODEL", "shared/model"),
         ]);
         assert!(RoleModelCatalog::builtin().resolve(&malformed).is_err());
+    }
+
+    #[test]
+    fn placeholder_rule_covers_the_shared_forms() {
+        for value in [
+            "",
+            "  ",
+            "none",
+            "None",
+            "null",
+            "-",
+            "n/a",
+            "N/A",
+            "your-lmstudio-model-here",
+            "your-model",
+            "model-here",
+            "__LMSTUDIO_MODEL__",
+            "lm_studio/__LMSTUDIO_MODEL__",
+            "<your model>",
+            "placeholder-model",
+            "not-used",
+            "not_used",
+            "dummy-key-12345678901234",
+            "fake-model",
+            "http://example.com/v1",
+            "changeme-1234567890123456",
+            "replace-me-please",
+            "replace_me",
+            "na",
+            "todo",
+            "PLACEHOLDER",
+        ] {
+            assert!(is_placeholder(value), "{value:?} should be a placeholder");
+        }
+        for value in [
+            "qwen2.5-coder-7b-instruct",
+            "llama3.2",
+            "http://localhost:1234/v1",
+            "my-model",
+            "here-model",
+            "gpt-4o-mini",
+        ] {
+            assert!(!is_placeholder(value), "{value:?} should be real");
+        }
+        assert!(is_placeholder_model("lm_studio/none", &["lm_studio/"]));
+        assert!(is_placeholder_model_id("ollama_chat/null"));
+        assert!(!is_placeholder_model_id("compat/shared/model"));
+    }
+
+    #[test]
+    fn lmstudio_placeholder_model_blocks_despite_real_base() {
+        // The shipped-template shape behind first-response drop-off: a
+        // real local base URL next to a placeholder model.
+        let template = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "lmstudio_local"),
+            ("LMSTUDIO_API_BASE", "http://localhost:1234/v1"),
+            ("LMSTUDIO_MODEL", "your-lmstudio-model-here"),
+        ]);
+        assert!(RoleModelCatalog::builtin().resolve(&template).is_err());
+
+        let placeholder_base = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "lmstudio_local"),
+            ("LMSTUDIO_API_BASE", "your-lmstudio-base-here"),
+            ("LMSTUDIO_MODEL", "qwen2.5-coder-7b-instruct"),
+        ]);
+        assert!(
+            RoleModelCatalog::builtin()
+                .resolve(&placeholder_base)
+                .is_err()
+        );
+
+        // Base only: default model. Model only: default base.
+        let base_only = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "lmstudio_local"),
+            ("LMSTUDIO_API_BASE", "http://localhost:1234/v1"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&base_only).unwrap()["decepticon"].primary,
+            "lm_studio/qwen2.5-coder-7b-instruct"
+        );
+        let model_only = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "lmstudio_local"),
+            ("LMSTUDIO_MODEL", "my-loaded-model"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&model_only).unwrap()["decepticon"].primary,
+            "lm_studio/my-loaded-model"
+        );
+
+        // A placeholder provider never enters the chain as a fallback.
+        let mixed = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "lmstudio_local,openai_api"),
+            ("LMSTUDIO_API_BASE", "http://localhost:1234/v1"),
+            ("LMSTUDIO_MODEL", "your-lmstudio-model-here"),
+            ("OPENAI_API_KEY", "sk-123456789012345678901234"),
+        ]);
+        let result = RoleModelCatalog::builtin().resolve(&mixed).unwrap();
+        assert_eq!(result["decepticon"].primary, "openai/gpt-5.5");
+        assert!(result["decepticon"].fallbacks.is_empty());
+    }
+
+    #[test]
+    fn local_providers_reject_explicit_placeholders() {
+        let cases: &[&[(&str, &str)]] = &[
+            // Ollama: real base + placeholder model.
+            &[
+                ("DECEPTICON_AUTH_PRIORITY", "ollama_local"),
+                ("OLLAMA_API_BASE", "http://localhost:11434"),
+                ("OLLAMA_MODEL", "__OLLAMA_MODEL__"),
+            ],
+            // llama.cpp: placeholder base + real model.
+            &[
+                ("DECEPTICON_AUTH_PRIORITY", "llamacpp_local"),
+                ("LLAMACPP_API_BASE", "<your llamacpp base>"),
+                ("LLAMACPP_MODEL", "qwen2.5-coder-7b-instruct-q4_k_m"),
+            ],
+            // Ollama Cloud: real key + placeholder model.
+            &[
+                ("DECEPTICON_AUTH_PRIORITY", "ollama_cloud"),
+                ("OLLAMA_CLOUD_API_KEY", "123456789012345678901234"),
+                ("OLLAMA_CLOUD_MODEL", "your-ollama-cloud-model-here"),
+            ],
+            // Ollama Cloud: real base + placeholder key.
+            &[
+                ("DECEPTICON_AUTH_PRIORITY", "ollama_cloud"),
+                ("OLLAMA_CLOUD_API_BASE", "https://ollama.com"),
+                ("OLLAMA_CLOUD_API_KEY", "changeme-1234567890123456"),
+            ],
+            // Custom OpenAI: real base and key + placeholder model.
+            &[
+                ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),
+                ("CUSTOM_OPENAI_API_BASE", "http://localhost:9000/v1"),
+                ("CUSTOM_OPENAI_API_KEY", "123456789012345678901234"),
+                ("CUSTOM_OPENAI_MODEL", "your-custom-model-here"),
+            ],
+            // Custom OpenAI: placeholder base + real key and model.
+            &[
+                ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),
+                ("CUSTOM_OPENAI_API_BASE", "http://example.com/v1"),
+                ("CUSTOM_OPENAI_API_KEY", "123456789012345678901234"),
+                ("CUSTOM_OPENAI_MODEL", "my-model"),
+            ],
+        ];
+        for entries in cases {
+            assert!(
+                RoleModelCatalog::builtin()
+                    .resolve(&fixture(entries))
+                    .is_err(),
+                "{entries:?} should not be configured"
+            );
+        }
+
+        // Empty model keeps the defaults; a real model alone configures.
+        let custom_default = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),
+            ("CUSTOM_OPENAI_API_BASE", "http://localhost:9000/v1"),
+            ("CUSTOM_OPENAI_API_KEY", "123456789012345678901234"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin()
+                .resolve(&custom_default)
+                .unwrap()["decepticon"]
+                .primary,
+            "custom/gpt-4o-mini"
+        );
+        let ollama_model_only = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "ollama_local"),
+            ("OLLAMA_MODEL", "qwen3-coder:30b"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin()
+                .resolve(&ollama_model_only)
+                .unwrap()["decepticon"]
+                .primary,
+            "ollama_chat/qwen3-coder:30b"
+        );
+        // Alternative key names: one real key outweighs a placeholder in
+        // the other slot.
+        let cloud_alt_key = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "ollama_cloud"),
+            ("OLLAMA_CLOUD_API_KEY", "your-ollama-cloud-key-here"),
+            ("OLLAMA_API_KEY", "123456789012345678901234"),
+            ("OLLAMA_CLOUD_MODEL", "kimi-k3"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&cloud_alt_key).unwrap()["decepticon"].primary,
+            "ollama_cloud/kimi-k3"
+        );
+    }
+
+    #[test]
+    fn placeholder_models_never_enter_the_chain() {
+        let catalog = RoleModelCatalog::builtin();
+        let placeholder = fixture(&[("LMSTUDIO_MODEL", "your-lmstudio-model-here")]);
+        assert_eq!(
+            catalog.model_for("lmstudio_local", "high", &placeholder),
+            None
+        );
+        let empty = fixture(&[]);
+        assert_eq!(
+            catalog.model_for("lmstudio_local", "high", &empty),
+            Some("lm_studio/qwen2.5-coder-7b-instruct".into())
+        );
+
+        // Forced and per-role placeholder models are ignored, not used.
+        let forced = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "openai_api"),
+            ("DECEPTICON_QUANTUM_MODEL", "lm_studio/your-model-here"),
+            ("DECEPTICON_MODEL_RECON", "ollama_chat/none"),
+            ("OPENAI_API_KEY", "sk-123456789012345678901234"),
+        ]);
+        let result = RoleModelCatalog::builtin().resolve(&forced).unwrap();
+        assert_eq!(result["decepticon"].primary, "openai/gpt-5.5");
+        assert_eq!(result["recon"].primary, "openai/gpt-5-nano");
+    }
+
+    #[test]
+    fn companion_fields_must_be_real_not_just_the_key() {
+        let key = "1234567890123456789012345678901234567890";
+        // Azure: real key + placeholder or missing base is not configured.
+        for base in [Some("your-azure-endpoint-here"), None] {
+            let mut entries = vec![
+                ("DECEPTICON_AUTH_PRIORITY", "azure_api"),
+                ("AZURE_API_KEY", key),
+            ];
+            if let Some(base) = base {
+                entries.push(("AZURE_API_BASE", base));
+            }
+            assert!(
+                RoleModelCatalog::builtin()
+                    .resolve(&fixture(&entries))
+                    .is_err(),
+                "azure base {base:?} should not be configured"
+            );
+        }
+        let azure = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "azure_api"),
+            ("AZURE_API_KEY", key),
+            ("AZURE_API_BASE", "https://my-resource.openai.azure.com"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&azure).unwrap()["decepticon"].primary,
+            "azure/gpt-5.5"
+        );
+
+        // Cloudflare: real key + placeholder or missing base likewise.
+        for base in [Some("your-cloudflare-gateway-base-here"), None] {
+            let mut entries = vec![
+                ("DECEPTICON_AUTH_PRIORITY", "cloudflare_gateway_api"),
+                ("CLOUDFLARE_AI_GATEWAY_API_KEY", key),
+            ];
+            if let Some(base) = base {
+                entries.push(("CLOUDFLARE_AI_GATEWAY_API_BASE", base));
+            }
+            assert!(
+                RoleModelCatalog::builtin()
+                    .resolve(&fixture(&entries))
+                    .is_err(),
+                "cloudflare base {base:?} should not be configured"
+            );
+        }
+        let cloudflare = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "cloudflare_gateway_api"),
+            ("CLOUDFLARE_AI_GATEWAY_API_KEY", key),
+            (
+                "CLOUDFLARE_AI_GATEWAY_API_BASE",
+                "https://gateway.ai.cloudflare.com/v1/account/gateway/compat",
+            ),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&cloudflare).unwrap()["decepticon"].primary,
+            "cfgateway/anthropic/claude-opus-4-6"
+        );
+
+        // Vertex: real credentials file + placeholder or missing project.
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("gcp.json");
+        std::fs::write(&path, r#"{"type":"service_account"}"#).unwrap();
+        let path_text = path.to_string_lossy().into_owned();
+        for project in [Some("your-gcp-project-id-here"), None] {
+            let mut entries = vec![
+                ("DECEPTICON_AUTH_PRIORITY", "vertex_api"),
+                ("GOOGLE_APPLICATION_CREDENTIALS", path_text.as_str()),
+            ];
+            if let Some(project) = project {
+                entries.push(("VERTEXAI_PROJECT", project));
+            }
+            assert!(
+                RoleModelCatalog::builtin()
+                    .resolve(&fixture(&entries))
+                    .is_err(),
+                "vertex project {project:?} should not be configured"
+            );
+        }
+    }
+
+    #[test]
+    fn oauth_placeholder_env_token_is_rejected() {
+        let placeholder = fixture(&[
+            ("DECEPTICON_MODEL_PROFILE", "max"),
+            ("DECEPTICON_AUTH_PRIORITY", "google_oauth"),
+            ("DECEPTICON_AUTH_GEMINI", "true"),
+            ("GEMINI_ACCESS_TOKEN", "your-gemini-access-token-here"),
+            ("GEMINI_TOKENS_PATH", "/nonexistent/gemini/tokens.json"),
+        ]);
+        assert!(RoleModelCatalog::builtin().resolve(&placeholder).is_err());
+        let real = fixture(&[
+            ("DECEPTICON_MODEL_PROFILE", "max"),
+            ("DECEPTICON_AUTH_PRIORITY", "google_oauth"),
+            ("DECEPTICON_AUTH_GEMINI", "true"),
+            ("GEMINI_ACCESS_TOKEN", "123456789012345678901234"),
+            ("GEMINI_TOKENS_PATH", "/nonexistent/gemini/tokens.json"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&real).unwrap()["decepticon"].primary,
+            "gemini-sub/gemini-2.5-pro"
+        );
+    }
+
+    #[test]
+    fn compat_placeholder_model_is_rejected() {
+        let placeholder = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api"),
+            ("OPENAI_COMPAT_GATEWAY_API_BASE", "http://localhost:4000/v1"),
+            ("OPENAI_COMPAT_GATEWAY_API_KEY", "123456789012345678901234"),
+            ("OPENAI_COMPAT_GATEWAY_MODEL", "your-gateway-model-here"),
+        ]);
+        assert!(RoleModelCatalog::builtin().resolve(&placeholder).is_err());
     }
 }

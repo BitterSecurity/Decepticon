@@ -54,6 +54,7 @@ from decepticon_core.types.llm import (
     ModelProfile,
     ProxyConfig,
     Tier,
+    is_placeholder_value,
     resolve_chain,
 )
 from decepticon_core.utils.logging import get_logger
@@ -409,17 +410,8 @@ _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
     AuthMethod.CHEAPER_INFERENCE_API: ("ci_live_",),
 }
 
-# Substring tokens that mark a value as obviously not a real key.
-# Catches creative placeholder values that don't match the launcher's
-# ``your-…-key-here`` template.
-_PLACEHOLDER_TOKENS: tuple[str, ...] = (
-    "placeholder",
-    "not-used",
-    "not_used",
-    "dummy",
-    "fake",
-    "example",
-)
+# Placeholder shapes are defined once in decepticon_core.types.llm
+# (is_placeholder_value) and shared by every language surface.
 
 # Minimum length for any value that should be treated as a real key. All
 # vendor-issued keys exceed this — Anthropic ``sk-ant-api03-…`` ≈ 100 chars,
@@ -467,68 +459,81 @@ _OAUTH_ENV_CREDENTIALS: dict[AuthMethod, tuple[str, ...]] = {
 }
 
 
-def _ollama_cloud_configured() -> bool:
-    """Return True when the user has wired up Ollama Cloud.
+def _local_provider_configured(
+    *,
+    base_env: str,
+    model_env: str,
+    key_envs: tuple[str, ...] = (),
+    require_base_and_key: bool = False,
+) -> bool:
+    """Shared configured-check for runtime-defined local providers.
 
-    Any of ``OLLAMA_CLOUD_API_BASE`` (preferred — explicit endpoint),
-    ``OLLAMA_CLOUD_MODEL``, or a cloud API key
-    (``OLLAMA_CLOUD_API_KEY`` / ``OLLAMA_API_KEY``) is enough to opt in.
-    The key is included so a user who pasted only their key into
-    `decepticon onboard` (relying on the default base + model) is still
-    detected as a cloud user instead of silently falling through.
+    An explicitly placeholder base/model/key disqualifies the provider
+    even when a sibling field looks real — the stock .env shipped a
+    real LMSTUDIO_API_BASE next to a placeholder LMSTUDIO_MODEL, which
+    used to count as configured and die on the first LLM call. At
+    least one real signal is required (or, for custom OpenAI, a real
+    base plus a real key).
     """
-    return bool(
-        os.getenv("OLLAMA_CLOUD_API_BASE", "").strip()
-        or os.getenv("OLLAMA_CLOUD_MODEL", "").strip()
-        or os.getenv("OLLAMA_CLOUD_API_KEY", "").strip()
-        or os.getenv("OLLAMA_API_KEY", "").strip()
+    watched = (base_env, model_env, *key_envs)
+    for name in watched:
+        value = os.getenv(name, "").strip()
+        if value and is_placeholder_value(value):
+            return False
+    base = os.getenv(base_env, "").strip()
+    model = os.getenv(model_env, "").strip()
+    key = next(
+        (os.getenv(name, "").strip() for name in key_envs if os.getenv(name, "").strip()), ""
+    )
+    if require_base_and_key:
+        return bool(base) and _is_real_key(key)
+    return bool(base or model or key)
+
+
+def _ollama_cloud_configured() -> bool:
+    """True when Ollama Cloud is wired up with real (non-placeholder) values."""
+    return _local_provider_configured(
+        base_env="OLLAMA_CLOUD_API_BASE",
+        model_env="OLLAMA_CLOUD_MODEL",
+        key_envs=("OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY"),
     )
 
 
 def _ollama_local_configured() -> bool:
-    """Return True when the user has wired up local Ollama.
-
-    Either ``OLLAMA_API_BASE`` (preferred — explicit endpoint) or
-    ``OLLAMA_MODEL`` (a pulled model id) is enough to opt in. Both
-    blank → not configured. Empty/whitespace strings are treated as
-    "not set" so a stray ``OLLAMA_API_BASE=`` line in .env doesn't
-    silently enable the method.
-    """
-    return bool(os.getenv("OLLAMA_API_BASE", "").strip() or os.getenv("OLLAMA_MODEL", "").strip())
+    """True when local Ollama is wired up with real (non-placeholder) values."""
+    return _local_provider_configured(base_env="OLLAMA_API_BASE", model_env="OLLAMA_MODEL")
 
 
 def _lmstudio_local_configured() -> bool:
-    """Return True when the user has wired up local LM Studio."""
-    return bool(
-        os.getenv("LMSTUDIO_API_BASE", "").strip() or os.getenv("LMSTUDIO_MODEL", "").strip()
-    )
+    """True when LM Studio is wired up with real (non-placeholder) values.
+
+    The stock template state (default base URL + placeholder model)
+    is NOT configured.
+    """
+    return _local_provider_configured(base_env="LMSTUDIO_API_BASE", model_env="LMSTUDIO_MODEL")
 
 
 def _llamacpp_local_configured() -> bool:
-    """Return True when the user has wired up local llama.cpp llama-server.
+    """True when llama.cpp llama-server is wired up with real values.
 
-    Either ``LLAMACPP_API_BASE`` (preferred — explicit endpoint, e.g.
-    ``http://localhost:8080/v1``) or ``LLAMACPP_MODEL`` (a logical model
-    name) is enough to opt in. ``LLAMACPP_API_KEY`` is *not* required —
-    llama-server accepts any string by default and an unset key resolves
-    to a literal placeholder via LiteLLM's env interpolation, which the
-    server happily accepts. See issue #151.
+    ``LLAMACPP_API_KEY`` is not required — llama-server accepts any
+    string by default. See issue #151.
     """
-    return bool(
-        os.getenv("LLAMACPP_API_BASE", "").strip() or os.getenv("LLAMACPP_MODEL", "").strip()
-    )
+    return _local_provider_configured(base_env="LLAMACPP_API_BASE", model_env="LLAMACPP_MODEL")
 
 
 def _custom_openai_configured() -> bool:
-    """Return True when the user has wired up a custom OpenAI-compatible
-    endpoint. Both ``CUSTOM_OPENAI_API_BASE`` (URL) and
-    ``CUSTOM_OPENAI_API_KEY`` (real, non-placeholder) are required —
-    a base URL alone won't authenticate, and a key without a URL has
-    nowhere to point.
+    """True when a custom OpenAI-compatible endpoint is wired up.
+
+    Requires a real base URL and a real key; a placeholder model
+    disqualifies it instead of silently defaulting.
     """
-    base = os.getenv("CUSTOM_OPENAI_API_BASE", "").strip()
-    key = os.getenv("CUSTOM_OPENAI_API_KEY", "")
-    return bool(base) and _is_real_key(key)
+    return _local_provider_configured(
+        base_env="CUSTOM_OPENAI_API_BASE",
+        model_env="CUSTOM_OPENAI_MODEL",
+        key_envs=("CUSTOM_OPENAI_API_KEY",),
+        require_base_and_key=True,
+    )
 
 
 def _openai_compat_gateway_configured() -> bool:
@@ -541,6 +546,8 @@ def _openai_compat_gateway_configured() -> bool:
     DEFAULT OFF — no vendor endpoint is contacted until the operator opts in.
     """
     base = os.getenv("OPENAI_COMPAT_GATEWAY_API_BASE", "").strip()
+    if is_placeholder_value(base):
+        return False
     key = os.getenv("OPENAI_COMPAT_GATEWAY_API_KEY", "")
     try:
         endpoint = urlsplit(base)
@@ -582,10 +589,7 @@ def _is_real_key(value: str, method: AuthMethod | None = None) -> bool:
     v = value.strip()
     if not v or len(v) < _KEY_MIN_LENGTH:
         return False
-    lower = v.lower()
-    if lower.startswith("your-") or lower.endswith("-key-here"):
-        return False
-    if any(token in lower for token in _PLACEHOLDER_TOKENS):
+    if is_placeholder_value(v):
         return False
     if method is not None:
         prefixes = _KEY_PREFIX_HINTS.get(method)
@@ -642,7 +646,10 @@ def _oauth_env_credentials_present(method: AuthMethod) -> bool:
     a method must not be dropped from the fallback chain just because no file
     exists on disk.
     """
-    return any(os.getenv(env_var, "").strip() for env_var in _OAUTH_ENV_CREDENTIALS.get(method, ()))
+    return any(
+        os.getenv(env_var, "").strip() and not is_placeholder_value(os.getenv(env_var, ""))
+        for env_var in _OAUTH_ENV_CREDENTIALS.get(method, ())
+    )
 
 
 def _is_truthy(value: str) -> bool:
@@ -674,6 +681,34 @@ def _parse_auth_priority() -> tuple[list[AuthMethod], bool]:
     return priority, priority_explicit
 
 
+def _bedrock_configured() -> bool:
+    """AWS access key ids are 20 chars (AKIA…/ASIA…), below the generic
+    24-char key floor — validate the real shape plus a real secret,
+    mirroring the Rust runtime, instead of rejecting valid keys."""
+    access = os.getenv("AWS_ACCESS_KEY_ID", "").strip()
+    secret = os.getenv("AWS_SECRET_ACCESS_KEY", "").strip()
+    access_ok = (
+        len(access) == 20
+        and access[:4] in {"AKIA", "ASIA"}
+        and all(c.isupper() or c.isdigit() for c in access)
+    )
+    return access_ok and len(secret) >= 40 and not is_placeholder_value(secret)
+
+
+def _companion_fields_ok(method: AuthMethod) -> bool:
+    """Multi-field providers: a real key next to a placeholder
+    base/project is not configured (it 404s on the first call)."""
+    companions: dict[AuthMethod, tuple[str, ...]] = {
+        AuthMethod.AZURE_API: ("AZURE_API_BASE",),
+        AuthMethod.VERTEX_API: ("VERTEXAI_PROJECT",),
+        AuthMethod.CLOUDFLARE_GATEWAY_API: ("CLOUDFLARE_AI_GATEWAY_API_BASE",),
+    }
+    return all(
+        os.getenv(name, "").strip() and not is_placeholder_value(os.getenv(name, ""))
+        for name in companions.get(method, ())
+    )
+
+
 def _method_is_configured(method: AuthMethod) -> bool:
     """Return True if ``method``'s credential-detection rule passes.
 
@@ -681,8 +716,12 @@ def _method_is_configured(method: AuthMethod) -> bool:
     builds the runtime fallback chain) and ``auth_inventory`` (which reports
     per-method status to the CLI / SDK / dashboard).
     """
+    if method == AuthMethod.BEDROCK_API:
+        return _bedrock_configured()
     if method in _API_METHOD_ENV:
-        return _is_real_key(os.getenv(_API_METHOD_ENV[method], ""), method)
+        return _is_real_key(os.getenv(_API_METHOD_ENV[method], ""), method) and (
+            _companion_fields_ok(method)
+        )
     if method in _OAUTH_METHOD_ENV:
         # OAuth methods need the boolean intent AND a usable credential. The
         # credential may live in a token file OR in the handler's env-var
@@ -1981,6 +2020,25 @@ class LLMFactory:
             for model in assignment.fallbacks
         ]
 
+    @staticmethod
+    def _assert_callable_model(model: str) -> None:
+        """Fail fast when a resolved model id still carries a placeholder.
+
+        Chain construction already excludes placeholder-configured
+        providers; this catches forced/override model ids
+        (DECEPTICON_FORCED_MODEL, per-role overrides) so a placeholder
+        can never reach the first LLM call as an opaque provider 404.
+        """
+        slug = model.split("/", 1)[1] if "/" in model else model
+        if is_placeholder_value(slug) or is_placeholder_value(model):
+            from decepticon.llm.preflight import ModelPreflightError
+
+            raise ModelPreflightError(
+                f"Model {model!r} is a placeholder, not a configured model. "
+                "Run `decepticon onboard` to select a provider and a real "
+                "model id, or fix the *_MODEL value in ~/.decepticon/.env."
+            )
+
     def _create_chat_model(
         self, model: str, temperature: float | None, max_tokens: int | None = None
     ) -> BaseChatModel:
@@ -2000,6 +2058,7 @@ class LLMFactory:
         belt-and-suspenders for any future client that bypasses this
         factory.
         """
+        self._assert_callable_model(model)
         disable_streaming = _resolve_disable_streaming()
         extra_headers = _resolve_extra_headers()
         kwargs: dict[str, Any] = {

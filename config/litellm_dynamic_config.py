@@ -29,9 +29,41 @@ import yaml
 _CURRENT_MODEL_CATALOG = Path(__file__).with_name("litellm_prod_catalog.json")
 
 
+_PLACEHOLDER_TOKENS = (
+    "placeholder",
+    "not-used",
+    "not_used",
+    "dummy",
+    "fake",
+    "example",
+    "changeme",
+    "replace-me",
+    "replace_me",
+)
+
+
+def _is_placeholder_value(value: str | None) -> bool:
+    """Mirror decepticon_core.types.llm.is_placeholder_value.
+
+    This module runs inside the LiteLLM container without the
+    decepticon packages importable, so the predicate is duplicated
+    here; keep the two in sync.
+    """
+    text = (value or "").strip()
+    lower = text.lower()
+    if lower in {"", "none", "null", "-", "n/a", "na", "todo"}:
+        return True
+    if lower.startswith("your-") or lower.endswith("-here"):
+        return True
+    if text.startswith("__") and text.endswith("__") and len(text) > 4:
+        return True
+    if text.startswith("<") and text.endswith(">"):
+        return True
+    return any(token in lower for token in _PLACEHOLDER_TOKENS)
+
+
 def _configured_credential(value: str | None) -> bool:
-    candidate = (value or "").strip()
-    return bool(candidate and not candidate.startswith(("your-", "YOUR-")))
+    return not _is_placeholder_value(value)
 
 
 def current_model_routes(env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
@@ -397,7 +429,12 @@ def _clean_model(value: str | None) -> str | None:
     if value is None:
         return None
     cleaned = value.strip()
-    if cleaned.lower() in {"", "none", "null", "-"}:
+    # Placeholder values (stock-template leftovers) never register a
+    # route: a real base URL next to a placeholder model must not opt
+    # the provider in. Check the slug too so lm_studio/your-…-here and
+    # __MODEL__ sentinels are rejected in qualified form as well.
+    slug = cleaned.split("/", 1)[1] if "/" in cleaned else cleaned
+    if _is_placeholder_value(cleaned) or _is_placeholder_value(slug):
         return None
     return cleaned
 
@@ -442,6 +479,8 @@ def _ollama_model_from_env(source: Mapping[str, str]) -> str | None:
     """
     base = _clean_model(source.get("OLLAMA_API_BASE"))
     model = _clean_model(source.get("OLLAMA_MODEL"))
+    if (source.get("OLLAMA_MODEL") or "").strip() and model is None:
+        return None  # explicit placeholder model disqualifies the provider
     if base is None and model is None:
         return None
     if model is None:
@@ -504,7 +543,7 @@ def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
 def _clean_compat_gateway_model(value: str | None) -> str | None:
     model = (value or "").strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
-    if slug.lower() in {"", "none", "null", "-"} or any(c.isspace() for c in slug):
+    if _is_placeholder_value(slug) or any(c.isspace() for c in slug):
         return None
     return model if model.lower().startswith("compat/") else f"compat/{model}"
 

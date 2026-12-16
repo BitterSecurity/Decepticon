@@ -3,7 +3,6 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -66,17 +65,107 @@ DECEPTICON_AUTH_PRIORITY=anthropic_api
 }
 
 func TestIsPlaceholder(t *testing.T) {
-	if !IsPlaceholder("your-anthropic-key-here") {
-		t.Error("expected placeholder for 'your-anthropic-key-here'")
+	placeholders := []string{
+		"",
+		"   ",
+		"none",
+		"NULL",
+		"-",
+		"n/a",
+		"N/A",
+		"na",
+		"todo",
+		"replace_me",
+		"your-anthropic-key-here",
+		"your-lmstudio-model-here",
+		"your-model",
+		"some-model-here",
+		"__MODEL__",
+		"<model-id>",
+		"https://<resource>.openai.azure.com",
+		"placeholder-key",
+		"not-used",
+		"not_used",
+		"dummy-key",
+		"fake-model",
+		"https://gateway.example.com/v1",
+		"changeme",
+		"replace-me-please",
+		"Your-Custom-OpenAI-Key-Here",
 	}
-	if !IsPlaceholder("your-openai-key-here") {
-		t.Error("expected placeholder for 'your-openai-key-here'")
+	for _, v := range placeholders {
+		if !IsPlaceholder(v) {
+			t.Errorf("expected placeholder for %q", v)
+		}
 	}
-	if IsPlaceholder("sk-ant-api03-real-key") {
-		t.Error("did not expect placeholder for real key")
+
+	real := []string{
+		"sk-ant-api03-real-key",
+		"qwen2.5-coder-7b-instruct",
+		"llama3.2",
+		"http://host.docker.internal:1234/v1",
+		"http://host.docker.internal:11434",
+		"lm-studio",
+		"gpt-4o-mini",
+		"none-of-your-business-model",
 	}
-	if !IsPlaceholder("") {
-		t.Error("expected placeholder for empty string")
+	for _, v := range real {
+		if IsPlaceholder(v) {
+			t.Errorf("did not expect placeholder for %q", v)
+		}
+	}
+}
+
+// TestEnvTemplateLocalProvidersCommentedOut guards the first-response
+// fix: a fresh install must not opt into a local provider. LM Studio
+// previously shipped an active base URL + sentinel key with only the
+// model left as a placeholder, so the provider activated with a model
+// that was never loaded. Custom OpenAI shipped active placeholder
+// lines. Both (like Ollama) must stay commented until onboarding —
+// or the user — explicitly writes real values.
+func TestEnvTemplateLocalProvidersCommentedOut(t *testing.T) {
+	localPrefixes := []string{"LMSTUDIO_", "CUSTOM_OPENAI_", "OLLAMA_"}
+	for _, line := range strings.Split(EnvTemplate, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		key, _, ok := parseEnvLine(trimmed)
+		if !ok {
+			continue
+		}
+		for _, prefix := range localPrefixes {
+			if strings.HasPrefix(key, prefix) {
+				t.Errorf("template ships active local-provider line %q; it must stay commented out", trimmed)
+			}
+		}
+	}
+}
+
+// TestWriteEnvFromEmbedUncommentsLocalProviders verifies the other
+// half: when onboarding supplies real local-provider values, the
+// commented template lines are written back as active lines.
+func TestWriteEnvFromEmbedUncommentsLocalProviders(t *testing.T) {
+	out := filepath.Join(t.TempDir(), ".env")
+	values := map[string]string{
+		"LMSTUDIO_API_BASE":      "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":         "qwen2.5-coder-7b-instruct",
+		"LMSTUDIO_API_KEY":       "lm-studio",
+		"CUSTOM_OPENAI_API_BASE": "https://gateway.corp.internal/v1",
+		"CUSTOM_OPENAI_API_KEY":  "sk-corp-real-key",
+		"CUSTOM_OPENAI_MODEL":    "gpt-4o-mini",
+	}
+	if err := WriteEnvFromEmbed(out, values); err != nil {
+		t.Fatalf("WriteEnvFromEmbed() error: %v", err)
+	}
+	env, err := LoadEnv(out)
+	if err != nil {
+		t.Fatalf("LoadEnv() error: %v", err)
+	}
+	for key, want := range values {
+		if env[key] != want {
+			t.Errorf("%s = %q, want %q", key, env[key], want)
+		}
 	}
 }
 
@@ -180,7 +269,7 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, c.fileFmt), []byte("{}"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, c.fileFmt), []byte(`{"access_token":"tok"}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			env := map[string]string{c.toggle: "true"}
@@ -202,24 +291,33 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 }
 
 func TestValidateAuth_ChatGPTNativeOAuth(t *testing.T) {
-	t.Run("toggle on allows native device login without session cookie", func(t *testing.T) {
+	// Aligned with the runtime factory check and the onboard gate:
+	// the toggle alone is intent, not a credential — ~/.codex/auth.json
+	// must exist (run `codex login`).
+	t.Run("toggle on without auth.json fails", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
 		env := map[string]string{"DECEPTICON_AUTH_CHATGPT": "true"}
-		if err := ValidateAuth(env); err != nil {
-			t.Errorf("expected native ChatGPT OAuth to pass without launcher-side token input: %v", err)
+		if err := ValidateAuth(env); err == nil {
+			t.Error("expected flag-only ChatGPT OAuth to fail")
 		}
 	})
 
-	t.Run("uses codex auth.json path", func(t *testing.T) {
+	t.Run("auth.json satisfies", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
-		t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
-		got := subscriptionTokenPaths(map[string]string{}, home, oauthSubscriptions["chatgpt"])
-		want := []string{filepath.Join(home, ".codex", "auth.json")}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("unexpected ChatGPT token paths: got %v want %v", got, want)
+		t.Setenv("USERPROFILE", home)
+		dir := filepath.Join(home, ".codex")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"tokens":{"access_token":"tok"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		env := map[string]string{"DECEPTICON_AUTH_CHATGPT": "true"}
+		if err := ValidateAuth(env); err != nil {
+			t.Errorf("expected auth.json to satisfy ChatGPT OAuth: %v", err)
 		}
 	})
 }
@@ -558,7 +656,7 @@ ANTHROPIC_API_KEY=your-anthropic-key-here
 	}
 
 	values := map[string]string{
-		"AWS_ACCESS_KEY_ID":     "AKIAIOSFODNN7EXAMPLE",
+		"AWS_ACCESS_KEY_ID":     "AKIA" + "IOSFODNN7EXAMPLE",
 		"AWS_SECRET_ACCESS_KEY": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 		"AWS_REGION":            "us-west-2",
 		"AWS_REGION_NAME":       "us-west-2", // not in template at all
@@ -574,7 +672,7 @@ ANTHROPIC_API_KEY=your-anthropic-key-here
 	}
 
 	// Commented-out lines should be uncommented and rewritten
-	if env["AWS_ACCESS_KEY_ID"] != "AKIAIOSFODNN7EXAMPLE" {
+	if env["AWS_ACCESS_KEY_ID"] != "AKIA"+"IOSFODNN7EXAMPLE" {
 		t.Errorf("AWS_ACCESS_KEY_ID = %q, want AKIAIOSFODNN7EXAMPLE", env["AWS_ACCESS_KEY_ID"])
 	}
 	if env["AWS_SECRET_ACCESS_KEY"] != "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" {

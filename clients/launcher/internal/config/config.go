@@ -14,10 +14,9 @@ import (
 var EnvTemplate string
 
 const (
-	DefaultHome       = ".decepticon"
-	EnvFileName       = ".env"
-	EnvExampleName    = ".env.example"
-	PlaceholderSuffix = "-key-here"
+	DefaultHome    = ".decepticon"
+	EnvFileName    = ".env"
+	EnvExampleName = ".env.example"
 )
 
 // Config holds the Decepticon launcher configuration.
@@ -212,6 +211,8 @@ var APIKeyNames = []string{
 	"KIMI_API_KEY",
 	"ZAI_API_KEY",
 	"DASHSCOPE_API_KEY",
+	"OPENCODE_API_KEY",
+	"OPENCODE_GO_API_KEY",
 	"GITHUB_TOKEN",
 	// AWS Bedrock — IAM access key. Validation accepts the AKIA prefix.
 	"AWS_ACCESS_KEY_ID",
@@ -225,9 +226,56 @@ var APIKeyNames = []string{
 	"CUSTOM_OPENAI_API_KEY",
 }
 
-// IsPlaceholder checks if a value looks like a placeholder.
+// placeholderTokens are substrings that mark a value as a template
+// placeholder wherever they appear (case-insensitive). This is the
+// shared cross-language rule: keep it in sync with the Python/TS
+// placeholder checks so a value rejected in one place is rejected
+// everywhere.
+var placeholderTokens = []string{
+	"placeholder",
+	"not-used",
+	"not_used",
+	"dummy",
+	"fake",
+	"example",
+	"changeme",
+	"replace-me",
+	"replace_me",
+}
+
+// IsPlaceholder checks if a value looks like a template placeholder
+// rather than a real credential, endpoint, or model identifier.
+//
+// Shared rule: empty, none/null/-/n/a, a "your-" prefix or "-here"
+// suffix, a whole-value "__...__" or "<...>" template token, or any
+// of placeholderTokens appearing anywhere (case-insensitive). Angle
+// brackets are also rejected embedded (e.g. https://<host>/v1) since
+// they are never valid in a URL, key, or model id.
 func IsPlaceholder(val string) bool {
-	return strings.HasSuffix(val, PlaceholderSuffix) || val == ""
+	v := strings.TrimSpace(val)
+	if v == "" {
+		return true
+	}
+	lower := strings.ToLower(v)
+	switch lower {
+	case "none", "null", "-", "n/a", "na", "todo":
+		return true
+	}
+	if strings.HasPrefix(lower, "your-") || strings.HasSuffix(lower, "-here") {
+		return true
+	}
+	if len(v) > 4 && strings.HasPrefix(v, "__") && strings.HasSuffix(v, "__") {
+		return true
+	}
+	if strings.Contains(v, "<") && strings.Contains(v, ">") {
+		return true
+	}
+	for _, token := range placeholderTokens {
+		if strings.Contains(lower, token) {
+			return true
+		}
+	}
+	return false
 }
 
 // keyFormatRules maps an API key env var to its expected prefix and human-readable hint.
@@ -243,23 +291,25 @@ var keyFormatRules = map[string]struct {
 	Prefix string
 	Hint   string
 }{
-	"ANTHROPIC_API_KEY":  {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
-	"OPENAI_API_KEY":     {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
-	"GEMINI_API_KEY":     {Prefix: "AIza", Hint: "Gemini keys start with 'AIza'"},
-	"OPENROUTER_API_KEY": {Prefix: "sk-or-", Hint: "OpenRouter keys start with 'sk-or-'"},
-	"NVIDIA_API_KEY":     {Prefix: "nvapi-", Hint: "NVIDIA keys start with 'nvapi-'"},
-	"DEEPSEEK_API_KEY":   {Prefix: "sk-", Hint: "DeepSeek keys start with 'sk-'"},
-	"XAI_API_KEY":        {Prefix: "xai-", Hint: "xAI keys start with 'xai-'"},
-	"MINIMAX_API_KEY":    {Prefix: "", Hint: ""},
-	"MISTRAL_API_KEY":    {Prefix: "", Hint: ""},
-	"GROQ_API_KEY":       {Prefix: "gsk_", Hint: "Groq keys start with 'gsk_'"},
-	"TOGETHER_API_KEY":   {Prefix: "", Hint: ""},
-	"FIREWORKS_API_KEY":  {Prefix: "fw_", Hint: "Fireworks keys start with 'fw_'"},
-	"COHERE_API_KEY":     {Prefix: "", Hint: ""},
-	"MOONSHOT_API_KEY":   {Prefix: "sk-", Hint: "Moonshot keys start with 'sk-'"},
-	"KIMI_API_KEY":       {Prefix: "sk-kimi-", Hint: "Kimi for Coding keys start with 'sk-kimi-'"},
-	"ZAI_API_KEY":        {Prefix: "", Hint: ""},
-	"DASHSCOPE_API_KEY":  {Prefix: "sk-", Hint: "DashScope keys start with 'sk-'"},
+	"ANTHROPIC_API_KEY":   {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
+	"OPENAI_API_KEY":      {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
+	"GEMINI_API_KEY":      {Prefix: "AIza", Hint: "Gemini keys start with 'AIza'"},
+	"OPENROUTER_API_KEY":  {Prefix: "sk-or-", Hint: "OpenRouter keys start with 'sk-or-'"},
+	"NVIDIA_API_KEY":      {Prefix: "nvapi-", Hint: "NVIDIA keys start with 'nvapi-'"},
+	"DEEPSEEK_API_KEY":    {Prefix: "sk-", Hint: "DeepSeek keys start with 'sk-'"},
+	"XAI_API_KEY":         {Prefix: "xai-", Hint: "xAI keys start with 'xai-'"},
+	"MINIMAX_API_KEY":     {Prefix: "", Hint: ""},
+	"MISTRAL_API_KEY":     {Prefix: "", Hint: ""},
+	"GROQ_API_KEY":        {Prefix: "gsk_", Hint: "Groq keys start with 'gsk_'"},
+	"TOGETHER_API_KEY":    {Prefix: "", Hint: ""},
+	"FIREWORKS_API_KEY":   {Prefix: "fw_", Hint: "Fireworks keys start with 'fw_'"},
+	"COHERE_API_KEY":      {Prefix: "", Hint: ""},
+	"MOONSHOT_API_KEY":    {Prefix: "sk-", Hint: "Moonshot keys start with 'sk-'"},
+	"KIMI_API_KEY":        {Prefix: "sk-kimi-", Hint: "Kimi for Coding keys start with 'sk-kimi-'"},
+	"ZAI_API_KEY":         {Prefix: "", Hint: ""},
+	"DASHSCOPE_API_KEY":   {Prefix: "sk-", Hint: "DashScope keys start with 'sk-'"},
+	"OPENCODE_API_KEY":    {Prefix: "oc_sk_", Hint: "OpenCode keys start with 'oc_sk_'"},
+	"OPENCODE_GO_API_KEY": {Prefix: "oc_sk_", Hint: "OpenCode keys start with 'oc_sk_'"},
 	// GitHub fine-grained PATs start with github_pat_; classic PATs
 	// start with ghp_. Accept either by skipping the prefix check.
 	"GITHUB_TOKEN":                   {Prefix: "", Hint: ""},
@@ -326,170 +376,55 @@ func ValidateAPIKeys(env map[string]string) error {
 	return fmt.Errorf("%s", msg.String())
 }
 
-// subscriptionMethod groups the env signal + credential layout for one
-// OAuth subscription handler so we don't repeat the validation logic.
-// Resolution order matches each runtime provider exactly:
+// ValidateAuth ensures at least one usable AuthMethod is configured,
+// using the same provider list and placeholder judgment as the
+// onboard wizard gate (usable_provider.go): every wizard method plus
+// the hand-configured extras (llama.cpp, OpenAI-compat gateway,
+// newer single-key APIs) counts on its own; multi-field providers
+// (Azure, Vertex, Cloudflare, Bedrock, custom) need their companion
+// base/project/secret fields real, not just a key; OAuth toggles
+// need an actual non-placeholder token or credential file behind
+// them (a toggle alone — including ChatGPT — is intent, not a
+// credential, matching the runtime factory check).
 //
-//  1. <PROVIDER>_ACCESS_TOKEN   — pre-extracted Bearer
-//  2. <PROVIDER>_SESSION_TOKEN  — browser session cookie value
-//  3. configured token file on disk
-//
-// Two providers diverge slightly:
-//   - Gemini Advanced ships a multi-cookie value (GEMINI_SESSION_COOKIES)
-//     instead of a single session token. accept either env name.
-//   - Copilot Pro uses a refresh-token rotation (COPILOT_REFRESH_TOKEN)
-//     instead of a session cookie. Same fall-through, different env name.
-//   - ChatGPT uses Decepticon's auth/ handler reading the Codex CLI
-//     credential store at ~/.codex/auth.json. The launcher mounts that
-//     file into the container so a host-side `codex login` is visible
-//     to the running proxy without rebuilding.
-//
-// AbsolutePath is set for handlers that store a single credential file
-// at a fixed absolute path (rather than under ~/.config/<dir>/<file>).
-// When set, ConfigDir / TokenFile are ignored.
-type subscriptionMethod struct {
-	Toggle                string   // DECEPTICON_AUTH_<X> boolean enabling this path
-	TokenEnvs             []string // env vars that satisfy the path on their own
-	ConfigDir             string   // ~/.config/<dir>/<token file> fallback
-	TokenFile             string   // token file name; defaults to tokens.json
-	DirEnv                string   // optional host-side token directory env var
-	AbsolutePath          string   // optional fixed-relative-to-$HOME path (e.g. .codex/auth.json)
-	LegacyDir             string   // optional legacy ~/.config/<dir>/<token file> fallback
-	Label                 string   // human name for error messages
-	AllowInteractiveLogin bool     // provider can bootstrap credentials at runtime
-}
-
-var oauthSubscriptions = map[string]subscriptionMethod{
-	"chatgpt": {
-		Toggle:                "DECEPTICON_AUTH_CHATGPT",
-		AbsolutePath:          ".codex/auth.json",
-		Label:                 "ChatGPT",
-		AllowInteractiveLogin: true,
-	},
-	"gemini": {
-		Toggle:    "DECEPTICON_AUTH_GEMINI",
-		TokenEnvs: []string{"GEMINI_ACCESS_TOKEN", "GEMINI_SESSION_COOKIES"},
-		ConfigDir: "gemini",
-		Label:     "Gemini Advanced",
-	},
-	"copilot": {
-		Toggle:    "DECEPTICON_AUTH_COPILOT",
-		TokenEnvs: []string{"COPILOT_ACCESS_TOKEN", "COPILOT_REFRESH_TOKEN"},
-		ConfigDir: "copilot",
-		Label:     "Copilot Pro",
-	},
-	"grok": {
-		Toggle:    "DECEPTICON_AUTH_GROK",
-		TokenEnvs: []string{"GROK_ACCESS_TOKEN", "GROK_SESSION_TOKEN"},
-		ConfigDir: "grok",
-		Label:     "SuperGrok",
-	},
-	"perplexity": {
-		Toggle:    "DECEPTICON_AUTH_PERPLEXITY",
-		TokenEnvs: []string{"PERPLEXITY_ACCESS_TOKEN", "PERPLEXITY_SESSION_TOKEN"},
-		ConfigDir: "perplexity",
-		Label:     "Perplexity Pro",
-	},
-}
-
-// ValidateAuth ensures at least one valid AuthMethod is configured.
-//
-// OAuth paths:
-//   - DECEPTICON_AUTH_CLAUDE_CODE=true requires a parseable
-//     ~/.claude/.credentials.json. LiteLLM mounts that file read-only.
-//   - DECEPTICON_AUTH_<X>=true (CHATGPT, GEMINI, COPILOT, GROK,
-//     PERPLEXITY) is satisfied by a token env var or a token file at its
-//     mounted token directory. ChatGPT uses LiteLLM native OAuth and is
-//     allowed through so LiteLLM can run its device-code login flow.
-//
-// Local LLM path: ollama_local in DECEPTICON_AUTH_PRIORITY (or any
-// OLLAMA_API_BASE configured) is treated as a valid credential. Ollama
-// reachability is probed separately at startup (start.go).
-//
-// API path: at least one configured provider key (ANTHROPIC / OPENAI /
-// GEMINI / MINIMAX / OPENROUTER / NVIDIA / DEEPSEEK / XAI / MISTRAL)
-// must be non-placeholder and well-formed.
-//
-// At least one path must succeed. When OAuth is requested and its
-// credentials are broken, the other paths are checked as fallbacks;
-// if all fail, the OAuth error is surfaced first because that was the
-// user's explicit choice.
+// When nothing is usable, the error surfaces the user's explicit
+// choice first (an enabled OAuth toggle, then the first
+// DECEPTICON_AUTH_PRIORITY entry) because that is the method they
+// meant to configure.
 func ValidateAuth(env map[string]string) error {
-	claudeOAuth := isTruthy(Get(env, "DECEPTICON_AUTH_CLAUDE_CODE", ""))
-	ollamaErr := validateOllamaCredentials(env)
-	apiErr := ValidateAPIKeys(env)
-
-	if claudeOAuth {
-		if err := validateClaudeCredentials(); err == nil {
-			return nil
-		}
-	}
-	for _, sub := range oauthSubscriptions {
-		if !isTruthy(Get(env, sub.Toggle, "")) {
-			continue
-		}
-		if err := validateSubscriptionCredentials(env, sub); err == nil {
-			return nil
-		}
-	}
-	if ollamaErr == nil {
+	if HasUsableProvider(env, "") {
 		return nil
 	}
-	if apiErr == nil {
-		return nil
+	for _, p := range oauthProviders {
+		if isTruthy(env[p.toggle]) {
+			return fmt.Errorf("%s: %s\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+				p.method, ProviderProblem(env, "", p.method))
+		}
 	}
-
-	// All paths failed — surface the user's explicit choice first.
-	if claudeOAuth {
-		return validateClaudeCredentials()
-	}
-	for _, key := range []string{"chatgpt", "gemini", "copilot", "grok", "perplexity"} {
-		sub := oauthSubscriptions[key]
-		if isTruthy(Get(env, sub.Toggle, "")) {
-			return validateSubscriptionCredentials(env, sub)
+	for _, m := range strings.Split(env["DECEPTICON_AUTH_PRIORITY"], ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			if problem := ProviderProblem(env, "", m); !strings.HasPrefix(problem, "unknown auth method") {
+				return fmt.Errorf("%s: %s\nRun 'decepticon onboard --reset' to (re)configure interactively.", m, problem)
+			}
 		}
 	}
 	if hasOllamaSelected(env) {
-		return ollamaErr
+		return fmt.Errorf("ollama_local: %s\nSet OLLAMA_API_BASE=http://host.docker.internal:11434 and OLLAMA_MODEL to a pulled tool-capable model in ~/.decepticon/.env, or run 'decepticon onboard --reset'.",
+			ProviderProblem(env, "", "ollama_local"))
 	}
-	return apiErr
+	return fmt.Errorf("no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.")
 }
 
-// hasOllamaSelected returns true when the user has explicitly opted into
-// the local-Ollama auth method (via the priority list or by setting
-// OLLAMA_API_BASE without any other API key).
+// hasOllamaSelected returns true when the user has explicitly opted
+// into the local-Ollama auth method (via the priority list or by
+// setting OLLAMA_API_BASE).
 func hasOllamaSelected(env map[string]string) bool {
-	priority := strings.ToLower(strings.TrimSpace(env["DECEPTICON_AUTH_PRIORITY"]))
-	for _, m := range strings.Split(priority, ",") {
+	for _, m := range strings.Split(env["DECEPTICON_AUTH_PRIORITY"], ",") {
 		if strings.TrimSpace(m) == "ollama_local" {
 			return true
 		}
 	}
 	return env["OLLAMA_API_BASE"] != ""
-}
-
-// validateOllamaCredentials accepts the Ollama path when the user has
-// either listed ollama_local in DECEPTICON_AUTH_PRIORITY or set
-// OLLAMA_API_BASE directly. Ollama itself has no API key — the
-// only required signal is the base URL pointing at a running instance.
-//
-// We don't probe the URL here; the launcher runs on the host while the
-// LiteLLM container talks to the URL from inside Docker, so a host-side
-// reachability check would lie when the user (correctly) wired up
-// host.docker.internal-style addressing.
-func validateOllamaCredentials(env map[string]string) error {
-	if !hasOllamaSelected(env) {
-		return fmt.Errorf("ollama not configured")
-	}
-	base := strings.TrimSpace(env["OLLAMA_API_BASE"])
-	if base == "" {
-		return fmt.Errorf(
-			"ollama_local selected but OLLAMA_API_BASE is empty.\n" +
-				"Set OLLAMA_API_BASE=http://host.docker.internal:11434 (or your Ollama URL) " +
-				"in ~/.decepticon/.env, or run 'decepticon onboard --reset' to reconfigure.",
-		)
-	}
-	return nil
 }
 
 func isTruthy(s string) bool {
@@ -510,7 +445,13 @@ func validateClaudeCredentials() error {
 	if err != nil {
 		return fmt.Errorf("locate home directory: %w", err)
 	}
-	path := filepath.Join(home, ".claude", ".credentials.json")
+	return validateClaudeCredentialsAt(filepath.Join(home, ".claude", ".credentials.json"))
+}
+
+// validateClaudeCredentialsAt is validateClaudeCredentials against an
+// explicit path (the CLAUDE_CODE_CREDENTIALS_PATH override, or a test
+// home directory).
+func validateClaudeCredentialsAt(path string) error {
 	info, err := os.Stat(path)
 	if os.IsNotExist(err) {
 		return fmt.Errorf("Claude Code credentials not found at %s\nRun 'claude /login' (Claude Code CLI) to authenticate, then retry.", path)
@@ -534,87 +475,6 @@ func validateClaudeCredentials() error {
 		return fmt.Errorf("no access token found in %s\nRun 'claude /login' to re-authenticate.", path)
 	}
 	return nil
-}
-
-// validateSubscriptionCredentials verifies the user has at least one credential
-// path wired up for an OAuth subscription handler. The runtime providers
-// walk the same resolution order at runtime:
-//
-//  1. <PROVIDER>_ACCESS_TOKEN env (pre-extracted Bearer)
-//  2. <PROVIDER>_SESSION_TOKEN / _SESSION_COOKIES / _REFRESH_TOKEN env
-//  3. configured token file on disk
-//
-// We don't validate token shape — providers ship them in many formats and shapes
-// drift across versions. We only catch the "toggled on in onboard but never
-// pasted a token" case before the first agent prompt fails opaquely.
-func validateSubscriptionCredentials(env map[string]string, sub subscriptionMethod) error {
-	for _, name := range sub.TokenEnvs {
-		if strings.TrimSpace(env[name]) != "" {
-			return nil
-		}
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return fmt.Errorf("locate home directory: %w", err)
-	}
-	paths := subscriptionTokenPaths(env, home, sub)
-	for _, path := range paths {
-		if _, err := os.Stat(path); err == nil {
-			return nil
-		}
-	}
-	if sub.AllowInteractiveLogin {
-		return nil
-	}
-	hints := strings.Join(sub.TokenEnvs, " or ")
-	return fmt.Errorf(
-		"%s subscription token not configured.\n"+
-			"Provide one of:\n"+
-			"  - %s env var\n"+
-			"  - %s on disk\n"+
-			"Run 'decepticon onboard --reset' to (re)configure interactively.",
-		sub.Label, hints, strings.Join(paths, " or "),
-	)
-}
-
-func subscriptionTokenPaths(env map[string]string, home string, sub subscriptionMethod) []string {
-	var paths []string
-	if sub.AbsolutePath != "" {
-		// Single-file handler (e.g. ChatGPT → ~/.codex/auth.json).
-		// ConfigDir / TokenFile / LegacyDir do not apply.
-		paths = append(paths, filepath.Join(home, sub.AbsolutePath))
-		return dedupeStrings(paths)
-	}
-	tokenFile := sub.TokenFile
-	if tokenFile == "" {
-		tokenFile = "tokens.json"
-	}
-	if sub.DirEnv != "" {
-		if dir := strings.TrimSpace(Get(env, sub.DirEnv, os.Getenv(sub.DirEnv))); dir != "" {
-			paths = append(paths, filepath.Join(dir, tokenFile))
-		}
-	}
-	paths = append(paths, filepath.Join(home, ".config", sub.ConfigDir, tokenFile))
-	if sub.LegacyDir != "" {
-		paths = append(paths, filepath.Join(home, ".config", sub.LegacyDir, tokenFile))
-	}
-	return dedupeStrings(paths)
-}
-
-func dedupeStrings(values []string) []string {
-	seen := make(map[string]struct{}, len(values))
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		if value == "" {
-			continue
-		}
-		if _, ok := seen[value]; ok {
-			continue
-		}
-		seen[value] = struct{}{}
-		out = append(out, value)
-	}
-	return out
 }
 
 // extractClaudeAccessToken walks the credentials JSON in the same resolution order as

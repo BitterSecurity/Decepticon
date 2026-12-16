@@ -1163,7 +1163,7 @@ def test_compat_gateway_default_off_registers_no_models() -> None:
 def test_compat_gateway_placeholder_key_stays_off() -> None:
     models = collect_requested_models(
         {
-            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
             "OPENAI_COMPAT_GATEWAY_API_KEY": "your-openai-compat-gateway-key-here",
             "OPENAI_COMPAT_GATEWAY_MODEL": "gpt-4o-mini",
         }
@@ -1174,7 +1174,7 @@ def test_compat_gateway_placeholder_key_stays_off() -> None:
 def test_compat_gateway_opt_in_registers_model_routes() -> None:
     models = collect_requested_models(
         {
-            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
             "OPENAI_COMPAT_GATEWAY_API_KEY": "sk-compat-" + "a" * 24,
             "OPENAI_COMPAT_GATEWAY_MODEL": "gpt-4o-mini",
         }
@@ -1185,7 +1185,7 @@ def test_compat_gateway_opt_in_registers_model_routes() -> None:
 def test_compat_gateway_per_tier_models(tmp_path: Path) -> None:
     """Per-tier model envs produce distinct compat/* routes in generated config."""
     env = {
-        "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+        "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
         "OPENAI_COMPAT_GATEWAY_API_KEY": "sk-compat-" + "a" * 24,
         "OPENAI_COMPAT_GATEWAY_MODEL_HIGH": "big-model",
         "OPENAI_COMPAT_GATEWAY_MODEL_MID": "mid-model",
@@ -1220,7 +1220,7 @@ def test_compat_gateway_key_only_resolves_end_to_end(monkeypatch: pytest.MonkeyP
     )
 
     monkeypatch.setenv("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api")
-    monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.example.com/v1")
+    monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.internal.corp/v1")
     monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_KEY", "sk-compat-" + "a" * 24)
     monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_MODEL", "gpt-4o-mini")
 

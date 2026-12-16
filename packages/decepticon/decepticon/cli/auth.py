@@ -182,5 +182,25 @@ def main(argv: list[str] | None = None) -> int:
     print(_render_json(inv) if args.json else _render_text(inv))
 
     if args.command == "doctor":
-        return EXIT_OK if inv.any_active else EXIT_CONFIG
+        if not inv.any_active:
+            return EXIT_CONFIG
+        # Execution preflight: a configured local provider must also be
+        # reachable with its configured model actually loaded, so a
+        # misconfigured run fails here instead of on the first LLM call.
+        try:
+            from decepticon.llm.preflight import (  # noqa: PLC0415
+                ModelPreflightError,
+                preflight_model_configuration,
+            )
+
+            report = preflight_model_configuration()
+        except ModelPreflightError as exc:
+            print(f"error: model preflight failed: {exc}", file=sys.stderr)
+            return EXIT_CONFIG
+        except Exception as exc:  # noqa: BLE001 — CLI guard; report, don't crash
+            print(f"error: model preflight could not run: {exc}", file=sys.stderr)
+            return EXIT_CONFIG
+        for warning in report.warnings:
+            print(f"warning: {warning}", file=sys.stderr)
+        return EXIT_OK
     return EXIT_OK
