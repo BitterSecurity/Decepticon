@@ -201,19 +201,6 @@ pip install "decepticon[neo4j]"     # + the knowledge-graph attack-chain tools
 
 ---
 
-## 💖 Support Decepticon
-
-<a href="https://github.com/sponsors/PurpleCHOIms">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Sponsor-Decepticon-red?style=for-the-badge&amp;logo=github&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Sponsor-Decepticon-red?style=for-the-badge&amp;logo=github" alt="Sponsor Decepticon"/>
-  </picture>
-</a>
-
-We're building Decepticon toward an **Offensive Vaccine** for the AI-driven threat landscape. If you believe in autonomous red teaming as a path to stronger defense, consider supporting the project.
-
----
-
 ## Benchmark
 
 <div align="center">
