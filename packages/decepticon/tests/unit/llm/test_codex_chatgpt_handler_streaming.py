@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import sys
 import types
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -38,8 +38,6 @@ _FAKE_LITELLM.AuthenticationError = _FakeAPIError
 _FAKE_LITELLM.BadRequestError = _FakeAPIError
 
 _FAKE_OAUTH = types.ModuleType("oauth_token_store")
-# `sys.modules.setdefault` means whichever handler test imports first installs
-# this stub for the others, so it carries the union of every handler's imports.
 _FAKE_OAUTH.DEFAULT_REFRESH_BUFFER_SECONDS = 300
 _FAKE_OAUTH.is_timestamp_expired = lambda *_a, **_kw: False
 _FAKE_OAUTH.DEFAULT_JWT_SKEW_SECONDS = 60
@@ -58,27 +56,17 @@ _FAKE_HTTP_CLIENT.sync_client = lambda *_a, **_kw: None
 _FAKE_HTTP_CLIENT.async_client = lambda *_a, **_kw: None
 
 
-def _install(name: str, stub: types.ModuleType) -> None:
-    """Install ``stub``, or top up whatever another handler test installed first.
-
-    These stubs are process-global: the first handler test to import wins, and
-    the others inherit its module. Backfilling missing attributes instead of
-    plain ``setdefault`` keeps collection order from deciding whether a handler
-    with different imports can load at all.
-    """
-    existing = sys.modules.setdefault(name, stub)
-    for attr, value in vars(stub).items():
-        if not attr.startswith("__") and not hasattr(existing, attr):
-            setattr(existing, attr, value)
-
-
-_install("litellm", _FAKE_LITELLM)
-_install("oauth_token_store", _FAKE_OAUTH)
-_install("httpx", types.ModuleType("httpx"))
-_install("http_client", _FAKE_HTTP_CLIENT)
-
 _module = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_module)
+with patch.dict(
+    "sys.modules",
+    {
+        "litellm": _FAKE_LITELLM,
+        "oauth_token_store": _FAKE_OAUTH,
+        "httpx": types.ModuleType("httpx"),
+        "http_client": _FAKE_HTTP_CLIENT,
+    },
+):
+    _spec.loader.exec_module(_module)
 
 _Accumulator = _module._CodexSseAccumulator
 
