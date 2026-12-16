@@ -18,7 +18,7 @@ STAMP = 1_700_000_000_123_456_789
 
 
 def backup_binary(target: str) -> Path:
-    return (ROOT / target / "debug/workspace_backup").resolve()
+    return (ROOT / "runtime/quantum-agent" / target / "debug/workspace_backup").resolve()
 
 
 class RustBackupTests(unittest.TestCase):
