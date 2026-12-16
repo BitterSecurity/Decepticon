@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed durable desktop work run completion ([PR pending]): after a successful Quantum invocation and event drain, write a completion event and move the exact claimed generation to `ended` in one protected SQLite transaction. The transition requires an invocation start marker and rejects duplicate or stale completion. Cargo and native verification remain pending. [Design](docs/design/chat-work-run-terminal.md) and [verification](docs/verification/chat-work-run-terminal-20261216.md).
+
 - Proposed native run history view ([PR #1423](https://github.com/BitterSecurity/Decepticon/pull/1423)): reopen a local work and read its latest run state and bounded, work-scoped assistant, progress, finding, evidence, and status events through the private work server. The browser preview supplies no synthetic findings. This adds no Start action or agent execution. [Design](docs/design/chat-work-run-observation-ui.md) and [verification](docs/verification/chat-work-run-observation-ui-20261216.md).
 
 - Proposed work-scoped Quantum observation bridge ([PR #1422](https://github.com/BitterSecurity/Decepticon/pull/1422)): record one invocation per claimed run in the v10 protected index and persist final assistant text and sanitized tool progress through a bounded writer. A failed or aborted invocation cancels its writer and marks the exact generation for attention; an interrupted run is never replayed automatically. This internal method does not expose Start or complete a run. Cargo and native verification remain pending. [Design](docs/design/chat-work-quantum-event-bridge.md) and [verification](docs/verification/chat-work-quantum-event-bridge-20261216.md).
