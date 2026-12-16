@@ -315,7 +315,11 @@ async fn write_frame(input: &mut ChildStdin, request: &Request) -> Result<(), St
 }
 
 async fn spawn_work_server(path: &Path, bundled: Option<&Path>) -> Result<OwnedWorkChild, String> {
-    let mut child = Command::new(work_server_binary(bundled)?)
+    let mut command = Command::new(work_server_binary(bundled)?);
+    if let Some(environment) = crate::settings::child_environment()? {
+        command.envs(environment);
+    }
+    let mut child = command
         .arg("--home")
         .arg(path)
         .arg("--stdio")
@@ -368,6 +372,9 @@ async fn spawn_work_server(path: &Path, bundled: Option<&Path>) -> Result<OwnedW
 }
 
 impl WorkRuntime {
+    pub(crate) async fn has_child(&self) -> bool {
+        self.child.lock().await.is_some()
+    }
     pub(crate) fn with_resource(binary: PathBuf) -> Self {
         Self {
             child: Mutex::new(None),

@@ -2,6 +2,7 @@
 
 mod owned;
 mod quantum;
+mod settings;
 mod work;
 
 use tauri::{Manager, path::BaseDirectory};
@@ -31,6 +32,8 @@ fn main() {
             owned::owned_status,
             owned::owned_disconnect,
             owned::owned_forget_exited,
+            settings::connection_status,
+            settings::connection_save,
             work::work_create,
             work::work_list,
             work::work_get,
