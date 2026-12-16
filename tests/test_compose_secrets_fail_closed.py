@@ -54,6 +54,12 @@ def test_every_installation_secret_is_required() -> None:
         )
 
 
+def test_bhce_admin_recreation_is_not_persisted_in_compose() -> None:
+    text = COMPOSE.read_text()
+    assert "bhe_recreate_default_admin" not in text
+    assert "BHCE_RECREATE_DEFAULT_ADMIN" not in text
+
+
 def test_gateway_tomls_default_to_authenticated() -> None:
     for name in ("gateway.docker.toml", "gateway.podman.toml"):
         text = (ROOT / "containers" / "openshell" / name).read_text()

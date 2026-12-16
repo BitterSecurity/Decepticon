@@ -273,6 +273,9 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 	adminSecret := ""
 	if workload == "ad" {
 		var err error
+		if err = b.rejectPersistedBHCERecreate(ctx); err != nil {
+			return Handle{}, err
+		}
 		adminSecret, err = b.prepareBHCEAdminForActivation(ctx)
 		if err != nil {
 			return Handle{}, err

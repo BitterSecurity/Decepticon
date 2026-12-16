@@ -2,7 +2,7 @@
 
 Task branch: `fix/openshell-exposure-current`. It was created from fetched
 `origin/main` at `1de0738a` and rebased onto `d2fc4c70` after the
-changelog formatter repair.
+changelog formatter repair, then onto `a02736e1` for Podman runtime support.
 The existing PR #1350 supplied the initial change; this branch carries its
 corrections. No release or deployment is implied.
 
@@ -21,10 +21,30 @@ corrections. No release or deployment is implied.
   newly generated admin secret; an existing installation or failed probe
   cannot activate with the published legacy admin secret. The Compose
   sidecar rejects that secret even when Compose is run directly.
+- Existing BHCE admin proof now reads the pinned v9.2.2 `users` and
+  `auth_secrets` digest for the configured principal and checks the configured
+  secret with bounded Argon2id parameters. An absent, mismatched, malformed,
+  or unaffordable digest blocks activation. A partial user row also blocks
+  fresh-secret generation. This follows the pinned BloodHound
+  `bootstrap/server.go` `CreateDefaultAdmin` and `model/auth.go` data shape;
+  `.env` alone is not proof of rotation. A user-rotated password requires
+  explicit `.env` reconciliation before this path can restart.
+- The selected container runtime now runs the BHCE DB probe. The Compose
+  one-time recreate setting is removed. Before `ad` startup, the selected
+  runtime inspects any retained BHCE container for a fixed recreate marker
+  and rejects it; the full container environment is not printed.
 
 ## Local verification
 
 - `go test ./...` in `clients/launcher`: exit 0 across all packages.
+- Current-head focused `go test ./internal/infracontrol -count=1`: pass.
+  Failing regression commit `83d97f23` measured `probed=false error=<nil>`
+  for nonlegacy `.env` over an installed DB; the fixed path probes persisted
+  admin data and rejects a mismatched secret. Full launcher suite passed after
+  the partial-user probe adjustment.
+- Current-head Compose static/render tests: 9 passed, including absence of a
+  persistent admin recreation flag. `uv` reported an existing project settings
+  warning but test execution completed successfully.
 - `uv run --extra mcp pytest -q tests/test_compose_secrets_fail_closed.py`:
   8 passed after the host-port correction. The Compose test renders both
   profiles and checks their default published ports do not overlap.

@@ -2,11 +2,17 @@ package infracontrol
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
+	"golang.org/x/crypto/argon2"
 )
 
 func TestPrepareBHCEAdminForActivation(t *testing.T) {
@@ -51,6 +57,56 @@ func TestPrepareBHCEAdminForActivation(t *testing.T) {
 	}
 }
 
+func TestRejectPersistedBHCERecreateUsesSelectedRuntime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX fake container runtime")
+	}
+	for _, name := range []string{"docker", "podman"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name)
+			script := "#!/bin/sh\ncase \"$*\" in\n  *'ps -aq bhce'*) echo container123;;\n  *'inspect --format'*) echo RECREATE_ENABLED;;\n  *) exit 9;;\nesac\n"
+			if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			b := &DockerComposeBackend{ComposeFile: "compose.yml", EnvFile: ".env", Runtime: containerruntime.Runtime{Name: name, Bin: path, EngineBin: path, ComposeArgs: []string{"compose"}}}
+			if err := b.rejectPersistedBHCERecreate(context.Background()); err == nil || !strings.Contains(err.Error(), "one-time admin recreation") {
+				t.Fatalf("recreate guard: %v", err)
+			}
+		})
+	}
+}
+
+func TestInstalledBHCEAdminMatchesPersistedDigest(t *testing.T) {
+	const secret = "private-admin-secret"
+	salt := []byte("0123456789abcdef")
+	digest := argon2.IDKey([]byte(secret), salt, 1, 8, 1, 16)
+	encoded := fmt.Sprintf("$argon2id$v=19$m=8,t=1,p=1$%s$%s", base64.StdEncoding.EncodeToString(salt), base64.StdEncoding.EncodeToString(digest))
+	for _, tc := range []struct {
+		name, configured string
+		allowed          bool
+	}{
+		{"matching", secret, true}, {"stale env", "different-secret", false}, {"published env", legacyBHCEAdminPassword, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".env")
+			if err := os.WriteFile(path, []byte("BHCE_DEFAULT_ADMIN_PASSWORD="+tc.configured+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			b := &DockerComposeBackend{EnvFile: path, probeBHCEInstallation: func(context.Context) (bool, error) { return true, nil }}
+			b.runBHCEQuery = func(_ context.Context, _ []string, _ string) ([]byte, error) {
+				return []byte("argon2|" + encoded + "\n"), nil
+			}
+			got, err := b.prepareBHCEAdminForActivation(context.Background())
+			if (err == nil) != tc.allowed {
+				t.Fatalf("allowed=%v error=%v", err == nil, err)
+			}
+			if tc.allowed && got != secret {
+				t.Fatal("verified secret was not preserved")
+			}
+		})
+	}
+}
+
 func TestPrepareBHCEAdminDoesNotTrustNonlegacyEnvOverInstalledDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(path, []byte("BHCE_DEFAULT_ADMIN_PASSWORD=ChangedOnlyInEnv-123!\n"), 0o600); err != nil {
@@ -68,15 +124,16 @@ func TestPrepareBHCEAdminDoesNotTrustNonlegacyEnvOverInstalledDatabase(t *testin
 
 func TestProbeBHCEInstallationStates(t *testing.T) {
 	for _, tc := range []struct {
-		name, database, table, rows string
-		installed                   bool
-		wantError                   bool
+		name, database, table, rows, users string
+		installed                          bool
+		wantError                          bool
 	}{
-		{"no database", "f", "t", "t", false, false},
-		{"no table", "t", "f", "t", false, false},
-		{"no rows", "t", "t", "f", false, false},
-		{"installed", "t", "t", "t", true, false},
-		{"query failure", "error", "t", "t", false, true},
+		{"no database", "f", "t", "t", "f", false, false},
+		{"no table", "t", "f", "t", "f", false, false},
+		{"no rows", "t", "t", "f", "f", false, false},
+		{"partial admin", "t", "t", "f", "t", true, false},
+		{"installed", "t", "t", "t", "f", true, false},
+		{"query failure", "error", "t", "t", "f", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -98,6 +155,8 @@ func TestProbeBHCEInstallationStates(t *testing.T) {
 					if !strings.Contains(strings.Join(args, " "), "bhce_db=bloodhound") {
 						t.Fatal("database name not bound as psql variable")
 					}
+				case strings.Contains(sql, "public.users"):
+					result = tc.users
 				case strings.Contains(sql, "to_regclass"):
 					result = tc.table
 				case strings.Contains(sql, "public.installations"):

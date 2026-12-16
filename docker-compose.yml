@@ -834,7 +834,6 @@ services:
       # External Neo4j — dedicated `bhce-neo4j` container.
       bhe_neo4j_connection: "neo4j://neo4j:${BHCE_NEO4J_PASSWORD:?BHCE_NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@bhce-neo4j:7687/"
       bhe_graph_driver: "neo4j"
-      bhe_recreate_default_admin: "${BHCE_RECREATE_DEFAULT_ADMIN:-false}"
       bhe_default_admin_email: "${BHCE_DEFAULT_ADMIN_EMAIL:-admin@decepticon.local}"
       bhe_default_admin_password: "${BHCE_DEFAULT_ADMIN_PASSWORD:?BHCE_DEFAULT_ADMIN_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}"
       bhe_default_admin_principal_name: "${BHCE_DEFAULT_ADMIN_USERNAME:-admin}"
