@@ -20,6 +20,7 @@ from langchain_core.runnables import Runnable
 
 from decepticon.core.subagent_streaming import (
     MAX_SUBAGENT_CONSECUTIVE_FAILURES,
+    SUBAGENT_FAILURE_KEY,
     StreamingRunnable,
     clear_subagent_renderer,
     set_subagent_renderer,
@@ -91,6 +92,10 @@ def _hm() -> dict[str, Any]:
 
 
 class TestSyncTerminalGuard:
+    def test_failure_without_renderer_or_writer_is_marked(self) -> None:
+        out = StreamingRunnable(_ToggleRunnable(), "scanner").invoke(_hm())
+        assert out[SUBAGENT_FAILURE_KEY] is True
+
     def test_constant_is_positive(self) -> None:
         assert MAX_SUBAGENT_CONSECUTIVE_FAILURES >= 1
 
@@ -135,6 +140,10 @@ class TestSyncTerminalGuard:
 
 @pytest.mark.asyncio
 class TestAsyncTerminalGuard:
+    async def test_failure_without_renderer_or_writer_is_marked(self) -> None:
+        out = await StreamingRunnable(_ToggleRunnable(), "scanner").ainvoke(_hm())
+        assert out[SUBAGENT_FAILURE_KEY] is True
+
     async def test_failure_at_cap_emits_terminal_marker(self, renderer: None) -> None:
         wrapper = StreamingRunnable(_ToggleRunnable(), "verifier")
         out: Any = None
