@@ -1,0 +1,25 @@
+# Protected main requires a PR and CI. This event records a reminder;
+# scripts/changelog/sync.py produces the change in a reviewable sync PR.
+name: Changelog Sync Reminder
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    name: Report pending changelog sync
+    if: >-
+      github.event.pull_request.merged == true &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-changelog')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report safe sync command
+        env:
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          echo "PR #${PR_NUM} is eligible for the next changelog sync PR."
+          echo "Run python3 scripts/changelog/sync.py from a task worktree based on latest main."

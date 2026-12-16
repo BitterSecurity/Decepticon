@@ -48,6 +48,38 @@ func NewDockerComposeBackend() *DockerComposeBackend {
 
 func (b *DockerComposeBackend) Name() string { return "docker-compose" }
 
+// UserComposeOverrideFile returns the documented user override next to
+// the base compose file ($DECEPTICON_HOME/docker-compose.override.yml)
+// when it exists. Passing an explicit `-f` disables Compose's own
+// override auto-discovery, so callers must list the file themselves or
+// user settings (for example sandbox network isolation) are silently
+// ignored. Shared by the launcher and this daemon so both merge the
+// same file in the same position.
+func UserComposeOverrideFile(composeFile string) (string, bool) {
+	composeFile = filepath.Clean(strings.TrimSpace(composeFile))
+	if composeFile == "." || filepath.Base(composeFile) == "docker-compose.override.yml" {
+		return "", false
+	}
+	// Resolve relative paths so the override path handed to compose is
+	// unambiguous for this process.
+	if abs, err := filepath.Abs(composeFile); err == nil {
+		composeFile = abs
+	}
+	override := filepath.Join(filepath.Dir(composeFile), "docker-compose.override.yml")
+	if _, err := os.Lstat(override); err != nil {
+		if os.IsNotExist(err) {
+			return "", false
+		}
+		// Present but unreadable: pass it through so compose fails
+		// loudly instead of silently dropping user settings.
+		return override, true
+	}
+	// A dangling symlink, directory or other non-regular file at the
+	// override path is also passed through: compose errors on it,
+	// which beats silently booting without the user's override.
+	return override, true
+}
+
 // baseArgs returns the shared prefix for every compose call. The
 // `-p PROJECT` flag is explicit and shares the value with the
 // launcher's compose.baseArgs() through ComposeProjectName(), so both
@@ -61,6 +93,12 @@ func (b *DockerComposeBackend) baseArgs() []string {
 		"-p", ComposeProjectName(),
 		"-f", b.ComposeFile,
 		"--env-file", b.EnvFile,
+	}
+	// User override merges over the base file; ExtraFiles (daemon
+	// overlays such as opscontrol) stay last so launcher scalar/map invariants
+	// keep final precedence.
+	if override, ok := UserComposeOverrideFile(b.ComposeFile); ok {
+		args = append(args, "-f", override)
 	}
 	for _, f := range b.ExtraFiles {
 		args = append(args, "-f", f)
@@ -344,6 +382,11 @@ func (b *DockerComposeBackend) listServices(ctx context.Context, profile string)
 	cmd.Env = ComposeCommandEnv()
 	out, err := cmd.Output()
 	if err != nil {
+		// Include compose stderr: with an invalid user override this
+		// is the first compose call, and its diagnostic names the file.
+		if exitErr, ok := err.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
+			return nil, fmt.Errorf("compose config --services profile=%q: %w: %s", profile, err, strings.TrimSpace(string(exitErr.Stderr)))
+		}
 		return nil, fmt.Errorf("compose config --services profile=%q: %w", profile, err)
 	}
 	var names []string

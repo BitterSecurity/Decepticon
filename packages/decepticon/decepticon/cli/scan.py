@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from decepticon.roe_materialization import materialize_engagement_roe
+from decepticon.roe_materialization import provision_engagement
 
 
 def _bluecell():
@@ -210,6 +210,7 @@ def _dispatch_scan_via_sdk(
     langgraph_url: str,
     assistant: str,
     engagement_name: str,
+    workspace_path: str,
     targets: list[str],
     instruction: str,
     scan_mode: str,
@@ -249,11 +250,13 @@ def _dispatch_scan_via_sdk(
             }
         ],
         "engagement_name": engagement_name,
+        "workspace_path": workspace_path,
         "scan_scope": scope_payload,
     }
     config = {
         "configurable": {
             "engagement_name": engagement_name,
+            "workspace_path": workspace_path,
             "scan_mode": scan_mode,
         }
     }
@@ -310,9 +313,10 @@ def main(argv: list[str] | None = None) -> int:
 
     # Generate the enforced RoE from the creation scope before any run is
     # dispatched — the CLI is a first-class engagement surface and must leave
-    # the same plan/roe.json the MCP bridge does.
+    # the same plan/roe.json at the same run-state path the MCP bridge does. The
+    # shared creation path returns the workspace_path to dispatch with.
     try:
-        materialize_engagement_roe(
+        workspace_path = provision_engagement(
             engagement_name,
             args.target,
             out_of_scope=list(args.out_of_scope) or None,
@@ -353,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
             langgraph_url=args.langgraph_url,
             assistant=args.assistant,
             engagement_name=engagement_name,
+            workspace_path=workspace_path,
             targets=args.target,
             instruction=instruction,
             scan_mode=args.scan_mode,

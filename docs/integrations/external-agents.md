@@ -18,8 +18,10 @@ Coding agent  ──MCP stdio──▶  decepticon mcp serve  ──container ex
 The bridge is a thin control plane. The red-team work runs inside the
 Decepticon LangGraph server. The MCP layer translates tool calls into
 LangGraph runs (`decepticon.mcp_server`) and reads persisted transcript/state.
-Its current findings tool only reads `graph.json` and does not expose the
-canonical `findings/FIND-*.md` or `report/` artifacts.
+Its findings tool summarizes the canonical `findings/{severity}_{number}_{slug}.md`
+artifacts (and legacy `FIND-NNN.md`) from the engagement workspace, and falls back
+to the legacy `graph.json` (with full SARIF export) when that file exists. The
+engagement-level `report/` synthesis is not exposed.
 
 ## Tools
 
@@ -32,8 +34,8 @@ canonical `findings/FIND-*.md` or `report/` artifacts.
 | `decepticon_transcript` | Read the orchestrator narrative incrementally (watch) |
 | `decepticon_watch` | Tail the live sub-agent stream for a few seconds |
 | `decepticon_engagement_state` | Inspect OPPLAN / objectives / scope / phase |
-| `decepticon_engagement_status` | Latest run status + whether `graph.json` is visible |
-| `decepticon_engagement_findings` | `graph.json` summary / SARIF when that file is visible |
+| `decepticon_engagement_status` | Latest run status + whether findings exist (canonical `findings/*.md` or legacy `graph.json`) |
+| `decepticon_engagement_findings` | Findings summary: canonical `findings/*.md` counts, or `graph.json` summary / SARIF when that file is visible |
 | `decepticon_cancel_engagement` | Stop the active run |
 | `decepticon_blue_status` | Read receiver and monitor metrics |
 | `decepticon_blue_sources` / `decepticon_blue_events` | Read delivered sources and cursor-based target events |
@@ -97,10 +99,14 @@ The installer preserves a modified existing skill unless `--force` is given;
 registering MCP or installing the skill.
 
 For the installed Docker stack, start an engagement through the interactive
-CLI after selecting its workspace. `decepticon_start_engagement` does not
-currently change the sandbox bind mount to match a new MCP engagement name.
-The MCP tool can then observe the CLI thread through
-`decepticon_list_engagements` and `decepticon_transcript`.
+CLI after selecting its workspace. The launcher binds that one engagement at
+`/workspace`, so `decepticon_start_engagement` for any other name is refused with
+an error naming the bound engagement, and nothing is written. Starting the bound
+engagement's own name works: the RoE is written into the bound workspace and the
+run is dispatched with it. The MCP tool can also observe the CLI thread through
+`decepticon_list_engagements` and `decepticon_transcript`. On a stack whose
+`/workspace` mount holds many engagements, `decepticon_start_engagement` creates
+`/workspace/<engagement_name>` and runs against it.
 
 ## 2. Python package or source checkout
 

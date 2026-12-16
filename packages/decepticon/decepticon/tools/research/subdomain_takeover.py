@@ -10,29 +10,31 @@ The :func:`bulk_subdomain_takeover` tool wraps the single-target check for
 batch processing of subdomain lists (JSON array or newline-separated).
 
 Egress is gated on the engagement's Rules of Engagement: the target
-subdomain is evaluated against ``plan/roe.json:machine_enforcement`` and,
-in ``enforce`` mode, an out-of-scope / forbidden host is refused *before*
-any socket is opened.
+subdomain is evaluated against ``plan/roe.json:machine_enforcement``, and
+a missing, empty, or out-of-scope RoE is refused *before* any DNS or HTTP
+request is made.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import os
 import socket
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import httpx
 from langchain_core.tools import tool
 
-from decepticon_core.types.roe import (
-    MachineEnforcement,
-    evaluate_target,
+from decepticon.tools.research._probe_tls import probe_tls_context
+from decepticon.tools.research._roe_gate import (
+    RoeRefused,
+    gated_get,
+    load_roe_rules,
+    refusal_dict,
 )
+from decepticon_core.types.roe import MachineEnforcement, evaluate_target
 from decepticon_core.utils.logging import get_logger
 
 log = get_logger("research.subdomain_takeover")
@@ -49,21 +51,6 @@ _USER_AGENT = (
 
 
 # ── Vulnerable service fingerprints ─────────────────────────────────────
-
-
-def _probe_verify() -> bool | str:
-    """TLS verification for active probes.
-
-    Controlled via ``DECEPTICON_PROBE_VERIFY_TLS``. Defaults to
-    ``true``. Set to ``false`` when scanning targets with self-signed
-    or expired certificates.
-    """
-    val = os.environ.get("DECEPTICON_PROBE_VERIFY_TLS", "true").strip().lower()
-    if val in ("0", "false", "no", ""):
-        return False  # noqa: S501 — operator explicitly disabled via env var
-    if val in ("1", "true", "yes"):
-        return True
-    return val
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,21 +201,8 @@ def _json(data: Any) -> str:
     return json.dumps(data, indent=2, default=str, ensure_ascii=False)
 
 
-def _load_roe_rules() -> MachineEnforcement:
-    """Load the engagement's machine-enforcement RoE block.
-
-    Falls back to a permissive default (mode=``log``) when there is no
-    plan directory or the file cannot be parsed.
-    """
-    plan_root = Path(os.getenv("DECEPTICON_PLAN_DIR", "plan"))
-    roe_path = plan_root / "roe.json"
-    if not roe_path.is_file():
-        return MachineEnforcement.from_dict({"mode": "log", "scope": []})
-    try:
-        block = json.loads(roe_path.read_text()).get("machine_enforcement", {})
-    except Exception:
-        return MachineEnforcement.from_dict({"mode": "log", "scope": []})
-    return MachineEnforcement.from_dict(block)
+# Shared fail-closed gate (see _roe_gate.py).
+_load_roe_rules = load_roe_rules
 
 
 def _resolve_cname(subdomain: str) -> list[str]:
@@ -284,7 +258,9 @@ def _find_service(cnames: list[str]) -> _VulnerableService | None:
     return None
 
 
-async def _http_fingerprint(subdomain: str, fingerprint: str) -> dict[str, Any]:
+async def _http_fingerprint(
+    subdomain: str, fingerprint: str, rules: MachineEnforcement
+) -> dict[str, Any]:
     """Probe the subdomain over HTTP(S) and check for the error fingerprint."""
     result: dict[str, Any] = {
         "http_reachable": False,
@@ -296,21 +272,19 @@ async def _http_fingerprint(subdomain: str, fingerprint: str) -> dict[str, Any]:
         url = f"{scheme}://{subdomain}/"
         try:
             async with httpx.AsyncClient(
-                follow_redirects=True,
+                follow_redirects=False,
                 timeout=DEFAULT_TIMEOUT_SECONDS,
                 headers={"User-Agent": _USER_AGENT},
-                verify=_probe_verify(),
+                verify=probe_tls_context(),
             ) as client:
-                resp = await client.get(url)
+                resp = await gated_get(client, url, rules)
             result["http_reachable"] = True
             result["status_code"] = resp.status_code
             body = resp.text[:MAX_BODY_SCAN_CHARS]
             if fingerprint.lower() in body.lower():
                 result["fingerprint_match"] = True
             return result
-        except httpx.HTTPError:
-            continue
-        except Exception as exc:
+        except httpx.HTTPError as exc:
             result["error"] = f"{type(exc).__name__}: {exc}"
             continue
     return result
@@ -354,8 +328,8 @@ async def check_subdomain_takeover(subdomain: str) -> str:
 
     Performs DNS CNAME resolution, matches against known vulnerable services,
     then makes a single HTTP probe to confirm the provider error fingerprint.
-    Egress is gated on the engagement RoE — an out-of-scope or forbidden host
-    is refused before any request when the RoE is in ``enforce`` mode.
+    Egress is refused before any DNS or HTTP request when the engagement
+    RoE is missing, empty, or does not allow the target subdomain.
 
     Args:
         subdomain: Fully qualified subdomain to check (e.g. ``staging.example.com``).
@@ -373,15 +347,7 @@ async def check_subdomain_takeover(subdomain: str) -> str:
     decision = evaluate_target(subdomain, rules)
     if not decision.allow:
         log.warning("subdomain_takeover: RoE refused %s (%s)", subdomain, decision.reason_code)
-        return _json(
-            {
-                "subdomain": subdomain,
-                "scope": "refused",
-                "reason_code": decision.reason_code,
-                "reason_detail": decision.reason_detail,
-                "error": f"RoE refused egress to {subdomain!r}: {decision.reason_detail}",
-            }
-        )
+        return _json({"subdomain": subdomain, **refusal_dict(subdomain, decision)})
 
     # ── DNS CNAME resolution ────────────────────────────────────────────
     cnames = _resolve_cname(subdomain)
@@ -412,7 +378,11 @@ async def check_subdomain_takeover(subdomain: str) -> str:
     result["service_match"] = service.service
 
     # ── HTTP fingerprint probe ──────────────────────────────────────────
-    probe = await _http_fingerprint(subdomain, service.fingerprint)
+    try:
+        probe = await _http_fingerprint(subdomain, service.fingerprint, rules)
+    except RoeRefused as refused:
+        # A refused redirect is not evidence of a dangling resource.
+        return _json({"subdomain": subdomain, **refusal_dict(refused.host, refused.decision)})
     result["fingerprint_match"] = probe["fingerprint_match"]
     result["http_status"] = probe["status_code"]
 

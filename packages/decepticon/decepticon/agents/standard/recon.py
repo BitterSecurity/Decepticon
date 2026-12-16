@@ -153,7 +153,7 @@ def create_recon_agent(
     if system_prompt is None:
         system_prompt = load_prompt(_ROLE, shared=["bash"])
 
-    return create_agent(
+    agent = create_agent(
         llm,
         system_prompt=system_prompt,
         tools=tools,
@@ -162,9 +162,12 @@ def create_recon_agent(
             StepBudgetMiddleware(total_steps=recursion_limit or _RECURSION_LIMIT),
         ],
         name=_ROLE,
-    ).with_config(
+    )
+    return agent.with_config(
         {
-            "recursion_limit": effective_recursion_limit(recursion_limit or _RECURSION_LIMIT),
+            "recursion_limit": effective_recursion_limit(
+                recursion_limit or _RECURSION_LIMIT, agent
+            ),
             "callbacks": load_plugin_callbacks(role=_ROLE, backend=backend),
         }
     )

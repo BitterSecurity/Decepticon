@@ -40,19 +40,11 @@ struct Args {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "kebab-case")]
-enum Capability {
-    RolePurpose,
-    RoeValidate,
-    BundleInventory,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ProtocolV1 {
     schema_version: u32,
     runtime: String,
-    capabilities: Vec<Capability>,
+    capabilities: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -425,7 +417,7 @@ async fn run(args: Args) -> Result<String, String> {
             if !protocol
                 .capabilities
                 .iter()
-                .any(|item| matches!(item, Capability::BundleInventory))
+                .any(|item| item == "bundle-inventory")
             {
                 return Err("local Quantum does not advertise bundle inventory".into());
             }

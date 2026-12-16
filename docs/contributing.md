@@ -4,9 +4,9 @@ For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
 For version selection, local product gates, publication, update channels and
-recovery, follow the [OSS release policy](../RELEASE.md). Every PR, including
-docs/maintenance, updates the single root [CHAGELOG.md](../CHAGELOG.md),
-preserving full history, before opening or updating the PR.
+recovery, follow the [OSS release policy](../RELEASE.md). Do not edit the root
+[CHAGELOG.md](../CHAGELOG.md) by hand — a workflow appends an `[Unreleased]`
+entry from each merged PR automatically.
 
 Contributions are welcome — whether you're a security researcher, AI engineer, or someone who cares about making defense better through offense.
 

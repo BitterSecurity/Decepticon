@@ -835,6 +835,48 @@ async def test_bound_runtime_rejects_dispatch_after_engagement_rebind(
     assert not called
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ({"engagement_name": "eng", "workspace_path": "/workspace/eng"}, "/workspace/eng"),
+        ({"engagement_name": "eng"}, "/workspace"),
+    ],
+)
+async def test_every_tool_call_sees_the_run_state_workspace(async_mode, state, expected):
+    """Tools without state access (evidence, ConOps) read the workspace the run carries."""
+    from types import SimpleNamespace
+
+    from decepticon_core.utils.engagement_workspace import (
+        RunWorkspaceUnbound,
+        current_run_workspace,
+    )
+
+    request = SimpleNamespace(
+        tool=SimpleNamespace(name="seal_evidence"),
+        state=state,
+        runtime=SimpleNamespace(config={"configurable": {}}),
+    )
+    middleware = EngagementContextMiddleware()
+    seen: list[Path] = []
+
+    def handler(_request):
+        seen.append(current_run_workspace())
+        return "ok"
+
+    async def ahandler(_request):
+        return handler(_request)
+
+    if async_mode:
+        assert await middleware.awrap_tool_call(request, ahandler) == "ok"
+    else:
+        assert middleware.wrap_tool_call(request, handler) == "ok"
+
+    assert seen == [Path(expected)]
+    with pytest.raises(RunWorkspaceUnbound):  # the binding does not outlive the call
+        current_run_workspace()
+
+
 @pytest.mark.parametrize("previous,current", [(False, True), (True, False)])
 def test_resumed_approval_follows_current_trusted_launch_context(monkeypatch, previous, current):
     monkeypatch.setattr(
