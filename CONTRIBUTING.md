@@ -74,9 +74,9 @@ Use the [Feature Request](https://github.com/BitterSecurity/Decepticon/issues/ne
    - `chore:` — maintenance
    - `refactor:` — code restructuring
 5. **Do not edit [CHAGELOG.md](CHAGELOG.md) by hand.** The changelog is
-   generated automatically: when your PR merges, a workflow appends an
-   `[Unreleased]` entry from the PR title and link. Add the `skip-changelog`
-   label to opt a PR out. Maintainers curate entries into a dated section at release.
+   generated from merged PRs by `scripts/changelog/sync.py` in an ordinary
+   sync or release PR. Add `skip-changelog` to opt out. Maintainers curate
+   entries into a dated section at release.
 6. **Open a PR** against `main` with a clear description of what and why.
 
 ## Code Conventions
