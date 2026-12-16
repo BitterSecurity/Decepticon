@@ -2,7 +2,9 @@ package infracontrol
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -103,6 +105,35 @@ func TestComposeCommandEnv_NormalizesUnsetVars(t *testing.T) {
 	}
 	if !sawProject {
 		t.Error("ComposeCommandEnv must inject empty DECEPTICON_COMPOSE_PROJECT for the same reason")
+	}
+}
+
+func TestComposeCommandEnvRefreshesLiteLLMUserFromCurrentConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_LITELLM_USER", "")
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("DECEPTICON_LITELLM_USER=1234:2345\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		config, want string
+		wantErr      bool
+	}{
+		{config: "1234:2345", want: "DECEPTICON_LITELLM_USER=1234:2345"},
+		{config: "3456:4567", want: "DECEPTICON_LITELLM_USER=3456:4567"},
+		{config: "0:0", wantErr: true},
+	} {
+		if err := os.WriteFile(path, []byte("DECEPTICON_LITELLM_USER="+tc.config+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		env, err := ComposeCommandEnv()
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("config %q: error %v, want error %v", tc.config, err, tc.wantErr)
+		}
+		if !tc.wantErr && !slices.Contains(env, tc.want) {
+			t.Fatalf("config %q: missing %q", tc.config, tc.want)
+		}
 	}
 }
 
