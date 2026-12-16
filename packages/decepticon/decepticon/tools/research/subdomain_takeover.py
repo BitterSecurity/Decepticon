@@ -284,12 +284,6 @@ async def _http_fingerprint(
             if fingerprint.lower() in body.lower():
                 result["fingerprint_match"] = True
             return result
-        except RoeRefused as refused:
-            # A redirect out of scope is a refusal, not a probe result.
-            result["error"] = (
-                f"RoE refused redirect to {refused.host!r} ({refused.decision.reason_code})"
-            )
-            return result
         except httpx.HTTPError as exc:
             result["error"] = f"{type(exc).__name__}: {exc}"
             continue
@@ -384,7 +378,11 @@ async def check_subdomain_takeover(subdomain: str) -> str:
     result["service_match"] = service.service
 
     # ── HTTP fingerprint probe ──────────────────────────────────────────
-    probe = await _http_fingerprint(subdomain, service.fingerprint, rules)
+    try:
+        probe = await _http_fingerprint(subdomain, service.fingerprint, rules)
+    except RoeRefused as refused:
+        # A refused redirect is not evidence of a dangling resource.
+        return _json({"subdomain": subdomain, **refusal_dict(refused.host, refused.decision)})
     result["fingerprint_match"] = probe["fingerprint_match"]
     result["http_status"] = probe["status_code"]
 

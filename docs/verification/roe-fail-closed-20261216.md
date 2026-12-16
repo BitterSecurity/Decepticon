@@ -21,4 +21,13 @@ The installed `uv` printed an existing settings-discovery warning for `tool.uv.e
 
 Final current-source checks after merging main: the research plus core RoE suite passed with 619 tests and 3 existing deprecation warnings. `make ci-lint` passed, with zero basedpyright errors and 1,037 existing warnings.
 
+Final review found that a subdomain takeover probe could turn an RoE-refused
+redirect into an HTTP-error signal and incorrectly report a medium-confidence
+takeover. The refusal now exits the tool before confidence scoring. A mocked
+GitHub Pages CNAME and HTTP redirect test confirms one in-scope request, no
+second request to the refused destination, and a refusal result with no
+`takeover_possible` claim. The final research plus core RoE suite passed with
+620 tests and 3 existing deprecation warnings; Ruff check and format passed
+on the changed Python files.
+
 Final-head extension: the public `validate_credential()` helper now checks the same engagement RoE before constructing its HTTP client. An absent or empty scope raises `PermissionError`; the scanner maps a concurrent refusal to `unvalidated`. The direct-helper regression uses a mocked transport and asserts zero requests. `test_secret_scanner.py`: 33 passed, 3 existing deprecation warnings.

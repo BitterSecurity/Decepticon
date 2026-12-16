@@ -195,6 +195,35 @@ async def test_malformed_redirect_is_refused_without_second_request(_roe_workspa
     assert seen == ["https://target.test/"]
 
 
+@pytest.mark.asyncio
+async def test_takeover_redirect_refusal_is_not_scored_as_http_error(_roe_workspace: Path) -> None:
+    _write_roe(_roe_workspace, {"machine_enforcement": {"in_scope": ["target.test"]}})
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/latest"})
+
+    real_client = httpx.AsyncClient
+
+    def client_factory(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    with (
+        patch.object(subdomain_takeover, "_resolve_cname", return_value=["site.github.io"]),
+        patch.object(subdomain_takeover, "_check_nxdomain", return_value=False),
+        patch.object(subdomain_takeover.httpx, "AsyncClient", client_factory),
+    ):
+        out = json.loads(
+            await subdomain_takeover.check_subdomain_takeover.ainvoke({"subdomain": "target.test"})
+        )
+    assert out["scope"] == "refused"
+    assert out["reason_code"] == "FORBIDDEN_DESTINATION"
+    assert "takeover_possible" not in out
+    assert seen == ["https://target.test/"]
+
+
 @pytest.mark.parametrize("payload", [None, {"machine_enforcement": {"out_of_scope": ["x.test"]}}])
 @pytest.mark.asyncio
 async def test_secret_live_probes_skip_without_roe(_roe_workspace: Path, payload: object) -> None:
