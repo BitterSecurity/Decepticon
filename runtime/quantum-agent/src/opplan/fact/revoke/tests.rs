@@ -8,8 +8,11 @@ use crate::{
     agent::{AgentBuild, build_agent},
     engagement_backend::EngagementBackend,
 };
-use quantum_agent_harness::prelude::{ChatModel, FilesystemBackend, ModelInfo, messages};
+use quantum_agent_harness::prelude::{
+    ChatModel, FilesystemBackend, ModelInfo, RunOpts, Saver, invoke_v2, messages,
+};
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+use quantum_agent_harness::quantum_agent::pregel::Input;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 
 fn objective(id: &str) -> Value {
@@ -167,14 +170,22 @@ async fn graph_revocation_persists_transitive_invalidation_before_state_update()
         run_controls: None,
     })
     .unwrap();
-    let state = Arc::new(graph)
-        .invoke(json!({
+    let state = invoke_v2(
+        &Arc::new(graph),
+        &Saver::null(),
+        "revoke-fact",
+        Input::Value(json!({
             "messages":[{"role":"user","content":"revoke"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value;
+        })),
+        &RunOpts {
+            recursion_limit: 100,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap()
+    .value;
     assert_eq!(state["plan_revision"], 8, "{}", state["messages"]);
     assert_eq!(state["plan_facts"][0]["verified"], false);
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();

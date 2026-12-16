@@ -301,7 +301,12 @@ impl ChatModel for ParallelReconFileModel {
 
 #[tokio::test]
 async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
-    for (exists_before, tampered) in [(true, false), (false, false), (true, true)] {
+    for (exists_before, tampered, context_only) in [
+        (true, false, false),
+        (false, false, false),
+        (true, true, false),
+        (true, false, true),
+    ] {
         let root = tempfile::tempdir().unwrap();
         let plan_path = root.path().join("workspace/run-a/plan/opplan.json");
         std::fs::create_dir_all(plan_path.parent().unwrap()).unwrap();
@@ -380,11 +385,36 @@ async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
             "decepticon",
             Arc::new(GenericFakeChatModel::new([json!("ready")])),
         ));
-        invoke_v2(
-            &seed, &saver, "parallel-file-restore",
-            Input::Value(json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace/run-a"})),
-            &RunOpts::default(),
-        ).await.unwrap();
+        let run_opts = if context_only {
+            RunOpts {
+                context: Some(json!({"configurable":{"workspace_path":"/workspace/run-a"}})),
+                ..Default::default()
+            }
+        } else {
+            RunOpts::default()
+        };
+        let initial = if context_only {
+            json!({"messages":[{"role":"user","content":"start"}]})
+        } else {
+            json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace/run-a"})
+        };
+        let seeded = invoke_v2(
+            &seed,
+            &saver,
+            "parallel-file-restore",
+            Input::Value(initial),
+            &run_opts,
+        )
+        .await
+        .unwrap();
+        if context_only {
+            assert!(
+                seeded
+                    .value
+                    .get("workspace_path")
+                    .is_none_or(Value::is_null)
+            );
+        }
         update_state(
             &seed,
             &saver,
@@ -403,14 +433,36 @@ async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
             &saver,
             "parallel-file-restore",
             Input::Value(json!({"messages":[{"role":"user","content":"inspect"}]})),
-            &RunOpts::default(),
+            &run_opts,
         )
         .await;
         if tampered {
-            let error = outcome
-                .err()
-                .expect("same-revision disk tamper must block task");
-            assert!(error.to_string().contains("OPPLAN file differs"));
+            let blocked = outcome.unwrap().value;
+            assert!(
+                blocked["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| {
+                        message["content"]
+                            .as_str()
+                            .is_some_and(|text| text.contains("OPPLAN file conflicts"))
+                    })
+            );
+            assert_eq!(
+                blocked["search_recovery_events"]["parallel-file-restore:opplan:file-a"],
+                false
+            );
+            assert!(
+                !blocked["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| {
+                        message.get("tool_call_id") == Some(&json!("file-a"))
+                            || message.get("tool_call_id") == Some(&json!("file-b"))
+                    })
+            );
             assert_eq!(std::fs::read(&plan_path).unwrap(), original.as_bytes());
             continue;
         }
@@ -856,7 +908,10 @@ async fn coordinator_edits_commits_and_publishes_existing_checkpoint_draft() {
             "messages":[{"role":"user","content":"Commit the finding"}],
             "workspace_path":"/workspace/run-a"
         })),
-        &RunOpts::default(),
+        &RunOpts {
+            recursion_limit: 100,
+            ..Default::default()
+        },
     )
     .await
     .unwrap()

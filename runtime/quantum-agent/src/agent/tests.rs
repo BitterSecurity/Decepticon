@@ -981,6 +981,7 @@ async fn coordinator_delegates_parallel_specialist_calls() {
         Input::Value(json!({"messages":[{"role":"user","content":"Inspect host A."}],"workspace_path":"/workspace/run-a"})),
         &RunOpts {
             stream,
+            recursion_limit: 100,
             ..Default::default()
         },
         &mut |event| events.push(event),

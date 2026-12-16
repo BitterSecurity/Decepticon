@@ -485,7 +485,7 @@ impl Middleware for SearchCheckpointMiddleware {
     }
 
     fn can_jump_to(&self, hook: &str) -> Vec<&'static str> {
-        if hook == "before_model" {
+        if hook == "before_model" || hook == "after_model" {
             vec!["end"]
         } else {
             Vec::new()

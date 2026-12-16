@@ -66,6 +66,20 @@ fn same_plan(mut disk: Opplan, mut checkpoint: Opplan) -> bool {
     disk == checkpoint
 }
 
+fn task_call_ids(calls: &[messages::ToolCall]) -> Result<Vec<String>, Fail> {
+    calls
+        .iter()
+        .filter(|call| call.name == "task")
+        .map(|call| {
+            call.id
+                .as_ref()
+                .filter(|id| !id.is_empty())
+                .cloned()
+                .ok_or_else(|| baseline_error("Task dispatch requires a tool call identity"))
+        })
+        .collect()
+}
+
 pub(super) async fn capture_opplan_baseline(
     state: &Map<String, Value>,
     ctx: &NodeCtx,
@@ -83,19 +97,8 @@ pub(super) async fn capture_opplan_baseline(
         })
         .map(|message| messages::tool_calls(&message))
         .unwrap_or_default();
-    let call_ids = calls
-        .iter()
-        .filter(|call| call.name == "task")
-        .filter_map(|call| call.id.clone())
-        .collect::<Vec<_>>();
+    let call_ids = task_call_ids(&calls)?;
     if call_ids.is_empty() {
-        return Ok(None);
-    }
-    if state
-        .get("workspace_path")
-        .and_then(Value::as_str)
-        .is_none_or(str::is_empty)
-    {
         return Ok(None);
     }
     if state
@@ -108,27 +111,52 @@ pub(super) async fn capture_opplan_baseline(
     }
     let snapshot = Value::Object(state.clone());
     let plan = persist::from_state(&snapshot).map_err(baseline_error)?;
-    if plan.objectives.is_empty()
-        || !graph::inspect_plan(&plan.objectives, &plan.facts)
+    let valid_plan = !plan.objectives.is_empty()
+        && graph::inspect_plan(&plan.objectives, &plan.facts)
             .issues
-            .is_empty()
-    {
+            .is_empty();
+    let mut cx = BackendCx::new(&snapshot, ctx.store(), ctx.context().cloned());
+    if crate::engagement_backend::workspace_from_run(&cx).is_none() {
+        if valid_plan {
+            return Err(baseline_error(
+                "Task dispatch requires an engagement workspace",
+            ));
+        }
+        // The planned task tool will reject this unplanned, unscoped call.
+        return Ok(None);
+    }
+    if !valid_plan {
         return Err(baseline_error(
             "Task dispatch requires a valid protected OPPLAN",
         ));
     }
-    let mut cx = BackendCx::new(&snapshot, ctx.store(), ctx.context().cloned());
     let content = artifact_tools::download(backend, &mut cx, OPPLAN_PATH)
         .await
         .map_err(baseline_error)?;
+    let run_id = state
+        .get("search_state")
+        .and_then(Value::as_str)
+        .and_then(|raw| serde_json::from_str::<SearchSession>(raw).ok())
+        .map(|session| session.run_id)
+        .unwrap_or_else(|| ctx.info().thread_id.clone());
     let content = match content {
         Some(bytes) => {
-            let disk: Opplan = serde_json::from_slice(&bytes)
-                .map_err(|_| baseline_error("OPPLAN file is invalid before task dispatch"))?;
-            if !same_plan(disk, plan) {
-                return Err(baseline_error(
-                    "OPPLAN file differs from protected checkpoint before task dispatch",
-                ));
+            let compatible =
+                serde_json::from_slice::<Opplan>(&bytes).is_ok_and(|disk| same_plan(disk, plan));
+            if !compatible {
+                let key = format!("{run_id}:opplan:{}", call_ids[0]);
+                return Ok(Some(vec![
+                    ("search_recovery_events".into(), json!({(key):false})),
+                    (
+                        "messages".into(),
+                        json!([messages::ai(
+                            "OPPLAN file conflicts with the protected checkpoint; task dispatch stopped until the file is repaired.",
+                            None,
+                            &[],
+                        )]),
+                    ),
+                    ("jump_to".into(), json!("end")),
+                ]));
             }
             bytes
         }
@@ -143,12 +171,6 @@ pub(super) async fn capture_opplan_baseline(
             bytes
         }
     };
-    let run_id = state
-        .get("search_state")
-        .and_then(Value::as_str)
-        .and_then(|raw| serde_json::from_str::<SearchSession>(raw).ok())
-        .map(|session| session.run_id)
-        .unwrap_or_else(|| ctx.info().thread_id.clone());
     let baseline = OpplanBaseline {
         run_id,
         call_ids,
@@ -250,12 +272,18 @@ pub(super) async fn restore_opplan_baseline(
         }
     } else {
         updates.push((OPPLAN_BASELINE.into(), Value::Null));
-        if state
+        let resolved = state
             .get("search_recovery_events")
-            .and_then(|value| value.get(&key))
-            == Some(&Value::Bool(false))
-        {
-            updates.push(("search_recovery_events".into(), json!({(key):true})));
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|events| events.iter())
+            .filter(|(event, pending)| {
+                event.contains(":opplan:") && **pending == Value::Bool(false)
+            })
+            .map(|(event, _)| (event.clone(), Value::Bool(true)))
+            .collect::<Map<String, Value>>();
+        if !resolved.is_empty() {
+            updates.push(("search_recovery_events".into(), Value::Object(resolved)));
         }
     }
     Ok(Some(updates))
@@ -600,7 +628,7 @@ pub(super) fn clear_recovery_after_publish(
         .and_then(Value::as_object)
         .into_iter()
         .flat_map(|events| events.iter())
-        .filter(|(_, resolved)| *resolved == &Value::Bool(false))
+        .filter(|(key, resolved)| !key.contains(":opplan:") && *resolved == &Value::Bool(false))
         .map(|(key, _)| (key.clone(), Value::Bool(true)))
         .collect::<Map<String, Value>>();
     if !cleared.is_empty() {
@@ -856,6 +884,17 @@ mod tests {
             serde_json::from_value(cases["committed_registry"].clone()).unwrap();
         let id = registry.artifacts.values().next().unwrap().document_uuid;
         (registry, id)
+    }
+
+    #[test]
+    fn task_call_identity_is_required_before_baseline_capture() {
+        let mut missing = messages::ToolCall::new("task", json!({}), "present");
+        missing.id = None;
+        assert!(task_call_ids(&[missing]).is_err());
+        let empty = messages::ToolCall::new("task", json!({}), "");
+        assert!(task_call_ids(&[empty]).is_err());
+        let ordinary = messages::ToolCall::new("read_file", json!({}), "");
+        assert!(task_call_ids(&[ordinary]).unwrap().is_empty());
     }
 
     #[test]
