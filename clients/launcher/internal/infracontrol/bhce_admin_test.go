@@ -33,6 +33,9 @@ func TestPrepareBHCEAdminForActivation(t *testing.T) {
 			if (err != nil) != tc.wantError {
 				t.Fatalf("error = %v, want error %v", err, tc.wantError)
 			}
+			if tc.name == "installed legacy" && (!strings.Contains(err.Error(), "refusing ad activation") || strings.Contains(err.Error(), "BHCE_RECREATE_DEFAULT_ADMIN=true")) {
+				t.Fatalf("legacy recovery guidance must fail closed without promising an unverified reset: %v", err)
+			}
 			if tc.wantNew && (secret == "" || secret == legacy) {
 				t.Fatal("legacy admin secret was not replaced")
 			}
