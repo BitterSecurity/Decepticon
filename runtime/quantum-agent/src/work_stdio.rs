@@ -357,12 +357,17 @@ async fn dispatch(
             request_id,
             candidate_id,
             displayed_sha,
-        } => Ok(Payload::RunStart(
-            starts
-                .start(id(&raw)?, request_id, candidate_id, displayed_sha)
+        } => {
+            let work_id = id(&raw)?;
+            let status = match starts
+                .start(work_id, request_id.clone(), candidate_id, displayed_sha)
                 .await
-                .map_err(error)?,
-        )),
+            {
+                Ok(status) => status,
+                Err(code) => StartStatus::Rejected { request_id, code },
+            };
+            Ok(Payload::RunStart(status))
+        }
         Request::RunStartStatus {
             id: raw,
             request_id,
@@ -436,4 +441,36 @@ pub async fn serve(store: WorkStore) -> std::io::Result<()> {
     }
     starts.shutdown().await;
     Ok(())
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn invalid_start_is_a_definite_rejection_receipt() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let engine = IntakeEngine::from_env(store.clone());
+        let starts = StartCoordinator::new(store.clone());
+        let request_id = uuid::Uuid::new_v4().to_string();
+        let result = dispatch(
+            &store,
+            &engine,
+            &starts,
+            Request::RunStart {
+                id: "work-550e8400-e29b-41d4-a716-446655440000".into(),
+                request_id: request_id.clone(),
+                candidate_id: "invalid".into(),
+                displayed_sha: "0".repeat(64),
+            },
+        )
+        .await
+        .unwrap_or_else(|_| panic!("valid work ID must yield a Start receipt"));
+        let wire = serde_json::to_value(Reply::Ok { ok: result }).unwrap();
+        assert_eq!(wire["ok"]["state"], "rejected");
+        assert_eq!(wire["ok"]["request_id"], request_id);
+        assert_eq!(wire["ok"]["code"], "invalid_input");
+        starts.shutdown().await;
+    }
 }

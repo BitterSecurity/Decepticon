@@ -179,7 +179,7 @@ export function App() {
   }, [selectedId, run?.state, runEvents]);
 
   useEffect(() => {
-    if (!selectedId || !startMarker || workDemo || startStatus?.state === "rejected") return;
+    if (!selectedId || !startMarker || workDemo || run || startStatus?.state === "rejected" || startStatus?.state === "claimed") return;
     const id = selectedId;
     const generation = selection.current;
     const poll = async () => {
@@ -193,7 +193,12 @@ export function App() {
     void poll();
     const timer = window.setInterval(() => void poll(), 2000);
     return () => window.clearInterval(timer);
-  }, [selectedId, startMarker?.requestId, startStatus?.state, workDemo]);
+  }, [selectedId, startMarker?.requestId, startStatus?.state, run?.intent_id, workDemo]);
+
+  useEffect(() => {
+    if (!selectedId || startStatus?.state !== "claimed" || run) return;
+    void readRun(selectedId, selection.current, 0, true);
+  }, [selectedId, startStatus?.state, run?.intent_id]);
 
   async function selectWork(id: string, fromRefresh = false) {
     if (!fromRefresh) { ++listGeneration.current; setLoading(false); }
