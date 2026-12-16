@@ -4,6 +4,8 @@ import { LegacyPreview } from "./app";
 import { coordinator } from "./avatars";
 import { RoeReviewCard } from "./roe-review-card";
 import { WorkGlassUnderlay } from "./glass/underlay";
+import { ConnectionSettings } from "./connection-settings";
+import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
 import { createWork, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
@@ -15,6 +17,7 @@ const statusText: Record<Work["state"], string> = {
 const PENDING_KEY = "decepticon-desktop-work-pending-v1";
 const PENDING_TURN_KEY = "decepticon-desktop-intake-pending-v1";
 const START_KEY = "decepticon-desktop-run-start-v1";
+const settingsPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).has("connections-preview");
 type StartMarker = { workId: string; requestId: string; candidateId: string; sha: string };
 function savedStart(id: string): StartMarker | null {
   try {
@@ -67,6 +70,9 @@ async function readTimeline(id: string): Promise<IntakeTurn[]> {
 
 export function App() {
   const [legacy, setLegacy] = useState(false);
+  const [connection, setConnection] = useState<ConnectionStatus | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRequired, setSettingsRequired] = useState(false);
   const [works, setWorks] = useState<Work[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [first, setFirst] = useState<FirstMessage | null>(null);
@@ -248,7 +254,19 @@ export function App() {
     finally { if (generation === listGeneration.current) setLoading(false); }
   }
 
-  useEffect(() => { void refresh(true); }, []);
+  useEffect(() => {
+    if (workDemo) { void refresh(true); if (settingsPreview) setSettingsOpen(true); return; }
+    void readConnection().then(status => {
+      setConnection(status);
+      if (status.ready) void refresh(true);
+      else { setLoading(false); setSettingsRequired(true); setSettingsOpen(true); }
+    }).catch(cause => {
+      setLoading(false);
+      setError(`Local connections need attention. ${failure(cause)}`);
+      setSettingsRequired(true);
+      setSettingsOpen(true);
+    });
+  }, []);
 
   useEffect(() => {
     if (legacy) {
@@ -462,7 +480,7 @@ export function App() {
           </button>)}
         {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
       </div>
-      <div className="work-rail-footer">{import.meta.env.DEV && <button ref={legacyButton} type="button" onClick={() => setLegacy(true)}>Open session preview <span aria-hidden="true">↗</span></button>}<small>{workDemo ? "Browser demo · session only" : "Private to this device"}</small></div>
+      <div className="work-rail-footer">{!workDemo && <button type="button" onClick={() => setSettingsOpen(true)}>Connections <span aria-hidden="true">↗</span></button>}{import.meta.env.DEV && <button ref={legacyButton} type="button" onClick={() => setLegacy(true)}>Open session preview <span aria-hidden="true">↗</span></button>}<small>{workDemo ? "Browser demo · session only" : "Private to this device"}</small></div>
     </nav>
 
     <main className="work-main" id="work-main">
@@ -495,5 +513,13 @@ export function App() {
         <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
       </div>
     </aside>
+    {settingsOpen && (!workDemo || settingsPreview) && <ConnectionSettings key={`${connection?.source ?? "new"}-${connection?.profile?.model_base_url ?? ""}`} status={connection} required={settingsRequired} previewOnly={settingsPreview} onClose={() => setSettingsOpen(false)} onSaved={status => {
+      setConnection(status);
+      if (!status.restart_required) {
+        setSettingsRequired(false);
+        setSettingsOpen(false);
+        void refresh(true);
+      }
+    }} />}
   </div>;
 }
