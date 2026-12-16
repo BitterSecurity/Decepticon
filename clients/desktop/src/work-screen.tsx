@@ -825,9 +825,11 @@ export function App() {
       <AgentAvatar definition={coordinator} color="#e77968" size={46} label="Decepticon coordinator" still />
       <button ref={worksTrigger} type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={event => { if (worksOpen) closeWorksDrawer(); else { worksReturn.current = event.currentTarget; setWorksOpen(true); } }}><span aria-hidden="true">▦</span><span>Works</span></button>
       <button type="button" aria-label="New work" disabled={busy} onClick={() => { newWork(); if (worksOpen) closeWorksDrawer(); }}><span aria-hidden="true">＋</span><span>New work</span></button>
-      <button type="button" aria-label="Conversation" aria-current={workView === "conversation" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("conversation")}><span aria-hidden="true">◌</span><span>Chat</span></button>
-      <button type="button" aria-label="Findings" aria-current={workView === "findings" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("findings")}><span aria-hidden="true">◇</span><span>Findings</span></button>
-      <button type="button" aria-label="Browser captures" aria-current={workView === "browser" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("browser")}><span aria-hidden="true">▣</span><span>Browser</span></button>
+      <div className="work-icon-navigation" data-view={workView} data-selected={Boolean(selected)}>
+        <button type="button" aria-label="Conversation" aria-current={workView === "conversation" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("conversation")}><span aria-hidden="true">◌</span><span>Chat</span></button>
+        <button type="button" aria-label="Findings" aria-current={workView === "findings" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("findings")}><span aria-hidden="true">◇</span><span>Findings</span></button>
+        <button type="button" aria-label="Browser captures" aria-current={workView === "browser" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("browser")}><span aria-hidden="true">▣</span><span>Browser</span></button>
+      </div>
       <span className="work-icon-rail-spacer" />
       <div className="work-atmosphere" role="radiogroup" aria-label="Atmosphere">{(["local-time", "day", "dusk", "night"] as const).map((mode, index, stops) => <button key={mode} type="button" role="radio" aria-label={mode === "local-time" ? "Local time" : mode[0].toUpperCase() + mode.slice(1)} aria-checked={atmosphere === mode} tabIndex={atmosphere === mode ? 0 : -1} onClick={() => setAtmosphere(mode)} onKeyDown={event => {
         const next = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index + 1) % stops.length : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index + stops.length - 1) % stops.length : event.key === "Home" ? 0 : event.key === "End" ? stops.length - 1 : -1;

@@ -164,6 +164,34 @@
 .work-icon-rail button span:last-child { overflow: hidden; white-space: nowrap; opacity: 0; transition: opacity .15s ease; }
 .rail-expanded .work-icon-rail button span:last-child { opacity: 1; }
 .work-icon-rail button[aria-current="page"] { background: #ffffff22; color: #ffe1d5; }
+.work-icon-navigation { position: relative; display: grid; gap: 5px; width: 100%; }
+.work-icon-navigation::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 42px;
+  content: "";
+  border: 1px solid #ffffff4a;
+  border-radius: 12px;
+  background: linear-gradient(170deg, #f2e8e22e, #c8a9a217);
+  box-shadow: inset 0 1px #ffffff63, 0 3px 9px #0b101735;
+  backdrop-filter: blur(3px) saturate(115%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 210ms cubic-bezier(.2,.75,.25,1), opacity 150ms ease-out;
+}
+.work-icon-navigation[data-selected="true"]::before { opacity: 1; }
+.work-icon-navigation[data-view="findings"]::before { transform: translateY(47px); }
+.work-icon-navigation[data-view="browser"]::before { transform: translateY(94px); }
+.work-icon-navigation > button { position: relative; background: transparent; }
+.work-icon-navigation > button[aria-current="page"] { background: transparent; color: #ffe1d5; font-weight: 600; }
+.work-icon-navigation > button:not([aria-current]):hover:not(:disabled) { background: #ffffff17; }
+@media (prefers-reduced-motion: reduce) { .work-icon-navigation::before { transition: none; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .work-icon-navigation::before { display: none; }
+  .work-icon-navigation > button[aria-current="page"] { background: #ffffff28; border-color: currentColor; }
+}
 .work-atmosphere { display: grid; gap: 2px; margin-top: auto; }
 .work-atmosphere button { height: 28px; min-height: 28px; }
 .work-atmosphere button span:first-child { font-size: 17px; }
