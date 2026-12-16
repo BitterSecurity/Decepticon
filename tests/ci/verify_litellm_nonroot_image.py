@@ -48,6 +48,9 @@ def main(image: str) -> None:
         credential = Path(tmp) / "auth.json"
         credential.write_text('{"fixture": true}\n')
         credential.chmod(0o600)
+        claude_credential = Path(tmp) / "claude.credentials.json"
+        claude_credential.write_text('{"claude_fixture": true}\n')
+        claude_credential.chmod(0o600)
         host_user = f"{os.getuid()}:{os.getgid()}"
         observed = docker(
             "run",
@@ -59,6 +62,8 @@ def main(image: str) -> None:
             "--mount",
             f"type=bind,source={credential},target=/run/decepticon/codex.auth.json,readonly",
             "--mount",
+            f"type=bind,source={claude_credential},target=/run/decepticon/claude.credentials.json,readonly",
+            "--mount",
             f"type=bind,source={Path.cwd() / 'config/litellm.yaml'},target=/app/config.yaml,readonly",
             "--entrypoint",
             "sh",
@@ -67,6 +72,9 @@ def main(image: str) -> None:
             "python -c 'from pathlib import Path; "
             'assert Path("/run/decepticon/codex.auth.json").read_text() '
             '== "{\\"fixture\\": true}\\n"\'; '
+            "python -c 'from pathlib import Path; "
+            'assert Path("/run/decepticon/claude.credentials.json").read_text() '
+            '== "{\\"claude_fixture\\": true}\\n"\'; '
             'python -c \'import sys; sys.path.insert(0, "/app"); '
             "from litellm_dynamic_config import write_dynamic_config; "
             'write_dynamic_config("/app/config.yaml", '
@@ -84,8 +92,12 @@ def main(image: str) -> None:
                 host_user,
                 "--env",
                 "CODEX_AUTH_PATH=/run/decepticon/codex.auth.json",
+                "--env",
+                "CLAUDE_CODE_CREDENTIALS_PATH=/run/decepticon/claude.credentials.json",
                 "--mount",
                 f"type=bind,source={credential},target=/run/decepticon/codex.auth.json,readonly",
+                "--mount",
+                f"type=bind,source={claude_credential},target=/run/decepticon/claude.credentials.json,readonly",
                 "--entrypoint",
                 "python",
                 image,

@@ -26,8 +26,8 @@ publication, or OSS release is claimed.
   default `USER 10001:10001`.
 - `python3 tests/ci/verify_litellm_nonroot_image.py
   decepticon-litellm:1390-amd64-candidate2` passed. It executed the Prisma
-  CLI, matching schema engine, and query engine as non-root; read a fake
-  `0600` credential at the mapped host UID; rejected the same file under a
+  CLI, matching schema engine, and query engine as non-root; read fake
+  `0600` Claude and Codex credentials at the mapped host UID; rejected the Codex file under a
   mismatched UID; wrote generated config as `0600` in a private directory;
   accepted `/dev/null` as an absent optional credential; and found the image
   healthcheck.
@@ -70,6 +70,12 @@ merged head, the same three-package Go test command passed again, and a
 rendered Compose config retained UID `1000:1000`, the readiness check, and
 two individual credential mounts. The arm64 disposable stack was removed;
 the candidate2 images remain as the latest verified local artifacts.
+
+The exact merged-head image verifier was rerun on the amd64 candidate after
+adding both credential mounts to its selected-user check. It passed, as did
+Ruff check/format and `git diff --check`. The earlier arm64 verifier and
+database readiness results used the same image bytes; its verifier did not
+mount a second Claude fixture.
 
 ## Limits and next checks
 

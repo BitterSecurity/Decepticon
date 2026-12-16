@@ -14,6 +14,11 @@ export DECEPTICON_LITELLM_USER="$(id -u):$(id -g)"
 docker compose up -d
 ```
 
+If the launcher or opscontrol daemon will also manage that Compose project,
+record the same value in `$DECEPTICON_HOME/.env`. Those processes reload the
+file for each Compose call, so a shell-only override does not change their
+runtime identity.
+
 The value must contain two positive numeric IDs. A direct Compose launch with
 an unreadable private credential file fails at startup with an error naming the
 credential environment variable. Do not change a host credential file to a
