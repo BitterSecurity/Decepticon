@@ -1,0 +1,44 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod owned;
+mod quantum;
+mod work;
+
+use tauri::{Manager, path::BaseDirectory};
+
+fn main() {
+    tauri::Builder::default()
+        .manage(owned::OwnedRuntime::default())
+        .setup(|app| {
+            let binary = app.path().resolve(
+                if cfg!(windows) {
+                    "work_server.exe"
+                } else {
+                    "work_server"
+                },
+                BaseDirectory::Resource,
+            )?;
+            app.manage(work::WorkRuntime::with_resource(binary));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            owned::owned_connect,
+            owned::owned_sessions,
+            owned::owned_transcript,
+            owned::owned_start_planning,
+            owned::owned_run_status,
+            owned::owned_cancel_run,
+            owned::owned_status,
+            owned::owned_disconnect,
+            owned::owned_forget_exited,
+            work::work_create,
+            work::work_list,
+            work::work_get,
+            work::work_first_message,
+            work::work_provision,
+            work::work_intake_send,
+            work::work_timeline
+        ])
+        .run(tauri::generate_context!())
+        .expect("Decepticon desktop failed to start");
+}
