@@ -30,6 +30,31 @@ pub(super) struct RoePreflight {
     authorized_window_count: usize,
 }
 
+pub(crate) struct ReviewedPreflight {
+    pub sha256: String,
+    pub policy_sha256: String,
+}
+
+/// The desktop approval path accepts only full reviewed RoE documents.
+/// Legacy direct-machine documents remain valid only for the read-only API.
+pub(crate) async fn preflight_reviewed(
+    body: &[u8],
+    expected_slug: &str,
+) -> Result<ReviewedPreflight, String> {
+    let Json(result) = preflight_roe(Bytes::copy_from_slice(body))
+        .await
+        .map_err(|(_, Json(error))| error.detail)?;
+    if !matches!(result.document_kind, RoeDocumentKind::ReviewedOperator)
+        || result.engagement_name != expected_slug
+    {
+        return Err("reviewed RoE must match the selected work".into());
+    }
+    Ok(ReviewedPreflight {
+        sha256: result.sha256,
+        policy_sha256: result.policy_sha256,
+    })
+}
+
 fn valid_engagement_name(name: &str) -> bool {
     name.len() <= 128
         && name
@@ -318,4 +343,42 @@ pub(super) async fn preflight_roe(body: Bytes) -> Result<Json<RoePreflight>, Roe
         out_of_scope: normalized.out_of_scope,
         authorized_window_count,
     }))
+}
+
+#[cfg(test)]
+mod reviewed_work_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn reviewed_work_rejects_go_direct_document_and_wrong_identity() {
+        let direct = include_bytes!(
+            "../../../../packages/decepticon-core/tests/testdata/go-direct-roe.json"
+        );
+        assert!(preflight_reviewed(direct, "work-123").await.is_err());
+        let mut reviewed: Value = serde_json::from_slice(direct).unwrap();
+        reviewed["client"] = json!("Synthetic client");
+        reviewed["authorization_reference"] = json!("Synthetic authorization");
+        reviewed["start_date"] = json!("2026-12-15");
+        reviewed["end_date"] = json!("2026-12-22");
+        reviewed["testing_window"] = json!("UTC dates");
+        reviewed["engagement_type"] = json!("external");
+        reviewed["in_scope"] = json!([
+            {"target": "example.test", "type": "target"},
+            {"target": "app.example.test", "type": "target"}
+        ]);
+        reviewed["out_of_scope"] = json!([{"target": "admin.example.test", "type": "target"}]);
+        let bytes = serde_json::to_vec(&reviewed).unwrap();
+        assert!(preflight_reviewed(&bytes, "work-other").await.is_err());
+        assert!(preflight_reviewed(&bytes, "work-123").await.is_ok());
+        reviewed["machine_enforcement"]["authorized_windows"] = json!([{
+            "start": "2026-12-15T00:30:00+01:00",
+            "end": "2026-12-15T01:00:00+01:00"
+        }]);
+        assert!(
+            preflight_reviewed(&serde_json::to_vec(&reviewed).unwrap(), "work-123")
+                .await
+                .is_err()
+        );
+    }
 }
