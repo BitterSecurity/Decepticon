@@ -11,6 +11,7 @@ use crate::opplan::ObjectiveStatus;
 
 pub mod artifact_tools;
 pub mod runtime;
+pub mod specialist_return;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Version2;

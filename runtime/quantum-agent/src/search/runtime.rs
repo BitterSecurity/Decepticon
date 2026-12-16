@@ -17,14 +17,14 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use super::artifact_tools;
 use super::{SearchEvents, SearchSession, merge_search_events};
+use super::{artifact_tools, specialist_return};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
 pub struct SearchCheckpointMiddleware;
 
-const PROTECTED: [&str; 7] = [
+pub(super) const PROTECTED: [&str; 7] = [
     "artifact_registry",
     "search_state",
     "search_turn_active",
@@ -500,7 +500,37 @@ impl Middleware for SearchCheckpointMiddleware {
                             _ => {}
                         }
                     }
-                    execute(request).await
+                    let request_is_task = request.tool_call.name == "task";
+                    let handoff = if request_is_task {
+                        let session = request
+                            .state
+                            .get("search_state")
+                            .and_then(Value::as_str)
+                            .and_then(|raw| serde_json::from_str::<SearchSession>(raw).ok());
+                        let task_id = request
+                            .tool_call
+                            .args
+                            .get("task_id")
+                            .and_then(Value::as_str);
+                        match (session, task_id) {
+                            (Some(session), Some(task_id)) => {
+                                Some(specialist_return::TaskHandoff {
+                                    run_id: session.run_id,
+                                    call_id: request.runtime.tool_call_id.clone(),
+                                    task_id: task_id.to_owned(),
+                                })
+                            }
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
+                    let result = execute(request).await?;
+                    Ok(if request_is_task {
+                        specialist_return::accept_return(result, handoff.as_ref())
+                    } else {
+                        result
+                    })
                 })
             },
         ))
