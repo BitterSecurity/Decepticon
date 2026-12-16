@@ -24,7 +24,7 @@ For a work, at most one nonterminal intent may exist. `client_request_id` is a b
 
 `request_run_intent(work_id, request_id, displayed_candidate_id, displayed_sha)` checks the current published approval, latest completed intake turn, safe workspace, and active authorized time window. It compares the exact candidate and displayed digest with the operator's view, then inserts or returns the bound intent inside a transaction. It repeats the protected snapshot/window after the transaction before returning, so an intervening drift fails closed. A retry for an already committed intent does not create a second row. A failed or ambiguous response requires reading the intent by request ID; the UI must not generate a new ID for an automatic retry.
 
-`run_intent_at(id, now)` is a read-only gate for the future runner. It checks the intent is `Pending`, repeats `admission_window_at`, and compares every binding field. The runner must still verify the live OpenShell identity, image, policy, gateway, and time immediately before every target-facing operation. The intent ID is an identifier, not a bearer token.
+`run_intent_at(id, now)` is a non-granting gate for the future runner. It checks the intent is `Pending`, repeats `admission_window_at`, and compares every binding field. Path reconciliation inside `admission_window_at` may record a work conflict; the gate never creates a sandbox or dispatches a tool. The runner must still verify the live OpenShell identity, image, policy, gateway, and time immediately before every target-facing operation. The intent ID is an identifier, not a bearer token.
 
 ## Unit and rollout sequence
 
