@@ -13,11 +13,11 @@ use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
 
 const BINDING_LABEL: &str = "decepticon-binding";
 const DEFAULT_IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox:latest";
-const RPC_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const READY_TIMEOUT: Duration = Duration::from_secs(120);
 const READY_POLL: Duration = Duration::from_millis(500);
 
-fn create_request(
+pub(crate) fn create_request(
     name: &str,
     workspace: &str,
     binding_digest: &str,
@@ -73,7 +73,11 @@ pub(crate) async fn get_sandbox(
     }
 }
 
-async fn await_ready(client: &OpenShellClient, name: &str, workspace: &str) -> Result<(), String> {
+pub(crate) async fn await_ready(
+    client: &OpenShellClient,
+    name: &str,
+    workspace: &str,
+) -> Result<(), String> {
     let deadline = tokio::time::Instant::now() + READY_TIMEOUT;
     loop {
         let sandbox = get_sandbox(client, name, workspace)

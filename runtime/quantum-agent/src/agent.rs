@@ -1,5 +1,6 @@
 //! Decepticon role graph assembly over Quantum Agent Harness.
 
+pub mod intake;
 pub mod prompt;
 
 use std::sync::Arc;
