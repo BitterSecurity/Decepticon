@@ -159,7 +159,12 @@ async fn existing_home_acl_is_not_rewritten() {
     let home = root.path().join("existing-home");
     fs::create_dir(&home).unwrap();
     let before = acl_bytes(&home);
-    let _store = WorkStore::open(&home).await.unwrap();
+    let store = WorkStore::open(&home).await.unwrap();
+    let work = store
+        .create_from_first_message("existing-home-provision", "Inspect scope")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap().unwrap();
     assert_eq!(acl_bytes(&home), before);
     assert_private_acl(&home.join("state"), true);
 }
