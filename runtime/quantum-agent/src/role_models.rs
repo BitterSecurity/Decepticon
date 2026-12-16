@@ -632,14 +632,16 @@ mod tests {
             "DECEPTICON_DESKTOP_MODEL",
             "DECEPTICON_QUANTUM_MODEL",
         ] {
-            let unavailable = fixture(&[(key, "local/unavailable")]);
+            let unavailable_entries = [(key, "local/unavailable")];
+            let unavailable = fixture(&unavailable_entries);
             assert!(
                 RoleModelCatalog::builtin()
                     .resolve_with_routes(&unavailable, &routes)
                     .is_err(),
                 "{key} must be advertised by LiteLLM"
             );
-            let available = fixture(&[(key, "local/available")]);
+            let available_entries = [(key, "local/available")];
+            let available = fixture(&available_entries);
             let selected = RoleModelCatalog::builtin()
                 .resolve_with_routes(&available, &routes)
                 .expect("advertised forced route");
