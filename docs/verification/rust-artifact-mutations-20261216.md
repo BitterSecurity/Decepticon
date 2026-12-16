@@ -36,8 +36,12 @@ suite passed 8/8 with `bash scripts/dev-rust.sh --focused test -p
 decepticon-quantum-runtime --lib search::artifact_tools::tests::`. This covers
 create-only revision snapshots, equal retry and conflict behavior, exact
 fallback response paths, and the Python-recorded publication bytes. The
-development-state and transfer-boundary integration checks are pending on this
-combined branch. This is local source verification; no live OpenShell service
+development-state server suite passed 5/5 with
+`bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --bin
+server development_state_`. The transfer and workspace boundary suite passed
+10/10 with `bash scripts/dev-rust.sh --focused test -p
+decepticon-quantum-runtime --lib engagement_backend::tests::` on this combined
+branch. This is local source verification; no live OpenShell service
 was available.
 
 ### Stacked create-only publication integration
@@ -93,7 +97,8 @@ API run with an OpenShell-admitted workspace is still required before this unit
 is represented as operational parity. The create-only primitive removes the generic upload path for admitted OpenShell snapshots, but live workload behavior and the SaaS GCS path remain unresolved ([issue #1396](https://github.com/BitterSecurity/Decepticon/issues/1396));
 the shared transfer-response boundary fix ([PR #1395](https://github.com/BitterSecurity/Decepticon/pull/1395))
 and development workspace fix ([PR #1400](https://github.com/BitterSecurity/Decepticon/pull/1400))
-are merged into this branch. Their focused integration checks are pending.
+are merged into this branch. Their focused integration checks passed as
+recorded above.
 At this measurement, the host had no OpenShell CLI and no listener on the
 configured gateway's usual port 8080. The development API can use its
 `StateBackend`, but that does not establish OpenShell file persistence.
