@@ -76,6 +76,18 @@ func TestRejectPersistedBHCERecreateUsesSelectedRuntime(t *testing.T) {
 	}
 }
 
+func TestBHCERecreateEnvCaseInsensitive(t *testing.T) {
+	for _, env := range [][]string{
+		{"BHE_RECREATE_DEFAULT_ADMIN=TRUE"},
+		{"bhe_Recreate_Default_Admin=true"},
+		{"bhe_recreate_default_admin=false", "BHE_RECREATE_DEFAULT_ADMIN=TRUE"},
+	} {
+		if !bhceRecreateEnabled(env) {
+			t.Fatalf("recreate flag bypassed: %v", env)
+		}
+	}
+}
+
 func TestInstalledBHCEAdminMatchesPersistedDigest(t *testing.T) {
 	const secret = "private-admin-secret"
 	salt := []byte("0123456789abcdef")
