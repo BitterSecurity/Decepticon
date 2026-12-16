@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed guarded desktop daemon startup prerequisite ([PR pending]): accept an exact sandbox name and a required admission check before and after each single daemon command. The legacy CLI/TUI path retains its derived sandbox name and repeats RoE hash and live-policy checks. No desktop Start action or work transport is connected; Rust and native OpenShell verification remain pending. [Local verification](docs/verification/chat-work-guarded-daemon-starter-20261216.md).
+
 - Proposed work-run failure prerequisite ([PR pending]): add a generation-scoped `Claimed → NeedsAttention` transition so a stale setup worker cannot change another run. This does not start the daemon or expose desktop execution. Rust tests are blocked by the local build-slot space floor; no OSS release. [Design](docs/design/chat-work-daemon-bridge.md) and [verification](docs/verification/chat-work-daemon-bridge-20261216.md).
 
 - Proposed desktop live run admission prerequisite ([PR pending]): recheck a claimed work's exact approval and time window alongside the one existing OpenShell sandbox's owner, image, effective policy and runtime identity. The reader is not connected to a transport, graph or desktop Start control. Focused Rust tests await build-slot headroom; no OSS release. [Design](docs/design/chat-work-live-admission.md) and [verification](docs/verification/chat-work-live-admission-20261216.md).

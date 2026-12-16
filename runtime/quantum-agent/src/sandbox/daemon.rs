@@ -1,11 +1,12 @@
 //! Start the retained session daemon inside a verified OpenShell workload.
 
-use std::time::Duration;
+use std::{future::Future, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::StreamExt;
 use openshell_sdk::{OpenShellClient, raw};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use super::admission::{check_approval_hash, verify_live_runtime};
 use super::policy::compiled_to_proto;
@@ -20,9 +21,29 @@ const EXEC_TIMEOUT: Duration = Duration::from_secs(15);
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
 const READY_POLL: Duration = Duration::from_millis(500);
 
+#[derive(Debug)]
 struct ExecResult {
     stdout: Vec<u8>,
     exit_code: i32,
+}
+
+async fn guarded_command<G, GF, E, EF>(guard: &G, execute: E) -> Result<ExecResult, String>
+where
+    G: Fn() -> GF,
+    GF: Future<Output = Result<(), String>>,
+    E: FnOnce() -> EF,
+    EF: Future<Output = Result<ExecResult, String>>,
+{
+    guard().await?;
+    let result = execute().await;
+    let checked = guard().await;
+    match result {
+        Err(error) => Err(error),
+        Ok(value) => {
+            checked?;
+            Ok(value)
+        }
+    }
 }
 
 /// One raw authenticated exec attempt. A failed stream can follow a
@@ -142,44 +163,79 @@ pub async fn start_managed_daemon(
     )?;
     let compiled = compiled_to_proto(&policy.compiled)?;
     let roe_path = policy.workspace.join("plan/roe.json");
-    check_approval_hash(&roe_path, &policy.approval_hash)?;
-    verify_live_runtime(client, &name, workspace, &digest, &compiled).await?;
+    let guard = || async {
+        check_approval_hash(&roe_path, &policy.approval_hash)?;
+        verify_live_runtime(client, &name, workspace, &digest, &compiled).await?;
+        Ok(())
+    };
+    start_managed_daemon_in_sandbox(
+        client,
+        workspace,
+        &name,
+        &policy.approved_roe,
+        &policy.approval_hash,
+        guard,
+    )
+    .await
+}
+
+/// The caller owns this exact sandbox identity and must supply a live admission
+/// check. No command is sent when admission fails.
+pub async fn start_managed_daemon_in_sandbox<G, GF>(
+    client: &OpenShellClient,
+    workspace: &str,
+    name: &str,
+    approved_roe: &[u8],
+    approval_hash: &str,
+    guard: G,
+) -> Result<(), String>
+where
+    G: Fn() -> GF,
+    GF: Future<Output = Result<(), String>>,
+{
+    if workspace.is_empty() || name.is_empty() {
+        return Err("OpenShell daemon sandbox identity is missing".into());
+    }
+    if format!("{:x}", Sha256::digest(approved_roe)) != approval_hash {
+        return Err("Approved scope hash changed before daemon startup".into());
+    }
     let wire = serde_json::to_vec(&json!({
-        "roe_b64": STANDARD.encode(&policy.approved_roe),
-        "roe_sha256": policy.approval_hash,
+        "roe_b64": STANDARD.encode(approved_roe),
+        "roe_sha256": approval_hash,
     }))
     .map_err(|_| "Approved scope cannot be encoded".to_string())?;
-    let started = exec_once(
-        client,
-        &name,
-        workspace,
-        vec!["/usr/bin/python3".into(), "-I".into(), MANAGED_START.into()],
-        wire,
-    )
+    let started = guarded_command(&guard, || {
+        exec_once(
+            client,
+            name,
+            workspace,
+            vec!["/usr/bin/python3".into(), "-I".into(), MANAGED_START.into()],
+            wire,
+        )
+    })
     .await?;
-    check_approval_hash(&roe_path, &policy.approval_hash)?;
     if started.exit_code != 0 {
         return Err("OpenShell session daemon failed to start".into());
     }
     let (pid, start) = startup_identity(&started.stdout)?;
     let deadline = tokio::time::Instant::now() + READY_TIMEOUT;
     loop {
-        let health = exec_once(
-            client,
-            &name,
-            workspace,
-            vec![
-                "/usr/bin/python3".into(),
-                "-I".into(),
-                MANAGED_BRIDGE.into(),
-            ],
-            serde_json::to_vec(&json!({"path": "/healthz", "body": {}, "timeout": 3}))
-                .map_err(|_| "OpenShell health request cannot be encoded".to_string())?,
-        )
+        let health = guarded_command(&guard, || {
+            exec_once(
+                client,
+                name,
+                workspace,
+                vec![
+                    "/usr/bin/python3".into(),
+                    "-I".into(),
+                    MANAGED_BRIDGE.into(),
+                ],
+                serde_json::to_vec(&json!({"path": "/healthz", "body": {}, "timeout": 3}))
+                    .map_err(|_| "OpenShell health request cannot be encoded".to_string())?,
+            )
+        })
         .await?;
         if health.exit_code == 0 && ready_response(&health.stdout, pid, &start)? {
-            check_approval_hash(&roe_path, &policy.approval_hash)?;
-            verify_live_runtime(client, &name, workspace, &digest, &compiled).await?;
             return Ok(());
         }
         if tokio::time::Instant::now() >= deadline {
@@ -192,6 +248,107 @@ pub async fn start_managed_daemon(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Arc, Mutex};
+
+    #[tokio::test]
+    async fn guard_brackets_single_command_and_prevents_refused_exec() {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let checked = events.clone();
+        let executed = events.clone();
+        let result = guarded_command(
+            &|| {
+                let checked = checked.clone();
+                async move {
+                    checked.lock().unwrap().push("check");
+                    Ok(())
+                }
+            },
+            || async move {
+                executed.lock().unwrap().push("exec");
+                Ok(ExecResult {
+                    stdout: vec![],
+                    exit_code: 0,
+                })
+            },
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(*events.lock().unwrap(), ["check", "exec", "check"]);
+
+        let attempts = Arc::new(Mutex::new(0));
+        let calls = attempts.clone();
+        let result = guarded_command(&|| async { Err("revoked".into()) }, || async move {
+            *calls.lock().unwrap() += 1;
+            Ok(ExecResult {
+                stdout: vec![],
+                exit_code: 0,
+            })
+        })
+        .await;
+        assert_eq!(result.unwrap_err(), "revoked");
+        assert_eq!(*attempts.lock().unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn post_command_refusal_hides_success_without_replay() {
+        let checks = Arc::new(Mutex::new(0));
+        let seen = checks.clone();
+        let result = guarded_command(
+            &|| {
+                let seen = seen.clone();
+                async move {
+                    let mut count = seen.lock().unwrap();
+                    *count += 1;
+                    if *count == 2 {
+                        Err("revoked".into())
+                    } else {
+                        Ok(())
+                    }
+                }
+            },
+            || async {
+                Ok(ExecResult {
+                    stdout: vec![],
+                    exit_code: 0,
+                })
+            },
+        )
+        .await;
+        assert_eq!(result.unwrap_err(), "revoked");
+        assert_eq!(*checks.lock().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn refusal_between_start_and_health_prevents_health_exec() {
+        let checks = Arc::new(Mutex::new(0));
+        let executions = Arc::new(Mutex::new(0));
+        let guard = || {
+            let checks = checks.clone();
+            async move {
+                let mut count = checks.lock().unwrap();
+                *count += 1;
+                if *count == 3 {
+                    Err("window ended".into())
+                } else {
+                    Ok(())
+                }
+            }
+        };
+        for expected in [true, false] {
+            let executions = executions.clone();
+            let outcome = guarded_command(&guard, || async move {
+                *executions.lock().unwrap() += 1;
+                Ok(ExecResult {
+                    stdout: vec![],
+                    exit_code: 0,
+                })
+            })
+            .await;
+            assert_eq!(outcome.is_ok(), expected);
+        }
+        assert_eq!(*executions.lock().unwrap(), 1);
+        assert_eq!(*checks.lock().unwrap(), 3);
+    }
 
     #[test]
     fn startup_and_readiness_require_the_same_daemon_identity() {
