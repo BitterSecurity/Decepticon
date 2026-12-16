@@ -205,7 +205,8 @@ pub async fn start_managed_daemon(
 }
 
 /// The caller owns this exact sandbox identity and must supply a live admission
-/// check. No command is sent when admission fails.
+/// check. A failed pre-command check stops dispatch; a failed post-command
+/// check may follow an executed command and must not trigger a replay.
 pub async fn start_managed_daemon_in_sandbox<G, GF>(
     client: &OpenShellClient,
     workspace: &str,

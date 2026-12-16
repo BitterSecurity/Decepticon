@@ -10,4 +10,6 @@ The retained Python session daemon still starts through one raw authenticated ex
 
 No native work binding, OpenShell gateway round trip, or desktop Start action was exercised. Do not treat this source change as execution authorization until those checks pass.
 
+Independent read-only review of the two source commits passed for legacy name calculation, command ordering, single-exec behavior and exact daemon readiness identity. No-comments review found and corrected one misleading comment about post-command admission failure. The source remains uncompiled at this head.
+
 Follow-up source review moved health request encoding outside the async exec closure. The raw gRPC client is now acquired before the decisive admission check, immediately before `exec_sandbox`; fake command tests assert acquire → check → exec → check. `rustfmt --edition 2024` and `git diff --check` passed. A focused Cargo retry again exited 75 before compilation with C: 2.8 GiB free and WSL: 749.4 GiB free.
