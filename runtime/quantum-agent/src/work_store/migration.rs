@@ -79,7 +79,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
 async fn migrate_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
     sqlx::query("CREATE TABLE work_run_intents (id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, candidate_id TEXT NOT NULL REFERENCES roe_candidates(id), roe_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, context_turn_sequence INTEGER NOT NULL, created_at TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('pending', 'claimed', 'needs_attention', 'ended')), UNIQUE(work_id, client_request_id))")
         .execute(&mut **transaction).await?;
-    sqlx::query("CREATE UNIQUE INDEX work_run_intents_active_work_idx ON work_run_intents(work_id) WHERE state IN ('pending', 'claimed')")
+    sqlx::query("CREATE UNIQUE INDEX work_run_intents_active_work_idx ON work_run_intents(work_id) WHERE state IN ('pending', 'claimed', 'needs_attention')")
         .execute(&mut **transaction).await?;
     sqlx::query("PRAGMA user_version = 7")
         .execute(&mut **transaction)
@@ -109,7 +109,7 @@ async fn verify_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
         .fetch_optional(&mut **transaction).await?;
     if index.as_deref()
         != Some(
-            "CREATE UNIQUE INDEX work_run_intents_active_work_idx ON work_run_intents(work_id) WHERE state IN ('pending', 'claimed')",
+            "CREATE UNIQUE INDEX work_run_intents_active_work_idx ON work_run_intents(work_id) WHERE state IN ('pending', 'claimed', 'needs_attention')",
         )
     {
         return Err(WorkStoreError::InvalidStoredState(

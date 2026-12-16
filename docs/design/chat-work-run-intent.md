@@ -18,7 +18,7 @@ Choose shape 3. The protected store remains the only owner of authorization stat
 
 ## Data shape and transitions
 
-`WorkRunIntent { id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state }` has `Pending`, `Claimed`, `NeedsAttention`, and `Ended` states. The first implementation creates and reads only `Pending` intents. A later runner will atomically claim one intent, bind a live sandbox observation and run generation, and record a terminal outcome. A `Pending` intent must not reach any tool or sandbox transport.
+`WorkRunIntent { id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state }` has `Pending`, `Claimed`, `NeedsAttention`, and `Ended` states. `NeedsAttention` blocks further attempts until an explicit operator recovery flow reaches `Ended`; it is nonterminal. The first implementation creates and reads only `Pending` intents. A later runner will atomically claim one intent, bind a live sandbox observation and run generation, and record a terminal outcome. A `Pending` intent must not reach any tool or sandbox transport.
 
 For a work, at most one nonterminal intent may exist. `client_request_id` is a bounded, nonempty opaque key. Repeating that key returns its original intent only if its complete approval binding still matches. A different key while an intent is nonterminal is a conflict. The intent stores no target or policy document, only immutable identifiers and digests.
 

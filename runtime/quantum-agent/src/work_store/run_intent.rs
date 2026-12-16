@@ -99,7 +99,7 @@ impl WorkStore {
             }
             intent
         } else {
-            let active: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM work_run_intents WHERE work_id = ? AND state IN ('pending', 'claimed')")
+            let active: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM work_run_intents WHERE work_id = ? AND state IN ('pending', 'claimed', 'needs_attention')")
                 .bind(work_id.as_str()).fetch_one(&mut *tx).await?;
             if active != 0 {
                 return Err(WorkStoreError::RequestConflict);
@@ -284,6 +284,17 @@ mod tests {
                 .await
                 .is_err()
         );
+        sqlx::query("UPDATE work_run_intents SET state = 'needs_attention' WHERE id = ?")
+            .bind(&first.id)
+            .execute(&reopened.pool)
+            .await
+            .unwrap();
+        assert!(matches!(
+            reopened
+                .request_run_intent(&work.id, "run-2", &candidate.id, &candidate.sha256)
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
         let path = home
             .path()
             .join("workspace")
