@@ -2,10 +2,9 @@
 
 Mounted into the LiteLLM container alongside the per-provider handler
 modules (claude_code_handler, codex_chatgpt_handler, copilot_handler, ...).
-Centralizes credential I/O so a refresh on the host (e.g. ``codex login``
-rotating ``~/.codex/auth.json`` or Claude Code rotating
-``~/.claude/.credentials.json``) is picked up by the running container
-without a restart.
+Centralizes credential I/O for direct credential files. The selected Claude
+and Codex subscription routes use ``credential_mirror`` so atomic host CLI
+replacements remain visible across Docker bind mounts.
 
 Design:
   - File reads are mtime+size cached. When the host writes a new token,
@@ -78,20 +77,15 @@ def write_json_atomic(
 ) -> bool:
     """Write JSON to ``path`` atomically (temp + rename). Returns False on failure.
 
-    Many credential mounts are bind-mounted from the host. A rename within
-    the same directory is atomic on POSIX, so a host-side reader never
-    sees a half-written file. ``:ro`` mounts cause ``write_text`` /
-    ``replace`` to fail; we log once at WARNING and let the in-process
-    cache hold the refreshed token for the rest of the container's life.
+    A rename within the same directory is atomic on POSIX, so a reader never
+    sees a half-written file. A read-only or single-file bind mount may reject
+    the rename; callers must treat False as an authentication failure.
 
     Sensitive-data note: this helper persists OAuth refresh / access
     tokens unencrypted, mirroring how the upstream CLIs (Claude Code's
     ``~/.claude/.credentials.json``, Codex's ``~/.codex/auth.json``)
-    already store them. Decepticon's value-add is *sharing* those exact
-    files between host CLI and the LiteLLM container so a refresh on
-    either side flows to the other. Encrypting at this layer would break
-    that contract and gain nothing — the file mode is restricted to
-    0o600 so only the owning user can read the bytes. CodeQL flags the
+    already store them. The file mode is restricted to 0o600 so only the
+    owning user can read the bytes. CodeQL flags the
     plain-text write; the suppression below documents the trade-off.
     """
     try:
@@ -145,8 +139,16 @@ def write_json_atomic(
     try:
         os.close(fd)
         os.replace(tmp, path)
+        # Persist the rename itself, not only the temporary file contents.
+        # Both WSL and Docker Desktop directory mounts support directory
+        # fsync; a restart must never treat an uncommitted rotation as durable.
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
     except OSError as exc:
-        log.warning("oauth_token_store: replace failed for %s: %s", path, exc)
+        log.warning("oauth_token_store: publish failed for %s: %s", path, exc)
         try:
             tmp.unlink()
         except OSError:

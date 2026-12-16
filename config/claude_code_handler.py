@@ -6,8 +6,8 @@ Supports all Anthropic subscription tiers:
   - Claude Max       — Opus/Sonnet/Haiku, 20x higher rate limits
   - Claude Team/Enterprise — organization-managed OAuth tokens
 
-The handler reads OAuth tokens from Claude Code CLI credential stores,
-auto-refreshes expired tokens, and spoofs Claude Code request headers
+The handler reads the selected Claude Code CLI credential from a private
+mirror, auto-refreshes expired tokens into a durable overlay, and sets request headers
 so requests are indistinguishable from the native CLI.
 
 This file is mounted into the LiteLLM container alongside litellm.yaml.
@@ -114,6 +114,20 @@ def _load_credentials_from_disk(path: Path) -> dict[str, Any] | None:
 
 
 _credentials_cache = FileBackedCache(CREDENTIALS_PATH, _load_credentials_from_disk)
+def _configured_mirror():
+    if not (os.environ.get("DECEPTICON_CLAUDE_MIRROR_SOURCE") and os.environ.get("DECEPTICON_CLAUDE_MIRROR_OVERLAY")):
+        return None
+    from credential_mirror import CredentialMirror
+
+    return CredentialMirror(
+        "Claude",
+        Path(os.environ["DECEPTICON_CLAUDE_MIRROR_SOURCE"]),
+        Path(os.environ["DECEPTICON_CLAUDE_MIRROR_OVERLAY"]),
+        _normalize_credentials,
+    )
+
+
+_mirror = _configured_mirror()
 
 
 def _env_override_tokens() -> dict[str, Any] | None:
@@ -138,10 +152,10 @@ def _load_tokens() -> dict[str, Any] | None:
     env_dict = _env_override_tokens()
     if env_dict is not None:
         return env_dict
-    return _credentials_cache.get()
+    return _mirror.get() if _mirror is not None else _credentials_cache.get()
 
 
-def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
+def _refresh_token(tokens: dict[str, Any], *, persist: bool = True) -> dict[str, Any]:
     """Synchronously refresh an expired token via the platform OAuth endpoint."""
     data = oauth_refresh_request(
         TOKEN_URL,
@@ -177,11 +191,13 @@ def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
         "updatedAt": int(time.time() * 1000),
     }
 
-    # Persist atomically. The store handles read-only mounts internally;
-    # the cache replace keeps the in-process token current for the rest
-    # of the container session even when the on-disk write fails.
-    write_json_atomic(CREDENTIALS_PATH, new_tokens)
-    _credentials_cache.replace(new_tokens)
+    if persist:
+        if not write_json_atomic(CREDENTIALS_PATH, new_tokens):
+            raise litellm.AuthenticationError(
+                message="Claude refreshed token could not be persisted. Check credential storage.",
+                model="auth", llm_provider="auth",
+            )
+        _credentials_cache.replace(new_tokens)
     return new_tokens
 
 
@@ -211,7 +227,10 @@ def get_access_token(force_refresh: bool = False) -> str:
 
     # ANTHROPIC_OAUTH_TOKEN override carries expiresAt=0 → never expires.
     if force_refresh and tokens.get("refreshToken"):
-        tokens = _refresh_token(tokens)
+        if _mirror is not None and _env_override_tokens() is None:
+            tokens = _mirror.refresh(tokens, lambda current: _refresh_token(current, persist=False))
+        else:
+            tokens = _refresh_token(tokens)
     elif is_timestamp_expired(
         tokens.get("expiresAt"), buffer_seconds=DEFAULT_REFRESH_BUFFER_SECONDS
     ):
@@ -223,7 +242,10 @@ def get_access_token(force_refresh: bool = False) -> str:
         ):
             tokens = fresh
         elif tokens.get("refreshToken"):
-            tokens = _refresh_token(tokens)
+            if _mirror is not None and _env_override_tokens() is None:
+                tokens = _mirror.refresh(tokens, lambda current: _refresh_token(current, persist=False))
+            else:
+                tokens = _refresh_token(tokens)
 
     return tokens["accessToken"]
 

@@ -29,8 +29,10 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-litellm
     volumes:
       - ./config/litellm.yaml:/app/config.yaml:ro
-      - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/claude.credentials.json:ro
-      - ${CODEX_AUTH_VOLUME:-/dev/null}:/run/decepticon/codex.auth.json:ro
+      - ${DECEPTICON_CREDENTIAL_MIRROR_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/credential-mirror/${DECEPTICON_STACK_NAME:-default}}/claude/source:/run/decepticon/credential-mirror/claude/source:ro
+      - ${DECEPTICON_CREDENTIAL_MIRROR_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/credential-mirror/${DECEPTICON_STACK_NAME:-default}}/claude/overlay:/run/decepticon/credential-mirror/claude/overlay
+      - ${DECEPTICON_CREDENTIAL_MIRROR_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/credential-mirror/${DECEPTICON_STACK_NAME:-default}}/codex/source:/run/decepticon/credential-mirror/codex/source:ro
+      - ${DECEPTICON_CREDENTIAL_MIRROR_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/credential-mirror/${DECEPTICON_STACK_NAME:-default}}/codex/overlay:/run/decepticon/credential-mirror/codex/overlay
     entrypoint: ["python", "/app/litellm_startup.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
@@ -39,8 +41,10 @@ services:
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:-sk-decepticon-salt-change-me}
-      - CLAUDE_CODE_CREDENTIALS_PATH=/run/decepticon/claude.credentials.json
-      - CODEX_AUTH_PATH=/run/decepticon/codex.auth.json
+      - DECEPTICON_CLAUDE_MIRROR_SOURCE=/run/decepticon/credential-mirror/claude/source
+      - DECEPTICON_CLAUDE_MIRROR_OVERLAY=/run/decepticon/credential-mirror/claude/overlay
+      - DECEPTICON_CODEX_MIRROR_SOURCE=/run/decepticon/credential-mirror/codex/source
+      - DECEPTICON_CODEX_MIRROR_OVERLAY=/run/decepticon/credential-mirror/codex/overlay
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:-decepticon}@postgres:5432/litellm
     depends_on:
       postgres:
@@ -456,6 +460,8 @@ services:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_LLM__PROXY_URL=http://litellm:4000
       - DECEPTICON_LLM__PROXY_API_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
+      - DECEPTICON_CLAUDE_MIRROR_SOURCE=/run/decepticon/credential-mirror/claude/source
+      - DECEPTICON_CODEX_MIRROR_SOURCE=/run/decepticon/credential-mirror/codex/source
       # HTTPSandbox transport target. ``sandbox`` is the compose service
       # name (resolves via the shared ``sandbox-net`` network below). Port
       # 9999 is the FastAPI daemon baked into the sandbox image (see
@@ -492,15 +498,11 @@ services:
       # benchmark mode (rule overrides + challenge context inject).
     volumes:
       - langgraph_data:/app/.langgraph_api
-      # Mount the OAuth credential files read-only so the LLM factory can
-      # check file presence + valid JSON before adding a method to the
-      # fallback chain. Without this the factory would trust the
-      # ``DECEPTICON_AUTH_*`` boolean alone and a stale flag
-      # (e.g. ``codex logout`` after onboard) would generate a 401-fallback
-      # storm. Read-only because langgraph never refreshes tokens — that's
-      # the LiteLLM container's job.
-      - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json:ro
-      - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json:ro
+      # Read only the host publisher's selected source state. An atomic CLI
+      # re-login or logout changes this directory entry for the model factory
+      # without exposing the proxy's writable refresh overlay to LangGraph.
+      - ${DECEPTICON_CREDENTIAL_MIRROR_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/credential-mirror/${DECEPTICON_STACK_NAME:-default}}/claude/source:/run/decepticon/credential-mirror/claude/source:ro
+      - ${DECEPTICON_CREDENTIAL_MIRROR_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/credential-mirror/${DECEPTICON_STACK_NAME:-default}}/codex/source:/run/decepticon/credential-mirror/codex/source:ro
       # Telemetry identity. The anonymous install_id is minted under
       # $DECEPTICON_HOME/telemetry; without this mount it lived only in the
       # container's writable layer, so every image update minted a NEW id

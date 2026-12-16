@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import threading
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -118,6 +119,29 @@ class TestOAuthCredentialsPresent:
         monkeypatch.setenv("HOME", str(tmp_path))
         monkeypatch.setenv("CODEX_AUTH_PATH", str(good))
         assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is True
+
+    def test_selected_mirror_replaces_stale_direct_file(self, monkeypatch, tmp_path) -> None:
+        source = tmp_path / "source"
+        source.mkdir()
+        direct = tmp_path / "auth.json"
+        direct.write_text('{"tokens":{"access_token":"old"}}')
+        monkeypatch.setenv("CODEX_AUTH_PATH", str(direct))
+        monkeypatch.setenv("DECEPTICON_CODEX_MIRROR_SOURCE", str(source))
+
+        def publish(payload, *, age=0, missing=False):
+            (source / "current.json").write_text(json.dumps({
+                "version": 1,
+                "payload": payload,
+                "missing": missing,
+                "checked_at": (datetime.now(UTC) - timedelta(seconds=age)).isoformat(),
+            }))
+
+        publish({"tokens": {"access_token": "selected"}})
+        assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is True
+        publish({}, missing=True)
+        assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is False
+        publish({"tokens": {"access_token": "selected"}}, age=60)
+        assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is False
 
 
 class TestOAuthEnvCredentials:

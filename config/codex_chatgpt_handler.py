@@ -1,17 +1,13 @@
 """LiteLLM custom handler for Codex / ChatGPT OAuth authentication.
 
-Uses the Codex CLI credential store as the source of truth:
-``~/.codex/auth.json`` (or ``CODEX_AUTH_PATH`` / ``CODEX_HOME``). Unlike
-LiteLLM's native ``chatgpt`` provider — which keeps a parallel store at
-``~/.config/litellm/chatgpt/auth.json`` and requires a manual ``codex
-login`` re-import — this handler reads and writes the same file Codex CLI
-itself uses, so a refresh on either side is visible to both.
+Uses the selected Codex CLI credential as the external source of truth.
+The launcher mirrors that file into a private directory so host CLI atomic
+replacements remain visible. LiteLLM writes rotated tokens into a separate
+durable overlay tied to that source generation.
 
 Key behaviors:
-  - ``FileBackedCache`` watches ``auth.json`` mtime so a host-side
-    ``codex login`` is picked up by the running container without restart.
-  - Refreshes are written back atomically (temp + rename, 0o600) so a
-    racing host reader never sees a partial file.
+  - A host-side ``codex login`` supersedes the overlay without a restart.
+  - Refreshes are committed atomically before the new token is returned.
   - 401 from chatgpt.com triggers a single forced refresh + replay; if the
     second attempt also 401s, raise ``AuthenticationError`` with the
     response body so the user knows to rerun ``codex login``.
@@ -98,10 +94,24 @@ def _load_codex_auth(path: Path) -> dict[str, Any] | None:
 
 
 _auth_cache = FileBackedCache(_codex_auth_path(), _load_codex_auth)
+def _configured_mirror():
+    if not (os.environ.get("DECEPTICON_CODEX_MIRROR_SOURCE") and os.environ.get("DECEPTICON_CODEX_MIRROR_OVERLAY")):
+        return None
+    from credential_mirror import CredentialMirror
+
+    return CredentialMirror(
+        "Codex",
+        Path(os.environ["DECEPTICON_CODEX_MIRROR_SOURCE"]),
+        Path(os.environ["DECEPTICON_CODEX_MIRROR_OVERLAY"]),
+        lambda raw: _validate_auth(raw, _codex_auth_path()),
+    )
+
+
+_mirror = _configured_mirror()
 
 
 def _read_auth() -> dict[str, Any]:
-    auth = _auth_cache.get()
+    auth = _mirror.get() if _mirror is not None else _auth_cache.get()
     if auth is None:
         path = _codex_auth_path()
         raise litellm.AuthenticationError(
@@ -115,10 +125,11 @@ def _read_auth() -> dict[str, Any]:
 def _write_auth(auth: dict[str, Any]) -> None:
     """Persist auth back to the Codex CLI store and refresh the cache key."""
     path = _codex_auth_path()
-    write_json_atomic(path, auth)
-    # Even if the on-disk write failed (read-only mount), keep the
-    # in-process cache up to date so the rest of the container session
-    # uses the refreshed token.
+    if not write_json_atomic(path, auth):
+        raise litellm.AuthenticationError(
+            message="Codex refreshed token could not be persisted. Check credential storage.",
+            model="auth", llm_provider="auth",
+        )
     _auth_cache.replace(auth)
 
 
@@ -132,7 +143,7 @@ def _extract_account_id(id_token: str | None, access_token: str | None) -> str |
     return None
 
 
-def _refresh_tokens(auth: dict[str, Any]) -> dict[str, Any]:
+def _refresh_tokens(auth: dict[str, Any], *, persist: bool = True) -> dict[str, Any]:
     tokens = auth["tokens"]
     data = oauth_refresh_request(
         CHATGPT_OAUTH_TOKEN_URL,
@@ -165,7 +176,8 @@ def _refresh_tokens(auth: dict[str, Any]) -> dict[str, Any]:
         tokens["account_id"] = account_id
     auth["auth_mode"] = "chatgpt"
     auth["last_refresh"] = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-    _write_auth(auth)
+    if persist:
+        _write_auth(auth)
     return auth
 
 
@@ -174,7 +186,10 @@ def get_codex_access_token(force_refresh: bool = False) -> tuple[str, str | None
     auth = _read_auth()
     token = auth["tokens"]["access_token"]
     if force_refresh or is_jwt_expired(token, skew_seconds=DEFAULT_JWT_SKEW_SECONDS):
-        auth = _refresh_tokens(auth)
+        if _mirror is not None:
+            auth = _mirror.refresh(auth, lambda current: _refresh_tokens(current, persist=False))
+        else:
+            auth = _refresh_tokens(auth)
         token = auth["tokens"]["access_token"]
     tokens = auth["tokens"]
     account_id = tokens.get("account_id") or _extract_account_id(tokens.get("id_token"), token)
