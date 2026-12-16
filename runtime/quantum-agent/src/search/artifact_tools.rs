@@ -294,7 +294,7 @@ fn downloaded(
         .ok_or_else(|| format!("Cannot materialize {relative}: backend returned no file data"))
 }
 
-async fn upload(
+pub(super) async fn upload(
     backend: &BackendRef,
     cx: &mut BackendCx,
     relative: &str,

@@ -1,11 +1,15 @@
 //! Server-owned state boundary for specialist task returns.
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use chrono::{SecondsFormat, Utc};
+use quantum_agent_harness::agents::HookOut;
 use quantum_agent_harness::agents::messages::tool_message;
 use quantum_agent_harness::backends::BackendCx;
-use quantum_agent_harness::prelude::{BackendRef, CVal};
+use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, NodeCtx, messages};
 use quantum_agent_harness::quantum_agent::types::Command;
 use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use quantum_agent_harness::quantum_agent_llm::tool_node::ToolCallRequest;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -19,9 +23,243 @@ use crate::artifact::{
     DraftUpdate, commit, get_artifact, sha256_hex, update_draft,
 };
 use crate::opplan::runtime::PROTECTED as OPPLAN_PROTECTED;
-use crate::opplan::{dispatch, persist};
+use crate::opplan::{Opplan, dispatch, graph, persist};
 
 const WORKFLOW_PINS: [&str; 2] = ["workflow_snapshot", "planning_workflow_snapshot"];
+pub(super) const OPPLAN_BASELINE: &str = "search_opplan_baseline";
+const OPPLAN_PATH: &str = "plan/opplan.json";
+
+#[derive(Deserialize, Serialize)]
+struct OpplanBaseline {
+    run_id: String,
+    call_ids: Vec<String>,
+    content_base64: String,
+}
+
+impl OpplanBaseline {
+    fn recovery_key(&self) -> String {
+        format!(
+            "{}:opplan:{}",
+            self.run_id,
+            self.call_ids
+                .first()
+                .map(String::as_str)
+                .unwrap_or("unknown")
+        )
+    }
+}
+
+fn baseline_error(error: impl Into<String>) -> Fail {
+    Fail::Py("ValueError", error.into())
+}
+
+fn same_plan(mut disk: Opplan, mut checkpoint: Opplan) -> bool {
+    disk.objectives
+        .sort_by(|left, right| left.id.cmp(&right.id));
+    checkpoint
+        .objectives
+        .sort_by(|left, right| left.id.cmp(&right.id));
+    disk.facts.sort_by(|left, right| left.id.cmp(&right.id));
+    checkpoint
+        .facts
+        .sort_by(|left, right| left.id.cmp(&right.id));
+    disk == checkpoint
+}
+
+pub(super) async fn capture_opplan_baseline(
+    state: &Map<String, Value>,
+    ctx: &NodeCtx,
+    backend: &BackendRef,
+) -> Result<HookOut, Fail> {
+    let calls = state
+        .get("messages")
+        .map(messages::as_list)
+        .and_then(|history| {
+            history
+                .iter()
+                .rev()
+                .find(|message| messages::is_ai(message))
+                .cloned()
+        })
+        .map(|message| messages::tool_calls(&message))
+        .unwrap_or_default();
+    let call_ids = calls
+        .iter()
+        .filter(|call| call.name == "task")
+        .filter_map(|call| call.id.clone())
+        .collect::<Vec<_>>();
+    if call_ids.is_empty() {
+        return Ok(None);
+    }
+    if state
+        .get("workspace_path")
+        .and_then(Value::as_str)
+        .is_none_or(str::is_empty)
+    {
+        return Ok(None);
+    }
+    if state
+        .get(OPPLAN_BASELINE)
+        .is_some_and(|value| !value.is_null())
+    {
+        return Err(baseline_error(
+            "Previous OPPLAN restoration remains pending",
+        ));
+    }
+    let snapshot = Value::Object(state.clone());
+    let plan = persist::from_state(&snapshot).map_err(baseline_error)?;
+    if plan.objectives.is_empty()
+        || !graph::inspect_plan(&plan.objectives, &plan.facts)
+            .issues
+            .is_empty()
+    {
+        return Err(baseline_error(
+            "Task dispatch requires a valid protected OPPLAN",
+        ));
+    }
+    let mut cx = BackendCx::new(&snapshot, ctx.store(), ctx.context().cloned());
+    let content = artifact_tools::download(backend, &mut cx, OPPLAN_PATH)
+        .await
+        .map_err(baseline_error)?;
+    let content = match content {
+        Some(bytes) => {
+            let disk: Opplan = serde_json::from_slice(&bytes)
+                .map_err(|_| baseline_error("OPPLAN file is invalid before task dispatch"))?;
+            if !same_plan(disk, plan) {
+                return Err(baseline_error(
+                    "OPPLAN file differs from protected checkpoint before task dispatch",
+                ));
+            }
+            bytes
+        }
+        None => {
+            let saved_at = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, false);
+            let bytes = persist::file_text(&plan, &saved_at)
+                .map_err(|error| baseline_error(error.to_string()))?
+                .into_bytes();
+            artifact_tools::upload(backend, &mut cx, OPPLAN_PATH, &bytes)
+                .await
+                .map_err(baseline_error)?;
+            bytes
+        }
+    };
+    let run_id = state
+        .get("search_state")
+        .and_then(Value::as_str)
+        .and_then(|raw| serde_json::from_str::<SearchSession>(raw).ok())
+        .map(|session| session.run_id)
+        .unwrap_or_else(|| ctx.info().thread_id.clone());
+    let baseline = OpplanBaseline {
+        run_id,
+        call_ids,
+        content_base64: STANDARD.encode(content),
+    };
+    let mut updates = vec![(
+        OPPLAN_BASELINE.into(),
+        serde_json::to_value(baseline).map_err(|error| baseline_error(error.to_string()))?,
+    )];
+    if !cx.pending.is_empty() {
+        updates.push(("files".into(), Value::Object(cx.pending)));
+    }
+    Ok(Some(updates))
+}
+
+pub(super) async fn restore_opplan_baseline(
+    state: &Map<String, Value>,
+    ctx: &NodeCtx,
+    backend: &BackendRef,
+    publisher: Option<&artifact_tools::SnapshotPublisherRef>,
+    before_model: bool,
+) -> Result<HookOut, Fail> {
+    let Some(value) = state.get(OPPLAN_BASELINE).filter(|value| !value.is_null()) else {
+        return Ok(None);
+    };
+    let baseline: OpplanBaseline = serde_json::from_value(value.clone())
+        .map_err(|_| baseline_error("Invalid OPPLAN restoration baseline"))?;
+    let expected = STANDARD
+        .decode(&baseline.content_base64)
+        .map_err(|_| baseline_error("Invalid OPPLAN baseline bytes"))?;
+    let snapshot = Value::Object(state.clone());
+    let mut cx = BackendCx::new(&snapshot, ctx.store(), ctx.context().cloned());
+    let mut error = None;
+    match artifact_tools::download(backend, &mut cx, OPPLAN_PATH).await {
+        Ok(Some(current)) if current == expected => {}
+        Ok(_) => {
+            if let Err(reason) =
+                artifact_tools::upload(backend, &mut cx, OPPLAN_PATH, &expected).await
+            {
+                error = Some(reason);
+            }
+        }
+        Err(reason) => error = Some(reason),
+    }
+    let mut updates = Vec::new();
+    if error.is_none() {
+        let registry = inspection_registry(&snapshot).map_err(baseline_error)?;
+        if !registry.artifacts.is_empty() {
+            match artifact_tools::materialize(
+                backend,
+                &mut cx,
+                publisher.map(|item| item.as_ref()),
+                &registry,
+            )
+            .await
+            {
+                Ok(published) => {
+                    if published != registry {
+                        updates.push((
+                            "artifact_registry".into(),
+                            json!(
+                                serde_json::to_string(&published)
+                                    .map_err(|reason| baseline_error(reason.to_string()))?
+                            ),
+                        ));
+                    }
+                }
+                Err(reason) => {
+                    error = Some(reason);
+                    let mut pending = registry;
+                    pending.materialized = false;
+                    updates.push((
+                        "artifact_registry".into(),
+                        json!(
+                            serde_json::to_string(&pending)
+                                .map_err(|reason| baseline_error(reason.to_string()))?
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    if !cx.pending.is_empty() {
+        updates.push(("files".into(), Value::Object(cx.pending)));
+    }
+    let key = baseline.recovery_key();
+    if error.is_some() {
+        updates.push(("search_recovery_events".into(), json!({(key):false})));
+        updates.push((
+            "messages".into(),
+            json!([messages::ai(
+                "Protected workspace restoration pending; retry after workspace storage recovers.",
+                None,
+                &[]
+            )]),
+        ));
+        if before_model {
+            updates.push(("jump_to".into(), json!("end")));
+        }
+    } else {
+        updates.push((OPPLAN_BASELINE.into(), Value::Null));
+        if state
+            .get("search_recovery_events")
+            .and_then(|value| value.get(&key))
+            == Some(&Value::Bool(false))
+        {
+            updates.push(("search_recovery_events".into(), json!({(key):true})));
+        }
+    }
+    Ok(Some(updates))
+}
 const SERVER_FIELDS: [&str; 10] = [
     "schema_version",
     "document_type",
@@ -470,7 +708,8 @@ pub(super) async fn import_return(
         return ToolOutput::Command(command);
     };
     let status = return_status(&command, &handoff.call_id);
-    if !dispatch::is_document_writer(&handoff.role) && status.as_deref() == Some("success") {
+    if !dispatch::is_document_writer(&handoff.role) {
+        merge_returned_files(&mut command, &handoff.registry, Map::new());
         return ToolOutput::Command(command);
     }
     let mut diagnostic = None;

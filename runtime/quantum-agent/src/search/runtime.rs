@@ -8,7 +8,9 @@ use quantum_agent_harness::agents::{
     Fut, HookOut, Middleware, ModelCall, ModelResult, Next, content_blocks, system_message,
 };
 use quantum_agent_harness::prelude::BackendRef;
-use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn};
+use quantum_agent_harness::prelude::{
+    CVal, Channel, Fail, NodeCtx, StateKey, ToolRef, messages, tool_fn,
+};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
     ToolCallRequest, ToolCallWrapper, ToolExecute,
@@ -36,7 +38,7 @@ impl SearchCheckpointMiddleware {
     }
 }
 
-pub(super) const PROTECTED: [&str; 7] = [
+pub(super) const PROTECTED: [&str; 8] = [
     "artifact_registry",
     "search_state",
     "search_turn_active",
@@ -44,6 +46,7 @@ pub(super) const PROTECTED: [&str; 7] = [
     "search_last_review",
     "search_task_events",
     "search_recovery_events",
+    specialist_return::OPPLAN_BASELINE,
 ];
 
 const CONVERSATION_TOOLS: [&str; 7] = [
@@ -78,20 +81,18 @@ const SERIAL_MUTATIONS: [&str; 12] = [
     "bind_workflow_task",
 ];
 
-fn concurrent_document_writers(calls: &[messages::ToolCall]) -> bool {
-    calls
+fn concurrent_writer_handoff(calls: &[messages::ToolCall]) -> bool {
+    let tasks = calls
         .iter()
-        .filter(|call| {
-            call.name == "task"
-                && call
-                    .args
-                    .get("subagent_type")
-                    .and_then(Value::as_str)
-                    .is_some_and(crate::opplan::dispatch::is_document_writer)
+        .filter(|call| call.name == "task")
+        .collect::<Vec<_>>();
+    tasks.len() > 1
+        && tasks.iter().any(|call| {
+            call.args
+                .get("subagent_type")
+                .and_then(Value::as_str)
+                .is_some_and(crate::opplan::dispatch::is_document_writer)
         })
-        .take(2)
-        .count()
-        > 1
 }
 
 pub(crate) fn artifact_mutation_tools(
@@ -423,6 +424,74 @@ impl Middleware for SearchCheckpointMiddleware {
         PROTECTED.into_iter().map(str::to_owned).collect()
     }
 
+    fn private_keys(&self) -> Vec<String> {
+        vec![specialist_return::OPPLAN_BASELINE.into()]
+    }
+
+    fn has_after_model(&self) -> bool {
+        true
+    }
+
+    fn after_model<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move {
+            specialist_return::capture_opplan_baseline(state, ctx, &self.backend).await
+        })
+    }
+
+    fn has_before_model(&self) -> bool {
+        true
+    }
+
+    fn before_model<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move {
+            specialist_return::restore_opplan_baseline(
+                state,
+                ctx,
+                &self.backend,
+                self.publisher.as_ref(),
+                true,
+            )
+            .await
+        })
+    }
+
+    fn has_after_agent(&self) -> bool {
+        true
+    }
+
+    fn after_agent<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move {
+            specialist_return::restore_opplan_baseline(
+                state,
+                ctx,
+                &self.backend,
+                self.publisher.as_ref(),
+                false,
+            )
+            .await
+        })
+    }
+
+    fn can_jump_to(&self, hook: &str) -> Vec<&'static str> {
+        if hook == "before_model" {
+            vec!["end"]
+        } else {
+            Vec::new()
+        }
+    }
+
     fn has_wrap_model_call(&self) -> bool {
         true
     }
@@ -489,15 +558,7 @@ impl Middleware for SearchCheckpointMiddleware {
                         .iter()
                         .filter(|call| SERIAL_MUTATIONS.contains(&call.name.as_str()))
                         .count();
-                    if request.tool_call.name == "task"
-                        && request
-                            .tool_call
-                            .args
-                            .get("subagent_type")
-                            .and_then(Value::as_str)
-                            .is_some_and(crate::opplan::dispatch::is_document_writer)
-                        && concurrent_document_writers(&calls)
-                    {
+                    if request.tool_call.name == "task" && concurrent_writer_handoff(&calls) {
                         return Ok(ToolOutput::Message(
                             quantum_agent_harness::agents::messages::tool_message(
                                 json!(

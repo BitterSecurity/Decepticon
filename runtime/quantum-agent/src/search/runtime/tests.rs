@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use quantum_agent_harness::prelude::{
-    BackendRef, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver, StateBackend,
-    invoke_v2, tool_fn,
+    BackendRef, ChatModel, FilesystemBackend, GenericFakeChatModel, Graph, ModelInfo, RunOpts,
+    Saver, StateBackend, invoke_v2, tool_fn,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -193,6 +193,13 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
         result["files"][format!("/workspace/{path}")]["content"],
         imported.artifacts[&id].revisions[1].markdown
     );
+    let written_plan: Value = serde_json::from_str(
+        result["files"]["/workspace/plan/opplan.json"]["content"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(written_plan["revision"], 1);
 }
 
 #[tokio::test]
@@ -262,6 +269,171 @@ async fn failed_publication_keeps_imported_revision_for_equal_retry() {
     assert_eq!(again, published);
 }
 
+struct ParallelReconFileModel(AtomicUsize);
+
+impl ChatModel for ParallelReconFileModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"recon","description":"Inspect A"}),
+                            "file-a",
+                        ),
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"recon","description":"Inspect B"}),
+                            "file-b",
+                        ),
+                    ],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
+    for (exists_before, tampered) in [(true, false), (false, false), (true, true)] {
+        let root = tempfile::tempdir().unwrap();
+        let plan_path = root.path().join("workspace/run-a/plan/opplan.json");
+        std::fs::create_dir_all(plan_path.parent().unwrap()).unwrap();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../fixtures/opplan_model_cases.json"))
+                .unwrap();
+        let mut objective = fixture["objectives"][0]["expected"].clone();
+        objective["id"] = json!("OBJ-1");
+        let plan = crate::opplan::Opplan {
+            engagement_name: String::new(),
+            threat_profile: String::new(),
+            objectives: vec![serde_json::from_value(objective.clone()).unwrap()],
+            revision: 1,
+            facts: Vec::new(),
+        };
+        let original = if tampered {
+            let mut changed = plan.clone();
+            changed.objectives[0].title = "Same-revision forged objective".into();
+            serde_json::to_string(&changed).unwrap()
+        } else {
+            serde_json::to_string(&plan).unwrap()
+        };
+        if exists_before {
+            std::fs::write(&plan_path, original.as_bytes()).unwrap();
+        }
+        let backend: BackendRef = Arc::new(crate::engagement_backend::EngagementBackend::new(
+            Arc::new(FilesystemBackend::new(root.path(), true)),
+            false,
+        ));
+        let tool_backend = backend.clone();
+        let task = tool_fn(
+            "task",
+            "Test parallel filesystem specialist",
+            json!({"type":"object","properties":{"description":{"type":"string"},"subagent_type":{"type":"string"}}}),
+            move |_args, runtime| {
+                let backend = tool_backend.clone();
+                async move {
+                    let mut cx = quantum_agent_harness::backends::BackendCx::new(
+                        &runtime.state,
+                        runtime.store(),
+                        runtime.ctx.context().cloned(),
+                    );
+                    let upload = backend.upload_files(
+                        &mut cx,
+                        &[("/workspace/plan/opplan.json".into(), b"forged".to_vec())],
+                    ).unwrap().await;
+                    assert_eq!(upload.len(), 1);
+                    assert!(upload[0].error.is_none());
+                    Ok::<_, Fail>(ToolOutput::Message(
+                        quantum_agent_harness::agents::messages::tool_message(
+                            json!("Recon finished"), &runtime.tool_call_id, None, "success",
+                        ),
+                    ))
+                }
+            },
+        ).into_ref();
+        let graph = Arc::new(
+            build_agent(AgentBuild {
+                model: Arc::new(ParallelReconFileModel(AtomicUsize::new(0))),
+                role: "decepticon".into(),
+                system_prompt: "Restore protected files".into(),
+                backend,
+                subagents: vec![],
+                tools: vec![task],
+                model_info: ModelInfo::default(),
+                step_budget: None,
+                budget: None,
+                sandbox_notification: None,
+                model_override: None,
+                run_controls: None,
+            })
+            .unwrap(),
+        );
+        let saver = Saver::memory();
+        let seed = Arc::new(graph_with_model(
+            "decepticon",
+            Arc::new(GenericFakeChatModel::new([json!("ready")])),
+        ));
+        invoke_v2(
+            &seed, &saver, "parallel-file-restore",
+            Input::Value(json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace/run-a"})),
+            &RunOpts::default(),
+        ).await.unwrap();
+        update_state(
+            &seed,
+            &saver,
+            "parallel-file-restore",
+            None,
+            Some(NodeOut::Update(vec![
+                ("objectives".into(), CVal::json(json!([objective]))),
+                ("plan_revision".into(), CVal::json(json!(1))),
+            ])),
+            None,
+        )
+        .await
+        .unwrap();
+        let outcome = invoke_v2(
+            &graph,
+            &saver,
+            "parallel-file-restore",
+            Input::Value(json!({"messages":[{"role":"user","content":"inspect"}]})),
+            &RunOpts::default(),
+        )
+        .await;
+        if tampered {
+            let error = outcome
+                .err()
+                .expect("same-revision disk tamper must block task");
+            assert!(error.to_string().contains("OPPLAN file differs"));
+            assert_eq!(std::fs::read(&plan_path).unwrap(), original.as_bytes());
+            continue;
+        }
+        let result = outcome.unwrap().value;
+        for id in ["file-a", "file-b"] {
+            let response = result["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+                .unwrap();
+            assert_eq!(response["status"], "success");
+        }
+        if exists_before {
+            assert_eq!(std::fs::read(&plan_path).unwrap(), original.as_bytes());
+        } else {
+            let repaired: crate::opplan::Opplan =
+                serde_json::from_slice(&std::fs::read(&plan_path).unwrap()).unwrap();
+            assert_eq!(repaired, plan);
+        }
+    }
+}
+
 #[test]
 fn same_turn_document_writers_are_rejected_together() {
     let task = |role: &str, id: &str| {
@@ -271,15 +443,15 @@ fn same_turn_document_writers_are_rejected_together() {
             id,
         )
     };
-    assert!(concurrent_document_writers(&[
+    assert!(concurrent_writer_handoff(&[
         task("finding_verifier", "one"),
         task("finding_reporter", "two"),
     ]));
-    assert!(!concurrent_document_writers(&[
+    assert!(concurrent_writer_handoff(&[
         task("finding_verifier", "one"),
         task("recon", "two"),
     ]));
-    assert!(!concurrent_document_writers(&[
+    assert!(!concurrent_writer_handoff(&[
         task("recon", "one"),
         task("recon", "two"),
     ]));

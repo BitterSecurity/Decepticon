@@ -230,7 +230,7 @@ fn build_agent_named(
                 if !selected.is_empty() {
                     let delegate = SubAgentMiddleware {
                         subagents: selected,
-                        private_keys: vec![],
+                        private_keys: vec!["search_opplan_baseline".into()],
                         task_description: None,
                         fork_task: None,
                     };
