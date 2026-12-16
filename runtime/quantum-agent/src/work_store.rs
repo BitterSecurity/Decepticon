@@ -155,6 +155,18 @@ pub struct FirstMessage {
     pub created_at: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct IntakeTurn {
+    pub sequence: i64,
+    pub id: String,
+    pub work_id: WorkId,
+    pub client_request_id: String,
+    pub user_content: String,
+    pub assistant_content: Option<String>,
+    pub state: String,
+    pub created_at: String,
+}
+
 /// Only the workspace path may later be mapped into an engagement sandbox.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorkPaths {
@@ -290,6 +302,15 @@ impl WorkStore {
             .bind(&created_at)
             .execute(&mut *transaction)
             .await?;
+            sqlx::query(
+                "INSERT INTO intake_turns (id, work_id, client_request_id, user_content, state, created_at, updated_at) \
+                 SELECT id, work_id, client_request_id, content, 'pending', created_at, created_at \
+                 FROM messages WHERE work_id = ? AND client_request_id = ?",
+            )
+            .bind(id.as_str())
+            .bind(client_request_id)
+            .execute(&mut *transaction)
+            .await?;
             transaction.commit().await?;
             return Ok(Work {
                 id,
@@ -399,6 +420,83 @@ impl WorkStore {
         .transpose()
     }
 
+    /// Persist an intake user turn before any model invocation. The client ID
+    /// binds retries to exact bytes; a model worker must claim it separately.
+    pub async fn submit_intake_turn(
+        &self,
+        work_id: &WorkId,
+        client_request_id: &str,
+        content: &str,
+    ) -> Result<Option<IntakeTurn>> {
+        validate_request_id(client_request_id)?;
+        validate_message(content)?;
+        let mut transaction = self.pool.begin().await?;
+        let work_state: Option<String> = sqlx::query_scalar("SELECT state FROM works WHERE id = ?")
+            .bind(work_id.as_str())
+            .fetch_optional(&mut *transaction)
+            .await?;
+        let Some(work_state) = work_state else {
+            return Ok(None);
+        };
+        if work_state != WorkState::Interviewing.as_str() {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let now = chrono::Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO intake_turns (id, work_id, client_request_id, user_content, state, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, 'pending', ?, ?) ON CONFLICT(work_id, client_request_id) DO NOTHING",
+        )
+        .bind(Uuid::new_v4().to_string())
+        .bind(work_id.as_str())
+        .bind(client_request_id)
+        .bind(content)
+        .bind(&now)
+        .bind(&now)
+        .execute(&mut *transaction)
+        .await?;
+        let row = sqlx::query(
+            "SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, created_at \
+             FROM intake_turns WHERE work_id = ? AND client_request_id = ?",
+        )
+        .bind(work_id.as_str())
+        .bind(client_request_id)
+        .fetch_one(&mut *transaction)
+        .await?;
+        if row.try_get::<String, _>("user_content")? != content {
+            return Err(WorkStoreError::RequestConflict);
+        }
+        let turn = intake_turn_from_row(&row)?;
+        transaction.commit().await?;
+        Ok(Some(turn))
+    }
+
+    pub async fn intake_timeline(
+        &self,
+        work_id: &WorkId,
+        after_sequence: i64,
+        limit: u32,
+    ) -> Result<Option<Vec<IntakeTurn>>> {
+        if after_sequence < 0 || !(1..=100).contains(&limit) {
+            return Err(WorkStoreError::InvalidInput("invalid timeline page"));
+        }
+        if self.get(work_id).await?.is_none() {
+            return Ok(None);
+        }
+        let rows = sqlx::query(
+            "SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, created_at \
+             FROM intake_turns WHERE work_id = ? AND sequence > ? ORDER BY sequence LIMIT ?",
+        )
+        .bind(work_id.as_str())
+        .bind(after_sequence)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(intake_turn_from_row)
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
+    }
+
     /// Return paths for a registered work. Neither path is created or mounted
     /// here; the admission service must validate both before use.
     pub async fn paths(&self, id: &WorkId) -> Result<Option<WorkPaths>> {
@@ -425,6 +523,19 @@ fn work_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Work> {
         id: row.try_get::<String, _>("id")?.parse()?,
         title: row.try_get("title")?,
         state: WorkState::parse(&row.try_get::<String, _>("state")?)?,
+        created_at: row.try_get("created_at")?,
+    })
+}
+
+fn intake_turn_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<IntakeTurn> {
+    Ok(IntakeTurn {
+        sequence: row.try_get("sequence")?,
+        id: row.try_get("id")?,
+        work_id: row.try_get::<String, _>("work_id")?.parse()?,
+        client_request_id: row.try_get("client_request_id")?,
+        user_content: row.try_get("user_content")?,
+        assistant_content: row.try_get("assistant_content")?,
+        state: row.try_get("state")?,
         created_at: row.try_get("created_at")?,
     })
 }
@@ -518,6 +629,59 @@ fn protect_file(_path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn intake_turns_are_durable_and_request_id_is_content_bound() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("create-1", "Assess example.com")
+            .await
+            .unwrap();
+        store.provision(&work.id).await.unwrap().unwrap();
+        let initial = store
+            .intake_timeline(&work.id, 0, 100)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(initial.len(), 1);
+        assert_eq!(initial[0].user_content, "Assess example.com");
+        assert_eq!(initial[0].state, "pending");
+        let second = store
+            .submit_intake_turn(&work.id, "turn-2", "Exclude staging.example.com")
+            .await
+            .unwrap()
+            .unwrap();
+        let retry = store
+            .submit_intake_turn(&work.id, "turn-2", "Exclude staging.example.com")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(second, retry);
+        assert!(matches!(
+            store
+                .submit_intake_turn(&work.id, "turn-2", "Include staging.example.com")
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        let timeline = reopened
+            .intake_timeline(&work.id, 0, 100)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(timeline.len(), 2);
+        assert_eq!(timeline[1], second);
+        assert_eq!(
+            reopened
+                .intake_timeline(&work.id, initial[0].sequence, 100)
+                .await
+                .unwrap()
+                .unwrap(),
+            vec![second]
+        );
+    }
 
     #[tokio::test]
     async fn first_message_is_atomic_and_idempotent_across_reopen() {

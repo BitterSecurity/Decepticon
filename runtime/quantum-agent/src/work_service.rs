@@ -14,7 +14,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
-use crate::work_store::{FirstMessage, Work, WorkId, WorkState, WorkStore, WorkStoreError};
+use crate::work_store::{
+    FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+};
 
 const HEADER: &str = "x-decepticon-work-auth";
 // JSON may encode every message byte and all 128 request-ID bytes as six-byte escapes.
@@ -75,6 +77,33 @@ impl From<FirstMessage> for FirstMessageView {
             request_id: message.client_request_id,
             content: message.content,
             created_at: message.created_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct IntakeTurnView {
+    pub sequence: i64,
+    pub id: String,
+    pub work_id: String,
+    pub request_id: String,
+    pub user_content: String,
+    pub assistant_content: Option<String>,
+    pub state: String,
+    pub created_at: String,
+}
+
+impl From<IntakeTurn> for IntakeTurnView {
+    fn from(turn: IntakeTurn) -> Self {
+        Self {
+            sequence: turn.sequence,
+            id: turn.id,
+            work_id: turn.work_id.as_str().to_owned(),
+            request_id: turn.client_request_id,
+            user_content: turn.user_content,
+            assistant_content: turn.assistant_content,
+            state: turn.state,
+            created_at: turn.created_at,
         }
     }
 }

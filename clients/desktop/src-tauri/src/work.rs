@@ -73,6 +73,19 @@ pub(crate) struct FirstMessageView {
     created_at: String,
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct IntakeTurnView {
+    sequence: i64,
+    id: String,
+    work_id: String,
+    request_id: String,
+    user_content: String,
+    assistant_content: Option<String>,
+    state: String,
+    created_at: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ErrorView {
@@ -98,6 +111,16 @@ enum Request {
     },
     Provision {
         id: String,
+    },
+    IntakeSend {
+        id: String,
+        request_id: String,
+        text: String,
+    },
+    Timeline {
+        id: String,
+        after_sequence: i64,
+        limit: u32,
     },
 }
 
@@ -358,6 +381,41 @@ pub(crate) async fn work_provision(
 ) -> Result<WorkView, String> {
     runtime
         .request(Request::Provision { id: work_id(&id)? })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_intake_send(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    request_id: String,
+    text: String,
+) -> Result<IntakeTurnView, String> {
+    runtime
+        .request(Request::IntakeSend {
+            id: work_id(&id)?,
+            request_id,
+            text,
+        })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_timeline(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    after_sequence: i64,
+    limit: u32,
+) -> Result<Vec<IntakeTurnView>, String> {
+    if after_sequence < 0 || !(1..=100).contains(&limit) {
+        return Err("Invalid timeline page.".into());
+    }
+    runtime
+        .request(Request::Timeline {
+            id: work_id(&id)?,
+            after_sequence,
+            limit,
+        })
         .await
 }
 

@@ -35,7 +35,9 @@ fn main() {
             work::work_list,
             work::work_get,
             work::work_first_message,
-            work::work_provision
+            work::work_provision,
+            work::work_intake_send,
+            work::work_timeline
         ])
         .run(tauri::generate_context!())
         .expect("Decepticon desktop failed to start");

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::{
-    work_service::{FirstMessageView, WorkView, stdio_store_error},
+    work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
     work_store::{WorkId, WorkStore},
 };
 
@@ -33,6 +33,16 @@ enum Request {
     Provision {
         id: String,
     },
+    IntakeSend {
+        id: String,
+        request_id: String,
+        text: String,
+    },
+    Timeline {
+        id: String,
+        after_sequence: i64,
+        limit: u32,
+    },
 }
 
 #[derive(Serialize)]
@@ -41,6 +51,8 @@ enum Payload {
     Work(WorkView),
     Works(Vec<WorkView>),
     FirstMessage(FirstMessageView),
+    IntakeTurn(IntakeTurnView),
+    Timeline(Vec<IntakeTurnView>),
 }
 
 #[derive(Serialize)]
@@ -104,6 +116,34 @@ async fn dispatch(store: &WorkStore, request: Request) -> Result<Payload, Reply>
         )),
         Request::Provision { id: raw } => Ok(Payload::Work(
             found(store.provision(&id(&raw)?).await.map_err(map)?)?.into(),
+        )),
+        Request::IntakeSend {
+            id: raw,
+            request_id,
+            text,
+        } => Ok(Payload::IntakeTurn(
+            found(
+                store
+                    .submit_intake_turn(&id(&raw)?, &request_id, &text)
+                    .await
+                    .map_err(map)?,
+            )?
+            .into(),
+        )),
+        Request::Timeline {
+            id: raw,
+            after_sequence,
+            limit,
+        } => Ok(Payload::Timeline(
+            found(
+                store
+                    .intake_timeline(&id(&raw)?, after_sequence, limit)
+                    .await
+                    .map_err(map)?,
+            )?
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         )),
     }
 }

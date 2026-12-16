@@ -4,8 +4,9 @@ import { nativeDesktop } from "./quantum";
 export type WorkState = "provisioning" | "interviewing" | "needs_attention";
 export type Work = { id: string; title: string; state: WorkState; created_at: string };
 export type FirstMessage = { id: string; work_id: string; request_id: string; content: string; created_at: string };
+export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: "pending" | "uncertain" | "completed"; created_at: string };
 
-type DemoRecord = { work: Work; first: FirstMessage };
+type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[] };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
 
 export const workDemo = !nativeDesktop() && import.meta.env.DEV;
@@ -74,4 +75,32 @@ export async function provisionWork(id: string): Promise<Work> {
   record.work = { ...record.work, state: "interviewing" };
   saveDemo(records);
   return record.work;
+}
+
+export async function intakeTimeline(id: string, afterSequence = 0, limit = 100): Promise<IntakeTurn[]> {
+  if (nativeDesktop()) return invoke<IntakeTurn[]>("work_timeline", { id, afterSequence, limit });
+  requireDemo();
+  const record = demoRecords().find(item => item.work.id === id);
+  if (!record) throw new Error("This preview work is no longer available.");
+  const first: IntakeTurn = { sequence: 1, id: record.first.id, work_id: id, request_id: record.first.request_id, user_content: record.first.content, assistant_content: null, state: "pending", created_at: record.first.created_at };
+  return [first, ...(record.turns ?? [])].filter(turn => turn.sequence > afterSequence).slice(0, limit);
+}
+
+export async function sendIntakeTurn(id: string, requestId: string, text: string): Promise<IntakeTurn> {
+  if (nativeDesktop()) return invoke<IntakeTurn>("work_intake_send", { id, requestId, text });
+  requireDemo();
+  const records = demoRecords();
+  const record = records.find(item => item.work.id === id);
+  if (!record) throw new Error("This preview work is no longer available.");
+  if (record.work.state !== "interviewing") throw new Error("Prepare this work before continuing.");
+  const existing = (record.turns ?? []).find(turn => turn.request_id === requestId);
+  if (existing) {
+    if (existing.user_content !== text) throw new Error("This request ID belongs to another message.");
+    return existing;
+  }
+  if (!text.trim() || new TextEncoder().encode(text).length > 1_048_576) throw new Error("Enter a message up to 1 MiB.");
+  const turn: IntakeTurn = { sequence: 2 + (record.turns?.length ?? 0), id: crypto.randomUUID(), work_id: id, request_id: requestId, user_content: text, assistant_content: null, state: "pending", created_at: new Date().toISOString() };
+  record.turns = [...(record.turns ?? []), turn];
+  saveDemo(records);
+  return turn;
 }

@@ -3,7 +3,7 @@ import { AgentAvatar } from "./agent-avatar";
 import { LegacyPreview } from "./app";
 import { coordinator } from "./avatars";
 import logo from "../../../assets/logo_banner.png";
-import { createWork, getFirstMessage, getWork, listWorks, provisionWork, workDemo, type FirstMessage, type Work } from "./work-api";
+import { createWork, getFirstMessage, getWork, intakeTimeline, listWorks, provisionWork, sendIntakeTurn, workDemo, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
 
 const statusText: Record<Work["state"], string> = {
   provisioning: "Preparing work",
@@ -11,7 +11,9 @@ const statusText: Record<Work["state"], string> = {
   needs_attention: "Needs attention",
 };
 const PENDING_KEY = "decepticon-desktop-work-pending-v1";
+const PENDING_TURN_KEY = "decepticon-desktop-intake-pending-v1";
 type PendingCreate = { requestId: string; digest: string };
+type PendingTurn = PendingCreate & { workId: string };
 
 function pendingCreate(): PendingCreate | null {
   try {
@@ -23,6 +25,12 @@ function pendingCreate(): PendingCreate | null {
 
 function savePending(value: PendingCreate) { localStorage.setItem(PENDING_KEY, JSON.stringify(value)); }
 function clearPending() { localStorage.removeItem(PENDING_KEY); }
+function pendingTurn(): PendingTurn | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_TURN_KEY) ?? "null") as Partial<PendingTurn> | null;
+    return value && typeof value.workId === "string" && typeof value.requestId === "string" && /^[0-9a-f-]{36}$/.test(value.requestId) && typeof value.digest === "string" && /^[0-9a-f]{64}$/.test(value.digest) ? value as PendingTurn : null;
+  } catch { return null; }
+}
 
 async function messageDigest(content: string): Promise<string> {
   const bytes = new TextEncoder().encode(content);
@@ -39,6 +47,7 @@ export function App() {
   const [works, setWorks] = useState<Work[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [first, setFirst] = useState<FirstMessage | null>(null);
+  const [turns, setTurns] = useState<IntakeTurn[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [nextOffset, setNextOffset] = useState(0);
@@ -64,14 +73,16 @@ export function App() {
     const generation = ++selection.current;
     setSelectedId(id);
     setFirst(null);
+    setTurns([]);
     setExpanded(false);
     setError("");
     setDetailLoading(true);
     try {
-      const [work, message] = await Promise.all([getWork(id), getFirstMessage(id)]);
+      const [work, message, timeline] = await Promise.all([getWork(id), getFirstMessage(id), intakeTimeline(id)]);
       if (generation !== selection.current) return;
       setWorks(current => current.map(item => item.id === id ? work : item));
       setFirst(message);
+      setTurns(timeline);
     } catch (cause) {
       if (generation === selection.current) setError(failure(cause));
     } finally {
@@ -134,6 +145,7 @@ export function App() {
     setLoading(false);
     setSelectedId(null);
     setFirst(null);
+    setTurns([]);
     setExpanded(false);
     setError("");
     setNotice("");
@@ -184,6 +196,28 @@ export function App() {
     finally { setBusy(false); }
   }
 
+  async function sendMessage() {
+    if (!selectedId) { await sendFirst(); return; }
+    if (busy || !draft.trim() || selected?.state !== "interviewing") return;
+    const id = selectedId;
+    const content = draft;
+    setBusy(true);
+    setError("");
+    try {
+      const digest = await messageDigest(content);
+      const previous = pendingTurn();
+      const requestId = previous?.workId === id && previous.digest === digest ? previous.requestId : crypto.randomUUID();
+      localStorage.setItem(PENDING_TURN_KEY, JSON.stringify({ workId: id, requestId, digest }));
+      await sendIntakeTurn(id, requestId, content);
+      setTurns(await intakeTimeline(id));
+      setDrafts(current => ({ ...current, [id]: "" }));
+      localStorage.removeItem(PENDING_TURN_KEY);
+      setNotice("Message saved. Decepticon intake is not connected to a model yet.");
+    } catch (cause) {
+      setError(`${failure(cause)} Retry the same message to avoid a duplicate turn.`);
+    } finally { setBusy(false); }
+  }
+
   async function prepare() {
     if (!selectedId || busy) return;
     const id = selectedId;
@@ -226,10 +260,11 @@ export function App() {
         <div className="work-thread-head"><div className="work-avatar-small"><AgentAvatar definition={coordinator} color="#e77968" size={52} label="Decepticon coordinator" still /></div><div><span className="work-kicker">WORK CONVERSATION</span><h1>{selected.title}</h1><p>{statusText[selected.state]}</p></div></div>
         <div className="work-messages" role="log" aria-live="polite" aria-relevant="additions text">
           {detailLoading ? <p className="work-thread-note">Opening saved first message…</p> : first ? <article className="work-message-user"><span>You · first message</span><p>{shown}</p>{first.content.length > 10_000 && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show full message"}</button>}</article> : <div className="work-thread-note">Could not display the saved first message. <button type="button" onClick={() => void selectWork(selected.id)}>Retry message</button></div>}
-          <div className="work-event"><span className="work-event-line" /><div><strong>Work saved</strong><p>The local work identity and first message are recorded. Scope intake will continue here when its agent connection is ready.</p></div></div>
+          {turns.slice(1).map(turn => <article className="work-message-user" key={turn.id}><span>You · saved message</span><p>{turn.user_content}</p>{turn.assistant_content && <p>{turn.assistant_content}</p>}</article>)}
+          <div className="work-event"><span className="work-event-line" /><div><strong>Intake pending</strong><p>Your messages are saved. The Decepticon intake model is not connected to this work yet.</p></div></div>
         </div>
       </section> : <section className="work-welcome" aria-label="Start a work"><div className="work-avatar-hero"><AgentAvatar definition={coordinator} color="#e77968" size={148} label="Decepticon coordinator" /></div><span className="work-kicker">DECEPTICON · LOCAL WORKSPACE</span><h1>What are we looking into?</h1><p>Describe your authorized security work in your own words. The first message creates a work you can return to.</p></section>}
-      <div className="work-compose-zone"><form className="work-compose" onSubmit={event => { event.preventDefault(); void sendFirst(); }}><label htmlFor="work-draft" className="sr-only">{selected ? "Draft for this work" : "First message for a new work"}</label><textarea ref={composer} id="work-draft" value={draft} disabled={busy} onChange={event => changeDraft(event.target.value)} onKeyDown={event => { if (!selectedId && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendFirst(); } }} placeholder={selected ? "Keep a note for this work…" : "Describe the target, purpose, and any boundaries you already know…"} rows={3} /><button type="submit" disabled={!!selected || busy || !draft.trim()} aria-label={selected ? "Further chat is not connected yet" : "Create work from first message"}>{busy ? "…" : "↗"}</button></form><p className="work-compose-hint">{selected ? "Your draft stays here while this window is open. Additional chat turns will be available with scope intake." : "Sending saves a local work. It does not start scanning or approve a target."}</p>{notice && <p className="work-success" role="status">{notice}</p>}</div>
+      <div className="work-compose-zone"><form className="work-compose" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><label htmlFor="work-draft" className="sr-only">{selected ? "Message for this work" : "First message for a new work"}</label><textarea ref={composer} id="work-draft" value={draft} disabled={busy} onChange={event => changeDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={selected ? "Add scope details for this work…" : "Describe the target, purpose, and any boundaries you already know…"} rows={3} /><button type="submit" disabled={busy || !draft.trim() || (selected !== null && selected.state !== "interviewing")} aria-label={selected ? "Save message for intake" : "Create work from first message"}>{busy ? "…" : "↗"}</button></form><p className="work-compose-hint">{selected ? "Messages are saved to this work. The intake model is not connected yet." : "Sending saves a local work. It does not start scanning or approve a target."}</p>{notice && <p className="work-success" role="status">{notice}</p>}</div>
     </main>
 
     <aside className="work-details" aria-label="Work details"><div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><h2>{selected ? "At a glance" : "Start with a message"}</h2><p>{selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
