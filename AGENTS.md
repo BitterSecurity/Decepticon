@@ -6,14 +6,13 @@ limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-Before opening or updating any PR, add an appropriate proposed Unreleased entry
-to the single root `CHAGELOG.md` with its PR link, including documentation and
-maintenance changes. Preserve existing history and describe user impact and
-compatibility when relevant. The merge workflow skips PRs already recorded by
-number. On release, move entries into a dated section using the actual version
-or immutable release identifier. Do not invent dates, bump unrelated versions
-or edit another dirty worktree. SaaS releases and OSS package versions are
-independent.
+Update the repository-root `CHAGELOG.md` under Unreleased before opening or
+updating every PR, including documentation and maintenance changes, and link
+the PR there. Preserve its history and use that exact filename only. Describe
+user impact and compatibility where relevant; distinguish proposed, merged
+and released changes. On release, use the actual version or immutable release
+identifier; do not invent dates, bump unrelated versions or edit another dirty
+worktree. SaaS releases and OSS package versions are independent.
 
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming
