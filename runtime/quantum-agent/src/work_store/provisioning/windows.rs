@@ -20,8 +20,8 @@ use super::{OwnerMarker, Result, WorkPaths, WorkStoreError};
 #[cfg(test)]
 use crate::work_store::windows_security::ensure_directory;
 use crate::work_store::windows_security::{
-    READ_ACCESS, ensure_directory_held, identity, open_chain, open_handle, open_rename_handle,
-    protect_path, same_chain, verify_private_path,
+    READ_ACCESS, ensure_directory_held, identity, open_chain, open_handle, open_rename_file_handle,
+    open_rename_handle, protect_path, same_chain, verify_private_path,
 };
 
 const MARKER_NAME: &str = ".decepticon-work.json";
@@ -33,6 +33,41 @@ pub(super) struct PublishedWorkPaths {
 }
 
 impl PublishedWorkPaths {
+    pub(super) fn publish_roe(&self, paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        let plan_path = paths.workspace.join("plan");
+        let plan_chain = ensure_directory_held(&plan_path, true)?;
+        let plan = plan_chain
+            .last()
+            .ok_or_else(|| WorkStoreError::UnsafePath(plan_path.clone()))?;
+        let final_path = plan_path.join("roe.json");
+        if fs::symlink_metadata(&final_path)
+            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+        {
+            let stage = paths.trusted_state.join(format!(".roe-{}", Uuid::new_v4()));
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&stage)?;
+            let held = protect_path(&stage, false)?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            let stage_id = identity(&held)?;
+            drop(file);
+            drop(held);
+            rename_file_no_replace(&stage, plan, stage_id)?;
+        }
+        let guard = verify_private_path(&final_path, false)?;
+        if guard.metadata()?.len() != bytes.len() as u64 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let actual = fs::read(&final_path)?;
+        if actual != bytes {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        same_chain(&plan_chain, &plan_path)?;
+        Ok(())
+    }
+
     pub(super) fn recheck(
         &self,
         home: &Path,
@@ -47,6 +82,47 @@ impl PublishedWorkPaths {
         verify_child(&paths.trusted_state, state_marker)?;
         Ok(())
     }
+}
+
+fn rename_file_no_replace(stage: &Path, plan: &File, expected: (u64, [u8; 16])) -> Result<()> {
+    let stage_handle = open_rename_file_handle(stage, DELETE | FILE_READ_ATTRIBUTES)?;
+    if identity(&stage_handle)? != expected {
+        return Err(WorkStoreError::UnsafePath(stage.to_path_buf()));
+    }
+    let wide_name = std::ffi::OsStr::new("roe.json")
+        .encode_wide()
+        .collect::<Vec<_>>();
+    let byte_count = wide_name.len() * size_of::<u16>();
+    let byte_len = size_of::<FILE_RENAME_INFO>() + byte_count;
+    let mut storage = vec![0usize; byte_len.div_ceil(size_of::<usize>())];
+    let info = storage.as_mut_ptr() as *mut FILE_RENAME_INFO;
+    // SAFETY: storage has space for the fixed header and the relative UTF-16 name.
+    unsafe {
+        (*info).Anonymous = FILE_RENAME_INFO_0 {
+            ReplaceIfExists: false,
+        };
+        (*info).RootDirectory = plan.as_raw_handle();
+        (*info).FileNameLength = byte_count as u32;
+        std::ptr::copy_nonoverlapping(
+            wide_name.as_ptr(),
+            (*info).FileName.as_mut_ptr(),
+            wide_name.len(),
+        );
+        if SetFileInformationByHandle(
+            stage_handle.as_raw_handle(),
+            FileRenameInfo,
+            info as *const c_void,
+            byte_len as u32,
+        ) == 0
+        {
+            let code = GetLastError();
+            if code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS {
+                return Err(io::Error::from(io::ErrorKind::AlreadyExists).into());
+            }
+            return Err(io::Error::from_raw_os_error(code as i32).into());
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn provision_filesystem(

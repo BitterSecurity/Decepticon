@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use axum::{Json, body::Bytes, http::StatusCode};
-use chrono::{DateTime, NaiveDate};
+use chrono::{DateTime, NaiveDate, NaiveTime};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -49,6 +49,41 @@ pub(crate) async fn preflight_reviewed(
     {
         return Err("reviewed RoE must match the selected work".into());
     }
+    let document: Value = serde_json::from_slice(body).map_err(|_| "invalid reviewed RoE")?;
+    let start = document["start_date"]
+        .as_str()
+        .and_then(|value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok())
+        .ok_or("invalid reviewed start date")?;
+    let end = document["end_date"]
+        .as_str()
+        .and_then(|value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok())
+        .ok_or("invalid reviewed end date")?;
+    let windows = document["machine_enforcement"]["authorized_windows"]
+        .as_array()
+        .ok_or("missing authorized windows")?;
+    for window in windows {
+        let pair = window.as_array().filter(|pair| pair.len() == 2);
+        let bounds = pair.map_or_else(
+            || (window.get("start"), window.get("end")),
+            |pair| (pair.first(), pair.get(1)),
+        );
+        let parse = |value: Option<&Value>| {
+            value
+                .and_then(Value::as_str)
+                .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+        };
+        let (Some(window_start), Some(window_end)) = (parse(bounds.0), parse(bounds.1)) else {
+            return Err("invalid authorized window".into());
+        };
+        let exclusive_next_midnight = end.succ_opt().is_some_and(|next| {
+            window_end.date_naive() == next && window_end.time() == NaiveTime::MIN
+        });
+        if window_start.date_naive() < start
+            || (window_end.date_naive() > end && !exclusive_next_midnight)
+        {
+            return Err("authorized window falls outside reviewed dates".into());
+        }
+    }
     Ok(ReviewedPreflight {
         sha256: result.sha256,
         policy_sha256: result.policy_sha256,
@@ -78,6 +113,18 @@ mod desktop_tests {
         let bytes = serde_json::to_vec(&reviewed).unwrap();
         assert!(preflight_reviewed(&bytes, "work-other").await.is_err());
         assert!(preflight_reviewed(&bytes, "work-123").await.is_ok());
+        reviewed["end_date"] = json!("2026-12-21");
+        assert!(
+            preflight_reviewed(&serde_json::to_vec(&reviewed).unwrap(), "work-123")
+                .await
+                .is_ok()
+        );
+        reviewed["start_date"] = json!("2026-12-16");
+        assert!(
+            preflight_reviewed(&serde_json::to_vec(&reviewed).unwrap(), "work-123")
+                .await
+                .is_err()
+        );
     }
 }
 

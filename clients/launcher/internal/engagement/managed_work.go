@@ -1,4 +1,4 @@
-package cmd
+package engagement
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 
 // The old launcher must not start a work owned by the trusted desktop store.
 // A workspace marker alone is mutable by an agent, so also inspect protected state.
-func rejectManagedWork(home, slug, workspace string) error {
+func RejectManagedWork(home, slug, workspace string) error {
 	if slug == "" || slug == "." || slug == ".." || filepath.Base(slug) != slug {
 		return fmt.Errorf("invalid engagement identity")
 	}

@@ -51,6 +51,23 @@ impl OwnerMarker {
 }
 
 impl WorkStore {
+    pub(super) async fn publish_approved_roe(&self, id: &WorkId, bytes: &[u8]) -> Result<()> {
+        let row = sqlx::query("SELECT owner_nonce FROM works WHERE id = ?")
+            .bind(id.as_str())
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let nonce: String = row.try_get("owner_nonce")?;
+        let paths = self.paths_for(id);
+        let workspace_marker = OwnerMarker::new(id, &nonce, PathKind::Workspace);
+        let state_marker = OwnerMarker::new(id, &nonce, PathKind::TrustedState);
+        let held =
+            provision_filesystem(&self.home, &paths, &workspace_marker, &state_marker, false)?;
+        held.recheck(&self.home, &paths, &workspace_marker, &state_marker)?;
+        held.publish_roe(&paths, bytes)?;
+        held.recheck(&self.home, &paths, &workspace_marker, &state_marker)
+    }
+
     /// Publish and verify both work paths before an intake model call may run.
     /// This never writes RoE, admits a run or creates a sandbox.
     pub async fn provision(&self, id: &WorkId) -> Result<Option<Work>> {
@@ -140,6 +157,10 @@ fn provision_filesystem(
 
 #[cfg(not(any(target_os = "linux", windows)))]
 impl PublishedWorkPaths {
+    fn publish_roe(&self, _paths: &WorkPaths, _bytes: &[u8]) -> Result<()> {
+        Err(WorkStoreError::UnsupportedPublication)
+    }
+
     fn recheck(
         &self,
         _home: &Path,

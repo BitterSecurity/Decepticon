@@ -25,7 +25,7 @@ mod server_lease;
 #[cfg(windows)]
 mod windows_security;
 
-pub use roe::{RoeCandidate, ScopeDraft};
+pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
 pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;

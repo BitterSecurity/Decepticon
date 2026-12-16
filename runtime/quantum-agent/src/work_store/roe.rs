@@ -4,6 +4,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use super::{Result, WorkId, WorkStore, WorkStoreError};
+use crate::engagement::scope::normalize_scope;
 use crate::operator_api::roe_preflight::preflight_reviewed;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -14,6 +15,25 @@ pub struct RoeCandidate {
     pub document: Vec<u8>,
     pub sha256: String,
     pub policy_sha256: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RoeApproval {
+    pub candidate_id: String,
+    pub sha256: String,
+    pub policy_sha256: String,
+    pub publication_state: String,
+}
+
+#[cfg(unix)]
+fn operator_identity(home: &std::path::Path) -> Result<String> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(format!("unix-uid:{}", std::fs::metadata(home)?.uid()))
+}
+
+#[cfg(windows)]
+fn operator_identity(_home: &std::path::Path) -> Result<String> {
+    super::windows_security::user_sid()
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -36,6 +56,13 @@ pub struct ScopeDraft {
 
 impl ScopeDraft {
     fn document(&self, work_id: &WorkId) -> Result<Vec<u8>> {
+        let normalized = normalize_scope(&self.in_scope, &self.out_of_scope)
+            .map_err(WorkStoreError::InvalidProposal)?;
+        if !normalized.dropped.is_empty() {
+            return Err(WorkStoreError::InvalidProposal(
+                "a target cannot be enforced".into(),
+            ));
+        }
         let entries = |items: &[String]| {
             items
                 .iter()
@@ -50,13 +77,13 @@ impl ScopeDraft {
             "end_date": self.end_date,
             "engagement_type": self.engagement_type,
             "testing_window": self.testing_window,
-            "in_scope": entries(&self.in_scope),
-            "out_of_scope": entries(&self.out_of_scope),
+            "in_scope": entries(&normalized.in_scope),
+            "out_of_scope": entries(&normalized.out_of_scope),
             "prohibited_actions": self.prohibited_actions,
             "permitted_actions": self.permitted_actions,
             "machine_enforcement": {
-                "in_scope": self.in_scope,
-                "out_of_scope": self.out_of_scope,
+                "in_scope": normalized.in_scope,
+                "out_of_scope": normalized.out_of_scope,
                 "authorized_windows": self.authorized_windows,
             }
         });
@@ -66,6 +93,90 @@ impl ScopeDraft {
 }
 
 impl WorkStore {
+    pub async fn approve_roe(
+        &self,
+        work_id: &WorkId,
+        candidate_id: &str,
+        displayed_sha: &str,
+    ) -> Result<RoeApproval> {
+        let mut transaction = self.pool.begin().await?;
+        let state: Option<String> = sqlx::query_scalar("SELECT state FROM works WHERE id = ?")
+            .bind(work_id.as_str())
+            .fetch_optional(&mut *transaction)
+            .await?;
+        if state.as_deref() != Some("interviewing") {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let row = sqlx::query("SELECT id, document, sha256, policy_sha256 FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+            .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let id: String = row.try_get("id")?;
+        let document: Vec<u8> = row.try_get("document")?;
+        let sha256: String = row.try_get("sha256")?;
+        let policy_sha256: String = row.try_get("policy_sha256")?;
+        if id != candidate_id || sha256 != displayed_sha {
+            return Err(WorkStoreError::RequestConflict);
+        }
+        let checked = preflight_reviewed(&document, work_id.as_str())
+            .await
+            .map_err(WorkStoreError::InvalidProposal)?;
+        if checked.sha256 != sha256 || checked.policy_sha256 != policy_sha256 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let existing: Option<(String, String)> =
+            sqlx::query_as("SELECT candidate_id, sha256 FROM roe_approvals WHERE work_id = ?")
+                .bind(work_id.as_str())
+                .fetch_optional(&mut *transaction)
+                .await?;
+        if let Some((old_id, old_sha)) = existing {
+            if old_id != id || old_sha != sha256 {
+                return Err(WorkStoreError::RequestConflict);
+            }
+        } else {
+            let profile = operator_identity(&self.home)?;
+            sqlx::query("INSERT INTO roe_approvals (work_id, candidate_id, document, sha256, policy_sha256, approved_at, operator_id, publication_state) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')")
+                .bind(work_id.as_str()).bind(&id).bind(&document).bind(&sha256).bind(&policy_sha256)
+                .bind(chrono::Utc::now().to_rfc3339()).bind(profile).execute(&mut *transaction).await?;
+        }
+        transaction.commit().await?;
+        self.reconcile_roe_approval(work_id).await
+    }
+
+    pub async fn reconcile_roe_approval(&self, work_id: &WorkId) -> Result<RoeApproval> {
+        let row = sqlx::query("SELECT candidate_id, document, sha256, policy_sha256, publication_state FROM roe_approvals WHERE work_id = ?")
+            .bind(work_id.as_str()).fetch_optional(&self.pool).await?.ok_or(WorkStoreError::NeedsAttention)?;
+        let approval = RoeApproval {
+            candidate_id: row.try_get("candidate_id")?,
+            sha256: row.try_get("sha256")?,
+            policy_sha256: row.try_get("policy_sha256")?,
+            publication_state: row.try_get("publication_state")?,
+        };
+        let document: Vec<u8> = row.try_get("document")?;
+        let checked = preflight_reviewed(&document, work_id.as_str())
+            .await
+            .map_err(WorkStoreError::InvalidProposal)?;
+        if checked.sha256 != approval.sha256 || checked.policy_sha256 != approval.policy_sha256 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        if let Err(error) = self.publish_approved_roe(work_id, &document).await {
+            sqlx::query(
+                "UPDATE roe_approvals SET publication_state = 'needs_attention' WHERE work_id = ?",
+            )
+            .bind(work_id.as_str())
+            .execute(&self.pool)
+            .await?;
+            return Err(error);
+        }
+        sqlx::query("UPDATE roe_approvals SET publication_state = 'approved' WHERE work_id = ?")
+            .bind(work_id.as_str())
+            .execute(&self.pool)
+            .await?;
+        Ok(RoeApproval {
+            publication_state: "approved".into(),
+            ..approval
+        })
+    }
+
     pub async fn propose_roe_draft(
         &self,
         work_id: &WorkId,
@@ -155,7 +266,7 @@ mod tests {
             end_date: "2026-12-22".into(),
             testing_window: "UTC window in machine policy".into(),
             engagement_type: "external".into(),
-            in_scope: vec!["example.test".into()],
+            in_scope: vec!["https://EXAMPLE.TEST/path".into(), "example.test".into()],
             out_of_scope: vec![],
             authorized_windows: vec![[
                 "2026-12-15T00:00:00Z".into(),
@@ -165,6 +276,11 @@ mod tests {
             permitted_actions: vec![],
         };
         let first = store.propose_roe_draft(&work.id, &draft).await.unwrap();
+        let preview: serde_json::Value = serde_json::from_slice(&first.document).unwrap();
+        assert_eq!(
+            preview["machine_enforcement"]["in_scope"],
+            json!(["example.test"])
+        );
         draft.authorization_reference = "Changed reference".into();
         let second = store.propose_roe_draft(&work.id, &draft).await.unwrap();
         assert_eq!(second.version, first.version + 1);
@@ -173,5 +289,68 @@ mod tests {
             store.latest_roe_candidate(&work.id).await.unwrap(),
             Some(second)
         );
+        let latest = store.latest_roe_candidate(&work.id).await.unwrap().unwrap();
+        assert!(matches!(
+            store.approve_roe(&work.id, &first.id, &first.sha256).await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        let approved = store
+            .approve_roe(&work.id, &latest.id, &latest.sha256)
+            .await
+            .unwrap();
+        assert_eq!(approved.publication_state, "approved");
+        assert_eq!(
+            std::fs::read(
+                home.path()
+                    .join("workspace")
+                    .join(work.id.as_str())
+                    .join("plan/roe.json")
+            )
+            .unwrap(),
+            latest.document
+        );
+        assert_eq!(
+            store
+                .approve_roe(&work.id, &latest.id, &latest.sha256)
+                .await
+                .unwrap(),
+            approved
+        );
+        let operator: String =
+            sqlx::query_scalar("SELECT operator_id FROM roe_approvals WHERE work_id = ?")
+                .bind(work.id.as_str())
+                .fetch_one(&store.pool)
+                .await
+                .unwrap();
+        assert_eq!(operator, operator_identity(home.path()).unwrap());
+        assert!(store.propose_roe_draft(&work.id, &draft).await.is_err());
+
+        let other = store
+            .create_from_first_message("draft-two", "Assess another target")
+            .await
+            .unwrap();
+        store.provision(&other.id).await.unwrap();
+        let candidate = store.propose_roe_draft(&other.id, &draft).await.unwrap();
+        let occupied = home
+            .path()
+            .join("workspace")
+            .join(other.id.as_str())
+            .join("plan/roe.json");
+        std::fs::create_dir_all(occupied.parent().unwrap()).unwrap();
+        std::fs::write(&occupied, b"unapproved bytes").unwrap();
+        assert!(
+            store
+                .approve_roe(&other.id, &candidate.id, &candidate.sha256)
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&occupied).unwrap(), b"unapproved bytes");
+        let state: String =
+            sqlx::query_scalar("SELECT publication_state FROM roe_approvals WHERE work_id = ?")
+                .bind(other.id.as_str())
+                .fetch_one(&store.pool)
+                .await
+                .unwrap();
+        assert_eq!(state, "needs_attention");
     }
 }

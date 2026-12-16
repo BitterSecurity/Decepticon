@@ -374,7 +374,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err != nil {
 		return err
 	}
-	if err := rejectManagedWork(home, choice.Engagement, choice.WorkspacePath); err != nil {
+	if err := engagement.RejectManagedWork(home, choice.Engagement, choice.WorkspacePath); err != nil {
 		return err
 	}
 	ui.Info("Mode: Red · Decepticon")
