@@ -64,7 +64,8 @@ def engagement_roe_configured() -> bool:
     gate is that an authorized engagement exists at all. Without one,
     callers must not probe — pattern-match only.
     """
-    return bool(load_roe_rules().configured)
+    rules = load_roe_rules()
+    return bool(rules.configured and rules.in_scope)
 
 
 def refusal_dict(host: str, decision: Decision) -> dict[str, Any]:
@@ -102,7 +103,12 @@ async def gated_get(
     """
     current = url
     for _ in range(MAX_REDIRECTS + 1):
-        host = urlsplit(current).hostname or ""
+        try:
+            host = urlsplit(current).hostname or ""
+        except ValueError as exc:
+            raise RoeRefused(
+                "", Decision.refuse("INVALID_TARGET", "malformed redirect URL")
+            ) from exc
         decision = evaluate_target(host, rules)
         if not decision.allow:
             raise RoeRefused(host, decision)
@@ -110,5 +116,10 @@ async def gated_get(
         location = resp.headers.get("location")
         if resp.status_code not in _REDIRECT_STATUSES or not location:
             return resp
-        current = urljoin(current, location)
+        try:
+            current = urljoin(current, location)
+        except ValueError as exc:
+            raise RoeRefused(
+                "", Decision.refuse("INVALID_TARGET", "malformed redirect URL")
+            ) from exc
     raise httpx.TooManyRedirects(f"exceeded {MAX_REDIRECTS} redirects for {url!r}")

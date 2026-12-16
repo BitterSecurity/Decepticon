@@ -172,9 +172,37 @@ async def test_redirect_within_scope_is_followed(_roe_workspace: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_secret_live_probes_skip_without_roe() -> None:
+async def test_malformed_redirect_is_refused_without_second_request(_roe_workspace: Path) -> None:
+    _write_roe(_roe_workspace, {"machine_enforcement": {"in_scope": ["target.test"]}})
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://[bad"})
+
+    real_client = httpx.AsyncClient
+
+    def client_factory(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    with patch.object(tech_detection.httpx, "AsyncClient", client_factory):
+        out = json.loads(
+            await tech_detection.detect_tech_stack.ainvoke({"url": "https://target.test/"})
+        )
+    assert out["scope"] == "refused"
+    assert out["reason_code"] == "INVALID_TARGET"
+    assert seen == ["https://target.test/"]
+
+
+@pytest.mark.parametrize("payload", [None, {"machine_enforcement": {"out_of_scope": ["x.test"]}}])
+@pytest.mark.asyncio
+async def test_secret_live_probes_skip_without_roe(_roe_workspace: Path, payload: object) -> None:
     """Found-credential probes are host egress; no engagement, no probe."""
     from decepticon.tools.research import secret_scanner, secret_validation
+
+    if payload is not None:
+        _write_roe(_roe_workspace, payload)
 
     def _boom(*args: object, **kwargs: object) -> None:
         raise AssertionError("live probe must not run without a configured RoE")
