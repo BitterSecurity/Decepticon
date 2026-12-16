@@ -69,10 +69,11 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                     },
                     None => Vec::new(),
                 };
-                if is_document_writer(&role) && runtime.state.get("search_state").is_some() {
-                    if let Some(reason) = invalid_document_assignment(&runtime.state, &assigned) {
-                        return Ok(reject(&runtime, reason));
-                    }
+                if is_document_writer(&role)
+                    && runtime.state.get("search_state").is_some()
+                    && let Some(reason) = invalid_document_assignment(&runtime.state, &assigned)
+                {
+                    return Ok(reject(&runtime, reason));
                 }
                 if runtime
                     .state
