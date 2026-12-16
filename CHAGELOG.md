@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed work-owned artifact revision foundation ([PR pending]): keep bounded pending revision bytes and hashes in the host index for a trusted retry. No workspace publication, committed result read, notice, agent tool, or live Findings connection is included. [Verification](docs/verification/desktop-work-artifacts-20261216.md).
+- Proposed work-owned artifact revision foundation ([PR #1437](https://github.com/BitterSecurity/Decepticon/pull/1437)): keep bounded pending revision bytes and hashes in the host index for a trusted retry. No workspace publication, committed result read, notice, agent tool, or live Findings connection is included. [Verification](docs/verification/desktop-work-artifacts-20261216.md).
 
 - Proposed native desktop specialist activity ([PR #1435](https://github.com/BitterSecurity/Decepticon/pull/1435)): save validated Quantum specialist start and end signals without prompts or tool output, then show the matching glass avatar in the selected work conversation. A development-only synthetic preview supports visual QA. Native Rust and OpenShell verification remain pending. [Verification](docs/verification/desktop-specialist-activity-20261216.md).
 - Proposed native desktop findings view ([PR #1434](https://github.com/BitterSecurity/Decepticon/pull/1434)): inspect finding and evidence events saved for the selected work, with record IDs, event sequence, timestamps, and explicit partial-history loading. These events are observations, not verified findings; current Quantum run projection does not yet emit real finding or evidence records. [Verification](docs/verification/desktop-findings-view-20261216.md).
