@@ -27,10 +27,11 @@ through the same LiteLLM proxy; it does not gain a second token store.
   amd64 and ran it natively through WSL interop: 3 tests passed; the symlink
   portion was skipped because this Windows user lacks symlink creation
   privilege. The temporary 6.9 MiB test executable was removed afterward.
-- Python OAuth/mirror targeted suite: 114 passed. It includes actual Claude
+- Python OAuth/mirror targeted suite: 115 passed. It includes actual Claude
   and Codex handler refreshes with fake provider responses, overlay after
   restart, host replacement during refresh, concurrent workers, stale
-  heartbeat, and failed persistence. Ruff passed on affected Python files.
+  heartbeat, failed persistence, and malformed-overlay rejection. Ruff passed
+  on affected Python files.
 - Python model factory suite: 239 passed, including a stale direct file that
   must not override a newer mirror logout or stale heartbeat.
 - `docker compose config --quiet` passed with a temporary empty `.env` for

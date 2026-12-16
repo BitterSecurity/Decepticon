@@ -106,3 +106,15 @@ def test_stale_mirror_and_failed_persist_fail_closed(tmp_path: Path, monkeypatch
     with pytest.raises(Exception, match="could not be persisted"):
         mirror.refresh(mirror.get(), lambda _: {"token": "proxy-2"})
     assert mirror.get() == {"token": "host-1"}
+
+
+def test_corrupt_refresh_overlay_fails_closed(tmp_path: Path) -> None:
+    mirror = store(tmp_path)
+    publish(mirror.source.parent, {"token": "host-1"})
+    mirror.overlay.write_text("{broken")
+    with pytest.raises(Exception, match="refresh overlay is malformed"):
+        mirror.get()
+    mirror.overlay.unlink()
+    mirror.overlay.symlink_to(tmp_path / "missing")
+    with pytest.raises(Exception, match="not a regular file"):
+        mirror.get()

@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import fcntl
 import os
+import stat
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -41,6 +42,13 @@ class CredentialMirror:
         )
 
     def _source(self) -> tuple[str, dict[str, Any]]:
+        try:
+            if not stat.S_ISREG(self.source.lstat().st_mode):
+                raise self._error("source state is not a regular file")
+        except FileNotFoundError:
+            raise self._error("source state is unavailable") from None
+        except OSError:
+            raise self._error("source state is inaccessible") from None
         envelope = read_json_file(self.source)
         if envelope is None or envelope.get("version") != 1:
             raise self._error("source state is unavailable")
@@ -70,8 +78,22 @@ class CredentialMirror:
 
     def _effective(self) -> tuple[str, int, dict[str, Any]]:
         digest, source = self._source()
+        try:
+            if not stat.S_ISREG(self.overlay.lstat().st_mode):
+                raise self._error("refresh overlay is not a regular file")
+            overlay_exists = True
+        except FileNotFoundError:
+            overlay_exists = False
+        except OSError:
+            raise self._error("refresh overlay is inaccessible") from None
         overlay = read_json_file(self.overlay)
-        if overlay is None or overlay.get("version") != 1 or overlay.get("source_digest") != digest:
+        if overlay is None:
+            if overlay_exists:
+                raise self._error("refresh overlay is malformed")
+            return digest, 0, source
+        if overlay.get("version") != 1:
+            raise self._error("refresh overlay has an unsupported version")
+        if overlay.get("source_digest") != digest:
             return digest, 0, source
         revision = overlay.get("revision")
         payload = overlay.get("payload")
