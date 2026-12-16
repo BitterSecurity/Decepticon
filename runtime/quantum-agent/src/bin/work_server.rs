@@ -6,7 +6,7 @@ use std::{
     path::PathBuf,
 };
 
-use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
+use decepticon_quantum_runtime::{work_service, work_stdio, work_store::WorkStore};
 
 const PARENT_FRAME: &[u8; 8] = b"DCPTW1!\n";
 
@@ -40,13 +40,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     let (port, watch_parent) = match (args.next(), args.next(), args.next(), args.next()) {
+        (Some(flag), None, None, None) if flag == "--stdio" => (None, false),
         (Some(flag), Some(port), mode, None)
             if flag == "--port"
                 && mode
                     .as_ref()
                     .is_none_or(|value| value == "--watch-parent-stdin") =>
         {
-            (port.to_string_lossy().parse::<u16>()?, mode.is_some())
+            (Some(port.to_string_lossy().parse::<u16>()?), mode.is_some())
         }
         _ => {
             return Err(
@@ -56,6 +57,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     if !home.is_absolute() {
         return Err("absolute home required".into());
+    }
+    if port.is_none() {
+        let store = WorkStore::open(&home).await?;
+        let _lease = store.acquire_server_lease()?;
+        return Ok(work_stdio::serve(store).await?);
     }
     let mut secret = [0u8; 32];
     let mut stdin = std::io::stdin().lock();
@@ -80,7 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
-    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port.unwrap())).await?;
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
     let service = axum::serve(listener, work_service::router(store, secret));
