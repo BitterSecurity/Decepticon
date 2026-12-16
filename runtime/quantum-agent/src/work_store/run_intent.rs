@@ -351,6 +351,21 @@ mod tests {
     use super::*;
     use crate::work_store::ScopeDraft;
 
+    async fn remove_later_schema(store: &WorkStore) {
+        for table in [
+            "work_run_instruments",
+            "work_instrument_requests",
+            "work_instrument_selection",
+            "work_evidence",
+            "work_artifact_revisions",
+        ] {
+            sqlx::query(&format!("DROP TABLE {table}"))
+                .execute(&store.pool)
+                .await
+                .unwrap();
+        }
+    }
+
     #[tokio::test]
     async fn execution_start_is_single_use_across_store_reopen() {
         let home = tempfile::tempdir().unwrap();
@@ -386,6 +401,7 @@ mod tests {
     async fn v9_index_gains_execution_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        remove_later_schema(&store).await;
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -400,7 +416,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM work_run_invocations")
                 .fetch_one(&reopened.pool)
@@ -414,6 +430,7 @@ mod tests {
     async fn v6_index_migrates_to_empty_intent_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        remove_later_schema(&store).await;
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -440,7 +457,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         assert_eq!(count, 0);
     }
 
@@ -448,6 +465,7 @@ mod tests {
     async fn v7_intents_gain_claim_columns_without_losing_pending_rows() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        remove_later_schema(&store).await;
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -486,7 +504,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
             .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
         assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
