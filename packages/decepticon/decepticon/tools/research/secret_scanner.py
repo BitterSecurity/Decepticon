@@ -29,6 +29,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 from langchain_core.tools import tool
 
+from decepticon.tools.research._roe_gate import engagement_roe_configured
 from decepticon.tools.research._state import _json
 
 DEFAULT_TIMEOUT = 8.0
@@ -178,8 +179,12 @@ async def validate_credential(pattern_name: str, secret: str) -> bool:
 
 
 async def _classify(pattern_name: str, secret: str) -> str:
-    """Resolve the validation status for a single matched secret."""
-    if pattern_name not in _VALIDATORS:
+    """Resolve the validation status for a single matched secret.
+
+    Live probes are host egress with a found credential; without a
+    configured engagement RoE they do not run (fail-closed, issue #1446).
+    """
+    if pattern_name not in _VALIDATORS or not engagement_roe_configured():
         return "unvalidated"
     try:
         return "live" if await validate_credential(pattern_name, secret) else "dead"

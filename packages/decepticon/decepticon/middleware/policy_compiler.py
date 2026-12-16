@@ -325,6 +325,11 @@ def compile_openshell_policy(rules: MachineEnforcement) -> CompiledRoePolicy:
     ``errors`` as fail-closed and never install the policy.
     """
     errors: list[str] = []
+    if not rules.configured:
+        errors.append(
+            "machine RoE is not configured: a compiled kernel policy requires "
+            "a materialized plan/roe.json machine_enforcement block"
+        )
     if not rules.in_scope:
         errors.append(
             "in_scope is empty: a compiled kernel policy would deny all network "
