@@ -87,6 +87,22 @@ def test_upload_files_b64_encodes_payload() -> None:
     assert results[1].error == "permission_denied"
 
 
+def test_immutable_publish_posts_create_only_payload() -> None:
+    sb = FakeDaemonTransport(
+        {"/put_immutable": {"path": "/workspace/snapshot", "status": "created"}}
+    )
+
+    result = sb.put_immutable("/workspace/snapshot", b"complete")
+
+    assert sb.calls[-1] == (
+        "post",
+        "/put_immutable",
+        {"path": "/workspace/snapshot", "data_b64": base64.b64encode(b"complete").decode("ascii")},
+    )
+    assert result.path == "/workspace/snapshot"
+    assert result.status == "created"
+
+
 def test_download_files_decodes_b64_content() -> None:
     raw = b"data bytes"
     b64 = base64.b64encode(raw).decode("ascii")

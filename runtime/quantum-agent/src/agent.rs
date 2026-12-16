@@ -32,7 +32,7 @@ pub struct AgentBuild {
 
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None, None)
+    build_agent_named(options, name, true, None, None, None, None)
 }
 
 pub fn build_agent_with_kg(
@@ -40,16 +40,17 @@ pub fn build_agent_with_kg(
     kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, kg_context, None)
+    build_agent_named(options, name, true, None, kg_context, None, None)
 }
 
 /// Attach the launcher's workload notifications only to the coordinator.
 pub fn build_agent_with_ops(
     options: AgentBuild,
     notification: Option<MiddlewareRef>,
+    publisher: Option<search::artifact_tools::SnapshotPublisherRef>,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None, notification)
+    build_agent_named(options, name, true, None, None, notification, publisher)
 }
 
 /// Build a specialist for delegation, with its invocation transcript in graph state.
@@ -63,8 +64,15 @@ pub fn build_delegated_agent_with_kg(
     kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
     let role = options.role.clone();
-    let mut graph =
-        build_agent_named(options, role, true, Some(name.to_owned()), kg_context, None)?;
+    let mut graph = build_agent_named(
+        options,
+        role,
+        true,
+        Some(name.to_owned()),
+        kg_context,
+        None,
+        None,
+    )?;
 
     // The parent checkpoint already has prior transcript entries. A child must
     // return only events from this invocation or the parent append reducer
@@ -84,7 +92,7 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
             "Autohunt requires the Soundwave planning role".into(),
         ));
     }
-    build_agent_named(options, "autohunt".into(), false, None, None, None)
+    build_agent_named(options, "autohunt".into(), false, None, None, None, None)
 }
 
 fn build_agent_named(
@@ -94,6 +102,7 @@ fn build_agent_named(
     delegated_name: Option<String>,
     kg_context: Option<MiddlewareRef>,
     opscontrol_notification: Option<MiddlewareRef>,
+    artifact_publisher: Option<search::artifact_tools::SnapshotPublisherRef>,
 ) -> Result<Graph, Fail> {
     let AgentBuild {
         model,
@@ -147,6 +156,10 @@ fn build_agent_named(
     }
     if role == "decepticon" {
         tools.push(search::runtime::inspect_artifacts_tool());
+        tools.extend(search::runtime::artifact_mutation_tools(
+            backend.clone(),
+            artifact_publisher,
+        ));
         middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
     }
     let mut subagents = Some(subagents);
