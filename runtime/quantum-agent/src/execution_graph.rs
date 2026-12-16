@@ -17,7 +17,7 @@ use crate::{
     role_models::RoleModelAssignment,
     roles,
     run_controls::RunControlsMiddleware,
-    slots,
+    search, slots,
 };
 use quantum_agent_harness::agents::MiddlewareRef;
 use quantum_agent_harness::prelude::*;
@@ -72,6 +72,14 @@ pub struct CoordinatorEnvironment {
     pub step_limit: usize,
     pub ops_tools: Vec<ToolRef>,
     pub ops_notification: Option<MiddlewareRef>,
+    pub artifact_tools: ArtifactToolPolicy,
+}
+
+#[derive(Clone)]
+pub enum ArtifactToolPolicy {
+    Disabled,
+    Development,
+    Admitted(search::artifact_tools::SnapshotPublisherRef),
 }
 
 impl CoordinatorEnvironment {
@@ -80,6 +88,17 @@ impl CoordinatorEnvironment {
             roles::compile_standard_subagents(|spec| self.specialists.build_delegated(&spec.name))?;
         let mut tools = attack_lookup::tools_for_role("decepticon");
         tools.extend(self.ops_tools.clone());
+        let publisher = match &self.artifact_tools {
+            ArtifactToolPolicy::Disabled => None,
+            ArtifactToolPolicy::Development => Some(None),
+            ArtifactToolPolicy::Admitted(publisher) => Some(Some(publisher.clone())),
+        };
+        if let Some(publisher) = publisher {
+            tools.extend(search::runtime::artifact_mutation_tools(
+                self.specialists.backend.backend(),
+                publisher,
+            ));
+        }
         let budget = self.specialists.budget.for_role(
             "decepticon",
             self.assignment.primary.clone(),

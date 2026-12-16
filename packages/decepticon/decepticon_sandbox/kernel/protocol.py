@@ -5,7 +5,7 @@ daemon must not initialize agent graphs/providers to return process/file data.
 """
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 
 class ExecutionResult(Protocol):
@@ -38,3 +38,11 @@ class FileDownloadResponse:
     path: str
     content: bytes | None = None
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class ImmutablePublishResponse:
+    path: str
+    status: Literal[
+        "created", "already_identical", "conflict", "invalid_path", "unsupported", "io_error"
+    ]

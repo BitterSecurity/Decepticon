@@ -9,8 +9,8 @@ use crate::{
     bash::work_bash_tools,
     browser::work_browser_tools,
     execution_graph::{
-        BudgetEnvironment, CoordinatorEnvironment, GraphBackend, SpecialistEnvironment, role_model,
-        system_prompt,
+        ArtifactToolPolicy, BudgetEnvironment, CoordinatorEnvironment, GraphBackend,
+        SpecialistEnvironment, role_model, system_prompt,
     },
     role_models::RoleModelAssignment,
     sandbox::{backend::work_engagement_backend, work::WorkToolScope},
@@ -68,6 +68,7 @@ pub fn build_work_graph(scope: WorkToolScope, config: WorkGraphConfig) -> Result
         step_limit: config.step_limit,
         ops_tools: Vec::new(),
         ops_notification: None,
+        artifact_tools: ArtifactToolPolicy::Disabled,
     }
     .build()
 }

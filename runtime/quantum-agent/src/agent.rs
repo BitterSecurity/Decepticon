@@ -69,9 +69,16 @@ pub(crate) fn build_agent_with_kg_observed(
 
 /// Attach the launcher's workload notifications only to the coordinator.
 pub fn build_agent_with_ops(
-    options: AgentBuild,
+    mut options: AgentBuild,
     notification: Option<MiddlewareRef>,
+    publisher: Option<search::artifact_tools::SnapshotPublisherRef>,
 ) -> Result<Graph, Fail> {
+    options
+        .tools
+        .extend(search::runtime::artifact_mutation_tools(
+            options.backend.clone(),
+            publisher,
+        ));
     build_agent_with_ops_observed(options, notification, GraphObservationPolicy::default())
 }
 

@@ -140,6 +140,7 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
             run_controls: None,
         },
         Some(notification),
+        None,
     )
     .unwrap();
     let mut events = Vec::new();
