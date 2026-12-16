@@ -292,18 +292,19 @@ mod tests {
         .await
         .expect("graph finishes before recursion limit");
 
-        let recorded = calls.lock().expect("calls");
-        assert!(recorded.iter().any(|call| call.tools > 0));
-        let final_call = recorded.last().expect("final call");
-        assert_eq!(final_call.tools, 0);
-        assert_eq!(final_call.tool_choice, None);
-        assert!(final_call.graph_note);
+        let prior_calls = {
+            let recorded = calls.lock().expect("calls");
+            assert!(recorded.iter().any(|call| call.tools > 0));
+            let final_call = recorded.last().expect("final call");
+            assert_eq!(final_call.tools, 0);
+            assert_eq!(final_call.tool_choice, None);
+            assert!(final_call.graph_note);
+            recorded.len()
+        };
         assert!(output.value.to_string().contains("final answer"));
 
         // A new turn reuses the saved graph thread. Its absolute stop advances,
         // while the runway must still scale with this invocation's limit.
-        let prior_calls = recorded.len();
-        drop(recorded);
         let resumed = invoke_v2(
             &graph,
             &saver,
