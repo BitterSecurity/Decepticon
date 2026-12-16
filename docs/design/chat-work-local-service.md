@@ -40,11 +40,12 @@ This service does not set RoE, approve a target, start an agent, create an
 OpenShell sandbox, or grant tool execution. A later desktop host integration
 must own process startup, token delivery and shutdown. A later intake service
 must bind approved RoE and one sandbox to a selected work before execution.
-The process does not yet enforce a cross-process singleton lock for a home;
-the Tauri host must own one instance and discovery before this becomes the
-desktop's sole writer. SQLite serializes concurrent database transactions,
-but that does not establish one service process or serialize path publication
-across independently launched services.
+The process holds a per-home OS lease before announcing a port. The
+[single-instance design](chat-work-single-instance.md) describes its
+coordination and same-user limitations. The Tauri host must still own one
+instance and discovery for desktop requests. SQLite serializes concurrent
+database transactions; the lease keeps cooperating service processes from
+publishing paths concurrently.
 The host must also keep the child process handle associated with its announced
 port. If the child exits, the host must discard the port and token before
 sending another request, since another local process could reuse that port.
