@@ -31,8 +31,12 @@ function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
       if (!active) return;
       if (!value) setError("This saved revision is unavailable.");
       else setDetail(value);
-    }).catch(cause => { if (active) setError(String(cause)); })
-      .finally(() => { if (active) setLoading(false); });
+      setLoading(false);
+    }).catch(cause => {
+      if (!active) return;
+      setError(String(cause));
+      setLoading(false);
+    });
     return () => { active = false; };
   }, [workId, event.sequence, open, readable, detail, retry]);
   return <article className="work-result">
