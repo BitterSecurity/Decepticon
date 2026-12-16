@@ -36,6 +36,8 @@ pub enum WorkRunEventData {
         id: String,
         title: String,
         severity: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<u64>,
     },
     Evidence {
         id: String,
@@ -135,6 +137,7 @@ impl WorkStore {
                     .expect("validated finding severity")
                     .as_str()
                     .into(),
+                revision: Some(artifact.revision()),
             };
             let payload = serde_json::to_string(&data)
                 .map_err(|_| WorkStoreError::InvalidInput("invalid finding event"))?;
@@ -371,6 +374,29 @@ mod tests {
         assert!(
             matches!(&events[1].data, WorkRunEventData::Status { state } if state == "completed")
         );
+        let detail = store
+            .finding_detail(&claim.intent.work_id, events[0].sequence)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(detail.id, artifact.document_uuid.to_string());
+        assert_eq!(detail.revision, 2);
+        assert_eq!(detail.title, artifact.draft.title);
+        let other = claimed_fixture(&store, "finding-other-work").await;
+        assert!(
+            store
+                .finding_detail(&other.intent.work_id, events[0].sequence)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .finding_detail(&claim.intent.work_id, events[1].sequence)
+                .await
+                .unwrap()
+                .is_none()
+        );
         assert!(matches!(
             store
                 .finish_claim_success_with_artifacts(&claim, &registry)
@@ -390,6 +416,117 @@ mod tests {
                 .unwrap()
                 .len(),
             2
+        );
+    }
+
+    #[tokio::test]
+    async fn finding_detail_rejects_corrupt_revision_and_legacy_event() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let claim = claimed_fixture(&store, "finding-detail-corruption").await;
+        assert!(store.begin_claim_execution(&claim).await.unwrap());
+        let registry = two_revision_finding();
+        store
+            .finish_claim_success_with_artifacts(&claim, &registry)
+            .await
+            .unwrap();
+        let events = store
+            .run_events(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                0,
+                10,
+            )
+            .await
+            .unwrap();
+        let event = events[0].sequence;
+        let document = registry
+            .artifacts
+            .values()
+            .next()
+            .unwrap()
+            .document_uuid
+            .to_string();
+        let original_hash: String = sqlx::query_scalar("SELECT revision_hash FROM work_artifact_revisions WHERE work_id = ? AND document_uuid = ? AND revision = 2")
+            .bind(claim.intent.work_id.as_str()).bind(&document).fetch_one(&store.pool).await.unwrap();
+        sqlx::query("UPDATE work_artifact_revisions SET revision_hash = 'corrupt' WHERE work_id = ? AND document_uuid = ? AND revision = 2")
+            .bind(claim.intent.work_id.as_str()).bind(&document).execute(&store.pool).await.unwrap();
+        assert!(matches!(
+            store.finding_detail(&claim.intent.work_id, event).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        sqlx::query("UPDATE work_artifact_revisions SET revision_hash = ? WHERE work_id = ? AND document_uuid = ? AND revision = 2")
+            .bind(original_hash).bind(claim.intent.work_id.as_str()).bind(&document).execute(&store.pool).await.unwrap();
+        let mut changed = events[0].data.clone();
+        if let WorkRunEventData::Finding { title, .. } = &mut changed {
+            *title = "Changed title".into();
+        }
+        sqlx::query("UPDATE work_run_events SET payload = ? WHERE sequence = ?")
+            .bind(serde_json::to_string(&changed).unwrap())
+            .bind(event)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        assert!(matches!(
+            store.finding_detail(&claim.intent.work_id, event).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        sqlx::query("UPDATE work_run_events SET payload = ? WHERE sequence = ?")
+            .bind(serde_json::to_string(&events[0].data).unwrap())
+            .bind(event)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM work_artifact_revisions WHERE work_id = ? AND document_uuid = ? AND revision = 2")
+            .bind(claim.intent.work_id.as_str()).bind(&document).execute(&store.pool).await.unwrap();
+        assert!(matches!(
+            store.finding_detail(&claim.intent.work_id, event).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+
+        let pending = claimed_fixture(&store, "finding-detail-pending").await;
+        let pending_sequence = store
+            .append_run_event(
+                &pending,
+                &WorkRunEventData::Finding {
+                    id: document.clone(),
+                    title: "Pending finding".into(),
+                    severity: "medium".into(),
+                    revision: Some(1),
+                },
+            )
+            .await
+            .unwrap();
+        assert!(
+            store
+                .finding_detail(&pending.intent.work_id, pending_sequence)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        let legacy = claimed_fixture(&store, "finding-detail-legacy").await;
+        assert!(store.begin_claim_execution(&legacy).await.unwrap());
+        let sequence = store
+            .append_run_event(
+                &legacy,
+                &WorkRunEventData::Finding {
+                    id: document,
+                    title: "Old finding".into(),
+                    severity: "medium".into(),
+                    revision: None,
+                },
+            )
+            .await
+            .unwrap();
+        store.finish_claim_success(&legacy).await.unwrap();
+        assert!(
+            store
+                .finding_detail(&legacy.intent.work_id, sequence)
+                .await
+                .unwrap()
+                .is_none()
         );
     }
 
@@ -587,6 +724,7 @@ mod tests {
             id: "finding-1".into(),
             title: "Test finding".into(),
             severity: "high".into(),
+            revision: None,
         };
         let first_cursor = store.append_run_event(&claim, &first).await.unwrap();
         let second_cursor = store.append_run_event(&claim, &second).await.unwrap();

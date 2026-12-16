@@ -7,11 +7,45 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
-import { activityPreview, createWork, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+import { activityPreview, createWork, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
 function isResultEvent(event: RunEvent): event is ResultEvent {
   return event.data.type === "finding" || event.data.type === "evidence";
+}
+
+function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<FindingDetail | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const data = event.data;
+  const readable = data.type === "finding" && typeof data.revision === "number" && data.revision > 0;
+  useEffect(() => {
+    if (!open || !readable || detail) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    void findingDetail(workId, event.sequence).then(value => {
+      if (!active) return;
+      if (!value) setError("This saved revision is unavailable.");
+      else setDetail(value);
+    }).catch(cause => { if (active) setError(String(cause)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [workId, event.sequence, open, readable, detail, retry]);
+  return <article className="work-result">
+    <div><span className="work-result-kind">{data.type === "finding" ? "Finding" : "Evidence event"}</span>{data.type === "finding" && <span className="work-result-severity">{data.severity}</span>}</div>
+    <h2>{data.type === "finding" ? data.title : data.label}</h2>
+    <dl><dt>Record ID</dt><dd>{data.id}</dd><dt>Saved</dt><dd><time dateTime={event.created_at}>{event.created_at}</time></dd><dt>Event</dt><dd>{event.sequence}</dd></dl>
+    {readable && <button type="button" className="work-result-open" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "Close finding" : "Open saved finding"}</button>}
+    {open && readable && <div className="work-result-detail">
+      {loading && <p role="status">Opening protected revision…</p>}
+      {error && <p role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
+      {detail && <><div className="work-result-detail-meta"><span>{detail.label} · revision {detail.revision}</span><span>{workDemo ? "Synthetic browser preview" : `SHA-256 ${detail.content_hash.slice(0, 12)}…`}</span></div><pre>{detail.markdown}</pre></>}
+    </div>}
+  </article>;
 }
 
 function RunObservation({ event }: { event: RunEvent }) {
@@ -550,11 +584,7 @@ export function App() {
         {detailLoading || (!runObserved && !runError) ? <p className="work-thread-note" role="status">Checking saved run…</p> : !runObserved ? <div className="work-results-empty" role="alert"><strong>Run history unavailable</strong><p>{runError}</p><button type="button" onClick={() => void readRun(selected.id, selection.current, 0, true)}>Retry run history</button></div> : !run ? <div className="work-results-empty"><strong>{startMarker ? "Start outcome is being checked" : "No run started"}</strong><p>{startMarker ? "Decepticon is checking the saved Start request." : "Review the scope in conversation and start the authorized work to collect results."}</p><button type="button" onClick={() => setWorkView("conversation")}>Open conversation</button></div> : <>
           <div className="work-results-summary"><span>{resultEvents.length} result events in {runEvents.length} loaded events</span><span>Run {run.state.replace("_", " ")}</span></div>
           {resultEvents.length === 0 && <div className="work-results-empty"><strong>No finding or evidence records in loaded history</strong><p>{runHasMore ? "More saved events may contain results. Load the next page to continue." : "This run has no finding or evidence events in the loaded history."}</p></div>}
-          <div className="work-results-list">{resultEvents.map(event => <article className="work-result" key={`result-${event.sequence}`}>
-            <div><span className="work-result-kind">{event.data.type === "finding" ? "Finding event" : "Evidence event"}</span>{event.data.type === "finding" && <span className="work-result-severity">{event.data.severity}</span>}</div>
-            <h2>{event.data.type === "finding" ? event.data.title : event.data.label}</h2>
-            <dl><dt>Record ID</dt><dd>{event.data.id}</dd><dt>Saved</dt><dd><time dateTime={event.created_at}>{event.created_at}</time></dd><dt>Event</dt><dd>{event.sequence}</dd></dl>
-          </article>)}</div>
+          <div className="work-results-list">{resultEvents.map(event => <ResultCard workId={selected.id} event={event} key={`${selected.id}:result-${event.sequence}`} />)}</div>
           {runHasMore && <button type="button" className="work-results-more" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading…" : "Load more saved events"}</button>}
           {runError && <p className="work-thread-note" role="alert">Run history unavailable. {runError}</p>}
         </>}

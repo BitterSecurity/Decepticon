@@ -67,6 +67,10 @@ enum Request {
         after_sequence: i64,
         limit: u32,
     },
+    FindingDetail {
+        id: String,
+        event_sequence: i64,
+    },
     RunStart {
         id: String,
         request_id: String,
@@ -97,6 +101,11 @@ struct RunEventView {
 struct RunObservationView {
     run: Option<RunSnapshotView>,
     events: Vec<RunEventView>,
+}
+
+#[derive(Serialize)]
+struct FindingDetailView {
+    detail: Option<crate::work_store::FindingDetail>,
 }
 
 #[derive(Serialize)]
@@ -169,6 +178,7 @@ enum Payload {
     RoeApproval(RoeApprovalView),
     RoeApprovalStatus(RoeApprovalStatusView),
     RunObservation(RunObservationView),
+    FindingDetail(FindingDetailView),
     RunStart(StartStatus),
 }
 
@@ -351,6 +361,16 @@ async fn dispatch(
                     })
                     .collect(),
             }))
+        }
+        Request::FindingDetail {
+            id: raw,
+            event_sequence,
+        } => {
+            let detail = store
+                .finding_detail(&id(&raw)?, event_sequence)
+                .await
+                .map_err(map)?;
+            Ok(Payload::FindingDetail(FindingDetailView { detail }))
         }
         Request::RunStart {
             id: raw,
