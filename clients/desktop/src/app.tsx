@@ -12,7 +12,7 @@ const views: { id: View; label: string; description: string }[] = [
   { id: "agents", label: "Agents", description: "Meet the specialists" },
 ];
 
-export function App() {
+export function LegacyPreview() {
   const [view, setView] = useState<View>("chat");
   const [service, setService] = useState<Connection>({ state: "checking", detail: "Checking the local Rust service." });
   const [engagement, setEngagement] = useState("");
