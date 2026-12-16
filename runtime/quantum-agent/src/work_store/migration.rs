@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 9;
+const SCHEMA_VERSION: i64 = 10;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -73,11 +73,15 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v8(&mut transaction).await?;
         }
         8 => verify_v8(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v9(&mut transaction).await?,
+        9 => verify_v9(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v10(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
-    if version < SCHEMA_VERSION {
+    if version < 9 {
         migrate_v9(&mut transaction).await?;
+    }
+    if version < SCHEMA_VERSION {
+        migrate_v10(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -88,6 +92,26 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v10(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_run_invocations (intent_id TEXT PRIMARY KEY NOT NULL REFERENCES work_run_intents(id), generation TEXT NOT NULL, started_at TEXT NOT NULL)")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 10")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v10(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v9(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_run_invocations",
+        &["intent_id", "generation", "started_at"],
+    )
+    .await?;
     Ok(())
 }
 

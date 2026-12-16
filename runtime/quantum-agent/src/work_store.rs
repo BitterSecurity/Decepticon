@@ -1137,7 +1137,7 @@ mod tests {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert_eq!(
             store.intake_timeline(&id, 0, 1).await.unwrap().unwrap()[0].user_content,
             "example.com"

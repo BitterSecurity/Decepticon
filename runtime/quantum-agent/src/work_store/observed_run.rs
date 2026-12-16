@@ -3,7 +3,9 @@ use std::{collections::HashMap, sync::Arc};
 use chrono::Utc;
 use quantum_agent::runtime::RunControl;
 use quantum_agent::stream::state_json;
-use quantum_agent_harness::prelude::{Event, Graph, Input, RunOpts, StreamCfg, StreamMode, invoke};
+use quantum_agent_harness::prelude::{
+    Event, Graph, Input, RunOpts, StreamCfg, StreamMode, invoke, messages,
+};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
@@ -18,6 +20,7 @@ impl WorkCheckpoint {
         graph: &Arc<Graph>,
         input: Input,
         mut opts: RunOpts,
+        control: Arc<RunControl>,
     ) -> Result<()> {
         let claim = &self.claim;
         if self
@@ -34,7 +37,14 @@ impl WorkCheckpoint {
             return Err(WorkStoreError::NeedsAttention);
         }
 
-        let control = Arc::new(RunControl::default());
+        if control.cancel_requested() || opts.control.is_some() {
+            return Err(WorkStoreError::InvalidInput(
+                "run control must be fresh and owned by this invocation",
+            ));
+        }
+        if !self._store.begin_claim_execution(claim).await? {
+            return Err(WorkStoreError::RequestConflict);
+        }
         opts.control = Some(control.clone());
         opts.stream = StreamCfg::new(&[StreamMode::Values, StreamMode::Tools]).with_subgraphs(true);
         let (sender, mut receiver) = mpsc::channel(EVENT_QUEUE_CAPACITY);
@@ -156,26 +166,7 @@ fn project_event(
             Event::Tools(value) => project_event(Event::Tools(value), tools, final_reply),
             _ => Ok(None),
         },
-        Event::Values { state, .. } => {
-            let value = state_json(&state);
-            if let Some(message) = value
-                .get("messages")
-                .and_then(Value::as_array)
-                .and_then(|messages| messages.last())
-            {
-                let assistant = message.get("role").and_then(Value::as_str) == Some("assistant")
-                    || message.get("type").and_then(Value::as_str) == Some("ai");
-                if assistant {
-                    if let Some(text) = message.get("content").and_then(Value::as_str) {
-                        if text.len() > MAX_TEXT_BYTES {
-                            return Err(());
-                        }
-                        *final_reply = Some(text.to_string());
-                    }
-                }
-            }
-            Ok(None)
-        }
+        Event::Values { state, .. } => project_root_reply(&state_json(&state), final_reply),
         Event::Tools(value) => {
             let Some(id) = value.get("tool_call_id").and_then(Value::as_str) else {
                 return Ok(None);
@@ -186,6 +177,9 @@ fn project_event(
                         return Ok(None);
                     };
                     if !valid_tool_name(name) || id.len() > 128 {
+                        return Err(());
+                    }
+                    if !tools.contains_key(id) && tools.len() >= EVENT_QUEUE_CAPACITY {
                         return Err(());
                     }
                     tools.insert(id.to_string(), name.to_string());
@@ -209,6 +203,33 @@ fn project_event(
     }
 }
 
+fn project_root_reply(
+    value: &Value,
+    final_reply: &mut Option<String>,
+) -> std::result::Result<Option<WorkRunEventData>, ()> {
+    *final_reply = None;
+    if let Some(message) = value
+        .get("messages")
+        .and_then(Value::as_array)
+        .and_then(|messages| messages.last())
+    {
+        let assistant = message.get("role").and_then(Value::as_str) == Some("assistant")
+            || message.get("type").and_then(Value::as_str) == Some("ai");
+        if assistant
+            && message
+                .get("content")
+                .is_some_and(|content| content.is_string() || content.is_array())
+        {
+            let text = messages::content_text(message);
+            if text.len() > MAX_TEXT_BYTES {
+                return Err(());
+            }
+            *final_reply = Some(text);
+        }
+    }
+    Ok(None)
+}
+
 fn valid_tool_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
@@ -228,6 +249,19 @@ fn progress(summary: String) -> WorkRunEventData {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn root_reply_uses_only_latest_state_and_array_text() {
+        let mut reply = None;
+        project_root_reply(&json!({"messages":[{"type":"ai","content":[{"type":"text","text":"final "}, {"text":"answer"}]}]}), &mut reply).unwrap();
+        assert_eq!(reply.as_deref(), Some("final answer"));
+        project_root_reply(
+            &json!({"messages":[{"type":"tool","content":"tool output"}]}),
+            &mut reply,
+        )
+        .unwrap();
+        assert!(reply.is_none());
+    }
 
     #[test]
     fn tool_projection_never_copies_input_or_output() {

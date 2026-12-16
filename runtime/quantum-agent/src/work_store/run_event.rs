@@ -266,6 +266,10 @@ mod tests {
     async fn v8_index_migrates_to_event_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TABLE work_run_invocations")
+            .execute(&store.pool)
+            .await
+            .unwrap();
         let work = store
             .create_from_first_message("old-work", "Assess example.test")
             .await
@@ -284,7 +288,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert!(
             reopened
                 .run_events(&work.id, "missing", "generation", 0, 1)

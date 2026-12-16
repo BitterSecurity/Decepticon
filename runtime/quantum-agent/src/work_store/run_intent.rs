@@ -76,6 +76,16 @@ fn decode(row: sqlx::sqlite::SqliteRow) -> Result<WorkRunIntent> {
 }
 
 impl WorkStore {
+    pub(crate) async fn begin_claim_execution(&self, claim: &ClaimedWorkRun) -> Result<bool> {
+        let changed = sqlx::query("INSERT INTO work_run_invocations (intent_id, generation, started_at) SELECT id, run_generation, ? FROM work_run_intents WHERE id = ? AND work_id = ? AND state = 'claimed' AND run_generation = ? AND run_generation IS NOT NULL ON CONFLICT(intent_id) DO NOTHING")
+            .bind(Utc::now().to_rfc3339())
+            .bind(&claim.intent.id)
+            .bind(claim.intent.work_id.as_str())
+            .bind(&claim.generation)
+            .execute(&self.pool).await?.rows_affected();
+        Ok(changed == 1)
+    }
+
     /// The trusted host claims once; a retry must inspect state, never replay.
     pub async fn claim_run_intent(
         &self,
@@ -279,9 +289,72 @@ mod tests {
     use crate::work_store::ScopeDraft;
 
     #[tokio::test]
+    async fn execution_start_is_single_use_across_store_reopen() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("start-work", "Assess example.test")
+            .await
+            .unwrap();
+        let candidate_id = Uuid::new_v4().to_string();
+        let intent_id = Uuid::new_v4().to_string();
+        let generation = Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, context_turn_sequence) VALUES (?, ?, 1, ?, 'roe', 'policy', '2026-12-16T00:00:00Z', 1)")
+            .bind(&candidate_id).bind(work.id.as_str()).bind(b"fixture".as_slice()).execute(&store.pool).await.unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state, run_generation, claimed_at) VALUES (?, ?, 'start-intent', ?, 'roe', 'policy', 1, '2026-12-16T00:00:00Z', 'claimed', ?, '2026-12-16T00:00:00Z')")
+            .bind(&intent_id).bind(work.id.as_str()).bind(&candidate_id).bind(&generation).execute(&store.pool).await.unwrap();
+        let intent = decode(
+            sqlx::query("SELECT * FROM work_run_intents WHERE id = ?")
+                .bind(&intent_id)
+                .fetch_one(&store.pool)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        let claim = ClaimedWorkRun { intent, generation };
+        assert!(store.begin_claim_execution(&claim).await.unwrap());
+        assert!(!store.clone().begin_claim_execution(&claim).await.unwrap());
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        assert!(!reopened.begin_claim_execution(&claim).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn v9_index_gains_execution_ledger() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TABLE work_run_invocations")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA user_version = 9")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap();
+        assert_eq!(version, 10);
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM work_run_invocations")
+                .fetch_one(&reopened.pool)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+
+    #[tokio::test]
     async fn v6_index_migrates_to_empty_intent_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TABLE work_run_invocations")
+            .execute(&store.pool)
+            .await
+            .unwrap();
         sqlx::query("DROP TABLE work_run_events")
             .execute(&store.pool)
             .await
@@ -304,7 +377,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert_eq!(count, 0);
     }
 
@@ -312,6 +385,10 @@ mod tests {
     async fn v7_intents_gain_claim_columns_without_losing_pending_rows() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TABLE work_run_invocations")
+            .execute(&store.pool)
+            .await
+            .unwrap();
         let work = store
             .create_from_first_message("migration-work", "Assess example.test")
             .await
@@ -346,7 +423,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
             .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
         assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);

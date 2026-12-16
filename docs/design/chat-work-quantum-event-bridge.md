@@ -6,4 +6,6 @@ Two shapes were considered. A synchronous callback could block on each SQLite in
 
 `WorkCheckpoint::invoke_observed` owns the saver, exact claim, thread ID, graph callback, cancellation control, and writer lifetime. It rechecks the claim before invocation, before each event append, and after the writer drains. The callback emits only a final root assistant string and sanitized tool lifecycle names. It discards raw tool input and output. A full or closed queue, invalid projection, graph failure, expired claim, or failed append marks that exact run generation for attention. The method returns only after the writer has stopped.
 
+The v10 work index records one invocation start per intent in `work_run_invocations`. An atomic insert requires the exact claimed generation. A second checkpoint handle cannot start the same Quantum thread. The caller supplies the cancellation handle so the future native host can stop its run without replacing control inside the adapter. The latest root state alone determines the saved final answer.
+
 This is an internal execution prerequisite. It does not expose a desktop Start command or event reader. It also does not end a successful claimed run; the host must add an atomic terminal transition before surfacing a completed status. Native OpenShell execution and Windows packaging remain separate gates.
