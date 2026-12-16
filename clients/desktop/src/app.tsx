@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./agent-avatar";
 import { coordinator } from "./avatars";
+import { RoeCard } from "./roe-card";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { browserPreview, createWork, firstMessage, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
 
@@ -22,7 +23,7 @@ function readDrafts(): Record<string, Draft> {
 }
 function message(cause: unknown) { return cause instanceof Error ? cause.message : String(cause); }
 function stateLabel(work: Work) {
-  return { provisioning: "Preparing local work", interviewing: "Ready for details", needs_attention: "Needs attention" }[work.state];
+  return { provisioning: "Preparing local work", interviewing: "Ready for details", approval_pending: "Finishing scope approval", approved: "Scope approved", needs_attention: "Needs attention" }[work.state];
 }
 
 export function App() {
@@ -175,12 +176,13 @@ export function App() {
       <WorkGlassUnderlay />
       <section className="conversation" aria-label="Decepticon work conversation">
         <header className="conversation-header"><div className="conversation-title"><span className="eyebrow">WORKSPACE</span><h1>{active?.title ?? "New work"}</h1></div><div className="companion-identity"><AgentAvatar definition={coordinator} color="#b84150" size={130} label="Decepticon" still /><span className="presence"><span className="presence-dot" />Local workspace</span>{!active && <div className="welcome-hero"><h2>What would you like to assess?</h2><p>Tell Decepticon about an authorized engagement. Your first message creates a local work.</p></div>}</div><button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide work details" : "Show work details"} aria-expanded={panel}>{panel ? "Hide details" : "Work details"}</button></header>
-        {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
         <div ref={transcript} className="transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
           <div ref={content} className="transcript-content">
+            {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
             {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
+            {active && (active.state === "interviewing" || active.state === "approval_pending" || active.state === "approved") && <RoeCard workId={active.id} turns={turns} onExpand={() => { pinned.current = false; }} onApproved={() => setWorks(previous => previous.map(work => work.id === active.id ? { ...work, state: "approved" } : work))} />}
           </div>
         </div>
         <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>

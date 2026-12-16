@@ -26,9 +26,7 @@ button,textarea{font:inherit}button{cursor:pointer}
 .conversation:has(.welcome-hero) .conversation-header{height:326px}.conversation:has(.welcome-hero) .companion-identity{width:min(600px,calc(100% - 220px))}.welcome-hero{margin-top:12px;text-align:center}.welcome-hero h2{margin:0 0 8px;font-size:22px;font-weight:650;white-space:nowrap}.welcome-hero p{margin:0;font-size:13px;line-height:1.5;color:#405367}
 .presence{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px solid #ffffffb8;background:#f6f9f9bd;box-shadow:0 2px 12px #263e521a;color:#425269;font-size:11px;white-space:nowrap}.presence-dot{width:7px;height:7px;border-radius:50%;background:#ac4052}
 .text-button,.detail-header button{position:relative;z-index:2;border:1px solid #ffffffa8;border-radius:11px;background:#f7f9fbab;color:#425166;padding:9px 12px;font-size:12px;white-space:nowrap}.text-button:hover,.detail-header button:hover{background:#fff}
-.preview-notice{position:absolute;z-index:2;top:218px;left:24px;max-width:calc(100% - 48px);padding:6px 10px;border:1px solid #ffffffa8;border-radius:9px;background:#faf5edb8;color:#65564f;font-size:11px}
-.conversation:has(.welcome-hero) .preview-notice{top:333px}
-.conversation:has(.preview-notice) .transcript{padding-top:52px}
+.preview-notice{align-self:flex-start;max-width:100%;padding:6px 10px;border:1px solid #ffffffa8;border-radius:9px;background:#faf5edb8;color:#65564f;font-size:11px}
 .transcript{flex:1;min-height:0;overflow:auto;padding:16px max(26px,calc((100% - 740px)/2));scroll-padding-bottom:calc(var(--dock-height,170px) + 12px)}
 .transcript-content{padding-bottom:calc(var(--dock-height,170px) + 20px);display:flex;flex-direction:column;gap:20px;min-height:100%}
 .welcome{display:flex;flex-direction:column;align-items:flex-start;gap:9px;margin-top:4px}.welcome h2{font-size:21px;font-weight:650;margin:0}.welcome p,.detail-panel p{font-size:13px;line-height:1.55;color:#435265;margin:0}
@@ -39,3 +37,21 @@ button,textarea{font:inherit}button{cursor:pointer}
 @media(max-width:900px){.detail-panel{position:absolute;right:0;top:0;bottom:0;box-shadow:-8px 0 22px #50607527}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.desktop-frame{background:#dce7ed}.workspace-surface,.composer,.detail-panel,.toolbar-glass,.presence{background:#f6f8fb;backdrop-filter:none}.work-glass-underlay{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.roe-card{align-self:stretch;margin:4px 0 12px;padding:14px 18px;border:1px solid #ffffffc9;border-radius:18px;background:#f6f8fbbd;backdrop-filter:blur(20px);box-shadow:0 5px 18px #455c7120;color:#263548}
+.roe-card-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.roe-card h2{margin:5px 0 0;font-size:15px;font-weight:650;color:#25394a}
+.roe-card p{color:#526273;font-size:12px;line-height:1.5}
+.roe-toggle{border:1px solid #ccdae4;background:#ffffffb8;color:#963c51;border-radius:9px;padding:8px 12px;white-space:nowrap;cursor:pointer;font-size:12px}
+.roe-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:16px 0 8px;padding:0;border:0;min-width:0}
+.roe-form-grid label{display:flex;flex-direction:column;gap:5px;color:#4d5c6b;font-size:11px}
+.roe-form-grid input,.roe-form-grid textarea{box-sizing:border-box;width:100%;border:1px solid #d7e0e9;border-radius:9px;padding:8px 10px;background:#ffffffc9;color:#283849;font:inherit;color-scheme:light}
+.roe-form-grid textarea{min-height:58px;resize:vertical}
+.roe-action{margin-top:10px;padding:9px 14px;border:0;border-radius:9px;color:#fff;background:#a83b50;cursor:pointer;font-size:12px}
+.roe-action:disabled{opacity:.45;cursor:not-allowed}
+.roe-card code{display:block;overflow-wrap:anywhere;color:#a83b50;font-size:11px}
+.roe-candidate{border-top:1px solid #d7dfe8;margin-top:16px;padding-top:14px}
+.roe-candidate pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;padding:12px;border:1px solid #e1e6ed;border-radius:9px;background:#ffffffaf;color:#36485c;font-size:11px}
+.roe-preview-warning{color:#9d485a!important;margin:8px 0 0!important}
+@media(max-width:720px){.roe-form-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.roe-card{background:#f6f8fb;backdrop-filter:none}}

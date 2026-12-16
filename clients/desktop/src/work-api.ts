@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Work = { id: string; title: string; state: "provisioning" | "interviewing" | "needs_attention"; created_at: string };
+export type Work = { id: string; title: string; state: "provisioning" | "interviewing" | "approval_pending" | "approved" | "needs_attention"; created_at: string };
 export type FirstMessage = { id: string; work_id: string; request_id: string; content: string; created_at: string };
 export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: string; created_at: string };
 
@@ -86,4 +86,34 @@ export async function timeline(id: string): Promise<IntakeTurn[]> {
     turns.push(page[0]);
     after = page[0].sequence;
   }
+}
+
+export type ScopeDraft = {
+  client: string; authorization_reference: string; start_date: string; end_date: string;
+  testing_window: string; engagement_type: string; in_scope: string[]; out_of_scope: string[];
+  authorized_windows: [string, string][]; prohibited_actions: string[]; permitted_actions: string[];
+};
+export type RoePreview = {
+  id: string; version: number; context_turn_sequence: number; sha256: string;
+  policy_sha256: string; document: { [key: string]: unknown };
+};
+export type RoeReceipt = {
+  candidate_id: string; sha256: string; policy_sha256: string; publication_state: string;
+  context_turn_sequence: number; operator_action_id: string;
+};
+export async function proposeRoe(id: string, draft: ScopeDraft): Promise<RoePreview> {
+  if (!native()) throw new Error("RoE approval requires the native app.");
+  return invoke("work_roe_propose", { id, draft });
+}
+export async function latestRoe(id: string): Promise<RoePreview | null> {
+  if (!native()) return null;
+  return invoke("work_roe_latest", { id });
+}
+export async function roeReceipt(id: string): Promise<RoeReceipt | null> {
+  if (!native()) return null;
+  return invoke("work_roe_receipt", { id });
+}
+export async function approveRoe(id: string, candidateId: string, displayedSha: string): Promise<RoeReceipt | null> {
+  if (!native()) throw new Error("RoE approval requires the native app.");
+  return invoke("work_roe_approve", { id, candidateId, displayedSha });
 }

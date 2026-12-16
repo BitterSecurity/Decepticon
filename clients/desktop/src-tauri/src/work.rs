@@ -1,8 +1,11 @@
 use std::{path::PathBuf, process::Stdio, time::Duration};
 
+use base64::Engine;
 use reqwest::{Client, Method, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use sha2::{Digest, Sha256};
 use tauri::State;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::{Child, Command},
@@ -20,12 +23,70 @@ pub(crate) struct WorkRuntime {
     home: PathBuf,
     client: Client,
     child: Mutex<Option<OwnedChild>>,
+    pinned: Mutex<Option<PinnedCandidate>>,
 }
 
 struct OwnedChild {
     child: Child,
     port: u16,
     token: String,
+}
+
+#[derive(Clone)]
+struct PinnedCandidate {
+    work_id: String,
+    id: String,
+    version: i64,
+    sequence: i64,
+    bytes: Vec<u8>,
+    sha256: String,
+    policy_sha256: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct ScopeDraft {
+    client: String,
+    authorization_reference: String,
+    start_date: String,
+    end_date: String,
+    testing_window: String,
+    engagement_type: String,
+    in_scope: Vec<String>,
+    out_of_scope: Vec<String>,
+    authorized_windows: Vec<[String; 2]>,
+    prohibited_actions: Vec<String>,
+    permitted_actions: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct RoeCandidateWire {
+    id: String,
+    work_id: String,
+    version: i64,
+    context_turn_sequence: i64,
+    document_base64: String,
+    sha256: String,
+    policy_sha256: String,
+}
+
+#[derive(Serialize)]
+pub(crate) struct RoePreview {
+    id: String,
+    version: i64,
+    context_turn_sequence: i64,
+    sha256: String,
+    policy_sha256: String,
+    document: serde_json::Value,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct RoeReceipt {
+    candidate_id: String,
+    sha256: String,
+    policy_sha256: String,
+    publication_state: String,
+    context_turn_sequence: i64,
+    operator_action_id: String,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +135,7 @@ impl WorkRuntime {
                 .build()
                 .expect("local HTTP client"),
             child: Mutex::new(None),
+            pinned: Mutex::new(None),
         }
     }
 
@@ -325,4 +387,217 @@ pub(crate) async fn work_timeline(
             None,
         )
         .await
+}
+
+fn verified_candidate(
+    wire: RoeCandidateWire,
+    expected_work: &str,
+) -> Result<(PinnedCandidate, RoePreview), String> {
+    if wire.work_id != expected_work {
+        return Err("RoE candidate belongs to another work".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&wire.document_base64)
+        .map_err(|_| "Invalid RoE candidate bytes")?;
+    let digest = format!("{:x}", Sha256::digest(&bytes));
+    if digest != wire.sha256 {
+        return Err("RoE candidate digest changed".into());
+    }
+    let document: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|_| "Invalid RoE candidate document")?;
+    if document
+        .get("engagement_name")
+        .and_then(|value| value.as_str())
+        != Some(expected_work)
+    {
+        return Err("RoE candidate work changed".into());
+    }
+    let pinned = PinnedCandidate {
+        work_id: expected_work.into(),
+        id: wire.id.clone(),
+        version: wire.version,
+        sequence: wire.context_turn_sequence,
+        bytes,
+        sha256: digest.clone(),
+        policy_sha256: wire.policy_sha256.clone(),
+    };
+    let preview = RoePreview {
+        id: wire.id,
+        version: wire.version,
+        context_turn_sequence: wire.context_turn_sequence,
+        sha256: digest,
+        policy_sha256: wire.policy_sha256,
+        document,
+    };
+    Ok((pinned, preview))
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_propose(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    draft: ScopeDraft,
+) -> Result<RoePreview, String> {
+    let wire: RoeCandidateWire = runtime
+        .request(
+            Method::POST,
+            &work_path(&id, "/roe-candidates")?,
+            Some(serde_json::to_value(draft).map_err(|_| "Invalid RoE draft")?),
+        )
+        .await?;
+    let (candidate, preview) = verified_candidate(wire, &id)?;
+    *runtime.pinned.lock().await = Some(candidate);
+    Ok(preview)
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_latest(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<Option<RoePreview>, String> {
+    let wire: RoeCandidateWire = match runtime
+        .request(
+            Method::GET,
+            &work_path(&id, "/roe-candidates/latest")?,
+            None,
+        )
+        .await
+    {
+        Ok(value) => value,
+        Err(error) if error == "This work could not be found. Refresh the work list." => {
+            *runtime.pinned.lock().await = None;
+            return Ok(None);
+        }
+        Err(error) => return Err(error),
+    };
+    let (candidate, preview) = verified_candidate(wire, &id)?;
+    *runtime.pinned.lock().await = Some(candidate);
+    Ok(Some(preview))
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_receipt(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<Option<RoeReceipt>, String> {
+    match runtime
+        .request(Method::GET, &work_path(&id, "/roe-approval")?, None)
+        .await
+    {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error == "This work could not be found. Refresh the work list." => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_approve(
+    app: tauri::AppHandle,
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    candidate_id: String,
+    displayed_sha: String,
+) -> Result<Option<RoeReceipt>, String> {
+    let pinned = runtime
+        .pinned
+        .lock()
+        .await
+        .clone()
+        .ok_or("Load the RoE preview before approval")?;
+    if pinned.work_id != id || pinned.id != candidate_id || pinned.sha256 != displayed_sha {
+        return Err("RoE review changed. Reload the candidate.".into());
+    }
+    let path = work_path(&id, "/roe-candidates/latest")?;
+    let latest: RoeCandidateWire = runtime.request(Method::GET, &path, None).await?;
+    let (current, _) = verified_candidate(latest, &id)?;
+    if current.id != pinned.id
+        || current.version != pinned.version
+        || current.sequence != pinned.sequence
+        || current.sha256 != pinned.sha256
+        || current.policy_sha256 != pinned.policy_sha256
+        || current.bytes != pinned.bytes
+    {
+        *runtime.pinned.lock().await = None;
+        return Err("RoE review changed. Reload the candidate.".into());
+    }
+    let document: serde_json::Value =
+        serde_json::from_slice(&pinned.bytes).map_err(|_| "Invalid RoE candidate document")?;
+    let targets = document
+        .get("machine_enforcement")
+        .and_then(|v| v.get("in_scope"))
+        .and_then(|v| v.as_array())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_default();
+    let window = document
+        .get("testing_window")
+        .and_then(|v| v.as_str())
+        .unwrap_or("unspecified");
+    let prompt = format!(
+        "Approve this local work scope?\n\nWork: {id}\nTargets: {targets}\nWindow: {window}\nSHA-256: {}",
+        pinned.sha256
+    );
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .message(prompt)
+        .title("Approve Decepticon RoE")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Approve".into(),
+            "Cancel".into(),
+        ))
+        .show(move |yes| {
+            let _ = sender.send(yes);
+        });
+    if !receiver.await.map_err(|_| "RoE confirmation closed")? {
+        return Ok(None);
+    }
+    // A second fetch closes the window during the native confirmation. WorkStore checks once more atomically.
+    let latest: RoeCandidateWire = runtime.request(Method::GET, &path, None).await?;
+    let (current, _) = verified_candidate(latest, &id)?;
+    if current.id != pinned.id
+        || current.version != pinned.version
+        || current.sequence != pinned.sequence
+        || current.sha256 != pinned.sha256
+        || current.policy_sha256 != pinned.policy_sha256
+        || current.bytes != pinned.bytes
+    {
+        *runtime.pinned.lock().await = None;
+        return Err("RoE review changed. Reload the candidate.".into());
+    }
+    runtime
+        .request(
+            Method::POST,
+            &work_path(&id, "/roe-approval")?,
+            Some(serde_json::json!({"candidate_id": pinned.id, "displayed_sha": pinned.sha256})),
+        )
+        .await
+        .map(Some)
+}
+
+#[cfg(test)]
+mod roe_tests {
+    use super::*;
+    #[test]
+    fn candidate_bytes_must_match_displayed_digest_and_work() {
+        let bytes =
+            br#"{"engagement_name":"work-1","machine_enforcement":{"in_scope":["example.test"]}}"#;
+        let wire = |sha256: String| RoeCandidateWire {
+            id: "candidate-1".into(),
+            work_id: "work-1".into(),
+            version: 1,
+            context_turn_sequence: 2,
+            document_base64: base64::engine::general_purpose::STANDARD.encode(bytes),
+            sha256,
+            policy_sha256: "policy".into(),
+        };
+        let digest = format!("{:x}", Sha256::digest(bytes));
+        assert!(verified_candidate(wire(digest.clone()), "work-1").is_ok());
+        assert!(verified_candidate(wire("0".repeat(64)), "work-1").is_err());
+        assert!(verified_candidate(wire(digest), "work-2").is_err());
+    }
 }
