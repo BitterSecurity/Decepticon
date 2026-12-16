@@ -154,15 +154,20 @@ impl LocalBindingResolver {
                 unreachable!()
             }
         } else {
-            let fresh = Arc::new(
-                bind_policy(
-                    self.client.clone(),
-                    policy,
-                    &self.openshell_workspace,
-                    self.image.as_deref(),
-                )
-                .await?,
-            );
+            let fresh = match bind_policy(
+                self.client.clone(),
+                policy,
+                &self.openshell_workspace,
+                self.image.as_deref(),
+            )
+            .await
+            {
+                Ok(binding) => Arc::new(binding),
+                Err(error) => {
+                    self.retire_work(&canonical, &mut state).await?;
+                    return Err(error);
+                }
+            };
             *state = Some((key.clone(), fresh.clone()));
             fresh
         };
@@ -184,7 +189,9 @@ impl LocalBindingResolver {
             self.retire_work(&canonical, &mut state).await?;
             return Err("OpenShell RoE changed while resolving its binding".into());
         }
-        if engagement_workspace(workspace_path)?.1 {
+        let path_still_valid = engagement_workspace(workspace_path)
+            .is_ok_and(|(current, invalid)| current == canonical && !invalid);
+        if !path_still_valid {
             self.retire_work(&canonical, &mut state).await?;
             return Err("OpenShell engagement workspace path changed during binding".into());
         }

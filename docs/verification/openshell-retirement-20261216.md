@@ -32,7 +32,8 @@ from a fresh gateway observation on the next resolve.
 Policy reads occur after obtaining the stable work path's lock. If the RoE is
 removed or invalid, the resolver closes cached admission and retires every
 provably owned generation before returning the policy error. The same cleanup
-follows a final policy reread or admission verification failure. An unrelated
+follows a provisioning, daemon startup, final policy reread or admission
+verification failure. An unrelated
 legacy sandbox still causes an error, but cannot prevent retirement of
 known-owned generations during either invalid-policy cleanup or normal RoE
 rotation. It is never deleted automatically, and no replacement is admitted
