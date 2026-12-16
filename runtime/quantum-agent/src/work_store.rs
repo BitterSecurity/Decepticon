@@ -29,7 +29,7 @@ mod windows_security;
 
 pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
-pub use run_intent::{WorkRunIntent, WorkRunIntentState};
+pub use run_intent::{ClaimedWorkRun, WorkRunIntent, WorkRunIntentState};
 pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
@@ -1130,7 +1130,7 @@ mod tests {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-        assert_eq!(version, 7);
+        assert_eq!(version, 8);
         assert_eq!(
             store.intake_timeline(&id, 0, 1).await.unwrap().unwrap()[0].user_content,
             "example.com"

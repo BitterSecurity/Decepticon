@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -21,6 +21,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
@@ -30,6 +31,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
@@ -38,6 +40,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         3 => {
             verify_v3(&mut transaction).await?;
@@ -45,23 +48,31 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         4 => {
             verify_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         5 => {
             verify_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         6 => {
             verify_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v7(&mut transaction).await?,
+        7 => {
+            verify_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v8(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
@@ -74,6 +85,42 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     }
     transaction.commit().await?;
     Ok(())
+}
+
+async fn migrate_v8(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("ALTER TABLE work_run_intents ADD COLUMN run_generation TEXT")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("ALTER TABLE work_run_intents ADD COLUMN claimed_at TEXT")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("PRAGMA user_version = 8")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v8(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v6(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_run_intents",
+        &[
+            "id",
+            "work_id",
+            "client_request_id",
+            "candidate_id",
+            "roe_sha256",
+            "policy_sha256",
+            "context_turn_sequence",
+            "created_at",
+            "state",
+            "run_generation",
+            "claimed_at",
+        ],
+    )
+    .await?;
+    verify_run_intent_index(transaction).await
 }
 
 async fn migrate_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
@@ -105,6 +152,12 @@ async fn verify_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
         ],
     )
     .await?;
+    verify_run_intent_index(transaction).await
+}
+
+async fn verify_run_intent_index(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+) -> Result<()> {
     let index: Option<String> = sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'work_run_intents_active_work_idx'")
         .fetch_optional(&mut **transaction).await?;
     if index.as_deref()
