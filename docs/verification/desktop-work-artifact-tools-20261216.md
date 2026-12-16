@@ -6,14 +6,9 @@ This work publishes inside the admitted sandbox. It does not import snapshots in
 
 ## Local checks
 
-- Correction: fixed the eligibility guards in model visibility, tool wrapper, and tool closures; repaired the artifact graph test fixture to use the production registration path.
-- `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml`: passed after correction.
+- Eligibility guards now cover model visibility, direct tool calls, and artifact mutation closures. The graph tests use red-team workflow v1 and assert that `search_state` remains absent, so the work-mode positive and search-mode negative cases exercise the intended boundary.
+- `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml --all --check`: passed after correction.
 - `git diff --check`: passed after correction.
-- `bash scripts/dev-rust.sh --focused check -p quantum-agent`: exit 75 before compilation. The shared coordinator measured Windows C: at 0.6 GiB free (5 GiB required), WSL at 748.1 GiB free (20 GiB required). No bypass.
-
-
-- `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml --all`: passed.
-- `git diff --check`: passed.
 - `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime`: exit 75 before compilation. The shared build coordinator measured Windows C: at 0.6 GiB free versus 5 GiB required; WSL had 748.1 GiB free versus 20 GiB required. The slot was not bypassed.
 - `python3 -m pytest -q packages/decepticon/tests/unit/backends/test_immutable_publication.py`: could not collect because the local Python environment lacks `deepagents`.
 

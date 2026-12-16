@@ -81,12 +81,23 @@ async fn work_eligibility_exposes_artifacts_without_search_state() {
         ArtifactEligibility::BoundWork,
     )
     .unwrap();
-    graph
-        .invoke(
+    let result = invoke_v2(
+        &Arc::new(graph),
+        &Saver::memory(),
+        "work-artifact-visibility",
+        Input::Value(
             json!({"messages":[{"role":"user","content":"Inspect"}],"workspace_path":"/workspace"}),
-        )
-        .await
-        .unwrap();
+        ),
+        &RunOpts {
+            context: Some(
+                json!({"configurable":{"workflow_id":"red-team","workflow_version":"1"}}),
+            ),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(result.value.get("search_state").is_none_or(Value::is_null));
     let names = seen.lock().unwrap();
     assert!(names.iter().any(|name| name == "inspect_artifacts"));
     assert!(names.iter().any(|name| name == "create_artifact"));
@@ -96,7 +107,19 @@ async fn work_eligibility_exposes_artifacts_without_search_state() {
 async fn search_eligibility_hides_artifacts_without_search_state() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let graph = artifact_graph(Arc::new(ToolVisibilityModel { seen: seen.clone() }));
-    graph.invoke(json!({"messages":[{"role":"user","content":"Inspect"}],"workspace_path":"/workspace/run-a"})).await.unwrap();
+    let result = invoke_v2(
+        &Arc::new(graph),
+        &Saver::memory(),
+        "search-artifact-visibility",
+        Input::Value(json!({"messages":[{"role":"user","content":"Inspect"}],"workspace_path":"/workspace/run-a"})),
+        &RunOpts {
+            context: Some(json!({"configurable":{"workflow_id":"red-team","workflow_version":"1"}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(result.value.get("search_state").is_none_or(Value::is_null));
     let names = seen.lock().unwrap();
     assert!(
         !names
