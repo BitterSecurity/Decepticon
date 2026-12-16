@@ -42,7 +42,10 @@ from decepticon.middleware.run_controls import (
     ainvoke_with_run_fallbacks,
     invoke_with_run_fallbacks,
     merge_run_controls,
+    model_name,
     prepare_runtime_request,
+    read_run_controls,
+    subscription_credential_available,
 )
 from decepticon.middleware.state_reducers import reduce_converging_value
 from decepticon_core.contracts.host_integration import get_host_integration
@@ -149,9 +152,10 @@ class ModelOverrideMiddleware(AgentMiddleware):
 
     state_schema = ModelOverridesState
 
-    def __init__(self, role: str | None = None) -> None:
+    def __init__(self, role: str | None = None, fallback_models: list | None = None) -> None:
         super().__init__()
         self._role = role
+        self._fallback_models = fallback_models or []
         self._host = get_host_integration()
         self._host_policy = self._host.read_policy()
 
@@ -178,6 +182,14 @@ class ModelOverrideMiddleware(AgentMiddleware):
             return result
         override_id = _read_override(request, self._role)
         if not override_id:
+            if (
+                not subscription_credential_available(getattr(request, "model", None))
+                and not self._fallback_models
+                and not read_run_controls(request).fallback_models
+            ):
+                raise RuntimeError(
+                    f"Subscription credential for {model_name(request.model)} is unavailable; re-login on the host."
+                )
             return invoke_with_run_fallbacks(
                 prepare_runtime_request(request, self._role), handler, role=self._role
             )
@@ -218,6 +230,14 @@ class ModelOverrideMiddleware(AgentMiddleware):
             return result
         override_id = _read_override(request, self._role)
         if not override_id:
+            if (
+                not subscription_credential_available(getattr(request, "model", None))
+                and not self._fallback_models
+                and not read_run_controls(request).fallback_models
+            ):
+                raise RuntimeError(
+                    f"Subscription credential for {model_name(request.model)} is unavailable; re-login on the host."
+                )
             return await ainvoke_with_run_fallbacks(
                 prepare_runtime_request(request, self._role), handler, role=self._role
             )

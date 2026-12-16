@@ -20,6 +20,7 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/cmd/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/credentialmirror"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/engagement"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/health"
 	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
@@ -309,9 +310,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
 
-	// 2.6. Set CLAUDE_CREDENTIALS_VOLUME for conditional mount in docker-compose.
-	// When the credentials file exists, mount it into litellm. Otherwise mount
-	// a null source so docker doesn't create it as a directory.
+	// Resolve the one selected host CLI file for each provider. The LiteLLM
+	// service receives only private mirror directories prepared below; other
+	// legacy services still use these file-volume environment values.
 	credentialFallback, err := credentialMountFallback(home)
 	if err != nil {
 		return err
@@ -333,6 +334,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := os.Setenv("DECEPTICON_LITELLM_USER", litellmUser); err != nil {
 		return err
 	}
+	credentialSetting := func(key string) string {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+		return strings.TrimSpace(config.Get(env, key, ""))
+	}
 	userHome, homeErr := os.UserHomeDir()
 	if homeErr != nil {
 		// A failed home-dir resolution must not fall through to a relative
@@ -344,16 +351,24 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		_ = os.Setenv("CODEX_AUTH_VOLUME", credentialFallback)
 	} else {
 		credsPath := filepath.Join(userHome, ".claude", ".credentials.json")
+		if explicit := credentialSetting("CLAUDE_CODE_CREDENTIALS_PATH"); explicit != "" {
+			credsPath = explicit
+		}
 		if _, statErr := os.Stat(credsPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "claude_code") {
 			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credsPath)
 		} else {
 			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 		}
 
-		// The Codex handler reads the selected host CLI file at mount creation.
-		// A single-file bind mount cannot atomically persist container refreshes,
-		// and an atomic host replacement leaves the mount pinned to the old file.
+		// Resolve the Codex CLI's selected host path before publishing it
+		// through the directory mirror below.
 		codexAuthPath := filepath.Join(userHome, ".codex", "auth.json")
+		if codexHome := credentialSetting("CODEX_HOME"); codexHome != "" {
+			codexAuthPath = filepath.Join(codexHome, "auth.json")
+		}
+		if explicit := credentialSetting("CODEX_AUTH_PATH"); explicit != "" {
+			codexAuthPath = explicit
+		}
 		if _, statErr := os.Stat(codexAuthPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "chatgpt") {
 			_ = os.Setenv("CODEX_AUTH_VOLUME", codexAuthPath)
 		} else {
@@ -366,6 +381,24 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// account files explicitly translated for a WSL launcher. Other accounts
 	// stay unmounted. Ordinary CLI startup keeps its existing discovery.
 	applyDesktopAccountFile(desktopRuntime, credentialFallback)
+	if err := os.Setenv("DECEPTICON_CREDENTIAL_MIRROR_ROOT", credentialmirror.Root(home)); err != nil {
+		return fmt.Errorf("set credential mirror root: %w", err)
+	}
+	selectedCredential := func(key string) string {
+		path := os.Getenv(key)
+		if path == "" || path == credentialFallback {
+			return ""
+		}
+		return path
+	}
+	if err := credentialmirror.Prepare(home,
+		selectedCredential("CLAUDE_CREDENTIALS_VOLUME"),
+		selectedCredential("CODEX_AUTH_VOLUME")); err != nil {
+		return fmt.Errorf("prepare subscription credential mirror: %w", err)
+	}
+	if selectedCredential("CLAUDE_CREDENTIALS_VOLUME") != "" || selectedCredential("CODEX_AUTH_VOLUME") != "" {
+		ui.Info("Selected CLI credentials are copied into the private Decepticon credential mirror for LiteLLM; host CLI re-login replaces the copy.")
+	}
 
 	// 2.6. One-time GitHub star ask. Idempotent across launches — the
 	// ack file at $DECEPTICON_HOME/.starred suppresses the prompt
@@ -423,6 +456,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// only via the langgraph-only UDS mount.
 	sock, err := infracontrol.EnsureRunning()
 	if err != nil {
+		if selectedCredential("CLAUDE_CREDENTIALS_VOLUME") != "" || selectedCredential("CODEX_AUTH_VOLUME") != "" {
+			return fmt.Errorf("subscription credential mirror requires infracontrol: %w", err)
+		}
 		// Non-fatal for backwards compatibility with stacks that
 		// have not yet adopted the docker-compose.opscontrol.yml
 		// override: agent ops_* tools will return a "daemon
@@ -430,6 +466,15 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		ui.Warning("infracontrol daemon not started: " + err.Error())
 	} else if err := os.Setenv("DECEPTICON_OPSCONTROL_SOCK_HOST", sock); err != nil {
 		ui.Warning("set DECEPTICON_OPSCONTROL_SOCK_HOST: " + err.Error())
+	}
+	if selectedCredential("CLAUDE_CREDENTIALS_VOLUME") != "" || selectedCredential("CODEX_AUTH_VOLUME") != "" {
+		provider := "codex"
+		if selectedCredential("CLAUDE_CREDENTIALS_VOLUME") != "" {
+			provider = "claude"
+		}
+		if err := credentialmirror.WaitForHeartbeat(home, provider, 12*time.Second); err != nil {
+			return fmt.Errorf("subscription credential mirror: %w", err)
+		}
 	}
 
 	// 4.5. Refuse to start with default credentials. The compose file

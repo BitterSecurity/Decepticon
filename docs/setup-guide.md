@@ -552,14 +552,16 @@ decepticon
 - LiteLLM dynamic config maps those aliases through Decepticon's custom
   `auth/` handler (`codex_chatgpt_handler`) only when
   `DECEPTICON_AUTH_CHATGPT=true`.
-- `docker-compose.yml` mounts the host's Codex CLI credential file
-  (`~/.codex/auth.json`) into the LiteLLM container at
-  `/root/.codex/auth.json` (read-write, so the in-container refresh path
-  can persist rotated tokens back to the host).
-- The `auth/` handler reads and writes the same `auth.json` the Codex CLI
-  itself uses, so a host-side `codex login` is visible to the running
-  container without a restart, and a refresh inside the container is
-  visible to the host CLI on the next call.
+- The launcher copies the selected `~/.codex/auth.json` into private
+  `DECEPTICON_HOME/credential-mirror/<stack>/codex/source` state. The
+  default stack uses `default` for `<stack>`. A host daemon
+  watches that exact file path for later `codex login` replacements.
+- LiteLLM reads the source directory and writes rotated tokens into a
+  separate private overlay directory. Restarting LiteLLM retains a completed
+  refresh; a later host CLI login supersedes the overlay. The original Codex
+  CLI file is not overwritten by LiteLLM. If the provider invalidates the
+  previous refresh token after a LiteLLM rotation, run `codex login` before
+  using the host CLI again.
 
 **Setup:**
 

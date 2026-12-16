@@ -23,6 +23,7 @@ import asyncio
 import json
 import os
 import re
+import time
 from collections.abc import Awaitable
 from dataclasses import dataclass
 from enum import Enum
@@ -606,6 +607,48 @@ def _oauth_credentials_present(method: AuthMethod) -> bool:
     fallback when no credentials volume is wired) parses as empty, so
     the JSON-validation step fails closed.
     """
+    mirror_env = {
+        AuthMethod.ANTHROPIC_OAUTH: "DECEPTICON_CLAUDE_MIRROR_SOURCE",
+        AuthMethod.OPENAI_OAUTH: "DECEPTICON_CODEX_MIRROR_SOURCE",
+    }.get(method)
+    mirror_dir = os.environ.get(mirror_env, "").strip() if mirror_env else ""
+    if mirror_dir:
+        try:
+            envelope = json.loads((Path(mirror_dir) / "current.json").read_text())
+            checked = envelope.get("checked_at", "")
+            from datetime import datetime
+
+            heartbeat = datetime.fromisoformat(checked.replace("Z", "+00:00")).timestamp()
+            digest = envelope.get("digest")
+            payload = envelope.get("payload")
+            valid_payload = False
+            if method == AuthMethod.OPENAI_OAUTH and isinstance(payload, dict):
+                tokens = payload.get("tokens")
+                valid_payload = isinstance(tokens, dict) and all(
+                    tokens.get(name) for name in ("access_token", "refresh_token", "id_token")
+                )
+            elif method == AuthMethod.ANTHROPIC_OAUTH and isinstance(payload, dict):
+                nested = payload.get("claudeAiOauth")
+                candidates = [nested, payload]
+                valid_payload = any(
+                    isinstance(candidate, dict)
+                    and isinstance(
+                        token := candidate.get("accessToken") or candidate.get("oauthToken"), str
+                    )
+                    and token.startswith("sk-ant-oat01-")
+                    for candidate in candidates
+                )
+            return bool(
+                envelope.get("version") == 1
+                and abs(time.time() - heartbeat) <= 30
+                and envelope.get("missing") is not True
+                and isinstance(digest, str)
+                and len(digest) == 64
+                and all(ch in "0123456789abcdef" for ch in digest)
+                and valid_payload
+            )
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            return False
     candidates = _OAUTH_CREDENTIAL_PATHS.get(method)
     if not candidates:
         # Method has no documented file path — fall back to the boolean

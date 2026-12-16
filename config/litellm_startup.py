@@ -27,6 +27,29 @@ def _prepare_runtime() -> None:
     info = home.stat(follow_symlinks=False)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
         raise SystemExit("LiteLLM HOME must be owned by the runtime user with mode 0700")
+    for provider, enabled_key in (
+        ("CLAUDE", "DECEPTICON_AUTH_CLAUDE_CODE"),
+        ("CODEX", "DECEPTICON_AUTH_CHATGPT"),
+    ):
+        if os.environ.get(enabled_key, "").strip().lower() not in {"true", "1", "yes", "on"}:
+            continue
+        for kind, access in (("SOURCE", os.R_OK), ("OVERLAY", os.W_OK)):
+            key = f"DECEPTICON_{provider}_MIRROR_{kind}"
+            value = os.environ.get(key, "")
+            if not value:
+                continue
+            path = Path(value)
+            try:
+                state = path.lstat()
+            except FileNotFoundError:
+                raise SystemExit(f"{key} mount is missing") from None
+            if not stat.S_ISDIR(state.st_mode) or not os.access(path, access | os.X_OK):
+                raise SystemExit(
+                    f"{key} mount is inaccessible by the LiteLLM runtime user; set "
+                    "DECEPTICON_LITELLM_USER to the selected credential owner's non-root UID:GID"
+                )
+    # Keep validation for externally managed stacks that still supply a
+    # direct credential mount. The launcher uses the directory mirror above.
     for key in ("CLAUDE_CODE_CREDENTIALS_PATH", "CODEX_AUTH_PATH"):
         value = os.environ.get(key, "")
         if not value:

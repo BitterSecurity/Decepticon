@@ -3,7 +3,9 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -197,6 +199,115 @@ def test_real_http_fallback_preserves_virtual_key_effort_and_order(
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_default_fallback_skips_logged_out_subscription(monkeypatch):
+    import decepticon.middleware.run_controls as controls_module
+
+    primary = ChatOpenAI(
+        model="auth/gpt-6-luna", api_key="sk-process", base_url="http://localhost:4000"
+    )
+    fallback = ChatOpenAI(
+        model="openai/gpt-5.5", api_key="sk-process", base_url="http://localhost:4000"
+    )
+    monkeypatch.setattr(
+        controls_module,
+        "subscription_credential_available",
+        lambda model: model.model_name != "auth/gpt-6-luna",
+    )
+    middleware = VisibleModelFallbackMiddleware(fallback)
+    request = ModelRequest(model=primary, messages=[HumanMessage(content="test")], state={})
+    called: list[str] = []
+
+    def handler(value):
+        called.append(value.model.model_name)
+        return "ok"
+
+    assert middleware.wrap_model_call(request, handler) == "ok"
+    assert called == ["openai/gpt-5.5"]
+
+
+def test_explicit_fallback_skips_logged_out_subscription(monkeypatch):
+    import decepticon.middleware.model_override as override_module
+    import decepticon.middleware.run_controls as controls_module
+
+    primary = ChatOpenAI(
+        model="auth/gpt-6-luna", api_key="sk-process", base_url="http://localhost:4000"
+    )
+    fallback = ChatOpenAI(
+        model="openai/gpt-5.5", api_key="sk-process", base_url="http://localhost:4000"
+    )
+    monkeypatch.setattr(override_module, "_build_proxied_llm", lambda _name, _original: fallback)
+    monkeypatch.setattr(
+        controls_module,
+        "subscription_credential_available",
+        lambda model: model.model_name != "auth/gpt-6-luna",
+    )
+    request = ModelRequest(
+        model=primary,
+        messages=[HumanMessage(content="test")],
+        state={"run_controls": {"fallback_models": ["openai/gpt-5.5"]}},
+    )
+    called: list[str] = []
+
+    def handler(value):
+        called.append(value.model.model_name)
+        return value.model.model_name
+
+    assert ModelOverrideMiddleware().wrap_model_call(request, handler) == "openai/gpt-5.5"
+    assert called == ["openai/gpt-5.5"]
+
+
+def test_running_graph_checks_mirror_after_host_logout(monkeypatch, tmp_path: Path):
+    source = tmp_path / "source"
+    source.mkdir()
+    monkeypatch.setenv("DECEPTICON_CODEX_MIRROR_SOURCE", str(source))
+    monkeypatch.delenv("CODEX_AUTH_PATH", raising=False)
+    primary = ChatOpenAI(
+        model="auth/gpt-6-luna", api_key="sk-process", base_url="http://localhost:4000"
+    )
+    fallback = ChatOpenAI(
+        model="openai/gpt-5.5", api_key="sk-process", base_url="http://localhost:4000"
+    )
+    outer = ModelOverrideMiddleware(role="recon", fallback_models=[fallback])
+    inner = VisibleModelFallbackMiddleware(fallback)
+    request = ModelRequest(model=primary, messages=[HumanMessage(content="test")], state={})
+    called: list[str] = []
+
+    def handler(value):
+        called.append(value.model.model_name)
+        return value.model.model_name
+
+    (source / "current.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "digest": "0" * 64,
+                "payload": {
+                    "tokens": {"access_token": "old", "refresh_token": "old", "id_token": "old"}
+                },
+                "checked_at": datetime.now(UTC).isoformat(),
+            }
+        )
+    )
+    assert (
+        outer.wrap_model_call(request, lambda value: inner.wrap_model_call(value, handler))
+        == "auth/gpt-6-luna"
+    )
+    (source / "current.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "missing": True,
+                "checked_at": datetime.now(UTC).isoformat(),
+            }
+        )
+    )
+    assert (
+        outer.wrap_model_call(request, lambda value: inner.wrap_model_call(value, handler))
+        == "openai/gpt-5.5"
+    )
+    assert called == ["auth/gpt-6-luna", "openai/gpt-5.5"]
 
 
 def test_explicit_fallback_never_bypasses_budget_failure(monkeypatch):

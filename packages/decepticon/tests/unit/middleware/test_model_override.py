@@ -19,18 +19,23 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from langchain.agents.middleware.types import ModelRequest
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
+import decepticon.middleware.run_controls as controls_module
+from decepticon.middleware import model_override
 from decepticon.middleware.model_override import (
     ModelOverrideMiddleware,
     ModelOverridesState,
     _build_proxied_llm,
     _read_override,
 )
+from decepticon.middleware.run_controls import VisibleModelFallbackMiddleware
 
 # ── Test helpers ────────────────────────────────────────────────────────
 
@@ -320,6 +325,48 @@ class TestModelOverrideMiddlewareWiring:
 
         assert mw.wrap_model_call(_Req(), handler) == "passthrough"
         assert seen, "handler must be invoked when no override is set"
+
+    def test_lost_subscription_rebinds_to_available_fallback(self, monkeypatch) -> None:
+        primary = ChatOpenAI(
+            model="auth/gpt-6-luna", api_key="sk-process", base_url="http://localhost:4000"
+        )
+        fallback = ChatOpenAI(
+            model="openai/gpt-5.5", api_key="sk-process", base_url="http://localhost:4000"
+        )
+        mw = ModelOverrideMiddleware(fallback_models=[fallback])
+
+        def available(model):
+            return getattr(model, "model_name", "") != "auth/gpt-6-luna"
+
+        monkeypatch.setattr(model_override, "subscription_credential_available", available)
+        monkeypatch.setattr(controls_module, "subscription_credential_available", available)
+        inner = VisibleModelFallbackMiddleware(fallback)
+        request = ModelRequest(model=primary, messages=[HumanMessage(content="test")], state={})
+        called: list[str] = []
+
+        def handler(value):
+            called.append(value.model.model_name)
+            return value.model.model_name
+
+        result = mw.wrap_model_call(request, lambda value: inner.wrap_model_call(value, handler))
+        assert result == "openai/gpt-5.5"
+        assert called == ["openai/gpt-5.5"]
+
+    def test_lost_subscription_without_fallback_stops_before_provider(self, monkeypatch) -> None:
+        mw = ModelOverrideMiddleware()
+        monkeypatch.setattr(model_override, "subscription_credential_available", lambda _: False)
+        request = SimpleNamespace(
+            runtime=None, state={}, model=SimpleNamespace(model_name="auth/gpt-6-luna")
+        )
+        called = False
+
+        def handler(_):
+            nonlocal called
+            called = True
+
+        with pytest.raises(RuntimeError, match="Subscription credential"):
+            mw.wrap_model_call(request, handler)
+        assert not called
 
 
 class TestWrapModelCallActiveOverride:

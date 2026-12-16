@@ -9,7 +9,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/credentialmirror"
 	internal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
 	"github.com/spf13/cobra"
 )
@@ -60,6 +63,9 @@ func runDaemon(_ *cobra.Command, _ []string) error {
 	if err := os.Setenv("DECEPTICON_OPSCONTROL_SOCK_HOST", internal.HostSocketPath()); err != nil {
 		return fmt.Errorf("infracontrol: export socket path: %w", err)
 	}
+	if err := os.Setenv("DECEPTICON_CREDENTIAL_MIRROR_ROOT", credentialmirror.Root(config.DecepticonHome())); err != nil {
+		return fmt.Errorf("infracontrol: export credential mirror root: %w", err)
+	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	server := internal.NewServer(backend, allow, logger)
@@ -75,6 +81,20 @@ func runDaemon(_ *cobra.Command, _ []string) error {
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := credentialmirror.Sync(config.DecepticonHome()); err != nil && !os.IsNotExist(err) {
+					logger.Warn("credential mirror heartbeat failed", "error", err)
+				}
+			}
+		}
+	}()
 
 	socketPath := internal.HostSocketPath()
 

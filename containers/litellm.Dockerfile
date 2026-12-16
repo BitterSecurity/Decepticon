@@ -51,6 +51,7 @@ ENV PRISMA_OFFLINE_MODE=true \
 
 COPY config/http_client.py /app/http_client.py
 COPY config/oauth_token_store.py /app/oauth_token_store.py
+COPY config/credential_mirror.py /app/credential_mirror.py
 COPY config/claude_code_handler.py /app/claude_code_handler.py
 COPY config/codex_chatgpt_handler.py /app/codex_chatgpt_handler.py
 COPY config/auth_handler.py /app/auth_handler.py

@@ -15,10 +15,13 @@ Covered fixes:
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import importlib.util
+import json
 import sys
 import types
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -103,6 +106,65 @@ copilot = _load("copilot_handler")
 grok = _load("grok_handler")
 gemini = _load("gemini_handler")
 perplexity = _load("perplexity_handler")
+
+
+def _mirror_for_handler(tmp_path: Path, provider: str, normalize: Any) -> Any:
+    from credential_mirror import CredentialMirror
+
+    source = tmp_path / provider / "source"
+    overlay = tmp_path / provider / "overlay"
+    source.mkdir(parents=True)
+    overlay.mkdir(parents=True)
+    return CredentialMirror(provider, source, overlay, normalize)
+
+
+def _publish_handler_source(mirror: Any, payload: dict[str, Any]) -> None:
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    mirror.source.write_text(json.dumps({
+        "version": 1,
+        "digest": hashlib.sha256(raw).hexdigest(),
+        "payload": payload,
+        "checked_at": datetime.now(UTC).isoformat(),
+    }))
+
+
+def test_codex_refresh_uses_durable_mirror(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mirror = _mirror_for_handler(tmp_path, "Codex", lambda raw: raw)
+    _publish_handler_source(mirror, {"tokens": {
+        "access_token": "old", "refresh_token": "refresh-old", "id_token": "id-old"
+    }})
+    monkeypatch.setattr(codex, "_mirror", mirror)
+    monkeypatch.setattr(codex, "oauth_refresh_request", lambda *_a, **_kw: {
+        "access_token": "new", "refresh_token": "refresh-new", "id_token": "id-new"
+    })
+    assert codex.get_codex_access_token(force_refresh=True)[0] == "new"
+    assert mirror.get()["tokens"]["refresh_token"] == "refresh-new"
+
+
+def test_claude_refresh_uses_durable_mirror(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mirror = _mirror_for_handler(tmp_path, "Claude", claude._normalize_credentials)
+    _publish_handler_source(mirror, {"claudeAiOauth": {
+        "accessToken": "sk-ant-oat01-old", "refreshToken": "refresh-old", "expiresAt": 1
+    }})
+    monkeypatch.setattr(claude, "_mirror", mirror)
+    monkeypatch.setattr(claude, "oauth_refresh_request", lambda *_a, **_kw: {
+        "access_token": "sk-ant-oat01-new", "refresh_token": "refresh-new", "expires_in": 3600
+    })
+    assert claude.get_access_token(force_refresh=True) == "sk-ant-oat01-new"
+    assert mirror.get()["refreshToken"] == "refresh-new"
+
+
+def test_direct_refresh_does_not_claim_success_after_failed_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(codex, "write_json_atomic", lambda *_a, **_kw: False)
+    with pytest.raises(Exception, match="could not be persisted"):
+        codex._write_auth({"tokens": {"access_token": "new"}})
+
+    monkeypatch.setattr(claude, "write_json_atomic", lambda *_a, **_kw: False)
+    monkeypatch.setattr(claude, "oauth_refresh_request", lambda *_a, **_kw: {
+        "access_token": "sk-ant-oat01-new", "refresh_token": "new", "expires_in": 3600
+    })
+    with pytest.raises(Exception, match="could not be persisted"):
+        claude._refresh_token({"refreshToken": "old"})
 
 
 def _response(message: dict[str, Any], finish_reason: str = "stop") -> Any:
