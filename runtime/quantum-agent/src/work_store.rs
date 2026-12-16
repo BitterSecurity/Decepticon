@@ -498,6 +498,165 @@ impl WorkStore {
             .map(Some)
     }
 
+    /// Claim exactly one pending turn. The claim is durable before any model call;
+    /// an interrupted call stays uncertain and is never replayed automatically.
+    pub async fn claim_intake_turn(
+        &self,
+        work_id: &WorkId,
+        model_route: &str,
+    ) -> Result<Option<IntakeTurn>> {
+        let mut transaction = self.pool.begin().await?;
+        let blocked: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM intake_turns WHERE work_id = ? AND state IN ('running', 'uncertain', 'blocked')",
+        )
+        .bind(work_id.as_str())
+        .fetch_one(&mut *transaction)
+        .await?;
+        if blocked != 0 {
+            return Ok(None);
+        }
+        let row = sqlx::query(
+            "SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, created_at \
+             FROM intake_turns WHERE work_id = ? AND state = 'pending' ORDER BY sequence LIMIT 1",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let turn = intake_turn_from_row(&row)?;
+        let conversation_id = Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT OR IGNORE INTO intake_conversations \
+             (work_id, conversation_id, graph_id, workflow_revision, model_route, created_at) \
+             VALUES (?, ?, 'decepticon_intake', 'intake-v1', ?, ?)",
+        )
+        .bind(work_id.as_str())
+        .bind(&conversation_id)
+        .bind(model_route)
+        .bind(chrono::Utc::now().to_rfc3339())
+        .execute(&mut *transaction)
+        .await?;
+        let binding: String =
+            sqlx::query_scalar("SELECT model_route FROM intake_conversations WHERE work_id = ?")
+                .bind(work_id.as_str())
+                .fetch_one(&mut *transaction)
+                .await?;
+        if binding != model_route {
+            return Err(WorkStoreError::InvalidStoredState(
+                "intake model route changed".into(),
+            ));
+        }
+        sqlx::query("UPDATE intake_turns SET state = 'running', updated_at = ? WHERE id = ?")
+            .bind(chrono::Utc::now().to_rfc3339())
+            .bind(&turn.id)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+        Ok(Some(IntakeTurn {
+            state: "running".into(),
+            ..turn
+        }))
+    }
+
+    pub async fn complete_intake_turn(&self, turn: &IntakeTurn, reply: &str) -> Result<()> {
+        validate_message(reply)?;
+        let changed = sqlx::query(
+            "UPDATE intake_turns SET assistant_content = ?, state = 'completed', updated_at = ? \
+             WHERE id = ? AND work_id = ? AND state = 'running' AND assistant_content IS NULL",
+        )
+        .bind(reply)
+        .bind(chrono::Utc::now().to_rfc3339())
+        .bind(&turn.id)
+        .bind(turn.work_id.as_str())
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(WorkStoreError::InvalidStoredState(
+                "intake turn was not claimable".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub async fn mark_interrupted_intake(&self) -> Result<()> {
+        sqlx::query(
+            "UPDATE intake_turns SET state = 'uncertain', updated_at = ? WHERE state = 'running'",
+        )
+        .bind(chrono::Utc::now().to_rfc3339())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn fail_intake_turn(&self, turn: &IntakeTurn) -> Result<()> {
+        sqlx::query("UPDATE intake_turns SET state = 'uncertain', updated_at = ? WHERE id = ? AND state = 'running'")
+            .bind(chrono::Utc::now().to_rfc3339()).bind(&turn.id).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn block_intake_turn(&self, turn: &IntakeTurn) -> Result<()> {
+        sqlx::query("UPDATE intake_turns SET state = 'blocked', updated_at = ? WHERE id = ? AND state = 'running'")
+            .bind(chrono::Utc::now().to_rfc3339()).bind(&turn.id).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn pending_intake_works(&self) -> Result<Vec<WorkId>> {
+        let rows = sqlx::query(
+            "SELECT DISTINCT t.work_id FROM intake_turns t JOIN works w ON w.id = t.work_id \
+             WHERE t.state = 'pending' AND w.state = 'interviewing' \
+             AND NOT EXISTS (SELECT 1 FROM intake_turns x WHERE x.work_id = t.work_id \
+                 AND x.state IN ('running', 'uncertain', 'blocked'))",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|row| row.try_get::<String, _>("work_id")?.parse())
+            .collect()
+    }
+
+    /// Full bounded context. Scope facts are never silently truncated.
+    pub async fn intake_context(&self, turn: &IntakeTurn) -> Result<Vec<(String, String)>> {
+        let rows = sqlx::query(
+            "SELECT user_content, assistant_content, state FROM intake_turns \
+             WHERE work_id = ? AND sequence <= ? ORDER BY sequence LIMIT 65",
+        )
+        .bind(turn.work_id.as_str())
+        .bind(turn.sequence)
+        .fetch_all(&self.pool)
+        .await?;
+        if rows.len() > 64 || rows.is_empty() {
+            return Err(WorkStoreError::InvalidStoredState(
+                "intake context exceeds 64 turns".into(),
+            ));
+        }
+        let mut messages = Vec::new();
+        let mut bytes = 0usize;
+        for (index, row) in rows.iter().enumerate() {
+            let user: String = row.try_get("user_content")?;
+            let assistant: Option<String> = row.try_get("assistant_content")?;
+            let state: String = row.try_get("state")?;
+            if index + 1 != rows.len() && (state != "completed" || assistant.is_none()) {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "prior intake turn is incomplete".into(),
+                ));
+            }
+            bytes += user.len() + assistant.as_ref().map_or(0, String::len);
+            if bytes > 2 * 1_048_576 {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "intake context exceeds 2 MiB".into(),
+                ));
+            }
+            messages.push(("user".into(), user));
+            if let Some(assistant) = assistant {
+                messages.push(("assistant".into(), assistant));
+            }
+        }
+        Ok(messages)
+    }
+
     /// Return paths for a registered work. Neither path is created or mounted
     /// here; the admission service must validate both before use.
     pub async fn paths(&self, id: &WorkId) -> Result<Option<WorkPaths>> {
@@ -937,7 +1096,7 @@ mod tests {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         assert_eq!(
             store.intake_timeline(&id, 0, 1).await.unwrap().unwrap()[0].user_content,
             "example.com"

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::{
+    work_intake::IntakeEngine,
     work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
     work_store::{WorkId, WorkStore},
 };
@@ -81,7 +82,11 @@ fn found<T>(value: Option<T>) -> Result<T, Reply> {
     value.ok_or_else(|| error("not_found"))
 }
 
-async fn dispatch(store: &WorkStore, request: Request) -> Result<Payload, Reply> {
+async fn dispatch(
+    store: &WorkStore,
+    engine: &IntakeEngine,
+    request: Request,
+) -> Result<Payload, Reply> {
     let map = |e| error(stdio_store_error(e));
     match request {
         Request::Create {
@@ -114,22 +119,28 @@ async fn dispatch(store: &WorkStore, request: Request) -> Result<Payload, Reply>
         Request::FirstMessage { id: raw } => Ok(Payload::FirstMessage(
             found(store.first_message(&id(&raw)?).await.map_err(map)?)?.into(),
         )),
-        Request::Provision { id: raw } => Ok(Payload::Work(
-            found(store.provision(&id(&raw)?).await.map_err(map)?)?.into(),
-        )),
+        Request::Provision { id: raw } => {
+            let work = found(store.provision(&id(&raw)?).await.map_err(map)?)?;
+            if work.state == crate::work_store::WorkState::Interviewing {
+                engine.dispatch(work.id.clone());
+            }
+            Ok(Payload::Work(work.into()))
+        }
         Request::IntakeSend {
             id: raw,
             request_id,
             text,
-        } => Ok(Payload::IntakeTurn(
-            found(
+        } => {
+            let work_id = id(&raw)?;
+            let turn = found(
                 store
-                    .submit_intake_turn(&id(&raw)?, &request_id, &text)
+                    .submit_intake_turn(&work_id, &request_id, &text)
                     .await
                     .map_err(map)?,
-            )?
-            .into(),
-        )),
+            )?;
+            engine.dispatch(work_id);
+            Ok(Payload::IntakeTurn(turn.into()))
+        }
         Request::Timeline {
             id: raw,
             after_sequence,
@@ -186,6 +197,12 @@ pub async fn read_frame<R: AsyncRead + Unpin>(reader: &mut R) -> std::io::Result
 }
 
 pub async fn serve(store: WorkStore) -> std::io::Result<()> {
+    store
+        .mark_interrupted_intake()
+        .await
+        .map_err(std::io::Error::other)?;
+    let engine = IntakeEngine::from_env(store.clone());
+    engine.resume_pending().await;
     let mut input = tokio::io::stdin();
     let mut output = tokio::io::stdout();
     write_frame(&mut output, &serde_json::json!({"ready": true})).await?;
@@ -193,7 +210,7 @@ pub async fn serve(store: WorkStore) -> std::io::Result<()> {
         let request: Request = serde_json::from_slice(&bytes).map_err(|_| {
             std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid work request")
         })?;
-        let reply = match dispatch(&store, request).await {
+        let reply = match dispatch(&store, &engine, request).await {
             Ok(ok) => Reply::Ok { ok },
             Err(error) => error,
         };

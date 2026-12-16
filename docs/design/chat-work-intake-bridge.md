@@ -1,6 +1,6 @@
 # Work-owned Quantum intake bridge
 
-Status: implementation contract; the installed Works preview does not yet call a model.
+Status: direct graph integration in progress; native build and real model verification pending.
 
 The first message is committed with its generated work ID before provisioning. Once
 both paths verify, a separate intake dispatcher can start a model turn. The
@@ -38,19 +38,26 @@ pending or unavailable model answered.
 
 ## Process choice
 
-Use an owned Quantum API child for the first integration because the registered
-graph, model routing, and checkpoint lifecycle already live in `bin/server.rs`.
-The desktop host must launch that child with a private endpoint and bounded
-readiness handshake, verify graph registration, and bind every created thread
-to its work before accepting runs. The work service, rather than the renderer,
-speaks to this child. A plain user-provided API URL is insufficient: it lacks
-process ownership and could disclose the interview. The child must be stopped
-and reaped with the host and must not start an OpenShell sandbox during intake.
-If the Quantum API cannot provide a private authenticated endpoint and durable
-run IDs, move the tool-free graph invocation and checkpoint saver into the
-trusted work process instead; do not fall back to an unauthenticated loopback
-service. Resolve the model source in the launcher before the first turn, then
-show a recoverable setup error when it is absent.
+Two shapes were considered. An owned Quantum API child would reuse the HTTP
+thread API, but its default checkpoint store is in memory; durable production
+mode requires Postgres and Redis. It also adds a second child, private
+authentication, a port ownership proof, and cross-process recovery. The local
+work server therefore calls the existing tool-free `agent::intake` Quantum
+graph directly. Quantum's null saver is intentional here: the trusted WorkStore
+is the authoritative checkpoint and supplies the complete bounded conversation
+to every graph call. A generated work-owned conversation ID pins
+`decepticon_intake`, workflow revision, and model route. It is a logical intake
+conversation, not a Quantum API thread ID. This is an accepted deviation from
+the earlier owned-child proposal; the model graph and role catalog stay shared
+with the CLI/TUI runtime.
+
+The stdio request commits a pending turn and returns before model work begins.
+The work server marks it running before the model call; after an interruption,
+running becomes uncertain without replay. Missing model setup leaves the turn
+pending, including across a restart. One in-flight turn per work preserves
+question/answer order. History that exceeds the context bound is blocked
+visibly rather than silently truncating scope facts. Approval, execution and
+OpenShell remain outside this graph.
 
 ## Verification required before calling this connected
 

@@ -4,7 +4,7 @@ import { nativeDesktop } from "./quantum";
 export type WorkState = "provisioning" | "interviewing" | "needs_attention";
 export type Work = { id: string; title: string; state: WorkState; created_at: string };
 export type FirstMessage = { id: string; work_id: string; request_id: string; content: string; created_at: string };
-export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: "pending" | "uncertain" | "completed"; created_at: string };
+export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: "pending" | "running" | "uncertain" | "blocked" | "completed"; created_at: string };
 
 type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[] };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
