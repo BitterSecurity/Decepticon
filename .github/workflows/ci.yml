@@ -29,6 +29,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
   # Merge-queue ready: when the repo enables a merge queue, the same
   # required checks run on the queued merge commit. No-op until then.
   merge_group:
@@ -137,9 +138,25 @@ jobs:
   rust:
     name: Rust Quantum (fmt + check + test + clippy)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    services:
+      artifact-postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: decepticon_test
+          POSTGRES_PASSWORD: decepticon_test
+          POSTGRES_DB: decepticon_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U decepticon_test -d decepticon_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DECEPTICON_ARTIFACT_TEST_DATABASE_URI: postgresql://decepticon_test:decepticon_test@localhost:5432/decepticon_test
     defaults:
       run:
         working-directory: runtime/quantum-agent
