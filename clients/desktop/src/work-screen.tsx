@@ -85,6 +85,7 @@ export function App() {
   const reviewClose = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const selection = useRef(0);
+  const runFlight = useRef<{ generation: number } | null>(null);
   const listGeneration = useRef(0);
   const legacyButton = useRef<HTMLButtonElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
@@ -96,6 +97,29 @@ export function App() {
   const latestTurnSequence = turns.at(-1)?.sequence ?? null;
   const reviewStale = reviewCandidate !== null && (reviewCandidate.context_turn_sequence === null || latestTurnSequence !== reviewCandidate.context_turn_sequence || turns.some(turn => turn.state !== "completed"));
   const intakeLocked = selected !== null && reviewApproval !== null;
+
+  async function readRun(id: string, generation: number, afterSequence = 0, replace = false) {
+    if (runFlight.current?.generation === generation) return;
+    const flight = { generation };
+    runFlight.current = flight;
+    try {
+      const observation = await observeRun(id, afterSequence);
+      if (generation !== selection.current || runFlight.current !== flight) return;
+      setRun(observation.run);
+      setRunEvents(current => {
+        if (replace || observation.run?.intent_id !== run?.intent_id || observation.run?.generation !== run?.generation) {
+          return observation.events;
+        }
+        return [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))];
+      });
+      setRunHasMore(observation.events.length === 4);
+      setRunError("");
+    } catch (cause) {
+      if (generation === selection.current && runFlight.current === flight) setRunError(failure(cause));
+    } finally {
+      if (runFlight.current === flight) runFlight.current = null;
+    }
+  }
 
   function openReview(event: MouseEvent<HTMLElement>) {
     reviewReturn.current = event.currentTarget;
@@ -133,18 +157,7 @@ export function App() {
     const id = selectedId;
     const generation = selection.current;
     const timer = window.setInterval(() => {
-      void observeRun(id, runEvents.at(-1)?.sequence ?? 0).then(observation => {
-        if (generation !== selection.current) return;
-        setRun(observation.run);
-        if (observation.run?.intent_id !== run.intent_id) {
-          setRunEvents([]);
-          setRunHasMore(false);
-        } else {
-          setRunEvents(current => [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))]);
-          setRunHasMore(observation.events.length === 4);
-        }
-        setRunError("");
-      }).catch(cause => { if (generation === selection.current) setRunError(failure(cause)); });
+      void readRun(id, generation, runEvents.at(-1)?.sequence ?? 0);
     }, 2000);
     return () => window.clearInterval(timer);
   }, [selectedId, run?.state, runEvents]);
@@ -152,6 +165,7 @@ export function App() {
   async function selectWork(id: string, fromRefresh = false) {
     if (!fromRefresh) { ++listGeneration.current; setLoading(false); }
     const generation = ++selection.current;
+    runFlight.current = null;
     setSelectedId(id);
     setReviewOpen(false);
     setReviewCandidate(null);
@@ -172,12 +186,7 @@ export function App() {
       setWorks(current => current.map(item => item.id === id ? work : item));
       setFirst(message);
       setTurns(timeline);
-      void observeRun(id).then(observation => {
-        if (generation !== selection.current) return;
-        setRun(observation.run);
-        setRunEvents(observation.events);
-        setRunHasMore(observation.events.length === 4);
-      }).catch(cause => { if (generation === selection.current) setRunError(failure(cause)); });
+      void readRun(id, generation, 0, true);
     } catch (cause) {
       if (generation === selection.current) setError(failure(cause));
     } finally {
@@ -233,23 +242,13 @@ export function App() {
   }
 
   async function loadMoreRun() {
-    if (!selectedId || !runHasMore || runLoadingMore) return;
+    if (!selectedId || !runHasMore || runLoadingMore || runFlight.current?.generation === selection.current) return;
     const id = selectedId;
     const generation = selection.current;
     setRunLoadingMore(true);
     try {
-      const observation = await observeRun(id, runEvents.at(-1)?.sequence ?? 0);
-      if (generation !== selection.current) return;
-      setRun(observation.run);
-      if (observation.run?.intent_id !== run?.intent_id || observation.run?.generation !== run?.generation) {
-        setRunEvents([]);
-        setRunHasMore(false);
-      } else {
-        setRunEvents(current => [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))]);
-        setRunHasMore(observation.events.length === 4);
-      }
-      setRunError("");
-    } catch (cause) { if (generation === selection.current) setRunError(failure(cause)); }
+      await readRun(id, generation, runEvents.at(-1)?.sequence ?? 0);
+    }
     finally { if (generation === selection.current) setRunLoadingMore(false); }
   }
 
@@ -258,6 +257,7 @@ export function App() {
     catch { setError("Could not reset the previous send. Retry after local storage is available."); return; }
     ++listGeneration.current;
     ++selection.current;
+    runFlight.current = null;
     setLoading(false);
     setSelectedId(null);
     setReviewOpen(false);
