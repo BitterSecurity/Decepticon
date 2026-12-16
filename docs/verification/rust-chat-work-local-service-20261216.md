@@ -58,3 +58,10 @@ and shared cache were retained. The failed first native attempt also created
 a disposable WSL worktree-local `target/`; the environment rejected recursive
 deletion of that generated directory, so it remains for the normal storage
 timer rather than being treated as verified output.
+
+After merging remote `main` at `2436796bfdc0ad88ceed9f416881605f9c58c4a5`,
+the focused Linux localhost suite passed 2/2 again. The native Windows suite
+also passed 2/2 against the merged source with the shared C: target and a
+Windows `.exe` test artifact. The first native command from the repository
+root found no `Cargo.toml` and compiled nothing; the corrected command from
+`runtime/quantum-agent` passed.
