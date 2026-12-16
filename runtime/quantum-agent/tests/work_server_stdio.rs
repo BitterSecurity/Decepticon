@@ -7,7 +7,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-const MAX_FRAME: usize = 6 * 1_048_576 + 1_024;
+const MAX_FRAME: usize = 8 * 1_048_576;
 
 struct Server(Child);
 
@@ -124,6 +124,47 @@ fn stdio_accepts_escaped_one_megabyte_and_fails_closed_on_bad_frames() {
         json!({"op":"create", "request_id":"large", "first_message":message}),
     );
     assert!(created.get("ok").is_some(), "{created}");
+    let id = created["ok"]["id"].as_str().unwrap();
+    assert_eq!(
+        request(&mut server.0, json!({"op":"provision", "id":id}))["ok"]["state"],
+        "interviewing"
+    );
+    let first_page = request(
+        &mut server.0,
+        json!({"op":"timeline", "id":id, "after_sequence":0, "limit":1}),
+    )["ok"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(first_page.len(), 1);
+    assert_eq!(
+        first_page[0]["user_content"].as_str().unwrap().len(),
+        1_048_576
+    );
+    let second = request(
+        &mut server.0,
+        json!({"op":"intake_send", "id":id, "request_id":"large-2", "text":"\u{0001}".repeat(1_048_576)}),
+    );
+    assert_eq!(second["ok"]["state"], "pending");
+    let next_page = request(
+        &mut server.0,
+        json!({"op":"timeline", "id":id, "after_sequence":first_page[0]["sequence"], "limit":1}),
+    )["ok"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(next_page.len(), 1);
+    assert_eq!(
+        next_page[0]["user_content"].as_str().unwrap().len(),
+        1_048_576
+    );
+    assert_eq!(
+        request(
+            &mut server.0,
+            json!({"op":"timeline", "id":id, "after_sequence":0, "limit":2})
+        )["error"]["code"],
+        "invalid_input"
+    );
     exit_after_pipe_close(&mut server.0, true);
 
     let mut malformed = spawn(home.path());

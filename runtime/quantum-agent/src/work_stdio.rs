@@ -10,8 +10,8 @@ use crate::{
     work_store::{WorkId, WorkStore},
 };
 
-// JSON may encode every byte of a 1 MiB message as a six-byte Unicode escape.
-pub const MAX_FRAME_BYTES: usize = 6 * 1_048_576 + 1_024;
+// One 1 MiB message can expand sixfold through JSON escapes; leave room for metadata.
+pub const MAX_FRAME_BYTES: usize = 8 * 1_048_576;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]

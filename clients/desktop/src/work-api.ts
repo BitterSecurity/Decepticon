@@ -77,7 +77,7 @@ export async function provisionWork(id: string): Promise<Work> {
   return record.work;
 }
 
-export async function intakeTimeline(id: string, afterSequence = 0, limit = 100): Promise<IntakeTurn[]> {
+export async function intakeTimeline(id: string, afterSequence = 0, limit = 1): Promise<IntakeTurn[]> {
   if (nativeDesktop()) return invoke<IntakeTurn[]>("work_timeline", { id, afterSequence, limit });
   requireDemo();
   const record = demoRecords().find(item => item.work.id === id);

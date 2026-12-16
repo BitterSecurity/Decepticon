@@ -476,7 +476,8 @@ impl WorkStore {
         after_sequence: i64,
         limit: u32,
     ) -> Result<Option<Vec<IntakeTurn>>> {
-        if after_sequence < 0 || !(1..=100).contains(&limit) {
+        // A single 1 MiB turn may expand to almost 6 MiB as escaped JSON.
+        if after_sequence < 0 || limit != 1 {
             return Err(WorkStoreError::InvalidInput("invalid timeline page"));
         }
         if self.get(work_id).await?.is_none() {
@@ -640,7 +641,7 @@ mod tests {
             .unwrap();
         store.provision(&work.id).await.unwrap().unwrap();
         let initial = store
-            .intake_timeline(&work.id, 0, 100)
+            .intake_timeline(&work.id, 0, 1)
             .await
             .unwrap()
             .unwrap();
@@ -667,15 +668,14 @@ mod tests {
         drop(store);
         let reopened = WorkStore::open(home.path()).await.unwrap();
         let timeline = reopened
-            .intake_timeline(&work.id, 0, 100)
+            .intake_timeline(&work.id, 0, 1)
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(timeline.len(), 2);
-        assert_eq!(timeline[1], second);
+        assert_eq!(timeline, initial);
         assert_eq!(
             reopened
-                .intake_timeline(&work.id, initial[0].sequence, 100)
+                .intake_timeline(&work.id, initial[0].sequence, 1)
                 .await
                 .unwrap()
                 .unwrap(),
@@ -939,12 +939,12 @@ mod tests {
             .unwrap();
         assert_eq!(version, 2);
         assert_eq!(
-            store.intake_timeline(&id, 0, 100).await.unwrap().unwrap()[0].user_content,
+            store.intake_timeline(&id, 0, 1).await.unwrap().unwrap()[0].user_content,
             "example.com"
         );
         assert_eq!(
             store
-                .intake_timeline(&old_interviewing, 0, 100)
+                .intake_timeline(&old_interviewing, 0, 1)
                 .await
                 .unwrap()
                 .unwrap()[0]

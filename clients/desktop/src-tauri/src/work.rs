@@ -13,7 +13,7 @@ use tokio::{
 };
 use uuid::Uuid;
 
-const MAX_FRAME_BYTES: usize = 6 * 1_048_576 + 1_024;
+const MAX_FRAME_BYTES: usize = 8 * 1_048_576;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -407,7 +407,7 @@ pub(crate) async fn work_timeline(
     after_sequence: i64,
     limit: u32,
 ) -> Result<Vec<IntakeTurnView>, String> {
-    if after_sequence < 0 || !(1..=100).contains(&limit) {
+    if after_sequence < 0 || limit != 1 {
         return Err("Invalid timeline page.".into());
     }
     runtime

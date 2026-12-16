@@ -42,6 +42,19 @@ function failure(cause: unknown): string {
   return cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "Could not read the local work. Try again.";
 }
 
+async function readTimeline(id: string): Promise<IntakeTurn[]> {
+  const turns: IntakeTurn[] = [];
+  let after = 0;
+  for (;;) {
+    const page = await intakeTimeline(id, after, 1);
+    if (page.length === 0) return turns;
+    const turn = page[0];
+    if (turn.sequence <= after) throw new Error("The saved timeline did not advance.");
+    turns.push(turn);
+    after = turn.sequence;
+  }
+}
+
 export function App() {
   const [legacy, setLegacy] = useState(false);
   const [works, setWorks] = useState<Work[]>([]);
@@ -78,7 +91,7 @@ export function App() {
     setError("");
     setDetailLoading(true);
     try {
-      const [work, message, timeline] = await Promise.all([getWork(id), getFirstMessage(id), intakeTimeline(id)]);
+      const [work, message, timeline] = await Promise.all([getWork(id), getFirstMessage(id), readTimeline(id)]);
       if (generation !== selection.current) return;
       setWorks(current => current.map(item => item.id === id ? work : item));
       setFirst(message);
@@ -200,6 +213,7 @@ export function App() {
     if (!selectedId) { await sendFirst(); return; }
     if (busy || !draft.trim() || selected?.state !== "interviewing") return;
     const id = selectedId;
+    const generation = selection.current;
     const content = draft;
     setBusy(true);
     setError("");
@@ -209,8 +223,11 @@ export function App() {
       const requestId = previous?.workId === id && previous.digest === digest ? previous.requestId : crypto.randomUUID();
       localStorage.setItem(PENDING_TURN_KEY, JSON.stringify({ workId: id, requestId, digest }));
       await sendIntakeTurn(id, requestId, content);
-      setTurns(await intakeTimeline(id));
-      setDrafts(current => ({ ...current, [id]: "" }));
+      const timeline = await readTimeline(id);
+      if (generation === selection.current) {
+        setTurns(timeline);
+        setDrafts(current => ({ ...current, [id]: "" }));
+      }
       localStorage.removeItem(PENDING_TURN_KEY);
       setNotice("Message saved. Decepticon intake is not connected to a model yet.");
     } catch (cause) {
@@ -260,7 +277,8 @@ export function App() {
         <div className="work-thread-head"><div className="work-avatar-small"><AgentAvatar definition={coordinator} color="#e77968" size={52} label="Decepticon coordinator" still /></div><div><span className="work-kicker">WORK CONVERSATION</span><h1>{selected.title}</h1><p>{statusText[selected.state]}</p></div></div>
         <div className="work-messages" role="log" aria-live="polite" aria-relevant="additions text">
           {detailLoading ? <p className="work-thread-note">Opening saved first message…</p> : first ? <article className="work-message-user"><span>You · first message</span><p>{shown}</p>{first.content.length > 10_000 && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show full message"}</button>}</article> : <div className="work-thread-note">Could not display the saved first message. <button type="button" onClick={() => void selectWork(selected.id)}>Retry message</button></div>}
-          {turns.slice(1).map(turn => <article className="work-message-user" key={turn.id}><span>You · saved message</span><p>{turn.user_content}</p>{turn.assistant_content && <p>{turn.assistant_content}</p>}</article>)}
+          {turns[0]?.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turns[0].assistant_content}</p></article>}
+          {turns.slice(1).map(turn => <div className="work-turn" key={turn.id}><article className="work-message-user"><span>You · saved message</span><p>{turn.user_content}</p></article>{turn.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turn.assistant_content}</p></article>}</div>)}
           <div className="work-event"><span className="work-event-line" /><div><strong>Intake pending</strong><p>Your messages are saved. The Decepticon intake model is not connected to this work yet.</p></div></div>
         </div>
       </section> : <section className="work-welcome" aria-label="Start a work"><div className="work-avatar-hero"><AgentAvatar definition={coordinator} color="#e77968" size={148} label="Decepticon coordinator" /></div><span className="work-kicker">DECEPTICON · LOCAL WORKSPACE</span><h1>What are we looking into?</h1><p>Describe your authorized security work in your own words. The first message creates a work you can return to.</p></section>}
