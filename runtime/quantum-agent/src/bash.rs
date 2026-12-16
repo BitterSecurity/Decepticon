@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
+use crate::sandbox::work::WorkToolScope;
 
 const INLINE_LIMIT: usize = 15_000;
 const STATUS_PREFIXES: &[&str] = &[
@@ -59,8 +60,11 @@ impl PassiveReads {
     }
 }
 
-fn workspace(state: &Value) -> Result<String, Fail> {
+fn workspace(state: &Value, explicit: bool) -> Result<String, Fail> {
     let raw = state.get("workspace_path").and_then(Value::as_str);
+    if explicit {
+        WorkToolScope::require_workspace_path(raw).map_err(fail)?;
+    }
     let normalized = normalize_workspace(raw);
     if raw.is_some_and(|path| {
         (normalized == "/workspace" && path.trim() != "/workspace")
@@ -213,7 +217,7 @@ pub fn bash_tools(client: Arc<SandboxDaemonClient>) -> Vec<ToolRef> {
         let client = client.clone();
         Box::pin(async move { Ok(client) })
     });
-    bash_tools_with_resolver(resolve)
+    bash_tools_with_resolver(resolve, false)
 }
 
 /// Resolve the approved OpenShell binding for every tool call. All four tools
@@ -223,10 +227,18 @@ pub fn admitted_bash_tools(resolver: Arc<LocalBindingResolver>) -> Vec<ToolRef> 
         let resolver = resolver.clone();
         Box::pin(async move { Ok(resolver.resolve(&workspace).await?.daemon.clone()) })
     });
-    bash_tools_with_resolver(resolve)
+    bash_tools_with_resolver(resolve, false)
 }
 
-fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
+pub fn work_bash_tools(scope: WorkToolScope) -> Vec<ToolRef> {
+    let resolve: ClientResolver = Arc::new(move |workspace| {
+        let scope = scope.clone();
+        Box::pin(async move { scope.daemon_for_workspace(&workspace) })
+    });
+    bash_tools_with_resolver(resolve, true)
+}
+
+fn bash_tools_with_resolver(client: ClientResolver, explicit: bool) -> Vec<ToolRef> {
     let reads = Arc::new(PassiveReads::default());
     let bash_client = client.clone();
     let bash_reads = reads.clone();
@@ -245,7 +257,7 @@ fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
             let client = bash_client.clone();
             let reads = bash_reads.clone();
             async move {
-                let workspace = workspace(&runtime.state)?;
+                let workspace = workspace(&runtime.state, explicit)?;
                 let session = session(argument(&args, "session", "main"))?;
                 let raw = argument(&args, "command", "");
                 let is_input = args.get("is_input").and_then(Value::as_bool).unwrap_or(false);
@@ -286,7 +298,7 @@ fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
             let client = output_client.clone();
             let reads = output_reads.clone();
             async move {
-                let workspace = workspace(&runtime.state)?;
+                let workspace = workspace(&runtime.state, explicit)?;
                 let session = session(argument(&args, "session", "main"))?;
                 let client = client(workspace.clone()).await.map_err(fail)?;
                 let job = client.poll_completion(&session, Some(&workspace)).await.map_err(fail)?;
@@ -325,7 +337,7 @@ fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
             let client = kill_client.clone();
             let reads = kill_reads.clone();
             async move {
-                let workspace = workspace(&runtime.state)?;
+                let workspace = workspace(&runtime.state, explicit)?;
                 let session = session(argument(&args, "session", ""))?;
                 let client = client(workspace.clone()).await.map_err(fail)?;
                 client
@@ -351,7 +363,7 @@ fn bash_tools_with_resolver(client: ClientResolver) -> Vec<ToolRef> {
         move |_, runtime| {
             let client = client.clone();
             async move {
-                let workspace = workspace(&runtime.state)?;
+                let workspace = workspace(&runtime.state, explicit)?;
                 let client = client(workspace.clone()).await.map_err(fail)?;
                 let jobs = client.local_jobs(Some(&workspace)).map_err(fail)?;
                 for job in jobs.iter().filter(|job| job.status == "running") {
@@ -483,7 +495,7 @@ mod tests {
             invoke_with_tools(
                 "bash",
                 json!({"command":"echo probe","description":"Probe the target"}),
-                bash_tools_with_resolver(resolve.clone()),
+                bash_tools_with_resolver(resolve.clone(), false),
                 workspace,
             )
             .await;
@@ -619,11 +631,18 @@ mod tests {
     fn invalid_session_and_workspace_cannot_address_scratch_or_root() {
         assert!(session("../other").is_err());
         assert!(session("probe;rm").is_err());
-        assert!(workspace(&json!({"workspace_path":"/workspace/../other"})).is_err());
+        assert!(workspace(&json!({"workspace_path":"/workspace/../other"}), false).is_err());
         assert_eq!(
-            workspace(&json!({"workspace_path":"/workspace/eng"})).expect("workspace"),
+            workspace(&json!({"workspace_path":"/workspace/eng"}), false).expect("workspace"),
             "/workspace/eng"
         );
+    }
+
+    #[test]
+    fn work_bash_requires_explicit_private_root() {
+        assert!(workspace(&json!({"workspace_path":"/workspace"}), true).is_ok());
+        assert!(workspace(&json!({}), true).is_err());
+        assert!(workspace(&json!({"workspace_path":"/workspace/other"}), true).is_err());
     }
 
     #[test]

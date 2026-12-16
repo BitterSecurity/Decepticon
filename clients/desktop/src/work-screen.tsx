@@ -1,0 +1,574 @@
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { AgentAvatar } from "./agent-avatar";
+import { LegacyPreview } from "./app";
+import { agents, coordinator } from "./avatars";
+import { RoeReviewCard } from "./roe-review-card";
+import { WorkGlassUnderlay } from "./glass/underlay";
+import { ConnectionSettings } from "./connection-settings";
+import { readConnection, type ConnectionStatus } from "./connection-api";
+import logo from "../../../assets/logo_banner.png";
+import { activityPreview, createWork, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+
+type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
+function isResultEvent(event: RunEvent): event is ResultEvent {
+  return event.data.type === "finding" || event.data.type === "evidence";
+}
+
+function RunObservation({ event }: { event: RunEvent }) {
+  const data = event.data;
+  if (data.type === "specialist") {
+    const agent = agents.find(item => item.id === data.agent);
+    const label = agent?.label ?? data.agent.replaceAll("_", " ");
+    return <article className="work-specialist-event"><div className="work-specialist-avatar">{agent && <AgentAvatar definition={agent.definition} color={agent.color} size={38} label={label} still />}</div><div><span>{label}</span><p>{data.phase === "started" ? "Specialist started" : "Specialist ended"}</p><small>Session {data.session_id} · {event.created_at}</small></div></article>;
+  }
+  return <article className={data.type === "assistant" ? "work-message-assistant" : "work-event"}><span>{data.type === "assistant" ? "Decepticon · run" : data.type === "finding" ? `Finding · ${data.severity}` : data.type === "evidence" ? "Evidence" : data.type === "status" ? "Run status" : "Run progress"}</span><p>{data.type === "assistant" ? data.text : data.type === "progress" ? data.summary : data.type === "finding" ? data.title : data.type === "evidence" ? data.label : data.state}</p>{(data.type === "finding" || data.type === "evidence") && <small>Record ID: {data.id}</small>}</article>;
+}
+
+const statusText: Record<Work["state"], string> = {
+  provisioning: "Preparing work",
+  interviewing: "Awaiting scope intake",
+  needs_attention: "Needs attention",
+};
+const PENDING_KEY = "decepticon-desktop-work-pending-v1";
+const PENDING_TURN_KEY = "decepticon-desktop-intake-pending-v1";
+const START_KEY = "decepticon-desktop-run-start-v1";
+const settingsPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).has("connections-preview");
+type StartMarker = { workId: string; requestId: string; candidateId: string; sha: string };
+function savedStart(id: string): StartMarker | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(`${START_KEY}:${id}`) ?? "null") as StartMarker | null;
+    return value?.workId === id && typeof value.requestId === "string" && typeof value.candidateId === "string" && typeof value.sha === "string" ? value : null;
+  } catch { return null; }
+}
+type PendingCreate = { requestId: string; digest: string };
+type PendingTurn = PendingCreate & { workId: string };
+
+function pendingCreate(): PendingCreate | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null") as Partial<PendingCreate> | null;
+    return value && typeof value.requestId === "string" && /^[0-9a-f-]{36}$/.test(value.requestId) &&
+      typeof value.digest === "string" && /^[0-9a-f]{64}$/.test(value.digest) ? value as PendingCreate : null;
+  } catch { return null; }
+}
+
+function savePending(value: PendingCreate) { localStorage.setItem(PENDING_KEY, JSON.stringify(value)); }
+function clearPending() { localStorage.removeItem(PENDING_KEY); }
+function pendingTurn(): PendingTurn | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_TURN_KEY) ?? "null") as Partial<PendingTurn> | null;
+    return value && typeof value.workId === "string" && typeof value.requestId === "string" && /^[0-9a-f-]{36}$/.test(value.requestId) && typeof value.digest === "string" && /^[0-9a-f]{64}$/.test(value.digest) ? value as PendingTurn : null;
+  } catch { return null; }
+}
+
+async function messageDigest(content: string): Promise<string> {
+  const bytes = new TextEncoder().encode(content);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function failure(cause: unknown): string {
+  return cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "Could not read the local work. Try again.";
+}
+
+async function readTimeline(id: string): Promise<IntakeTurn[]> {
+  const turns: IntakeTurn[] = [];
+  let after = 0;
+  for (;;) {
+    const page = await intakeTimeline(id, after, 1);
+    if (page.length === 0) return turns;
+    const turn = page[0];
+    if (turn.sequence <= after) throw new Error("The saved timeline did not advance.");
+    turns.push(turn);
+    after = turn.sequence;
+  }
+}
+
+export function App() {
+  const [legacy, setLegacy] = useState(false);
+  const [connection, setConnection] = useState<ConnectionStatus | null>(null);
+  const [connectionChecked, setConnectionChecked] = useState(workDemo);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRequired, setSettingsRequired] = useState(false);
+  const [works, setWorks] = useState<Work[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [first, setFirst] = useState<FirstMessage | null>(null);
+  const [turns, setTurns] = useState<IntakeTurn[]>([]);
+  const [run, setRun] = useState<RunSnapshot | null>(null);
+  const [runEvents, setRunEvents] = useState<RunEvent[]>([]);
+  const [runObserved, setRunObserved] = useState(false);
+  const [workView, setWorkView] = useState<"conversation" | "findings">("conversation");
+  const [runError, setRunError] = useState("");
+  const [runHasMore, setRunHasMore] = useState(false);
+  const [runLoadingMore, setRunLoadingMore] = useState(false);
+  const [startMarker, setStartMarker] = useState<StartMarker | null>(null);
+  const [startStatus, setStartStatus] = useState<RunStartStatus | null>(null);
+  const [startBusy, setStartBusy] = useState(false);
+  const startFlight = useRef(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [nextOffset, setNextOffset] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewCandidate, setReviewCandidate] = useState<RoeCandidate | null>(null);
+  const [reviewApproval, setReviewApproval] = useState<RoeApproval | null | undefined>(undefined);
+  const reviewReturn = useRef<HTMLElement | null>(null);
+  const reviewClose = useRef<HTMLButtonElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const selection = useRef(0);
+  const runFlight = useRef<{ generation: number } | null>(null);
+  const listGeneration = useRef(0);
+  const legacyButton = useRef<HTMLButtonElement>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const wasLegacy = useRef(false);
+  const selected = works.find(work => work.id === selectedId) ?? null;
+  const resultEvents = runEvents.filter(isResultEvent);
+  const draftKey = selectedId ?? "new";
+  const draft = drafts[draftKey] ?? "";
+  const completedTurnId = turns.filter(turn => turn.state === "completed").at(-1)?.id ?? null;
+  const latestTurnSequence = turns.at(-1)?.sequence ?? null;
+  const reviewStale = reviewCandidate !== null && (reviewCandidate.context_turn_sequence === null || latestTurnSequence !== reviewCandidate.context_turn_sequence || turns.some(turn => turn.state !== "completed"));
+  const intakeLocked = selected !== null && reviewApproval !== null;
+  const canStart = !workDemo && selected?.state === "interviewing" && runObserved && !detailLoading && !busy && !startBusy &&
+    reviewCandidate !== null && reviewApproval?.publication_state === "approved" &&
+    reviewCandidate.id === reviewApproval.candidate_id && reviewCandidate.sha256 === reviewApproval.sha256 &&
+    !reviewStale && turns.every(turn => turn.state === "completed") && run === null && !startMarker;
+
+  async function readRun(id: string, generation: number, afterSequence = 0, replace = false) {
+    if (runFlight.current?.generation === generation) return;
+    const flight = { generation };
+    runFlight.current = flight;
+    try {
+      const observation = await observeRun(id, afterSequence);
+      if (generation !== selection.current || runFlight.current !== flight) return;
+      setRun(observation.run);
+      setRunEvents(current => {
+        if (replace || observation.run?.intent_id !== run?.intent_id || observation.run?.generation !== run?.generation) {
+          return observation.events;
+        }
+        return [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))];
+      });
+      setRunHasMore(observation.events.length === 4);
+      setRunError("");
+      setRunObserved(true);
+    } catch (cause) {
+      if (generation === selection.current && runFlight.current === flight) setRunError(failure(cause));
+    } finally {
+      if (runFlight.current === flight) runFlight.current = null;
+    }
+  }
+
+  function openReview(event: MouseEvent<HTMLElement>) {
+    reviewReturn.current = event.currentTarget;
+    setReviewOpen(true);
+  }
+  function closeReview() {
+    setReviewOpen(false);
+    requestAnimationFrame(() => reviewReturn.current?.focus());
+  }
+  useEffect(() => {
+    if (!reviewOpen) return;
+    reviewClose.current?.focus();
+    const onEscape = (event: KeyboardEvent) => { if (event.key === "Escape") closeReview(); };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [reviewOpen]);
+
+  useEffect(() => {
+    if (workDemo || !selectedId || !turns.some(turn => turn.state === "pending" || turn.state === "running")) return;
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      const id = selectedId;
+      const generation = selection.current;
+      void readTimeline(id).then(timeline => {
+        if (!cancelled && generation === selection.current) setTurns(timeline);
+      }).catch(cause => {
+        if (!cancelled && generation === selection.current) setError(failure(cause));
+      });
+    }, 2000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [selectedId, turns, workDemo]);
+
+  useEffect(() => {
+    if (!selectedId || run?.state !== "claimed") return;
+    const id = selectedId;
+    const generation = selection.current;
+    const timer = window.setInterval(() => {
+      void readRun(id, generation, runEvents.at(-1)?.sequence ?? 0);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [selectedId, run?.state, runEvents]);
+
+  useEffect(() => {
+    if (!selectedId || !startMarker || workDemo || (run && run.state !== "pending") || (startStatus?.state === "rejected" && !run)) return;
+    const id = selectedId;
+    const generation = selection.current;
+    const poll = async () => {
+      try {
+        const [status] = await Promise.all([startRunStatus(id, startMarker.requestId), readRun(id, generation, 0, true)]);
+        if (generation === selection.current) setStartStatus(status);
+      } catch (cause) {
+        if (generation === selection.current) setError(`Start outcome is unknown. Inspect the saved run before another attempt. ${failure(cause)}`);
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 2000);
+    return () => window.clearInterval(timer);
+  }, [selectedId, startMarker?.requestId, startStatus?.state, run?.intent_id, run?.state, workDemo]);
+
+  async function selectWork(id: string, fromRefresh = false) {
+    if (!fromRefresh) { ++listGeneration.current; setLoading(false); }
+    const generation = ++selection.current;
+    runFlight.current = null;
+    setSelectedId(id);
+    if (!fromRefresh) setWorkView("conversation");
+    setReviewOpen(false);
+    setReviewCandidate(null);
+    setReviewApproval(undefined);
+    setFirst(null);
+    setTurns([]);
+    setRun(null);
+    setRunEvents([]);
+    setRunObserved(false);
+    setRunError("");
+    setRunHasMore(false);
+    setRunLoadingMore(false);
+    setStartMarker(savedStart(id));
+    setStartStatus(null);
+    setExpanded(false);
+    setError("");
+    setDetailLoading(true);
+    try {
+      const [work, message, timeline] = await Promise.all([getWork(id), getFirstMessage(id), readTimeline(id)]);
+      if (generation !== selection.current) return;
+      setWorks(current => current.map(item => item.id === id ? work : item));
+      setFirst(message);
+      setTurns(timeline);
+      void readRun(id, generation, 0, true);
+    } catch (cause) {
+      if (generation === selection.current) setError(failure(cause));
+    } finally {
+      if (generation === selection.current) setDetailLoading(false);
+    }
+  }
+
+  async function refresh(selectFirst = false) {
+    const generation = ++listGeneration.current;
+    setLoading(true);
+    setError("");
+    try {
+      const page = await listWorks();
+      if (generation !== listGeneration.current) return;
+      setWorks(current => {
+        const selected = current.find(work => work.id === selectedId);
+        return selected && !page.some(work => work.id === selected.id) ? [...page, selected] : page;
+      });
+      setNextOffset(page.length);
+      setHasMore(page.length === 100);
+      if (selectFirst && page[0] && !pendingCreate()) await selectWork(page[0].id, true);
+      else if (selectFirst && pendingCreate()) setNotice("A previous send may already be saved. Re-enter the same message to retry it safely.");
+    } catch (cause) { if (generation === listGeneration.current) setError(failure(cause)); }
+    finally { if (generation === listGeneration.current) setLoading(false); }
+  }
+
+  useEffect(() => {
+    if (workDemo) { void refresh(true); if (settingsPreview) setSettingsOpen(true); return; }
+    void readConnection().then(status => {
+      setConnection(status);
+      if (status.ready) void refresh(true);
+      else { setLoading(false); setSettingsRequired(true); setSettingsOpen(true); }
+      setConnectionChecked(true);
+    }).catch(cause => {
+      setLoading(false);
+      setError(`Local connections need attention. ${failure(cause)}`);
+      setSettingsRequired(true);
+      setSettingsOpen(true);
+      setConnectionChecked(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (legacy) {
+      returnButton.current?.focus();
+      const onEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setLegacy(false); };
+      window.addEventListener("keydown", onEscape);
+      wasLegacy.current = true;
+      return () => window.removeEventListener("keydown", onEscape);
+    }
+    if (wasLegacy.current) legacyButton.current?.focus();
+  }, [legacy]);
+
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    const generation = listGeneration.current;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const page = await listWorks(nextOffset);
+      if (generation !== listGeneration.current) return;
+      setWorks(current => [...current, ...page.filter(work => !current.some(item => item.id === work.id))]);
+      setNextOffset(current => current + page.length);
+      setHasMore(page.length === 100);
+    } catch (cause) { if (generation === listGeneration.current) setError(failure(cause)); }
+    finally { setLoadingMore(false); }
+  }
+
+  async function loadMoreRun() {
+    if (!selectedId || !runHasMore || runLoadingMore || runFlight.current?.generation === selection.current) return;
+    const id = selectedId;
+    const generation = selection.current;
+    setRunLoadingMore(true);
+    try {
+      await readRun(id, generation, runEvents.at(-1)?.sequence ?? 0);
+    }
+    finally { if (generation === selection.current) setRunLoadingMore(false); }
+  }
+
+  function newWork() {
+    try { clearPending(); }
+    catch { setError("Could not reset the previous send. Retry after local storage is available."); return; }
+    ++listGeneration.current;
+    ++selection.current;
+    runFlight.current = null;
+    setLoading(false);
+    setSelectedId(null);
+    setWorkView("conversation");
+    setReviewOpen(false);
+    setReviewCandidate(null);
+    setReviewApproval(undefined);
+    setFirst(null);
+    setTurns([]);
+    setRun(null);
+    setRunEvents([]);
+    setRunObserved(false);
+    setRunError("");
+    setRunHasMore(false);
+    setRunLoadingMore(false);
+    setStartMarker(null);
+    setStartStatus(null);
+    setExpanded(false);
+    setError("");
+    setNotice("");
+    requestAnimationFrame(() => composer.current?.focus());
+  }
+
+  function changeDraft(value: string) {
+    setDrafts(current => ({ ...current, [draftKey]: value }));
+  }
+
+  async function reconcileWorkState(id: string) {
+    try {
+      const latest = await getWork(id);
+      setWorks(current => current.map(work => work.id === latest.id ? latest : work));
+    } catch { return; }
+  }
+
+  async function sendFirst() {
+    if (selectedId || busy || !draft.trim()) return;
+    const content = draft;
+    ++listGeneration.current;
+    setLoading(false);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const digest = await messageDigest(content);
+      const previous = pendingCreate();
+      const requestId = previous?.digest === digest ? previous.requestId : crypto.randomUUID();
+      savePending({ requestId, digest });
+      const created = await createWork(requestId, content);
+      setDrafts(current => ({ ...current, new: "" }));
+      setWorks(current => [created, ...current.filter(work => work.id !== created.id)]);
+      let markerClearFailed = false;
+      try { clearPending(); }
+      catch { markerClearFailed = true; }
+      await selectWork(created.id);
+      try {
+        const ready = await provisionWork(created.id);
+        setWorks(current => current.map(work => work.id === ready.id ? ready : work));
+        setNotice(workDemo ? "Preview preparation complete. No local directories were created." : "Work saved and its local paths are ready.");
+        if (markerClearFailed) setError(current => `${current ? `${current} ` : ""}Work was saved, but the pending send marker could not be cleared.`);
+      } catch (cause) {
+        await reconcileWorkState(created.id);
+        setError(`Work was saved. ${failure(cause)} You can retry preparation here.${markerClearFailed ? " The pending send marker could not be cleared." : ""}`);
+      }
+    } catch (cause) { setError(`${failure(cause)} Retry this exact message to recover a work that may already be saved.`); }
+    finally { setBusy(false); }
+  }
+
+  async function sendMessage() {
+    if (!selectedId) { await sendFirst(); return; }
+    if (busy || !draft.trim() || selected?.state !== "interviewing" || reviewApproval !== null) return;
+    const id = selectedId;
+    const generation = selection.current;
+    const content = draft;
+    setBusy(true);
+    setError("");
+    try {
+      const digest = await messageDigest(content);
+      const previous = pendingTurn();
+      const requestId = previous?.workId === id && previous.digest === digest ? previous.requestId : crypto.randomUUID();
+      localStorage.setItem(PENDING_TURN_KEY, JSON.stringify({ workId: id, requestId, digest }));
+      await sendIntakeTurn(id, requestId, content);
+      const timeline = await readTimeline(id);
+      if (generation === selection.current) {
+        setTurns(timeline);
+        setDrafts(current => ({ ...current, [id]: "" }));
+      }
+      localStorage.removeItem(PENDING_TURN_KEY);
+      setNotice(workDemo ? "Synthetic preview reply shown. No native model was called." : "Message saved. Decepticon is preparing a reply.");
+    } catch (cause) {
+      setError(`${failure(cause)} Retry the same message to avoid a duplicate turn.`);
+    } finally { setBusy(false); }
+  }
+
+  async function prepare() {
+    if (!selectedId || busy) return;
+    const id = selectedId;
+    setBusy(true);
+    setError("");
+    try {
+      const ready = await provisionWork(id);
+      setWorks(current => current.map(work => work.id === ready.id ? ready : work));
+      setNotice(workDemo ? "Preview preparation complete. No local directories were created." : "Local work paths are ready.");
+    } catch (cause) {
+      await reconcileWorkState(id);
+      setError(failure(cause));
+    }
+    finally { setBusy(false); }
+  }
+
+  async function beginRun() {
+    if (!selectedId || !canStart || !reviewCandidate || startFlight.current) return;
+    startFlight.current = true;
+    const id = selectedId;
+    const generation = selection.current;
+    setStartBusy(true);
+    setError("");
+    try {
+      const [candidate, approval] = await Promise.all([latestRoe(id), roeApproval(id)]);
+      if (!candidate || !approval || candidate.id !== reviewCandidate.id || candidate.sha256 !== reviewCandidate.sha256 ||
+          approval.publication_state !== "approved" || approval.candidate_id !== candidate.id || approval.sha256 !== candidate.sha256 ||
+          candidate.context_turn_sequence !== latestTurnSequence) {
+        throw new Error("Scope changed. Review the current authorization before starting.");
+      }
+      const marker = { workId: id, requestId: crypto.randomUUID(), candidateId: candidate.id, sha: candidate.sha256 };
+      localStorage.setItem(`${START_KEY}:${id}`, JSON.stringify(marker));
+      if (generation === selection.current) setStartMarker(marker);
+      const status = await startRun(id, marker.requestId, marker.candidateId, marker.sha);
+      if (generation === selection.current) setStartStatus(status);
+    } catch (cause) {
+      if (generation === selection.current) setError(`Start may have been received. Inspect run status before another attempt. ${failure(cause)}`);
+    } finally {
+      startFlight.current = false;
+      if (generation === selection.current) setStartBusy(false);
+    }
+  }
+
+  function resetRejectedStart() {
+    if (!selectedId || startStatus?.state !== "rejected" || run) return;
+    try { localStorage.removeItem(`${START_KEY}:${selectedId}`); }
+    catch { setError("Could not clear the saved Start marker."); return; }
+    setStartMarker(null);
+    setStartStatus(null);
+    setReviewOpen(true);
+  }
+
+  async function reviewUnknownStart() {
+    if (!selectedId || startStatus?.state !== "unknown" || !reviewOpen) return;
+    const id = selectedId;
+    const observation = await observeRun(id);
+    if (observation.run) { setRun(observation.run); return; }
+    try { localStorage.removeItem(`${START_KEY}:${id}`); }
+    catch { setError("Could not clear the uncertain Start marker."); return; }
+    setStartMarker(null);
+    setStartStatus(null);
+    setNotice("No durable run was found. Review the current scope before choosing Start again.");
+  }
+
+  if (!connectionChecked && !workDemo) return <div className="connection-loading" role="status">Checking local connections…</div>;
+
+  if (settingsOpen && (!workDemo || settingsPreview)) return <ConnectionSettings
+    key={`${connection?.source ?? "new"}-${connection?.profile?.model_base_url ?? ""}`}
+    status={connection} required={settingsRequired || settingsPreview} previewOnly={settingsPreview}
+    onClose={() => setSettingsOpen(false)} onSaved={status => {
+      setConnection(status);
+      if (!status.restart_required) {
+        setSettingsRequired(false);
+        setSettingsOpen(false);
+        void refresh(true);
+      }
+    }} />;
+
+  if (import.meta.env.DEV && legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
+
+  const shown = first?.content && first.content.length > 10_000 && !expanded ? `${first.content.slice(0, 10_000)}…` : first?.content;
+  return <div className={`work-shell ${reviewOpen ? "with-review" : ""}`}>
+    <nav className="work-rail" aria-label="Works">
+      <div className="work-brand"><img src={logo} alt="Decepticon" /><span>Local security workspace</span></div>
+      <button className="work-new" type="button" disabled={busy} onClick={newWork}><span aria-hidden="true">＋</span> New work</button>
+      <div className="work-list-heading"><span>Works</span><button type="button" onClick={() => void refresh()} disabled={loading || busy} aria-label="Refresh works">↻</button></div>
+      <div className="work-list" aria-busy={loading}>
+        {loading && works.length === 0 ? <p className="work-list-note">Loading local works…</p> : works.length === 0 ? <p className="work-list-note">Your works will appear here after the first message.</p> : works.map(work =>
+          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => void selectWork(work.id)}>
+            <span className="work-list-title">{work.title}</span><span className="work-list-state"><i className={`work-state-dot ${work.state}`} />{statusText[work.state]}</span>
+          </button>)}
+        {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
+      </div>
+      <div className="work-rail-footer">{!workDemo && <button type="button" onClick={() => setSettingsOpen(true)}>Connections <span aria-hidden="true">↗</span></button>}{import.meta.env.DEV && <button ref={legacyButton} type="button" onClick={() => setLegacy(true)}>Open session preview <span aria-hidden="true">↗</span></button>}<small>{workDemo ? "Browser demo · session only" : "Private to this device"}</small></div>
+    </nav>
+
+    <main className="work-main" id="work-main">
+      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button></nav>}<span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
+      {workDemo && <div className="work-demo-banner" role="status">Browser preview. {activityPreview ? "Specialist activity below is synthetic visual data. " : ""}Preview works live only in this tab and are not sent to the native service.</div>}
+      {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
+      {selected ? (workView === "conversation" ? <section className="work-conversation" aria-label="Work conversation">
+        <div className="work-thread-head"><div className="work-avatar-small"><AgentAvatar definition={coordinator} color="#e77968" size={52} label="Decepticon coordinator" still /></div><div><span className="work-kicker">WORK CONVERSATION</span><h1>{selected.title}</h1><p>{statusText[selected.state]}</p></div></div>
+        <div className="work-messages" role="log" aria-live="polite" aria-relevant="additions text">
+          {detailLoading ? <p className="work-thread-note">Opening saved first message…</p> : first ? <article className="work-message-user"><span>You · first message</span><p>{shown}</p>{first.content.length > 10_000 && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show full message"}</button>}</article> : <div className="work-thread-note">Could not display the saved first message. <button type="button" onClick={() => void selectWork(selected.id)}>Retry message</button></div>}
+          {turns[0]?.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turns[0].assistant_content}</p></article>}
+          {turns.slice(1).map(turn => <div className="work-turn" key={turn.id}><article className="work-message-user"><span>You · saved message</span><p>{turn.user_content}</p></article>{turn.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turn.assistant_content}</p></article>}</div>)}
+          {reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id && <article className="work-event" aria-label="Approved work start"><span>Authorization approved</span><p>Scope candidate {reviewCandidate.version} · SHA-256 {reviewCandidate.sha256.slice(0, 12)}…</p>{canStart && <button className="work-detail-action" type="button" onClick={() => void beginRun()}>Start work in isolated sandbox</button>}{startBusy && <p role="status">Submitting Start…</p>}{startMarker && <p role="status">Start {startStatus?.state ?? "outcome unknown"}. {startStatus?.state === "rejected" ? `Reason: ${startStatus.code}. Review authorization before retrying.` : "The saved run is being checked."}</p>}{startStatus?.state === "rejected" && <button className="work-detail-action" type="button" onClick={resetRejectedStart}>Review and retry</button>}{startStatus?.state === "unknown" && <button className="work-detail-action" type="button" onClick={openReview}>Inspect uncertain Start</button>}{startStatus?.state === "unknown" && reviewOpen && !run && <button className="work-detail-action" type="button" onClick={() => void reviewUnknownStart()}>Clear uncertain Start after review</button>}</article>}
+          {startMarker && !reviewCandidate && <div className="work-event" role="status">A previous Start may have been received. Inspect this work before retrying.</div>}
+          {runEvents.map(event => <RunObservation event={event} key={`run-${event.sequence}`} />)}
+          {runHasMore && <button type="button" className="work-detail-action" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading run history…" : "Load more run history"}</button>}
+          {runError && <p className="work-thread-note" role="alert">Run history unavailable. {runError}</p>}
+          {turns.some(turn => turn.state === "blocked") && <p className="work-thread-note">This interview reached a 64-turn or 2 MiB context limit, or its saved history needs repair. Your messages are preserved. Start a new work to continue.</p>}
+          <div className="work-event"><span className="work-event-line" /><div><strong>Scope interview</strong><p>{turns.some(turn => turn.state === "blocked") ? "The saved scope conversation needs review before it can continue." : turns.some(turn => turn.state === "uncertain") ? "A model response is uncertain. Review this work before retrying." : turns.some(turn => turn.state === "running") ? "Decepticon is considering your scope." : turns.some(turn => turn.state === "pending") ? "Your message is saved. Configure a model if the response does not start." : "Continue the conversation to refine your scope. Approval is a separate action."}</p>{selected.state === "interviewing" && <button className="work-review-link" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>{reviewCandidate ? `Review scope candidate ${reviewCandidate.version}` : "Review scope"}<span aria-hidden="true"> ↗</span></button>}</div></div>
+        </div>
+      </section> : <section className="work-findings" aria-label="Work findings">
+        <div className="work-findings-head">
+          <span className="work-kicker">SAVED RUN OBSERVATIONS</span>
+          <h1>Findings and evidence</h1>
+          <p>Records emitted during this work's current run appear here with their IDs. An event alone does not establish verification; inspect its underlying evidence before relying on it.</p>
+        </div>
+        {detailLoading || (!runObserved && !runError) ? <p className="work-thread-note" role="status">Checking saved run…</p> : !runObserved ? <div className="work-results-empty" role="alert"><strong>Run history unavailable</strong><p>{runError}</p><button type="button" onClick={() => void readRun(selected.id, selection.current, 0, true)}>Retry run history</button></div> : !run ? <div className="work-results-empty"><strong>{startMarker ? "Start outcome is being checked" : "No run started"}</strong><p>{startMarker ? "Decepticon is checking the saved Start request." : "Review the scope in conversation and start the authorized work to collect results."}</p><button type="button" onClick={() => setWorkView("conversation")}>Open conversation</button></div> : <>
+          <div className="work-results-summary"><span>{resultEvents.length} result events in {runEvents.length} loaded events</span><span>Run {run.state.replace("_", " ")}</span></div>
+          {resultEvents.length === 0 && <div className="work-results-empty"><strong>No finding or evidence records in loaded history</strong><p>{runHasMore ? "More saved events may contain results. Load the next page to continue." : "This run has no finding or evidence events in the loaded history."}</p></div>}
+          <div className="work-results-list">{resultEvents.map(event => <article className="work-result" key={`result-${event.sequence}`}>
+            <div><span className="work-result-kind">{event.data.type === "finding" ? "Finding event" : "Evidence event"}</span>{event.data.type === "finding" && <span className="work-result-severity">{event.data.severity}</span>}</div>
+            <h2>{event.data.type === "finding" ? event.data.title : event.data.label}</h2>
+            <dl><dt>Record ID</dt><dd>{event.data.id}</dd><dt>Saved</dt><dd><time dateTime={event.created_at}>{event.created_at}</time></dd><dt>Event</dt><dd>{event.sequence}</dd></dl>
+          </article>)}</div>
+          {runHasMore && <button type="button" className="work-results-more" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading…" : "Load more saved events"}</button>}
+          {runError && <p className="work-thread-note" role="alert">Run history unavailable. {runError}</p>}
+        </>}
+      </section>) : <section className="work-welcome" aria-label="Start a work"><div className="work-avatar-hero"><AgentAvatar definition={coordinator} color="#e77968" size={148} label="Decepticon coordinator" /></div><span className="work-kicker">DECEPTICON · LOCAL WORKSPACE</span><h1>What are we looking into?</h1><p>Describe your authorized security work in your own words. The first message creates a work you can return to.</p></section>}
+      {(!selected || workView === "conversation") && <div className="work-compose-zone"><form className="work-compose" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><WorkGlassUnderlay /><label htmlFor="work-draft" className="sr-only">{selected ? "Message for this work" : "First message for a new work"}</label><textarea ref={composer} id="work-draft" value={draft} disabled={busy || intakeLocked} onChange={event => changeDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={selected ? "Add scope details for this work…" : "Describe the target, purpose, and any boundaries you already know…"} rows={3} /><button type="submit" disabled={busy || intakeLocked || !draft.trim() || (selected !== null && selected.state !== "interviewing") || turns.some(turn => turn.state !== "completed")} aria-label={selected ? "Send message to Decepticon" : "Create work from first message"}>{busy ? "…" : "↗"}</button></form><p className="work-compose-hint">{selected ? reviewApproval === undefined ? "Approval status is being checked or is unavailable. Reopen this work to retry." : reviewApproval ? "Scope intake is locked after an approval attempt. Review the authorization panel before continuing." : "Decepticon asks about scope after model setup. RoE approval remains a separate action." : "Sending saves a local work. It does not start scanning or approve a target."}</p>{notice && <p className="work-success" role="status">{notice}</p>}</div>}
+    </main>
+
+    <aside className={`work-details ${reviewOpen ? "review-open" : ""}`} aria-label="Work details">
+      <div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><div className="work-details-title"><h2>{reviewOpen ? "Scope review" : selected ? "At a glance" : "Start with a message"}</h2>{reviewOpen && <button ref={reviewClose} type="button" aria-label="Close scope review" onClick={closeReview}>×</button>}</div><p>{reviewOpen ? "Compare the proposal with the conversation before any approval." : selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
+      {selected && selected.state === "interviewing" && <section id="work-review-panel" className="work-review-panel" hidden={!reviewOpen} aria-label="Scope review panel"><RoeReviewCard key={selected.id} workId={selected.id} completedTurnId={completedTurnId} latestTurnSequence={latestTurnSequence} hasPendingTurn={turns.some(turn => turn.state !== "completed")} onCandidateChange={setReviewCandidate} onApprovalChange={setReviewApproval} previewOnly={workDemo} /></section>}
+      <div hidden={reviewOpen} className="work-overview">
+        {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{workDemo ? "Synthetic browser conversation. No local directories or model calls were made." : selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "This interview needs review. Start a new work to continue while this record stays preserved." : turns.some(turn => turn.state === "pending") ? "The question is saved. Set a model in the launcher and restart the app if Decepticon does not respond." : "The local paths are ready for the scope interview."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>{reviewStale ? "Needs revalidation after newer chat" : reviewApproval === undefined && !workDemo ? "Approval status unavailable or loading" : reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id ? "Scope approved" : reviewApproval ? `Publication ${reviewApproval.publication_state.replace("_", " ")}` : reviewCandidate ? workDemo ? `Visual candidate ${reviewCandidate.version}` : `Candidate ${reviewCandidate.version} · not approved` : "No candidate yet"}</strong><p>{reviewStale ? "The saved candidate predates the latest message. Prepare a new candidate from the current scope." : reviewApproval ? "Scope intake is locked. Inspect the saved authorization receipt before any run." : reviewCandidate ? workDemo ? "This candidate previews the layout only. The native service has not validated or approved it." : "A saved candidate is ready to inspect and approve." : "Chat with Decepticon, then inspect and correct the proposed scope."}</p>{selected.state === "interviewing" && <button className="work-detail-action" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>Review scope</button>}</div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>{run ? run.state.replace("_", " ") : !runObserved ? runError ? "History unavailable" : "Checking run" : startMarker ? "Start pending" : "Not started"}</strong><p>{run ? runEvents.length ? `${runEvents.length} saved observations` : "No run observations have been saved yet." : !runObserved ? runError ? "Reopen the work to retry run history." : "The saved run is being checked." : startMarker ? "The saved Start request is being checked." : "Execution requires reviewed scope and an isolated sandbox."}</p>{runError && <p role="alert">Run history unavailable. {runError}</p>}</div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
+        <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
+      </div>
+    </aside>
+  </div>;
+}

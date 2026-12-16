@@ -1,0 +1,65 @@
+{
+  "registry": {
+    "schema_version": 2,
+    "information_log_uuid": "00000000-0000-4000-8000-000000000010",
+    "information_log": null,
+    "information_log_history": [],
+    "artifacts": {
+      "00000000-0000-4000-8000-000000000011": {
+        "document_uuid": "00000000-0000-4000-8000-000000000011",
+        "label": "INFO-01",
+        "number": 1,
+        "draft": {
+          "kind": "info_entry",
+          "title": "Negative result",
+          "slug": "negative-result",
+          "body": "No response from scoped endpoint.",
+          "severity": null,
+          "metadata": {},
+          "links": []
+        },
+        "draft_version": 1,
+        "revisions": [
+          {
+            "schema_version": 2,
+            "previous_hash": null,
+            "markdown_sha256": "5552fda7391aee51be47d858a20dd74cad9b203e7c461f97057dc298d132dc91",
+            "document_uuid": "00000000-0000-4000-8000-000000000011",
+            "revision": 1,
+            "content_hash": "289634d994632f2c3b24e45814f23a8c36e8ee0f3f3405a286af4b2850b0f351",
+            "draft": {
+              "kind": "info_entry",
+              "title": "Negative result",
+              "slug": "negative-result",
+              "body": "No response from scoped endpoint.",
+              "severity": null,
+              "metadata": {},
+              "links": []
+            },
+            "relative_path": "findings/info_observations-and-negative-results.md",
+            "markdown": "---\n\"schema_version\": 2\n\"document_type\": \"info_entry\"\n\"document_uuid\": \"00000000-0000-4000-8000-000000000011\"\n\"id\": \"INFO-01\"\n\"revision\": 1\n\"content_hash\": \"289634d994632f2c3b24e45814f23a8c36e8ee0f3f3405a286af4b2850b0f351\"\n\"title\": \"Negative result\"\n\"slug\": \"negative-result\"\n\"links\": []\n---\n\nNo response from scoped endpoint.\n",
+            "author": {
+              "actor": "decepticon",
+              "role": "decepticon",
+              "objective_id": null
+            },
+            "reason": "experiment result"
+          }
+        ],
+        "aliases": []
+      }
+    },
+    "next_numbers": {
+      "info_entry": 2
+    },
+    "operations": {
+      "info-commit": {
+        "fingerprint": "commit:f1832fc390c42d1eba4cee4477fc32ed2f7b40d626a27f66413b957e2cde8dc8",
+        "document_uuid": "00000000-0000-4000-8000-000000000011"
+      }
+    },
+    "materialized": false
+  },
+  "projection_sha256": "0ea43036ccd37b0af2de7a7907eb77aac89a632fe766d8a10216b792e81139db",
+  "markdown_sha256": "c2ebd64cae3fb897940e53eed7903464c44e2f09491b107fd9fbb37700e49aff"
+}
