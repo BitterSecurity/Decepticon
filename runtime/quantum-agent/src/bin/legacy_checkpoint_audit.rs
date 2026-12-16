@@ -715,6 +715,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn internal_messages_must_match_but_do_not_make_a_conversation_visible() {
+        let mut saved = saved_fixture();
+        saved.1["values"]["messages"] = json!([
+            {"type":"human","content":"hidden note","additional_kwargs":{"decepticon_internal":true}},
+            {"type":"ai","content":"reply","additional_kwargs":{"decepticon_internal":true}}
+        ]);
+        let (result, _, _) = compare_fixtures(saved.clone(), saved.clone(), saved.clone()).await;
+        assert_eq!(
+            result.unwrap_err(),
+            "saved session messages are empty or malformed"
+        );
+
+        saved.1["values"]["messages"][1]["additional_kwargs"]["decepticon_internal"] = json!(false);
+        let (result, _, _) = compare_fixtures(saved.clone(), saved.clone(), saved.clone()).await;
+        assert_eq!(result.unwrap()["saved_session_verified"], true);
+
+        let mut changed = saved.clone();
+        changed.1["values"]["messages"][0]["content"] = json!("edited note");
+        let (result, _, _) = compare_fixtures(saved, changed.clone(), changed).await;
+        assert_eq!(result.unwrap_err(), "saved session messages differ");
+    }
+
+    #[tokio::test]
     async fn saved_session_preserves_structured_records_and_unknown_assistant_names() {
         let mut saved = saved_fixture();
         saved.0["metadata"]["assistantId"] = json!("archived-assistant");
