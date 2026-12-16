@@ -6,11 +6,12 @@ The API registration now calls the shared specialist and coordinator builders.
 The role registry loop, planning registrations, intake registration and router
 remain in the API binary. No desktop caller or Start control was added.
 
-Checks to run at final head:
+Checks at `0eafd511`:
 
-- `cargo fmt --all --check` and `git diff --check`.
-- `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin server`.
-- Focused server graph tests after the build slot admits compilation.
+- `cargo fmt --all --check`: passed.
+- `git diff --check`: passed.
+- `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin server`: exited 75 before compilation.
+- Focused server graph tests: not run because the build slot did not admit compilation.
 
 Initial focused check exited 75 before compilation: Windows C: had 2.6 GiB free
 and the shared slot requires 5 GiB. This is a verification limitation, not a
