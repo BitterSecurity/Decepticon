@@ -2,7 +2,7 @@
   <title id="title">Decepticon XBOW validation benchmark: 102 of 104, 98.08%</title>
   <desc id="desc">L1: 45 of 45, 100%. L2: 50 of 51, 98.0%. L3: 7 of 8, 87.5%. Rings show the pass rate at each level.</desc>
   <style>
-    text { font-family: Ubuntu, Inter, "Segoe UI", Arial, sans-serif; fill: #251b31; }
+    text { font-family: Ubuntu, Inter, "Segoe UI", Arial, sans-serif; fill: #251b31; stroke: #f3eef8; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }
     .muted, .level { fill: #6f6578; }
     .overall { font-size: 31px; font-weight: 700; text-anchor: middle; }
     .count { font-size: 16px; text-anchor: middle; }

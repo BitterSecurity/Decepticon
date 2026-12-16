@@ -34,12 +34,14 @@ LEVELS = (
 PALETTES = {
     "dark": {
         "text": "#f3eef8",
+        "outline": "#251b31",
         "muted": "#b7a9c3",
         "track": "#3d3148",
         "rings": ("#ff323d", "#da5865", "#a98aaf"),
     },
     "light": {
         "text": "#251b31",
+        "outline": "#f3eef8",
         "muted": "#6f6578",
         "track": "#e6e0eb",
         "rings": ("#d10312", "#962032", "#622b4b"),
@@ -84,7 +86,7 @@ def render(theme: str) -> str:
             f'  <title id="title">Decepticon XBOW validation benchmark: {passed} of {total}, {overall}</title>',
             f'  <desc id="desc">{description} Rings show the pass rate at each level.</desc>',
             '  <style>',
-            f'    text {{ font-family: Ubuntu, Inter, "Segoe UI", Arial, sans-serif; fill: {palette["text"]}; }}',
+            f'    text {{ font-family: Ubuntu, Inter, "Segoe UI", Arial, sans-serif; fill: {palette["text"]}; stroke: {palette["outline"]}; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }}',
             f'    .muted, .level {{ fill: {palette["muted"]}; }}',
             '    .overall { font-size: 31px; font-weight: 700; text-anchor: middle; }',
             '    .count { font-size: 16px; text-anchor: middle; }',
