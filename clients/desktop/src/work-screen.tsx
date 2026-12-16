@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { ArrowLeft, ArrowRight, Clock3, FolderKanban, Globe, MessageCircle, Moon, PanelLeft, PanelRight, Plus, ScanSearch, Settings, Sun, Sunset } from "lucide-react";
 import { AgentAvatar } from "./agent-avatar";
 import { LegacyPreview } from "./app";
 import { agents, coordinator } from "./avatars";
@@ -802,9 +803,9 @@ export function App() {
     <div className="work-habitat-layer" aria-hidden="true"><div data-phase="day" /><div data-phase="dusk" /><div data-phase="night" /></div>
     <header className="work-desktop-toolbar" aria-label="Workspace navigation">
       <div className="work-toolbar-glass" role="group" aria-label="Workspace controls">
-        <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>←</button>
-        <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>→</button>
-        <button type="button" aria-label={railExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={railExpanded} onClick={() => setRailExpanded(value => !value)}>☰</button>
+        <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><ArrowLeft size={15} aria-hidden="true" /></button>
+        <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}><ArrowRight size={15} aria-hidden="true" /></button>
+        <button type="button" aria-label={railExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={railExpanded} onClick={() => setRailExpanded(value => !value)}><PanelLeft size={16} aria-hidden="true" /></button>
         {(["file", "edit", "view", "help"] as const).map(name => <button key={name} type="button" aria-haspopup="menu" aria-expanded={menu === name} onClick={event => { menuTrigger.current = event.currentTarget; setMenu(current => current === name ? null : name); }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
         {menu && <div className="work-toolbar-menu" role="menu" aria-label={`${menu} menu`} onKeyDown={event => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -823,12 +824,12 @@ export function App() {
     </header>
     <nav className="work-icon-rail" data-expanded={railExpanded} aria-label="Desktop navigation">
       <AgentAvatar definition={coordinator} color="#e77968" size={46} label="Decepticon coordinator" still />
-      <button ref={worksTrigger} type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={event => { if (worksOpen) closeWorksDrawer(); else { worksReturn.current = event.currentTarget; setWorksOpen(true); } }}><span aria-hidden="true">▦</span><span>Works</span></button>
-      <button type="button" aria-label="New work" disabled={busy} onClick={() => { newWork(); if (worksOpen) closeWorksDrawer(); }}><span aria-hidden="true">＋</span><span>New work</span></button>
+      <button ref={worksTrigger} type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={event => { if (worksOpen) closeWorksDrawer(); else { worksReturn.current = event.currentTarget; setWorksOpen(true); } }}><span aria-hidden="true"><FolderKanban size={21} strokeWidth={1.7} /></span><span>Works</span></button>
+      <button type="button" aria-label="New work" disabled={busy} onClick={() => { newWork(); if (worksOpen) closeWorksDrawer(); }}><span aria-hidden="true"><Plus size={22} strokeWidth={1.7} /></span><span>New work</span></button>
       <div className="work-icon-navigation" data-view={workView} data-selected={Boolean(selected)}>
-        <button type="button" aria-label="Conversation" aria-current={workView === "conversation" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("conversation")}><span aria-hidden="true">◌</span><span>Chat</span></button>
-        <button type="button" aria-label="Findings" aria-current={workView === "findings" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("findings")}><span aria-hidden="true">◇</span><span>Findings</span></button>
-        <button type="button" aria-label="Browser captures" aria-current={workView === "browser" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("browser")}><span aria-hidden="true">▣</span><span>Browser</span></button>
+        <button type="button" aria-label="Conversation" aria-current={workView === "conversation" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("conversation")}><span aria-hidden="true"><MessageCircle size={21} strokeWidth={1.7} /></span><span>Chat</span></button>
+        <button type="button" aria-label="Findings" aria-current={workView === "findings" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("findings")}><span aria-hidden="true"><ScanSearch size={21} strokeWidth={1.7} /></span><span>Findings</span></button>
+        <button type="button" aria-label="Browser captures" aria-current={workView === "browser" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("browser")}><span aria-hidden="true"><Globe size={21} strokeWidth={1.7} /></span><span>Browser</span></button>
       </div>
       <span className="work-icon-rail-spacer" />
       <div className="work-atmosphere" role="radiogroup" aria-label="Atmosphere">{(["local-time", "day", "dusk", "night"] as const).map((mode, index, stops) => <button key={mode} type="button" role="radio" aria-label={mode === "local-time" ? "Local time" : mode[0].toUpperCase() + mode.slice(1)} aria-checked={atmosphere === mode} tabIndex={atmosphere === mode ? 0 : -1} onClick={() => setAtmosphere(mode)} onKeyDown={event => {
@@ -837,9 +838,9 @@ export function App() {
         event.preventDefault();
         setAtmosphere(stops[next]);
         event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-      }}><span aria-hidden="true">{["◷", "☀", "◐", "☾"][index]}</span><span>{mode === "local-time" ? "Local time" : mode}</span></button>)}</div>
-      <button ref={detailsTrigger} type="button" aria-label="Work details" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={event => { if (reviewOpen) closeReview(); else if (detailsOpen) closeDetailsDrawer(); else { detailsReturn.current = event.currentTarget; setDetailsOpen(true); } }}><span aria-hidden="true">☷</span><span>Details</span></button>
-      {!workDemo && <button type="button" aria-label="Connections" onClick={() => setSettingsOpen(true)}><span aria-hidden="true">⚙</span><span>Connections</span></button>}
+      }}><span aria-hidden="true">{mode === "local-time" ? <Clock3 size={17} strokeWidth={1.7} /> : mode === "day" ? <Sun size={17} strokeWidth={1.7} /> : mode === "dusk" ? <Sunset size={17} strokeWidth={1.7} /> : <Moon size={17} strokeWidth={1.7} />}</span><span>{mode === "local-time" ? "Local time" : mode}</span></button>)}</div>
+      <button ref={detailsTrigger} type="button" aria-label="Work details" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={event => { if (reviewOpen) closeReview(); else if (detailsOpen) closeDetailsDrawer(); else { detailsReturn.current = event.currentTarget; setDetailsOpen(true); } }}><span aria-hidden="true"><PanelRight size={20} strokeWidth={1.7} /></span><span>Details</span></button>
+      {!workDemo && <button type="button" aria-label="Connections" onClick={() => setSettingsOpen(true)}><span aria-hidden="true"><Settings size={20} strokeWidth={1.7} /></span><span>Connections</span></button>}
     </nav>
     <nav className="work-rail" id="work-list-panel" aria-label="Works" inert={!worksOpen}>
       <div className="work-brand"><img src={logo} alt="Decepticon" /><span>Local security workspace</span></div>
