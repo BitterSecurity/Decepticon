@@ -49,6 +49,19 @@ def test_skips_labeled_and_unmerged_prs():
     assert corrected == []
 
 
+def test_unlabeled_mechanical_sync_does_not_generate_another_sync_entry():
+    changes = sync.generate(
+        "## [Unreleased]\n\n",
+        [
+            row(70, title="docs(changelog): sync Windows work path changes"),
+            row(71, title="docs(changelog): explain release policy"),
+        ],
+    )
+    assert changes.added == [71]
+    assert "[PR #70]" not in changes.text
+    assert "[PR #71]" in changes.text
+
+
 def test_rejects_malformed_heading_and_untrusted_url():
     with pytest.raises(ValueError, match="exactly one"):
         sync.generate("## [Unreleased]\n## [Unreleased]\n", [])

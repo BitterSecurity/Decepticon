@@ -19,6 +19,7 @@ BASELINE = "2026-12-15T07:45:51Z"  # #1357, when automatic tracking was introduc
 HEADING = "## [Unreleased]"
 MARKER = re.compile(r"\[PR #(\d+)\]\(")
 PROPOSED = re.compile(r"^- Proposed .*?\[PR #(\d+)\]\(")
+MECHANICAL_SYNC = re.compile(r"^docs\(changelog\): sync(?:\s|$)", re.I)
 
 
 class Changes(NamedTuple):
@@ -47,6 +48,14 @@ def merged_prs(repo: str) -> list[dict[str, Any]]:
     return rows
 
 
+def skips_changelog(row: dict[str, Any]) -> bool:
+    labels = {
+        label["name"] if isinstance(label, dict) else label for label in row.get("labels", [])
+    }
+    title = " ".join(row.get("title", "").split())
+    return "skip-changelog" in labels or MECHANICAL_SYNC.match(title) is not None
+
+
 def generate(text: str, rows: list[dict[str, Any]]) -> Changes:
     if text.count(HEADING) != 1 or len(re.findall(r"^## \[Unreleased\]$", text, re.M)) != 1:
         raise ValueError("expected exactly one standalone Unreleased heading")
@@ -57,13 +66,7 @@ def generate(text: str, rows: list[dict[str, Any]]) -> Changes:
     next_section = re.search(r"^## ", text[heading_end + 1 :], re.M)
     section_end = heading_end + 1 + next_section.start() if next_section else len(text)
     merged_numbers = {
-        int(row["number"])
-        for row in rows
-        if row.get("mergedAt")
-        and "skip-changelog"
-        not in {
-            label["name"] if isinstance(label, dict) else label for label in row.get("labels", [])
-        }
+        int(row["number"]) for row in rows if row.get("mergedAt") and not skips_changelog(row)
     }
     corrected = []
     lines = text[heading_end + 1 : section_end].splitlines(keepends=True)
@@ -81,10 +84,7 @@ def generate(text: str, rows: list[dict[str, Any]]) -> Changes:
         ) <= datetime.fromisoformat(BASELINE.replace("Z", "+00:00")):
             continue
         number = int(row["number"])
-        labels = {
-            label["name"] if isinstance(label, dict) else label for label in row.get("labels", [])
-        }
-        if number in known or "skip-changelog" in labels:
+        if number in known or skips_changelog(row):
             continue
         if row["url"] != f"https://github.com/BitterSecurity/Decepticon/pull/{number}":
             raise ValueError(f"unexpected PR URL for #{number}")
