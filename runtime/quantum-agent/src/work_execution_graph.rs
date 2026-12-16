@@ -29,7 +29,7 @@ pub struct WorkGraphConfig {
     pub budget: BudgetEnvironment,
 }
 
-/// Build the same Quantum role graph as the API server with work-owned tools.
+/// Build the API server's coordinator and specialist roles with work-owned tools.
 /// The caller must supply a binding for an exact claimed work run.
 pub fn build_work_graph(scope: WorkToolScope, config: WorkGraphConfig) -> Result<Graph, Fail> {
     let (model, model_info, model_config, assignment) =
