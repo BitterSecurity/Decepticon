@@ -90,7 +90,10 @@ func TestComposeProjectName_FallsBackToStackName(t *testing.T) {
 func TestComposeCommandEnv_NormalizesUnsetVars(t *testing.T) {
 	os.Unsetenv("DECEPTICON_STACK_NAME")
 	os.Unsetenv(ComposeProjectEnv)
-	env := ComposeCommandEnv()
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var sawStack, sawProject bool
 	for _, e := range env {
 		if e == "DECEPTICON_STACK_NAME=" {

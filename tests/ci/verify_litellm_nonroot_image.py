@@ -33,10 +33,16 @@ def main(image: str) -> None:
         "sh",
         image,
         "-ec",
+        'case "$(node -p process.arch)" in '
+        "x64) schema=schema-engine-debian-openssl-3.0.x ;; "
+        "arm64) schema=schema-engine-linux-arm64-openssl-3.0.x ;; "
+        "*) exit 1 ;; esac; "
         "decepticon-prisma --version >/dev/null; "
-        "find /opt/decepticon-prisma -name 'schema-engine-*' -type f -exec '{}' --version ';'",
+        '"/opt/decepticon-prisma/node_modules/@prisma/engines/$schema" --version; '
+        '"$PRISMA_QUERY_ENGINE_BINARY" --version',
     )
     assert "schema-engine-cli" in version, "Prisma schema engine did not execute"
+    assert "query-engine" in version, "Prisma query engine did not execute"
 
     with tempfile.TemporaryDirectory(prefix="decepticon-litellm-credential-") as tmp:
         credential = Path(tmp) / "auth.json"
@@ -68,6 +74,95 @@ def main(image: str) -> None:
             "stat -c '%a %u' /tmp/decepticon-litellm/config.generated.yaml",
         )
         assert observed.splitlines()[-1] == f"600 {os.getuid()}"
+
+        selected = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--user",
+                host_user,
+                "--env",
+                "CODEX_AUTH_PATH=/run/decepticon/codex.auth.json",
+                "--mount",
+                f"type=bind,source={credential},target=/run/decepticon/codex.auth.json,readonly",
+                "--entrypoint",
+                "python",
+                image,
+                "/app/litellm_startup.py",
+                "--help",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert selected.returncode == 0, "selected credential was rejected under its host UID"
+
+        other_uid = 10001 if os.getuid() != 10001 else 65534
+        wrong_owner = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--user",
+                f"{other_uid}:{other_uid}",
+                "--env",
+                "CODEX_AUTH_PATH=/run/decepticon/codex.auth.json",
+                "--mount",
+                f"type=bind,source={credential},target=/run/decepticon/codex.auth.json,readonly",
+                "--entrypoint",
+                "python",
+                image,
+                "/app/litellm_startup.py",
+                "--help",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert wrong_owner.returncode != 0
+        assert "CODEX_AUTH_PATH is unreadable" in wrong_owner.stderr
+
+    unreadable = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "--env",
+            "CODEX_AUTH_PATH=/run/decepticon/codex.auth.json",
+            "--entrypoint",
+            "python",
+            image,
+            "/app/litellm_startup.py",
+            "--help",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert unreadable.returncode != 0
+    assert "CODEX_AUTH_PATH mount is missing" in unreadable.stderr
+
+    placeholder = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "--env",
+            "CODEX_AUTH_PATH=/run/decepticon/codex.auth.json",
+            "--mount",
+            "type=bind,source=/dev/null,target=/run/decepticon/codex.auth.json,readonly",
+            "--entrypoint",
+            "python",
+            image,
+            "/app/litellm_startup.py",
+            "--help",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert placeholder.returncode == 0, "optional /dev/null credential mount was rejected"
 
     print("non-root image, Prisma, healthcheck, credentials, dynamic config: PASS")
 

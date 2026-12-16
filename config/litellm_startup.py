@@ -11,8 +11,46 @@ Usage in docker-compose.yml:
 from __future__ import annotations
 
 import os
+import stat
 import sys
 from pathlib import Path
+
+
+def _prepare_runtime() -> None:
+    if os.geteuid() == 0:
+        raise SystemExit("LiteLLM must run as a non-root user")
+    os.umask(0o077)
+    home = Path(os.environ.get("HOME", ""))
+    if not home.is_absolute():
+        raise SystemExit("LiteLLM HOME must be an absolute writable path")
+    home.mkdir(parents=True, mode=0o700, exist_ok=True)
+    info = home.stat(follow_symlinks=False)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise SystemExit("LiteLLM HOME must be owned by the runtime user with mode 0700")
+    for key in ("CLAUDE_CODE_CREDENTIALS_PATH", "CODEX_AUTH_PATH"):
+        value = os.environ.get(key, "")
+        if not value:
+            continue
+        path = Path(value)
+        try:
+            credential = path.lstat()
+        except FileNotFoundError:
+            raise SystemExit(f"{key} mount is missing") from None
+        if (
+            stat.S_ISCHR(credential.st_mode)
+            and credential.st_rdev == Path("/dev/null").stat().st_rdev
+        ):
+            continue
+        if not stat.S_ISREG(credential.st_mode):
+            raise SystemExit(f"{key} mount must be a regular file or /dev/null")
+        if credential.st_size and not os.access(path, os.R_OK):
+            raise SystemExit(
+                f"{key} is unreadable by the LiteLLM runtime user; set "
+                "DECEPTICON_LITELLM_USER to the file owner's non-root UID:GID"
+            )
+
+
+_prepare_runtime()
 
 # Register custom OAuth handler before LiteLLM processes the config
 sys.path.insert(0, "/app")

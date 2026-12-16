@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"testing"
 
+	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 )
 
@@ -164,7 +165,7 @@ func TestLiteLLMRuntimeUserMatchesPrivateCredentialOwner(t *testing.T) {
 		{name: "reject malformed override", goos: "linux", uid: 1234, gid: 2345, requested: "user:group", wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := litellmRuntimeUserFor(tc.goos, tc.uid, tc.gid, tc.requested)
+			got, err := opsinternal.LiteLLMRuntimeUserFor(tc.goos, tc.uid, tc.gid, tc.requested)
 			if (err != nil) != tc.wantErr || got != tc.want {
 				t.Fatalf("user=%q error=%v; want user=%q error=%v", got, err, tc.want, tc.wantErr)
 			}
