@@ -12,6 +12,9 @@ rendered-config tests:
    ``allow_unauthenticated_users = false``. The launcher may render
    ``true`` into its private copy only under the explicit loopback
    opt-in; the files in git must never opt in by themselves.
+3. Pre-onboard Compose commands that must render before any ``.env``
+   exists (the ``dogfood`` image build, like the installers' ``pull``)
+   supply render-only placeholder values for every required secret.
 """
 
 from __future__ import annotations
@@ -52,3 +55,33 @@ def test_gateway_tomls_default_to_authenticated() -> None:
             f"containers/openshell/{name} must default to authenticated admission"
         )
         assert "allow_unauthenticated_users = true" not in text
+
+
+def test_dogfood_build_supplies_render_only_placeholders() -> None:
+    text = (ROOT / "Makefile").read_text()
+    dogfood = text.split("\ndogfood:", 1)[1].split("\nsmoke:", 1)[0]
+    # Join backslash-continued recipe lines into logical lines: env
+    # assignments only reach compose if they prefix it within the same
+    # logical line (same shell); as separate recipe lines each would run
+    # in its own shell and be lost.
+    logical_lines: list[str] = []
+    current = ""
+    for line in dogfood.splitlines():
+        if line.endswith("\\"):
+            current += line[:-1] + " "
+        else:
+            logical_lines.append(current + line)
+            current = ""
+    build_lines = [
+        line for line in logical_lines if "$(COMPOSE)" in line and " build" in line
+    ]
+    assert build_lines, "dogfood recipe must contain a compose build command"
+    prefix = build_lines[0].split("$(COMPOSE)", 1)[0]
+    for var in REQUIRED_SECRETS:
+        placeholder = f"{var}=decepticon-render-only-placeholder"
+        assert placeholder in prefix, (
+            f"dogfood build must prefix the compose invocation with a "
+            f"render-only placeholder for {var} in the same logical "
+            "recipe line: no .env exists until the launcher onboards, "
+            "and Compose resolves required interpolations even for build"
+        )
