@@ -58,7 +58,8 @@ export async function createWork(requestId: string, firstMessage: string): Promi
   if (!content || new TextEncoder().encode(firstMessage).length > 1_048_576) throw new Error("Enter a message up to 1 MiB.");
   const now = new Date().toISOString();
   const id = `work-${crypto.randomUUID()}`;
-  const work: Work = { id, title: content.split("\n")[0].slice(0, 80), state: "provisioning", created_at: now };
+  const title = Array.from(firstMessage.split(/\p{White_Space}+/u).filter(Boolean).join(" ")).slice(0, 80).join("");
+  const work: Work = { id, title, state: "provisioning", created_at: now };
   records.unshift({ work, first: { id: crypto.randomUUID(), work_id: id, request_id: requestId, content: firstMessage, created_at: now } });
   saveDemo(records);
   return work;
