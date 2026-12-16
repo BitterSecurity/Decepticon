@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(launcher\): use selected container runtime across Podman paths ([PR #1369](https://github.com/BitterSecurity/Decepticon/pull/1369)).
+- feat\(work\): persist bounded intake timeline ([PR #1521](https://github.com/BitterSecurity/Decepticon/pull/1521)).
 - docs: map desktop and Quantum stack integration ([PR #1519](https://github.com/BitterSecurity/Decepticon/pull/1519)).
 - fix\(ci\): validate scripts and config changes in Python lane ([PR #1517](https://github.com/BitterSecurity/Decepticon/pull/1517)).
 - fix\(deps\): update Vite and telemetry audit lockfiles ([PR #1518](https://github.com/BitterSecurity/Decepticon/pull/1518)).
