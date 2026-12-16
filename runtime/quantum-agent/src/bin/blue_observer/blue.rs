@@ -5,7 +5,7 @@ use std::time::Duration;
 use chrono::{DateTime, FixedOffset, Utc};
 use reqwest::{Client, redirect::Policy};
 use serde::de::{self, DeserializeOwned, MapAccess, Visitor, value::MapAccessDeserializer};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::policy::Read;
@@ -15,6 +15,15 @@ const MAX_BODY: usize = 256 * 1024;
 const SCHEMA: &str = "invalid Blue response";
 
 pub async fn observe(read: Read) -> Result<Value, &'static str> {
+    match read {
+        Read::Sources { limit } | Read::Events { limit, .. } | Read::Incidents { limit }
+            if !(1..=100).contains(&limit) =>
+        {
+            return Err("invalid Blue page limit");
+        }
+        _ => {}
+    }
+
     let client = Client::builder()
         .no_proxy()
         .redirect(Policy::none())
@@ -29,7 +38,51 @@ pub async fn observe(read: Read) -> Result<Value, &'static str> {
 
     match read {
         Read::Status => status(&client).await,
+        Read::Sources { limit } => {
+            let Object(page): Object<Sources> =
+                get(&client, sensor_port()?, &format!("/sources?limit={limit}")).await?;
+            validate_page_size(page.sources.len(), limit, page.has_more)?;
+            Ok(json!(page))
+        }
+        Read::Events { after, limit } => {
+            let Object(page): Object<Events> = get(
+                &client,
+                sensor_port()?,
+                &format!("/events?after={after}&limit={limit}"),
+            )
+            .await?;
+            validate_page_size(page.events.len(), limit, page.has_more)?;
+            let mut cursor = after;
+            for Object(event) in &page.events {
+                if event.seq <= cursor {
+                    return Err(SCHEMA);
+                }
+                cursor = event.seq;
+            }
+            if page.next_after != cursor {
+                return Err(SCHEMA);
+            }
+            Ok(json!(page))
+        }
+        Read::Incidents { limit } => {
+            let Object(page): Object<Incidents> = get(
+                &client,
+                monitor_port()?,
+                &format!("/incidents?limit={limit}"),
+            )
+            .await?;
+            validate_page_size(page.incidents.len(), limit, page.has_more)?;
+            Ok(json!(page))
+        }
     }
+}
+
+fn validate_page_size(count: usize, limit: u8, has_more: Option<bool>) -> Result<(), &'static str> {
+    let limit = usize::from(limit);
+    if count > limit || (has_more == Some(true) && count != limit) {
+        return Err(SCHEMA);
+    }
+    Ok(())
 }
 
 async fn status(client: &Client) -> Result<Value, &'static str> {
@@ -248,7 +301,79 @@ struct CollectorSource {
     paused: u64,
 }
 
+#[derive(Deserialize, Serialize)]
+struct Sources {
+    sources: Vec<Object<Source>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_more: Option<bool>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Source {
+    source: Token,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    events_retained: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    latest_seq: Option<u64>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Incidents {
+    incidents: Vec<Object<Incident>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_more: Option<bool>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Incident {
+    id: Token,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rule_id: Option<Token>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    event_seq: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    severity: Option<Token>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    analysis_state: Option<Token>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Events {
+    events: Vec<Object<Event>>,
+    next_after: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_more: Option<bool>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Event {
+    seq: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    event_type: Option<Token>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<u16>,
+}
+
+#[derive(Serialize)]
+struct Token(String);
+
+impl<'de> Deserialize<'de> for Token {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        if value.is_empty()
+            || value.len() > 64
+            || !value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b".:_-".contains(&byte))
+        {
+            return Err(de::Error::custom(SCHEMA));
+        }
+        Ok(Self(value))
+    }
+}
+
 // Derived structs also accept positional arrays. The receiver contract uses objects.
+#[derive(Serialize)]
 struct Object<T>(T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {

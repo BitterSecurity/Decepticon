@@ -151,12 +151,12 @@ class BlueStatusTests(unittest.TestCase):
         self.sensor["/metrics"] = "delayed"
         self.assertEqual(self.command("status")["sensor_error"], "Blue request failed")
 
-    def test_only_read_only_status_commands_are_admitted(self) -> None:
+    def test_control_commands_are_denied(self) -> None:
         self.assertEqual(
             self.command("red", "status"),
             {"mode": "red", "execution_enabled": False, "resume_enabled": False},
         )
-        for args in (("run",), ("resume",), ("sources",), ("serve",), ("status", SECRET)):
+        for args in (("run",), ("resume",), ("status", SECRET)):
             with self.subTest(args=args):
                 self.command(*args, code=2)
         self.assertEqual(self.calls, [])
