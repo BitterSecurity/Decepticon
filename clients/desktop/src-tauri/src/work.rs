@@ -193,14 +193,30 @@ enum Request {
         id: String,
         after_sequence: i64,
         limit: u32,
+        intent_id: Option<String>,
+    },
+    RunHistory {
+        id: String,
+        before_sequence: Option<i64>,
+        limit: u32,
     },
     FindingDetail {
         id: String,
         event_sequence: i64,
     },
-    EvidenceDetail { id: String, event_sequence: i64 },
-    InstrumentGet { id: String },
-    InstrumentSet { id: String, request_id: String, expected_revision: i64, browser_enabled: bool },
+    EvidenceDetail {
+        id: String,
+        event_sequence: i64,
+    },
+    InstrumentGet {
+        id: String,
+    },
+    InstrumentSet {
+        id: String,
+        request_id: String,
+        expected_revision: i64,
+        browser_enabled: bool,
+    },
     RunStart {
         id: String,
         request_id: String,
@@ -259,24 +275,55 @@ struct FindingDetailView {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct EvidenceDetailRecord { id: String, finding_id: String, revision: u64, path: String, sha256: String, text: Option<String>, data_b64: Option<String> }
+struct EvidenceDetailRecord {
+    id: String,
+    finding_id: String,
+    revision: u64,
+    path: String,
+    sha256: String,
+    text: Option<String>,
+    data_b64: Option<String>,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct EvidenceDetailView { detail: Option<EvidenceDetailRecord> }
+struct EvidenceDetailView {
+    detail: Option<EvidenceDetailRecord>,
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct InstrumentSelectionView { revision: i64, browser_enabled: bool }
-
-#[tauri::command]
-pub(crate) async fn work_instrument_get(runtime: State<'_, WorkRuntime>, id: String) -> Result<InstrumentSelectionView, String> {
-    runtime.request(Request::InstrumentGet { id: work_id(&id)? }).await
+pub(crate) struct InstrumentSelectionView {
+    revision: i64,
+    browser_enabled: bool,
 }
 
 #[tauri::command]
-pub(crate) async fn work_instrument_set(runtime: State<'_, WorkRuntime>, id: String, request_id: String, expected_revision: i64, browser_enabled: bool) -> Result<InstrumentSelectionView, String> {
-    runtime.request(Request::InstrumentSet { id: work_id(&id)?, request_id, expected_revision, browser_enabled }).await
+pub(crate) async fn work_instrument_get(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<InstrumentSelectionView, String> {
+    runtime
+        .request(Request::InstrumentGet { id: work_id(&id)? })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_instrument_set(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    request_id: String,
+    expected_revision: i64,
+    browser_enabled: bool,
+) -> Result<InstrumentSelectionView, String> {
+    runtime
+        .request(Request::InstrumentSet {
+            id: work_id(&id)?,
+            request_id,
+            expected_revision,
+            browser_enabled,
+        })
+        .await
 }
 
 #[derive(Deserialize)]
@@ -641,6 +688,7 @@ pub(crate) async fn work_run_observe(
     id: String,
     after_sequence: i64,
     limit: u32,
+    intent_id: Option<String>,
 ) -> Result<RunObservationView, String> {
     if after_sequence < 0 || !(1..=4).contains(&limit) {
         return Err("Invalid run event page.".into());
@@ -649,6 +697,26 @@ pub(crate) async fn work_run_observe(
         .request(Request::RunObserve {
             id: work_id(&id)?,
             after_sequence,
+            limit,
+            intent_id,
+        })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_run_history(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    before_sequence: Option<i64>,
+    limit: u32,
+) -> Result<Vec<serde_json::Value>, String> {
+    if !(1..=50).contains(&limit) || before_sequence.is_some_and(|value| value <= 0) {
+        return Err("Invalid run history page.".into());
+    }
+    runtime
+        .request(Request::RunHistory {
+            id: work_id(&id)?,
+            before_sequence,
             limit,
         })
         .await
@@ -664,19 +732,29 @@ pub(crate) async fn work_finding_detail(
         return Err("Invalid finding event sequence.".into());
     }
     let response: FindingDetailView = runtime
-        .request(Request::FindingDetail { id: work_id(&id)?, event_sequence })
+        .request(Request::FindingDetail {
+            id: work_id(&id)?,
+            event_sequence,
+        })
         .await?;
     Ok(response.detail)
 }
 
 #[tauri::command]
 pub(crate) async fn work_evidence_detail(
-    runtime: State<'_, WorkRuntime>, id: String, event_sequence: i64,
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    event_sequence: i64,
 ) -> Result<Option<EvidenceDetailRecord>, String> {
-    if event_sequence <= 0 { return Err("Invalid evidence event sequence.".into()); }
-    let response: EvidenceDetailView = runtime.request(Request::EvidenceDetail {
-        id: work_id(&id)?, event_sequence,
-    }).await?;
+    if event_sequence <= 0 {
+        return Err("Invalid evidence event sequence.".into());
+    }
+    let response: EvidenceDetailView = runtime
+        .request(Request::EvidenceDetail {
+            id: work_id(&id)?,
+            event_sequence,
+        })
+        .await?;
     Ok(response.detail)
 }
 

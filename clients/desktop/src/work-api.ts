@@ -13,6 +13,7 @@ export type ScopeDraft = {
 export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null; context_turn_sequence: number | null };
 export type RoeApproval = { candidate_id: string; sha256: string; policy_sha256: string; publication_state: "pending" | "approved" | "needs_attention" };
 export type RunSnapshot = { intent_id: string; generation: string | null; state: "pending" | "claimed" | "needs_attention" | "ended" };
+export type RunHistoryEntry = RunSnapshot & { sequence: number; created_at: string };
 export type RunEventData =
   | { type: "assistant"; role: string; text: string }
   | { type: "progress"; role: string; summary: string }
@@ -63,8 +64,8 @@ export async function startRunStatus(id: string, requestId: string): Promise<Run
   throw new Error("Run status requires the native desktop app.");
 }
 
-export async function observeRun(id: string, afterSequence = 0, limit = 4): Promise<RunObservation> {
-  if (nativeDesktop()) return invoke<RunObservation>("work_run_observe", { id, afterSequence, limit });
+export async function observeRun(id: string, afterSequence = 0, limit = 4, intentId?: string): Promise<RunObservation> {
+  if (nativeDesktop()) return invoke<RunObservation>("work_run_observe", { id, afterSequence, limit, intentId });
   requireDemo();
   if ((activityPreview || findingPreview) && demoRecords().some(record => record.work.id === id)) {
     const events: RunEvent[] = [
@@ -78,9 +79,22 @@ export async function observeRun(id: string, afterSequence = 0, limit = 4): Prom
         { sequence: 5, data: { type: "evidence", id: "visual-image-preview-only", label: "findings/evidence/preview.png", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:02Z" },
       ] : []),
     ];
-    return { run: { intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
+    const target = intentId ?? "visual-preview-only";
+    if (target === "visual-preview-previous") return { run: { intent_id: target, generation: target, state: "ended" }, events: [{ sequence: 100, data: { type: "finding", id: "22222222-2222-4222-8222-222222222222", title: "Earlier preview finding", severity: "low", revision: 1 }, created_at: "2026-12-15T00:02:00Z" }].filter(event => event.sequence > afterSequence).slice(0, limit) as RunEvent[] };
+    if (target !== "visual-preview-only") throw new Error("Run not found in this work.");
+    return { run: { intent_id: target, generation: target, state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
   }
   return { run: null, events: [] };
+}
+
+export async function runHistory(id: string, beforeSequence?: number, limit = 20): Promise<RunHistoryEntry[]> {
+  if (nativeDesktop()) return invoke<RunHistoryEntry[]>("work_run_history", { id, beforeSequence, limit });
+  requireDemo();
+  if (!(activityPreview || findingPreview) || !demoRecords().some(record => record.work.id === id)) return [];
+  return [
+    { sequence: 2, intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended", created_at: "2026-12-16T00:00:00Z" },
+    { sequence: 1, intent_id: "visual-preview-previous", generation: "visual-preview-previous", state: "ended", created_at: "2026-12-15T00:00:00Z" },
+  ].filter(run => beforeSequence === undefined || run.sequence < beforeSequence).slice(0, limit) as RunHistoryEntry[];
 }
 
 export async function evidenceDetail(id: string, eventSequence: number): Promise<EvidenceDetail | null> {
@@ -98,6 +112,9 @@ export async function evidenceDetail(id: string, eventSequence: number): Promise
 export async function findingDetail(id: string, eventSequence: number): Promise<FindingDetail | null> {
   if (nativeDesktop()) return invoke<FindingDetail | null>("work_finding_detail", { id, eventSequence });
   requireDemo();
+  if (findingPreview && eventSequence === 100 && demoRecords().some(record => record.work.id === id)) {
+    return { id: "22222222-2222-4222-8222-222222222222", revision: 1, label: "FIND-02", title: "Earlier preview finding", severity: "low", markdown: "# Earlier preview finding\n\nSynthetic history data. No target was scanned.", content_hash: "visual-preview-previous" };
+  }
   if (findingPreview && eventSequence === 3 && demoRecords().some(record => record.work.id === id)) {
     return { id: "11111111-1111-4111-8111-111111111111", revision: 1, label: "FIND-01", title: "Preview finding", severity: "medium", markdown: "# Preview finding\n\nSynthetic browser layout data. No target was scanned and no finding was verified.", content_hash: "visual-preview-only" };
   }

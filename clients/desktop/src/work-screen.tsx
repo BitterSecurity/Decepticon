@@ -7,7 +7,7 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
-import { activityPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, instrumentSelection, setInstrumentSelection, workDemo, type InstrumentSelection, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+import { activityPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, runHistory, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, instrumentSelection, setInstrumentSelection, workDemo, type InstrumentSelection, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunHistoryEntry, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
 function isResultEvent(event: RunEvent): event is ResultEvent {
@@ -165,6 +165,9 @@ export function App() {
   const [turns, setTurns] = useState<IntakeTurn[]>([]);
   const [run, setRun] = useState<RunSnapshot | null>(null);
   const [runEvents, setRunEvents] = useState<RunEvent[]>([]);
+  const [runs, setRuns] = useState<RunHistoryEntry[]>([]);
+  const [runHistoryHasMore, setRunHistoryHasMore] = useState(false);
+  const [viewedRun, setViewedRun] = useState<RunSnapshot | null>(null);
   const [runObserved, setRunObserved] = useState(false);
   const [workView, setWorkView] = useState<"conversation" | "findings">("conversation");
   const [runError, setRunError] = useState("");
@@ -194,11 +197,14 @@ export function App() {
   const composer = useRef<HTMLTextAreaElement>(null);
   const selection = useRef(0);
   const runFlight = useRef<{ generation: number } | null>(null);
+  const viewedRunId = useRef<string | null>(null);
+  const viewedRunFlight = useRef(0);
   const listGeneration = useRef(0);
   const legacyButton = useRef<HTMLButtonElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const wasLegacy = useRef(false);
   const selected = works.find(work => work.id === selectedId) ?? null;
+  const displayRun = viewedRun ?? run;
   const resultEvents = runEvents.filter(isResultEvent);
   const draftKey = selectedId ?? "new";
   const draft = drafts[draftKey] ?? "";
@@ -209,7 +215,7 @@ export function App() {
   const canStart = !workDemo && instruments !== null && selected?.state === "interviewing" && runObserved && !detailLoading && !busy && !startBusy &&
     reviewCandidate !== null && reviewApproval?.publication_state === "approved" &&
     reviewCandidate.id === reviewApproval.candidate_id && reviewCandidate.sha256 === reviewApproval.sha256 &&
-    !reviewStale && turns.every(turn => turn.state === "completed") && run === null && !startMarker;
+    !reviewStale && turns.every(turn => turn.state === "completed") && (run === null || run.state === "ended") && (!startMarker || run?.state === "ended");
   const instrumentStartPending = !!startMarker && (!run || run.state === "pending");
 
   async function readRun(id: string, generation: number, afterSequence = 0, replace = false) {
@@ -220,13 +226,17 @@ export function App() {
       const observation = await observeRun(id, afterSequence);
       if (generation !== selection.current || runFlight.current !== flight) return;
       setRun(observation.run);
-      setRunEvents(current => {
+      if (!viewedRunId.current) setRunEvents(current => {
         if (replace || observation.run?.intent_id !== run?.intent_id || observation.run?.generation !== run?.generation) {
           return observation.events;
         }
         return [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))];
       });
-      setRunHasMore(observation.events.length === 4);
+      if (!viewedRunId.current) setRunHasMore(observation.events.length === 4);
+      if (replace || observation.run?.intent_id !== run?.intent_id) {
+        const page = await runHistory(id);
+        if (generation === selection.current) { setRuns(page); setRunHistoryHasMore(page.length === 20); }
+      }
       setRunError("");
       setRunObserved(true);
     } catch (cause) {
@@ -298,6 +308,8 @@ export function App() {
     if (!fromRefresh) { ++listGeneration.current; setLoading(false); }
     const generation = ++selection.current;
     runFlight.current = null;
+    ++viewedRunFlight.current;
+    viewedRunId.current = null;
     setSelectedId(id);
     if (!fromRefresh) setWorkView("conversation");
     setReviewOpen(false);
@@ -307,6 +319,9 @@ export function App() {
     setTurns([]);
     setRun(null);
     setRunEvents([]);
+    setRuns([]);
+    setRunHistoryHasMore(false);
+    setViewedRun(null);
     setRunObserved(false);
     setRunError("");
     setRunHasMore(false);
@@ -400,9 +415,50 @@ export function App() {
     const generation = selection.current;
     setRunLoadingMore(true);
     try {
-      await readRun(id, generation, runEvents.at(-1)?.sequence ?? 0);
+      if (viewedRun) {
+        const observation = await observeRun(id, runEvents.at(-1)?.sequence ?? 0, 4, viewedRun.intent_id);
+        if (generation === selection.current) {
+          setRunEvents(current => [...current, ...observation.events]);
+          setRunHasMore(observation.events.length === 4);
+        }
+      } else await readRun(id, generation, runEvents.at(-1)?.sequence ?? 0);
     }
     finally { if (generation === selection.current) setRunLoadingMore(false); }
+  }
+
+  async function viewRun(intentId: string | null) {
+    if (!selectedId) return;
+    const generation = selection.current;
+    const flight = ++viewedRunFlight.current;
+    const previous = viewedRunId.current;
+    viewedRunId.current = intentId;
+    setRunLoadingMore(true);
+    try {
+      const observation = await observeRun(selectedId, 0, 4, intentId ?? undefined);
+      if (generation !== selection.current || flight !== viewedRunFlight.current) return;
+      setViewedRun(intentId ? observation.run : null);
+      setRunEvents(observation.events);
+      setRunHasMore(observation.events.length === 4);
+      setRunError("");
+    } catch (cause) {
+      if (generation === selection.current && flight === viewedRunFlight.current) {
+        viewedRunId.current = previous;
+        setRunError(failure(cause));
+      }
+    }
+    finally { if (generation === selection.current) setRunLoadingMore(false); }
+  }
+
+  async function loadOlderRuns() {
+    if (!selectedId || !runHistoryHasMore || runs.length === 0) return;
+    const generation = selection.current;
+    try {
+      const page = await runHistory(selectedId, runs.at(-1)!.sequence);
+      if (generation === selection.current) {
+        setRuns(current => [...current, ...page]);
+        setRunHistoryHasMore(page.length === 20);
+      }
+    } catch (cause) { if (generation === selection.current) setRunError(failure(cause)); }
   }
 
   function newWork() {
@@ -537,7 +593,14 @@ export function App() {
       if (selectedInstruments.revision !== instruments.revision || selectedInstruments.browser_enabled !== instruments.browser_enabled) throw new Error("Instrument selection changed. Review it before starting.");
       const marker = { workId: id, requestId: crypto.randomUUID(), candidateId: candidate.id, sha: candidate.sha256, selectionRevision: instruments.revision, browserEnabled: instruments.browser_enabled };
       localStorage.setItem(`${START_KEY}:${id}`, JSON.stringify(marker));
-      if (generation === selection.current) setStartMarker(marker);
+      if (generation === selection.current) {
+        setStartMarker(marker);
+        ++viewedRunFlight.current;
+        viewedRunId.current = null;
+        setViewedRun(null);
+        setRun(null);
+        setRunEvents([]);
+      }
       const status = await startRun(id, marker.requestId, marker.candidateId, marker.sha, marker.selectionRevision);
       if (generation === selection.current) setStartStatus(status);
     } catch (cause) {
@@ -624,7 +687,7 @@ export function App() {
           {detailLoading ? <p className="work-thread-note">Opening saved first message…</p> : first ? <article className="work-message-user"><span>You · first message</span><p>{shown}</p>{first.content.length > 10_000 && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show full message"}</button>}</article> : <div className="work-thread-note">Could not display the saved first message. <button type="button" onClick={() => void selectWork(selected.id)}>Retry message</button></div>}
           {turns[0]?.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turns[0].assistant_content}</p></article>}
           {turns.slice(1).map(turn => <div className="work-turn" key={turn.id}><article className="work-message-user"><span>You · saved message</span><p>{turn.user_content}</p></article>{turn.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turn.assistant_content}</p></article>}</div>)}
-          {reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id && <article className="work-event" aria-label="Approved work start"><span>Authorization approved</span><p>Scope candidate {reviewCandidate.version} · SHA-256 {reviewCandidate.sha256.slice(0, 12)}…</p>{canStart && <button className="work-detail-action" type="button" onClick={() => void beginRun()}>Start work in isolated sandbox</button>}{startBusy && <p role="status">Submitting Start…</p>}{startMarker && <p role="status">Start {startStatus?.state ?? "outcome unknown"}. {startStatus?.state === "rejected" ? `Reason: ${startStatus.code}. Review authorization before retrying.` : "The saved run is being checked."}</p>}{startStatus?.state === "rejected" && <button className="work-detail-action" type="button" onClick={resetRejectedStart}>Review and retry</button>}{startStatus?.state === "unknown" && <button className="work-detail-action" type="button" onClick={openReview}>Inspect uncertain Start</button>}{startStatus?.state === "unknown" && reviewOpen && !run && <button className="work-detail-action" type="button" onClick={() => void reviewUnknownStart()}>Clear uncertain Start after review</button>}</article>}
+          {reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id && <article className="work-event" aria-label="Approved work start"><span>Authorization approved</span><p>Scope candidate {reviewCandidate.version} · SHA-256 {reviewCandidate.sha256.slice(0, 12)}…</p>{canStart && <button className="work-detail-action" type="button" onClick={() => void beginRun()}>{run?.state === "ended" ? "Start another run in this work" : "Start work in isolated sandbox"}</button>}{startBusy && <p role="status">Submitting Start…</p>}{startMarker && run?.state !== "ended" && <p role="status">Start {startStatus?.state ?? "outcome unknown"}. {startStatus?.state === "rejected" ? `Reason: ${startStatus.code}. Review authorization before retrying.` : "The saved run is being checked."}</p>}{startStatus?.state === "rejected" && <button className="work-detail-action" type="button" onClick={resetRejectedStart}>Review and retry</button>}{startStatus?.state === "unknown" && <button className="work-detail-action" type="button" onClick={openReview}>Inspect uncertain Start</button>}{startStatus?.state === "unknown" && reviewOpen && !run && <button className="work-detail-action" type="button" onClick={() => void reviewUnknownStart()}>Clear uncertain Start after review</button>}</article>}
           {startMarker && !reviewCandidate && <div className="work-event" role="status">A previous Start may have been received. Inspect this work before retrying.</div>}
           {runEvents.map(event => <RunObservation event={event} key={`run-${event.sequence}`} />)}
           {runHasMore && <button type="button" className="work-detail-action" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading run history…" : "Load more run history"}</button>}
@@ -637,10 +700,11 @@ export function App() {
         <div className="work-findings-head">
           <span className="work-kicker">SAVED RUN OBSERVATIONS</span>
           <h1>Findings and evidence</h1>
-          <p>Records emitted during this work's current run appear here with their IDs. An event alone does not establish verification; inspect its underlying evidence before relying on it.</p>
+          <p>Choose a saved run to inspect its findings and evidence. An event alone does not establish verification; inspect its underlying evidence before relying on it.</p>
         </div>
-        {detailLoading || (!runObserved && !runError) ? <p className="work-thread-note" role="status">Checking saved run…</p> : !runObserved ? <div className="work-results-empty" role="alert"><strong>Run history unavailable</strong><p>{runError}</p><button type="button" onClick={() => void readRun(selected.id, selection.current, 0, true)}>Retry run history</button></div> : !run ? <div className="work-results-empty"><strong>{startMarker ? "Start outcome is being checked" : "No run started"}</strong><p>{startMarker ? "Decepticon is checking the saved Start request." : "Review the scope in conversation and start the authorized work to collect results."}</p><button type="button" onClick={() => setWorkView("conversation")}>Open conversation</button></div> : <>
-          <div className="work-results-summary"><span>{resultEvents.length} result events in {runEvents.length} loaded events</span><span>Run {run.state.replace("_", " ")}</span></div>
+        {runs.length > 0 && <nav aria-label="Saved runs" className="work-run-nav"><span>RUNS</span>{runs.map(item => <button type="button" key={item.intent_id} aria-pressed={displayRun?.intent_id === item.intent_id} onClick={() => void viewRun(item.intent_id === run?.intent_id ? null : item.intent_id)}>{item.created_at.slice(0, 16).replace("T", " ")} · {item.state.replace("_", " ")}</button>)}{runHistoryHasMore && <button type="button" onClick={() => void loadOlderRuns()}>Older runs</button>}</nav>}
+        {detailLoading || (!runObserved && !runError) ? <p className="work-thread-note" role="status">Checking saved run…</p> : !runObserved ? <div className="work-results-empty" role="alert"><strong>Run history unavailable</strong><p>{runError}</p><button type="button" onClick={() => void readRun(selected.id, selection.current, 0, true)}>Retry run history</button></div> : !displayRun ? <div className="work-results-empty"><strong>{startMarker ? "Start outcome is being checked" : "No run started"}</strong><p>{startMarker ? "Decepticon is checking the saved Start request." : "Review the scope in conversation and start the authorized work to collect results."}</p><button type="button" onClick={() => setWorkView("conversation")}>Open conversation</button></div> : <>
+          <div className="work-results-summary"><span>{resultEvents.length} result events in {runEvents.length} loaded events</span><span>Run {displayRun.state.replace("_", " ")}</span></div>
           {resultEvents.length === 0 && <div className="work-results-empty"><strong>No finding or evidence records in loaded history</strong><p>{runHasMore ? "More saved events may contain results. Load the next page to continue." : "This run has no finding or evidence events in the loaded history."}</p></div>}
           <div className="work-results-list">{resultEvents.map(event => <ResultCard workId={selected.id} event={event} key={`${selected.id}:result-${event.sequence}`} />)}</div>
           {runHasMore && <button type="button" className="work-results-more" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading…" : "Load more saved events"}</button>}

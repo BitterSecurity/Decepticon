@@ -69,3 +69,4 @@
 .work-instrument-card p, .work-instrument-card small { margin: 0; color: var(--work-muted, #a5adb3); font-size: 12px; line-height: 1.5; }
 .work-instrument-card button { justify-self: start; border: 1px solid rgba(232,125,105,.45); border-radius: 8px; background: rgba(232,125,105,.12); color: #f4b9a9; padding: 7px 10px; cursor: pointer; }
 .work-instrument-card button:disabled { opacity: .5; cursor: not-allowed; }
+.work-run-nav{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:24px 0 4px}.work-run-nav span{margin-right:10px;color:#88999c;font-size:10px;font-weight:700;letter-spacing:.13em}.work-run-nav button{border:1px solid #ffffff25;border-radius:8px;padding:8px 10px;background:#ffffff08;color:#aebcbd;font-size:11px}.work-run-nav button:hover,.work-run-nav button[aria-pressed="true"]{border-color:#e7796877;background:#e779681c;color:#ffd2c5}.work-run-nav button:focus-visible{outline:2px solid #e77968;outline-offset:2px}
