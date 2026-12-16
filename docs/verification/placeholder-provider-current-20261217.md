@@ -12,6 +12,11 @@ requires a separate server-side contract binding the selected model route,
 including forced and role overrides, to local endpoint validation. The
 desktop intake flow must treat that gate as a separate dependency.
 
+The skip flag originally returned before provider inventory was checked.
+With an empty resolved chain, the focused regression failed (`DID NOT RAISE
+ModelPreflightError`); after moving the skip branch below the chain check,
+the suite passed 50 tests. The flag now bypasses endpoint probes only.
+
 ## Latest-main verification, 2026-12-17
 
 The PR branch was rebased onto `origin/main` `43e2f5ef8336ac7c0e053449c86dbcb93307474f`, including the merged Podman launcher PR #1369, without a conflict. At the rebased functional head `ab8c7ada354e618f7a11c51571deab5bccf4e90e`, the launcher `go test ./...` passed, the Python LLM suite passed 919 tests, the CLI model-availability suite passed 11 tests and CLI typecheck passed. Ruff check and format on the nine changed Python files, Rust format, and `git diff --check` passed. The existing Podman system-check changes remain in the rebased launcher and the full Go suite includes its tests.

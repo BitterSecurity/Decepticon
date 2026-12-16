@@ -156,10 +156,6 @@ def preflight_model_configuration(
     separate gate bound to the model route actually selected for a run.
     """
     env = os.environ if environ is None else environ
-    if env.get(SKIP_ENV, "").strip().lower() in {"1", "true", "yes", "on"}:
-        log.info("%s set; skipping model preflight endpoint checks", SKIP_ENV)
-        return PreflightReport(warnings=[f"{SKIP_ENV} set; endpoint checks skipped"])
-
     if inventory_fn is None:
         from decepticon.llm.factory import auth_inventory
 
@@ -173,6 +169,10 @@ def preflight_model_configuration(
             "server), or set a non-placeholder credential in ~/.decepticon/.env. "
             "Placeholder values from the stock template do not count as configured."
         )
+
+    if env.get(SKIP_ENV, "").strip().lower() in {"1", "true", "yes", "on"}:
+        log.info("%s set; skipping model preflight endpoint checks", SKIP_ENV)
+        return PreflightReport(warnings=[f"{SKIP_ENV} set; endpoint checks skipped"])
 
     report = PreflightReport()
     for method in chain:
