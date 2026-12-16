@@ -18,6 +18,7 @@ use sqlx::{
 };
 use uuid::Uuid;
 
+mod admission;
 mod migration;
 mod provisioning;
 mod roe;
@@ -25,6 +26,7 @@ mod server_lease;
 #[cfg(windows)]
 mod windows_security;
 
+pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
 pub use server_lease::WorkServerLease;
 

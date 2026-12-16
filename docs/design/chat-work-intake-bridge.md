@@ -99,6 +99,26 @@ admission must revalidate the published bytes and policy instead of trusting
 an `approved` database flag. No approval request is exposed through stdio or
 Tauri until native Linux and Windows publication/recovery tests pass.
 
+The admission bridge first asks WorkStore for a transient snapshot of an
+already approved work. It compares the receipt with the originating candidate,
+the latest completed intake turn, owned paths, the exact published RoE bytes and
+the current reviewed policy digest. The snapshot is an input to later live
+checks, not a run grant. It neither reconciles a pending receipt nor creates a
+sandbox. Work execution still needs the current time window, capability grants
+and a single verified OpenShell binding.
+Path reconciliation during this lookup may create a missing workspace parent
+or record a path conflict; the snapshot grants no execution authority.
+
+The trusted WorkStore window check accepts an injected observation instant and
+reads only the exact approved RoE receipt tied to that snapshot. It requires
+at least one well-formed authorized interval, rejects malformed authorized or
+blackout intervals, and uses a half-open interval: the exact end is outside.
+The result contains the matching end clipped to the next blackout start. It
+is a transient observation, not a run or sandbox capability. The host must
+use a fresh clock and recheck approval, file, policy and window immediately
+before each target-facing tool dispatch, including after asynchronous sandbox
+provisioning; a model must not choose the observation instant.
+
 Source tests use an injected model response for a complete typed proposal,
 null authorization rejection, extra-key rejection, output bound, provenance,
 and delayed model output losing to an operator edit. Still required: a real
