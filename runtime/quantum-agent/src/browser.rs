@@ -150,12 +150,28 @@ impl BrowserCall {
                 );
             }
         };
-        if result.truncated || result.exit_code != Some(0) {
+        if result.truncated {
             return (
                 format!(
                     "[browser {}] ERROR runner: sandbox output was truncated",
                     self.action
                 ),
+                None,
+            );
+        }
+        if result.exit_code != Some(0) {
+            return (
+                last_json(&result.output)
+                    .filter(|data| data.get("ok").and_then(Value::as_bool) == Some(false))
+                    .map_or_else(
+                        || {
+                            format!(
+                                "[browser {}] ERROR runner: sandbox command failed",
+                                self.action
+                            )
+                        },
+                        |data| format_result(&data),
+                    ),
                 None,
             );
         }

@@ -854,6 +854,7 @@ dependencies = [
  "neo4rs",
  "openshell-sdk",
  "prost-types",
+ "quantum-agent",
  "quantum-agent-api",
  "quantum-agent-checkpoint-sqlite",
  "quantum-agent-harness",

@@ -866,6 +866,7 @@ async fn verify_columns(
         "work_run_intents" => "PRAGMA table_info(work_run_intents)",
         "work_run_order" => "PRAGMA table_info(work_run_order)",
         "work_run_events" => "PRAGMA table_info(work_run_events)",
+        "work_run_invocations" => "PRAGMA table_info(work_run_invocations)",
         "work_browser_frames" => "PRAGMA table_info(work_browser_frames)",
         "work_evidence" => "PRAGMA table_info(work_evidence)",
         "work_instrument_selection" => "PRAGMA table_info(work_instrument_selection)",

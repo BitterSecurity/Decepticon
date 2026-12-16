@@ -206,7 +206,7 @@ async fn graph_tool_returns_python_json_string() {
         model,
         AgentOpts {
             name: Some("finding_verifier".into()),
-            tools: vec![tool_with_resolver(resolver)],
+            tools: vec![tool_with_resolver(resolver, false)],
             model_info: ModelInfo::default(),
             ..Default::default()
         },

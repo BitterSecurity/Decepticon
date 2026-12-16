@@ -16,7 +16,7 @@ use super::{
     WorkStoreError,
 };
 use crate::artifact::ArtifactRegistry;
-use crate::sandbox::WorkToolScope;
+use crate::sandbox::work::WorkToolScope;
 
 const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_TEXT_BYTES: usize = 16 * 1024;

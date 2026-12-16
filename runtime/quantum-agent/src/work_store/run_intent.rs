@@ -357,18 +357,15 @@ mod tests {
             .await
             .unwrap();
         for table in [
-            "work_browser_frames",
-            "work_run_order",
-            "work_run_instruments",
-            "work_instrument_requests",
-            "work_instrument_selection",
-            "work_evidence",
-            "work_artifact_revisions",
+            "DROP TABLE work_browser_frames",
+            "DROP TABLE work_run_order",
+            "DROP TABLE work_run_instruments",
+            "DROP TABLE work_instrument_requests",
+            "DROP TABLE work_instrument_selection",
+            "DROP TABLE work_evidence",
+            "DROP TABLE work_artifact_revisions",
         ] {
-            sqlx::query(&format!("DROP TABLE {table}"))
-                .execute(&store.pool)
-                .await
-                .unwrap();
+            sqlx::query(table).execute(&store.pool).await.unwrap();
         }
     }
 
@@ -422,7 +419,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 14);
+        assert_eq!(version, 15);
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM work_run_invocations")
                 .fetch_one(&reopened.pool)
@@ -463,7 +460,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 14);
+        assert_eq!(version, 15);
         assert_eq!(count, 0);
     }
 
@@ -510,7 +507,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 14);
+        assert_eq!(version, 15);
         let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
             .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
         assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
