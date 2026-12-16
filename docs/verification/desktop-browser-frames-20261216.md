@@ -6,10 +6,10 @@ The sandbox daemon has a dedicated `evidence/browser/` read route with no-follow
 
 ## Verification
 
-- Python browser contract/provider tests: pending rerun at this head.
-- Python bounded evidence tests: pending rerun at this head.
-- Desktop TypeScript check: pending rerun at this head.
-- Cargo formatting: pending rerun at this head.
+- Python browser contract/provider tests: 23 passed, 1 existing pytest configuration warning.
+- Python bounded evidence tests: collection blocked because this worktree's Python environment lacks `fastapi`.
+- Desktop TypeScript check: blocked because this worktree lacks `tsc`/node modules. Dependencies were not installed while Windows C: had less than 0.1 GiB free.
+- Cargo formatting: passed for runtime and Tauri manifests.
 - Focused Rust compile/test: build slot exited 75; Windows C: 0.1 GiB free (5 GiB required), WSL: 746.3 GiB free. Native behavior remains unverified.
 - Desktop rendered Browser preview: pending.
 

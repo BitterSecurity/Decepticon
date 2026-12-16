@@ -866,6 +866,11 @@ async fn verify_columns(
         "work_run_intents" => "PRAGMA table_info(work_run_intents)",
         "work_run_order" => "PRAGMA table_info(work_run_order)",
         "work_run_events" => "PRAGMA table_info(work_run_events)",
+        "work_browser_frames" => "PRAGMA table_info(work_browser_frames)",
+        "work_evidence" => "PRAGMA table_info(work_evidence)",
+        "work_instrument_selection" => "PRAGMA table_info(work_instrument_selection)",
+        "work_instrument_requests" => "PRAGMA table_info(work_instrument_requests)",
+        "work_run_instruments" => "PRAGMA table_info(work_run_instruments)",
         "work_artifact_revisions" => "PRAGMA table_info(work_artifact_revisions)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(

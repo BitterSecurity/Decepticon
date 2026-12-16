@@ -45,7 +45,10 @@ pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     }
     let width = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
     let height = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
-    if width == 0 || height == 0 || width > 8192 || height > 8192 || bytes[24] != 8 {
+    if width == 0 || height == 0 || width > 8192 || height > 8192 || bytes[24] != 8
+        || !matches!(bytes[25], 2 | 6)
+        || !bytes.ends_with(b"\0\0\0\0IEND\xaeB`\x82")
+    {
         return None;
     }
     Some((width, height))
@@ -54,9 +57,11 @@ pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 pub(crate) fn validate_frame(candidate: &BrowserFrameCandidate, content: &[u8]) -> bool {
     candidate.path.starts_with("/workspace/evidence/browser/")
         && candidate.path.len() <= 1024
-        && !candidate.path.trim_start_matches('/').split('/').any(|part| {
-            part.is_empty() || part == "." || part == ".."
-        })
+        && !candidate
+            .path
+            .trim_start_matches('/')
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
         && valid_id(&candidate.sha256, 64)
         && valid_id(&candidate.instance_id, 32)
         && !content.is_empty()

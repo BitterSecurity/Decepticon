@@ -1126,6 +1126,7 @@ mod tests {
             .await
             .unwrap();
         for table in [
+            "work_browser_frames",
             "work_run_order",
             "work_run_instruments",
             "work_instrument_requests",

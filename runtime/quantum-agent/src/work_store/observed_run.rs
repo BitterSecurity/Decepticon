@@ -124,12 +124,14 @@ impl WorkCheckpoint {
                                 .append_browser_frame(&writer_claim, &candidate, &content)
                                 .await
                             {
-                                Err(WorkStoreError::InvalidInput(_)) => store
-                                    .append_run_event(
-                                        &writer_claim,
-                                        &progress("Saved browser capture unavailable".into()),
-                                    )
-                                    .await,
+                                Err(WorkStoreError::InvalidInput(_)) => {
+                                    store
+                                        .append_run_event(
+                                            &writer_claim,
+                                            &progress("Saved browser capture unavailable".into()),
+                                        )
+                                        .await
+                                }
                                 result => result,
                             },
                             Err(_) => {
@@ -284,6 +286,9 @@ fn project_browser_frame(event: &Event) -> Option<Option<BrowserFrameCandidate>>
         Event::Sub { event, .. } => return project_browser_frame(event),
         _ => return None,
     };
+    if value.get("type").and_then(Value::as_str) == Some("browser_frame_unavailable") {
+        return Some(None);
+    }
     if value.get("type").and_then(Value::as_str) != Some("browser_frame_candidate") {
         return None;
     }
@@ -512,8 +517,13 @@ mod tests {
         assert!(matches!(project_browser_frame(&event), Some(None)));
         let mut tools = HashMap::new();
         let mut reply = None;
-        assert!(project_event(event, &mut tools, &mut reply).unwrap().is_none());
-        let status = serde_json::to_string(&progress("Saved browser capture unavailable".into())).unwrap();
+        assert!(
+            project_event(event, &mut tools, &mut reply)
+                .unwrap()
+                .is_none()
+        );
+        let status =
+            serde_json::to_string(&progress("Saved browser capture unavailable".into())).unwrap();
         assert!(!status.contains("token-like-secret"));
     }
 

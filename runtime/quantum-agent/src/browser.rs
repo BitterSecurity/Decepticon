@@ -161,7 +161,10 @@ impl BrowserCall {
         }
         match last_json(&result.output) {
             Some(data) => {
-                let frame = frame_candidate(&self.action, &data);
+                let frame = frame_candidate(&self.action, &data).or_else(|| {
+                    (self.action == "screenshot" && data.get("ok").and_then(Value::as_bool) == Some(true))
+                        .then(|| json!({"type":"browser_frame_unavailable"}))
+                });
                 (format_result(&data), frame)
             }
             None => (
@@ -366,7 +369,7 @@ mod tests {
         forged["artifacts"][0]["path"] = "/workspace/evidence/browser/../secret".into();
         assert!(frame_candidate("screenshot", &forged).is_none());
         forged = valid.clone();
-        forged["artifacts"][0]["bytes"] = (1024 * 1024 + 1).into();
+        forged["artifacts"][0]["bytes"] = (4 * 1024 * 1024 + 1).into();
         assert!(frame_candidate("screenshot", &forged).is_none());
     }
 
