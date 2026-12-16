@@ -57,12 +57,12 @@ def load_roe_rules() -> MachineEnforcement:
 
 
 def engagement_roe_configured() -> bool:
-    """True when a configured engagement RoE exists.
+    """True when a configured engagement RoE has an in-scope target.
 
     For host egress that is not target-scoped (live secret validation
     probes issuing-provider APIs, which are never in ``in_scope``): the
-    gate is that an authorized engagement exists at all. Without one,
-    callers must not probe — pattern-match only.
+    gate is explicit authorized scope. Without it, callers must not
+    probe — pattern-match only.
     """
     rules = load_roe_rules()
     return bool(rules.configured and rules.in_scope)
