@@ -151,3 +151,24 @@ def test_bhce_sidecar_invokes_admin_guard() -> None:
     sidecar = json.loads(result.stdout)["services"]["bhce-postgres-init"]
     assert sidecar["environment"]["BHCE_DEFAULT_ADMIN_PASSWORD"] == "render-only-test-value"
     assert "reject-legacy-bhce-admin.sh" in sidecar["command"][-1]
+
+
+def test_openshell_and_ad_host_ports_do_not_collide() -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+    env = os.environ.copy()
+    for key in REQUIRED_SECRETS:
+        env[key] = "render-only-test-value"
+    env.pop("BHCE_PORT", None)
+    result = subprocess.run(
+        ["docker", "compose", "--profile", "openshell", "--profile", "ad", "config", "--format", "json"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    services = json.loads(result.stdout)["services"]
+    gateway = {str(port["published"]) for port in services["openshell-gateway"]["ports"]}
+    bhce = {str(port["published"]) for port in services["bhce"]["ports"]}
+    assert gateway.isdisjoint(bhce), f"OpenShell and BHCE host ports collide: {gateway & bhce}"
