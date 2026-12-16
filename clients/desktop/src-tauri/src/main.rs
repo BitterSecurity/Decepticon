@@ -42,6 +42,7 @@ fn main() {
             work::work_roe_latest,
             work::work_roe_approve,
             work::work_roe_approval,
+            work::work_run_observe,
         ])
         .run(tauri::generate_context!())
         .expect("Decepticon desktop failed to start");

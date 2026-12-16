@@ -1,0 +1,12 @@
+# Local run observation verification
+
+This branch stacks the work event bridge above `origin/main` `2436796b`.
+
+The source test asserts the latest run snapshot is scoped to its work and remains readable after the claim enters `needs_attention`. The existing event test covers cursor order and cross-work isolation. The native command accepts a work ID and cursor only; the server resolves the intent and generation.
+
+- `npm ci --prefer-offline --no-audit --no-fund`: passed using the existing `package-lock.json`.
+- `npm run typecheck --workspace @decepticon/desktop`: passed.
+- `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml --all --check` and `git diff --check`: passed.
+- `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime work_store::run_event::tests`: exited 75 before compilation. Windows C: had 1.9 GiB free; the shared slot requires 5 GiB.
+
+The Rust test source, native Tauri package, and a real Quantum run remain unverified. The browser preview has no real run records to render, so it does not prove the native observation flow.

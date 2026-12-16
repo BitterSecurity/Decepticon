@@ -5,7 +5,7 @@ import { coordinator } from "./avatars";
 import { RoeReviewCard } from "./roe-review-card";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import logo from "../../../assets/logo_banner.png";
-import { createWork, getFirstMessage, getWork, intakeTimeline, listWorks, provisionWork, sendIntakeTurn, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type Work } from "./work-api";
+import { createWork, getFirstMessage, getWork, intakeTimeline, listWorks, observeRun, provisionWork, sendIntakeTurn, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunSnapshot, type Work } from "./work-api";
 
 const statusText: Record<Work["state"], string> = {
   provisioning: "Preparing work",
@@ -63,6 +63,11 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [first, setFirst] = useState<FirstMessage | null>(null);
   const [turns, setTurns] = useState<IntakeTurn[]>([]);
+  const [run, setRun] = useState<RunSnapshot | null>(null);
+  const [runEvents, setRunEvents] = useState<RunEvent[]>([]);
+  const [runError, setRunError] = useState("");
+  const [runHasMore, setRunHasMore] = useState(false);
+  const [runLoadingMore, setRunLoadingMore] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [nextOffset, setNextOffset] = useState(0);
@@ -123,6 +128,27 @@ export function App() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [selectedId, turns, workDemo]);
 
+  useEffect(() => {
+    if (!selectedId || run?.state !== "claimed") return;
+    const id = selectedId;
+    const generation = selection.current;
+    const timer = window.setInterval(() => {
+      void observeRun(id, runEvents.at(-1)?.sequence ?? 0).then(observation => {
+        if (generation !== selection.current) return;
+        setRun(observation.run);
+        if (observation.run?.intent_id !== run.intent_id) {
+          setRunEvents([]);
+          setRunHasMore(false);
+        } else {
+          setRunEvents(current => [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))]);
+          setRunHasMore(observation.events.length === 4);
+        }
+        setRunError("");
+      }).catch(cause => { if (generation === selection.current) setRunError(failure(cause)); });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [selectedId, run?.state, runEvents]);
+
   async function selectWork(id: string, fromRefresh = false) {
     if (!fromRefresh) { ++listGeneration.current; setLoading(false); }
     const generation = ++selection.current;
@@ -132,6 +158,11 @@ export function App() {
     setReviewApproval(undefined);
     setFirst(null);
     setTurns([]);
+    setRun(null);
+    setRunEvents([]);
+    setRunError("");
+    setRunHasMore(false);
+    setRunLoadingMore(false);
     setExpanded(false);
     setError("");
     setDetailLoading(true);
@@ -141,6 +172,12 @@ export function App() {
       setWorks(current => current.map(item => item.id === id ? work : item));
       setFirst(message);
       setTurns(timeline);
+      void observeRun(id).then(observation => {
+        if (generation !== selection.current) return;
+        setRun(observation.run);
+        setRunEvents(observation.events);
+        setRunHasMore(observation.events.length === 4);
+      }).catch(cause => { if (generation === selection.current) setRunError(failure(cause)); });
     } catch (cause) {
       if (generation === selection.current) setError(failure(cause));
     } finally {
@@ -195,6 +232,27 @@ export function App() {
     finally { setLoadingMore(false); }
   }
 
+  async function loadMoreRun() {
+    if (!selectedId || !runHasMore || runLoadingMore) return;
+    const id = selectedId;
+    const generation = selection.current;
+    setRunLoadingMore(true);
+    try {
+      const observation = await observeRun(id, runEvents.at(-1)?.sequence ?? 0);
+      if (generation !== selection.current) return;
+      setRun(observation.run);
+      if (observation.run?.intent_id !== run?.intent_id || observation.run?.generation !== run?.generation) {
+        setRunEvents([]);
+        setRunHasMore(false);
+      } else {
+        setRunEvents(current => [...current, ...observation.events.filter(event => event.sequence > (current.at(-1)?.sequence ?? 0))]);
+        setRunHasMore(observation.events.length === 4);
+      }
+      setRunError("");
+    } catch (cause) { if (generation === selection.current) setRunError(failure(cause)); }
+    finally { if (generation === selection.current) setRunLoadingMore(false); }
+  }
+
   function newWork() {
     try { clearPending(); }
     catch { setError("Could not reset the previous send. Retry after local storage is available."); return; }
@@ -207,6 +265,11 @@ export function App() {
     setReviewApproval(undefined);
     setFirst(null);
     setTurns([]);
+    setRun(null);
+    setRunEvents([]);
+    setRunError("");
+    setRunHasMore(false);
+    setRunLoadingMore(false);
     setExpanded(false);
     setError("");
     setNotice("");
@@ -327,6 +390,9 @@ export function App() {
           {detailLoading ? <p className="work-thread-note">Opening saved first message…</p> : first ? <article className="work-message-user"><span>You · first message</span><p>{shown}</p>{first.content.length > 10_000 && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show full message"}</button>}</article> : <div className="work-thread-note">Could not display the saved first message. <button type="button" onClick={() => void selectWork(selected.id)}>Retry message</button></div>}
           {turns[0]?.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turns[0].assistant_content}</p></article>}
           {turns.slice(1).map(turn => <div className="work-turn" key={turn.id}><article className="work-message-user"><span>You · saved message</span><p>{turn.user_content}</p></article>{turn.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turn.assistant_content}</p></article>}</div>)}
+          {runEvents.map(event => <article className={event.data.type === "assistant" ? "work-message-assistant" : "work-event"} key={`run-${event.sequence}`}><span>{event.data.type === "assistant" ? "Decepticon · run" : event.data.type === "finding" ? `Finding · ${event.data.severity}` : event.data.type === "evidence" ? "Evidence" : event.data.type === "status" ? "Run status" : "Run progress"}</span><p>{event.data.type === "assistant" ? event.data.text : event.data.type === "progress" ? event.data.summary : event.data.type === "finding" ? event.data.title : event.data.type === "evidence" ? event.data.label : event.data.state}</p>{(event.data.type === "finding" || event.data.type === "evidence") && <small>Record ID: {event.data.id}</small>}</article>)}
+          {runHasMore && <button type="button" className="work-detail-action" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading run history…" : "Load more run history"}</button>}
+          {runError && <p className="work-thread-note" role="alert">Run history unavailable. {runError}</p>}
           {turns.some(turn => turn.state === "blocked") && <p className="work-thread-note">This interview reached a 64-turn or 2 MiB context limit, or its saved history needs repair. Your messages are preserved. Start a new work to continue.</p>}
           <div className="work-event"><span className="work-event-line" /><div><strong>Scope interview</strong><p>{turns.some(turn => turn.state === "blocked") ? "The saved scope conversation needs review before it can continue." : turns.some(turn => turn.state === "uncertain") ? "A model response is uncertain. Review this work before retrying." : turns.some(turn => turn.state === "running") ? "Decepticon is considering your scope." : turns.some(turn => turn.state === "pending") ? "Your message is saved. Configure a model if the response does not start." : "Continue the conversation to refine your scope. Approval is a separate action."}</p>{selected.state === "interviewing" && <button className="work-review-link" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>{reviewCandidate ? `Review scope candidate ${reviewCandidate.version}` : "Review scope"}<span aria-hidden="true"> ↗</span></button>}</div></div>
         </div>
@@ -338,7 +404,7 @@ export function App() {
       <div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><div className="work-details-title"><h2>{reviewOpen ? "Scope review" : selected ? "At a glance" : "Start with a message"}</h2>{reviewOpen && <button ref={reviewClose} type="button" aria-label="Close scope review" onClick={closeReview}>×</button>}</div><p>{reviewOpen ? "Compare the proposal with the conversation before any approval." : selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
       {selected && selected.state === "interviewing" && <section id="work-review-panel" className="work-review-panel" hidden={!reviewOpen} aria-label="Scope review panel"><RoeReviewCard key={selected.id} workId={selected.id} completedTurnId={completedTurnId} latestTurnSequence={latestTurnSequence} hasPendingTurn={turns.some(turn => turn.state !== "completed")} onCandidateChange={setReviewCandidate} onApprovalChange={setReviewApproval} previewOnly={workDemo} /></section>}
       <div hidden={reviewOpen} className="work-overview">
-        {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{workDemo ? "Synthetic browser conversation. No local directories or model calls were made." : selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "This interview needs review. Start a new work to continue while this record stays preserved." : turns.some(turn => turn.state === "pending") ? "The question is saved. Set a model in the launcher and restart the app if Decepticon does not respond." : "The local paths are ready for the scope interview."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>{reviewStale ? "Needs revalidation after newer chat" : reviewApproval === undefined && !workDemo ? "Approval status unavailable or loading" : reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id ? "Scope approved" : reviewApproval ? `Publication ${reviewApproval.publication_state.replace("_", " ")}` : reviewCandidate ? workDemo ? `Visual candidate ${reviewCandidate.version}` : `Candidate ${reviewCandidate.version} · not approved` : "No candidate yet"}</strong><p>{reviewStale ? "The saved candidate predates the latest message. Prepare a new candidate from the current scope." : reviewApproval ? "Scope intake is locked. Inspect the saved authorization receipt before any run." : reviewCandidate ? workDemo ? "This candidate previews the layout only. The native service has not validated or approved it." : "A saved candidate is ready to inspect and approve." : "Chat with Decepticon, then inspect and correct the proposed scope."}</p>{selected.state === "interviewing" && <button className="work-detail-action" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>Review scope</button>}</div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>Not started</strong><p>Execution requires reviewed scope and an isolated sandbox.</p></div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
+        {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{workDemo ? "Synthetic browser conversation. No local directories or model calls were made." : selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "This interview needs review. Start a new work to continue while this record stays preserved." : turns.some(turn => turn.state === "pending") ? "The question is saved. Set a model in the launcher and restart the app if Decepticon does not respond." : "The local paths are ready for the scope interview."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>{reviewStale ? "Needs revalidation after newer chat" : reviewApproval === undefined && !workDemo ? "Approval status unavailable or loading" : reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id ? "Scope approved" : reviewApproval ? `Publication ${reviewApproval.publication_state.replace("_", " ")}` : reviewCandidate ? workDemo ? `Visual candidate ${reviewCandidate.version}` : `Candidate ${reviewCandidate.version} · not approved` : "No candidate yet"}</strong><p>{reviewStale ? "The saved candidate predates the latest message. Prepare a new candidate from the current scope." : reviewApproval ? "Scope intake is locked. Inspect the saved authorization receipt before any run." : reviewCandidate ? workDemo ? "This candidate previews the layout only. The native service has not validated or approved it." : "A saved candidate is ready to inspect and approve." : "Chat with Decepticon, then inspect and correct the proposed scope."}</p>{selected.state === "interviewing" && <button className="work-detail-action" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>Review scope</button>}</div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>{run ? run.state.replace("_", " ") : "Not started"}</strong><p>{run ? runEvents.length ? `${runEvents.length} saved observations` : "No run observations have been saved yet." : "Execution requires reviewed scope and an isolated sandbox."}</p>{runError && <p role="alert">Run history unavailable. {runError}</p>}</div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
         <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
       </div>
     </aside>

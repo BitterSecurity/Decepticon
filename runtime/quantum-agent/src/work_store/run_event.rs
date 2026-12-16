@@ -54,7 +54,36 @@ pub struct WorkRunEvent {
     pub created_at: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkRunSnapshot {
+    pub intent_id: String,
+    pub generation: Option<String>,
+    pub state: String,
+}
+
 impl WorkStore {
+    pub async fn latest_run_snapshot(&self, work_id: &WorkId) -> Result<Option<WorkRunSnapshot>> {
+        let row = sqlx::query("SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? ORDER BY created_at DESC, id DESC LIMIT 1")
+            .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
+        row.map(|row| {
+            let state: String = row.try_get("state")?;
+            if !matches!(
+                state.as_str(),
+                "pending" | "claimed" | "needs_attention" | "ended"
+            ) {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "invalid run state".into(),
+                ));
+            }
+            Ok(WorkRunSnapshot {
+                intent_id: row.try_get("id")?,
+                generation: row.try_get("run_generation")?,
+                state,
+            })
+        })
+        .transpose()
+    }
+
     pub async fn append_run_event(
         &self,
         claim: &ClaimedWorkRun,
@@ -155,6 +184,17 @@ mod tests {
         let store = WorkStore::open(home.path()).await.unwrap();
         let claim = claimed_fixture(&store, "run-a").await;
         let other = claimed_fixture(&store, "run-b").await;
+        let snapshot = store
+            .latest_run_snapshot(&claim.intent.work_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.intent_id, claim.intent.id);
+        assert_eq!(
+            snapshot.generation.as_deref(),
+            Some(claim.generation.as_str())
+        );
+        assert_eq!(snapshot.state, "claimed");
         let first = WorkRunEventData::Assistant {
             role: "decepticon".into(),
             text: "Started".into(),
@@ -211,6 +251,12 @@ mod tests {
         ));
         drop(store);
         let reopened = WorkStore::open(home.path()).await.unwrap();
+        let snapshot = reopened
+            .latest_run_snapshot(&claim.intent.work_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.state, "needs_attention");
         let page = reopened
             .run_events(
                 &claim.intent.work_id,

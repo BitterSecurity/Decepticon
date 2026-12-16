@@ -8,7 +8,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::{
     work_intake::IntakeEngine,
     work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
-    work_store::{RoeApproval, RoeCandidate, ScopeDraft, WorkId, WorkStore, WorkStoreError},
+    work_store::{
+        RoeApproval, RoeCandidate, ScopeDraft, WorkId, WorkRunEventData, WorkStore, WorkStoreError,
+    },
 };
 
 // One 1 MiB message can expand sixfold through JSON escapes; leave room for metadata.
@@ -59,6 +61,31 @@ enum Request {
     RoeApproval {
         id: String,
     },
+    RunObserve {
+        id: String,
+        after_sequence: i64,
+        limit: u32,
+    },
+}
+
+#[derive(Serialize)]
+struct RunSnapshotView {
+    intent_id: String,
+    generation: Option<String>,
+    state: String,
+}
+
+#[derive(Serialize)]
+struct RunEventView {
+    sequence: i64,
+    data: WorkRunEventData,
+    created_at: String,
+}
+
+#[derive(Serialize)]
+struct RunObservationView {
+    run: Option<RunSnapshotView>,
+    events: Vec<RunEventView>,
 }
 
 #[derive(Serialize)]
@@ -130,6 +157,7 @@ enum Payload {
     RoeLatest(RoeLatestView),
     RoeApproval(RoeApprovalView),
     RoeApprovalStatus(RoeApprovalStatusView),
+    RunObservation(RunObservationView),
 }
 
 #[derive(Serialize)]
@@ -272,6 +300,45 @@ async fn dispatch(
                 approval: approval.map(Into::into),
             }))
         }
+        Request::RunObserve {
+            id: raw,
+            after_sequence,
+            limit,
+        } => {
+            if after_sequence < 0 || !(1..=4).contains(&limit) {
+                return Err(error("invalid_page"));
+            }
+            let work_id = id(&raw)?;
+            found(store.get(&work_id).await.map_err(map)?)?;
+            let snapshot = store.latest_run_snapshot(&work_id).await.map_err(map)?;
+            let events = if let Some(run) = &snapshot {
+                if let Some(generation) = &run.generation {
+                    store
+                        .run_events(&work_id, &run.intent_id, generation, after_sequence, limit)
+                        .await
+                        .map_err(map)?
+                } else {
+                    Vec::new()
+                }
+            } else {
+                Vec::new()
+            };
+            Ok(Payload::RunObservation(RunObservationView {
+                run: snapshot.map(|run| RunSnapshotView {
+                    intent_id: run.intent_id,
+                    generation: run.generation,
+                    state: run.state,
+                }),
+                events: events
+                    .into_iter()
+                    .map(|event| RunEventView {
+                        sequence: event.sequence,
+                        data: event.data,
+                        created_at: event.created_at,
+                    })
+                    .collect(),
+            }))
+        }
     }
 }
 
@@ -313,6 +380,10 @@ pub async fn read_frame<R: AsyncRead + Unpin>(reader: &mut R) -> std::io::Result
 }
 
 pub async fn serve(store: WorkStore) -> std::io::Result<()> {
+    store
+        .mark_interrupted_claims()
+        .await
+        .map_err(std::io::Error::other)?;
     store
         .mark_interrupted_intake()
         .await
