@@ -17,6 +17,7 @@ use sqlx::{
 use uuid::Uuid;
 
 mod migration;
+pub mod provisioning;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
@@ -34,6 +35,7 @@ pub enum WorkStoreError {
     RequestConflict,
     InvalidStoredState(String),
     UnsupportedSchema(i64),
+    UnsupportedPublication,
 }
 
 impl fmt::Display for WorkStoreError {
@@ -47,6 +49,9 @@ impl fmt::Display for WorkStoreError {
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
             Self::UnsupportedSchema(version) => {
                 write!(f, "unsupported work index schema: {version}")
+            }
+            Self::UnsupportedPublication => {
+                write!(f, "work path publication is unsupported on this host")
             }
         }
     }
