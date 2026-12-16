@@ -7,7 +7,7 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
-import { activityPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, runHistory, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, instrumentSelection, setInstrumentSelection, workDemo, type InstrumentSelection, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunHistoryEntry, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+import { activityPreview, browserFrameDetail, browserPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, runHistory, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, instrumentSelection, setInstrumentSelection, workDemo, type InstrumentSelection, type BrowserFrameDetail, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunHistoryEntry, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
 function isResultEvent(event: RunEvent): event is ResultEvent {
@@ -40,6 +40,28 @@ function EvidenceContent({ detail }: { detail: EvidenceDetail }) {
   }, [detail.data_b64]);
   if (detail.text !== null) return <pre>{detail.text}</pre>;
   return <div className="work-evidence-binary">{error && <p role="alert">{error}</p>}{file?.image && <img src={file.url} alt={`Saved evidence: ${detail.path}`} />}{file && <a href={file.url} download={detail.path.split("/").at(-1) || "evidence.bin"}>Save evidence file</a>}</div>;
+}
+
+function BrowserFrameCard({ workId, event }: { workId: string; event: RunEvent }) {
+  const [detail, setDetail] = useState<BrowserFrameDetail | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  async function open() {
+    setLoading(true);
+    setError("");
+    try {
+      const saved = await browserFrameDetail(workId, event.sequence);
+      if (!saved) throw new Error("Saved capture is unavailable.");
+      setDetail(saved);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { setLoading(false); }
+  }
+  return <article className="work-browser-frame">
+    <div className="work-browser-frame-meta"><span>Saved capture</span><time dateTime={event.created_at}>{event.created_at.slice(0, 19).replace("T", " ")}</time></div>
+    {detail ? <img src={`data:image/png;base64,${detail.data_b64}`} alt={`Saved browser capture from ${event.created_at}`} /> : <div className="work-browser-frame-placeholder"><span>Browser image stored with this run</span><button type="button" disabled={loading} onClick={() => void open()}>{loading ? "Opening…" : "Open saved capture"}</button></div>}
+    {detail && <p>{detail.width} × {detail.height} · {(detail.bytes / 1024).toFixed(0)} KiB · SHA-256 {detail.sha256.slice(0, 12)}…</p>}
+    {error && <p role="alert">{error}</p>}
+  </article>;
 }
 
 function BrowserInstrumentCard({ selected, busy, available, preview, activeRun, pendingStart, onToggle }: { selected: InstrumentSelection | null; busy: boolean; available: boolean; preview: boolean; activeRun: boolean; pendingStart: boolean; onToggle: () => void }) {
@@ -91,6 +113,7 @@ function RunObservation({ event }: { event: RunEvent }) {
     const label = agent?.label ?? data.agent.replaceAll("_", " ");
     return <article className="work-specialist-event"><div className="work-specialist-avatar">{agent && <AgentAvatar definition={agent.definition} color={agent.color} size={38} label={label} still />}</div><div><span>{label}</span><p>{data.phase === "started" ? "Specialist started" : "Specialist ended"}</p><small>Session {data.session_id} · {event.created_at}</small></div></article>;
   }
+  if (data.type === "browser_frame") return <article className="work-event"><span>Saved browser capture</span><p>{(data.bytes / 1024).toFixed(0)} KiB · Open Browser to inspect.</p></article>;
   return <article className={data.type === "assistant" ? "work-message-assistant" : "work-event"}><span>{data.type === "assistant" ? "Decepticon · run" : data.type === "finding" ? `Finding · ${data.severity}` : data.type === "evidence" ? "Evidence" : data.type === "status" ? "Run status" : "Run progress"}</span><p>{data.type === "assistant" ? data.text : data.type === "progress" ? data.summary : data.type === "finding" ? data.title : data.type === "evidence" ? data.label : data.state}</p>{(data.type === "finding" || data.type === "evidence") && <small>Record ID: {data.id}</small>}</article>;
 }
 
@@ -171,7 +194,7 @@ export function App() {
   const [runHistoryHasMore, setRunHistoryHasMore] = useState(false);
   const [viewedRun, setViewedRun] = useState<RunSnapshot | null>(null);
   const [runObserved, setRunObserved] = useState(false);
-  const [workView, setWorkView] = useState<"conversation" | "findings">("conversation");
+  const [workView, setWorkView] = useState<"conversation" | "findings" | "browser">("conversation");
   const [runError, setRunError] = useState("");
   const [runHasMore, setRunHasMore] = useState(false);
   const [runLoadingMore, setRunLoadingMore] = useState(false);
@@ -417,10 +440,10 @@ export function App() {
   }
 
   async function loadMoreRun() {
-    if (!selectedId || !(workView === "findings" ? displayHasMore : runHasMore) || runLoadingMore || runFlight.current?.generation === selection.current) return;
+    if (!selectedId || !(workView !== "conversation" ? displayHasMore : runHasMore) || runLoadingMore || runFlight.current?.generation === selection.current) return;
     const id = selectedId;
     const generation = selection.current;
-    const viewedIntentId = workView === "findings" ? viewedRun?.intent_id : undefined;
+    const viewedIntentId = workView !== "conversation" ? viewedRun?.intent_id : undefined;
     const viewedFlight = viewedRunFlight.current;
     const events = viewedIntentId ? viewedRunEvents : runEvents;
     setRunLoadingMore(true);
@@ -697,7 +720,7 @@ export function App() {
     </nav>
 
     <main className="work-main" id="work-main">
-      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button></nav>}<span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
+      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
       {workDemo && <div className="work-demo-banner" role="status">Browser preview. {activityPreview ? "Specialist activity below is synthetic visual data. " : ""}Preview works live only in this tab and are not sent to the native service.</div>}
       {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
       {selected ? (workView === "conversation" ? <section className="work-conversation" aria-label="Work conversation">
@@ -715,6 +738,14 @@ export function App() {
           <div className="work-event"><span className="work-event-line" /><div><strong>Scope interview</strong><p>{turns.some(turn => turn.state === "blocked") ? "The saved scope conversation needs review before it can continue." : turns.some(turn => turn.state === "uncertain") ? "A model response is uncertain. Review this work before retrying." : turns.some(turn => turn.state === "running") ? "Decepticon is considering your scope." : turns.some(turn => turn.state === "pending") ? "Your message is saved. Configure a model if the response does not start." : "Continue the conversation to refine your scope. Approval is a separate action."}</p>{selected.state === "interviewing" && <button className="work-review-link" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>{reviewCandidate ? `Review scope candidate ${reviewCandidate.version}` : "Review scope"}<span aria-hidden="true"> ↗</span></button>}</div></div>
           <BrowserInstrumentCard selected={instruments} busy={instrumentBusy} available={connection?.profile?.browser_provider === "obscura"} preview={workDemo} activeRun={!!run} pendingStart={instrumentStartPending} onToggle={() => void toggleBrowser()} />
         </div>
+      </section> : workView === "browser" ? <section className="work-findings" aria-label="Saved browser captures">
+        <div className="work-findings-head"><span className="work-kicker">BROWSER / SAVED RUN</span><h1>Browser captures</h1><p>Images saved from this work’s isolated browser. Open a capture to inspect its pinned PNG. This view does not control or navigate the browser.</p></div>
+        {runs.length > 0 && <nav aria-label="Saved browser runs" className="work-run-nav"><span>RUNS</span>{runs.map(item => <button type="button" key={item.intent_id} aria-pressed={displayRun?.intent_id === item.intent_id} onClick={() => void viewRun(item.intent_id === run?.intent_id ? null : item.intent_id)}>{item.created_at.slice(0, 16).replace("T", " ")} · {item.state.replace("_", " ")}</button>)}{runHistoryHasMore && <button type="button" onClick={() => void loadOlderRuns()}>Older runs</button>}</nav>}
+        {runError && <p role="alert">Run history unavailable. {runError}</p>}
+        {browserPreview && <div className="work-browser-frame work-browser-frame-demo"><div className="work-browser-frame-meta"><span>Saved capture · synthetic preview</span><time>Preview only</time></div><div className="work-browser-frame-placeholder"><span>Isolated browser capture</span><strong>decepticon / browser</strong><small>Sample pixels for layout QA. No sandbox was opened.</small></div></div>}
+        {displayEvents.filter(event => event.data.type === "browser_frame").map(event => <BrowserFrameCard workId={selected.id} event={event} key={`browser-${event.sequence}`} />)}
+        {!browserPreview && displayEvents.every(event => event.data.type !== "browser_frame") && <div className="work-results-empty"><strong>No saved browser captures in loaded history</strong><p>{displayHasMore ? "More saved events may contain captures." : "Screenshots from a selected Obscura browser will appear here after capture."}</p></div>}
+        {displayHasMore && <button type="button" className="work-results-more" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading…" : "Load more saved events"}</button>}
       </section> : <section className="work-findings" aria-label="Work findings">
         <div className="work-findings-head">
           <span className="work-kicker">SAVED RUN OBSERVATIONS</span>

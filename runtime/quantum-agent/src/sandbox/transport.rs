@@ -19,6 +19,7 @@ const SESSION_PATHS: &[&str] = &[
     "/put_immutable",
     "/download_files",
     "/read_evidence",
+    "/read_browser_frame",
     "/execute_tmux_async",
     "/start_background",
     "/poll_completion",

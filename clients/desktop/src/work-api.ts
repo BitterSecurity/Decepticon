@@ -20,10 +20,12 @@ export type RunEventData =
   | { type: "specialist"; agent: string; session_id: string; phase: "started" | "ended" }
   | { type: "finding"; id: string; title: string; severity: string; revision?: number }
   | { type: "evidence"; id: string; label: string; finding_id?: string; revision?: number }
+  | { type: "browser_frame"; sha256: string; bytes: number }
   | { type: "status"; state: string };
 export type RunEvent = { sequence: number; data: RunEventData; created_at: string };
 export type RunObservation = { run: RunSnapshot | null; events: RunEvent[] };
 export type EvidenceDetail = { id: string; finding_id: string; revision: number; path: string; sha256: string; text: string | null; data_b64: string | null };
+export type BrowserFrameDetail = { event_sequence: number; sha256: string; bytes: number; width: number; height: number; data_b64: string; created_at: string };
 export type FindingDetail = { id: string; revision: number; label: string; title: string; severity: string; markdown: string; content_hash: string };
 export type InstrumentSelection = { revision: number; browser_enabled: boolean };
 const DEMO_INSTRUMENT_KEY = "decepticon-desktop-instrument-preview-v1";
@@ -109,6 +111,12 @@ export async function evidenceDetail(id: string, eventSequence: number): Promise
   return null;
 }
 
+export async function browserFrameDetail(id: string, eventSequence: number): Promise<BrowserFrameDetail | null> {
+  if (nativeDesktop()) return invoke<BrowserFrameDetail | null>("work_browser_frame_detail", { id, eventSequence });
+  requireDemo();
+  return null;
+}
+
 export async function findingDetail(id: string, eventSequence: number): Promise<FindingDetail | null> {
   if (nativeDesktop()) return invoke<FindingDetail | null>("work_finding_detail", { id, eventSequence });
   requireDemo();
@@ -127,6 +135,7 @@ const DEMO_KEY = "decepticon-desktop-work-demo-v1";
 export const workDemo = !nativeDesktop() && import.meta.env.DEV;
 export const activityPreview = workDemo && new URLSearchParams(window.location.search).has("activity-preview");
 export const findingPreview = workDemo && new URLSearchParams(window.location.search).has("findings-preview");
+export const browserPreview = workDemo && new URLSearchParams(window.location.search).has("browser-preview");
 
 function demoRecords(): DemoRecord[] {
   try {

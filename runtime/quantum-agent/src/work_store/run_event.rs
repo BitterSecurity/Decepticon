@@ -48,6 +48,10 @@ pub enum WorkRunEventData {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revision: Option<u64>,
     },
+    BrowserFrame {
+        sha256: String,
+        bytes: u64,
+    },
     Status {
         state: String,
     },
@@ -61,6 +65,7 @@ impl WorkRunEventData {
             Self::Specialist { .. } => "specialist",
             Self::Finding { .. } => "finding",
             Self::Evidence { .. } => "evidence",
+            Self::BrowserFrame { .. } => "browser_frame",
             Self::Status { .. } => "status",
         }
     }

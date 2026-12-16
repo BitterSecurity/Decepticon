@@ -10,14 +10,21 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::artifact_revision::MAX_REGISTRY_BYTES;
+use super::browser_frame::{BrowserFrameCandidate, valid_id};
 use super::{
     ClaimedWorkRun, Result, SpecialistPhase, WorkCheckpoint, WorkRunEventData, WorkStore,
     WorkStoreError,
 };
 use crate::artifact::ArtifactRegistry;
+use crate::sandbox::WorkToolScope;
 
 const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
+
+enum QueuedEvent {
+    Stored(WorkRunEventData),
+    BrowserFrame(BrowserFrameCandidate),
+}
 
 struct InvocationGuard {
     store: WorkStore,
@@ -60,6 +67,7 @@ impl WorkCheckpoint {
         input: Input,
         mut opts: RunOpts,
         control: Arc<RunControl>,
+        scope: WorkToolScope,
     ) -> Result<ArtifactRegistry> {
         let claim = &self.claim;
         if self
@@ -108,7 +116,34 @@ impl WorkCheckpoint {
                     writer_control.request_cancel("work run admission changed");
                     return Err(WorkStoreError::NeedsAttention);
                 }
-                if let Err(error) = store.append_run_event(&writer_claim, &data).await {
+                let stored = match data {
+                    QueuedEvent::Stored(data) => store.append_run_event(&writer_claim, &data).await,
+                    QueuedEvent::BrowserFrame(candidate) => {
+                        match capture_frame(&scope, &candidate).await {
+                            Ok(content) => match store
+                                .append_browser_frame(&writer_claim, &candidate, &content)
+                                .await
+                            {
+                                Err(WorkStoreError::InvalidInput(_)) => store
+                                    .append_run_event(
+                                        &writer_claim,
+                                        &progress("Saved browser capture unavailable".into()),
+                                    )
+                                    .await,
+                                result => result,
+                            },
+                            Err(_) => {
+                                store
+                                    .append_run_event(
+                                        &writer_claim,
+                                        &progress("Saved browser capture unavailable".into()),
+                                    )
+                                    .await
+                            }
+                        }
+                    }
+                };
+                if let Err(error) = stored {
                     writer_control.request_cancel("work event persistence failed");
                     return Err(error);
                 }
@@ -136,9 +171,22 @@ impl WorkCheckpoint {
                 if callback_failed {
                     return;
                 }
+                if let Some(candidate) = project_browser_frame(&event) {
+                    let queued = match candidate {
+                        Some(candidate) => QueuedEvent::BrowserFrame(candidate),
+                        None => QueuedEvent::Stored(progress(
+                            "Saved browser capture unavailable".into(),
+                        )),
+                    };
+                    if sender.try_send(queued).is_err() {
+                        callback_failed = true;
+                        control.request_cancel("work event queue is unavailable");
+                    }
+                    return;
+                }
                 match project_event(event, &mut tools, &mut final_reply) {
                     Ok(Some(data)) => {
-                        if sender.try_send(data).is_err() {
+                        if sender.try_send(QueuedEvent::Stored(data)).is_err() {
                             callback_failed = true;
                             control.request_cancel("work event queue is unavailable");
                         }
@@ -156,10 +204,10 @@ impl WorkCheckpoint {
         if run.is_ok() && !callback_failed {
             if let Some(text) = final_reply {
                 if sender
-                    .send(WorkRunEventData::Assistant {
+                    .send(QueuedEvent::Stored(WorkRunEventData::Assistant {
                         role: "decepticon".into(),
                         text,
-                    })
+                    }))
                     .await
                     .is_err()
                 {
@@ -228,6 +276,78 @@ fn final_registry(state: &Value) -> Result<ArtifactRegistry> {
             "invalid artifact registry checkpoint".into(),
         )),
     }
+}
+
+fn project_browser_frame(event: &Event) -> Option<Option<BrowserFrameCandidate>> {
+    let value = match event {
+        Event::Custom(value) => value,
+        Event::Sub { event, .. } => return project_browser_frame(event),
+        _ => return None,
+    };
+    if value.get("type").and_then(Value::as_str) != Some("browser_frame_candidate") {
+        return None;
+    }
+    let candidate = (|| {
+        let path = value.get("path")?.as_str()?;
+        let sha256 = value.get("sha256")?.as_str()?;
+        let instance_id = value.get("instance_id")?.as_str()?;
+        let bytes = value.get("bytes")?.as_u64()?;
+        let relative = path.strip_prefix("/workspace/")?;
+        if !relative.starts_with("evidence/browser/")
+            || relative.len() > 1024
+            || relative
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == "..")
+            || bytes == 0
+            || bytes > 4 * 1024 * 1024
+            || !valid_id(sha256, 64)
+            || !valid_id(instance_id, 32)
+        {
+            return None;
+        }
+        Some(BrowserFrameCandidate {
+            path: path.into(),
+            sha256: sha256.into(),
+            bytes,
+            instance_id: instance_id.into(),
+        })
+    })();
+    Some(candidate)
+}
+
+async fn capture_frame(
+    scope: &WorkToolScope,
+    candidate: &BrowserFrameCandidate,
+) -> std::result::Result<Vec<u8>, String> {
+    let daemon = scope.daemon_for_workspace(WorkToolScope::GRAPH_WORKSPACE)?;
+    let observed = daemon.execute_with_stdin(
+        "python3 -I -m decepticon_sandbox.browser call --workspace /workspace --provider obscura --request-stdin",
+        Some(10), b"{\"action\":\"observe_instance\",\"args\":{}}",
+    ).await?;
+    if observed.truncated || observed.exit_code != Some(0) {
+        return Err("Browser instance observation failed".into());
+    }
+    let current = observed
+        .output
+        .lines()
+        .rev()
+        .find_map(|line| serde_json::from_str::<Value>(line).ok())
+        .ok_or_else(|| "Browser instance observation missing".to_string())?;
+    if current.get("ok").and_then(Value::as_bool) != Some(true)
+        || current.get("instance_id").and_then(Value::as_str)
+            != Some(candidate.instance_id.as_str())
+    {
+        return Err("Browser instance changed".into());
+    }
+    let relative = candidate
+        .path
+        .strip_prefix("/workspace/")
+        .ok_or_else(|| "Browser frame path invalid".to_string())?;
+    let content = daemon.read_browser_frame(relative).await?;
+    if !super::browser_frame::validate_frame(candidate, &content) {
+        return Err("Browser frame integrity failed".into());
+    }
+    Ok(content)
 }
 
 fn project_event(
@@ -382,6 +502,20 @@ mod tests {
     use super::*;
     use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use serde_json::json;
+
+    #[test]
+    fn malformed_browser_candidate_is_nonfatal_and_never_persists_raw_metadata() {
+        let event = Event::Custom(Arc::new(json!({
+            "type":"browser_frame_candidate", "path":"/workspace/evidence/browser/../escape.png",
+            "sha256":"bad", "bytes":999999999, "instance_id":"token-like-secret"
+        })));
+        assert!(matches!(project_browser_frame(&event), Some(None)));
+        let mut tools = HashMap::new();
+        let mut reply = None;
+        assert!(project_event(event, &mut tools, &mut reply).unwrap().is_none());
+        let status = serde_json::to_string(&progress("Saved browser capture unavailable".into())).unwrap();
+        assert!(!status.contains("token-like-secret"));
+    }
 
     #[test]
     fn final_registry_requires_bounded_checkpoint_encoding() {

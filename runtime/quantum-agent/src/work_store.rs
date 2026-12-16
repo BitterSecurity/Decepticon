@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 mod admission;
 mod artifact_revision;
+mod browser_frame;
 mod checkpoint;
 pub(crate) mod evidence;
 mod instruments;
@@ -36,6 +37,7 @@ mod windows_security;
 
 pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
 pub use artifact_revision::FindingDetail;
+pub use browser_frame::BrowserFrameDetail;
 pub use checkpoint::WorkCheckpoint;
 pub use evidence::EvidenceDetail;
 pub use instruments::InstrumentSelection;

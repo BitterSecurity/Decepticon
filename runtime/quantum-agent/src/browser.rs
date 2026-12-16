@@ -150,7 +150,7 @@ impl BrowserCall {
                 );
             }
         };
-        if result.truncated {
+        if result.truncated || result.exit_code != Some(0) {
             return (
                 format!(
                     "[browser {}] ERROR runner: sandbox output was truncated",
@@ -210,7 +210,7 @@ fn frame_candidate(action: &str, data: &Value) -> Option<Value> {
         || path.split('/').any(|part| part == "." || part == "..")
         || artifact.get("mime_type")?.as_str() != Some("image/png")
         || bytes == 0
-        || bytes > 1024 * 1024
+        || bytes > 4 * 1024 * 1024
         || sha256.len() != 64
         || !sha256
             .bytes()
