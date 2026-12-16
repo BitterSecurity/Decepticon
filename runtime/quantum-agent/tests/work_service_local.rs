@@ -67,9 +67,10 @@ async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
             .status(),
         StatusCode::UNPROCESSABLE_ENTITY
     );
+    let proposal = json!({"draft": draft, "expected_turn": {"id": turn.id, "sequence": turn.sequence}, "expected_candidate": null});
     let candidate: RoeCandidateView = client()
         .post(&endpoint)
-        .json(&draft)
+        .json(&proposal)
         .send()
         .await
         .unwrap()
@@ -98,6 +99,16 @@ async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
         .await
         .unwrap();
     assert_eq!(latest, candidate);
+    assert_eq!(
+        client()
+            .post(&endpoint)
+            .json(&proposal)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
     let approval_url = format!("{url}/v1/works/{}/roe-approval", work.id.as_str());
     assert_eq!(
         client().get(&approval_url).send().await.unwrap().status(),
@@ -115,7 +126,7 @@ async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
     );
     let newest: RoeCandidateView = client()
         .post(&endpoint)
-        .json(&draft)
+        .json(&json!({"draft": draft, "expected_turn": {"id": turn.id, "sequence": turn.sequence}, "expected_candidate": {"id": candidate.id, "version": candidate.version}}))
         .send()
         .await
         .unwrap()
