@@ -26,4 +26,6 @@ C: had 4.19 GiB available on the latest check, below the shared build coordinato
 
 Hosted CI currently has no desktop Tauri build or package lane. The `Rust Quantum` job was skipped for this PR because its change filter does not include `clients/desktop/**`; other jobs triggered by the lockfile and packaging script do not compile this native client. Add a dedicated desktop workflow after the local native build path is proven. Hosted job results cannot substitute for the packaged Windows flow above.
 
+On the initial hosted run, Semgrep failed before scanning because Docker Hub refused the `semgrep/semgrep:latest` pull (invalid registry credentials, then HTTP 429). Docker CLI jobs failed before building because the runner could not pull `moby/buildkit:buildx-stable-1` with its registry credentials. These are runner/registry failures, not source findings or desktop build results; the aggregate CI status failed and was not bypassed.
+
 The work service holds one server lease per `DECEPTICON_HOME`. This host starts its own child and cannot attach to another desktop process's child. A second desktop process cannot open the same home. Native single-instance and reopen behavior need verification before release.
