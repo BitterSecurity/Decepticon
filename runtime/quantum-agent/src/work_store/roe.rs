@@ -611,4 +611,62 @@ mod tests {
             WorkState::NeedsAttention
         );
     }
+    #[tokio::test]
+    async fn pending_receipt_recovers_missing_projection_after_reopen() {
+        let (home, store, id) = ready().await;
+        let candidate = store.propose_roe_draft(&id, &draft()).await.unwrap();
+        let approved = store
+            .approve_roe(&id, &candidate.id, &candidate.sha256)
+            .await
+            .unwrap();
+        let roe = home
+            .path()
+            .join("workspace")
+            .join(id.as_str())
+            .join("plan/roe.json");
+        std::fs::remove_file(&roe).unwrap();
+        sqlx::query("UPDATE works SET state = 'approval_pending' WHERE id = ?")
+            .bind(id.as_str())
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE roe_approvals SET publication_state = 'pending' WHERE work_id = ?")
+            .bind(id.as_str())
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        assert_eq!(
+            reopened.reconcile_roe_approval(&id).await.unwrap(),
+            approved
+        );
+        assert_eq!(std::fs::read(roe).unwrap(), candidate.document);
+        assert_eq!(
+            reopened.get(&id).await.unwrap().unwrap().state,
+            WorkState::Approved
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn symlinked_plan_directory_blocks_publication() {
+        let (home, store, id) = ready().await;
+        let candidate = store.propose_roe_draft(&id, &draft()).await.unwrap();
+        let workspace = home.path().join("workspace").join(id.as_str());
+        let outside = home.path().join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, workspace.join("plan")).unwrap();
+        assert!(
+            store
+                .approve_roe(&id, &candidate.id, &candidate.sha256)
+                .await
+                .is_err()
+        );
+        assert!(!outside.join("roe.json").exists());
+        assert_eq!(
+            store.get(&id).await.unwrap().unwrap().state,
+            WorkState::NeedsAttention
+        );
+    }
 }
