@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(blue\): add bounded observation pages and loopback API ([PR #1474](https://github.com/BitterSecurity/Decepticon/pull/1474)).
+- feat\(engagement\): transition verified work paths to interviewing ([PR #1473](https://github.com/BitterSecurity/Decepticon/pull/1473)).
 - Remove unapproved Refuseless sponsor banner ([PR #1472](https://github.com/BitterSecurity/Decepticon/pull/1472)).
 - Add bounded Rust Blue observer status CLI ([PR #1469](https://github.com/BitterSecurity/Decepticon/pull/1469)).
 - Publish Linux work paths with held no-follow handles ([PR #1470](https://github.com/BitterSecurity/Decepticon/pull/1470)).
