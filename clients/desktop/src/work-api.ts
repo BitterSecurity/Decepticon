@@ -12,7 +12,7 @@ export type ScopeDraft = {
 };
 export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null; context_turn_sequence: number | null };
 export type RoeApproval = { candidate_id: string; sha256: string; policy_sha256: string; publication_state: "pending" | "approved" | "needs_attention" };
-export type RunSnapshot = { intent_id: string; generation: string | null; state: "pending" | "claimed" | "needs_attention" | "ended" };
+export type RunSnapshot = { intent_id: string; client_request_id: string; generation: string | null; state: "pending" | "claimed" | "needs_attention" | "ended" };
 export type RunHistoryEntry = RunSnapshot & { sequence: number; created_at: string };
 export type RunEventData =
   | { type: "assistant"; role: string; text: string }
@@ -80,9 +80,9 @@ export async function observeRun(id: string, afterSequence = 0, limit = 4, inten
       ] : []),
     ];
     const target = intentId ?? "visual-preview-only";
-    if (target === "visual-preview-previous") return { run: { intent_id: target, generation: target, state: "ended" }, events: [{ sequence: 100, data: { type: "finding", id: "22222222-2222-4222-8222-222222222222", title: "Earlier preview finding", severity: "low", revision: 1 }, created_at: "2026-12-15T00:02:00Z" }].filter(event => event.sequence > afterSequence).slice(0, limit) as RunEvent[] };
+    if (target === "visual-preview-previous") return { run: { intent_id: target, client_request_id: "visual-preview-previous", generation: target, state: "ended" }, events: [{ sequence: 100, data: { type: "finding", id: "22222222-2222-4222-8222-222222222222", title: "Earlier preview finding", severity: "low", revision: 1 }, created_at: "2026-12-15T00:02:00Z" }].filter(event => event.sequence > afterSequence).slice(0, limit) as RunEvent[] };
     if (target !== "visual-preview-only") throw new Error("Run not found in this work.");
-    return { run: { intent_id: target, generation: target, state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
+    return { run: { intent_id: target, client_request_id: "visual-preview-only", generation: target, state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
   }
   return { run: null, events: [] };
 }
@@ -92,8 +92,8 @@ export async function runHistory(id: string, beforeSequence?: number, limit = 20
   requireDemo();
   if (!(activityPreview || findingPreview) || !demoRecords().some(record => record.work.id === id)) return [];
   return [
-    { sequence: 2, intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended", created_at: "2026-12-16T00:00:00Z" },
-    { sequence: 1, intent_id: "visual-preview-previous", generation: "visual-preview-previous", state: "ended", created_at: "2026-12-15T00:00:00Z" },
+    { sequence: 2, intent_id: "visual-preview-only", client_request_id: "visual-preview-only", generation: "visual-preview-only", state: "ended", created_at: "2026-12-16T00:00:00Z" },
+    { sequence: 1, intent_id: "visual-preview-previous", client_request_id: "visual-preview-previous", generation: "visual-preview-previous", state: "ended", created_at: "2026-12-15T00:00:00Z" },
   ].filter(run => beforeSequence === undefined || run.sequence < beforeSequence).slice(0, limit) as RunHistoryEntry[];
 }
 

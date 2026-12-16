@@ -79,6 +79,7 @@ pub struct WorkRunEvent {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorkRunSnapshot {
     pub intent_id: String,
+    pub client_request_id: String,
     pub generation: Option<String>,
     pub state: String,
 }
@@ -87,6 +88,7 @@ pub struct WorkRunSnapshot {
 pub struct WorkRunHistoryEntry {
     pub sequence: i64,
     pub intent_id: String,
+    pub client_request_id: String,
     pub generation: Option<String>,
     pub state: String,
     pub created_at: String,
@@ -104,6 +106,7 @@ fn decode_run_snapshot(row: sqlx::sqlite::SqliteRow) -> Result<WorkRunSnapshot> 
     }
     Ok(WorkRunSnapshot {
         intent_id: row.try_get("id")?,
+        client_request_id: row.try_get("client_request_id")?,
         generation: row.try_get("run_generation")?,
         state,
     })
@@ -237,7 +240,7 @@ impl WorkStore {
     }
 
     pub async fn latest_run_snapshot(&self, work_id: &WorkId) -> Result<Option<WorkRunSnapshot>> {
-        let row = sqlx::query("SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? ORDER BY rowid DESC LIMIT 1")
+        let row = sqlx::query("SELECT i.id, i.client_request_id, i.run_generation, i.state FROM work_run_order o JOIN work_run_intents i ON i.id = o.intent_id WHERE i.work_id = ? ORDER BY o.sequence DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
         row.map(decode_run_snapshot).transpose()
     }
@@ -248,7 +251,7 @@ impl WorkStore {
         intent_id: &str,
     ) -> Result<Option<WorkRunSnapshot>> {
         let row = sqlx::query(
-            "SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? AND id = ?",
+            "SELECT id, client_request_id, run_generation, state FROM work_run_intents WHERE work_id = ? AND id = ?",
         )
         .bind(work_id.as_str())
         .bind(intent_id)
@@ -266,7 +269,7 @@ impl WorkStore {
         if limit == 0 || limit > 50 || before_sequence.is_some_and(|value| value <= 0) {
             return Err(WorkStoreError::InvalidInput("invalid run history page"));
         }
-        let rows = sqlx::query("SELECT rowid AS sequence, id, run_generation, state, created_at FROM work_run_intents WHERE work_id = ? AND rowid < ? ORDER BY rowid DESC LIMIT ?")
+        let rows = sqlx::query("SELECT o.sequence, i.id, i.client_request_id, i.run_generation, i.state, i.created_at FROM work_run_order o JOIN work_run_intents i ON i.id = o.intent_id WHERE i.work_id = ? AND o.sequence < ? ORDER BY o.sequence DESC LIMIT ?")
             .bind(work_id.as_str()).bind(before_sequence.unwrap_or(i64::MAX)).bind(i64::from(limit))
             .fetch_all(&self.pool).await?;
         rows.into_iter()
@@ -277,6 +280,7 @@ impl WorkStore {
                 Ok(WorkRunHistoryEntry {
                     sequence,
                     intent_id: run.intent_id,
+                    client_request_id: run.client_request_id,
                     generation: run.generation,
                     state: run.state,
                     created_at,
@@ -437,11 +441,14 @@ mod tests {
             .unwrap();
         assert_eq!(page.len(), 1);
         assert_eq!(page[0].intent_id, second_id);
+        assert_eq!(page[0].client_request_id, "history-second");
+        sqlx::query("VACUUM").execute(&store.pool).await.unwrap();
         let older = store
             .run_history(&first.intent.work_id, Some(page[0].sequence), 1)
             .await
             .unwrap();
         assert_eq!(older[0].intent_id, first.intent.id);
+        assert_eq!(older[0].client_request_id, first.intent.client_request_id);
         assert_eq!(
             store
                 .run_snapshot(&first.intent.work_id, &first.intent.id)
@@ -1109,7 +1116,12 @@ mod tests {
     async fn v8_index_migrates_to_event_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TRIGGER work_run_intents_order_insert")
+            .execute(&store.pool)
+            .await
+            .unwrap();
         for table in [
+            "work_run_order",
             "work_run_instruments",
             "work_instrument_requests",
             "work_instrument_selection",
@@ -1143,7 +1155,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         assert!(
             reopened
                 .run_events(&work.id, "missing", "generation", 0, 1)

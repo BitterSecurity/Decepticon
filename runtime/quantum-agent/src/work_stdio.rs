@@ -107,6 +107,7 @@ enum Request {
 #[derive(Serialize)]
 struct RunSnapshotView {
     intent_id: String,
+    client_request_id: String,
     generation: Option<String>,
     state: String,
 }
@@ -388,6 +389,7 @@ async fn dispatch(
             Ok(Payload::RunObservation(RunObservationView {
                 run: snapshot.map(|run| RunSnapshotView {
                     intent_id: run.intent_id,
+                    client_request_id: run.client_request_id,
                     generation: run.generation,
                     state: run.state,
                 }),

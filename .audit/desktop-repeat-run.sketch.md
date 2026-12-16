@@ -10,7 +10,7 @@ Base `origin/main` 2436796bfdc0ad88ceed9f416881605f9c58c4a5, stacked on `feat/de
 
 ## Contract
 
-- Define one run summary model with intent ID, generation, state, and created time. List and exact observation must be scoped to the work ID. Use durable insertion order instead of timestamp plus random UUID ordering. Page the history so old runs remain reachable.
+- Define one run summary model with intent ID, client request ID, generation, state, and created time. List and exact observation must be scoped to the work ID. A schema v14 order table assigns a persistent sequence through an insert trigger; its cursor survives SQLite `VACUUM`. Page the history so old runs remain reachable.
 - Keep the existing latest observation as the default for old clients; add an optional exact intent selector and a paged run-list command through stdio, Tauri, and TypeScript. An unknown or foreign-work intent must not reveal events.
 - Keep two UI identities: newest durable run for Start/polling, selected run for display. Start may be offered only if newest is `ended` (or absent), approved RoE is still current, and the prior Start marker is reconciled. A new Start gets a new request ID and pins the then-current instrument revision. Once the request is durably pending, select that run; preserve old run history and findings.
 - A `needs_attention` run is deliberately not retried here. It requires an explicit recovery/abandon contract later. No automatic second sandbox, no replay of a claimed generation, no mutation of an old run's evidence.
@@ -20,4 +20,4 @@ Base `origin/main` 2436796bfdc0ad88ceed9f416881605f9c58c4a5, stacked on `feat/de
 
 Test two sequential ended runs under one work, stable newest/list order, exact event isolation, foreign-work denial, coordinator retry identity, and rejection while a run is pending/claimed/needs_attention. Typecheck and render desktop work flow with synthetic two-run data. Native OpenShell and Tauri verification must pass before the PR is ready; the shared build slot currently returns 75 due Windows C: headroom.
 
-Parent accepted A for implementation before delegating. Adjust this sketch only for an accepted contract change, with rationale.
+Parent accepted A for implementation before delegating. Independent review found that a raw `rowid` cursor can change under `VACUUM`, and that a new unknown Start marker must not be mistaken for an older ended run. Parent accepted a v14 order table and client request binding to correct those deviations.

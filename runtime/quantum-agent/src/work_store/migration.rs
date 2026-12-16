@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 13;
+const SCHEMA_VERSION: i64 = 14;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -77,7 +77,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         10 => verify_v10(&mut transaction).await?,
         11 => verify_v11(&mut transaction).await?,
         12 => verify_v12(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v13(&mut transaction).await?,
+        13 => verify_v13(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v14(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     if version < 9 {
@@ -93,7 +94,10 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         if version < 12 {
             migrate_v12(&mut transaction).await?;
         }
-        migrate_v13(&mut transaction).await?;
+        if version < 13 {
+            migrate_v13(&mut transaction).await?;
+        }
+        migrate_v14(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -104,6 +108,45 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+const RUN_ORDER_TRIGGER: &str = "CREATE TRIGGER work_run_intents_order_insert AFTER INSERT ON work_run_intents BEGIN INSERT INTO work_run_order(intent_id) VALUES (NEW.id); END";
+
+async fn migrate_v14(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_run_order (sequence INTEGER PRIMARY KEY AUTOINCREMENT, intent_id TEXT NOT NULL UNIQUE REFERENCES work_run_intents(id))")
+        .execute(&mut **transaction).await?;
+    sqlx::query(
+        "INSERT INTO work_run_order(intent_id) SELECT id FROM work_run_intents ORDER BY rowid",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(RUN_ORDER_TRIGGER)
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("PRAGMA user_version = 14")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v14(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v13(transaction).await?;
+    verify_columns(transaction, "work_run_order", &["sequence", "intent_id"]).await?;
+    let trigger: Option<String> = sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'work_run_intents_order_insert'")
+        .fetch_optional(&mut **transaction).await?;
+    if trigger.as_deref() != Some(RUN_ORDER_TRIGGER) {
+        return Err(WorkStoreError::InvalidStoredState(
+            "run order trigger changed".into(),
+        ));
+    }
+    let missing: Option<i64> = sqlx::query_scalar("SELECT 1 FROM work_run_intents i LEFT JOIN work_run_order o ON o.intent_id = i.id WHERE o.intent_id IS NULL LIMIT 1")
+        .fetch_optional(&mut **transaction).await?;
+    if missing.is_some() {
+        return Err(WorkStoreError::InvalidStoredState(
+            "run order is incomplete".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -789,6 +832,7 @@ async fn verify_columns(
         "roe_candidates" => "PRAGMA table_info(roe_candidates)",
         "roe_approvals" => "PRAGMA table_info(roe_approvals)",
         "work_run_intents" => "PRAGMA table_info(work_run_intents)",
+        "work_run_order" => "PRAGMA table_info(work_run_order)",
         "work_run_events" => "PRAGMA table_info(work_run_events)",
         "work_artifact_revisions" => "PRAGMA table_info(work_artifact_revisions)",
         _ => {
