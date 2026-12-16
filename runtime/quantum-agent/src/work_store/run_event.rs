@@ -1,3 +1,5 @@
+use super::artifact_revision::final_revisions;
+use crate::artifact::{ArtifactKind, ArtifactRegistry, sha256_hex};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -76,15 +78,72 @@ pub struct WorkRunSnapshot {
 
 impl WorkStore {
     pub(crate) async fn finish_claim_success(&self, claim: &ClaimedWorkRun) -> Result<i64> {
+        self.finish_claim_success_with_artifacts(claim, &ArtifactRegistry::default())
+            .await
+    }
+
+    pub(crate) async fn finish_claim_success_with_artifacts(
+        &self,
+        claim: &ClaimedWorkRun,
+        registry: &ArtifactRegistry,
+    ) -> Result<i64> {
         if claim.generation.is_empty() {
             return Err(WorkStoreError::InvalidInput("run generation is missing"));
         }
+        let revisions = final_revisions(registry)?;
         let mut tx = self.pool.begin().await?;
         let changed = sqlx::query("UPDATE work_run_intents SET state = 'ended' WHERE id = ? AND work_id = ? AND run_generation = ? AND state = 'claimed' AND EXISTS (SELECT 1 FROM work_run_invocations WHERE intent_id = work_run_intents.id AND generation = work_run_intents.run_generation)")
             .bind(&claim.intent.id).bind(claim.intent.work_id.as_str()).bind(&claim.generation)
             .execute(&mut *tx).await?.rows_affected();
         if changed != 1 {
             return Err(WorkStoreError::NeedsAttention);
+        }
+        for saved in &revisions {
+            let revision = &saved.revision;
+            let number = i64::try_from(revision.revision)
+                .map_err(|_| WorkStoreError::InvalidInput("revision exceeds storage range"))?;
+            let document = revision.document_uuid.to_string();
+            let encoded = serde_json::to_vec(saved)
+                .map_err(|_| WorkStoreError::InvalidInput("invalid artifact revision"))?;
+            let existing = sqlx::query("SELECT revision_json, revision_hash, content_hash FROM work_artifact_revisions WHERE work_id = ? AND document_uuid = ? AND revision = ?")
+                .bind(claim.intent.work_id.as_str()).bind(&document).bind(number).fetch_optional(&mut *tx).await?;
+            if let Some(row) = existing {
+                if row.get::<Vec<u8>, _>("revision_json") != encoded
+                    || row.get::<String, _>("revision_hash") != sha256_hex(&encoded)
+                    || row.get::<String, _>("content_hash") != revision.content_hash
+                {
+                    return Err(WorkStoreError::NeedsAttention);
+                }
+            } else {
+                sqlx::query("INSERT INTO work_artifact_revisions (work_id, document_uuid, revision, intent_id, generation, content_hash, revision_hash, revision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    .bind(claim.intent.work_id.as_str()).bind(&document).bind(number).bind(&claim.intent.id).bind(&claim.generation)
+                    .bind(&revision.content_hash).bind(sha256_hex(&encoded)).bind(&encoded).bind(Utc::now().to_rfc3339())
+                    .execute(&mut *tx).await?;
+            }
+        }
+        for artifact in registry
+            .artifacts
+            .values()
+            .filter(|item| item.draft.kind == ArtifactKind::Finding && !item.revisions.is_empty())
+        {
+            let data = WorkRunEventData::Finding {
+                id: artifact.document_uuid.to_string(),
+                title: artifact.draft.title.clone(),
+                severity: artifact
+                    .draft
+                    .severity
+                    .expect("validated finding severity")
+                    .as_str()
+                    .into(),
+            };
+            let payload = serde_json::to_string(&data)
+                .map_err(|_| WorkStoreError::InvalidInput("invalid finding event"))?;
+            if payload.len() > MAX_EVENT_BYTES {
+                return Err(WorkStoreError::InvalidInput("finding event is too large"));
+            }
+            sqlx::query("INSERT INTO work_run_events (intent_id, generation, kind, payload, created_at) VALUES (?, ?, ?, ?, ?)")
+                .bind(&claim.intent.id).bind(&claim.generation).bind(data.kind()).bind(payload).bind(Utc::now().to_rfc3339())
+                .execute(&mut *tx).await?;
         }
         let data = WorkRunEventData::Status {
             state: "completed".into(),
@@ -181,6 +240,7 @@ impl WorkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::artifact::ArtifactRegistry;
     use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use uuid::Uuid;
 
@@ -211,6 +271,195 @@ mod tests {
                 state: WorkRunIntentState::Claimed,
             },
             generation,
+        }
+    }
+
+    fn two_revision_finding() -> ArtifactRegistry {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let mut registry: ArtifactRegistry =
+            serde_json::from_value(cases["renamed_committed_registry"].clone()).unwrap();
+        registry.materialized = true;
+        registry
+    }
+
+    #[tokio::test]
+    async fn final_projection_commits_history_finding_and_status_together() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let claim = claimed_fixture(&store, "artifact-final").await;
+        assert!(store.begin_claim_execution(&claim).await.unwrap());
+        let registry = two_revision_finding();
+        let wrong = ClaimedWorkRun {
+            generation: Uuid::new_v4().to_string(),
+            ..claim.clone()
+        };
+        assert!(matches!(
+            store
+                .finish_claim_success_with_artifacts(&wrong, &registry)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        let mut pending = registry.clone();
+        pending.materialized = false;
+        assert!(matches!(
+            store
+                .finish_claim_success_with_artifacts(&claim, &pending)
+                .await,
+            Err(WorkStoreError::InvalidInput(_))
+        ));
+        let artifact = registry.artifacts.values().next().unwrap();
+        let mut malformed = registry.clone();
+        malformed
+            .artifacts
+            .get_mut(&artifact.document_uuid.to_string())
+            .unwrap()
+            .revisions[1]
+            .previous_hash = Some("wrong".into());
+        assert!(matches!(
+            store
+                .finish_claim_success_with_artifacts(&claim, &malformed)
+                .await,
+            Err(WorkStoreError::InvalidInput(_))
+        ));
+        assert!(
+            store
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM work_artifact_revisions WHERE work_id = ?")
+                .bind(claim.intent.work_id.as_str())
+                .fetch_one(&store.pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 0);
+        store
+            .finish_claim_success_with_artifacts(&claim, &registry)
+            .await
+            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM work_artifact_revisions WHERE work_id = ?")
+                .bind(claim.intent.work_id.as_str())
+                .fetch_one(&store.pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 2);
+        let events = store
+            .run_events(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                0,
+                10,
+            )
+            .await
+            .unwrap();
+        assert_eq!(events.len(), 2);
+        assert!(
+            matches!(&events[0].data, WorkRunEventData::Finding { id, severity, .. } if id == &artifact.document_uuid.to_string() && severity == "medium")
+        );
+        assert!(
+            matches!(&events[1].data, WorkRunEventData::Status { state } if state == "completed")
+        );
+        assert!(matches!(
+            store
+                .finish_claim_success_with_artifacts(&claim, &registry)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        assert_eq!(
+            store
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .len(),
+            2
+        );
+    }
+
+    #[tokio::test]
+    async fn final_projection_rejects_corrupt_pending_revision_without_ending_run() {
+        for column in ["revision_hash", "content_hash"] {
+            let home = tempfile::tempdir().unwrap();
+            let store = WorkStore::open(home.path()).await.unwrap();
+            let claim = claimed_fixture(&store, column).await;
+            assert!(store.begin_claim_execution(&claim).await.unwrap());
+            let registry = two_revision_finding();
+            let artifact = registry.artifacts.values().next().unwrap();
+            let first = crate::artifact::Artifact {
+                draft: artifact.revisions[0].draft.clone(),
+                revisions: artifact.revisions[..1].to_vec(),
+                ..artifact.clone()
+            };
+            store
+                .prepare_artifact_revision(&claim, &first)
+                .await
+                .unwrap();
+            let query = match column {
+                "revision_hash" => {
+                    "UPDATE work_artifact_revisions SET revision_hash = 'corrupt' WHERE work_id = ?"
+                }
+                _ => {
+                    "UPDATE work_artifact_revisions SET content_hash = 'corrupt' WHERE work_id = ?"
+                }
+            };
+            sqlx::query(query)
+                .bind(claim.intent.work_id.as_str())
+                .execute(&store.pool)
+                .await
+                .unwrap();
+            assert!(matches!(
+                store
+                    .finish_claim_success_with_artifacts(&claim, &registry)
+                    .await,
+                Err(WorkStoreError::NeedsAttention)
+            ));
+            assert_eq!(
+                store
+                    .latest_run_snapshot(&claim.intent.work_id)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .state,
+                "claimed"
+            );
+            assert!(
+                store
+                    .run_events(
+                        &claim.intent.work_id,
+                        &claim.intent.id,
+                        &claim.generation,
+                        0,
+                        10
+                    )
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            let count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM work_artifact_revisions WHERE work_id = ?",
+            )
+            .bind(claim.intent.work_id.as_str())
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+            assert_eq!(count, 1);
         }
     }
 
