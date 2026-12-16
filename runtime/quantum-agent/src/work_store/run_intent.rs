@@ -287,6 +287,10 @@ mod tests {
     async fn v7_intents_gain_claim_columns_without_losing_pending_rows() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("migration-work", "Assess example.test")
+            .await
+            .unwrap();
         sqlx::query("ALTER TABLE work_run_intents DROP COLUMN claimed_at")
             .execute(&store.pool)
             .await
@@ -299,6 +303,14 @@ mod tests {
             .execute(&store.pool)
             .await
             .unwrap();
+        let candidate_id = Uuid::new_v4().to_string();
+        let intent_id = Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, context_turn_sequence) VALUES (?, ?, 1, ?, 'roe-digest', 'policy-digest', ?, 1)")
+            .bind(&candidate_id).bind(work.id.as_str()).bind(b"migration fixture".as_slice())
+            .bind("2026-12-16T00:00:00Z").execute(&store.pool).await.unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state) VALUES (?, ?, 'migration-intent', ?, 'roe-digest', 'policy-digest', 1, '2026-12-16T00:00:00Z', 'pending')")
+            .bind(&intent_id).bind(work.id.as_str()).bind(&candidate_id)
+            .execute(&store.pool).await.unwrap();
         drop(store);
         let reopened = WorkStore::open(home.path()).await.unwrap();
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
@@ -306,6 +318,24 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(version, 8);
+        let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
+            .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
+        assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
+        assert_eq!(
+            restored.try_get::<String, _>("work_id").unwrap(),
+            work.id.as_str()
+        );
+        assert_eq!(restored.try_get::<String, _>("state").unwrap(), "pending");
+        assert_eq!(
+            restored
+                .try_get::<Option<String>, _>("run_generation")
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            restored.try_get::<Option<String>, _>("claimed_at").unwrap(),
+            None
+        );
         let columns = sqlx::query("PRAGMA table_info(work_run_intents)")
             .fetch_all(&reopened.pool)
             .await
