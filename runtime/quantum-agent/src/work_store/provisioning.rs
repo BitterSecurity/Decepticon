@@ -1,24 +1,30 @@
-//! Linux-only publication of owner-marked work directories.
+//! Host publication of owner-marked work directories.
 //! A prepared path is not a work-state transition or an execution grant.
 
 use std::path::Path;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 use serde::{Deserialize, Serialize};
 
 use super::{Result, WorkId, WorkPaths, WorkStoreError};
 
 #[cfg(target_os = "linux")]
 mod linux;
-
 #[cfg(target_os = "linux")]
+use linux::{PublishedWorkPaths, provision_filesystem};
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::{PublishedWorkPaths, provision_filesystem};
+
+#[cfg(any(target_os = "linux", windows))]
 #[derive(Clone, Copy)]
 enum PathKind {
     Workspace,
     TrustedState,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 impl PathKind {
     fn as_str(self) -> &'static str {
         match self {
@@ -28,7 +34,7 @@ impl PathKind {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 #[derive(Serialize, Deserialize, Eq, PartialEq)]
 struct OwnerMarker {
     version: u32,
@@ -37,7 +43,7 @@ struct OwnerMarker {
     kind: String,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 impl OwnerMarker {
     fn new(id: &WorkId, nonce: &str, kind: PathKind) -> Self {
         Self {
@@ -52,14 +58,14 @@ impl OwnerMarker {
 /// Holds directory handles until the host verifies that their pathnames still
 /// refer to the same directories. This does not mark a work as Interviewing.
 pub struct PreparedWorkPaths {
-    #[cfg(target_os = "linux")]
-    inner: linux::PublishedWorkPaths,
+    #[cfg(any(target_os = "linux", windows))]
+    inner: PublishedWorkPaths,
 }
 
 impl PreparedWorkPaths {
     pub fn recheck(&self, home: &Path, paths: &WorkPaths, id: &WorkId, nonce: &str) -> Result<()> {
         validate_paths(home, paths, id)?;
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         {
             self.inner.recheck(
                 home,
@@ -68,7 +74,7 @@ impl PreparedWorkPaths {
                 &OwnerMarker::new(id, nonce, PathKind::TrustedState),
             )
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", windows)))]
         {
             let _ = (home, paths, id, nonce);
             Err(WorkStoreError::UnsupportedPublication)
@@ -86,10 +92,10 @@ pub fn prepare_work_paths(
     create_missing: bool,
 ) -> Result<PreparedWorkPaths> {
     validate_paths(home, paths, id)?;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     {
         Ok(PreparedWorkPaths {
-            inner: linux::provision_filesystem(
+            inner: provision_filesystem(
                 home,
                 paths,
                 &OwnerMarker::new(id, nonce, PathKind::Workspace),
@@ -98,7 +104,7 @@ pub fn prepare_work_paths(
             )?,
         })
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         let _ = (home, paths, id, nonce, create_missing);
         Err(WorkStoreError::UnsupportedPublication)
