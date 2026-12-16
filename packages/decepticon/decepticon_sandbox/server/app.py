@@ -44,6 +44,7 @@ import base64
 import hmac
 import logging
 import os
+import stat
 from contextlib import asynccontextmanager
 from typing import Annotated, AsyncIterator, Literal
 
@@ -117,6 +118,56 @@ class DownloadResultModel(BaseModel):
 
 class DownloadFilesResponse(BaseModel):
     files: list[DownloadResultModel]
+
+
+class EvidenceReadRequest(BaseModel):
+    path: str
+
+
+class EvidenceReadResponse(BaseModel):
+    path: str
+    data_b64: str
+
+
+_EVIDENCE_LIMIT = 1024 * 1024
+_EVIDENCE_ROOTS = ("findings/evidence/", "recon/evidence/", "exploit/evidence/", "evidence/")
+
+
+def _read_bounded_evidence(relative: str, root: str = "/workspace") -> bytes:
+    if (not relative or len(relative) > 1024 or not relative.startswith(_EVIDENCE_ROOTS)
+            or any(part in ("", ".", "..") for part in relative.split("/"))
+            or any(char in relative for char in "\\?#%:")
+            or any(char.isspace() for char in relative)
+            or any(ord(char) < 32 or ord(char) == 127 for char in relative)):
+        raise ValueError("invalid evidence path")
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        parts = relative.split("/")
+        for component in parts[:-1]:
+            child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                            dir_fd=directory)
+            os.close(directory)
+            directory = child
+        descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                             dir_fd=directory)
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise ValueError("evidence is not a regular file")
+            chunks = []
+            size = 0
+            while size <= _EVIDENCE_LIMIT:
+                chunk = os.read(descriptor, min(65536, _EVIDENCE_LIMIT + 1 - size))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
+            if size > _EVIDENCE_LIMIT:
+                raise ValueError("evidence is too large")
+            return b"".join(chunks)
+        finally:
+            os.close(descriptor)
+    finally:
+        os.close(directory)
 
 
 # ── tmux / background surface — wraps DockerSandbox.execute_tmux,
@@ -366,6 +417,18 @@ def download_files(
             for r in results
         ],
     )
+
+
+@app.post("/read_evidence", response_model=EvidenceReadResponse)
+def read_evidence(
+    req: EvidenceReadRequest,
+    _: Annotated[None, Depends(auth)],
+) -> EvidenceReadResponse:
+    try:
+        content = _read_bounded_evidence(req.path)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="invalid evidence file") from exc
+    return EvidenceReadResponse(path=req.path, data_b64=base64.b64encode(content).decode("ascii"))
 
 
 # ── tmux / background surface ─────────────────────────────────────────

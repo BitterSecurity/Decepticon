@@ -1,4 +1,5 @@
 use super::artifact_revision::final_revisions;
+use super::evidence::CapturedEvidence;
 use crate::artifact::{ArtifactKind, ArtifactRegistry, sha256_hex};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,10 @@ pub enum WorkRunEventData {
     Evidence {
         id: String,
         label: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finding_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<u64>,
     },
     Status {
         state: String,
@@ -92,6 +97,19 @@ impl WorkStore {
         if claim.generation.is_empty() {
             return Err(WorkStoreError::InvalidInput("run generation is missing"));
         }
+        self.finish_claim_success_with_evidence(claim, registry, &[])
+            .await
+    }
+
+    pub(crate) async fn finish_claim_success_with_evidence(
+        &self,
+        claim: &ClaimedWorkRun,
+        registry: &ArtifactRegistry,
+        captures: &[CapturedEvidence],
+    ) -> Result<i64> {
+        if claim.generation.is_empty() {
+            return Err(WorkStoreError::InvalidInput("run generation is missing"));
+        }
         let revisions = final_revisions(registry)?;
         let mut tx = self.pool.begin().await?;
         let changed = sqlx::query("UPDATE work_run_intents SET state = 'ended' WHERE id = ? AND work_id = ? AND run_generation = ? AND state = 'claimed' AND EXISTS (SELECT 1 FROM work_run_invocations WHERE intent_id = work_run_intents.id AND generation = work_run_intents.run_generation)")
@@ -122,6 +140,38 @@ impl WorkStore {
                     .bind(&revision.content_hash).bind(sha256_hex(&encoded)).bind(&encoded).bind(Utc::now().to_rfc3339())
                     .execute(&mut *tx).await?;
             }
+        }
+        for capture in captures {
+            if capture.bytes.len() > super::evidence::MAX_EVIDENCE_BYTES
+                || sha256_hex(&capture.bytes) != capture.sha256
+                || !revisions.iter().any(|saved| {
+                    saved.kind == ArtifactKind::Finding
+                        && saved.revision.document_uuid.to_string() == capture.finding_id
+                        && saved.revision.revision == capture.revision
+                        && saved.revision.content_hash == capture.finding_hash
+                        && super::evidence::references(&saved.revision.draft.metadata)
+                            .is_ok_and(|paths| paths.contains(&capture.path))
+                })
+            {
+                return Err(WorkStoreError::InvalidInput("invalid evidence capture"));
+            }
+            let data = WorkRunEventData::Evidence {
+                id: capture.sha256.clone(),
+                label: capture.path.clone(),
+                finding_id: Some(capture.finding_id.clone()),
+                revision: Some(capture.revision),
+            };
+            let payload = serde_json::to_string(&data)
+                .map_err(|_| WorkStoreError::InvalidInput("invalid evidence event"))?;
+            let sequence: i64 = sqlx::query_scalar("INSERT INTO work_run_events (intent_id, generation, kind, payload, created_at) VALUES (?, ?, 'evidence', ?, ?) RETURNING sequence")
+                .bind(&claim.intent.id).bind(&claim.generation).bind(payload).bind(Utc::now().to_rfc3339())
+                .fetch_one(&mut *tx).await?;
+            sqlx::query("INSERT INTO work_evidence (event_sequence, work_id, intent_id, generation, finding_id, revision, finding_hash, path, sha256, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                .bind(sequence).bind(claim.intent.work_id.as_str()).bind(&claim.intent.id)
+                .bind(&claim.generation).bind(&capture.finding_id)
+                .bind(i64::try_from(capture.revision).map_err(|_| WorkStoreError::InvalidInput("invalid evidence revision"))?)
+                .bind(&capture.finding_hash).bind(&capture.path).bind(&capture.sha256).bind(&capture.bytes)
+                .execute(&mut *tx).await?;
         }
         for artifact in registry
             .artifacts

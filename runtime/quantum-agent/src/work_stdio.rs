@@ -71,6 +71,10 @@ enum Request {
         id: String,
         event_sequence: i64,
     },
+    EvidenceDetail {
+        id: String,
+        event_sequence: i64,
+    },
     RunStart {
         id: String,
         request_id: String,
@@ -106,6 +110,11 @@ struct RunObservationView {
 #[derive(Serialize)]
 struct FindingDetailView {
     detail: Option<crate::work_store::FindingDetail>,
+}
+
+#[derive(Serialize)]
+struct EvidenceDetailView {
+    detail: Option<crate::work_store::EvidenceDetail>,
 }
 
 #[derive(Serialize)]
@@ -179,6 +188,7 @@ enum Payload {
     RoeApprovalStatus(RoeApprovalStatusView),
     RunObservation(RunObservationView),
     FindingDetail(FindingDetailView),
+    EvidenceDetail(EvidenceDetailView),
     RunStart(StartStatus),
 }
 
@@ -371,6 +381,16 @@ async fn dispatch(
                 .await
                 .map_err(map)?;
             Ok(Payload::FindingDetail(FindingDetailView { detail }))
+        }
+        Request::EvidenceDetail {
+            id: raw,
+            event_sequence,
+        } => {
+            let detail = store
+                .evidence_detail(&id(&raw)?, event_sequence)
+                .await
+                .map_err(map)?;
+            Ok(Payload::EvidenceDetail(EvidenceDetailView { detail }))
         }
         Request::RunStart {
             id: raw,

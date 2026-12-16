@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 11;
+const SCHEMA_VERSION: i64 = 12;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -75,7 +75,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         8 => verify_v8(&mut transaction).await?,
         9 => verify_v9(&mut transaction).await?,
         10 => verify_v10(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v11(&mut transaction).await?,
+        11 => verify_v11(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v12(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     if version < 9 {
@@ -85,7 +86,10 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         if version < 10 {
             migrate_v10(&mut transaction).await?;
         }
-        migrate_v11(&mut transaction).await?;
+        if version < 11 {
+            migrate_v11(&mut transaction).await?;
+        }
+        migrate_v12(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -97,6 +101,36 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     }
     transaction.commit().await?;
     Ok(())
+}
+
+async fn migrate_v12(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_evidence (event_sequence INTEGER PRIMARY KEY REFERENCES work_run_events(sequence), work_id TEXT NOT NULL REFERENCES works(id), intent_id TEXT NOT NULL REFERENCES work_run_intents(id), generation TEXT NOT NULL, finding_id TEXT NOT NULL, revision INTEGER NOT NULL, finding_hash TEXT NOT NULL, path TEXT NOT NULL, sha256 TEXT NOT NULL, content BLOB NOT NULL)")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 12")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v12(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v11(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_evidence",
+        &[
+            "event_sequence",
+            "work_id",
+            "intent_id",
+            "generation",
+            "finding_id",
+            "revision",
+            "finding_hash",
+            "path",
+            "sha256",
+            "content",
+        ],
+    )
+    .await
 }
 
 async fn migrate_v11(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {

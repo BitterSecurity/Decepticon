@@ -198,6 +198,7 @@ enum Request {
         id: String,
         event_sequence: i64,
     },
+    EvidenceDetail { id: String, event_sequence: i64 },
     RunStart {
         id: String,
         request_id: String,
@@ -252,6 +253,14 @@ struct FindingDetailRecord {
 struct FindingDetailView {
     detail: Option<FindingDetailRecord>,
 }
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct EvidenceDetailRecord { id: String, finding_id: String, revision: u64, path: String, sha256: String, text: Option<String>, data_b64: Option<String> }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EvidenceDetailView { detail: Option<EvidenceDetailRecord> }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -640,6 +649,17 @@ pub(crate) async fn work_finding_detail(
     let response: FindingDetailView = runtime
         .request(Request::FindingDetail { id: work_id(&id)?, event_sequence })
         .await?;
+    Ok(response.detail)
+}
+
+#[tauri::command]
+pub(crate) async fn work_evidence_detail(
+    runtime: State<'_, WorkRuntime>, id: String, event_sequence: i64,
+) -> Result<Option<EvidenceDetailRecord>, String> {
+    if event_sequence <= 0 { return Err("Invalid evidence event sequence.".into()); }
+    let response: EvidenceDetailView = runtime.request(Request::EvidenceDetail {
+        id: work_id(&id)?, event_sequence,
+    }).await?;
     Ok(response.detail)
 }
 

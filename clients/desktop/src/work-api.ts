@@ -18,10 +18,11 @@ export type RunEventData =
   | { type: "progress"; role: string; summary: string }
   | { type: "specialist"; agent: string; session_id: string; phase: "started" | "ended" }
   | { type: "finding"; id: string; title: string; severity: string; revision?: number }
-  | { type: "evidence"; id: string; label: string }
+  | { type: "evidence"; id: string; label: string; finding_id?: string; revision?: number }
   | { type: "status"; state: string };
 export type RunEvent = { sequence: number; data: RunEventData; created_at: string };
 export type RunObservation = { run: RunSnapshot | null; events: RunEvent[] };
+export type EvidenceDetail = { id: string; finding_id: string; revision: number; path: string; sha256: string; text: string | null; data_b64: string | null };
 export type FindingDetail = { id: string; revision: number; label: string; title: string; severity: string; markdown: string; content_hash: string };
 export type RunStartStatus =
   | { state: "preparing"; request_id: string }
@@ -48,11 +49,23 @@ export async function observeRun(id: string, afterSequence = 0, limit = 4): Prom
         { sequence: 1, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "started" } as RunEventData, created_at: "2026-12-16T00:00:00Z" },
         { sequence: 2, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "ended" } as RunEventData, created_at: "2026-12-16T00:01:00Z" },
       ] : []),
-      ...(findingPreview ? [{ sequence: 3, data: { type: "finding", id: "11111111-1111-4111-8111-111111111111", title: "Preview finding", severity: "medium", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:00Z" }] : []),
+      ...(findingPreview ? [
+        { sequence: 3, data: { type: "finding", id: "11111111-1111-4111-8111-111111111111", title: "Preview finding", severity: "medium", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:00Z" },
+        { sequence: 4, data: { type: "evidence", id: "visual-preview-only", label: "findings/evidence/preview.txt", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:01Z" },
+      ] : []),
     ];
     return { run: { intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
   }
   return { run: null, events: [] };
+}
+
+export async function evidenceDetail(id: string, eventSequence: number): Promise<EvidenceDetail | null> {
+  if (nativeDesktop()) return invoke<EvidenceDetail | null>("work_evidence_detail", { id, eventSequence });
+  requireDemo();
+  if (findingPreview && eventSequence === 4 && demoRecords().some(record => record.work.id === id)) {
+    return { id: "visual-preview-only", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1, path: "findings/evidence/preview.txt", sha256: "visual-preview-only", text: "Synthetic evidence preview. No sandbox file was read.", data_b64: null };
+  }
+  return null;
 }
 
 export async function findingDetail(id: string, eventSequence: number): Promise<FindingDetail | null> {
