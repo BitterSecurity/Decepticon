@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { AgentAvatar } from "./agent-avatar";
 import { LegacyPreview } from "./app";
-import { coordinator } from "./avatars";
+import { agents, coordinator } from "./avatars";
 import { RoeReviewCard } from "./roe-review-card";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
-import { createWork, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+import { activityPreview, createWork, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
 function isResultEvent(event: RunEvent): event is ResultEvent {
   return event.data.type === "finding" || event.data.type === "evidence";
+}
+
+function RunObservation({ event }: { event: RunEvent }) {
+  const data = event.data;
+  if (data.type === "specialist") {
+    const agent = agents.find(item => item.id === data.agent);
+    const label = agent?.label ?? data.agent.replaceAll("_", " ");
+    return <article className="work-specialist-event"><div className="work-specialist-avatar">{agent && <AgentAvatar definition={agent.definition} color={agent.color} size={38} label={label} still />}</div><div><span>{label}</span><p>{data.phase === "started" ? "Specialist started" : "Specialist ended"}</p><small>Session {data.session_id} · {event.created_at}</small></div></article>;
+  }
+  return <article className={data.type === "assistant" ? "work-message-assistant" : "work-event"}><span>{data.type === "assistant" ? "Decepticon · run" : data.type === "finding" ? `Finding · ${data.severity}` : data.type === "evidence" ? "Evidence" : data.type === "status" ? "Run status" : "Run progress"}</span><p>{data.type === "assistant" ? data.text : data.type === "progress" ? data.summary : data.type === "finding" ? data.title : data.type === "evidence" ? data.label : data.state}</p>{(data.type === "finding" || data.type === "evidence") && <small>Record ID: {data.id}</small>}</article>;
 }
 
 const statusText: Record<Work["state"], string> = {
@@ -515,7 +525,7 @@ export function App() {
 
     <main className="work-main" id="work-main">
       <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button></nav>}<span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
-      {workDemo && <div className="work-demo-banner" role="status">Browser preview. Preview works live only in this tab and are not sent to the native service.</div>}
+      {workDemo && <div className="work-demo-banner" role="status">Browser preview. {activityPreview ? "Specialist activity below is synthetic visual data. " : ""}Preview works live only in this tab and are not sent to the native service.</div>}
       {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
       {selected ? (workView === "conversation" ? <section className="work-conversation" aria-label="Work conversation">
         <div className="work-thread-head"><div className="work-avatar-small"><AgentAvatar definition={coordinator} color="#e77968" size={52} label="Decepticon coordinator" still /></div><div><span className="work-kicker">WORK CONVERSATION</span><h1>{selected.title}</h1><p>{statusText[selected.state]}</p></div></div>
@@ -525,7 +535,7 @@ export function App() {
           {turns.slice(1).map(turn => <div className="work-turn" key={turn.id}><article className="work-message-user"><span>You · saved message</span><p>{turn.user_content}</p></article>{turn.assistant_content && <article className="work-message-assistant"><span>Decepticon</span><p>{turn.assistant_content}</p></article>}</div>)}
           {reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id && <article className="work-event" aria-label="Approved work start"><span>Authorization approved</span><p>Scope candidate {reviewCandidate.version} · SHA-256 {reviewCandidate.sha256.slice(0, 12)}…</p>{canStart && <button className="work-detail-action" type="button" onClick={() => void beginRun()}>Start work in isolated sandbox</button>}{startBusy && <p role="status">Submitting Start…</p>}{startMarker && <p role="status">Start {startStatus?.state ?? "outcome unknown"}. {startStatus?.state === "rejected" ? `Reason: ${startStatus.code}. Review authorization before retrying.` : "The saved run is being checked."}</p>}{startStatus?.state === "rejected" && <button className="work-detail-action" type="button" onClick={resetRejectedStart}>Review and retry</button>}{startStatus?.state === "unknown" && <button className="work-detail-action" type="button" onClick={openReview}>Inspect uncertain Start</button>}{startStatus?.state === "unknown" && reviewOpen && !run && <button className="work-detail-action" type="button" onClick={() => void reviewUnknownStart()}>Clear uncertain Start after review</button>}</article>}
           {startMarker && !reviewCandidate && <div className="work-event" role="status">A previous Start may have been received. Inspect this work before retrying.</div>}
-          {runEvents.map(event => <article className={event.data.type === "assistant" ? "work-message-assistant" : "work-event"} key={`run-${event.sequence}`}><span>{event.data.type === "assistant" ? "Decepticon · run" : event.data.type === "finding" ? `Finding · ${event.data.severity}` : event.data.type === "evidence" ? "Evidence" : event.data.type === "status" ? "Run status" : "Run progress"}</span><p>{event.data.type === "assistant" ? event.data.text : event.data.type === "progress" ? event.data.summary : event.data.type === "finding" ? event.data.title : event.data.type === "evidence" ? event.data.label : event.data.state}</p>{(event.data.type === "finding" || event.data.type === "evidence") && <small>Record ID: {event.data.id}</small>}</article>)}
+          {runEvents.map(event => <RunObservation event={event} key={`run-${event.sequence}`} />)}
           {runHasMore && <button type="button" className="work-detail-action" disabled={runLoadingMore} onClick={() => void loadMoreRun()}>{runLoadingMore ? "Loading run history…" : "Load more run history"}</button>}
           {runError && <p className="work-thread-note" role="alert">Run history unavailable. {runError}</p>}
           {turns.some(turn => turn.state === "blocked") && <p className="work-thread-note">This interview reached a 64-turn or 2 MiB context limit, or its saved history needs repair. Your messages are preserved. Start a new work to continue.</p>}

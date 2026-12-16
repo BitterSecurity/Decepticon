@@ -18,6 +18,11 @@ pub enum WorkRunEventData {
         role: String,
         summary: String,
     },
+    Specialist {
+        agent: String,
+        session_id: String,
+        phase: String,
+    },
     Finding {
         id: String,
         title: String,
@@ -37,6 +42,7 @@ impl WorkRunEventData {
         match self {
             Self::Assistant { .. } => "assistant",
             Self::Progress { .. } => "progress",
+            Self::Specialist { .. } => "specialist",
             Self::Finding { .. } => "finding",
             Self::Evidence { .. } => "evidence",
             Self::Status { .. } => "status",
