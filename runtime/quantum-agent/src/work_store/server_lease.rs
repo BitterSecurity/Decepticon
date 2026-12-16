@@ -1,9 +1,4 @@
-use std::{
-    fs::File,
-    fs::TryLockError,
-    path::Path,
-    time::{Duration, Instant},
-};
+use std::{fs::File, fs::TryLockError, path::Path, time::Duration};
 
 use super::{Result, WorkStoreError};
 
@@ -30,18 +25,11 @@ pub(super) fn acquire(home: &Path) -> Result<WorkServerLease> {
 
 pub(super) async fn acquire_init(home: &Path) -> Result<WorkServerLease> {
     let lease = open_lock_file(home, INIT_NAME)?;
-    let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         match lease._file.try_lock() {
             Ok(()) => return Ok(lease),
-            Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
-                tokio::time::sleep(Duration::from_millis(25)).await;
-            }
             Err(TryLockError::WouldBlock) => {
-                return Err(WorkStoreError::Io(std::io::Error::new(
-                    std::io::ErrorKind::TimedOut,
-                    "timed out waiting for work index initialization",
-                )));
+                tokio::time::sleep(Duration::from_millis(25)).await;
             }
             Err(TryLockError::Error(error)) => return Err(WorkStoreError::Io(error)),
         }
