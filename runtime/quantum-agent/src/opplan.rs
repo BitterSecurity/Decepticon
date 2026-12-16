@@ -177,6 +177,8 @@ pub struct Objective {
     #[serde(default)]
     pub evidence_refs: Vec<String>,
     #[serde(default)]
+    pub assigned_document_uuids: Vec<uuid::Uuid>,
+    #[serde(default)]
     pub owner: String,
     #[serde(default)]
     pub parent_id: Option<String>,

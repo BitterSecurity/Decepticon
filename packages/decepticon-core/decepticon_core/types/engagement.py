@@ -23,6 +23,7 @@ from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -589,6 +590,10 @@ class Objective(BaseModel):
     evidence_refs: list[str] = Field(
         default_factory=list,
         description="Workspace evidence paths supporting the observed result",
+    )
+    assigned_document_uuids: list[UUID] = Field(
+        default_factory=list,
+        description="Committed finding UUIDs bound to this objective for specialist edits",
     )
     owner: str = Field(default="", description="Sub-agent currently executing this objective")
     parent_id: str | None = Field(

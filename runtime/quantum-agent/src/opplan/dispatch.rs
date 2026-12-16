@@ -28,7 +28,7 @@ fn reject(runtime: &ToolRuntime, reason: impl AsRef<str>) -> ToolOutput {
 pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
     assert_eq!(original.name(), "task", "expected Harness task tool");
     let description = format!(
-        "{} Bind each dispatch to task_id and current plan_revision. Document writers must name assigned_document_uuids when editing committed findings; the OPPLAN graph is checked before the subagent runs.",
+        "{} Bind each dispatch to task_id and current plan_revision. Document writers use the selected OPPLAN objective's assigned_document_uuids; the OPPLAN graph is checked before the subagent runs.",
         original.description()
     );
     tool_fn(
@@ -40,8 +40,7 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                 "description":{"type":"string","description":"Complete specialist handoff and expected output"},
                 "subagent_type":{"type":"string","description":"Registered specialist type"},
                 "task_id":{"type":"string","description":"Current OPPLAN leaf objective ID"},
-                "plan_revision":{"type":"integer","minimum":0,"description":"Revision observed when selecting task_id"},
-                "assigned_document_uuids":{"type":"array","items":{"type":"string","format":"uuid"},"description":"Committed finding UUIDs assigned for specialist document edits"}
+                "plan_revision":{"type":"integer","minimum":0,"description":"Revision observed when selecting task_id"}
             },
             "required":["description","subagent_type","task_id","plan_revision"]
         }),
@@ -62,18 +61,8 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                 let Some(role) = args.get("subagent_type").and_then(Value::as_str).map(str::to_owned) else {
                     return Ok(reject(&runtime, "subagent_type is required"));
                 };
-                let assigned: Vec<Uuid> = match args.remove("assigned_document_uuids") {
-                    Some(raw) => match serde_json::from_value(raw) {
-                        Ok(ids) => ids,
-                        Err(_) => return Ok(reject(&runtime, "assigned_document_uuids must contain UUID strings")),
-                    },
-                    None => Vec::new(),
-                };
-                if is_document_writer(&role)
-                    && runtime.state.get("search_state").is_some()
-                    && let Some(reason) = invalid_document_assignment(&runtime.state, &assigned)
-                {
-                    return Ok(reject(&runtime, reason));
+                if args.contains_key("assigned_document_uuids") {
+                    return Ok(reject(&runtime, "task cannot override objective document assignment"));
                 }
                 if runtime
                     .state
@@ -94,6 +83,16 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                     Ok(plan) => plan,
                     Err(error) => return Ok(reject(&runtime, format!("invalid OPPLAN record: {error}"))),
                 };
+                if is_document_writer(&role)
+                    && runtime.state.get("search_state").is_some()
+                    && let Some(objective) = plan.objectives.iter().find(|item| item.id == task_id)
+                    && let Some(reason) = invalid_document_assignment(
+                        &runtime.state,
+                        &objective.assigned_document_uuids,
+                    )
+                {
+                    return Ok(reject(&runtime, reason));
+                }
                 let workflow = match runtime.state.get("workflow_snapshot") {
                     Some(Value::String(pin)) => match serde_json::from_str::<WorkflowSnapshot>(pin) {
                         Ok(snapshot) => Some(snapshot),
@@ -287,6 +286,20 @@ mod tests {
     use super::*;
     use crate::opplan::{Objective, PlanFact};
     use serde::Deserialize;
+
+    #[test]
+    fn document_assignment_round_trips_with_old_objectives_defaulting_empty() {
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../fixtures/opplan_dispatch_cases.json"))
+                .unwrap();
+        let mut objective = cases[0].objectives[0].clone();
+        assert!(objective.assigned_document_uuids.is_empty());
+        let id = Uuid::new_v4();
+        objective.assigned_document_uuids.push(id);
+        let restored: Objective =
+            serde_json::from_value(serde_json::to_value(objective).unwrap()).unwrap();
+        assert_eq!(restored.assigned_document_uuids, [id]);
+    }
 
     #[test]
     fn document_writer_requires_exact_committed_assignment() {
