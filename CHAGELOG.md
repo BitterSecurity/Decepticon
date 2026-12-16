@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed native chat work Start ([PR pending]): submit one explicit Start after exact RoE approval, perform model and OpenShell preflight before durable intent, claim once, and observe Quantum run progress in the conversation. Browser preview cannot start execution. The standalone settings screen and live native verification are still pending. [Design](docs/design/chat-work-start-flow.md) and [verification](docs/verification/chat-work-start-flow-20261216.md).
+- Proposed native chat work Start ([PR #1430](https://github.com/BitterSecurity/Decepticon/pull/1430)): submit one explicit Start after exact RoE approval, perform model and OpenShell preflight before durable intent, claim once, and observe Quantum run progress in the conversation. Browser preview cannot start execution. The standalone settings screen and live native verification are still pending. [Design](docs/design/chat-work-start-flow.md) and [verification](docs/verification/chat-work-start-flow-20261216.md).
 
 - Proposed claimed desktop run owner ([PR #1429](https://github.com/BitterSecurity/Decepticon/pull/1429)): attach one approved work sandbox, prepare the claim-bound chat input, build its admitted Quantum graph, and invoke through the protected checkpoint and event writer. Failed or aborted setup marks only that generation for attention and closes its transport. No desktop Start command is exposed; Cargo and native verification remain pending. [Design](docs/design/chat-work-run-owner.md) and [verification](docs/verification/chat-work-run-owner-20261216.md).
 
