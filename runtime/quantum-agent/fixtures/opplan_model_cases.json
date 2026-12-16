@@ -34,6 +34,7 @@
         "required_fact_ids": [],
         "outcome": null,
         "evidence_refs": [],
+        "assigned_document_uuids": [],
         "owner": "",
         "parent_id": null
       }
@@ -144,6 +145,7 @@
         "evidence_refs": [
           "/workspace/evidence/a.txt"
         ],
+        "assigned_document_uuids": [],
         "owner": "exploit",
         "parent_id": "ROOT"
       }

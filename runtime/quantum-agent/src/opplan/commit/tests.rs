@@ -295,8 +295,10 @@ fn pending_objective_can_bind_committed_finding_but_active_one_cannot() {
 
     let mut active = state.clone();
     active["objectives"][0]["status"] = json!("in-progress");
+    let mut active_args = args.clone();
+    active_args["objectives"][0]["status"] = json!("in-progress");
     assert!(
-        prepare(&active, args.as_object().unwrap(), String::new)
+        prepare(&active, active_args.as_object().unwrap(), String::new)
             .err()
             .unwrap()
             .contains("Cannot rewrite or remove active/terminal objective")

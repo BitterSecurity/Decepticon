@@ -311,7 +311,7 @@ mod tests {
         let cases: Vec<Case> =
             serde_json::from_str(include_str!("../../fixtures/opplan_dispatch_cases.json"))
                 .unwrap();
-        let mut objective = cases[0].objectives[0].clone();
+        let mut objective = cases[1].objectives[0].clone();
         assert!(objective.assigned_document_uuids.is_empty());
         let id = Uuid::new_v4();
         objective.assigned_document_uuids.push(id);
@@ -325,7 +325,7 @@ mod tests {
         let cases: Vec<Case> =
             serde_json::from_str(include_str!("../../fixtures/opplan_dispatch_cases.json"))
                 .unwrap();
-        let mut first = cases[0].objectives[0].clone();
+        let mut first = cases[1].objectives[0].clone();
         let fixtures: Value =
             serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
                 .unwrap();
