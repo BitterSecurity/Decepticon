@@ -36,6 +36,21 @@ are unsafe. The desktop may retry provisioning after restart. Request bodies
 are capped at 6,292,480 bytes, enough for a fully JSON-escaped 1 MiB first
 message plus envelope. Response size is bounded by the message and page caps.
 
+`POST /v1/works/{id}/intake-turns` accepts `{request_id, content}` only after
+path provisioning. It commits a pending user turn before any model call.
+Repeating the same work/request ID and bytes returns that turn; changed bytes
+return `409 request_conflict`. `GET /v1/works/{id}/intake-turns` returns one
+ordered turn after `after_sequence` (default `0`), or an empty page. The
+existing first message is the first timeline turn, including for upgraded v0
+and v1 work indexes. One turn per page bounds escaped 1 MiB messages. The
+timeline is stored under trusted host state and survives service restarts.
+These routes require the same private service secret as every work route.
+
+This stage records pending turns. It does not call a model, claim a turn, or
+write a model reply. A later intake worker must make a durable claim before
+invocation and mark interrupted execution uncertain instead of replaying it
+automatically.
+
 This service does not set RoE, approve a target, start an agent, create an
 OpenShell sandbox, or grant tool execution. A later desktop host integration
 must own process startup, token delivery and shutdown. A later intake service

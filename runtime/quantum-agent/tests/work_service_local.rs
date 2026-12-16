@@ -8,7 +8,7 @@ use std::{
 };
 
 use decepticon_quantum_runtime::{
-    work_service::{self, FirstMessageView, WorkView},
+    work_service::{self, FirstMessageView, IntakeTurnView, WorkView},
     work_store::WorkStore,
 };
 use reqwest::{Client, StatusCode};
@@ -43,6 +43,109 @@ fn client() -> Client {
         })
         .build()
         .unwrap()
+}
+
+#[tokio::test]
+async fn private_intake_turn_protocol_replays_one_bounded_page() {
+    let home = tempfile::tempdir().unwrap();
+    let (url, server) = serve(home.path()).await;
+    let client = client();
+    let work: WorkView = client
+        .post(format!("{url}/v1/works"))
+        .json(&json!({"request_id":"create", "first_message":"Assess example.com"}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let turns_url = format!("{url}/v1/works/{}/intake-turns", work.id);
+    assert_eq!(
+        client
+            .post(&turns_url)
+            .json(&json!({"request_id":"second", "content":"Exclude staging"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    client
+        .post(format!("{url}/v1/works/{}/provision", work.id))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let denied = Client::new().get(&turns_url).send().await.unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    let second: IntakeTurnView = client
+        .post(&turns_url)
+        .json(&json!({"request_id":"second", "content":"Exclude staging"}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(second.state, "pending");
+    let retry: IntakeTurnView = client
+        .post(&turns_url)
+        .json(&json!({"request_id":"second", "content":"Exclude staging"}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(retry, second);
+    assert_eq!(
+        client
+            .post(&turns_url)
+            .json(&json!({"request_id":"second", "content":"Include staging"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let first_page: Vec<IntakeTurnView> = client
+        .get(&turns_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(first_page.len(), 1);
+    assert_eq!(first_page[0].user_content, "Assess example.com");
+    server.abort();
+    server.await.unwrap_err();
+    let (url, server) = serve(home.path()).await;
+    let next_page: Vec<IntakeTurnView> = client
+        .get(format!(
+            "{url}/v1/works/{}/intake-turns?after_sequence={}",
+            work.id, first_page[0].sequence
+        ))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(next_page.len(), 1);
+    assert_eq!(next_page[0], second);
+    server.abort();
 }
 
 #[tokio::test]
