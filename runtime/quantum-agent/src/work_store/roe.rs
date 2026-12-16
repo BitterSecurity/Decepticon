@@ -119,7 +119,7 @@ impl WorkStore {
         if state.as_deref() != Some("interviewing") {
             return Err(WorkStoreError::NeedsAttention);
         }
-        let row = sqlx::query("SELECT id, document, sha256, policy_sha256, source_turn_id, source_workflow_revision FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+        let row = sqlx::query("SELECT id, document, sha256, policy_sha256, source_turn_id, source_workflow_revision, context_turn_sequence FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?
             .ok_or(WorkStoreError::NeedsAttention)?;
         let id: String = row.try_get("id")?;
@@ -128,8 +128,15 @@ impl WorkStore {
         let policy_sha256: String = row.try_get("policy_sha256")?;
         let source_turn_id: Option<String> = row.try_get("source_turn_id")?;
         let source_revision: Option<String> = row.try_get("source_workflow_revision")?;
+        let context_sequence: Option<i64> = row.try_get("context_turn_sequence")?;
         if id != candidate_id || sha256 != displayed_sha {
             return Err(WorkStoreError::RequestConflict);
+        }
+        let latest_turn: Option<(i64, String)> = sqlx::query_as("SELECT sequence, state FROM intake_turns WHERE work_id = ? ORDER BY sequence DESC LIMIT 1")
+            .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?;
+        if !matches!((context_sequence, latest_turn), (Some(bound), Some((latest, state))) if bound == latest && state == "completed")
+        {
+            return Err(WorkStoreError::NeedsAttention);
         }
         if let Some(source_turn_id) = source_turn_id {
             let latest_revision: Option<String> = sqlx::query_scalar("SELECT c.workflow_revision FROM intake_turns t JOIN intake_conversations c ON c.work_id = t.work_id WHERE t.work_id = ? AND t.id = ? AND t.state = 'completed' AND t.sequence = (SELECT MAX(sequence) FROM intake_turns WHERE work_id = ?)")
@@ -172,7 +179,7 @@ impl WorkStore {
     }
 
     pub async fn reconcile_roe_approval(&self, work_id: &WorkId) -> Result<RoeApproval> {
-        let row = sqlx::query("SELECT candidate_id, document, sha256, policy_sha256, publication_state FROM roe_approvals WHERE work_id = ?")
+        let row = sqlx::query("SELECT a.candidate_id, a.document, a.sha256, a.policy_sha256, a.publication_state, c.context_turn_sequence FROM roe_approvals a JOIN roe_candidates c ON c.id = a.candidate_id WHERE a.work_id = ?")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?.ok_or(WorkStoreError::NeedsAttention)?;
         let approval = RoeApproval {
             candidate_id: row.try_get("candidate_id")?,
@@ -181,6 +188,14 @@ impl WorkStore {
             publication_state: row.try_get("publication_state")?,
         };
         let document: Vec<u8> = row.try_get("document")?;
+        let context_sequence: Option<i64> = row.try_get("context_turn_sequence")?;
+        let latest_turn: Option<(i64, String)> = sqlx::query_as("SELECT sequence, state FROM intake_turns WHERE work_id = ? ORDER BY sequence DESC LIMIT 1")
+            .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
+        if !matches!((context_sequence, latest_turn), (Some(bound), Some((latest, state))) if bound == latest && state == "completed")
+        {
+            self.mark_roe_attention(work_id).await?;
+            return Err(WorkStoreError::NeedsAttention);
+        }
         let checked = match preflight_reviewed(&document, work_id.as_str()).await {
             Ok(value) => value,
             Err(reason) => {
@@ -279,6 +294,12 @@ impl WorkStore {
         } else {
             None
         };
+        let context_turn_sequence: i64 =
+            sqlx::query_scalar("SELECT MAX(sequence) FROM intake_turns WHERE work_id = ?")
+                .bind(work_id.as_str())
+                .fetch_one(&mut *transaction)
+                .await?
+                .ok_or(WorkStoreError::NeedsAttention)?;
         let version: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(version), 0) + 1 FROM roe_candidates WHERE work_id = ?",
         )
@@ -286,10 +307,10 @@ impl WorkStore {
         .fetch_one(&mut *transaction)
         .await?;
         let id = Uuid::new_v4().to_string();
-        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, source_turn_id, source_workflow_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, source_turn_id, source_workflow_revision, context_turn_sequence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
             .bind(&id).bind(work_id.as_str()).bind(version).bind(document)
             .bind(&checked.sha256).bind(&checked.policy_sha256)
-            .bind(chrono::Utc::now().to_rfc3339()).bind(source_turn_id).bind(&source_workflow_revision).execute(&mut *transaction).await?;
+            .bind(chrono::Utc::now().to_rfc3339()).bind(source_turn_id).bind(&source_workflow_revision).bind(context_turn_sequence).execute(&mut *transaction).await?;
         transaction.commit().await?;
         Ok(RoeCandidate {
             id,
@@ -442,6 +463,51 @@ mod tests {
             store.latest_roe_candidate(&work.id).await.unwrap(),
             Some(second)
         );
+        assert!(matches!(
+            store
+                .approve_roe(&work.id, &second.id, &second.sha256)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        let first_turn = store
+            .claim_intake_turn(&work.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .complete_intake_turn(&first_turn, "Scope reviewed.")
+            .await
+            .unwrap();
+        let next_turn = store
+            .submit_intake_turn(&work.id, "changed-scope", "Exclude staging.example.test")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(
+            store
+                .approve_roe(&work.id, &second.id, &second.sha256)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        let claimed = store
+            .claim_intake_turn(&work.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(claimed.id, next_turn.id);
+        store
+            .complete_intake_turn(&claimed, "I will add the exclusion.")
+            .await
+            .unwrap();
+        assert!(matches!(
+            store
+                .approve_roe(&work.id, &second.id, &second.sha256)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        draft.out_of_scope.push("staging.example.test".into());
+        let third = store.propose_roe_draft(&work.id, &draft).await.unwrap();
+        assert_eq!(third.version, second.version + 1);
         let latest = store.latest_roe_candidate(&work.id).await.unwrap().unwrap();
         assert!(matches!(
             store.approve_roe(&work.id, &first.id, &first.sha256).await,
@@ -497,6 +563,15 @@ mod tests {
             .unwrap();
         store.provision(&other.id).await.unwrap();
         let candidate = store.propose_roe_draft(&other.id, &draft).await.unwrap();
+        let other_turn = store
+            .claim_intake_turn(&other.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .complete_intake_turn(&other_turn, "Scope reviewed.")
+            .await
+            .unwrap();
         let occupied = home
             .path()
             .join("workspace")
