@@ -110,7 +110,7 @@ func TestBHCECgroupMountRootMapsProcessPath(t *testing.T) {
 	if err != nil || got != 536870912 {
 		t.Fatalf("mapped available=%d error=%v", got, err)
 	}
-	// A cgroup namespace can report / for the same non-root mount.
+	// A namespace-relative / has no proven relationship to this non-root mount.
 	if err := os.WriteFile(membership, []byte("0::/\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,8 +120,7 @@ func TestBHCECgroupMountRootMapsProcessPath(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "memory.current"), []byte("1610612736\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err = bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/runner"))
-	if err != nil || got != 536870912 {
-		t.Fatalf("namespace-relative available=%d error=%v", got, err)
+	if _, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/runner")); err == nil {
+		t.Fatal("unmapped namespace-relative cgroup accepted")
 	}
 }
