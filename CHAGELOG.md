@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(changelog\): paginate merged PR metadata ([PR #1498](https://github.com/BitterSecurity/Decepticon/pull/1498)).
+- fix\(tests\): scope LLM httpx stubs to handler imports ([PR #1496](https://github.com/BitterSecurity/Decepticon/pull/1496)).
 - feat\(cli\): add guarded intake conversation mode ([PR #1490](https://github.com/BitterSecurity/Decepticon/pull/1490)).
 - feat\(intake\): register tool-free Decepticon interview graph ([PR #1489](https://github.com/BitterSecurity/Decepticon/pull/1489)).
 - docs\(design\): reconcile chat-first desktop architecture with current source ([PR #1487](https://github.com/BitterSecurity/Decepticon/pull/1487)).
