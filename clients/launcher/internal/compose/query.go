@@ -15,9 +15,12 @@ func (c *Compose) query(args ...string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	output, err := command.CombinedOutput()
+	output, err := command.Output()
 	if err != nil {
-		return nil, fmt.Errorf("%s compose %s: %w: %s", c.Runtime.Name, strings.Join(args, " "), err, strings.TrimSpace(string(output)))
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return nil, fmt.Errorf("%s compose %s: %w: %s", c.Runtime.Name, strings.Join(args, " "), err, strings.TrimSpace(string(exitErr.Stderr)))
+		}
+		return nil, fmt.Errorf("%s compose %s: %w", c.Runtime.Name, strings.Join(args, " "), err)
 	}
 	return output, nil
 }

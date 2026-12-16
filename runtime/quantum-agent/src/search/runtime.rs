@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use chrono::{SecondsFormat, Utc};
 use indexmap::IndexMap;
-use quantum_agent_harness::agents::{Fut, HookOut, Middleware, ModelCall, ModelResult, Next};
+use quantum_agent_harness::agents::{
+    Fut, HookOut, Middleware, ModelCall, ModelResult, Next, append_to_system,
+};
 use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
@@ -14,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use super::{SearchEvents, SearchSession, merge_search_events};
+use super::{SearchEvents, SearchSession, SearchStatus, merge_search_events};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
@@ -52,15 +54,45 @@ fn configurable(context: Option<&Value>) -> Option<&Map<String, Value>> {
     }
 }
 
-fn inspection_enabled(state: &Map<String, Value>, context: Option<&Value>) -> bool {
+fn eligible_session(state: &Map<String, Value>, context: Option<&Value>) -> Option<SearchSession> {
     let config = configurable(context);
     let policy = config.and_then(|values| values.get("search_policy_version"));
     let allowed_policy = policy.is_none_or(|value| value.is_null() || value == 2);
-    allowed_policy
-        && state
-            .get("search_state")
-            .and_then(Value::as_str)
-            .is_some_and(|raw| serde_json::from_str::<SearchSession>(raw).is_ok())
+    if !allowed_policy {
+        return None;
+    }
+    state
+        .get("search_state")
+        .and_then(Value::as_str)
+        .and_then(|raw| serde_json::from_str(raw).ok())
+}
+
+fn inspection_enabled(state: &Map<String, Value>, context: Option<&Value>) -> bool {
+    eligible_session(state, context).is_some()
+}
+
+fn search_model_guidance(session: &SearchSession, state: &Map<String, Value>) -> String {
+    let status = match session.status {
+        SearchStatus::Searching => "searching",
+        SearchStatus::Terminal => "terminal",
+    };
+    let turn = if state
+        .get("search_turn_active")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        "active search"
+    } else {
+        "conversational"
+    };
+    format!(
+        "<artifact-search-v2>\n\
+The protected search checkpoint is available. Greetings, explanations and read-only status questions are conversational turns. Answer them without starting target-facing work or claiming assessment completion.\n\
+The only artifact search tool currently available here is inspect_artifacts. It is read-only. Artifact writing, publication, search review and terminal receipt tools are not available in this Rust runtime. Use only tools actually offered by the runtime and respect the OpenShell execution policy for target actions. Document existence or a final answer alone does not prove goal completion.\n\
+Current session status: {status}; current turn: {turn}; plan revision: {}.\n\
+</artifact-search-v2>",
+        session.plan_revision
+    )
 }
 
 fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
@@ -371,7 +403,12 @@ impl Middleware for SearchCheckpointMiddleware {
         mut request: ModelCall,
         next: Next<'a>,
     ) -> Fut<'a, Result<ModelResult, Fail>> {
-        if !inspection_enabled(&request.state, request.ctx.context()) {
+        if let Some(session) = eligible_session(&request.state, request.ctx.context()) {
+            request.system = Some(append_to_system(
+                request.system.as_ref(),
+                &search_model_guidance(&session, &request.state),
+            ));
+        } else {
             request
                 .tools
                 .retain(|tool| tool.name() != "inspect_artifacts");

@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 )
 
 // DockerComposeBackend shells out to `docker compose` to fulfill the
@@ -32,18 +33,24 @@ type DockerComposeBackend struct {
 	// notes BHCE cold-start is ~30s; we default to 180s to absorb
 	// goose migrations and dawgs index build.
 	WaitTimeoutSeconds int
+	Runtime            containerruntime.Runtime
 	runs               sync.Map
 }
 
 // NewDockerComposeBackend constructs a backend with the launcher's
 // standard $DECEPTICON_HOME paths.
-func NewDockerComposeBackend() *DockerComposeBackend {
+func NewDockerComposeBackend() (*DockerComposeBackend, error) {
+	rt, err := containerruntime.Detect()
+	if err != nil {
+		return nil, fmt.Errorf("select container runtime: %w", err)
+	}
 	home := config.DecepticonHome()
 	return &DockerComposeBackend{
 		ComposeFile:        filepath.Join(home, "docker-compose.yml"),
 		EnvFile:            filepath.Join(home, ".env"),
 		WaitTimeoutSeconds: 180,
-	}
+		Runtime:            rt,
+	}, nil
 }
 
 func (b *DockerComposeBackend) Name() string { return "docker-compose" }
@@ -88,12 +95,11 @@ func UserComposeOverrideFile(composeFile string) (string, bool) {
 // instead of getting a "container_name already in use" conflict from
 // docker when the two project names accidentally drift apart.
 func (b *DockerComposeBackend) baseArgs() []string {
-	args := []string{
-		"compose",
+	args := append(append([]string{}, b.Runtime.ComposeArgs...),
 		"-p", ComposeProjectName(),
 		"-f", b.ComposeFile,
 		"--env-file", b.EnvFile,
-	}
+	)
 	// User override merges over the base file; ExtraFiles (daemon
 	// overlays such as opscontrol) stay last so launcher scalar/map invariants
 	// keep final precedence.
@@ -104,6 +110,26 @@ func (b *DockerComposeBackend) baseArgs() []string {
 		args = append(args, "-f", f)
 	}
 	return args
+}
+
+func (b *DockerComposeBackend) command(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, b.Runtime.Bin, args...)
+	cmd.Env = b.Runtime.Apply(env)
+	return cmd, nil
+}
+
+func (b *DockerComposeBackend) engineCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, b.Runtime.ContainerBin(), args...)
+	cmd.Env = b.Runtime.Apply(env)
+	return cmd, nil
 }
 
 type workloadRun struct {
@@ -277,8 +303,7 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 		"up", "-d", "--no-build", "--no-recreate", "--wait",
 		"--wait-timeout", fmt.Sprintf("%d", b.WaitTimeoutSeconds),
 	)
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	cmd.Env, err = ComposeCommandEnv()
+	cmd, err := b.command(ctx, args...)
 	if err != nil {
 		return Handle{}, err
 	}
@@ -330,7 +355,10 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 		"--filter", "label=decepticon.run=" + run.runID,
 		"--filter", "label=decepticon.workload=" + workload,
 	}
-	psCmd := exec.CommandContext(ctx, "docker", filterArgs...)
+	psCmd, err := b.engineCommand(ctx, filterArgs...)
+	if err != nil {
+		return err
+	}
 	out, err := psCmd.Output()
 	if err != nil {
 		return fmt.Errorf("list workload containers: %w", err)
@@ -340,11 +368,17 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 		b.runs.Delete(workload)
 		return nil
 	}
-	stopCmd := exec.CommandContext(ctx, "docker", append([]string{"stop"}, containers...)...)
+	stopCmd, err := b.engineCommand(ctx, append([]string{"stop"}, containers...)...)
+	if err != nil {
+		return err
+	}
 	if out, err := stopCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("stop workload containers: %w: %s", err, strings.TrimSpace(string(out)))
 	}
-	rmCmd := exec.CommandContext(ctx, "docker", append([]string{"rm", "-f"}, containers...)...)
+	rmCmd, err := b.engineCommand(ctx, append([]string{"rm", "-f"}, containers...)...)
+	if err != nil {
+		return err
+	}
 	if out, err := rmCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("remove workload containers: %w: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -381,9 +415,7 @@ func (b *DockerComposeBackend) listServices(ctx context.Context, profile string)
 		args = append(args, "--profile", profile)
 	}
 	args = append(args, "config", "--services")
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	var err error
-	cmd.Env, err = ComposeCommandEnv()
+	cmd, err := b.command(ctx, args...)
 	if err != nil {
 		return nil, err
 	}

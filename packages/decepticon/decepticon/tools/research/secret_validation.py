@@ -4,8 +4,9 @@ Extends :mod:`secret_scanner`'s regex library with additional patterns for
 config files, env files, terraform state, shell history, and other non-JS
 sources.  Provides confidence scoring and automatic KG promotion.
 
-Validators reach out to issuing APIs only when the engagement RoE permits
-live probes (checked via ``roe_allows``).  The module never stores raw
+Validators reach out to issuing APIs only when a configured engagement
+RoE exists (``_roe_gate.engagement_roe_configured``); without one they
+pattern-match only and never probe.  The module never stores raw
 secrets — redacted forms (first 4 + last 4 chars) are used everywhere.
 """
 
@@ -22,6 +23,7 @@ from typing import Any, Awaitable, Callable
 import httpx
 from langchain_core.tools import tool
 
+from decepticon.tools.research._roe_gate import engagement_roe_configured
 from decepticon.tools.research._state import _json, _load, _save
 from decepticon.tools.research.secret_scanner import (
     _VALIDATORS,
@@ -297,6 +299,10 @@ async def _classify_extended(
     pattern_name: str, secret: str
 ) -> tuple[ConfidenceLevel, dict[str, Any]]:
     """Resolve confidence and scope info for a single matched secret."""
+    if not engagement_roe_configured():
+        return ConfidenceLevel.PATTERN_MATCH, {
+            "roe": "unconfigured; live probe skipped (fail-closed)"
+        }
     # Check extended validators first (they return rich results).
     if pattern_name in _EXTENDED_VALIDATORS:
         async with httpx.AsyncClient(

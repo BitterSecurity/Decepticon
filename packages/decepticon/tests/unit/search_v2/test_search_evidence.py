@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from deepagents.backends import FilesystemBackend
@@ -9,17 +10,21 @@ from decepticon.artifacts import (
     ArtifactKind,
     ArtifactRegistry,
     CommitRequest,
+    DraftUpdate,
     commit,
     create,
     list_artifacts,
+    update_draft,
 )
 from decepticon.middleware.artifact_tools import persist_artifacts
 from decepticon.middleware.search_evidence import (
     ProofContext,
     SpecialistHandoff,
+    candidate_handoff_baselines,
     import_specialist_edits,
     qualifying_findings,
     scoped_backend,
+    verified_candidate,
 )
 
 SCOPE = "a" * 64
@@ -138,3 +143,282 @@ def test_verifier_import_when_edit_is_outside_assignment(tmp_path: Path) -> None
         ),
     )
     assert list_artifacts(result)[0].revision == 1
+
+
+def test_candidate_attestation_requires_new_verifier_reference(tmp_path: Path) -> None:
+    registry, backend = candidate(tmp_path)
+    hypothesis = ArtifactDraft(
+        kind=ArtifactKind.HYPOTHESIS,
+        title="Alternate path",
+        slug="alternate-path",
+        body="A specific path and expected behavior.",
+        metadata={"status": "open"},
+    )
+    registry = create(registry, hypothesis, "hypothesis")
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=0,
+            operation_key="hypothesis-commit",
+            reason="candidate",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    reference = {
+        "document_uuid": str(item.document_uuid),
+        "revision": item.revision + 1,
+        "content_hash": list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0].content_hash,
+    }
+    finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    baselines = candidate_handoff_baselines(registry, backend, finding.current_path)
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_status": "unverified"',
+        '"verification_status": "verified"',
+    )
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_rationale": "pending"',
+        '"verification_rationale": "Reproduced the candidate with matched control"',
+    )
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        '"result_kind": "vulnerability"',
+        '"candidate_verification": ' + json.dumps(reference) + '\n"result_kind": "vulnerability"',
+    )
+    handoff = SpecialistHandoff(
+        context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
+        assignment=finding.current_path,
+        scope_digest=SCOPE,
+        baseline_hashes=baselines,
+    )
+    unstamped = import_specialist_edits(
+        registry, backend, handoff.model_copy(update={"baseline_hashes": ()})
+    )
+    assert (
+        "__decepticon_candidate_attestation"
+        not in list_artifacts(unstamped, ArtifactKind.FINDING)[0].revisions[-1].draft.metadata
+    )
+    verified = import_specialist_edits(registry, backend, handoff)
+    assert import_specialist_edits(verified, backend, handoff) == verified
+    verified_item = list_artifacts(verified, ArtifactKind.HYPOTHESIS)[0]
+    closed = update_draft(
+        verified,
+        DraftUpdate(
+            document_uuid=item.document_uuid,
+            expected_draft_version=verified_item.draft_version,
+            draft=hypothesis.model_copy(update={"metadata": {"status": "independently_verified"}}),
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    closed = commit(
+        closed,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=1,
+            operation_key="hypothesis-verified",
+            reason="independent verdict",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    assert verified_candidate(
+        closed,
+        backend,
+        list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+    assert not verified_candidate(
+        closed,
+        backend,
+        list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="another-run"),
+    )
+    assert not verified_candidate(
+        closed,
+        backend,
+        list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest="b" * 64, run_id="run"),
+    )
+    assert not verified_candidate(
+        closed,
+        backend,
+        list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE),
+    )
+    assert verified_candidate(
+        ArtifactRegistry.model_validate_json(closed.model_dump_json()),
+        backend,
+        list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+    changed = update_draft(
+        closed,
+        DraftUpdate(
+            document_uuid=item.document_uuid,
+            expected_draft_version=list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0].draft_version,
+            draft=hypothesis.model_copy(
+                update={
+                    "body": "A different claim.",
+                    "metadata": {"status": "independently_verified"},
+                }
+            ),
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    assert not verified_candidate(
+        changed,
+        backend,
+        list_artifacts(changed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+    changed = commit(
+        changed,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=2,
+            operation_key="changed-claim",
+            reason="new claim",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    assert not verified_candidate(
+        changed,
+        backend,
+        list_artifacts(changed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+
+    finding = list_artifacts(closed, ArtifactKind.FINDING)[0]
+    backend.write("/workspace/" + finding.current_path, finding.revisions[-1].markdown)
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        "Private document disclosed.",
+        "Private document disclosed to another tenant.",
+    )
+    reported = import_specialist_edits(
+        closed,
+        backend,
+        SpecialistHandoff(
+            context=ActorContext(actor="run:reporter-task", role="finding_reporter"),
+            assignment=finding.current_path,
+            scope_digest=SCOPE,
+        ),
+    )
+    assert not verified_candidate(
+        reported,
+        backend,
+        list_artifacts(reported, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+
+    backend.write("/workspace/" + finding.current_path, finding.revisions[-1].markdown)
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_rationale": "Reproduced the candidate with matched control"',
+        '"verification_rationale": "Reconfirmed evidence but did not renew candidate attestation"',
+    )
+    revised = import_specialist_edits(closed, backend, handoff)
+    assert (
+        "__decepticon_candidate_attestation"
+        not in list_artifacts(revised, ArtifactKind.FINDING)[0].revisions[-1].draft.metadata
+    )
+    assert not verified_candidate(
+        revised,
+        backend,
+        list_artifacts(revised, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+
+    backend.edit("/workspace/findings/evidence/proof.http", "Other test tenant document", "Changed")
+    assert not verified_candidate(
+        closed,
+        backend,
+        list_artifacts(closed, ArtifactKind.HYPOTHESIS)[0],
+        ProofContext(scope_digest=SCOPE, run_id="run"),
+    )
+
+
+def test_prefilled_candidate_reference_cannot_become_verifier_attestation(tmp_path: Path) -> None:
+    registry, backend = candidate(tmp_path)
+    hypothesis = ArtifactDraft(
+        kind=ArtifactKind.HYPOTHESIS,
+        title="Alternate path",
+        slug="alternate-path",
+        body="Candidate claim.",
+        metadata={"status": "independently_verified"},
+    )
+    registry = create(registry, hypothesis, "hypothesis")
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=item.document_uuid,
+            expected_revision=0,
+            operation_key="hypothesis-commit",
+            reason="candidate",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    item = list_artifacts(registry, ArtifactKind.HYPOTHESIS)[0]
+    finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    reference = {
+        "document_uuid": str(item.document_uuid),
+        "revision": item.revision,
+        "content_hash": item.content_hash,
+    }
+    metadata = {
+        **finding.draft.metadata,
+        "candidate_verification": reference,
+        "__decepticon_candidate_attestation": {
+            "version": 1,
+            "candidate": reference,
+            "claim_sha256": "0" * 64,
+        },
+    }
+    registry = update_draft(
+        registry,
+        DraftUpdate(
+            document_uuid=finding.document_uuid,
+            expected_draft_version=finding.draft_version,
+            draft=finding.draft.model_copy(update={"metadata": metadata}),
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=finding.document_uuid,
+            expected_revision=1,
+            operation_key="prefill",
+            reason="producer prefill",
+        ),
+        ActorContext(actor="decepticon", role="decepticon"),
+    )
+    finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+    backend.write("/workspace/" + finding.current_path, finding.revisions[-1].markdown)
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_status": "unverified"',
+        '"verification_status": "verified"',
+    )
+    backend.edit(
+        "/workspace/" + finding.current_path,
+        '"verification_rationale": "pending"',
+        '"verification_rationale": "Reproduced the claim and control"',
+    )
+    imported = import_specialist_edits(
+        registry,
+        backend,
+        SpecialistHandoff(
+            context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
+            assignment=finding.current_path,
+            scope_digest=SCOPE,
+        ),
+    )
+    latest = list_artifacts(imported, ArtifactKind.FINDING)[0].revisions[-1]
+    assert "__decepticon_candidate_attestation" not in latest.draft.metadata
+    assert not verified_candidate(
+        imported, backend, item, ProofContext(scope_digest=SCOPE, run_id="run")
+    )

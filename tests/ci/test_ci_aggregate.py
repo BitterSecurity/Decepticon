@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -13,11 +14,14 @@ import unittest
 from pathlib import Path
 from typing import ClassVar
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 HISTORICAL_COMMIT = "be0892d55187c2ebb9ee24109020558241eaab14"
 HISTORICAL = False
 JOBS = (
     "changes",
+    "rust",
     "compose-validate",
     "python",
     "cli",
@@ -81,11 +85,11 @@ class CiAggregateTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.script = aggregate_script(HISTORICAL)
 
-    def assert_outcome(self, payload: str, expected: bool) -> None:
+    def assert_outcome(self, payload: str, expected: bool, *, rust_selected: str = "false") -> None:
         result = subprocess.run(
             ["bash", "-e", "-c", self.script],
             cwd=ROOT,
-            env={**os.environ, "RESULTS": payload},
+            env={**os.environ, "RESULTS": payload, "RUST_SELECTED": rust_selected},
             capture_output=True,
             text=True,
             timeout=5,
@@ -93,6 +97,48 @@ class CiAggregateTests(unittest.TestCase):
         if result.returncode in (126, 127):
             raise RuntimeError("Aggregation shell could not execute a required command")
         self.assertEqual(result.returncode == 0, expected, result.stdout + result.stderr)
+
+    def test_rust_source_selects_lane_and_required_status(self) -> None:
+        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+        steps = workflow["jobs"]["changes"]["steps"]
+        app = next(step for step in steps if step.get("id") == "app")
+        filters = yaml.safe_load(app["with"]["filters"])
+        rust_paths = filters["rust"]
+        for path in (
+            "runtime/quantum-agent/src/bin/server.rs",
+            "runtime/quantum-agent/Cargo.lock",
+            "containers/quantum-agent.Dockerfile",
+            ".github/workflows/ci.yml",
+        ):
+            self.assertTrue(any(fnmatch.fnmatchcase(path, pattern) for pattern in rust_paths), path)
+        self.assertFalse(
+            any(fnmatch.fnmatchcase("clients/cli/src/index.ts", pattern) for pattern in rust_paths)
+        )
+        self.assertIn("rust", workflow["jobs"]["ci-ok"]["needs"])
+        rust_job = workflow["jobs"]["rust"]
+        self.assertEqual(rust_job["if"], "needs.changes.outputs.rust == 'true'")
+        self.assertEqual(rust_job["needs"], "changes")
+
+        results = {job: {"result": "success"} for job in JOBS}
+        results["rust"] = {"result": "skipped"}
+        self.assert_outcome(json.dumps(results), False, rust_selected="true")
+        self.assert_outcome(json.dumps(results), True, rust_selected="false")
+        results["rust"] = {"result": "failure"}
+        self.assert_outcome(json.dumps(results), False, rust_selected="true")
+        results["rust"] = {"result": "success"}
+        self.assert_outcome(json.dumps(results), True, rust_selected="true")
+        self.assert_outcome(json.dumps(results), False, rust_selected="")
+
+    def test_runtime_scripts_and_config_select_python_lane(self) -> None:
+        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+        steps = workflow["jobs"]["changes"]["steps"]
+        app = next(step for step in steps if step.get("id") == "app")
+        filters = yaml.safe_load(app["with"]["filters"])
+        python_paths = filters["python"]
+        for path in ("scripts/install.sh", "scripts/changelog/sync.py", "config/litellm.yaml"):
+            self.assertTrue(
+                any(fnmatch.fnmatchcase(path, pattern) for pattern in python_paths), path
+            )
 
     def test_success_and_intentional_scope_skips(self) -> None:
         for status in ("success", "skipped"):

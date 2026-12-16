@@ -27,6 +27,7 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/openshell"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/starprompt"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
@@ -244,16 +245,18 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		os.Unsetenv("DECEPTICON_DESKTOP_API_KEY")
 	}
 
-	ui.Info("[2/5] Check · verifying Docker and Compose")
-	// Verify Docker is available
-	if _, err := exec.LookPath("docker"); err != nil {
-		return fmt.Errorf("Docker is not installed or not in PATH. Install from https://docs.docker.com/get-docker/")
+	ui.Info("[2/5] Check · verifying container runtime and Compose")
+	selectedRuntime, err := containerruntime.Detect()
+	if err != nil {
+		return fmt.Errorf("container runtime unavailable: %w", err)
 	}
-	// Verify Docker Compose V2
-	if err := checkComposeVersion(cmd.Context(), func(ctx context.Context) ([]byte, error) {
-		return exec.CommandContext(ctx, "docker", "compose", "version").CombinedOutput()
+	composeCommand := append(append([]string{}, selectedRuntime.ComposeArgs...), "version")
+	if err := checkComposeVersion(cmd.Context(), selectedRuntime.Name, func(ctx context.Context) ([]byte, error) {
+		probe := exec.CommandContext(ctx, selectedRuntime.Bin, composeCommand...)
+		probe.Env = selectedRuntime.Apply(os.Environ())
+		return probe.CombinedOutput()
 	}); errors.Is(err, errComposeProbeTimeout) {
-		ui.Info("Docker Compose version discovery is slow; checking the actual startup command.")
+		ui.Info("Compose version discovery is slow; checking the actual startup command.")
 	} else if err != nil {
 		return err
 	}
@@ -442,7 +445,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 
 	// 5. Start services
-	c := compose.New()
+	c := compose.NewWithRuntime(selectedRuntime)
 	if desktopRuntime != nil {
 		overlay, err := writeDesktopRuntimeOverlay(home, desktopRuntime)
 		if err != nil {

@@ -41,7 +41,9 @@ async def _run(url: str = "https://target.test/") -> dict[str, Any]:
 
 
 def _audit_rules() -> MachineEnforcement:
-    return MachineEnforcement()
+    # A configured ruleset must carry a nonempty in_scope allowlist; the
+    # zero value is unconfigured and refuses egress (issue #1446).
+    return MachineEnforcement.from_dict({"in_scope": ["target.test"]})
 
 
 # ── Header engine ────────────────────────────────────────────────────────

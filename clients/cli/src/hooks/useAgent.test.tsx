@@ -31,7 +31,7 @@ vi.mock("../utils/threadStore.js", () => ({
 }));
 
 vi.mock("../commands/rolePurpose.js", () => ({
-  rolePurpose: vi.fn(async (role: string) => role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
+  rolePurpose: vi.fn(async (role: string) => role === "decepticon_intake" ? "intake" : role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
 }));
 
 vi.mock("../commands/assistantGraph.js", () => ({
@@ -74,6 +74,8 @@ describe("useAgent — engagement handoff lifecycle", () => {
     delete process.env.DECEPTICON_THREAD_ID;
     mockState.client = createMockClient();
     ({ useAgent } = await import("./useAgent.js"));
+    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
+    vi.mocked(assistantGraphRegistered).mockReset().mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -268,6 +270,106 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.events.some((e) => e.content === "BLUE-ONLY-EVENT")).toBe(false);
   });
 
+  it("starts intake on its own thread without approval or execution configuration", async () => {
+    const client = mockState.client!;
+    client.threads.create
+      .mockResolvedValueOnce({ thread_id: "plan-thread" })
+      .mockResolvedValueOnce({ thread_id: "intake-thread" });
+    const { assertRedApproved } = await import("../commands/planMode.js");
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("Plan an authorized review"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    const planningThread = result.current.threadId;
+    await act(async () => { await result.current.selectAssistant("decepticon_intake"); });
+    act(() => result.current.submit("Assess example.com"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.threadId).not.toBe(planningThread);
+    expect(client.threads.create).toHaveBeenCalledTimes(2);
+    const intakeRun = client.runs.stream.mock.calls.at(-1);
+    expect(intakeRun?.[1]).toBe("decepticon_intake");
+    expect(intakeRun?.[2]).not.toHaveProperty("config");
+    expect(intakeRun?.[2].input).toEqual({ messages: [{ role: "user", content: "Assess example.com" }] });
+    expect(assertRedApproved).not.toHaveBeenCalled();
+  });
+
+  it("keeps the current conversation when intake is absent from the server", async () => {
+    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("Plan this review"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    const previousThread = result.current.threadId;
+    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
+    const commit = vi.fn(async () => {});
+
+    await act(async () => {
+      expect(await result.current.selectAssistant("decepticon_intake", commit)).toBe(false);
+    });
+
+    expect(result.current.assistantId).toBe("soundwave");
+    expect(result.current.threadId).toBe(previousThread);
+    expect(result.current.error).toMatch(/Intake.*not registered/i);
+    expect(commit).not.toHaveBeenCalled();
+    expect(assistantGraphRegistered).toHaveBeenCalledWith("decepticon_intake", "http://localhost:2024");
+  });
+
+  it("blocks an environment-selected intake prompt before creating a thread when the graph is absent", async () => {
+    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
+    const { assertRedApproved } = await import("../commands/planMode.js");
+    vi.stubEnv("DECEPTICON_ASSISTANT_ID", "decepticon_intake");
+    vi.resetModules();
+    const { useAgent: useIntakeAgent } = await import("./useAgent.js");
+    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
+    const { result } = renderHook(() => useIntakeAgent());
+
+    act(() => result.current.submit("Assess example.com"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+
+    expect(result.current.error).toMatch(/Intake.*not registered/i);
+    expect(mockState.client!.threads.create).not.toHaveBeenCalled();
+    expect(mockState.client!.runs.stream).not.toHaveBeenCalled();
+    expect(assertRedApproved).not.toHaveBeenCalled();
+  });
+
+  it("keeps a current thread when an unavailable intake session cannot be restored", async () => {
+    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
+    const store = await import("../utils/threadStore.js");
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("Plan this review"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    const previousThread = result.current.threadId;
+    vi.mocked(store.validateThread).mockResolvedValueOnce({
+      threadId: "saved-intake", assistantId: "decepticon_intake", engagementName: "eng-abc",
+      workspacePath: "/tmp/ws", legacyMetadata: false, title: "Interview", lastUsed: "2026-12-16",
+    });
+    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
+
+    await act(async () => { result.current.resume("saved-intake", true); await vi.runAllTimersAsync(); });
+
+    expect(result.current.assistantId).toBe("soundwave");
+    expect(result.current.threadId).toBe(previousThread);
+    expect(mockState.client!.threads.getState).not.toHaveBeenCalled();
+    expect(result.current.events.at(-1)?.content).toMatch(/Intake.*not registered/i);
+  });
+
+  it("blocks startup restoration of an intake thread when the server lacks its graph", async () => {
+    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
+    const store = await import("../utils/threadStore.js");
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-intake");
+    vi.mocked(store.validateThread).mockResolvedValueOnce({
+      threadId: "saved-intake", assistantId: "decepticon_intake", engagementName: "eng-abc",
+      workspacePath: "/tmp/ws", legacyMetadata: false, title: "Interview", lastUsed: "2026-12-16",
+    });
+    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
+    const { result } = renderHook(() => useAgent());
+
+    await act(async () => { await vi.runAllTimersAsync(); });
+
+    expect(result.current.threadId).toBeNull();
+    expect(result.current.isRestoring).toBe(false);
+    expect(result.current.error).toMatch(/Session restore failed: Intake.*not registered/i);
+    expect(mockState.client!.threads.getState).not.toHaveBeenCalled();
+  });
+
   it("refuses to switch to Blue when the autobot graph is not registered on the server", async () => {
     // Given a server without an autobot graph (e.g. the Rust Quantum
     // server's closed registry, issue #1301).
@@ -401,6 +503,25 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.activeQuestion?.sourceId).toBe("restore-q");
     expect(result.current.runState).toBe("paused");
     expect(result.current.events.map(event => event.content)).toEqual(["previous request", "previous answer"]);
+  });
+
+  it("restores an intake conversation and continues without Red approval or execution config", async () => {
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-intake");
+    const store = await import("../utils/threadStore.js");
+    vi.mocked(store.validateThread).mockResolvedValueOnce({ threadId: "saved-intake", assistantId: "decepticon_intake", lastUsed: "today", title: "Scope interview", engagementName: "eng-abc", workspacePath: "/workspace", legacyMetadata: false });
+    mockState.client!.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "Review example.com" }, { type: "ai", content: "What time window is authorized?" }] }, tasks: [] });
+    const { assertRedApproved } = await import("../commands/planMode.js");
+    const { result } = renderHook(() => useAgent());
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current).toMatchObject({ assistantId: "decepticon_intake", threadId: "saved-intake" });
+    expect(result.current.events.map(event => event.content)).toEqual(["Review example.com", "What time window is authorized?"]);
+    act(() => result.current.submit("Tuesday afternoon"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(mockState.client!.runs.stream).toHaveBeenCalledWith("saved-intake", "decepticon_intake", expect.objectContaining({
+      input: { messages: [{ role: "user", content: "Tuesday afternoon" }] },
+    }));
+    expect(mockState.client!.runs.stream.mock.calls.at(-1)?.[2]).not.toHaveProperty("config");
+    expect(assertRedApproved).not.toHaveBeenCalled();
   });
 
   describe("saved Blue resume", () => {

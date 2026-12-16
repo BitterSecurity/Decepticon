@@ -24,6 +24,7 @@ from decepticon.artifacts import (
 )
 from decepticon.middleware.artifact_backend import ArtifactFilesystemBackend
 from decepticon.middleware.filesystem import _rebind_sandbox_per_run
+from decepticon.middleware.search_policy import TERMINAL_CANDIDATE_STATUS_TEXT
 
 
 def registry_from_state(raw: str | None) -> ArtifactRegistry:
@@ -103,7 +104,9 @@ def publish_artifact(
 
 def build_artifact_tools(backend: BackendProtocol) -> list[BaseTool]:
     @tool(
-        description="Create a UUID document draft. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Names and numbers are system assigned. Commit separately at a handoff; do not create a file per informational result."
+        description="Create a UUID document draft. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Names and numbers are system assigned. For hypothesis and attack_plan, metadata.status records the candidate state; use "
+        + TERMINAL_CANDIDATE_STATUS_TEXT
+        + " only when evidence supports a terminal outcome. Commit separately at a handoff; do not create a file per informational result."
     )
     def create_artifact(
         draft: ArtifactDraft, operation_key: str, runtime: ToolRuntime
@@ -117,7 +120,9 @@ def build_artifact_tools(backend: BackendProtocol) -> list[BaseTool]:
             return artifact_tool_error(error, runtime)
 
     @tool(
-        description="Edit a working draft by UUID and expected_draft_version. Many edits remain one draft. Preserve evidence and use links with UUIDs; a pinned link needs revision and content_hash."
+        description="Edit a working draft by UUID and expected_draft_version. Many edits remain one draft. Preserve evidence and use links with UUIDs; a pinned link needs revision and content_hash. To resolve a hypothesis or attack_plan for search_exhausted, set metadata.status to "
+        + TERMINAL_CANDIDATE_STATUS_TEXT
+        + " when the evidence supports it, then commit the edit."
     )
     def edit_artifact(update: DraftUpdate, runtime: ToolRuntime) -> Command[str]:
         try:

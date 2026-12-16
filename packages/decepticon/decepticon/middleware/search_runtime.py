@@ -38,10 +38,12 @@ from decepticon.middleware.artifact_tools import (
 )
 from decepticon.middleware.search_evidence import (
     SpecialistHandoff,
+    candidate_handoff_baselines,
     import_specialist_edits,
     scoped_backend,
 )
 from decepticon.middleware.search_policy import (
+    TERMINAL_CANDIDATE_STATUS_TEXT,
     SearchContractError,
     SearchSession,
     current_events,
@@ -99,6 +101,7 @@ _DOCUMENT_WRITERS = frozenset(
         "report_drafter",
     }
 )
+_VERIFIER_WRITERS = frozenset({"verifier", "finding_verifier", "validator", "bugclaw_validator"})
 
 
 def merge_recovery_events(
@@ -108,7 +111,7 @@ def merge_recovery_events(
     return {**(left or {}), **(right or {})}
 
 
-_POLICY = """<artifact-search-v2>
+_POLICY = f"""<artifact-search-v2>
 Greetings, explanations and read-only status questions are conversational turns,
 not instructions to start or finish an assessment. Answer them without mission
 bootstrap or target-facing work. A conversational answer leaves the search pending;
@@ -120,10 +123,19 @@ Use create_artifact/edit_artifact for working drafts, commit_artifact at a plan,
 experiment, verification or publication milestone; inspect_artifacts to reuse work.
 HYP_01_title.md hypotheses, AP_01_title.md candidate paths and PATH_01_title.md
 executed paths have UUID links. Preserve supported/refuted/unresolved hypotheses.
+For search_exhausted, every hypothesis and attack_plan must have a committed
+metadata.status of {TERMINAL_CANDIDATE_STATUS_TEXT}. Supported or
+unresolved candidates remain valid during the search, but cannot close it.
+Use edit_artifact to record the evidence-backed status and commit_artifact to
+save each changed candidate before retrying finalize_search.
 Informational observations, negatives, blocked and untested coverage belong to
 info_entry records in one information log; only vulnerabilities get finding files.
 The orchestrator is the single registry writer. Specialists edit their assigned
 committed finding in place; runtime imports verifier/reporter edits with their role.
+For a candidate marked independently_verified, dispatch finding_verifier with the
+current committed HYP/AP UUID, revision, content hash, specific claim and finding
+path. The verifier must newly add candidate_verification to that finding after
+independently checking the claim; a prefilled reference is not an attestation.
 Never overwrite raw evidence: capture a new file for each independent experiment.
 After every specialist return inspect recon, prior experiments, HYP/AP/PATH and
 current reviewed research facts. Reuse capabilities and negative results, propose
@@ -335,6 +347,15 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                 status="error",
             )
         if request.tool_call["name"] == "task":
+            if (
+                request.tool_call["args"].get("subagent_type") in _VERIFIER_WRITERS
+                and len(calls) > 1
+            ):
+                return ToolMessage(
+                    content="Serialize verifier tasks separately from all other tool calls.",
+                    tool_call_id=request.tool_call["id"],
+                    status="error",
+                )
             session = SearchSession.model_validate_json(request.state["search_state"])
             recovery = request.state.get("search_recovery_events", {})
             if any(
@@ -383,7 +404,10 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         return None
 
     def _returned(
-        self, request: ToolCallRequest, result: ToolMessage | Command[str]
+        self,
+        request: ToolCallRequest,
+        result: ToolMessage | Command[str],
+        baseline_hashes: tuple[tuple[str, str], ...] = (),
     ) -> ToolMessage | Command[str]:
         if request.tool_call["name"] == "publish_artifacts":
             if isinstance(result, Command) and result.update:
@@ -456,6 +480,7 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                     ),
                     assignment=json.dumps(args),
                     scope_digest=get_config().get("configurable", {}).get("research_scope_digest"),
+                    baseline_hashes=baseline_hashes,
                 ),
             )
             if imported != registry:
@@ -514,7 +539,15 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         if not self._enabled(request.state):
             return handler(request)
         error = self._guard(request)
-        return error if error else self._returned(request, handler(request))
+        if error:
+            return error
+        try:
+            baselines = self._verifier_baselines(request)
+        except ArtifactError as error:
+            return ToolMessage(
+                content=str(error), tool_call_id=request.tool_call["id"], status="error"
+            )
+        return self._returned(request, handler(request), baselines)
 
     async def awrap_tool_call(
         self,
@@ -526,8 +559,26 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         error = self._guard(request)
         if error:
             return error
+        try:
+            baselines = await to_thread.run_sync(self._verifier_baselines, request)
+        except ArtifactError as error:
+            return ToolMessage(
+                content=str(error), tool_call_id=request.tool_call["id"], status="error"
+            )
         result = await handler(request)
-        return await to_thread.run_sync(self._returned, request, result)
+        return await to_thread.run_sync(self._returned, request, result, baselines)
+
+    def _verifier_baselines(self, request: ToolCallRequest) -> tuple[tuple[str, str], ...]:
+        if (
+            request.tool_call["name"] != "task"
+            or request.tool_call["args"].get("subagent_type") not in _VERIFIER_WRITERS
+        ):
+            return ()
+        return candidate_handoff_baselines(
+            registry_from_state(request.state.get("artifact_registry")),
+            scoped_backend(self.backend, request.state.get("workspace_path")),
+            json.dumps(request.tool_call["args"]),
+        )
 
 
 def get_search_middleware(

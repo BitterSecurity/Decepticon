@@ -34,7 +34,6 @@ type Compose struct {
 // runtime is reachable so existing tests and dev workflows that don't
 // have Podman installed keep working unchanged.
 func New() *Compose {
-	home := config.DecepticonHome()
 	rt, err := runtime.Detect()
 	if err != nil {
 		// No runtime available right now — fall back to assuming
@@ -43,6 +42,13 @@ func New() *Compose {
 		// System Check surfaces it well before reaching here.
 		rt = runtime.Runtime{Name: "docker", Bin: "docker", ComposeArgs: []string{"compose"}}
 	}
+	return NewWithRuntime(rt)
+}
+
+// NewWithRuntime keeps the runtime selected by startup preflight for every
+// subsequent Compose operation, including the Quantum Rust service profile.
+func NewWithRuntime(rt runtime.Runtime) *Compose {
+	home := config.DecepticonHome()
 	return &Compose{
 		Home:        home,
 		ComposeFile: filepath.Join(home, "docker-compose.yml"),
@@ -375,7 +381,7 @@ func (c *Compose) RunInteractive(profiles []string, service string, env map[stri
 // versions.
 func (c *Compose) CleanScratch() {
 	cmd := exec.Command(
-		c.Runtime.Bin,
+		c.Runtime.ContainerBin(),
 		"exec",
 		ContainerName("sandbox"),
 		"rm",
@@ -404,7 +410,7 @@ func (c *Compose) RemoveOrphanedCLI() {
 	if stack != "" {
 		prefix = "decepticon-" + stack
 	}
-	ps := exec.Command(c.Runtime.Bin, "ps", "-aq", "--filter", fmt.Sprintf("name=^%s-cli", prefix))
+	ps := exec.Command(c.Runtime.ContainerBin(), "ps", "-aq", "--filter", fmt.Sprintf("name=^%s-cli", prefix))
 	env, err := c.composeEnv()
 	if err != nil {
 		return
@@ -416,7 +422,7 @@ func (c *Compose) RemoveOrphanedCLI() {
 	}
 	ids := strings.Fields(strings.TrimSpace(string(out)))
 	for _, id := range ids {
-		rm := exec.Command(c.Runtime.Bin, "rm", "-f", id)
+		rm := exec.Command(c.Runtime.ContainerBin(), "rm", "-f", id)
 		rm.Env = env
 		_ = rm.Run()
 	}

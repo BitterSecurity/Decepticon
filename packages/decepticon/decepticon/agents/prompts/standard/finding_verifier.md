@@ -45,6 +45,13 @@ evidence, body and unrelated frontmatter keys. Update the same finding's YAML:
   vulnerability, correct `result_kind: vulnerability`, retain `report_status: draft`
   and document the original negative and fresh proof in this rationale; the reporter
   must reconcile the body before it can be complete.
+- If the assignment asks you to verify a registered HYPOTHESIS or ATTACK_PLAN,
+  inspect that candidate's current committed UUID, revision and content hash. Only
+  after independently confirming its specific claim, add a NEW
+  `candidate_verification` YAML object with `document_uuid`, `revision` and
+  `content_hash` to this finding. A reference already present when you received
+  the finding does not record your decision; remove it if you cannot confirm the
+  candidate. For a later verification, use a new committed candidate revision.
 
 Return finding ID, verdict and evidence paths. Never silently drop a rejected,
 negative or unverified finding. Do not claim a blocked request proves that no backend
