@@ -284,9 +284,13 @@ impl WorkSandboxResolver {
             .list_all_workspaces(ListOptions::default())
             .await
             .map_err(|_| "OpenShell work workspace inventory unavailable".to_string())?;
-        let workspace = workspaces
+        let mut matches = workspaces
             .iter()
-            .find(|entry| entry.name == identity.openshell_workspace);
+            .filter(|entry| entry.name == identity.openshell_workspace);
+        let workspace = matches.next();
+        if matches.next().is_some() {
+            return Err("OpenShell work workspace inventory is ambiguous".into());
+        }
         let Some(workspace) = workspace else {
             return Ok(WorkSandboxInventory::MissingWorkspace);
         };
