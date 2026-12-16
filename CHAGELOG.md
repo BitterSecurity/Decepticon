@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed work-owned Quantum tool adapters ([PR pending]): route file, bash, browser and finding-verification tools through the exact claimed work's OpenShell binding and its private `/workspace`. Reject missing, host and nested graph workspace paths before using the bound daemon. Existing local API adapters are unchanged. This does not expose desktop Start or replace the sandbox's Python bridge; Cargo and native verification remain pending. [Design](docs/design/chat-work-tool-adapters.md) and [verification](docs/verification/chat-work-tool-adapters-20261216.md).
+
 - Proposed durable desktop work run completion ([PR #1424](https://github.com/BitterSecurity/Decepticon/pull/1424)): after a successful Quantum invocation and event drain, write a completion event and move the exact claimed generation to `ended` in one protected SQLite transaction. The transition requires an invocation start marker and rejects duplicate or stale completion. Cargo and native verification remain pending. [Design](docs/design/chat-work-run-terminal.md) and [verification](docs/verification/chat-work-run-terminal-20261216.md).
 
 - Proposed native run history view ([PR #1423](https://github.com/BitterSecurity/Decepticon/pull/1423)): reopen a local work and read its latest run state and bounded, work-scoped assistant, progress, finding, evidence, and status events through the private work server. The browser preview supplies no synthetic findings. This adds no Start action or agent execution. [Design](docs/design/chat-work-run-observation-ui.md) and [verification](docs/verification/chat-work-run-observation-ui-20261216.md).
