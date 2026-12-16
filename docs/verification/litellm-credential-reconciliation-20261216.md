@@ -1,6 +1,6 @@
 # LiteLLM subscription credential reconciliation — local evidence
 
-Status: proposed work for [issue #1404](https://github.com/BitterSecurity/Decepticon/issues/1404), stacked on [PR #1409](https://github.com/BitterSecurity/Decepticon/pull/1409). No OSS release or deployment.
+Status: [draft PR #1410](https://github.com/BitterSecurity/Decepticon/pull/1410) for [issue #1404](https://github.com/BitterSecurity/Decepticon/issues/1404), stacked on [PR #1409](https://github.com/BitterSecurity/Decepticon/pull/1409). No OSS release or deployment.
 
 ## Cause and boundary
 
