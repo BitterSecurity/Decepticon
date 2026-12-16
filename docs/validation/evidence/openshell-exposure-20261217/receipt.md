@@ -50,8 +50,9 @@ corrections. No release or deployment is implied.
   `cannot measure cgroup memory ... incomplete cgroup memory data`. The
   process cgroup path was being appended to the mount point without accounting
   for the cgroup mount root. A failing fixture was committed first. The fix
-  maps the process path through `/proc/self/mountinfo`, then checks the visible
-  process node and ancestors. Focused tests, full `go test ./... -count=1`,
+  maps the process path through `/proc/self/mountinfo`, including namespace
+  membership `/` on a non-root mount, then checks the visible process node
+  and ancestors. Focused tests, full `go test ./... -count=1`,
   Windows amd64 `go test -c` for `internal/infracontrol`, and diff check passed
   locally. The Windows test binary was removed without execution. A mount or
   membership that cannot be mapped still fails closed. Hosted rerun is pending.

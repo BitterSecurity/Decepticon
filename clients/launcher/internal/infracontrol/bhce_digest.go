@@ -139,11 +139,11 @@ func bhceCgroupMemoryAvailable(root, membershipPath, mountinfoPath string) (uint
 	}
 	group = filepath.Clean(group)
 	mountRoot = filepath.Clean(mountRoot)
-	if group != mountRoot && mountRoot != "/" && !strings.HasPrefix(group, mountRoot+"/") {
+	if group != "/" && group != mountRoot && mountRoot != "/" && !strings.HasPrefix(group, mountRoot+"/") {
 		return 0, fmt.Errorf("cgroup process is outside memory mount")
 	}
 	relativeGroup := strings.TrimPrefix(group, mountRoot)
-	if mountRoot == "/" {
+	if mountRoot == "/" || group == "/" {
 		relativeGroup = group
 	}
 	free := uint64(math.MaxUint64)
