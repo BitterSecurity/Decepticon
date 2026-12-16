@@ -32,11 +32,24 @@ def _ensure_dotenv():
         env_file.unlink(missing_ok=True)
 
 
+# Fixture values for the required (${VAR:?…}) secret interpolations.
+_REQUIRED_SECRET_FIXTURES = {
+    "LITELLM_MASTER_KEY": "test-fixture-master-key",
+    "LITELLM_SALT_KEY": "test-fixture-salt-key",
+    "POSTGRES_PASSWORD": "test-fixture-postgres",
+    "NEO4J_PASSWORD": "test-fixture-neo4j",
+    "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
+    "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
+    "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
+    "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
+}
+
+
 def _langgraph_command(env_overrides: dict[str, str]) -> str:
     """Render compose and return the langgraph service's command as a single string."""
     if shutil.which("docker") is None:
         pytest.skip("docker CLI not available")
-    env = {**os.environ, **env_overrides}
+    env = {**os.environ, **_REQUIRED_SECRET_FIXTURES, **env_overrides}
     result = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE), "config"],
         env=env,

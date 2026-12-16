@@ -19,6 +19,7 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
+	"github.com/spf13/cobra"
 )
 
 const legacySaltMarker = "DECEPTICON_LEGACY_LITELLM_SALT"
@@ -28,6 +29,16 @@ var legacyCredentialDefaults = map[string][]string{
 	"LITELLM_SALT_KEY":   {"sk-decepticon-salt-change-me", "sk-decepticon-salt"},
 	"POSTGRES_PASSWORD":  {"decepticon"},
 	"NEO4J_PASSWORD":     {"decepticon-graph"},
+}
+
+// bhceCredentialDefaults are the formerly published BHCE compose defaults.
+// Kept separate from legacyCredentialDefaults: a BHCE-only legacy install
+// must not trigger the main-database credential rotation migration.
+var bhceCredentialDefaults = map[string][]string{
+	"BHCE_POSTGRES_PASSWORD":      {"bhce-decepticon-local"},
+	"BHCE_NEO4J_PASSWORD":         {"decepticon-bhce-graph"},
+	"BHCE_DEFAULT_ADMIN_PASSWORD": {"DecepticonBhceLocal2026!"},
+	"BHCE_JWT_SIGNING_KEY":        {"decepticon-bhce-jwt-signing-key-do-not-use-in-prod-do-not-use-in-prod"},
 }
 
 type credentialMigrationState struct {
@@ -45,12 +56,151 @@ func isLegacyCredential(env map[string]string, key string) bool {
 	if value == "" {
 		return true
 	}
-	for _, fallback := range legacyCredentialDefaults[key] {
-		if value == fallback {
-			return true
+	for _, defaults := range []map[string][]string{legacyCredentialDefaults, bhceCredentialDefaults} {
+		for _, fallback := range defaults[key] {
+			if value == fallback {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// bhceVolumePresence is the result of probing for the pre-existing
+// bhce_neo4j_data volume, used to decide whether rotating a BHCE secret
+// in .env alone is safe.
+type bhceVolumePresence int
+
+const (
+	bhceVolumeAbsent bhceVolumePresence = iota
+	bhceVolumePresent
+	bhceVolumeUnknown
+)
+
+// bhceNeo4jVolumePresenceFn is indirected so tests can stub the probe.
+var bhceNeo4jVolumePresenceFn = defaultBHCENeo4jVolumePresence
+
+// defaultBHCENeo4jVolumePresence inspects the Compose project's
+// bhce_neo4j_data volume. Only a definitive "No such volume" counts as
+// absent; any other failure (daemon unreachable, ...) is unknown, and
+// callers must not rotate destructively on unknown either.
+func defaultBHCENeo4jVolumePresence() bhceVolumePresence {
+	c := compose.New()
+	volume := infracontrol.ComposeProjectName() + "_bhce_neo4j_data"
+	out, err := exec.Command(c.Runtime.Bin, "volume", "inspect", volume).CombinedOutput()
+	if err == nil {
+		return bhceVolumePresent
+	}
+	if strings.Contains(string(out), "No such volume") {
+		return bhceVolumeAbsent
+	}
+	return bhceVolumeUnknown
+}
+
+// ensureBHCECredentials fills missing (or formerly-default) BHCE secrets so
+// compose's required interpolations render on installs predating generated
+// BHCE credentials, and persists the generated values to .env. Existing
+// custom values are kept. The BHCE Postgres role password is repaired to
+// the persisted value by the bhce-postgres-init sidecar on `ad` start.
+//
+// The Neo4j password and the default admin password are the exception:
+// when the bhce_neo4j_data volume already exists it was initialized with
+// the password .env held at first start (often a former published
+// default), and the volume's admin account likewise keeps the password
+// it was created with. Rotating those two in .env alone would strand
+// BHCE: Neo4j would reject the new password, and the admin would keep
+// the old one. So when the volume is present (or its presence cannot be
+// ruled out) ensure keeps the former default for those keys — writing
+// it explicitly when the upgraded .env lacked the key entirely — and
+// warns that rotation must happen inside Neo4j/BHCE with .env updated
+// to match.
+func ensureBHCECredentials(env map[string]string) error {
+	return ensureBHCECredentialsAnnounce(env, true)
+}
+
+// ensureBHCECredentialsAnnounce is ensureBHCECredentials with optional
+// user-facing announcements. The pre-run hook calls it quietly so
+// read-only/JSON commands (doctor, status) never get extra stdout.
+func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
+	missing := false
+	for key := range bhceCredentialDefaults {
+		if isLegacyCredential(env, key) {
+			missing = true
+			break
+		}
+	}
+	if !missing {
+		return nil
+	}
+	secrets, err := config.NewInstallationSecrets()
+	if err != nil {
+		return fmt.Errorf("generate BHCE credentials: %w", err)
+	}
+	generated := map[string]string{
+		"BHCE_POSTGRES_PASSWORD":      secrets.BhcePostgresPassword,
+		"BHCE_NEO4J_PASSWORD":         secrets.BhceNeo4jPassword,
+		"BHCE_DEFAULT_ADMIN_PASSWORD": secrets.BhceDefaultAdminPassword,
+		"BHCE_JWT_SIGNING_KEY":        secrets.BhceJWTSigningKey,
+	}
+	updates := map[string]string{}
+	presence := bhceVolumeUnknown
+	probed := false
+	keptExisting := false
+	generatedAny := false
+	for key := range bhceCredentialDefaults {
+		if !isLegacyCredential(env, key) {
+			continue
+		}
+		if key == "BHCE_NEO4J_PASSWORD" || key == "BHCE_DEFAULT_ADMIN_PASSWORD" {
+			if !probed {
+				presence = bhceNeo4jVolumePresenceFn()
+				probed = true
+			}
+			if presence != bhceVolumeAbsent {
+				keptExisting = true
+				if strings.TrimSpace(env[key]) == "" {
+					updates[key] = bhceCredentialDefaults[key][0]
+				}
+				continue
+			}
+		}
+		updates[key] = generated[key]
+		generatedAny = true
+	}
+	if len(updates) > 0 {
+		if err := config.SetEnvKeys(config.EnvPath(), updates); err != nil {
+			return fmt.Errorf("save BHCE credentials: %w", err)
+		}
+		for key, value := range updates {
+			env[key] = value
+		}
+	}
+	if announce && keptExisting {
+		ui.Warning("Existing BloodHound CE data was detected (or could not be ruled out): kept the current BHCE_NEO4J_PASSWORD and BHCE_DEFAULT_ADMIN_PASSWORD in " + config.EnvPath() + " instead of rotating them. The initialized Neo4j password and admin account do not change when .env alone changes — rotate the Neo4j password inside the bhce-neo4j container (cypher-shell) and update .env to match, or recreate the bhce_neo4j_data volume.")
+	}
+	if announce && generatedAny {
+		ui.Success("Generated missing BloodHound (BHCE) credentials in " + config.EnvPath())
+	}
+	return nil
+}
+
+// ensureBHCEForCommand is the root pre-run heal: every command that
+// resolves the Compose model (stop, update's pull, logs, status, ...)
+// needs the required BHCE interpolations to render on upgraded installs,
+// not just `start`. Best-effort and silent by design — fresh installs
+// have no .env yet (onboard owns creation), doctor must stay able to
+// diagnose a broken .env, and the start path re-runs the ensure strictly
+// (announced) so real failures still surface there.
+func ensureBHCEForCommand(cmd *cobra.Command) {
+	_ = cmd
+	if !config.EnvExists() {
+		return
+	}
+	env, err := config.LoadEnv(config.EnvPath())
+	if err != nil {
+		return
+	}
+	_ = ensureBHCECredentialsAnnounce(env, false)
 }
 
 func needsLegacyCredentialMigration(env map[string]string) bool {

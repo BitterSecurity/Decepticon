@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -46,6 +47,85 @@ func TestMigrateLegacyCredentialsPreservesConfiguredDatabasePasswords(t *testing
 	saved, err := config.LoadEnv(path)
 	if err != nil || !reflect.DeepEqual(env, saved) {
 		t.Fatal("on-disk configuration differs from running configuration")
+	}
+}
+
+func stubBHCEVolumePresence(t *testing.T, presence bhceVolumePresence) {
+	t.Helper()
+	orig := bhceNeo4jVolumePresenceFn
+	bhceNeo4jVolumePresenceFn = func() bhceVolumePresence { return presence }
+	t.Cleanup(func() { bhceNeo4jVolumePresenceFn = orig })
+}
+
+func TestEnsureBHCECredentialsFillsMissingAndRotatesDefaults(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumeAbsent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	seed := "BHCE_POSTGRES_PASSWORD=custom-bhce-postgres\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["BHCE_POSTGRES_PASSWORD"] != "custom-bhce-postgres" {
+		t.Fatal("custom BHCE Postgres password was changed")
+	}
+	if env["BHCE_NEO4J_PASSWORD"] == "" || env["BHCE_NEO4J_PASSWORD"] == "decepticon-bhce-graph" {
+		t.Fatal("former BHCE Neo4j default was not rotated")
+	}
+	for _, key := range []string{"BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
+		if env[key] == "" {
+			t.Fatalf("missing %s was not generated", key)
+		}
+	}
+	saved, err := config.LoadEnv(path)
+	if err != nil || !reflect.DeepEqual(env, saved) {
+		t.Fatal("on-disk BHCE credentials differ from running configuration")
+	}
+	// Second call is a no-op: generated values stay stable.
+	before := maps.Clone(env)
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(env, before) {
+		t.Fatal("second ensure rotated BHCE credentials again")
+	}
+}
+
+// Regression: start() runs ensureBHCECredentials BEFORE
+// migrateLegacyCredentials, because migration brings the databases up via
+// Compose and the whole-model interpolation requires BHCE variables.
+// ensure must therefore heal a pre-BHCE .env (legacy main defaults, no BHCE
+// keys at all) without touching the main credentials migration will rotate.
+func TestEnsureBHCECredentialsHealsLegacyEnvWithoutBHCEKeys(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumeAbsent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	seed := "LITELLM_MASTER_KEY=sk-decepticon-master\nPOSTGRES_PASSWORD=decepticon\nNEO4J_PASSWORD=decepticon-graph\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"BHCE_POSTGRES_PASSWORD", "BHCE_NEO4J_PASSWORD", "BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
+		if env[key] == "" {
+			t.Fatalf("missing %s was not generated before migration", key)
+		}
+	}
+	if env["POSTGRES_PASSWORD"] != "decepticon" || env["NEO4J_PASSWORD"] != "decepticon-graph" || env["LITELLM_MASTER_KEY"] != "sk-decepticon-master" {
+		t.Fatal("ensure changed main credentials that migration owns")
 	}
 }
 
@@ -352,5 +432,93 @@ func TestBackupLegacyEnvKeepsFirstCopyPrivate(t *testing.T) {
 	info, err := os.Stat(path + ".before-credential-migration")
 	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatal("backup must be private")
+	}
+}
+
+// Regression (BHCE upgrade): when bhce_neo4j_data already exists, the
+// Neo4j volume was initialized with whatever password .env held then
+// (commonly the former published default). Rotating BHCE_NEO4J_PASSWORD
+// in .env alone would strand BHCE unable to authenticate, and rotating
+// the default admin password does not change the existing admin. Ensure
+// must therefore keep the former defaults for those two keys when the
+// volume is present, while still generating the self-repairing Postgres
+// password and the JWT key.
+func TestEnsureBHCECredentialsExistingVolumeKeepsFormerDefaults(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumePresent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	seed := "BHCE_POSTGRES_PASSWORD=bhce-decepticon-local\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\nBHCE_DEFAULT_ADMIN_PASSWORD=DecepticonBhceLocal2026!\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["BHCE_NEO4J_PASSWORD"] != "decepticon-bhce-graph" {
+		t.Fatalf("existing Neo4j volume password was rotated in .env alone: %q", env["BHCE_NEO4J_PASSWORD"])
+	}
+	if env["BHCE_DEFAULT_ADMIN_PASSWORD"] != "DecepticonBhceLocal2026!" {
+		t.Fatalf("existing BHCE admin password was rotated in .env alone: %q", env["BHCE_DEFAULT_ADMIN_PASSWORD"])
+	}
+	if env["BHCE_POSTGRES_PASSWORD"] == "" || env["BHCE_POSTGRES_PASSWORD"] == "bhce-decepticon-local" {
+		t.Fatal("self-repairing BHCE Postgres password was not rotated")
+	}
+	if env["BHCE_JWT_SIGNING_KEY"] == "" {
+		t.Fatal("missing JWT signing key was not generated")
+	}
+}
+
+// Same guard for an upgraded .env that never had the BHCE keys: the
+// pre-existing volume holds the former default, so ensure must write
+// that default explicitly instead of generating a random password the
+// volume has never seen.
+func TestEnsureBHCECredentialsExistingVolumeMissingNeo4jUsesFormerDefault(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumePresent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("LITELLM_MASTER_KEY=custom-master\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["BHCE_NEO4J_PASSWORD"] != "decepticon-bhce-graph" {
+		t.Fatalf("missing Neo4j password with existing volume = %q, want former default", env["BHCE_NEO4J_PASSWORD"])
+	}
+	if env["BHCE_DEFAULT_ADMIN_PASSWORD"] != "DecepticonBhceLocal2026!" {
+		t.Fatalf("missing admin password with existing BHCE data = %q, want former default", env["BHCE_DEFAULT_ADMIN_PASSWORD"])
+	}
+}
+
+// Non-start commands (stop, update's pull, logs, ...) resolve the whole
+// Compose model too, so the pre-run heal must fill BHCE secrets on an
+// upgraded .env before those commands run — without the start path.
+func TestEnsureBHCEForCommandHealsUpgradedEnv(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumeAbsent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("LITELLM_MASTER_KEY=custom-master\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ensureBHCEForCommand(rootCmd)
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"BHCE_POSTGRES_PASSWORD", "BHCE_NEO4J_PASSWORD", "BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
+		if env[key] == "" {
+			t.Fatalf("pre-run heal did not fill %s", key)
+		}
 	}
 }

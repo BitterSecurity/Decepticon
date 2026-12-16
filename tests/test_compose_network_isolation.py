@@ -16,12 +16,12 @@ Invariants
    ``docs/security/sandbox-isolation.md``).
 
 2. **No service uses host networking** except the allowlisted
-   ``HOST_NETWORK_SERVICES``. ``network_mode: host`` bypasses both
-   bridges; the only exception is the OpenShell gateway, which the
-   compute driver requires on host-net so the host-networked sandbox
-   supervisor can reach it at ``127.0.0.1:8080`` (see
-   docs/design/2026-11-13-openshell-gateway-in-compose.md and
-   docs/deploy/openshell-gateway.md).
+   ``HOST_NETWORK_SERVICES`` (currently none). ``network_mode: host``
+   bypasses both bridges; the OpenShell gateway formerly ran host-net
+   so the host-networked sandbox supervisor could reach it at
+   ``127.0.0.1:8080``, but it now joins ``decepticon-net`` and publishes
+   loopback-only host ports, which the supervisor reaches via the host
+   loopback publish (see docs/deploy/openshell-gateway.md).
 
 3. **No service mounts the Docker socket** except the allowlisted
    ``DOCKER_SOCKET_SERVICES``. The HTTP-only sandbox migration removed
@@ -105,18 +105,16 @@ DOCKER_SOCKET_SERVICES: frozenset[str] = frozenset(
     }
 )
 
-# The only services permitted to use ``network_mode: host``. The OpenShell
-# gateway must share the host loopback because the compute driver pins the
-# sandbox supervisor to host networking and dials the gateway at
-# ``127.0.0.1:8080``; a bridge gateway is unreachable from that supervisor
-# (verified on a real host). The control plane reaches it via
-# ``host.docker.internal`` / ``host.containers.internal`` instead. See
-# docs/design/2026-11-13-openshell-gateway-in-compose.md.
-HOST_NETWORK_SERVICES: frozenset[str] = frozenset(
-    {
-        "openshell-gateway",
-    }
-)
+# The only services permitted to use ``network_mode: host``. Currently
+# none: the OpenShell gateway used to be the sole exception (host-net so
+# the host-networked supervisor could dial 127.0.0.1:8080), but it now
+# sits on decepticon-net with loopback-only published ports
+# (127.0.0.1:8080/8081) — live-verified for the Docker engine that the
+# supervisor's loopback callback reaches it through the host publish,
+# and the control plane reaches it via service DNS instead of
+# host.docker.internal. Adding a host-net service needs an ADR. See
+# docs/deploy/openshell-gateway.md.
+HOST_NETWORK_SERVICES: frozenset[str] = frozenset()
 
 
 @pytest.fixture(autouse=True)
@@ -149,6 +147,15 @@ def _rendered_compose() -> dict:
         # defined in docker-compose.yml; extend here when a new
         # profile is added.
         "COMPOSE_PROFILES": "c2-sliver,reversing,cli,openshell",
+        # Fixture values for the required (${VAR:?…}) secret interpolations.
+        "LITELLM_MASTER_KEY": "test-fixture-master-key",
+        "LITELLM_SALT_KEY": "test-fixture-salt-key",
+        "POSTGRES_PASSWORD": "test-fixture-postgres",
+        "NEO4J_PASSWORD": "test-fixture-neo4j",
+        "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
+        "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
+        "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
+        "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
     }
     result = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE), "config"],

@@ -13,6 +13,13 @@ type InstallationSecrets struct {
 	LiteLLMSaltKey   string
 	PostgresPassword string
 	Neo4jPassword    string
+	// BHCE (BloodHound CE, compose profile `ad`) credentials. Generated
+	// alongside the main four so no install ever falls back to the public
+	// compose defaults; compose requires all four via ${VAR:?…}.
+	BhcePostgresPassword     string
+	BhceNeo4jPassword        string
+	BhceDefaultAdminPassword string
+	BhceJWTSigningKey        string
 }
 
 // NewInstallationSecrets generates independent credentials for every service
@@ -34,12 +41,34 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate Neo4j password: %w", err)
 	}
+	bhcePostgresPassword, err := randomHex(24)
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate BHCE Postgres password: %w", err)
+	}
+	bhceNeo4jPassword, err := randomHex(32)
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate BHCE Neo4j password: %w", err)
+	}
+	bhceAdminSecret, err := randomHex(16)
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate BHCE default admin password: %w", err)
+	}
+	bhceJWTKey, err := randomHex(32)
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate BHCE JWT signing key: %w", err)
+	}
 
 	return InstallationSecrets{
-		LiteLLMMasterKey: "sk-" + masterKey,
-		LiteLLMSaltKey:   "sk-" + saltKey,
-		PostgresPassword: postgresPassword,
-		Neo4jPassword:    neo4jPassword,
+		LiteLLMMasterKey:     "sk-" + masterKey,
+		LiteLLMSaltKey:       "sk-" + saltKey,
+		PostgresPassword:     postgresPassword,
+		Neo4jPassword:        neo4jPassword,
+		BhcePostgresPassword: bhcePostgresPassword,
+		BhceNeo4jPassword:    bhceNeo4jPassword,
+		// Mixed classes + symbol so the value satisfies BHCE's admin
+		// password complexity policy on first-boot admin creation.
+		BhceDefaultAdminPassword: "Bhce-" + bhceAdminSecret + "-9!",
+		BhceJWTSigningKey:        bhceJWTKey,
 	}, nil
 }
 
