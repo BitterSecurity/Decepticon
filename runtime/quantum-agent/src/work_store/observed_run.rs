@@ -9,7 +9,10 @@ use quantum_agent_harness::prelude::{
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::{ClaimedWorkRun, Result, WorkCheckpoint, WorkRunEventData, WorkStore, WorkStoreError};
+use super::{
+    ClaimedWorkRun, Result, SpecialistPhase, WorkCheckpoint, WorkRunEventData, WorkStore,
+    WorkStoreError,
+};
 
 const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
@@ -216,12 +219,12 @@ fn project_event(
     match event {
         Event::Sub { event, .. } => match *event {
             Event::Tools(value) => project_event(Event::Tools(value), tools, final_reply),
-            Event::Custom(value) => project_specialist(&value),
+            Event::Custom(value) => Ok(project_specialist(&value)),
             nested @ Event::Sub { .. } => project_event(nested, tools, final_reply),
             _ => Ok(None),
         },
         Event::Values { state, .. } => project_root_reply(&state_json(&state), final_reply),
-        Event::Custom(value) => project_specialist(&value),
+        Event::Custom(value) => Ok(project_specialist(&value)),
         Event::Tools(value) => {
             let Some(id) = value.get("tool_call_id").and_then(Value::as_str) else {
                 return Ok(None);
@@ -258,24 +261,24 @@ fn project_event(
     }
 }
 
-fn project_specialist(value: &Value) -> std::result::Result<Option<WorkRunEventData>, ()> {
+fn project_specialist(value: &Value) -> Option<WorkRunEventData> {
     let phase = match value.get("type").and_then(Value::as_str) {
-        Some("subagent_start") => "started",
-        Some("subagent_end") => "ended",
-        _ => return Ok(None),
+        Some("subagent_start") => SpecialistPhase::Started,
+        Some("subagent_end") => SpecialistPhase::Ended,
+        _ => return None,
     };
     let Some(agent) = value.get("agent").and_then(Value::as_str) else {
-        return Ok(None);
+        return None;
     };
     let Some(session_id) = value.get("session_id").and_then(Value::as_str) else {
-        return Ok(None);
+        return None;
     };
     if session_id.len() != 12
         || !session_id
             .bytes()
             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
     {
-        return Ok(None);
+        return None;
     }
     let roster = crate::roles::builtin_roster();
     if !roster.specs.iter().any(|spec| {
@@ -289,13 +292,13 @@ fn project_specialist(value: &Value) -> std::result::Result<Option<WorkRunEventD
                 .as_deref()
                 .is_none_or(|bundle| bundle == "standard")
     }) {
-        return Ok(None);
+        return None;
     }
-    Ok(Some(WorkRunEventData::Specialist {
+    Some(WorkRunEventData::Specialist {
         agent: agent.to_owned(),
         session_id: session_id.to_owned(),
-        phase: phase.into(),
-    }))
+        phase,
+    })
 }
 
 fn has_interrupt(event: &Event) -> bool {
@@ -380,7 +383,7 @@ mod tests {
             WorkRunEventData::Specialist {
                 agent: "recon".into(),
                 session_id: "a1b2c3d4e5f6".into(),
-                phase: "started".into()
+                phase: SpecialistPhase::Started
             }
         );
         let encoded = serde_json::to_string(&projected).unwrap();
@@ -394,7 +397,7 @@ mod tests {
             WorkRunEventData::Specialist {
                 agent: "recon".into(),
                 session_id: "a1b2c3d4e5f6".into(),
-                phase: "ended".into()
+                phase: SpecialistPhase::Ended
             }
         );
     }

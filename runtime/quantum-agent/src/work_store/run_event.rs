@@ -7,6 +7,13 @@ use super::{ClaimedWorkRun, Result, WorkId, WorkStore, WorkStoreError};
 const MAX_EVENT_BYTES: usize = 256 * 1024;
 const MAX_PAGE: u32 = 100;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpecialistPhase {
+    Started,
+    Ended,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum WorkRunEventData {
@@ -21,7 +28,7 @@ pub enum WorkRunEventData {
     Specialist {
         agent: String,
         session_id: String,
-        phase: String,
+        phase: SpecialistPhase,
     },
     Finding {
         id: String,
