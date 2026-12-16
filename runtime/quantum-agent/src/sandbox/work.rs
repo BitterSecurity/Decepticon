@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use chrono::Utc;
-use openshell_sdk::{ListOptions, OpenShellClient, SandboxRef, WorkspaceRef};
+use openshell_sdk::{ListOptions, OpenShellClient, SandboxRef, WorkspaceRef, raw};
 
 use super::admission::{VerifiedRuntime, verify_live_runtime};
 use super::client::SandboxDaemonClient;
@@ -107,7 +107,7 @@ impl WorkBinding {
         if current != *claim {
             return Err("Work run claim changed".into());
         }
-        resolver.ensure_approved(store, claim).await?;
+        let provisioned_runtime = resolver.ensure_approved(store, claim).await?;
         let current = store
             .claimed_run_at(
                 &claim.intent.work_id,
@@ -123,6 +123,9 @@ impl WorkBinding {
         let source =
             WorkAdmissionSource::attach(store.clone(), resolver.clone(), claim.clone()).await?;
         let observation = source.original_observation();
+        if observation.runtime != provisioned_runtime {
+            return Err("Work sandbox runtime changed during binding".into());
+        }
         let identity = &observation.identity;
         let path = identity
             .window
@@ -307,12 +310,16 @@ impl WorkSandboxResolver {
             WorkSandboxInventory::MissingWorkspace
         ) {
             self.check_claim_current(store, claim, &identity).await?;
-            let result = tokio::time::timeout(
-                RPC_TIMEOUT,
-                self.client
-                    .create_workspace(&identity.openshell_workspace, owner_labels(&identity)),
-            )
-            .await;
+            let mut grpc = self.client.raw_grpc_fresh().await.map_err(|_| {
+                "OpenShell workspace creation authentication unavailable".to_string()
+            })?;
+            self.check_claim_current(store, claim, &identity).await?;
+            let request = raw::CreateWorkspaceRequest {
+                request_id: String::new(),
+                name: identity.openshell_workspace.clone(),
+                labels: owner_labels(&identity),
+            };
+            let result = tokio::time::timeout(RPC_TIMEOUT, grpc.create_workspace(request)).await;
             // A timeout or conflict has an unknown outcome. Inventory decides.
             if !matches!(result, Ok(Ok(_))) {
                 self.check_claim_current(store, claim, &identity).await?;
