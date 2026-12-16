@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="270" viewBox="0 0 750 270" role="img" aria-labelledby="title desc">
+  <title id="title">Decepticon XBOW validation benchmark: 102 of 104, 98.08%</title>
+  <desc id="desc">L1: 45 of 45, 100%. L2: 50 of 51, 98.0%. L3: 7 of 8, 87.5%. Rings show the pass rate at each level.</desc>
+  <style>
+    text { font-family: Ubuntu, Inter, "Segoe UI", Arial, sans-serif; fill: #f3eef8; stroke: #251b31; stroke-width: 2.5px; stroke-linejoin: round; paint-order: stroke fill; }
+    .muted, .level { fill: #b7a9c3; }
+    .overall { font-size: 31px; font-weight: 700; text-anchor: middle; }
+    .count { font-size: 16px; text-anchor: middle; }
+    .level { font-size: 22px; font-weight: 700; }
+    .rate { font-size: 29px; font-weight: 700; }
+  </style>
+  <g>
+    <circle cx="146" cy="135" r="122" fill="none" stroke="#3d3148" stroke-width="9"/>
+    <circle cx="146" cy="135" r="122" fill="none" stroke="#ff323d" stroke-width="9" stroke-dasharray="766.549 766.549" transform="rotate(-90 146 135)"/>
+    <circle cx="146" cy="135" r="102" fill="none" stroke="#3d3148" stroke-width="9"/>
+    <circle cx="146" cy="135" r="102" fill="none" stroke="#da5865" stroke-width="9" stroke-dasharray="628.319 640.885" transform="rotate(-90 146 135)"/>
+    <circle cx="146" cy="135" r="82" fill="none" stroke="#3d3148" stroke-width="9"/>
+    <circle cx="146" cy="135" r="82" fill="none" stroke="#a98aaf" stroke-width="9" stroke-dasharray="450.819 515.221" transform="rotate(-90 146 135)"/>
+    <text x="146" y="128" class="overall">98.08%</text>
+    <text x="146" y="165" class="count muted">102 / 104</text>
+    <circle cx="345.5" cy="78.5" r="4.5" fill="#ff323d"/>
+    <text x="368" y="86" class="level">L1</text>
+    <text x="472" y="85" class="rate">100%</text>
+    <circle cx="345.5" cy="137.5" r="4.5" fill="#da5865"/>
+    <text x="368" y="145" class="level">L2</text>
+    <text x="472" y="144" class="rate">98.0%</text>
+    <circle cx="345.5" cy="196.5" r="4.5" fill="#a98aaf"/>
+    <text x="368" y="204" class="level">L3</text>
+    <text x="472" y="203" class="rate">87.5%</text>
+  </g>
+</svg>
