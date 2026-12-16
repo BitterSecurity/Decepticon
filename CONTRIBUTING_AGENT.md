@@ -249,9 +249,9 @@ catching them yourself first.
 
 ## 5. Do not touch the changelog
 
-Agents **MUST NOT** create, stage, or modify `CHAGELOG.md`. The changelog is
-generated automatically: when a PR merges, the `changelog-append` workflow adds
-an `[Unreleased]` entry from the PR title and link. A PR that edits
+Agents **MUST NOT** create, stage, or modify `CHAGELOG.md` in feature PRs. The
+changelog is generated from merged PRs by `scripts/changelog/sync.py` in a
+dedicated sync or release PR. A feature PR that edits
 `CHAGELOG.md` by hand is out of policy; remove the change before opening or
 updating the PR. Maintainers apply the `skip-changelog` label to opt a PR out.
 
