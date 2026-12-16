@@ -26,6 +26,13 @@ with `ArtifactRegistry`, `commit`, `render_info_log` and Pydantic's
 `model_dump_json`; it contains no credentials or live target data. Rust tests
 compare actual publication bytes with these values.
 
+## Hosted verification
+
+The branch also merges parent PR #1402 at `129228ac`, including the Rust CI
+gate from PR #1416. The parent head passed its all-target Rust check, 483
+tests with 19 ignored, and Clippy in CI. Those results cover the parent
+contract; this branch's artifact publisher requires its own exact-head run.
+
 ## Local evidence
 
 ### Latest merged-main integration
