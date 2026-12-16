@@ -32,6 +32,20 @@
 @media(max-width:1100px){.work-shell.with-review{grid-template-columns:190px minmax(380px,1fr) minmax(315px,360px)}}
 .roe-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 
+.connection-shade{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:#0b1013dc;backdrop-filter:blur(22px)}
+.connection-loading{min-height:100vh;display:grid;place-items:center;background:#101619;color:#b9c7c6;font-size:13px}
+.connection-panel{width:min(700px,100%);max-height:calc(100vh - 48px);overflow:auto;border:1px solid #ffffff26;border-radius:20px;background:linear-gradient(150deg,#262b2eea,#151b1fee);box-shadow:0 30px 90px #0009,inset 0 1px #ffffff24;color:#e6edeb}
+.connection-panel header{display:flex;justify-content:space-between;gap:24px;padding:29px 33px 21px;border-bottom:1px solid #ffffff18}
+.connection-panel h2{margin:9px 0 7px;font:500 28px 'Space Grotesk',sans-serif;letter-spacing:-.035em}
+.connection-panel header p,.connection-panel footer span{margin:0;color:#9baba9;font-size:12px;line-height:1.5}
+.connection-panel header button{align-self:flex-start;border:1px solid #ffffff26;border-radius:8px;background:#ffffff0b;color:#e6edeb;font-size:21px;width:31px;height:31px}
+.connection-panel form{padding:12px 33px 29px}.connection-panel fieldset{display:grid;grid-template-columns:1fr 1fr;gap:14px;border:0;border-bottom:1px solid #ffffff18;margin:0;padding:19px 0 25px;min-width:0}
+.connection-panel legend{color:#f0a18e;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:0}
+.connection-panel label{display:flex;flex-direction:column;gap:6px;color:#b9c7c6;font-size:11px}.connection-panel label:has(input[type=password]),.connection-panel label:has(input[placeholder^="registry"]){grid-column:1/-1}
+.connection-panel input,.connection-panel select{width:100%;min-width:0;border:1px solid #ffffff2b;border-radius:9px;background:#11171abb;color:#ecf1ef;padding:11px 12px;outline:0;font-size:12px}.connection-panel input:focus,.connection-panel select:focus{border-color:#e77968aa}
+.connection-panel footer{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:23px}.connection-panel footer button{flex:none;padding:10px 16px;border:1px solid #e7796880;border-radius:9px;background:#e779682c;color:#ffd0c1;font-size:12px;font-weight:700}
+.connection-notice,.connection-error{margin:20px 33px 0;padding:11px 13px;border:1px solid #e7796855;border-radius:9px;background:#e7796816;color:#ffd4ca;font-size:12px}.connection-error{border-color:#ef837e77;background:#7e302a3a}
+
 /* The licensed optical layer sits under the composer, never under scope text. */
 .work-shell{--lq-tint:rgba(97,61,65,.50);--lq-tint-deep:rgba(22,27,31,.72);--lq-rim-hi:rgba(255,211,197,.65);--lq-rim-lo:rgba(232,119,104,.25);--lq-highlight:rgba(255,220,210,.44)}
 .work-compose{position:relative;isolation:isolate;background:#251d20bb;overflow:hidden}
