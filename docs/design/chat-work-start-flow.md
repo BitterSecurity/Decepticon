@@ -6,4 +6,4 @@ The work server keeps the task handle until shutdown. `run_start_status` reports
 
 The browser demo has no Start implementation. Native model and OpenShell settings still come from the host environment. A standalone settings screen and native installer validation remain separate work.
 
-Shape and conflict rejections from the child are returned as a finite `rejected` Start receipt, even when no preparation was registered. The UI can distinguish them from a lost transport response. It stops the initial Start reconciliation poll once a durable run is visible and uses the run event cursor for the remaining history.
+Shape and conflict rejections from the child are returned as a finite `rejected` Start receipt, even when no preparation was registered. The UI can distinguish them from a lost transport response. It keeps observing a durable `pending` intent until it becomes claimed or requires attention, then uses the run event cursor for the remaining history.

@@ -11,3 +11,5 @@ Source branch: `feat/chat-work-start-flow`, stacked on PR #1429.
 | Native run | Pending. Browser preview cannot validate native execution. |
 
 No live model, OpenShell, Tauri installer, or real sandbox measurement is claimed. The Start command and UI require local compile, behavioral tests, and desktop flow verification before this PR can be ready to merge.
+
+Source review found and corrected a reconciliation gap: a durable `pending` intent is still polled until `claimed` or terminal, while claimed runs use the sequence cursor so later findings are retained. Rust behavior remains unverified until the shared build slot admits a check.
