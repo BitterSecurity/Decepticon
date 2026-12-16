@@ -34,7 +34,8 @@ corrections. No release or deployment is implied.
   runtime inspects any retained BHCE container for a recreate flag regardless
   of case and rejects it. Environment values stay in process memory and are
   never logged. Linux Argon2 verification uses the smaller of host available
-  memory and cgroup v1/v2 remaining memory.
+  memory and the process's cgroup v1/v2 remaining memory, including ancestor
+  limits. Unreadable or inconsistent controller state blocks activation.
 
 ## Local verification
 
@@ -48,6 +49,11 @@ corrections. No release or deployment is implied.
   `users`/`auth_secrets` join and `psql` principal binding: configured admin
   returned one digest row; an injection-like principal returned zero rows.
   The container was removed. This checks SQL syntax, not the BHCE image.
+- Cgroup fixture tests cover a nested 512 MiB remainder under an unlimited
+  root, v1 limits and traversal rejection. On this host, `/proc/self/cgroup`
+  points to a nested user scope limited to 8 GiB while the cgroup root reports
+  `max`; reading only the root would have missed that bound. The focused and
+  full launcher Go suites passed after the nested-path correction.
 - Current-head Compose static/render tests: 9 passed, including absence of a
   persistent admin recreation flag. `uv` reported an existing project settings
   warning but test execution completed successfully.

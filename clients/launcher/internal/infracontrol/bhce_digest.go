@@ -61,7 +61,7 @@ func verifyBHCEAdminDigest(method, encoded, secret string) error {
 	}
 	free := available.Available
 	if runtime.GOOS == "linux" {
-		cgroupFree, err := bhceCgroupMemoryAvailable("/sys/fs/cgroup")
+		cgroupFree, err := bhceCgroupMemoryAvailable("/sys/fs/cgroup", "/proc/self/cgroup")
 		if err != nil {
 			return fmt.Errorf("cannot measure cgroup memory for BHCE admin verification: %w", err)
 		}
@@ -79,32 +79,68 @@ func verifyBHCEAdminDigest(method, encoded, secret string) error {
 	return nil
 }
 
-func bhceCgroupMemoryAvailable(root string) (uint64, error) {
-	maxData, maxErr := os.ReadFile(filepath.Join(root, "memory.max"))
-	currentData, currentErr := os.ReadFile(filepath.Join(root, "memory.current"))
-	if os.IsNotExist(maxErr) && os.IsNotExist(currentErr) {
-		maxData, maxErr = os.ReadFile(filepath.Join(root, "memory", "memory.limit_in_bytes"))
-		currentData, currentErr = os.ReadFile(filepath.Join(root, "memory", "memory.usage_in_bytes"))
-		if os.IsNotExist(maxErr) && os.IsNotExist(currentErr) {
-			return math.MaxUint64, nil // No cgroup memory controller; use host availability.
+func bhceCgroupMemoryAvailable(root, membershipPath string) (uint64, error) {
+	membership, err := os.ReadFile(membershipPath)
+	if err != nil {
+		return 0, fmt.Errorf("read cgroup membership: %w", err)
+	}
+	var group, controller string
+	for _, line := range strings.Split(strings.TrimSpace(string(membership)), "\n") {
+		fields := strings.SplitN(line, ":", 3)
+		if len(fields) != 3 {
+			return 0, fmt.Errorf("invalid cgroup membership")
+		}
+		if fields[0] == "0" && fields[1] == "" {
+			group, controller = fields[2], "v2"
+			break
+		}
+		for _, name := range strings.Split(fields[1], ",") {
+			if name == "memory" {
+				group, controller = fields[2], "v1"
+			}
 		}
 	}
-	if maxErr != nil || currentErr != nil {
-		return 0, fmt.Errorf("incomplete cgroup v2 memory data")
-	}
-	if strings.TrimSpace(string(maxData)) == "max" {
+	if controller == "" {
 		return math.MaxUint64, nil
 	}
-	limit, err := strconv.ParseUint(strings.TrimSpace(string(maxData)), 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("invalid cgroup memory limit")
+	if !strings.HasPrefix(group, "/") || strings.Contains(group, "..") {
+		return 0, fmt.Errorf("invalid cgroup path")
 	}
-	current, err := strconv.ParseUint(strings.TrimSpace(string(currentData)), 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("invalid cgroup memory usage")
+	base := root
+	limitName, usageName := "memory.max", "memory.current"
+	if controller == "v1" {
+		base = filepath.Join(root, "memory")
+		limitName, usageName = "memory.limit_in_bytes", "memory.usage_in_bytes"
 	}
-	if current >= limit {
-		return 0, nil
+	free := uint64(math.MaxUint64)
+	for relative := strings.TrimPrefix(filepath.Clean(group), "/"); ; relative = filepath.Dir(relative) {
+		dir := filepath.Join(base, relative)
+		limitData, limitErr := os.ReadFile(filepath.Join(dir, limitName))
+		usageData, usageErr := os.ReadFile(filepath.Join(dir, usageName))
+		if limitErr != nil || usageErr != nil {
+			return 0, fmt.Errorf("incomplete cgroup memory data")
+		}
+		limitText := strings.TrimSpace(string(limitData))
+		if limitText != "max" {
+			limit, err := strconv.ParseUint(limitText, 10, 64)
+			if err != nil {
+				return 0, fmt.Errorf("invalid cgroup memory limit")
+			}
+			usage, err := strconv.ParseUint(strings.TrimSpace(string(usageData)), 10, 64)
+			if err != nil {
+				return 0, fmt.Errorf("invalid cgroup memory usage")
+			}
+			remaining := uint64(0)
+			if usage < limit {
+				remaining = limit - usage
+			}
+			if remaining < free {
+				free = remaining
+			}
+		}
+		if relative == "." {
+			break
+		}
 	}
-	return limit - current, nil
+	return free, nil
 }
