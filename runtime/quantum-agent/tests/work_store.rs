@@ -360,6 +360,24 @@ async fn concurrent_open_serializes_initial_schema_creation() {
     assert_eq!(right.get(&work.id).await.unwrap().unwrap(), work);
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn rejects_symlinked_index_initialization_lock() {
+    use std::os::unix::fs::symlink;
+
+    let home = tempfile::tempdir().unwrap();
+    let outside = tempfile::NamedTempFile::new().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    drop(store);
+    let lock = home.path().join("state/engagements/.work-index-init.lock");
+    std::fs::remove_file(&lock).unwrap();
+    symlink(outside.path(), lock).unwrap();
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::UnsafePath(_))
+    ));
+}
+
 #[tokio::test]
 async fn future_schema_is_rejected_without_rewriting_version() {
     let home = tempfile::tempdir().unwrap();
