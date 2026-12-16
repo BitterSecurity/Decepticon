@@ -41,7 +41,68 @@ pub enum WorkSandboxInventory {
     Existing(SandboxRef),
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkSandboxObservation {
+    pub identity: WorkSandboxIdentity,
+    pub runtime: VerifiedRuntime,
+}
+
 impl WorkSandboxResolver {
+    /// Observe an already provisioned work sandbox. This path never creates one.
+    pub async fn observe_existing(
+        &self,
+        store: &WorkStore,
+        id: &WorkId,
+    ) -> Result<WorkSandboxObservation, String> {
+        let identity = store
+            .sandbox_identity_at(id, Utc::now())
+            .await
+            .map_err(|_| "Work approval or time window unavailable".to_string())?;
+        let local = identity
+            .window
+            .snapshot
+            .canonical_workspace
+            .to_str()
+            .ok_or("Work workspace path is not UTF-8")?;
+        let policy = read_workspace_policy(local, &self.options)?;
+        if policy.approval_hash != identity.window.snapshot.roe_sha256
+            || policy.compiled.canonical_hash != identity.window.snapshot.policy_sha256
+        {
+            return Err("Work policy does not match approved receipt".into());
+        }
+        let compiled = compiled_to_proto(&policy.compiled)?;
+        let binding = sandbox_binding_digest(
+            local,
+            &policy.compiled.canonical_hash,
+            &policy.approval_hash,
+        )?;
+        self.check_current(store, id, &identity).await?;
+        if !matches!(
+            self.inspect(&identity).await?,
+            WorkSandboxInventory::Existing(_)
+        ) {
+            return Err("OpenShell work sandbox is not unique and ready".into());
+        }
+        self.check_image(&identity).await?;
+        let runtime = verify_live_runtime(
+            &self.client,
+            &identity.sandbox_name,
+            &identity.openshell_workspace,
+            &binding,
+            &compiled,
+        )
+        .await?;
+        self.check_current(store, id, &identity).await?;
+        self.check_image(&identity).await?;
+        if !matches!(
+            self.inspect(&identity).await?,
+            WorkSandboxInventory::Existing(_)
+        ) {
+            return Err("OpenShell work sandbox inventory changed".into());
+        }
+        self.check_current(store, id, &identity).await?;
+        Ok(WorkSandboxObservation { identity, runtime })
+    }
     pub fn new(
         client: OpenShellClient,
         image: String,

@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed desktop live run admission prerequisite ([PR pending]): recheck a claimed work's exact approval and time window alongside the one existing OpenShell sandbox's owner, image, effective policy and runtime identity. The reader is not connected to a transport, graph or desktop Start control. Focused Rust tests await build-slot headroom; no OSS release. [Design](docs/design/chat-work-live-admission.md) and [verification](docs/verification/chat-work-live-admission-20261216.md).
+
 - Proposed desktop execution claim prerequisite ([PR pending]): atomically claim an approved work run intent once with a host generation, recheck its exact RoE and active window, and mark interrupted claims for operator attention without automatic replay. No desktop command, agent run or sandbox transport is connected yet. Rust tests await the shared build slot; no OSS release. [Design](docs/design/chat-work-execution-binding.md) and [verification](docs/verification/chat-work-claim-lifecycle-20261216.md).
 
 - Proposed desktop run intent prerequisite ([PR pending]): record a separate operator execution request in the protected work index, bound to the exact approved RoE and latest intake turn. An idempotent retry returns the same intent and a second active request is rejected. Pending intents cannot reach a sandbox or agent tool. Rust verification awaits the shared build slot; no OSS release. [Design](docs/design/chat-work-run-intent.md) and [verification](docs/verification/chat-work-run-intent-20261216.md).
