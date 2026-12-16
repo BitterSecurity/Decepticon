@@ -7,7 +7,7 @@ import { createWork, getFirstMessage, getWork, listWorks, provisionWork, workDem
 
 const statusText: Record<Work["state"], string> = {
   provisioning: "Preparing work",
-  interviewing: "Ready for scope intake",
+  interviewing: "Awaiting scope intake",
   needs_attention: "Needs attention",
 };
 const PENDING_KEY = "decepticon-desktop-work-pending-v1";
@@ -174,7 +174,7 @@ export function App() {
       try {
         const ready = await provisionWork(created.id);
         setWorks(current => current.map(work => work.id === ready.id ? ready : work));
-        setNotice("Work saved and its local paths are ready.");
+        setNotice(workDemo ? "Preview preparation complete. No local directories were created." : "Work saved and its local paths are ready.");
         if (markerClearFailed) setError(current => `${current ? `${current} ` : ""}Work was saved, but the pending send marker could not be cleared.`);
       } catch (cause) {
         await reconcileWorkState(created.id);
@@ -192,7 +192,7 @@ export function App() {
     try {
       const ready = await provisionWork(id);
       setWorks(current => current.map(work => work.id === ready.id ? ready : work));
-      setNotice("Local work paths are ready.");
+      setNotice(workDemo ? "Preview preparation complete. No local directories were created." : "Local work paths are ready.");
     } catch (cause) {
       await reconcileWorkState(id);
       setError(failure(cause));
@@ -233,7 +233,7 @@ export function App() {
     </main>
 
     <aside className="work-details" aria-label="Work details"><div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><h2>{selected ? "At a glance" : "Start with a message"}</h2><p>{selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
-      {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : "The local paths are ready. Scope intake is the next step."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>Not reviewed</strong><p>No rules of engagement have been approved for this work.</p></div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>Not started</strong><p>Execution requires reviewed scope and an isolated sandbox.</p></div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
+      {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{workDemo ? selected.state === "interviewing" ? "Preview preparation is complete. No local directories were created; scope intake is not connected yet." : "This browser preview does not create local directories." : selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : "The local paths are ready. Scope intake is not connected yet."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>Not reviewed</strong><p>No rules of engagement have been approved for this work.</p></div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>Not started</strong><p>Execution requires reviewed scope and an isolated sandbox.</p></div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
       <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
     </aside>
   </div>;
