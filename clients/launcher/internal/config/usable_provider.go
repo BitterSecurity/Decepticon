@@ -28,12 +28,10 @@ import (
 //     a working hand-configured .env is recognized as-is.)
 //   - OAuth subscriptions: the toggle AND an actual credential — a token
 //     env var or the on-disk token/credentials file. The toggle alone
-//     is intent, not a credential. This is deliberately stricter than
-//     ValidateAuth, which lets ChatGPT through for LiteLLM's
-//     interactive device-code login; onboarding must end with at
-//     least one method that can answer the first prompt, so a
+//     is intent, not a credential. Onboarding and ValidateAuth require
+//     at least one method that can answer the first prompt, so a
 //     flag-only OAuth selection does not satisfy it. Users who plan
-//     to log in later can cancel the wizard (Esc) — nothing is
+//     to log in later can cancel the wizard (Ctrl+C) — nothing is
 //     written until the gate passes.
 //
 // Method ids match decepticon_core AuthMethod values and the onboard

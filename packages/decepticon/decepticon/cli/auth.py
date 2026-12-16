@@ -192,7 +192,10 @@ def main(argv: list[str] | None = None) -> int:
                 ModelPreflightError,
                 preflight_model_configuration,
             )
-
+        except Exception as exc:  # noqa: BLE001 — CLI guard; report, don't crash
+            print(f"error: model preflight could not run: {exc}", file=sys.stderr)
+            return EXIT_CONFIG
+        try:
             report = preflight_model_configuration()
         except ModelPreflightError as exc:
             print(f"error: model preflight failed: {exc}", file=sys.stderr)

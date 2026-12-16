@@ -247,10 +247,8 @@ var placeholderTokens = []string{
 // rather than a real credential, endpoint, or model identifier.
 //
 // Shared rule: empty, none/null/-/n/a, a "your-" prefix or "-here"
-// suffix, a whole-value "__...__" or "<...>" template token, or any
-// of placeholderTokens appearing anywhere (case-insensitive). Angle
-// brackets are also rejected embedded (e.g. https://<host>/v1) since
-// they are never valid in a URL, key, or model id.
+// suffix, an embedded "__...__" or "<...>" template token, or any
+// of placeholderTokens appearing anywhere (case-insensitive).
 func IsPlaceholder(val string) bool {
 	v := strings.TrimSpace(val)
 	if v == "" {
@@ -264,10 +262,11 @@ func IsPlaceholder(val string) bool {
 	if strings.HasPrefix(lower, "your-") || strings.HasSuffix(lower, "-here") {
 		return true
 	}
-	if len(v) > 4 && strings.HasPrefix(v, "__") && strings.HasSuffix(v, "__") {
-		return true
+	wrapped := func(open, close string) bool {
+		start := strings.Index(lower, open)
+		return start >= 0 && strings.Index(lower[start+len(open):], close) > 0
 	}
-	if strings.Contains(v, "<") && strings.Contains(v, ">") {
+	if wrapped("__", "__") || wrapped("<", ">") {
 		return true
 	}
 	for _, token := range placeholderTokens {

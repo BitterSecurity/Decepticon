@@ -110,6 +110,10 @@ func TestHasUsableProvider(t *testing.T) {
 			"AZURE_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
 			"AZURE_API_BASE": "https://your-resource-here.openai.azure.com",
 		}, "", false},
+		{"azure embedded placeholder base", map[string]string{
+			"AZURE_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+			"AZURE_API_BASE": "https://<resource>.openai.azure.com",
+		}, "", false},
 		{"azure key+base", map[string]string{
 			"AZURE_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
 			"AZURE_API_BASE": "https://my-resource.openai.azure.com",

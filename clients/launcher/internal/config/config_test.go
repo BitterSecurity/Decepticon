@@ -81,6 +81,7 @@ func TestIsPlaceholder(t *testing.T) {
 		"your-model",
 		"some-model-here",
 		"__MODEL__",
+		"lm_studio/__MODEL__",
 		"<model-id>",
 		"https://<resource>.openai.azure.com",
 		"placeholder-key",

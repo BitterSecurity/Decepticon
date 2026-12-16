@@ -37,7 +37,7 @@ it("preserves locally configured Ollama and custom endpoint IDs", () => {
 
 it("rejects every shared placeholder form in keys", () => {
   for (const key of ["none", "null", "-", "n/a", "na", "todo", "replace_me", "your-anthropic-key", "sk-ant-model-here",
-    "__ANTHROPIC_API_KEY__", "<your anthropic key>", `sk-ant-${"placeholder".repeat(3)}`,
+    "__ANTHROPIC_API_KEY__", "sk-ant-__MODEL__", "<your anthropic key>", `sk-ant-${"placeholder".repeat(3)}`,
     `sk-ant-${"not-used".repeat(4)}`, `sk-ant-${"dummy".repeat(6)}`, `sk-ant-${"fake".repeat(7)}`,
     `sk-ant-${"changeme".repeat(4)}`, `sk-ant-${"replace-me".repeat(3)}`]) {
     expect(isConfiguredModel("anthropic/claude-sonnet-4-6", { ANTHROPIC_API_KEY: key }), key).toBe(false);
@@ -122,6 +122,7 @@ it("never offers placeholder dynamic model ids", () => {
 it("requires real companion fields for Azure, Vertex, and Cloudflare", () => {
   const key = "k".repeat(40);
   expect(isConfiguredModel("azure/gpt-5.5", { AZURE_API_KEY: key, AZURE_API_BASE: "your-azure-endpoint-here" })).toBe(false);
+  expect(isConfiguredModel("azure/gpt-5.5", { AZURE_API_KEY: key, AZURE_API_BASE: "https://<resource>.openai.azure.com" })).toBe(false);
   expect(isConfiguredModel("azure/gpt-5.5", { AZURE_API_KEY: key })).toBe(false);
   expect(isConfiguredModel("azure/gpt-5.5",
     { AZURE_API_KEY: key, AZURE_API_BASE: "https://my-resource.openai.azure.com" })).toBe(true);

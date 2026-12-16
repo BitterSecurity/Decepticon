@@ -67,7 +67,9 @@ class TestPlaceholderPredicate:
             "your-lmstudio-model-here",
             "YOUR-OPENAI-KEY-HERE",
             "__LMSTUDIO_MODEL__",
+            "lm_studio/__MODEL__",
             "<your-model>",
+            "https://<resource>.openai.azure.com",
             "placeholder-model",
             "sk-not-used-12345678901234567890",
             "https://gateway.example.com/v1",
@@ -279,6 +281,13 @@ class TestAuditFindings:
             (
                 AuthMethod.AZURE_API,
                 {"AZURE_API_KEY": "k" * 40, "AZURE_API_BASE": "your-azure-endpoint-here"},
+            ),
+            (
+                AuthMethod.AZURE_API,
+                {
+                    "AZURE_API_KEY": "k" * 40,
+                    "AZURE_API_BASE": "https://<resource>.openai.azure.com",
+                },
             ),
             (
                 AuthMethod.VERTEX_API,

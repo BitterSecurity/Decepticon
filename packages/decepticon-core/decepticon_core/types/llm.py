@@ -149,10 +149,10 @@ def is_placeholder_value(value: str | None) -> bool:
         return True
     if lower.startswith("your-") or lower.endswith("-here"):
         return True
-    if text.startswith("__") and text.endswith("__") and len(text) > 4:
-        return True
-    if text.startswith("<") and text.endswith(">"):
-        return True
+    for opening, closing in (("__", "__"), ("<", ">")):
+        start = lower.find(opening)
+        if start >= 0 and lower.find(closing, start + len(opening)) > start + len(opening):
+            return True
     return any(token in lower for token in _PLACEHOLDER_TOKENS)
 
 
