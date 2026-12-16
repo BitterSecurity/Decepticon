@@ -63,13 +63,10 @@ artifact snapshots and identify unregistered protected files rather than
 adopting them. Select a descendant only when preserved revision/operation
 lineage proves it; otherwise require explicit reconciliation. No candidate is
 discarded merely because another has a later timestamp.
-The current Quantum scan reports source IDs, binding evidence, checkpoint
-heads and active runs only. It does not decode registry blobs, prove lineage,
-read Python or filesystem candidates, freeze writers, or authorize activation;
-an empty blocker list is only an empty blocker list for that partial scan.
 
 The read-only `discover_quantum_sources` report implements the database ID
-union, active-run observation and checkpoint-head diagnostics. An empty
+union, binding evidence, active-run observation and checkpoint-head diagnostics.
+An empty
 active-run list inside one snapshot is not a durable writer freeze. The report
 does not decode checkpoint blobs,
 certify a complete ancestry, inspect Python checkpoints or files, freeze
