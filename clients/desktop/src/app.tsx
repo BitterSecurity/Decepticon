@@ -119,8 +119,9 @@ export function App() {
   const lastTurn = turns.at(-1);
   const firstTurn = turns.find(turn => turn.request_id === first?.request_id);
   const unresolvedTurn = turns.find(turn => ["pending", "running"].includes(turn.state));
+  const failedTurn = turns.find(turn => ["uncertain", "blocked"].includes(turn.state));
   useEffect(() => {
-    if (!selected || !modelReady || pollError || !unresolvedTurn) return;
+    if (!selected || !modelReady || pollError || failedTurn || !unresolvedTurn) return;
     let alive = true;
     const workId = selected;
     const sequence = unresolvedTurn.sequence;
@@ -136,7 +137,15 @@ export function App() {
           timer = setTimeout(() => { void poll(); }, 1200);
         } else {
           const history = await timeline(workId);
-          if (alive && selection.current === generation) setTurns(history);
+          if (alive && selection.current === generation) setTurns(previous => {
+            const bySequence = new Map(previous.map(turn => [turn.sequence, turn]));
+            for (const saved of history) {
+              const currentTurn = bySequence.get(saved.sequence);
+              const rank = (state: string) => state === "pending" ? 0 : state === "running" ? 1 : 2;
+              if (!currentTurn || rank(saved.state) >= rank(currentTurn.state)) bySequence.set(saved.sequence, saved);
+            }
+            return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
+          });
         }
       } catch (cause) {
         if (alive && selection.current === generation) setPollError(`Cannot refresh the saved reply: ${message(cause)}`);
@@ -144,7 +153,7 @@ export function App() {
     };
     timer = setTimeout(() => { void poll(); }, 1200);
     return () => { alive = false; if (timer) clearTimeout(timer); };
-  }, [selected, modelReady, pollError, unresolvedTurn?.sequence, unresolvedTurn?.state, pollRetry]);
+  }, [selected, modelReady, pollError, failedTurn?.sequence, unresolvedTurn?.sequence, unresolvedTurn?.state, pollRetry]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
@@ -227,7 +236,7 @@ export function App() {
             {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div>{firstTurn?.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{firstTurn.assistant_content}</div></div>}</div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
-            {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Messages saved in this browser preview. AI replies require the native app." : pollError ? <>{pollError} <button type="button" onClick={() => { setPollError(""); setPollRetry(value => value + 1); }}>Retry</button></> : modelReady === false ? <>Messages saved. Set up a model to continue the AI interview. <button type="button" onClick={() => setPollRetry(value => value + 1)}>Check again</button></> : lastTurn?.state === "uncertain" || lastTurn?.state === "blocked" ? "Intake needs review before continuing." : lastTurn && ["pending", "running"].includes(lastTurn.state) ? "Decepticon is considering your request…" : "Messages saved in this work."}</div>}
+            {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Messages saved in this browser preview. AI replies require the native app." : pollError ? <>{pollError} <button type="button" onClick={() => { setPollError(""); setPollRetry(value => value + 1); }}>Retry</button></> : modelReady === false ? <>Messages saved. Set up a model to continue the AI interview. <button type="button" onClick={() => setPollRetry(value => value + 1)}>Check again</button></> : failedTurn ? "Intake needs review before continuing." : lastTurn && ["pending", "running"].includes(lastTurn.state) ? "Decepticon is considering your request…" : "Messages saved in this work."}</div>}
             {active && (active.state === "interviewing" || active.state === "approval_pending" || active.state === "approved") && <RoeCard workId={active.id} turns={turns} onExpand={() => { pinned.current = false; }} onApproved={() => setWorks(previous => previous.map(work => work.id === active.id ? { ...work, state: "approved" } : work))} />}
           </div>
         </div>
