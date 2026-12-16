@@ -1,6 +1,6 @@
 # Quantum role profile startup
 
-Status: proposed for [#1262](https://github.com/BitterSecurity/Decepticon/issues/1262). No OSS release or default runtime cutover.
+Status: draft [PR #1411](https://github.com/BitterSecurity/Decepticon/pull/1411) for [#1262](https://github.com/BitterSecurity/Decepticon/issues/1262). No OSS release or default runtime cutover.
 
 ## Cause and decision
 
