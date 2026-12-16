@@ -179,6 +179,10 @@ async function readTimeline(id: string): Promise<IntakeTurn[]> {
 export function App() {
   const [worksOpen, setWorksOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const worksTrigger = useRef<HTMLButtonElement>(null);
+  const worksReturn = useRef<HTMLElement | null>(null);
+  const detailsTrigger = useRef<HTMLButtonElement>(null);
+  const detailsReturn = useRef<HTMLElement | null>(null);
   const [legacy, setLegacy] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [connectionChecked, setConnectionChecked] = useState(workDemo);
@@ -221,13 +225,21 @@ export function App() {
     if (reviewOpen || (!worksOpen && !detailsOpen)) return;
     const closeDrawer = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setWorksOpen(false);
-        setDetailsOpen(false);
+        if (worksOpen) closeWorksDrawer();
+        if (detailsOpen) closeDetailsDrawer();
       }
     };
     window.addEventListener("keydown", closeDrawer);
     return () => window.removeEventListener("keydown", closeDrawer);
   }, [worksOpen, detailsOpen, reviewOpen]);
+  function closeWorksDrawer() {
+    setWorksOpen(false);
+    requestAnimationFrame(() => (worksReturn.current ?? worksTrigger.current)?.focus());
+  }
+  function closeDetailsDrawer() {
+    setDetailsOpen(false);
+    requestAnimationFrame(() => (detailsReturn.current ?? detailsTrigger.current)?.focus());
+  }
   const [reviewCandidate, setReviewCandidate] = useState<RoeCandidate | null>(null);
   const [reviewApproval, setReviewApproval] = useState<RoeApproval | null | undefined>(undefined);
   const reviewReturn = useRef<HTMLElement | null>(null);
@@ -508,6 +520,7 @@ export function App() {
   }
 
   function newWork() {
+    if (busy) return;
     try { clearPending(); }
     catch { setError("Could not reset the previous send. Retry after local storage is available."); return; }
     ++listGeneration.current;
@@ -720,23 +733,23 @@ export function App() {
   return <div className={`work-shell ${reviewOpen ? "with-review" : ""} ${worksOpen ? "works-open" : ""} ${detailsOpen || reviewOpen ? "details-open" : ""}`}>
     <nav className="work-icon-rail" aria-label="Desktop navigation">
       <AgentAvatar definition={coordinator} color="#e77968" size={46} label="Decepticon coordinator" still />
-      <button type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={() => setWorksOpen(value => !value)}>▦</button>
-      <button type="button" aria-label="New work" onClick={() => { newWork(); setWorksOpen(false); }}>＋</button>
+      <button ref={worksTrigger} type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={event => { if (worksOpen) closeWorksDrawer(); else { worksReturn.current = event.currentTarget; setWorksOpen(true); } }}>▦</button>
+      <button type="button" aria-label="New work" disabled={busy} onClick={() => { newWork(); if (worksOpen) closeWorksDrawer(); }}>＋</button>
       <button type="button" aria-label="Conversation" disabled={!selected} onClick={() => setWorkView("conversation")}>◌</button>
       <button type="button" aria-label="Findings" disabled={!selected} onClick={() => setWorkView("findings")}>◇</button>
       <button type="button" aria-label="Browser captures" disabled={!selected} onClick={() => setWorkView("browser")}>▣</button>
       <span className="work-icon-rail-spacer" />
-      <button type="button" aria-label="Work details" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={() => setDetailsOpen(value => !value)}>☷</button>
+      <button ref={detailsTrigger} type="button" aria-label="Work details" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={event => { if (reviewOpen) closeReview(); else if (detailsOpen) closeDetailsDrawer(); else { detailsReturn.current = event.currentTarget; setDetailsOpen(true); } }}>☷</button>
       {!workDemo && <button type="button" aria-label="Connections" onClick={() => setSettingsOpen(true)}>⚙</button>}
     </nav>
     <nav className="work-rail" id="work-list-panel" aria-label="Works" inert={!worksOpen}>
       <div className="work-brand"><img src={logo} alt="Decepticon" /><span>Local security workspace</span></div>
-      <button className="work-drawer-close" type="button" aria-label="Close works" onClick={() => setWorksOpen(false)}>×</button>
-      <button className="work-new" type="button" disabled={busy} onClick={() => { newWork(); setWorksOpen(false); }}><span aria-hidden="true">＋</span> New work</button>
+      <button className="work-drawer-close" type="button" aria-label="Close works" onClick={closeWorksDrawer}>×</button>
+      <button className="work-new" type="button" disabled={busy} onClick={() => { newWork(); closeWorksDrawer(); }}><span aria-hidden="true">＋</span> New work</button>
       <div className="work-list-heading"><span>Works</span><button type="button" onClick={() => void refresh()} disabled={loading || busy} aria-label="Refresh works">↻</button></div>
       <div className="work-list" aria-busy={loading}>
         {loading && works.length === 0 ? <p className="work-list-note">Loading local works…</p> : works.length === 0 ? <p className="work-list-note">Your works will appear here after the first message.</p> : works.map(work =>
-          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => { void selectWork(work.id); setWorksOpen(false); }}>
+          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => { void selectWork(work.id); closeWorksDrawer(); }}>
             <span className="work-list-title">{work.title}</span><span className="work-list-state"><i className={`work-state-dot ${work.state}`} />{statusText[work.state]}</span>
           </button>)}
         {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
@@ -745,7 +758,7 @@ export function App() {
     </nav>
 
     <main className="work-main" id="work-main">
-      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<button className="work-details-toggle" type="button" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={() => setDetailsOpen(value => !value)}>{detailsOpen || reviewOpen ? "Hide details" : "Work details"}</button><span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
+      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<button className="work-details-toggle" type="button" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={event => { if (reviewOpen) closeReview(); else if (detailsOpen) closeDetailsDrawer(); else { detailsReturn.current = event.currentTarget; setDetailsOpen(true); } }}>{detailsOpen || reviewOpen ? "Hide details" : "Work details"}</button><span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
       {workDemo && <div className="work-demo-banner" role="status">Browser preview. {activityPreview ? "Specialist activity below is synthetic visual data. " : ""}Preview works live only in this tab and are not sent to the native service.</div>}
       {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
       {selected ? (workView === "conversation" ? <section className="work-conversation" aria-label="Work conversation">
