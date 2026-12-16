@@ -20,6 +20,7 @@ HEADING = "## [Unreleased]"
 MARKER = re.compile(r"\[PR #(\d+)\]\(")
 PROPOSED = re.compile(r"^- Proposed .*?\[PR #(\d+)\]\(")
 MECHANICAL_SYNC = re.compile(r"^docs\(changelog\): sync(?:\s|$)", re.I)
+PAGE_SIZE = 100
 
 
 class Changes(NamedTuple):
@@ -29,22 +30,43 @@ class Changes(NamedTuple):
 
 
 def merged_prs(repo: str) -> list[dict[str, Any]]:
-    command = [
-        "gh",
-        "pr",
-        "list",
-        "--repo",
-        repo,
-        "--state",
-        "merged",
-        "--limit",
-        "1000",
-        "--json",
-        "number,title,mergedAt,url,labels",
-    ]
-    rows = json.loads(subprocess.check_output(command, text=True))
-    if len(rows) >= 1000:
-        raise ValueError("merged PR query reached the 1000-row limit; paginate before syncing")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("expected owner/repository")
+    rows = []
+    seen_numbers = set()
+    page = 1
+    while True:
+        endpoint = (
+            f"repos/{repo}/pulls?state=all&sort=created&direction=asc"
+            f"&per_page={PAGE_SIZE}&page={page}"
+        )
+        result = json.loads(
+            subprocess.check_output(["gh", "api", endpoint], text=True)
+        )
+        if not isinstance(result, list) or len(result) > PAGE_SIZE:
+            raise ValueError(f"invalid PR page {page}")
+        for item in result:
+            if not isinstance(item, dict) or not all(
+                field in item for field in ("number", "title", "merged_at", "html_url", "labels")
+            ):
+                raise ValueError(f"invalid PR row on page {page}")
+            number = item["number"]
+            if not isinstance(number, int) or number in seen_numbers:
+                raise ValueError(f"duplicate or invalid PR number on page {page}")
+            seen_numbers.add(number)
+            if item["merged_at"]:
+                rows.append(
+                    {
+                        "number": item["number"],
+                        "title": item["title"],
+                        "mergedAt": item["merged_at"],
+                        "url": item["html_url"],
+                        "labels": item["labels"],
+                    }
+                )
+        if len(result) < PAGE_SIZE:
+            break
+        page += 1
     return rows
 
 
