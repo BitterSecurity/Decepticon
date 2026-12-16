@@ -1,10 +1,16 @@
-use std::{fs::File, fs::TryLockError, path::Path};
+use std::{
+    fs::File,
+    fs::TryLockError,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use super::{Result, WorkStoreError};
 
 const LEASE_NAME: &str = ".work-server.lock";
+const INIT_NAME: &str = ".work-index-init.lock";
 
-/// An OS lock held for the service process lifetime.
+/// A private OS file lock. The service lease holds it for the process lifetime.
 pub struct WorkServerLease {
     _file: File,
     #[cfg(unix)]
@@ -14,16 +20,41 @@ pub struct WorkServerLease {
 }
 
 pub(super) fn acquire(home: &Path) -> Result<WorkServerLease> {
-    let parent_path = home.join("state").join("engagements");
-    let lease_path = parent_path.join(LEASE_NAME);
-    #[cfg(unix)]
-    let (file, parent) = open_private_lease(&parent_path, &lease_path)?;
-    #[cfg(windows)]
-    let (file, parents) = open_private_lease(&parent_path, &lease_path)?;
-    file.try_lock().map_err(|error| match error {
+    let lease = open_lock_file(home, LEASE_NAME)?;
+    lease._file.try_lock().map_err(|error| match error {
         TryLockError::WouldBlock => WorkStoreError::ServerAlreadyRunning,
         TryLockError::Error(error) => WorkStoreError::Io(error),
     })?;
+    Ok(lease)
+}
+
+pub(super) async fn acquire_init(home: &Path) -> Result<WorkServerLease> {
+    let lease = open_lock_file(home, INIT_NAME)?;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match lease._file.try_lock() {
+            Ok(()) => return Ok(lease),
+            Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(WorkStoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "timed out waiting for work index initialization",
+                )));
+            }
+            Err(TryLockError::Error(error)) => return Err(WorkStoreError::Io(error)),
+        }
+    }
+}
+
+fn open_lock_file(home: &Path, name: &str) -> Result<WorkServerLease> {
+    let parent_path = home.join("state").join("engagements");
+    let lease_path = parent_path.join(name);
+    #[cfg(unix)]
+    let (file, parent) = open_private_lease(&parent_path, &lease_path, name)?;
+    #[cfg(windows)]
+    let (file, parents) = open_private_lease(&parent_path, &lease_path)?;
     Ok(WorkServerLease {
         _file: file,
         #[cfg(unix)]
@@ -34,7 +65,7 @@ pub(super) fn acquire(home: &Path) -> Result<WorkServerLease> {
 }
 
 #[cfg(unix)]
-fn open_private_lease(parent_path: &Path, lease_path: &Path) -> Result<(File, File)> {
+fn open_private_lease(parent_path: &Path, lease_path: &Path, name: &str) -> Result<(File, File)> {
     use std::os::unix::fs::MetadataExt;
 
     use rustix::{
@@ -57,7 +88,7 @@ fn open_private_lease(parent_path: &Path, lease_path: &Path) -> Result<(File, Fi
     let file = File::from(
         openat(
             &parent,
-            LEASE_NAME,
+            name,
             OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::from_raw_mode(0o600),
         )
