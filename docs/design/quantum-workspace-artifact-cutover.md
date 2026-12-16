@@ -36,7 +36,8 @@ mode.
 Under a repeatable-read database snapshot, enumerate **all** `lgs_thread`
 rows rather than filtering by `data.metadata`: legacy metadata may be absent.
 Union their IDs with distinct `checkpoint_blobs.thread_id` values where the
-channel is `artifact_registry`, including threads whose current values no
+channel is `artifact_registry`, and with pending `checkpoint_writes` on that
+channel, including threads whose current values no
 longer contain a registry. For each, inspect `data.metadata`, current `vals`
 and legacy `doc.values`; read its checkpoint ancestry through the pinned
 Quantum saver. An artifact-bearing thread with no trustworthy engagement and
@@ -54,6 +55,14 @@ artifact snapshots and identify unregistered protected files rather than
 adopting them. Select a descendant only when preserved revision/operation
 lineage proves it; otherwise require explicit reconciliation. No candidate is
 discarded merely because another has a later timestamp.
+
+The read-only `discover_quantum_sources` report implements the database ID
+union, active-run observation and checkpoint-head diagnostics. An empty
+active-run list inside one snapshot is not a durable writer freeze. The report
+does not decode checkpoint blobs,
+certify a complete ancestry, inspect Python checkpoints or files, freeze
+writers, or authorize import. A report without thread blockers is still not
+an activation receipt. These missing sources and checks remain mandatory.
 
 Bootstrap the selected registry as a pending revision and generate all managed
 view bytes deterministically from it. Publish each view at a revision-specific
