@@ -37,6 +37,10 @@ impl WorkspaceKey {
             workspace_path: path.root().into(),
         })
     }
+
+    pub fn workspace_path(&self) -> &str {
+        &self.workspace_path
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -116,8 +120,8 @@ pub struct ViewManifest {
 
 impl ViewManifest {
     pub fn new(mut views: Vec<ViewDigest>) -> Result<Self, String> {
-        if views.is_empty() || views.len() > 128 {
-            return Err("Artifact view manifest must contain 1 to 128 views".into());
+        if views.is_empty() {
+            return Err("Artifact view manifest must contain a view".into());
         }
         views.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
         for (index, view) in views.iter().enumerate() {
@@ -169,6 +173,12 @@ fn managed_view_path(path: &str) -> bool {
         ["findings", "attack-paths", name]
         | ["plan", "hypotheses", name]
         | ["plan", "attack-plans", name] => name.ends_with(".md") && *name != ".md",
+        ["plan", "artifacts", document_uuid, revision] => {
+            uuid::Uuid::parse_str(document_uuid).is_ok()
+                && revision.len() == 11
+                && revision.ends_with(".json")
+                && revision[..6].bytes().all(|byte| byte.is_ascii_digit())
+        }
         _ => false,
     }
 }
@@ -206,8 +216,11 @@ pub struct PreparedViews {
 
 impl PreparedViews {
     pub fn new(views: Vec<PreparedView>) -> Result<Self, String> {
-        if views.iter().map(|view| view.content.len()).sum::<usize>() > 5 * 1024 * 1024 {
-            return Err("Artifact views exceed publication size limit".into());
+        if views
+            .iter()
+            .any(|view| view.content.len() > 5 * 1024 * 1024)
+        {
+            return Err("Artifact view exceeds per-file publication size limit".into());
         }
         let hashes = views
             .iter()
@@ -222,6 +235,10 @@ impl PreparedViews {
 
     pub fn manifest(&self) -> &ViewManifest {
         &self.manifest
+    }
+
+    pub fn views(&self) -> &[PreparedView] {
+        &self.views
     }
 
     pub async fn publish_immutable(
@@ -668,6 +685,19 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(prepared.manifest().views().len(), 2);
+        let many = (0..129)
+            .map(|index| view(&format!("findings/{index}.md")))
+            .collect();
+        assert_eq!(
+            PreparedViews::new(many).unwrap().manifest().views().len(),
+            129
+        );
+        assert!(
+            PreparedViews::new(vec![view(
+                "plan/artifacts/123e4567-e89b-12d3-a456-426614174000/000001.json"
+            )])
+            .is_ok()
+        );
         assert!(
             ViewManifest::new(vec![ViewDigest {
                 relative_path: "findings/a.md".into(),

@@ -524,6 +524,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::artifact::prepare_artifact_views;
     use crate::engagement_backend::EngagementBackend;
 
     struct RecordingPublisher {
@@ -702,6 +703,53 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.contains("immutable snapshot differs"));
+    }
+
+    #[tokio::test]
+    async fn immutable_projection_matches_legacy_materialization_bytes() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let information: Value = serde_json::from_str(include_str!(
+            "../../fixtures/artifact_info_projection_python.json"
+        ))
+        .unwrap();
+        for source in [
+            cases["initial_registry"].clone(),
+            cases["committed_registry"].clone(),
+            cases["renamed_committed_registry"].clone(),
+            information["registry"].clone(),
+        ] {
+            let registry: ArtifactRegistry = serde_json::from_value(source).unwrap();
+            let (projected, views) = prepare_artifact_views(&registry).unwrap();
+            let (recovered, retry_views) = prepare_artifact_views(&projected).unwrap();
+            assert_eq!(recovered, projected);
+            assert_eq!(retry_views.manifest(), views.manifest());
+            let backend: BackendRef =
+                Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+            let state = json!({"workspace_path":"/workspace/run-a"});
+            let mut cx = BackendCx::new(&state, None, None);
+            let legacy = materialize(&backend, &mut cx, None, &registry)
+                .await
+                .unwrap();
+            assert_eq!(projected, legacy);
+            assert_eq!(
+                views.views().len(),
+                cx.files
+                    .keys()
+                    .filter(|path| !path.ends_with("/.engagement"))
+                    .count()
+            );
+            for view in views.views() {
+                let path = format!("/workspace/run-a/{}", view.relative_path);
+                assert_eq!(
+                    cx.files[&path]["content"].as_str().unwrap().as_bytes(),
+                    view.content.as_slice(),
+                    "{}",
+                    view.relative_path
+                );
+            }
+        }
     }
 
     #[tokio::test]
