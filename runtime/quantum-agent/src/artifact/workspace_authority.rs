@@ -148,10 +148,17 @@ impl ViewManifest {
 }
 
 fn managed_view_path(path: &str) -> bool {
-    if path.starts_with('/')
-        || path
-            .split('/')
-            .any(|part| part.is_empty() || part == "." || part == "..")
+    if path.len() > 512
+        || path.starts_with('/')
+        || path.split('/').any(|part| {
+            part.is_empty()
+                || part.len() > 128
+                || part == "."
+                || part == ".."
+                || !part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte))
+        })
     {
         return false;
     }
@@ -406,7 +413,19 @@ impl Authority {
         }))
     }
 
-    pub async fn mark_ready(
+    pub async fn publish_and_mark_ready(
+        &mut self,
+        key: &WorkspaceKey,
+        revision: i64,
+        views: &PreparedViews,
+        client: &SandboxDaemonClient,
+    ) -> Result<(), String> {
+        views.publish_immutable(client, key, revision).await?;
+        self.mark_ready(key, revision, views.manifest().digest())
+            .await
+    }
+
+    async fn mark_ready(
         &mut self,
         key: &WorkspaceKey,
         revision: i64,
@@ -499,7 +518,7 @@ fn db_error(error: tokio_postgres::Error) -> String {
 mod tests {
     use super::*;
     use crate::sandbox::client::SessionRequest;
-    use quantum_agent_harness::prelude::Fut;
+    use quantum_agent_harness::backends::Fut;
     use serde_json::{Value, json};
     use std::sync::Arc;
 
@@ -598,6 +617,10 @@ mod tests {
         };
         assert!(PreparedViews::new(vec![view("plan/roe.json")]).is_err());
         assert!(PreparedViews::new(vec![view("../findings/a.md")]).is_err());
+        assert!(PreparedViews::new(vec![view("findings/line\nbreak.md")]).is_err());
+        assert!(
+            PreparedViews::new(vec![view(&format!("findings/{}.md", "a".repeat(129)))]).is_err()
+        );
         assert!(PreparedViews::new(vec![view("findings/a.md"), view("findings/a.md")]).is_err());
         let prepared = PreparedViews::new(vec![
             view("plan/artifact-registry.json"),
@@ -660,7 +683,7 @@ mod tests {
         assert!(first.read_ready(&key).await.unwrap().is_none());
         let views = PreparedViews::new(vec![PreparedView {
             relative_path: "plan/artifact-registry.json".into(),
-            content: b"registry".to_vec(),
+            content: b"view".to_vec(),
         }])
         .unwrap();
         let mut next = base.clone();
@@ -694,12 +717,24 @@ mod tests {
                 .unwrap_err()
                 .contains("digest")
         );
+        let bad =
+            SandboxDaemonClient::with_request_transport(Arc::new(EchoViews { corrupt: true }));
+        assert!(
+            first
+                .publish_and_mark_ready(&key, 2, &views, &bad)
+                .await
+                .unwrap_err()
+                .contains("verification")
+        );
+        assert!(first.read_ready(&key).await.unwrap().is_none());
+        let good =
+            SandboxDaemonClient::with_request_transport(Arc::new(EchoViews { corrupt: false }));
         first
-            .mark_ready(&key, 2, views.manifest().digest())
+            .publish_and_mark_ready(&key, 2, &views, &good)
             .await
             .unwrap();
         first
-            .mark_ready(&key, 2, views.manifest().digest())
+            .publish_and_mark_ready(&key, 2, &views, &good)
             .await
             .unwrap();
         let ready = second.read_ready(&key).await.unwrap().unwrap();
@@ -745,7 +780,7 @@ mod tests {
             2
         );
         second
-            .mark_ready(&key, 3, views.manifest().digest())
+            .publish_and_mark_ready(&key, 3, &views, &good)
             .await
             .unwrap();
         assert_eq!(

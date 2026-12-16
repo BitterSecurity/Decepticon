@@ -5,7 +5,7 @@
 The PostgreSQL row introduced in PR #1441 remains the workspace-wide head.
 This follow-up replaces its registry-only CAS entry point with
 `begin_publication`. The transaction advances the registry head and records
-the operation key, complete logical view manifest, digest and pending intent
+the operation key, validated manifest of supplied views, digest and pending intent
 together. A second mutation is rejected while a publication is pending.
 An exact operation-key retry can resume only the current pending revision.
 After ready, it returns `AlreadyReady`; once a newer head exists, the old
@@ -14,8 +14,9 @@ operation is rejected instead of returning a historical registry as current.
 The opt-in `PreparedViews` adapter writes only to revision-specific paths
 under each workspace's `.decepticon-artifact-views/` using the admitted OpenShell
 `put_immutable` operation, then downloads every file and compares its bytes.
-`mark_ready` requires the exact manifest digest and current head revision,
-and only advances the ready pointer. `read_ready` returns the registry and
+`publish_and_mark_ready` checks the downloaded bytes before its private
+`mark_ready` transaction can advance the pointer; the transaction requires
+the exact manifest digest and current head revision. `read_ready` returns the registry and
 manifest from one ready revision. A failed or interrupted publication leaves
 the intent pending so a later caller can retry it; it cannot start the next
 mutation from a stale ready snapshot. Same-UID Bash can alter workspace files,
