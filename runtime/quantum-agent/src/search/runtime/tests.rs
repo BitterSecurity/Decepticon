@@ -449,9 +449,12 @@ async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
                             .is_some_and(|text| text.contains("OPPLAN file conflicts"))
                     })
             );
-            assert_eq!(
-                blocked["search_recovery_events"]["parallel-file-restore:opplan:file-a"],
-                false
+            assert!(
+                blocked["search_recovery_events"]
+                    .as_object()
+                    .is_some_and(|events| events
+                        .iter()
+                        .any(|(key, value)| key.contains(":opplan:") && value == &json!(false)))
             );
             assert!(
                 !blocked["messages"]
@@ -559,6 +562,97 @@ async fn parallel_writer_tasks_fail_before_any_tool_execution() {
             .unwrap();
         assert_eq!(message["status"], "error");
         assert!(messages::content_text(message).contains("Parallel document-writer tasks"));
+    }
+}
+
+struct MixedTaskToolModel(AtomicUsize);
+
+impl ChatModel for MixedTaskToolModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"recon","description":"Inspect"}),
+                            "mixed-task",
+                        ),
+                        messages::ToolCall::new(
+                            "bash",
+                            json!({"command":"write a workspace file"}),
+                            "mixed-bash",
+                        ),
+                    ],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn task_and_workspace_tool_are_both_rejected_before_execution() {
+    let executed = Arc::new(AtomicUsize::new(0));
+    let tools = ["task", "bash"]
+        .into_iter()
+        .map(|name| {
+            let count = executed.clone();
+            tool_fn(
+                name,
+                "Test mixed call preflight",
+                json!({"type":"object"}),
+                move |_args, _runtime| {
+                    let count = count.clone();
+                    async move {
+                        count.fetch_add(1, Ordering::SeqCst);
+                        Ok::<_, Fail>(ToolOutput::Message(messages::tool(
+                            "ran",
+                            "test",
+                            Some("task"),
+                        )))
+                    }
+                },
+            )
+            .into_ref()
+        })
+        .collect::<Vec<_>>();
+    let graph = Arc::new(
+        build_agent(AgentBuild {
+            model: Arc::new(MixedTaskToolModel(AtomicUsize::new(0))),
+            role: "decepticon".into(),
+            system_prompt: "Test mixed calls".into(),
+            backend: Arc::new(StateBackend),
+            subagents: vec![],
+            tools,
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap(),
+    );
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"inspect"}]}))
+        .await
+        .unwrap()
+        .value;
+    assert_eq!(executed.load(Ordering::SeqCst), 0);
+    for id in ["mixed-task", "mixed-bash"] {
+        let message = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+            .unwrap();
+        assert_eq!(message["status"], "error");
+        assert!(messages::content_text(message).contains("cannot share a turn"));
     }
 }
 

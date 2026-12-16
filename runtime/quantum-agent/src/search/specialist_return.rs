@@ -676,6 +676,16 @@ fn child_file_overlay(state: &Value, command: &Command) -> Value {
 }
 
 fn protected_file(path: &str, registry: &ArtifactRegistry) -> bool {
+    if path == "plan"
+        || path.starts_with("plan/")
+        || path == "/workspace/plan"
+        || path.starts_with("/workspace/plan/")
+        || path.ends_with("/workspace/plan")
+        || path.contains("/workspace/plan/")
+        || path.split('/').any(|part| matches!(part, "." | ".."))
+    {
+        return true;
+    }
     let mut protected = vec![
         "plan/artifact-registry.json".to_owned(),
         "plan/opplan.json".to_owned(),
@@ -720,8 +730,8 @@ fn merge_returned_files(
 }
 
 /// Apply a task's authorized document edit and republish canonical files. A
-/// failed task restores the parent registry; a publication failure retains a
-/// successfully imported revision with a recovery receipt.
+/// failed task keeps the parent checkpoint registry; the graph barrier restores
+/// canonical files. A publication failure retains the imported revision for retry.
 pub(super) async fn import_return(
     output: ToolOutput,
     handoff: Option<&TaskHandoff>,
@@ -1104,7 +1114,9 @@ mod tests {
                 CVal::json(json!({
                     (format!("/workspace/{path}")):{"content":"forged"},
                     "/workspace/evidence/kept.txt":{"content":"keep"},
-                    "/workspace/plan/opplan.json":{"content":"forged plan"}
+                    "/workspace/plan/opplan.json":{"content":"forged plan"},
+                    "/workspace/plan/artifacts/00000000-0000-4000-8000-000000000099/000001.json":{"content":"forged unregistered artifact"},
+                    "plan/artifacts/unregistered/000002.json":{"content":"forged relative artifact"}
                 })),
             )],
             Vec::new(),
@@ -1127,6 +1139,16 @@ mod tests {
         assert_eq!(files[format!("/workspace/{path}")]["content"], "canonical");
         assert_eq!(files["/workspace/evidence/kept.txt"]["content"], "keep");
         assert!(files.get("/workspace/plan/opplan.json").is_none());
+        assert!(
+            files
+                .get("/workspace/plan/artifacts/00000000-0000-4000-8000-000000000099/000001.json")
+                .is_none()
+        );
+        assert!(
+            files
+                .get("plan/artifacts/unregistered/000002.json")
+                .is_none()
+        );
     }
 
     #[test]

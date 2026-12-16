@@ -558,6 +558,20 @@ impl Middleware for SearchCheckpointMiddleware {
                         .iter()
                         .filter(|call| SERIAL_MUTATIONS.contains(&call.name.as_str()))
                         .count();
+                    if calls.iter().any(|call| call.name == "task")
+                        && calls.iter().any(|call| call.name != "task")
+                    {
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(
+                                    "Task calls cannot share a turn with other tools; dispatch the calls in separate turns."
+                                ),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
+                            ),
+                        ));
+                    }
                     if request.tool_call.name == "task" && concurrent_writer_handoff(&calls) {
                         return Ok(ToolOutput::Message(
                             quantum_agent_harness::agents::messages::tool_message(
