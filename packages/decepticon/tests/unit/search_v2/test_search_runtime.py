@@ -1704,7 +1704,10 @@ async def test_verifier_task_stamps_only_edits_made_after_dispatch(
     )
 
 
-def test_search_exhausted_accepts_verifier_attested_candidate(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reporter_edit", [False, True])
+def test_search_exhausted_accepts_verifier_attested_candidate(
+    tmp_path: Path, reporter_edit: bool
+) -> None:
     registry, scoped = candidate(tmp_path)
     hypothesis = ArtifactDraft(
         kind=ArtifactKind.HYPOTHESIS,
@@ -1778,6 +1781,30 @@ def test_search_exhausted_accepts_verifier_attested_candidate(tmp_path: Path) ->
         ),
         ActorContext(actor="decepticon", role="decepticon"),
     )
+    if reporter_edit:
+        finding = list_artifacts(registry, ArtifactKind.FINDING)[0]
+        reporter = ActorContext(actor="run:reporter-task", role="finding_reporter")
+        registry = update_draft(
+            registry,
+            DraftUpdate(
+                document_uuid=finding.document_uuid,
+                expected_draft_version=finding.draft_version,
+                draft=finding.draft.model_copy(
+                    update={"metadata": {**finding.draft.metadata, "reporter_note": "Copy edit"}}
+                ),
+            ),
+            reporter,
+        )
+        registry = commit(
+            registry,
+            CommitRequest(
+                document_uuid=finding.document_uuid,
+                expected_revision=finding.revision,
+                operation_key="reporter-edit",
+                reason="Report copy edit",
+            ),
+            reporter,
+        )
     registry = create(
         registry,
         ArtifactDraft(
