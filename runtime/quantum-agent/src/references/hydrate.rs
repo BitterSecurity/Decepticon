@@ -145,9 +145,12 @@ fn hydrate_with_git(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::fs;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
+    #[cfg(unix)]
     fn fake_git(root: &Path, remote: &str, fail: &str) -> fetch::Git {
         let script = root.join("fake-git");
         let commands = root.join("commands");
@@ -189,6 +192,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn clone_subset_rebuilds_poc_index_and_is_repeatable() {
         let root = tempfile::tempdir().unwrap();
@@ -217,6 +221,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn mismatch_and_git_failure_are_not_reported_as_success() {
         let root = tempfile::tempdir().unwrap();
@@ -239,6 +244,7 @@ mod tests {
         assert!(report.results[0].error.contains("git exited"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlink_and_unknown_slug_do_not_escape_cache_root() {
         use std::os::unix::fs::symlink;
@@ -260,6 +266,7 @@ mod tests {
         assert!(!outside.path().join(".git").exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn existing_git_metadata_symlink_is_rejected_before_pull() {
         use std::os::unix::fs::symlink;
@@ -275,6 +282,7 @@ mod tests {
         assert!(!root.path().join("commands").exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn partial_failure_preserves_successful_results() {
         let root = tempfile::tempdir().unwrap();
@@ -297,6 +305,7 @@ mod tests {
         assert!(!report.success());
     }
 
+    #[cfg(unix)]
     #[test]
     fn failed_clone_does_not_leave_a_checkout() {
         let root = tempfile::tempdir().unwrap();
@@ -307,6 +316,7 @@ mod tests {
         assert!(!root.path().join("hackerone-reports").exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn successful_update_invalidates_cached_methodology_even_if_repo_mtime_is_stable() {
         let root = tempfile::tempdir().unwrap();

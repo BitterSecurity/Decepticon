@@ -1,0 +1,468 @@
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use sqlx::Row;
+
+use super::{ClaimedWorkRun, Result, WorkId, WorkStore, WorkStoreError};
+
+const MAX_EVENT_BYTES: usize = 256 * 1024;
+const MAX_PAGE: u32 = 100;
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum WorkRunEventData {
+    Assistant {
+        role: String,
+        text: String,
+    },
+    Progress {
+        role: String,
+        summary: String,
+    },
+    Finding {
+        id: String,
+        title: String,
+        severity: String,
+    },
+    Evidence {
+        id: String,
+        label: String,
+    },
+    Status {
+        state: String,
+    },
+}
+
+impl WorkRunEventData {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Assistant { .. } => "assistant",
+            Self::Progress { .. } => "progress",
+            Self::Finding { .. } => "finding",
+            Self::Evidence { .. } => "evidence",
+            Self::Status { .. } => "status",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkRunEvent {
+    pub sequence: i64,
+    pub work_id: WorkId,
+    pub intent_id: String,
+    pub generation: String,
+    pub data: WorkRunEventData,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkRunSnapshot {
+    pub intent_id: String,
+    pub generation: Option<String>,
+    pub state: String,
+}
+
+impl WorkStore {
+    pub(crate) async fn finish_claim_success(&self, claim: &ClaimedWorkRun) -> Result<i64> {
+        if claim.generation.is_empty() {
+            return Err(WorkStoreError::InvalidInput("run generation is missing"));
+        }
+        let mut tx = self.pool.begin().await?;
+        let changed = sqlx::query("UPDATE work_run_intents SET state = 'ended' WHERE id = ? AND work_id = ? AND run_generation = ? AND state = 'claimed' AND EXISTS (SELECT 1 FROM work_run_invocations WHERE intent_id = work_run_intents.id AND generation = work_run_intents.run_generation)")
+            .bind(&claim.intent.id).bind(claim.intent.work_id.as_str()).bind(&claim.generation)
+            .execute(&mut *tx).await?.rows_affected();
+        if changed != 1 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let data = WorkRunEventData::Status {
+            state: "completed".into(),
+        };
+        let payload = serde_json::to_string(&data)
+            .map_err(|_| WorkStoreError::InvalidInput("run event cannot be encoded"))?;
+        let sequence: i64 = sqlx::query_scalar("INSERT INTO work_run_events (intent_id, generation, kind, payload, created_at) VALUES (?, ?, ?, ?, ?) RETURNING sequence")
+            .bind(&claim.intent.id).bind(&claim.generation).bind(data.kind()).bind(payload)
+            .bind(Utc::now().to_rfc3339()).fetch_one(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(sequence)
+    }
+
+    pub async fn latest_run_snapshot(&self, work_id: &WorkId) -> Result<Option<WorkRunSnapshot>> {
+        let row = sqlx::query("SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? ORDER BY created_at DESC, id DESC LIMIT 1")
+            .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
+        row.map(|row| {
+            let state: String = row.try_get("state")?;
+            if !matches!(
+                state.as_str(),
+                "pending" | "claimed" | "needs_attention" | "ended"
+            ) {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "invalid run state".into(),
+                ));
+            }
+            Ok(WorkRunSnapshot {
+                intent_id: row.try_get("id")?,
+                generation: row.try_get("run_generation")?,
+                state,
+            })
+        })
+        .transpose()
+    }
+
+    pub async fn append_run_event(
+        &self,
+        claim: &ClaimedWorkRun,
+        data: &WorkRunEventData,
+    ) -> Result<i64> {
+        let payload = serde_json::to_string(data)
+            .map_err(|_| WorkStoreError::InvalidInput("run event cannot be encoded"))?;
+        if payload.len() > MAX_EVENT_BYTES || claim.generation.is_empty() {
+            return Err(WorkStoreError::InvalidInput(
+                "run event is too large or unbound",
+            ));
+        }
+        let sequence: Option<i64> = sqlx::query_scalar("INSERT INTO work_run_events (intent_id, generation, kind, payload, created_at) SELECT id, run_generation, ?, ?, ? FROM work_run_intents WHERE work_id = ? AND id = ? AND run_generation = ? AND state = 'claimed' RETURNING sequence")
+            .bind(data.kind()).bind(payload).bind(Utc::now().to_rfc3339())
+            .bind(claim.intent.work_id.as_str()).bind(&claim.intent.id).bind(&claim.generation)
+            .fetch_optional(&self.pool).await?;
+        sequence.ok_or(WorkStoreError::NeedsAttention)
+    }
+
+    pub async fn run_events(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+        generation: &str,
+        after: i64,
+        limit: u32,
+    ) -> Result<Vec<WorkRunEvent>> {
+        if after < 0 || !(1..=MAX_PAGE).contains(&limit) || generation.is_empty() {
+            return Err(WorkStoreError::InvalidInput("invalid run event cursor"));
+        }
+        let rows = sqlx::query("SELECT e.sequence, i.work_id, e.intent_id, e.generation, e.kind, e.payload, e.created_at FROM work_run_events e JOIN work_run_intents i ON i.id = e.intent_id WHERE i.work_id = ? AND e.intent_id = ? AND e.generation = ? AND e.sequence > ? ORDER BY e.sequence LIMIT ?")
+            .bind(work_id.as_str()).bind(intent_id).bind(generation).bind(after).bind(i64::from(limit))
+            .fetch_all(&self.pool).await?;
+        rows.into_iter()
+            .map(|row| {
+                let kind: String = row.try_get("kind")?;
+                let payload: String = row.try_get("payload")?;
+                let data: WorkRunEventData = serde_json::from_str(&payload).map_err(|_| {
+                    WorkStoreError::InvalidStoredState("invalid run event payload".into())
+                })?;
+                if kind != data.kind() {
+                    return Err(WorkStoreError::InvalidStoredState(
+                        "run event kind mismatch".into(),
+                    ));
+                }
+                Ok(WorkRunEvent {
+                    sequence: row.try_get("sequence")?,
+                    work_id: row.try_get::<String, _>("work_id")?.parse()?,
+                    intent_id: row.try_get("intent_id")?,
+                    generation: row.try_get("generation")?,
+                    data,
+                    created_at: row.try_get("created_at")?,
+                })
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::work_store::{WorkRunIntent, WorkRunIntentState};
+    use uuid::Uuid;
+
+    async fn claimed_fixture(store: &WorkStore, request: &str) -> ClaimedWorkRun {
+        let work = store
+            .create_from_first_message(request, "Assess example.test")
+            .await
+            .unwrap();
+        let candidate_id = Uuid::new_v4().to_string();
+        let intent_id = Uuid::new_v4().to_string();
+        let generation = Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, context_turn_sequence) VALUES (?, ?, 1, ?, 'roe', 'policy', '2026-12-16T00:00:00Z', 1)")
+            .bind(&candidate_id).bind(work.id.as_str()).bind(b"fixture".as_slice())
+            .execute(&store.pool).await.unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state, run_generation, claimed_at) VALUES (?, ?, ?, ?, 'roe', 'policy', 1, '2026-12-16T00:00:00Z', 'claimed', ?, '2026-12-16T00:00:00Z')")
+            .bind(&intent_id).bind(work.id.as_str()).bind(request).bind(&candidate_id).bind(&generation)
+            .execute(&store.pool).await.unwrap();
+        ClaimedWorkRun {
+            intent: WorkRunIntent {
+                id: intent_id,
+                work_id: work.id,
+                client_request_id: request.into(),
+                candidate_id,
+                roe_sha256: "roe".into(),
+                policy_sha256: "policy".into(),
+                context_turn_sequence: 1,
+                created_at: "2026-12-16T00:00:00Z".into(),
+                state: WorkRunIntentState::Claimed,
+            },
+            generation,
+        }
+    }
+
+    #[tokio::test]
+    async fn completion_requires_invocation_and_commits_terminal_event_once() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let claim = claimed_fixture(&store, "terminal-a").await;
+        let no_start = store.finish_claim_success(&claim).await;
+        assert!(matches!(no_start, Err(WorkStoreError::NeedsAttention)));
+        assert!(
+            store
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        assert!(store.begin_claim_execution(&claim).await.unwrap());
+        let first = store
+            .append_run_event(
+                &claim,
+                &WorkRunEventData::Progress {
+                    role: "decepticon".into(),
+                    summary: "Running".into(),
+                },
+            )
+            .await
+            .unwrap();
+        let mut wrong = claim.clone();
+        wrong.generation = uuid::Uuid::new_v4().to_string();
+        assert!(matches!(
+            store.finish_claim_success(&wrong).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        assert_eq!(
+            store
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        let terminal = store.finish_claim_success(&claim).await.unwrap();
+        assert!(terminal > first);
+        assert!(matches!(
+            store.finish_claim_success(&claim).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        assert!(matches!(
+            store
+                .append_run_event(
+                    &claim,
+                    &WorkRunEventData::Status {
+                        state: "late".into()
+                    }
+                )
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        drop(store);
+
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        let snapshot = reopened
+            .latest_run_snapshot(&claim.intent.work_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.state, "ended");
+        let events = reopened
+            .run_events(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                0,
+                10,
+            )
+            .await
+            .unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].sequence, first);
+        assert_eq!(events[1].sequence, terminal);
+        assert_eq!(
+            events[1].data,
+            WorkRunEventData::Status {
+                state: "completed".into()
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn events_are_durable_paged_and_bound_to_exact_claim() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let claim = claimed_fixture(&store, "run-a").await;
+        let other = claimed_fixture(&store, "run-b").await;
+        let snapshot = store
+            .latest_run_snapshot(&claim.intent.work_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.intent_id, claim.intent.id);
+        assert_eq!(
+            snapshot.generation.as_deref(),
+            Some(claim.generation.as_str())
+        );
+        assert_eq!(snapshot.state, "claimed");
+        let first = WorkRunEventData::Assistant {
+            role: "decepticon".into(),
+            text: "Started".into(),
+        };
+        let second = WorkRunEventData::Finding {
+            id: "finding-1".into(),
+            title: "Test finding".into(),
+            severity: "high".into(),
+        };
+        let first_cursor = store.append_run_event(&claim, &first).await.unwrap();
+        let second_cursor = store.append_run_event(&claim, &second).await.unwrap();
+        assert!(second_cursor > first_cursor);
+        let mut wrong = claim.clone();
+        wrong.generation = other.generation.clone();
+        assert!(matches!(
+            store.append_run_event(&wrong, &first).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        assert!(
+            store
+                .run_events(
+                    &other.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            store
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &other.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            store
+                .mark_claim_attention(&claim.intent.work_id, &claim.intent.id, &claim.generation)
+                .await
+                .unwrap()
+        );
+        assert!(matches!(
+            store.append_run_event(&claim, &first).await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        let snapshot = reopened
+            .latest_run_snapshot(&claim.intent.work_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.state, "needs_attention");
+        let page = reopened
+            .run_events(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                0,
+                1,
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].data, first);
+        let next = reopened
+            .run_events(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                page[0].sequence,
+                1,
+            )
+            .await
+            .unwrap();
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0].data, second);
+        assert!(
+            reopened
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    next[0].sequence,
+                    1
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(matches!(
+            reopened
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    101
+                )
+                .await,
+            Err(WorkStoreError::InvalidInput(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn v8_index_migrates_to_event_ledger() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TABLE work_run_invocations")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        let work = store
+            .create_from_first_message("old-work", "Assess example.test")
+            .await
+            .unwrap();
+        sqlx::query("DROP TABLE work_run_events")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA user_version = 8")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap();
+        assert_eq!(version, 10);
+        assert!(
+            reopened
+                .run_events(&work.id, "missing", "generation", 0, 1)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
