@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -20,6 +20,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
@@ -28,6 +29,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
@@ -35,23 +37,31 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         3 => {
             verify_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         4 => {
             verify_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         5 => {
             verify_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v6(&mut transaction).await?,
+        6 => {
+            verify_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v7(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
@@ -63,6 +73,49 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_run_intents (id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, candidate_id TEXT NOT NULL REFERENCES roe_candidates(id), roe_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, context_turn_sequence INTEGER NOT NULL, created_at TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('pending', 'claimed', 'needs_attention', 'ended')), UNIQUE(work_id, client_request_id))")
+        .execute(&mut **transaction).await?;
+    sqlx::query("CREATE UNIQUE INDEX work_run_intents_active_work_idx ON work_run_intents(work_id) WHERE state IN ('pending', 'claimed')")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 7")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v6(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_run_intents",
+        &[
+            "id",
+            "work_id",
+            "client_request_id",
+            "candidate_id",
+            "roe_sha256",
+            "policy_sha256",
+            "context_turn_sequence",
+            "created_at",
+            "state",
+        ],
+    )
+    .await?;
+    let index: Option<String> = sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'work_run_intents_active_work_idx'")
+        .fetch_optional(&mut **transaction).await?;
+    if index.as_deref()
+        != Some(
+            "CREATE UNIQUE INDEX work_run_intents_active_work_idx ON work_run_intents(work_id) WHERE state IN ('pending', 'claimed')",
+        )
+    {
+        return Err(WorkStoreError::InvalidStoredState(
+            "run intent active index changed".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -496,6 +549,7 @@ async fn verify_columns(
         "intake_conversations" => "PRAGMA table_info(intake_conversations)",
         "roe_candidates" => "PRAGMA table_info(roe_candidates)",
         "roe_approvals" => "PRAGMA table_info(roe_approvals)",
+        "work_run_intents" => "PRAGMA table_info(work_run_intents)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
