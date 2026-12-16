@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed protected work Quantum checkpoints ([PR #1421](https://github.com/BitterSecurity/Decepticon/pull/1421)): open a durable SQLite saver on the host-owned WorkStore index only for an exact claimed run, with a thread ID derived from work, intent and generation. The dependency resolves by downgrading `libsqlite3-sys` to 0.35; compile and native compatibility remain unverified. This does not start a desktop run or replay interrupted tools. [Design](docs/design/chat-work-quantum-checkpoints.md) and [local verification](docs/verification/chat-work-quantum-checkpoints-20261216.md).
+
 - Proposed protected desktop run observations ([PR #1418](https://github.com/BitterSecurity/Decepticon/pull/1418)): persist typed assistant, progress, finding, evidence and status events in the host-owned work index, bound to an exact claimed run generation with bounded cursor reads. This does not run the Quantum graph or create a checkpoint. [Design](docs/design/chat-work-run-events.md) and [local verification](docs/verification/chat-work-run-events-20261216.md).
 
 - Proposed work-owned daemon binding ([PR pending]): construct a process-local transport only from an exact claimed run and the work's single live OpenShell sandbox. Recheck the claim around provisioning and before sandbox creation; bracket daemon commands with fresh admission and expiry checks. Setup failure marks that run generation for attention. No desktop Start or graph caller is exposed; native verification remains pending. [Local verification](docs/verification/chat-work-binding-20261216.md).
