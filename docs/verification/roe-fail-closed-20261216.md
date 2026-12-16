@@ -2,7 +2,7 @@
 
 PR #1458 was merged into a task branch based on `f8dc838b39f83470e3d8d43ef135f276605ed444`, the latest `origin/main` at review time. The shared Python RoE gate now requires a configured ruleset with a nonempty `in_scope` list before live secret validation. It also turns malformed HTTP redirect locations into a structured refusal before another request. This protects the existing Python host-side research tools while Rust/Quantum replaces that host path; it does not change the Rust admission or OpenShell policy boundary.
 
-- `uv run --locked --group dev pytest -q packages/decepticon/tests/unit/research packages/decepticon-core/tests/test_roe_fail_closed.py`: 609 passed, 3 existing deprecation warnings. The new fixtures assert zero live validation calls for an out-of-scope-only RoE and zero second HTTP requests for a malformed redirect.
+- `uv run --locked --group dev pytest -q packages/decepticon/tests/unit/research packages/decepticon-core/tests/test_roe_fail_closed.py`: 610 passed, 3 existing deprecation warnings. The new fixtures assert zero live validation calls for an out-of-scope-only RoE and zero second HTTP requests for a malformed redirect.
 - `uv run --no-sync ruff check` on the changed Python files: passed.
 - `uv run --no-sync ruff format --check` on the changed Python files: passed after formatting.
 - `git diff --check`: passed.
