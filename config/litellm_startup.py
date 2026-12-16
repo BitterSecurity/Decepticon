@@ -31,7 +31,7 @@ def _prepare_runtime() -> None:
         ("CLAUDE", "DECEPTICON_AUTH_CLAUDE_CODE"),
         ("CODEX", "DECEPTICON_AUTH_CHATGPT"),
     ):
-        if os.environ.get(enabled_key, "").lower() != "true":
+        if os.environ.get(enabled_key, "").strip().lower() not in {"true", "1", "yes", "on"}:
             continue
         for kind, access in (("SOURCE", os.R_OK), ("OVERLAY", os.W_OK)):
             key = f"DECEPTICON_{provider}_MIRROR_{kind}"
