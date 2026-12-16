@@ -188,7 +188,19 @@ the default Python Compose service keeps its existing root-run behavior.
 filesystem tools. `admitted_engagement_backend` resolves the approved binding
 from each run's workspace state and applies Decepticon's virtual workspace
 scope; Plan mode requires its separate pre-approval backend. Without an
-OpenShell endpoint, the development server retains its state backend.
+OpenShell endpoint, the development server retains its state backend behind
+the per-run virtual workspace mapping. It stores files under a distinct
+checkpoint namespace derived from the validated `workspace_path`. This keeps
+`/workspace/a` and `/workspace/a/b` separate while both runs see virtual
+`/workspace/plan/...` paths. The development API trusts the caller's claimed
+`workspace_path`; it does not authenticate work ownership. Existing development
+checkpoints with unscoped `/workspace/plan/...` file keys are retained but are
+not silently assigned to a nested run workspace. There is no automatic
+migration for these development files. An operator must verify ownership and
+move any needed content into the intended run workspace explicitly. Tools use
+virtual `/workspace/...` paths, including when the run workspace is nested.
+A path prefixed with the run's `workspace_path` is treated as a virtual path
+in this development mode, not as an alias for the internal checkpoint key.
 The engagement backend also scopes binary uploads and rejects batches that
 would replace operator-owned RoE or approval files.
 The Rust builder now reads `slot_contract.json`, recorded from the current

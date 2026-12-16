@@ -28,6 +28,18 @@ compare actual publication bytes with these values.
 
 ## Local evidence
 
+### Latest merged-main integration
+
+This branch merged draft PR #1402 at `864b1b1d`, which already contains the
+merged `main` fixes in PR #1395 and PR #1400. The combined Rust artifact tool
+suite passed 8/8 with `bash scripts/dev-rust.sh --focused test -p
+decepticon-quantum-runtime --lib search::artifact_tools::tests::`. This covers
+create-only revision snapshots, equal retry and conflict behavior, exact
+fallback response paths, and the Python-recorded publication bytes. The
+development-state and transfer-boundary integration checks are pending on this
+combined branch. This is local source verification; no live OpenShell service
+was available.
+
 ### Stacked create-only publication integration
 
 This branch now contains the regular merge of draft [PR #1402](https://github.com/BitterSecurity/Decepticon/pull/1402). The coordinator's production OpenShell graph passes its trusted `LocalBindingResolver` to the artifact publisher. For each revision snapshot, the publisher maps the run workspace, resolves the admitted binding, and calls the typed daemon `put_immutable` method. `created` and `already_identical` succeed; conflict and other error statuses fail publication. With that capability present, the snapshot path never falls back to generic upload. Development StateBackend retains its separate in-memory path.
@@ -70,7 +82,7 @@ The new snapshot test first failed compilation because the publisher contract wa
   `/workspace/plan/...` rather than `/workspace/run-a/plan/...`. The server
   selects a raw StateBackend without OpenShell; the graph tests use a scoped
   EngagementBackend. This result does not verify workspace confinement of the
-  server's development fallback ([issue #1398](https://github.com/BitterSecurity/Decepticon/issues/1398)).
+  server's development fallback ([issue #1398](https://github.com/BitterSecurity/Decepticon/issues/1398), subsequently closed by [PR #1400](https://github.com/BitterSecurity/Decepticon/pull/1400)).
   The default Python service and admitted OpenShell path were not exercised.
 
 ## Limits
@@ -80,7 +92,8 @@ enable verifier provenance or permit Rust search finalization. A real Quantum
 API run with an OpenShell-admitted workspace is still required before this unit
 is represented as operational parity. The create-only primitive removes the generic upload path for admitted OpenShell snapshots, but live workload behavior and the SaaS GCS path remain unresolved ([issue #1396](https://github.com/BitterSecurity/Decepticon/issues/1396));
 the shared transfer-response boundary fix ([PR #1395](https://github.com/BitterSecurity/Decepticon/pull/1395))
-must land and then be tested with this branch before review readiness.
+and development workspace fix ([PR #1400](https://github.com/BitterSecurity/Decepticon/pull/1400))
+are merged into this branch. Their focused integration checks are pending.
 At this measurement, the host had no OpenShell CLI and no listener on the
 configured gateway's usual port 8080. The development API can use its
 `StateBackend`, but that does not establish OpenShell file persistence.
