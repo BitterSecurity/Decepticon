@@ -11,7 +11,8 @@ private Rust work service; it does not change the renderer or start a model.
 
 Choose the native-host state. `WorkRuntime` owns at most one `OwnedWorkChild`.
 The child is started lazily with an absolute Decepticon home. It reads a random
-32-byte secret from stdin, closes stdin and binds `127.0.0.1:0` itself. The
+32-byte secret and a parent-watch completion frame from stdin; the host holds
+the write end for the child lifetime. The child binds `127.0.0.1:0` itself. The
 host accepts exactly one bounded JSON startup line containing a nonzero port
 and keeps that port with the child handle. On shutdown it kills and waits for
 the child. A process exit invalidates that handle, port and token together;
@@ -33,24 +34,17 @@ service remains the state owner; the Tauri state is a transport owner only.
 The selected home follows the launcher's `DECEPTICON_HOME` or user home plus
 `.decepticon` rule, and an explicit override must be absolute.
 
-The current work service does not yet enforce a cross-process singleton for
-one home. A separate unit will add that before this host is considered the
-sole writer across multiple desktop instances. A child can exit between a
+The work server now holds a cross-process lock for participating instances
+using one home. A child can exit between a
 liveness check and TCP connection; a replacement listener at the same port
 could receive a request. The host discards a known exited child and treats
 transport failure as failure, but the private protocol will need an identity
 proof or owned transport to close that race against a malicious local process.
-`Drop` cleans up a child on normal host teardown. A forced Tauri process exit
-does not run `Drop`, so a surviving `work_server` can retain the same-home
-singleton lease and block a desktop restart. A Windows kill-on-close Job
-Object and an equivalent Unix parent-lifetime boundary remain required before
-this is considered a complete installed desktop lifecycle.
-A narrower cross-platform follow-up is possible: add an explicit
-`work_server --watch-parent-stdin` mode that reads the 32-byte secret and a
-fixed bootstrap-complete marker, then holds the stdin pipe and exits on EOF.
-The host would keep the write end inside `OwnedWorkChild`; normal teardown and
-forced parent exit both close it. The existing 32-byte-plus-EOF mode should
-stay available for current callers. This is a candidate, not implemented here.
+`Drop` kills and waits for the child on normal host teardown. A forced Tauri
+exit closes its write end of the parent pipe; the child then stops serving and
+releases the same-home lease. Existing standalone callers retain the 32-byte
+secret plus EOF bootstrap. [Parent lifetime](chat-work-parent-lifetime.md)
+records the protocol and real-process verification boundary.
 
 Accepted by the implementation owner for this unit: typed native commands
 and one host process state. Any changed ownership or renderer-visible secret

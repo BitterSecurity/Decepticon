@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     io::{Read, Write},
     path::{Component, Path, PathBuf},
-    process::{Child, ChildStdout, Command, Stdio},
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::mpsc,
     time::Duration,
 };
@@ -15,6 +15,7 @@ use uuid::Uuid;
 const MAX_RESPONSE_BYTES: usize = 6 * 1_048_576 + 1_024;
 const STARTUP_LINE_BYTES: usize = 32;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
+const PARENT_FRAME: &[u8; 8] = b"DCPTW1!\n";
 
 #[derive(Default)]
 pub(crate) struct WorkRuntime {
@@ -23,12 +24,14 @@ pub(crate) struct WorkRuntime {
 
 struct OwnedWorkChild {
     child: Child,
+    parent_pipe: Option<ChildStdin>,
     origin: String,
     token: String,
 }
 
 impl Drop for OwnedWorkChild {
     fn drop(&mut self) {
+        self.parent_pipe.take();
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -130,11 +133,15 @@ fn announced_port(mut stdout: impl Read) -> Result<u16, String> {
 }
 
 fn complete_bootstrap(child: &mut Child, secret: &[u8; 32]) -> Result<u16, String> {
-    child
+    let stdin = child
         .stdin
-        .take()
-        .ok_or("The work server bootstrap channel is unavailable.")?
-        .write_all(secret)
+        .as_mut()
+        .ok_or("The work server bootstrap channel is unavailable.")?;
+    let mut frame = [0u8; 40];
+    frame[..32].copy_from_slice(secret);
+    frame[32..].copy_from_slice(PARENT_FRAME);
+    stdin
+        .write_all(&frame)
         .map_err(|_| "Could not deliver the work service secret.")?;
     let stdout: ChildStdout = child
         .stdout
@@ -163,7 +170,7 @@ fn spawn_work_server(path: &Path) -> Result<OwnedWorkChild, String> {
     let mut child = Command::new(work_server_binary()?)
         .arg("--home")
         .arg(path)
-        .args(["--port", "0"])
+        .args(["--port", "0", "--watch-parent-stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -177,8 +184,17 @@ fn spawn_work_server(path: &Path) -> Result<OwnedWorkChild, String> {
             return Err(error);
         }
     };
+    let parent_pipe = match child.stdin.take() {
+        Some(pipe) => pipe,
+        None => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("The work server parent channel is unavailable.".into());
+        }
+    };
     Ok(OwnedWorkChild {
         child,
+        parent_pipe: Some(parent_pipe),
         origin: format!("http://127.0.0.1:{port}"),
         token: HEXLOWER.encode(&secret),
     })
@@ -216,15 +232,14 @@ impl WorkRuntime {
         body: Option<serde_json::Value>,
     ) -> Result<T, String> {
         let mut slot = self.child.lock().await;
-        if let Some(owned) = slot.as_mut() {
-            if owned
+        if let Some(owned) = slot.as_mut()
+            && owned
                 .child
                 .try_wait()
                 .map_err(|_| "Could not inspect the work server process.")?
                 .is_some()
-            {
-                *slot = None;
-            }
+        {
+            *slot = None;
         }
         if slot.is_none() {
             let path = home()?;
@@ -339,6 +354,7 @@ pub(crate) async fn work_provision(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn startup_rejects_zero_port_and_extra_fields() {
@@ -401,6 +417,26 @@ mod tests {
             .unwrap();
         assert_eq!(after_restart, created);
         drop(restarted);
+
+        let mut watched = spawn_work_server(&path).unwrap();
+        watched.parent_pipe.take();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some(status) = watched.child.try_wait().unwrap() {
+                assert!(
+                    status.success(),
+                    "work server failed after parent pipe closed"
+                );
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "work server survived its parent pipe"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        drop(watched);
+        drop(spawn_work_server(&path).unwrap());
         std::fs::remove_dir_all(&path).unwrap();
     }
 }

@@ -41,3 +41,7 @@ preview, whose Tauri bundle configuration is inactive.
 host exit can leave a live child holding the same-home singleton lease; there
 is no Windows Job Object or Unix parent-death binding in this unit. This is an
 open installed-app lifecycle gate, not covered by the real-child Drop test.
+
+This paragraph records the original host unit. The follow-up
+[parent lifetime unit](chat-work-parent-lifetime-20261216.md) adds an opt-in
+pipe signal for Tauri-owned children and tests its forced-exit behavior.

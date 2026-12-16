@@ -21,9 +21,10 @@ all `work_server` instances participate. On Unix, another process with the
 same user authority can forcibly unlink or replace the lock file and create
 a separate inode; this lease is a coordination boundary between cooperating
 servers, not a defense against that same-user action.
-If the desktop host terminates abnormally while its child `work_server`
-survives, the child keeps the lease until it exits. Parent-death supervision
-is a separate lifecycle requirement for Tauri integration.
+For Tauri-owned children, the opt-in [parent pipe](chat-work-parent-lifetime.md)
+closes when the desktop host terminates abnormally and releases the lease.
+Standalone server callers that do not use that mode still own their own
+process lifetime.
 
 `WorkStore::acquire_server_lease(&self) -> Result<WorkServerLease>` creates or
 opens a private regular file relative to the protected state directory,
