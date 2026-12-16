@@ -1,0 +1,6 @@
+# Local verification — work admission time window
+
+- Source adds `WorkStore::admission_window_at(work_id, now)`. It requires the exact approved receipt and successful admission snapshot on both sides of the receipt read. It compares the receipt bytes with the snapshot digest, then checks the RoE's authorized and blackout intervals. No workspace path comes from the caller. The returned observation is transient and grants no run, sandbox, model or tool capability.
+- Focused source tests cover no approval, an approved interval, the exact end boundary, empty and malformed intervals, object-form windows accepted by RoE preflight, blackouts and an upcoming blackout shortening the observation. These Rust assertions were **not run**: C: had approximately 3.9 GiB available, below the shared build slot's 5 GiB floor.
+- The caller must supply a fresh host clock and repeat admission immediately before each target-facing dispatch, including after provisioning. It must compare that fresh instant with the returned `valid_until`; a model-supplied instant is not authority. No execution wiring or live OpenShell validation is added here.
+- `cargo +1.100 fmt --all -- --check` and `git diff --check` are the static checks for this change. Native tests, Windows packaging and installed desktop verification remain pending until sufficient build headroom is available.
