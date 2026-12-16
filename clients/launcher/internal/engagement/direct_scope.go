@@ -120,6 +120,9 @@ func writeDraftScope(home, slug string, lists scopeLists, opts scopeOptions, now
 		return fmt.Errorf("engagement scope requires at least one in-scope target")
 	}
 	root := filepath.Join(home, "workspace", slug)
+	if err := RejectManagedWork(home, slug, root); err != nil {
+		return err
+	}
 	if IsStarted(root) {
 		return fmt.Errorf("engagement %q has started; its scope is locked — create a new engagement for a different scope", slug)
 	}
