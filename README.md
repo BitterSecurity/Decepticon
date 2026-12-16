@@ -7,7 +7,9 @@
 
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
-> **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.
+> **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS. The proposed native Works host uses [framed child-process pipes](docs/design/chat-work-stdio.md) for chat work storage and recovery; agent intake and execution are still in progress.
+
+The Windows desktop Works preview is being packaged from source. It saves a new work from the first chat message, reopens that message, and prepares private local paths. Scope intake, model chat, RoE approval, findings, execution and sandbox tools are not connected yet. On native Windows x64 with the MSVC Rust toolchain and Node.js, run `powershell -ExecutionPolicy Bypass -File scripts/desktop/package-windows.ps1` from the repository root to attempt an NSIS build; see [the package design](docs/design/chat-work-windows-package.md) and [local verification](docs/verification/chat-work-windows-package-20261216.md). The installer has not been verified or published yet.
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 

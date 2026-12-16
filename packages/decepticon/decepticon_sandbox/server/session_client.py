@@ -24,6 +24,7 @@ SESSION_PATHS = frozenset(
         "/healthz",
         "/execute",
         "/upload_files",
+        "/put_immutable",
         "/download_files",
         "/execute_tmux_async",
         "/start_background",

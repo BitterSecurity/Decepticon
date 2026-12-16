@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
 use crate::sandbox::shell::shell_quote;
+use crate::sandbox::work::WorkToolScope;
 
 const RUNNER: &str = "python3 -I -m decepticon_sandbox.browser call";
 const SANDBOX_WORKSPACE: &str = "/workspace";
@@ -266,6 +267,14 @@ pub fn admitted_browser_tools(resolver: Arc<LocalBindingResolver>, provider: &st
     let resolve: ClientResolver = Arc::new(move |workspace| {
         let resolver = resolver.clone();
         Box::pin(async move { Ok(resolver.resolve(&workspace).await?.daemon.clone()) })
+    });
+    tools_with_resolver(resolve, provider)
+}
+
+pub fn work_browser_tools(scope: WorkToolScope, provider: &str) -> Vec<ToolRef> {
+    let resolve: ClientResolver = Arc::new(move |workspace| {
+        let scope = scope.clone();
+        Box::pin(async move { scope.daemon_for_workspace(&workspace) })
     });
     tools_with_resolver(resolve, provider)
 }
