@@ -36,9 +36,11 @@ struct OwnedChild {
 struct PinnedCandidate {
     work_id: String,
     id: String,
+    version: i64,
     sequence: i64,
     bytes: Vec<u8>,
     sha256: String,
+    policy_sha256: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -413,9 +415,11 @@ fn verified_candidate(
     let pinned = PinnedCandidate {
         work_id: expected_work.into(),
         id: wire.id.clone(),
+        version: wire.version,
         sequence: wire.context_turn_sequence,
         bytes,
         sha256: digest.clone(),
+        policy_sha256: wire.policy_sha256.clone(),
     };
     let preview = RoePreview {
         id: wire.id,
@@ -507,8 +511,10 @@ pub(crate) async fn work_roe_approve(
     let latest: RoeCandidateWire = runtime.request(Method::GET, &path, None).await?;
     let (current, _) = verified_candidate(latest, &id)?;
     if current.id != pinned.id
+        || current.version != pinned.version
         || current.sequence != pinned.sequence
         || current.sha256 != pinned.sha256
+        || current.policy_sha256 != pinned.policy_sha256
         || current.bytes != pinned.bytes
     {
         *runtime.pinned.lock().await = None;
@@ -554,8 +560,10 @@ pub(crate) async fn work_roe_approve(
     let latest: RoeCandidateWire = runtime.request(Method::GET, &path, None).await?;
     let (current, _) = verified_candidate(latest, &id)?;
     if current.id != pinned.id
+        || current.version != pinned.version
         || current.sequence != pinned.sequence
         || current.sha256 != pinned.sha256
+        || current.policy_sha256 != pinned.policy_sha256
         || current.bytes != pinned.bytes
     {
         *runtime.pinned.lock().await = None;

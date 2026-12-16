@@ -40,17 +40,20 @@ button,textarea{font:inherit}button{cursor:pointer}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.desktop-frame{background:#dce7ed}.workspace-surface,.composer,.detail-panel,.toolbar-glass,.presence{background:#f6f8fb;backdrop-filter:none}.work-glass-underlay{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-.roe-card { margin: 22px auto 28px; width: min(100%, 620px); padding: 22px; border: 1px solid rgba(222,108,123,.3); border-radius: 20px; background: rgba(27,24,31,.66); color: #f5edf0; box-shadow: 0 12px 40px rgba(0,0,0,.15); }
-.roe-card h2 { margin: 7px 0 4px; font-size: 21px; font-weight: 560; }
-.roe-card p { color: #bfb4bc; line-height: 1.5; }
-.roe-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
-.roe-form-grid label { display: flex; flex-direction: column; gap: 6px; color: #c5b9c0; font-size: 12px; }
-.roe-form-grid input, .roe-form-grid textarea { width: 100%; box-sizing: border-box; border: 1px solid rgba(235,216,226,.18); border-radius: 9px; padding: 9px 10px; background: rgba(10,11,17,.58); color: #fff; font: inherit; color-scheme: dark; }
-.roe-form-grid textarea { min-height: 62px; resize: vertical; }
-.roe-action { margin-top: 8px; padding: 9px 15px; border: 1px solid rgba(244,124,140,.55); border-radius: 10px; color: #fff; background: rgba(155,48,65,.7); cursor: pointer; }
-.roe-action:disabled { opacity: .45; cursor: not-allowed; }
-.roe-card code { display: block; overflow-wrap: anywhere; color: #f5a2b1; font-size: 11px; }
-.roe-candidate { border-top: 1px solid rgba(244,124,140,.28); margin-top: 18px; padding-top: 16px; }
-.roe-preview-warning { color: #eaa5b2 !important; }
-@media (max-width: 720px) { .roe-form-grid { grid-template-columns: 1fr; } }
-.roe-candidate pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; padding: 12px; border-radius: 9px; background: rgba(6,7,11,.5); color: #e6d9df; font-size: 11px; }
+.roe-card{align-self:stretch;margin:4px 0 12px;padding:14px 18px;border:1px solid #ffffffc9;border-radius:18px;background:#f6f8fbbd;backdrop-filter:blur(20px);box-shadow:0 5px 18px #455c7120;color:#263548}
+.roe-card-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.roe-card h2{margin:5px 0 0;font-size:15px;font-weight:650;color:#25394a}
+.roe-card p{color:#526273;font-size:12px;line-height:1.5}
+.roe-toggle{border:1px solid #ccdae4;background:#ffffffb8;color:#963c51;border-radius:9px;padding:8px 12px;white-space:nowrap;cursor:pointer;font-size:12px}
+.roe-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:16px 0 8px;padding:0;border:0;min-width:0}
+.roe-form-grid label{display:flex;flex-direction:column;gap:5px;color:#4d5c6b;font-size:11px}
+.roe-form-grid input,.roe-form-grid textarea{box-sizing:border-box;width:100%;border:1px solid #d7e0e9;border-radius:9px;padding:8px 10px;background:#ffffffc9;color:#283849;font:inherit;color-scheme:light}
+.roe-form-grid textarea{min-height:58px;resize:vertical}
+.roe-action{margin-top:10px;padding:9px 14px;border:0;border-radius:9px;color:#fff;background:#a83b50;cursor:pointer;font-size:12px}
+.roe-action:disabled{opacity:.45;cursor:not-allowed}
+.roe-card code{display:block;overflow-wrap:anywhere;color:#a83b50;font-size:11px}
+.roe-candidate{border-top:1px solid #d7dfe8;margin-top:16px;padding-top:14px}
+.roe-candidate pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;padding:12px;border:1px solid #e1e6ed;border-radius:9px;background:#ffffffaf;color:#36485c;font-size:11px}
+.roe-preview-warning{color:#9d485a!important;margin:8px 0 0!important}
+@media(max-width:720px){.roe-form-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.roe-card{background:#f6f8fb;backdrop-filter:none}}
