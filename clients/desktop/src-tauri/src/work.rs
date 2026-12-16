@@ -129,7 +129,7 @@ struct RoeLatestView {
     candidate: Option<RoeCandidateView>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RoeApprovalView {
     candidate_id: String,
@@ -254,14 +254,14 @@ pub(crate) enum RunStartView {
 }
 
 #[derive(Deserialize, Serialize)]
-struct RunObservationView {
+pub(crate) struct RunObservationView {
     run: Option<serde_json::Value>,
     events: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct FindingDetailRecord {
+pub(crate) struct FindingDetailRecord {
     id: String,
     revision: u64,
     label: String,
@@ -279,7 +279,7 @@ struct FindingDetailView {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct EvidenceDetailRecord {
+pub(crate) struct EvidenceDetailRecord {
     id: String,
     finding_id: String,
     revision: u64,
