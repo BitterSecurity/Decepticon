@@ -20,8 +20,11 @@ use uuid::Uuid;
 
 mod migration;
 mod provisioning;
+mod server_lease;
 #[cfg(windows)]
 mod windows_security;
+
+pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
@@ -41,6 +44,7 @@ pub enum WorkStoreError {
     UnsupportedSchema(i64),
     UnsupportedPublication,
     NeedsAttention,
+    ServerAlreadyRunning,
 }
 
 impl fmt::Display for WorkStoreError {
@@ -59,6 +63,7 @@ impl fmt::Display for WorkStoreError {
                 write!(f, "atomic no-replace directory publication is unavailable")
             }
             Self::NeedsAttention => write!(f, "work path conflict requires operator attention"),
+            Self::ServerAlreadyRunning => write!(f, "work service already runs for this home"),
         }
     }
 }
@@ -166,6 +171,11 @@ pub struct WorkStore {
 }
 
 impl WorkStore {
+    /// Hold the single service-process lease before accepting local requests.
+    pub fn acquire_server_lease(&self) -> Result<WorkServerLease> {
+        server_lease::acquire(&self.home)
+    }
+
     /// Open the host-owned work index. The caller must be the trusted local
     /// service, not an agent tool or a process inside an OpenShell sandbox.
     pub async fn open(home: &Path) -> Result<Self> {
