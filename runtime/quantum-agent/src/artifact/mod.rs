@@ -3,6 +3,7 @@
 mod model;
 mod registry;
 mod render;
+mod views;
 pub mod workspace_authority;
 
 pub use model::{
@@ -12,6 +13,7 @@ pub use model::{
 };
 pub use registry::{commit, create, get_artifact, list_artifacts, update_draft};
 pub use render::{canonical_content, render_artifact, render_info_log, sha256_hex};
+pub use views::prepare_artifact_views;
 
 #[cfg(test)]
 mod tests;

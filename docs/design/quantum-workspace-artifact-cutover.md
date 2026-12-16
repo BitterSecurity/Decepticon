@@ -22,6 +22,14 @@ workspace. The supported launch path must select Quantum exclusively and
 retire the prior OpenShell binding/sandbox; draft PR #1412 for issue #1394
 is a prerequisite for that binding transition. Reusing an old admitted
 sandbox or leaving legacy workspace credentials valid blocks activation.
+The Quantum Compose override replaces the `langgraph` service, but it does not
+revoke a separate old Python process's access to the host workspace bind
+mount. The development API also trusts a caller-supplied `workspace_path`.
+Neither a blank directory scan nor a PG activation flag proves exclusive
+ownership of a new workspace. Admission needs a durable creation claim and a
+deployment boundary that prevents legacy processes from opening that path
+after the claim. Until both hold, new and existing workspaces stay in legacy
+mode.
 
 ## Migration inventory
 
@@ -88,11 +96,11 @@ the existing workspace plan or starts a separate thread plan, then pin and
 verify that plan on its own terms. Until that ownership contract is resolved,
 an artifact-only cutover cannot claim all of `plan/` is protected.
 
-The current 128-view/5-MiB in-memory publisher limit is not a product capacity
-claim. Cutover needs bounded chunking or a measured explicit engagement limit
-that covers supported workloads. A manifest may describe many immutable
-objects; each transfer stays below the OpenShell bridge limit. Reads verify
-content in chunks without trusting a partial hash.
+The foundation's 128-view and 5-MiB total limits are removed before cutover.
+A manifest may describe many immutable objects. Each individual transfer
+retains a 5-MiB limit below the OpenShell bridge limit; workloads with larger
+single views need chunking or a measured product limit before activation.
+Reads verify the complete bytes before returning partial content.
 
 ## Required behavioral evidence
 
