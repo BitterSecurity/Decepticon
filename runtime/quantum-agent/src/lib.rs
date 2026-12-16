@@ -11,6 +11,7 @@ pub mod engagement_backend;
 pub mod event_log;
 pub mod evidence;
 pub mod evidence_chain;
+pub mod execution_graph;
 pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
@@ -41,6 +42,7 @@ pub mod time_window;
 pub mod untrusted_output;
 pub mod verification;
 pub mod web;
+pub mod work_execution_graph;
 pub mod work_intake;
 pub mod work_service;
 pub mod work_stdio;
@@ -49,6 +51,6 @@ pub mod workflow;
 pub mod workspace;
 
 pub use agent::{
-    AgentBuild, build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
-    build_delegated_agent, build_delegated_agent_with_kg,
+    AgentBuild, GraphObservationPolicy, build_agent, build_agent_with_kg, build_agent_with_ops,
+    build_autohunt_agent, build_delegated_agent, build_delegated_agent_with_kg,
 };
