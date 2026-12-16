@@ -66,6 +66,17 @@ corrections. No release or deployment is implied.
   Windows amd64 `go test -c` for `internal/infracontrol`, and diff check passed
   locally. The Windows test binary was removed without execution. A mount or
   membership that cannot be mapped still fails closed. Hosted rerun is pending.
+- At `336957c0`, hosted Dependency review and Semgrep passed. Hosted Ubuntu
+  Launcher still failed the matching-admin test with `incomplete cgroup memory
+  data`; hosted Windows Launcher failed the POSIX cgroup fixture because
+  `filepath.Clean` treated virtual `/` paths as Windows paths. The new fixture
+  first reproduced an ancestor with both memory files absent and a bounded
+  child. The fix skips only an ancestor missing both files, requires at least
+  one valid file pair, and rejects a single missing file. Cgroup membership
+  and mount-root paths now use POSIX `path` operations; local disk paths still
+  use `filepath`. Focused and full Go tests passed locally. Windows amd64
+  affected test-package cross-compilation passed; its binary was removed
+  without execution. Exact-head hosted Ubuntu and Windows reruns are pending.
 - `go test ./...` in `clients/launcher`: exit 0 across all packages.
 - Current-head focused `go test ./internal/infracontrol -count=1`: pass.
   Failing regression commit `83d97f23` measured `probed=false error=<nil>`

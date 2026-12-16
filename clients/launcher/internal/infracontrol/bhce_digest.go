@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -137,8 +138,8 @@ func bhceCgroupMemoryAvailable(root, membershipPath, mountinfoPath string) (uint
 	if mountRoot == "" || !strings.HasPrefix(mountRoot, "/") || strings.Contains(mountRoot, "..") {
 		return 0, fmt.Errorf("cgroup memory mount unavailable")
 	}
-	group = filepath.Clean(group)
-	mountRoot = filepath.Clean(mountRoot)
+	group = path.Clean(group)
+	mountRoot = path.Clean(mountRoot)
 	if group != mountRoot && mountRoot != "/" && !strings.HasPrefix(group, mountRoot+"/") {
 		return 0, fmt.Errorf("cgroup process is outside memory mount")
 	}
@@ -147,34 +148,42 @@ func bhceCgroupMemoryAvailable(root, membershipPath, mountinfoPath string) (uint
 		relativeGroup = group
 	}
 	free := uint64(math.MaxUint64)
-	for relative := strings.TrimPrefix(relativeGroup, "/"); ; relative = filepath.Dir(relative) {
+	measured := false
+	for relative := strings.TrimPrefix(relativeGroup, "/"); ; relative = path.Dir(relative) {
 		dir := filepath.Join(base, relative)
 		limitData, limitErr := os.ReadFile(filepath.Join(dir, limitName))
 		usageData, usageErr := os.ReadFile(filepath.Join(dir, usageName))
-		if limitErr != nil || usageErr != nil {
+		if os.IsNotExist(limitErr) && os.IsNotExist(usageErr) {
+			// The memory controller may omit both files at an ancestor.
+		} else if limitErr != nil || usageErr != nil {
 			return 0, fmt.Errorf("incomplete cgroup memory data")
-		}
-		limitText := strings.TrimSpace(string(limitData))
-		if limitText != "max" {
-			limit, err := strconv.ParseUint(limitText, 10, 64)
-			if err != nil {
-				return 0, fmt.Errorf("invalid cgroup memory limit")
-			}
-			usage, err := strconv.ParseUint(strings.TrimSpace(string(usageData)), 10, 64)
-			if err != nil {
-				return 0, fmt.Errorf("invalid cgroup memory usage")
-			}
-			remaining := uint64(0)
-			if usage < limit {
-				remaining = limit - usage
-			}
-			if remaining < free {
-				free = remaining
+		} else {
+			measured = true
+			limitText := strings.TrimSpace(string(limitData))
+			if limitText != "max" {
+				limit, err := strconv.ParseUint(limitText, 10, 64)
+				if err != nil {
+					return 0, fmt.Errorf("invalid cgroup memory limit")
+				}
+				usage, err := strconv.ParseUint(strings.TrimSpace(string(usageData)), 10, 64)
+				if err != nil {
+					return 0, fmt.Errorf("invalid cgroup memory usage")
+				}
+				remaining := uint64(0)
+				if usage < limit {
+					remaining = limit - usage
+				}
+				if remaining < free {
+					free = remaining
+				}
 			}
 		}
 		if relative == "." {
 			break
 		}
+	}
+	if !measured {
+		return 0, fmt.Errorf("cgroup memory data unavailable")
 	}
 	return free, nil
 }
