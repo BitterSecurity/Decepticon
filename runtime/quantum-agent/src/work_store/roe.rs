@@ -602,6 +602,24 @@ mod tests {
             state_before
         );
         std::fs::write(&published_path, &latest.document).unwrap();
+        let workspace_parent = home.path().join("workspace");
+        let detached_parent = home.path().join("workspace-detached");
+        std::fs::rename(&workspace_parent, &detached_parent).unwrap();
+        assert_eq!(
+            store
+                .roe_approval(&work.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .publication_state,
+            "needs_attention"
+        );
+        assert!(!workspace_parent.exists());
+        assert_eq!(
+            store.get(&work.id).await.unwrap().unwrap().state,
+            state_before
+        );
+        std::fs::rename(&detached_parent, &workspace_parent).unwrap();
         assert_eq!(
             std::fs::read(
                 home.path()

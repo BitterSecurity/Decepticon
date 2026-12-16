@@ -143,10 +143,12 @@ pub(super) fn provision_filesystem(
     // Compatibility: the Go launcher may already own workspace at mode 0755.
     // Creation is relative to the held home handle so a swapped pathname is
     // never followed to create a directory elsewhere.
-    match mkdirat(&home, "workspace", Mode::from_raw_mode(0o700)) {
-        Ok(()) => home.sync_all()?,
-        Err(Errno::EXIST) => {}
-        Err(error) => return Err(to_io(error)),
+    if create_missing {
+        match mkdirat(&home, "workspace", Mode::from_raw_mode(0o700)) {
+            Ok(()) => home.sync_all()?,
+            Err(Errno::EXIST) => {}
+            Err(error) => return Err(to_io(error)),
+        }
     }
     let workspace_parent = open_child_directory(&home, "workspace", home_path)?;
     let state = open_child_directory(&home, "state", home_path)?;

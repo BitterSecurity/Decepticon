@@ -157,7 +157,11 @@ pub(super) fn provision_filesystem(
         .workspace
         .parent()
         .ok_or_else(|| WorkStoreError::UnsafePath(paths.workspace.clone()))?;
-    let _workspace_parent = ensure_directory_held(workspace_parent, true)?;
+    let _workspace_parent = if create_missing {
+        ensure_directory_held(workspace_parent, true)?
+    } else {
+        open_chain(workspace_parent)?
+    };
     let state = home.join("state");
     let trusted_parent = paths
         .trusted_state
