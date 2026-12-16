@@ -733,7 +733,13 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(projected, legacy);
-            assert_eq!(views.views().len(), cx.files.len());
+            assert_eq!(
+                views.views().len(),
+                cx.files
+                    .keys()
+                    .filter(|path| !path.ends_with("/.engagement"))
+                    .count()
+            );
             for view in views.views() {
                 let path = format!("/workspace/run-a/{}", view.relative_path);
                 assert_eq!(
