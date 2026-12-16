@@ -40,9 +40,7 @@ def merged_prs(repo: str) -> list[dict[str, Any]]:
             f"repos/{repo}/pulls?state=all&sort=created&direction=asc"
             f"&per_page={PAGE_SIZE}&page={page}"
         )
-        result = json.loads(
-            subprocess.check_output(["gh", "api", endpoint], text=True)
-        )
+        result = json.loads(subprocess.check_output(["gh", "api", endpoint], text=True))
         if not isinstance(result, list) or len(result) > PAGE_SIZE:
             raise ValueError(f"invalid PR page {page}")
         for item in result:
