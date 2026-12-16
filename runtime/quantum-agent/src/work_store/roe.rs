@@ -579,19 +579,6 @@ mod tests {
             .unwrap(),
             second.document
         );
-        drop(store);
-        let reopened = WorkStore::open(home.path()).await.unwrap();
-        let pending = reopened.roe_approval(&id).await.unwrap().unwrap();
-        assert_eq!(pending.publication_state, "pending");
-        assert!(!roe.exists());
-        assert_eq!(
-            reopened.get(&id).await.unwrap().unwrap().state,
-            WorkState::ApprovalPending
-        );
-        assert_eq!(
-            reopened.reconcile_roe_approval(&id).await.unwrap(),
-            approved
-        );
     }
 
     #[tokio::test]
@@ -665,6 +652,13 @@ mod tests {
             .unwrap();
         drop(store);
         let reopened = WorkStore::open(home.path()).await.unwrap();
+        let pending = reopened.roe_approval(&id).await.unwrap().unwrap();
+        assert_eq!(pending.publication_state, "pending");
+        assert!(!roe.exists());
+        assert_eq!(
+            reopened.get(&id).await.unwrap().unwrap().state,
+            WorkState::ApprovalPending
+        );
         assert_eq!(
             reopened.reconcile_roe_approval(&id).await.unwrap(),
             approved
