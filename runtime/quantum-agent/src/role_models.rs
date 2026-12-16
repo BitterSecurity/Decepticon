@@ -437,6 +437,33 @@ mod tests {
     }
 
     #[test]
+    fn forced_models_must_be_advertised_by_proxy() {
+        let routes = BTreeSet::from(["local/available".to_owned()]);
+        for key in [
+            "DECEPTICON_FORCED_MODEL",
+            "DECEPTICON_DESKTOP_MODEL",
+            "DECEPTICON_QUANTUM_MODEL",
+        ] {
+            let unavailable = fixture(&[(key, "local/unavailable")]);
+            assert!(
+                RoleModelCatalog::builtin()
+                    .resolve_with_routes(&unavailable, &routes)
+                    .is_err(),
+                "{key} must be advertised by LiteLLM"
+            );
+            let available = fixture(&[(key, "local/available")]);
+            let selected = RoleModelCatalog::builtin()
+                .resolve_with_routes(&available, &routes)
+                .expect("advertised forced route");
+            assert_eq!(selected["decepticon"].primary, "local/available");
+            let direct = RoleModelCatalog::builtin()
+                .resolve(&unavailable)
+                .expect("direct provider may use an explicit model");
+            assert_eq!(direct["decepticon"].primary, "local/unavailable");
+        }
+    }
+
+    #[test]
     fn recorded_python_profiles_match_proxy_routes_without_provider_keys() {
         let cases: Vec<PythonCase> =
             serde_json::from_str(include_str!("../fixtures/role_model_cases.json"))
