@@ -171,13 +171,20 @@ mod tests {
         quantum_agent::checkpoint::value::BoxFut,
         quantum_agent_llm::chat_model::ModelRequest,
     };
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    };
 
-    struct CountingModel(Arc<AtomicUsize>);
+    struct CountingModel {
+        calls: Arc<AtomicUsize>,
+        histories: Arc<Mutex<Vec<Vec<serde_json::Value>>>>,
+    }
 
     impl ChatModel for CountingModel {
-        fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<serde_json::Value, Fail>> {
-            let number = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+        fn invoke(&self, request: ModelRequest) -> BoxFut<Result<serde_json::Value, Fail>> {
+            self.histories.lock().unwrap().push(request.messages);
+            let number = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
             Box::pin(
                 async move { Ok(messages::ai(format!("Scope question {number}?"), None, &[])) },
             )
@@ -219,8 +226,12 @@ mod tests {
             .unwrap();
         store.provision(&work.id).await.unwrap();
         let calls = Arc::new(AtomicUsize::new(0));
+        let histories = Arc::new(Mutex::new(Vec::new()));
         let graph = intake::build_intake_agent(
-            Arc::new(CountingModel(calls.clone())),
+            Arc::new(CountingModel {
+                calls: calls.clone(),
+                histories: histories.clone(),
+            }),
             ModelInfo::default(),
         )
         .unwrap();
@@ -245,13 +256,39 @@ mod tests {
                 .id,
             next.id
         );
-        engine.dispatch(work.id.clone());
+        let graph_after_route_change = intake::build_intake_agent(
+            Arc::new(CountingModel {
+                calls: calls.clone(),
+                histories: histories.clone(),
+            }),
+            ModelInfo::default(),
+        )
+        .unwrap();
+        IntakeEngine::with_graph(store.clone(), graph_after_route_change, "test-model-v2")
+            .dispatch(work.id.clone());
         let second = wait_completed(&store, &work.id, first.sequence).await;
         assert_eq!(
             second.assistant_content.as_deref(),
             Some("Scope question 2?")
         );
         assert_eq!(calls.load(Ordering::SeqCst), 2);
+        let histories = histories.lock().unwrap();
+        let followup = &histories[1];
+        assert!(
+            followup
+                .iter()
+                .any(|message| messages::content_text(message) == "Assess example.com")
+        );
+        assert!(
+            followup
+                .iter()
+                .any(|message| messages::content_text(message) == "Scope question 1?")
+        );
+        assert!(
+            followup
+                .iter()
+                .any(|message| messages::content_text(message) == "Exclude staging")
+        );
     }
 
     #[tokio::test]

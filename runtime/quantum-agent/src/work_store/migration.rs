@@ -49,12 +49,12 @@ async fn migrate_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
          work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, \
          user_content TEXT NOT NULL, assistant_content TEXT, \
          state TEXT NOT NULL CHECK (state IN ('pending', 'running', 'uncertain', 'blocked', 'completed')), \
-         thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, \
+         model_route TEXT, thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, \
          UNIQUE(work_id, client_request_id))",
     ).execute(&mut **transaction).await?;
     sqlx::query(
         "INSERT INTO intake_turns_v3 SELECT sequence, id, work_id, client_request_id, \
-         user_content, assistant_content, state, thread_id, run_id, created_at, updated_at FROM intake_turns",
+         user_content, assistant_content, state, NULL, thread_id, run_id, created_at, updated_at FROM intake_turns",
     ).execute(&mut **transaction).await?;
     sqlx::query("DROP TABLE intake_turns")
         .execute(&mut **transaction)
@@ -70,7 +70,7 @@ async fn migrate_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
          work_id TEXT PRIMARY KEY NOT NULL REFERENCES works(id), \
          conversation_id TEXT NOT NULL UNIQUE, \
          graph_id TEXT NOT NULL CHECK (graph_id = 'decepticon_intake'), \
-         workflow_revision TEXT NOT NULL, model_route TEXT NOT NULL, created_at TEXT NOT NULL)",
+         workflow_revision TEXT NOT NULL, initial_model_route TEXT NOT NULL, created_at TEXT NOT NULL)",
     )
     .execute(&mut **transaction)
     .await?;
@@ -81,7 +81,51 @@ async fn migrate_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
 }
 
 async fn verify_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
-    verify_v2(transaction).await?;
+    verify_columns(
+        transaction,
+        "works",
+        &[
+            "id",
+            "create_request_id",
+            "title",
+            "state",
+            "created_at",
+            "owner_nonce",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "messages",
+        &[
+            "id",
+            "work_id",
+            "client_request_id",
+            "role",
+            "content",
+            "created_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "intake_turns",
+        &[
+            "sequence",
+            "id",
+            "work_id",
+            "client_request_id",
+            "user_content",
+            "assistant_content",
+            "state",
+            "model_route",
+            "thread_id",
+            "run_id",
+            "created_at",
+            "updated_at",
+        ],
+    )
+    .await?;
     verify_columns(
         transaction,
         "intake_conversations",
@@ -90,7 +134,7 @@ async fn verify_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
             "conversation_id",
             "graph_id",
             "workflow_revision",
-            "model_route",
+            "initial_model_route",
             "created_at",
         ],
     )

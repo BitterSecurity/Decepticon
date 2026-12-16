@@ -529,7 +529,7 @@ impl WorkStore {
         let conversation_id = Uuid::new_v4().to_string();
         sqlx::query(
             "INSERT OR IGNORE INTO intake_conversations \
-             (work_id, conversation_id, graph_id, workflow_revision, model_route, created_at) \
+             (work_id, conversation_id, graph_id, workflow_revision, initial_model_route, created_at) \
              VALUES (?, ?, 'decepticon_intake', 'intake-v1', ?, ?)",
         )
         .bind(work_id.as_str())
@@ -538,17 +538,21 @@ impl WorkStore {
         .bind(chrono::Utc::now().to_rfc3339())
         .execute(&mut *transaction)
         .await?;
-        let binding: String =
-            sqlx::query_scalar("SELECT model_route FROM intake_conversations WHERE work_id = ?")
-                .bind(work_id.as_str())
-                .fetch_one(&mut *transaction)
-                .await?;
-        if binding != model_route {
+        let binding = sqlx::query(
+            "SELECT graph_id, workflow_revision FROM intake_conversations WHERE work_id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_one(&mut *transaction)
+        .await?;
+        let graph_id: String = binding.try_get("graph_id")?;
+        let revision: String = binding.try_get("workflow_revision")?;
+        if graph_id != "decepticon_intake" || revision != "intake-v1" {
             return Err(WorkStoreError::InvalidStoredState(
-                "intake model route changed".into(),
+                "intake purpose or workflow changed".into(),
             ));
         }
-        sqlx::query("UPDATE intake_turns SET state = 'running', updated_at = ? WHERE id = ?")
+        sqlx::query("UPDATE intake_turns SET state = 'running', model_route = ?, updated_at = ? WHERE id = ?")
+            .bind(model_route)
             .bind(chrono::Utc::now().to_rfc3339())
             .bind(&turn.id)
             .execute(&mut *transaction)

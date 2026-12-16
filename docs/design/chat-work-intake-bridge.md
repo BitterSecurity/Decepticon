@@ -5,7 +5,8 @@ Status: direct graph integration in progress; native build and real model verifi
 The first message is committed with its generated work ID before provisioning. Once
 both paths verify, the private work server can start a model turn. It uses the
 tool-free `decepticon_intake` graph and pins one logical conversation to the
-work ID, intake purpose, workflow revision and model route. It never reuses an
+work ID, intake purpose and workflow revision. Each claimed turn records its
+model route for audit, so a launcher model change does not strand the work. It never reuses an
 execution or Soundwave conversation. The work database owns this binding;
 the renderer cannot supply a conversation ID.
 
@@ -44,7 +45,8 @@ work server therefore calls the existing tool-free `agent::intake` Quantum
 graph directly. Quantum's null saver is intentional here: the trusted WorkStore
 is the authoritative checkpoint and supplies the complete bounded conversation
 to every graph call. A generated work-owned conversation ID pins
-`decepticon_intake`, workflow revision, and model route. It is a logical intake
+`decepticon_intake` and workflow revision. It records the initial model route;
+each later turn records the route actually used. It is a logical intake
 conversation, not a Quantum API thread ID. This is an accepted deviation from
 the earlier owned-child proposal; the model graph and role catalog stay shared
 with the CLI/TUI runtime.
@@ -56,6 +58,9 @@ pending, including across a restart. One in-flight turn per work preserves
 question/answer order. History that exceeds the context bound is blocked
 visibly rather than silently truncating scope facts. Approval, execution and
 OpenShell remain outside this graph.
+The current bound is 64 turns and 2 MiB of transcript text. A blocked work
+preserves the complete record; the operator can start a new work. Editing or
+summarizing the old record needs a separate trusted recovery action.
 
 ## Verification required before calling this connected
 
