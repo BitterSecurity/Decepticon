@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 8;
+const SCHEMA_VERSION: i64 = 9;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -72,8 +72,12 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             verify_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v8(&mut transaction).await?,
+        8 => verify_v8(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v9(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
+    }
+    if version < SCHEMA_VERSION {
+        migrate_v9(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -84,6 +88,46 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_run_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, intent_id TEXT NOT NULL REFERENCES work_run_intents(id), generation TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL)")
+        .execute(&mut **transaction).await?;
+    sqlx::query("CREATE INDEX work_run_events_cursor_idx ON work_run_events(intent_id, generation, sequence)")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 9")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v8(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_run_events",
+        &[
+            "sequence",
+            "intent_id",
+            "generation",
+            "kind",
+            "payload",
+            "created_at",
+        ],
+    )
+    .await?;
+    let index: Option<String> = sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'work_run_events_cursor_idx'")
+        .fetch_optional(&mut **transaction).await?;
+    if index.as_deref()
+        != Some(
+            "CREATE INDEX work_run_events_cursor_idx ON work_run_events(intent_id, generation, sequence)",
+        )
+    {
+        return Err(WorkStoreError::InvalidStoredState(
+            "run event cursor index changed".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -603,6 +647,7 @@ async fn verify_columns(
         "roe_candidates" => "PRAGMA table_info(roe_candidates)",
         "roe_approvals" => "PRAGMA table_info(roe_approvals)",
         "work_run_intents" => "PRAGMA table_info(work_run_intents)",
+        "work_run_events" => "PRAGMA table_info(work_run_events)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),

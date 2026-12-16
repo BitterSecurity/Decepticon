@@ -282,6 +282,10 @@ mod tests {
     async fn v6_index_migrates_to_empty_intent_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        sqlx::query("DROP TABLE work_run_events")
+            .execute(&store.pool)
+            .await
+            .unwrap();
         sqlx::query("DROP TABLE work_run_intents")
             .execute(&store.pool)
             .await
@@ -300,7 +304,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
         assert_eq!(count, 0);
     }
 
@@ -310,6 +314,10 @@ mod tests {
         let store = WorkStore::open(home.path()).await.unwrap();
         let work = store
             .create_from_first_message("migration-work", "Assess example.test")
+            .await
+            .unwrap();
+        sqlx::query("DROP TABLE work_run_events")
+            .execute(&store.pool)
             .await
             .unwrap();
         sqlx::query("ALTER TABLE work_run_intents DROP COLUMN claimed_at")
@@ -338,7 +346,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
         let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
             .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
         assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
