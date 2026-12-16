@@ -156,7 +156,7 @@ impl Gateway for SdkGateway<'_> {
         )
         .await
         .map_err(|_| "OpenShell sandbox deletion was not observed")?
-        .map_err(|_| "OpenShell sandbox deletion was not observed")
+        .map_err(|_| "OpenShell sandbox deletion was not observed".to_string())
     }
 }
 
