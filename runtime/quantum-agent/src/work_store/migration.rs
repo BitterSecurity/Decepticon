@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 10;
+const SCHEMA_VERSION: i64 = 11;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -74,14 +74,18 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         }
         8 => verify_v8(&mut transaction).await?,
         9 => verify_v9(&mut transaction).await?,
-        SCHEMA_VERSION => verify_v10(&mut transaction).await?,
+        10 => verify_v10(&mut transaction).await?,
+        SCHEMA_VERSION => verify_v11(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     if version < 9 {
         migrate_v9(&mut transaction).await?;
     }
     if version < SCHEMA_VERSION {
-        migrate_v10(&mut transaction).await?;
+        if version < 10 {
+            migrate_v10(&mut transaction).await?;
+        }
+        migrate_v11(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -92,6 +96,36 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v11(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE work_artifact_revisions (work_id TEXT NOT NULL REFERENCES works(id), document_uuid TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision > 0), intent_id TEXT NOT NULL REFERENCES work_run_intents(id), generation TEXT NOT NULL, content_hash TEXT NOT NULL, revision_hash TEXT NOT NULL, revision_json BLOB NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(work_id, document_uuid, revision))")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 11")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v11(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v10(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_artifact_revisions",
+        &[
+            "work_id",
+            "document_uuid",
+            "revision",
+            "intent_id",
+            "generation",
+            "content_hash",
+            "revision_hash",
+            "revision_json",
+            "created_at",
+        ],
+    )
+    .await?;
     Ok(())
 }
 
@@ -672,6 +706,7 @@ async fn verify_columns(
         "roe_approvals" => "PRAGMA table_info(roe_approvals)",
         "work_run_intents" => "PRAGMA table_info(work_run_intents)",
         "work_run_events" => "PRAGMA table_info(work_run_events)",
+        "work_artifact_revisions" => "PRAGMA table_info(work_artifact_revisions)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
