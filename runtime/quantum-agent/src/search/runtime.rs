@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use chrono::{SecondsFormat, Utc};
 use indexmap::IndexMap;
-use quantum_agent_harness::agents::{Fut, HookOut, Middleware, ModelCall, ModelResult, Next};
+use quantum_agent_harness::agents::{
+    Fut, HookOut, Middleware, ModelCall, ModelResult, Next, content_blocks, system_message,
+};
+use quantum_agent_harness::prelude::BackendRef;
 use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
@@ -14,6 +17,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
+use super::artifact_tools;
 use super::{SearchEvents, SearchSession, merge_search_events};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
@@ -40,6 +44,35 @@ const CONVERSATION_TOOLS: [&str; 7] = [
     "ask_user_question",
 ];
 
+const ARTIFACT_MUTATIONS: [&str; 4] = [
+    "create_artifact",
+    "edit_artifact",
+    "commit_artifact",
+    "publish_artifacts",
+];
+
+const SERIAL_MUTATIONS: [&str; 12] = [
+    "create_artifact",
+    "edit_artifact",
+    "commit_artifact",
+    "publish_artifacts",
+    "review_search",
+    "finalize_search",
+    "commit_opplan",
+    "update_objective",
+    "record_plan_fact",
+    "revoke_plan_fact",
+    "load_opplan",
+    "bind_workflow_task",
+];
+
+pub(crate) fn artifact_mutation_tools(
+    backend: BackendRef,
+    publisher: Option<artifact_tools::SnapshotPublisherRef>,
+) -> Vec<ToolRef> {
+    artifact_tools::tools(backend, publisher)
+}
+
 fn search_error(message: impl Into<String>) -> Fail {
     Fail::Py("ValueError", message.into())
 }
@@ -52,7 +85,7 @@ fn configurable(context: Option<&Value>) -> Option<&Map<String, Value>> {
     }
 }
 
-fn inspection_enabled(state: &Map<String, Value>, context: Option<&Value>) -> bool {
+pub(super) fn inspection_enabled(state: &Map<String, Value>, context: Option<&Value>) -> bool {
     let config = configurable(context);
     let policy = config.and_then(|values| values.get("search_policy_version"));
     let allowed_policy = policy.is_none_or(|value| value.is_null() || value == 2);
@@ -63,7 +96,7 @@ fn inspection_enabled(state: &Map<String, Value>, context: Option<&Value>) -> bo
             .is_some_and(|raw| serde_json::from_str::<SearchSession>(raw).is_ok())
 }
 
-fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
+pub(super) fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
     let registry = match state.get("artifact_registry") {
         None | Some(Value::Null) => ArtifactRegistry::default(),
         Some(Value::String(raw)) if raw.is_empty() => ArtifactRegistry::default(),
@@ -117,7 +150,7 @@ fn inspect_artifacts(state: &Value, document_uuid: Option<&str>) -> Result<Strin
 pub(crate) fn inspect_artifacts_tool() -> ToolRef {
     tool_fn(
         "inspect_artifacts",
-        "Read the protected artifact registry: UUID, label, path, draft, committed revisions, hashes and links. Optionally select one document UUID. This is read-only; artifact creation, editing, commit and publication are unavailable in this runtime.",
+        "Read the protected artifact registry: UUID, label, path, draft, committed revisions, hashes and links. Optionally select one document UUID. Use it before reusing or editing a document.",
         json!({"type":"object","properties":{"document_uuid":{"type":"string"}}}),
         |args, runtime| async move {
             let result = if !runtime.state.as_object().is_some_and(|state| {
@@ -372,9 +405,13 @@ impl Middleware for SearchCheckpointMiddleware {
         next: Next<'a>,
     ) -> Fut<'a, Result<ModelResult, Fail>> {
         if !inspection_enabled(&request.state, request.ctx.context()) {
-            request
-                .tools
-                .retain(|tool| tool.name() != "inspect_artifacts");
+            request.tools.retain(|tool| {
+                tool.name() != "inspect_artifacts" && !ARTIFACT_MUTATIONS.contains(&tool.name())
+            });
+        } else {
+            let mut blocks = content_blocks(request.system.as_ref());
+            blocks.push(json!({"type":"text","text":"The artifact registry owns document UUIDs, labels, filenames and committed revisions. Use create_artifact for a draft, edit_artifact with the current draft version, and commit_artifact at a semantic milestone. Inspect before reuse. If publication reports pending, retry publish_artifacts without recreating the document. Artifact file paths are bound to the admitted engagement workspace. Verifier import and search finalization are not available in this Rust runtime yet."}));
+            request.system = Some(system_message(json!(blocks)));
         }
         next.run(request)
     }
@@ -383,21 +420,85 @@ impl Middleware for SearchCheckpointMiddleware {
         Some(Arc::new(
             |request: ToolCallRequest, execute: ToolExecute| {
                 Box::pin(async move {
-                    if request.tool_call.name == "inspect_artifacts"
+                    let protected = request.tool_call.name == "inspect_artifacts"
+                        || ARTIFACT_MUTATIONS.contains(&request.tool_call.name.as_str());
+                    if protected
                         && !request.state.as_object().is_some_and(|state| {
                             inspection_enabled(state, request.runtime.ctx.context())
                         })
                     {
+                        let message = if request.tool_call.name == "inspect_artifacts" {
+                            "inspect_artifacts unavailable outside an eligible search session"
+                        } else {
+                            "artifact mutations unavailable outside an eligible search session"
+                        };
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(message),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
+                            ),
+                        ));
+                    }
+                    let calls = request
+                        .state
+                        .get("messages")
+                        .and_then(Value::as_array)
+                        .and_then(|history| {
+                            history
+                                .iter()
+                                .rev()
+                                .find(|message| messages::msg_type(message) == "ai")
+                        })
+                        .map(messages::tool_calls)
+                        .unwrap_or_default();
+                    let mutations = calls
+                        .iter()
+                        .filter(|call| SERIAL_MUTATIONS.contains(&call.name.as_str()))
+                        .count();
+                    if mutations > 0
+                        && (mutations > 1 || calls.iter().any(|call| call.name == "task"))
+                    {
                         return Ok(ToolOutput::Message(
                             quantum_agent_harness::agents::messages::tool_message(
                                 json!(
-                                    "inspect_artifacts unavailable outside an eligible search session"
+                                    "Serialize artifact mutations separately from task dispatch."
                                 ),
                                 &request.runtime.tool_call_id,
                                 None,
                                 "error",
                             ),
                         ));
+                    }
+                    if request.tool_call.name == "task" {
+                        match inspection_registry(&request.state) {
+                            Ok(registry)
+                                if !registry.artifacts.is_empty() && !registry.materialized =>
+                            {
+                                return Ok(ToolOutput::Message(
+                                    quantum_agent_harness::agents::messages::tool_message(
+                                        json!(
+                                            "Artifact publication pending; retry publish_artifacts before task dispatch."
+                                        ),
+                                        &request.runtime.tool_call_id,
+                                        None,
+                                        "error",
+                                    ),
+                                ));
+                            }
+                            Err(error) => {
+                                return Ok(ToolOutput::Message(
+                                    quantum_agent_harness::agents::messages::tool_message(
+                                        json!(error),
+                                        &request.runtime.tool_call_id,
+                                        None,
+                                        "error",
+                                    ),
+                                ));
+                            }
+                            _ => {}
+                        }
                     }
                     execute(request).await
                 })
