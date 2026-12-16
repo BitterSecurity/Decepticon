@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import socket
 from typing import Any
@@ -26,6 +25,7 @@ from urllib.parse import urlsplit
 import httpx
 from langchain_core.tools import tool
 
+from decepticon.tools.research._probe_tls import probe_tls_context
 from decepticon.tools.research._roe_gate import (
     RoeRefused,
     check_roe,
@@ -48,21 +48,6 @@ _USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/120.0.0.0 Safari/537.36"
 )
-
-
-def _probe_verify() -> bool | str:
-    """TLS verification for active probes.
-
-    Controlled via ``DECEPTICON_PROBE_VERIFY_TLS``. Defaults to
-    ``true``. Set to ``false`` when scanning targets with self-signed
-    or expired certificates.
-    """
-    val = os.environ.get("DECEPTICON_PROBE_VERIFY_TLS", "true").strip().lower()
-    if val in ("0", "false", "no", ""):
-        return False  # noqa: S501 — operator explicitly disabled via env var
-    if val in ("1", "true", "yes"):
-        return True
-    return val
 
 
 def _json_out(data: Any) -> str:
@@ -326,7 +311,7 @@ async def ai_surface_scan(target: str) -> str:
             follow_redirects=False,
             timeout=DEFAULT_TIMEOUT_SECONDS,
             headers={"User-Agent": _USER_AGENT},
-            verify=_probe_verify(),
+            verify=probe_tls_context(),
         ) as client:
             for port_info in http_ports:
                 port = port_info["port"]
@@ -424,7 +409,7 @@ async def ai_endpoint_classify(urls_json: str) -> str:
         follow_redirects=False,
         timeout=DEFAULT_TIMEOUT_SECONDS,
         headers={"User-Agent": _USER_AGENT},
-        verify=_probe_verify(),
+        verify=probe_tls_context(),
     ) as client:
         for url in urls:
             if not isinstance(url, str):

@@ -7,6 +7,14 @@ PR #1458 was merged into a task branch based on `f8dc838b39f83470e3d8d43ef135f27
 - `uv run --no-sync ruff format --check` on the changed Python files: passed after formatting.
 - `git diff --check`: passed.
 
+TLS gate follow-up on the same PR: host research probes now use one verified
+TLS context. The earlier `DECEPTICON_PROBE_VERIFY_TLS=false` setting is rejected
+before an HTTP client is created; set the variable to a trusted PEM CA bundle
+path for authorized targets using a private CA. The affected research and core
+RoE suite passed with 619 tests and 3 existing deprecation warnings. New tests
+verify that default and custom-CA contexts require peer certificates and
+hostnames, and that insecure setting aliases refuse.
+
 The installed `uv` printed an existing settings-discovery warning for `tool.uv.exclude-dependencies`, but installed the locked environment and ran the tests. No live external target or provider API was contacted; the network assertions use in-process mocks.
 
 Final-head extension: the public `validate_credential()` helper now checks the same engagement RoE before constructing its HTTP client. An absent or empty scope raises `PermissionError`; the scanner maps a concurrent refusal to `unvalidated`. The direct-helper regression uses a mocked transport and asserts zero requests. `test_secret_scanner.py`: 33 passed, 3 existing deprecation warnings.

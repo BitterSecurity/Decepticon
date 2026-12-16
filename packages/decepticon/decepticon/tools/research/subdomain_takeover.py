@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import socket
 import subprocess
 from dataclasses import dataclass
@@ -28,6 +27,7 @@ from typing import Any
 import httpx
 from langchain_core.tools import tool
 
+from decepticon.tools.research._probe_tls import probe_tls_context
 from decepticon.tools.research._roe_gate import (
     RoeRefused,
     gated_get,
@@ -51,21 +51,6 @@ _USER_AGENT = (
 
 
 # ── Vulnerable service fingerprints ─────────────────────────────────────
-
-
-def _probe_verify() -> bool | str:
-    """TLS verification for active probes.
-
-    Controlled via ``DECEPTICON_PROBE_VERIFY_TLS``. Defaults to
-    ``true``. Set to ``false`` when scanning targets with self-signed
-    or expired certificates.
-    """
-    val = os.environ.get("DECEPTICON_PROBE_VERIFY_TLS", "true").strip().lower()
-    if val in ("0", "false", "no", ""):
-        return False  # noqa: S501 — operator explicitly disabled via env var
-    if val in ("1", "true", "yes"):
-        return True
-    return val
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,7 +275,7 @@ async def _http_fingerprint(
                 follow_redirects=False,
                 timeout=DEFAULT_TIMEOUT_SECONDS,
                 headers={"User-Agent": _USER_AGENT},
-                verify=_probe_verify(),
+                verify=probe_tls_context(),
             ) as client:
                 resp = await gated_get(client, url, rules)
             result["http_reachable"] = True
