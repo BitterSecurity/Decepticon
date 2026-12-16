@@ -15,6 +15,7 @@ use crate::workspace::WorkspaceScope;
 use super::client::ImmutablePublishStatus;
 use super::local::{LocalBinding, LocalBindingResolver};
 use super::work::{WorkBinding, WorkToolScope};
+use uuid::Uuid;
 
 /// File tools use the sandbox's private `/workspace`, never the host work path.
 pub fn work_engagement_backend(scope: WorkToolScope) -> BackendRef {
@@ -38,6 +39,79 @@ struct AdmittedArtifactPublisher {
 
 pub fn admitted_artifact_publisher(resolver: Arc<LocalBindingResolver>) -> SnapshotPublisherRef {
     Arc::new(AdmittedArtifactPublisher { resolver })
+}
+
+/// Publish immutable revisions only through the claimed work's admitted daemon.
+pub fn work_artifact_publisher(scope: WorkToolScope) -> SnapshotPublisherRef {
+    Arc::new(WorkArtifactPublisher { scope })
+}
+
+struct WorkArtifactPublisher {
+    scope: WorkToolScope,
+}
+
+fn work_snapshot_path(relative: &str) -> Result<String, String> {
+    let parts: Vec<_> = relative.split('/').collect();
+    let ["plan", "artifacts", document, revision] = parts.as_slice() else {
+        return Err("Invalid work artifact snapshot path".into());
+    };
+    let uuid = Uuid::parse_str(document).map_err(|_| "Invalid work artifact UUID")?;
+    if uuid.to_string() != *document
+        || revision.len() != 11
+        || !revision.ends_with(".json")
+        || !revision.as_bytes()[..6].iter().all(u8::is_ascii_digit)
+    {
+        return Err("Invalid work artifact snapshot path".into());
+    }
+    Ok(format!("/workspace/{relative}"))
+}
+
+impl ImmutableSnapshotPublisher for WorkArtifactPublisher {
+    fn put_immutable<'a>(
+        &'a self,
+        cx: &'a BackendCx,
+        relative: &'a str,
+        content: &'a [u8],
+    ) -> Fut<'a, Result<ImmutablePublishStatus, String>> {
+        Box::pin(async move {
+            let workspace = cx
+                .state
+                .get("workspace_path")
+                .and_then(serde_json::Value::as_str);
+            WorkToolScope::require_workspace_path(workspace)?;
+            let path = work_snapshot_path(relative)?;
+            let daemon = self
+                .scope
+                .daemon_for_workspace(WorkToolScope::GRAPH_WORKSPACE)?;
+            daemon.put_immutable(&path, content).await
+        })
+    }
+}
+
+#[cfg(test)]
+mod work_publisher_tests {
+    use super::work_snapshot_path;
+
+    #[test]
+    fn accepts_only_canonical_revision_snapshots() {
+        let uuid = "123e4567-e89b-42d3-a456-426614174000";
+        assert_eq!(
+            work_snapshot_path(&format!("plan/artifacts/{uuid}/000001.json")).unwrap(),
+            format!("/workspace/plan/artifacts/{uuid}/000001.json")
+        );
+        for path in [
+            format!("plan/artifacts/{uuid}/1.json"),
+            format!("plan/artifacts/{uuid}/000001.json/extra"),
+            format!("plan/artifacts/{uuid}/../000001.json"),
+            format!("plan/artifacts/{}/000001.json", uuid.to_uppercase()),
+            "plan/artifacts/not-a-uuid/000001.json".into(),
+            format!("plan/artifacts/{uuid}/000001.jsonx"),
+            "plan/artifact-registry.json".into(),
+            format!("/workspace/plan/artifacts/{uuid}/000001.json"),
+        ] {
+            assert!(work_snapshot_path(&path).is_err(), "accepted {path}");
+        }
+    }
 }
 
 impl ImmutableSnapshotPublisher for AdmittedArtifactPublisher {

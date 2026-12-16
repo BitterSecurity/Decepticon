@@ -13,7 +13,10 @@ use crate::{
         SpecialistEnvironment, role_model, system_prompt,
     },
     role_models::RoleModelAssignment,
-    sandbox::{backend::work_engagement_backend, work::WorkToolScope},
+    sandbox::{
+        backend::{work_artifact_publisher, work_engagement_backend},
+        work::WorkToolScope,
+    },
     verification::work_verification_tool,
 };
 
@@ -32,6 +35,7 @@ pub struct WorkGraphConfig {
 /// Build the API server's coordinator and specialist roles with work-owned tools.
 /// The caller must supply a binding for an exact claimed work run.
 pub fn build_work_graph(scope: WorkToolScope, config: WorkGraphConfig) -> Result<Graph, Fail> {
+    let publisher = work_artifact_publisher(scope.clone());
     let (model, model_info, model_config, assignment) =
         role_model(&config.assignments, &config.model_template, "decepticon")
             .map_err(|error| Fail::Py("ValueError", error))?;
@@ -68,7 +72,7 @@ pub fn build_work_graph(scope: WorkToolScope, config: WorkGraphConfig) -> Result
         step_limit: config.step_limit,
         ops_tools: Vec::new(),
         ops_notification: None,
-        artifact_tools: ArtifactToolPolicy::Disabled,
+        artifact_tools: ArtifactToolPolicy::Admitted(publisher),
     }
     .build()
 }
