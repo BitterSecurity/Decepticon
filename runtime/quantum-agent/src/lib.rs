@@ -41,6 +41,9 @@ pub mod time_window;
 pub mod untrusted_output;
 pub mod verification;
 pub mod web;
+pub mod work_service;
+pub mod work_stdio;
+pub mod work_store;
 pub mod workflow;
 pub mod workspace;
 
