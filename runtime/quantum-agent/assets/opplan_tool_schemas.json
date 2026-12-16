@@ -260,6 +260,15 @@
         "title": "Evidence Refs",
         "type": "array"
       },
+      "assigned_document_uuids": {
+        "description": "Committed finding UUIDs bound to this objective for specialist edits",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "title": "Assigned Document Uuids",
+        "type": "array"
+      },
       "owner": {
         "default": "",
         "description": "Sub-agent currently executing this objective",

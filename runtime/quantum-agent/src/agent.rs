@@ -158,9 +158,12 @@ fn build_agent_named(
         tools.push(search::runtime::inspect_artifacts_tool());
         tools.extend(search::runtime::artifact_mutation_tools(
             backend.clone(),
-            artifact_publisher,
+            artifact_publisher.clone(),
         ));
-        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
+        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware::new(
+            backend.clone(),
+            artifact_publisher,
+        )));
     }
     let mut subagents = Some(subagents);
     for slot in role_slots {
@@ -227,7 +230,7 @@ fn build_agent_named(
                 if !selected.is_empty() {
                     let delegate = SubAgentMiddleware {
                         subagents: selected,
-                        private_keys: vec![],
+                        private_keys: vec!["search_opplan_baseline".into()],
                         task_description: None,
                         fork_task: None,
                     };

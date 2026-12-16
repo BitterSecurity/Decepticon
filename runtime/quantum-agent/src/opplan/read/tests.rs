@@ -6,8 +6,11 @@ use std::sync::{
 };
 
 use crate::agent::{AgentBuild, build_agent};
-use quantum_agent_harness::prelude::{ChatModel, ModelInfo, StateBackend, messages};
+use quantum_agent_harness::prelude::{
+    ChatModel, ModelInfo, RunOpts, Saver, StateBackend, invoke_v2, messages,
+};
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+use quantum_agent_harness::quantum_agent::pregel::Input;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 
 struct ReadModel(AtomicUsize);
@@ -101,13 +104,21 @@ async fn read_tools_use_checkpoint_objectives() {
     let model_cases: Value =
         serde_json::from_str(include_str!("../../../fixtures/opplan_model_cases.json")).unwrap();
     let objective = model_cases["objectives"][0]["expected"].clone();
-    let state = Arc::new(graph)
-        .invoke(
+    let state = invoke_v2(
+        &Arc::new(graph),
+        &Saver::null(),
+        "read-plan",
+        Input::Value(
             json!({"messages":[{"role":"user","content":"inspect plan"}],"objectives":[objective]}),
-        )
-        .await
-        .expect("run")
-        .value;
+        ),
+        &RunOpts {
+            recursion_limit: 100,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("run")
+    .value;
     let tool_messages: Vec<_> = state["messages"]
         .as_array()
         .unwrap()
@@ -145,11 +156,19 @@ async fn read_tools_run_in_the_quantum_graph() {
         run_controls: None,
     })
     .expect("graph");
-    let state = Arc::new(graph)
-        .invoke(json!({"messages":[{"role":"user","content":"inspect plan"}]}))
-        .await
-        .expect("run")
-        .value;
+    let state = invoke_v2(
+        &Arc::new(graph),
+        &Saver::null(),
+        "read-empty-plan",
+        Input::Value(json!({"messages":[{"role":"user","content":"inspect plan"}]})),
+        &RunOpts {
+            recursion_limit: 100,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("run")
+    .value;
     let tool_messages: Vec<_> = state["messages"]
         .as_array()
         .unwrap()

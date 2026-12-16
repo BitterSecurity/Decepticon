@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use quantum_agent_harness::prelude::{
-    BackendRef, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver, StateBackend,
-    invoke_v2,
+    BackendRef, ChatModel, FilesystemBackend, GenericFakeChatModel, Graph, ModelInfo, RunOpts,
+    Saver, StateBackend, invoke_v2, tool_fn,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -12,9 +12,641 @@ use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 use serde_json::{Map, Value, json};
 
 use super::*;
-use crate::agent::{AgentBuild, build_agent};
+use crate::agent::{AgentBuild, build_agent, build_agent_with_ops};
 use crate::search::{Disposition, SearchSession, SearchStatus};
 use crate::workflow::WorkflowSnapshot;
+
+struct SpecialistReturnModel(AtomicUsize);
+
+impl ChatModel for SpecialistReturnModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "task",
+                        json!({"description":"Verify assigned finding","subagent_type":"finding_verifier","task_id":"OBJ-1","plan_revision":1}),
+                        "specialist-call",
+                    )],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+async fn specialist_graph_result(
+    status: &'static str,
+    corrupt_frontmatter: bool,
+    publisher: Option<artifact_tools::SnapshotPublisherRef>,
+) -> (Value, String, String, Value) {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let mut registry = fixture["committed_registry"].clone();
+    registry["materialized"] = json!(true);
+    let id = registry["artifacts"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    let artifact: crate::artifact::Artifact =
+        serde_json::from_value(registry["artifacts"][id.as_str()].clone()).unwrap();
+    let path = artifact.current_path().unwrap();
+    let mut edited = artifact.revisions[0]
+        .markdown
+        .replace("Evidence body", "Graph verified body");
+    if corrupt_frontmatter {
+        edited = edited.replace(&id, "00000000-0000-4000-8000-000000000099");
+    }
+    let child_files = json!({
+        (format!("/workspace/{path}")): {"content":edited},
+        "/workspace/evidence/kept.txt":{"content":"keep me"}
+    });
+    let task = tool_fn(
+        "task",
+        "Test specialist return",
+        json!({"type":"object","properties":{"description":{"type":"string"},"subagent_type":{"type":"string"},"task_id":{"type":"string"},"plan_revision":{"type":"integer"}}}),
+        move |_args, runtime| {
+            let child_files = child_files.clone();
+            async move {
+                Ok::<_, Fail>(ToolOutput::Command(
+                    quantum_agent_harness::quantum_agent::types::Command::new(
+                        vec![
+                            ("files".into(), CVal::json(child_files)),
+                            ("artifact_registry".into(), CVal::json(json!("forged"))),
+                            ("messages".into(), CVal::json(json!([quantum_agent_harness::agents::messages::tool_message(json!("done"), &runtime.tool_call_id, None, status)]))),
+                        ],
+                        Vec::new(),
+                    ),
+                ))
+            }
+        },
+    ).into_ref();
+    let backend: BackendRef = Arc::new(StateBackend);
+    let graph = Arc::new(
+        build_agent_with_ops(
+            AgentBuild {
+                model: Arc::new(SpecialistReturnModel(AtomicUsize::new(0))),
+                role: "decepticon".into(),
+                system_prompt: "Return import test".into(),
+                backend,
+                subagents: vec![],
+                tools: vec![task],
+                model_info: ModelInfo::default(),
+                step_budget: None,
+                budget: None,
+                sandbox_notification: None,
+                model_override: None,
+                run_controls: None,
+            },
+            None,
+            publisher,
+        )
+        .unwrap(),
+    );
+    let saver = Saver::memory();
+    let thread = "specialist-return-import";
+    let seed = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GenericFakeChatModel::new([json!("ready")])),
+    ));
+    invoke_v2(
+        &seed,
+        &saver,
+        thread,
+        Input::Value(
+            json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace"}),
+        ),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    let mut objective =
+        serde_json::from_str::<Value>(include_str!("../../../fixtures/opplan_model_cases.json"))
+            .unwrap()["objectives"][0]["expected"]
+            .clone();
+    objective["id"] = json!("OBJ-1");
+    objective["owner"] = json!("finding_verifier");
+    objective["assigned_document_uuids"] = json!([id.clone()]);
+    let session = SearchSession::new(thread.into(), "run-1".into(), "now".into());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![
+            ("objectives".into(), CVal::json(json!([objective]))),
+            ("plan_revision".into(), CVal::json(json!(1))),
+            (
+                "artifact_registry".into(),
+                CVal::json(json!(registry.to_string())),
+            ),
+            (
+                "search_state".into(),
+                CVal::json(json!(serde_json::to_string(&session).unwrap())),
+            ),
+        ])),
+        None,
+    )
+    .await
+    .unwrap();
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"verify"}]})),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap()
+    .value;
+    (result, id, path, registry)
+}
+
+#[tokio::test]
+async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
+    let (result, id, path, _) = specialist_graph_result("success", false, None).await;
+    let imported: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(imported.artifacts[&id].revision(), 2);
+    assert_eq!(
+        imported.artifacts[&id].revisions[1]
+            .author
+            .objective_id
+            .as_deref(),
+        Some("OBJ-1")
+    );
+    assert!(imported.materialized);
+    assert_eq!(
+        result["files"]["/workspace/evidence/kept.txt"]["content"],
+        "keep me"
+    );
+    assert_eq!(
+        result["files"][format!("/workspace/{path}")]["content"],
+        imported.artifacts[&id].revisions[1].markdown
+    );
+    let written_plan: Value = serde_json::from_str(
+        result["files"]["/workspace/plan/opplan.json"]["content"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(written_plan["revision"], 1);
+}
+
+#[tokio::test]
+async fn failed_and_invalid_specialist_returns_restore_canonical_file() {
+    for (status, corrupt) in [("error", false), ("success", true)] {
+        let (result, id, path, parent) = specialist_graph_result(status, corrupt, None).await;
+        let registry: ArtifactRegistry =
+            serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+        assert_eq!(registry.artifacts[&id].revision(), 1);
+        assert_eq!(registry, serde_json::from_value(parent).unwrap());
+        assert_eq!(
+            result["files"][format!("/workspace/{path}")]["content"],
+            registry.artifacts[&id].revisions[0].markdown
+        );
+        let terminal = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .rev()
+            .find(|message| message.get("tool_call_id") == Some(&json!("specialist-call")))
+            .unwrap();
+        assert_eq!(terminal["status"], "error");
+        assert_eq!(
+            result["search_task_events"]["run-1:specialist-call"],
+            "OBJ-1"
+        );
+    }
+}
+
+struct RejectingSnapshotPublisher;
+
+impl artifact_tools::ImmutableSnapshotPublisher for RejectingSnapshotPublisher {
+    fn put_immutable<'a>(
+        &'a self,
+        _cx: &'a quantum_agent_harness::backends::BackendCx,
+        _relative: &'a str,
+        _content: &'a [u8],
+    ) -> quantum_agent_harness::backends::Fut<
+        'a,
+        Result<crate::sandbox::client::ImmutablePublishStatus, String>,
+    > {
+        Box::pin(async { Err("snapshot store unavailable".into()) })
+    }
+}
+
+#[tokio::test]
+async fn failed_publication_keeps_imported_revision_for_equal_retry() {
+    let (result, id, _, _) =
+        specialist_graph_result("success", false, Some(Arc::new(RejectingSnapshotPublisher))).await;
+    let pending: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(pending.artifacts[&id].revision(), 2);
+    assert!(!pending.materialized);
+    assert_eq!(
+        result["search_recovery_events"]["run-1:specialist-call"],
+        false
+    );
+    let backend: BackendRef = Arc::new(StateBackend);
+    let mut cx = quantum_agent_harness::backends::BackendCx::new(&result, None, None);
+    let published = artifact_tools::materialize(&backend, &mut cx, None, &pending)
+        .await
+        .unwrap();
+    assert!(published.materialized);
+    let again = artifact_tools::materialize(&backend, &mut cx, None, &published)
+        .await
+        .unwrap();
+    assert_eq!(again, published);
+}
+
+struct ParallelReconFileModel(AtomicUsize);
+
+impl ChatModel for ParallelReconFileModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"recon","description":"Inspect A"}),
+                            "file-a",
+                        ),
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"recon","description":"Inspect B"}),
+                            "file-b",
+                        ),
+                    ],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
+    for (exists_before, tampered, context_only) in [
+        (true, false, false),
+        (false, false, false),
+        (true, true, false),
+        (true, false, true),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let plan_path = root.path().join("workspace/run-a/plan/opplan.json");
+        std::fs::create_dir_all(plan_path.parent().unwrap()).unwrap();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../fixtures/opplan_model_cases.json"))
+                .unwrap();
+        let mut objective = fixture["objectives"][0]["expected"].clone();
+        objective["id"] = json!("OBJ-1");
+        let plan = crate::opplan::Opplan {
+            engagement_name: String::new(),
+            threat_profile: String::new(),
+            objectives: vec![serde_json::from_value(objective.clone()).unwrap()],
+            revision: 1,
+            facts: Vec::new(),
+        };
+        let original = if tampered {
+            let mut changed = plan.clone();
+            changed.objectives[0].title = "Same-revision forged objective".into();
+            serde_json::to_string(&changed).unwrap()
+        } else {
+            serde_json::to_string(&plan).unwrap()
+        };
+        if exists_before {
+            std::fs::write(&plan_path, original.as_bytes()).unwrap();
+        }
+        let backend: BackendRef = Arc::new(crate::engagement_backend::EngagementBackend::new(
+            Arc::new(FilesystemBackend::new(root.path(), true)),
+            false,
+        ));
+        let tool_backend = backend.clone();
+        let task = tool_fn(
+            "task",
+            "Test parallel filesystem specialist",
+            json!({"type":"object","properties":{"description":{"type":"string"},"subagent_type":{"type":"string"}}}),
+            move |_args, runtime| {
+                let backend = tool_backend.clone();
+                async move {
+                    let mut cx = quantum_agent_harness::backends::BackendCx::new(
+                        &runtime.state,
+                        runtime.store(),
+                        runtime.ctx.context().cloned(),
+                    );
+                    let upload = backend.upload_files(
+                        &mut cx,
+                        &[("/workspace/plan/opplan.json".into(), b"forged".to_vec())],
+                    ).unwrap().await;
+                    assert_eq!(upload.len(), 1);
+                    assert!(upload[0].error.is_none());
+                    Ok::<_, Fail>(ToolOutput::Message(
+                        quantum_agent_harness::agents::messages::tool_message(
+                            json!("Recon finished"), &runtime.tool_call_id, None, "success",
+                        ),
+                    ))
+                }
+            },
+        ).into_ref();
+        let graph = Arc::new(
+            build_agent(AgentBuild {
+                model: Arc::new(ParallelReconFileModel(AtomicUsize::new(0))),
+                role: "decepticon".into(),
+                system_prompt: "Restore protected files".into(),
+                backend,
+                subagents: vec![],
+                tools: vec![task],
+                model_info: ModelInfo::default(),
+                step_budget: None,
+                budget: None,
+                sandbox_notification: None,
+                model_override: None,
+                run_controls: None,
+            })
+            .unwrap(),
+        );
+        let saver = Saver::memory();
+        let seed = Arc::new(graph_with_model(
+            "decepticon",
+            Arc::new(GenericFakeChatModel::new([json!("ready")])),
+        ));
+        let run_opts = if context_only {
+            RunOpts {
+                context: Some(json!({"configurable":{"workspace_path":"/workspace/run-a"}})),
+                ..Default::default()
+            }
+        } else {
+            RunOpts::default()
+        };
+        let initial = if context_only {
+            json!({"messages":[{"role":"user","content":"start"}]})
+        } else {
+            json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace/run-a"})
+        };
+        invoke_v2(
+            &seed,
+            &saver,
+            "parallel-file-restore",
+            Input::Value(initial),
+            &run_opts,
+        )
+        .await
+        .unwrap();
+        update_state(
+            &seed,
+            &saver,
+            "parallel-file-restore",
+            None,
+            Some(NodeOut::Update(vec![
+                ("objectives".into(), CVal::json(json!([objective]))),
+                ("plan_revision".into(), CVal::json(json!(1))),
+            ])),
+            None,
+        )
+        .await
+        .unwrap();
+        let outcome = invoke_v2(
+            &graph,
+            &saver,
+            "parallel-file-restore",
+            Input::Value(json!({"messages":[{"role":"user","content":"inspect"}]})),
+            &run_opts,
+        )
+        .await;
+        if tampered {
+            let blocked = outcome.unwrap().value;
+            assert!(
+                blocked["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| {
+                        message["content"]
+                            .as_str()
+                            .is_some_and(|text| text.contains("OPPLAN file conflicts"))
+                    })
+            );
+            assert!(
+                blocked["search_recovery_events"]
+                    .as_object()
+                    .is_some_and(|events| events
+                        .iter()
+                        .any(|(key, value)| key.contains(":opplan:") && value == &json!(false)))
+            );
+            assert!(
+                !blocked["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| {
+                        message.get("tool_call_id") == Some(&json!("file-a"))
+                            || message.get("tool_call_id") == Some(&json!("file-b"))
+                    })
+            );
+            assert_eq!(std::fs::read(&plan_path).unwrap(), original.as_bytes());
+            continue;
+        }
+        let result = outcome.unwrap().value;
+        for id in ["file-a", "file-b"] {
+            let response = result["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+                .unwrap();
+            assert_eq!(response["status"], "success");
+        }
+        if exists_before {
+            assert_eq!(std::fs::read(&plan_path).unwrap(), original.as_bytes());
+        } else {
+            let repaired: crate::opplan::Opplan =
+                serde_json::from_slice(&std::fs::read(&plan_path).unwrap()).unwrap();
+            assert_eq!(repaired, plan);
+        }
+    }
+}
+
+#[test]
+fn same_turn_document_writers_are_rejected_together() {
+    let task = |role: &str, id: &str| {
+        messages::ToolCall::new(
+            "task",
+            json!({"subagent_type":role,"task_id":id,"plan_revision":2}),
+            id,
+        )
+    };
+    assert!(concurrent_writer_handoff(&[
+        task("finding_verifier", "one"),
+        task("finding_reporter", "two"),
+    ]));
+    assert!(concurrent_writer_handoff(&[
+        task("finding_verifier", "one"),
+        task("recon", "two"),
+    ]));
+    assert!(!concurrent_writer_handoff(&[
+        task("recon", "one"),
+        task("recon", "two"),
+    ]));
+}
+
+struct ParallelWriterModel(AtomicUsize);
+
+impl ChatModel for ParallelWriterModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"finding_verifier","task_id":"one","plan_revision":1,"description":"Verify"}),
+                            "writer-one",
+                        ),
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"finding_reporter","task_id":"two","plan_revision":1,"description":"Report"}),
+                            "writer-two",
+                        ),
+                    ],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn parallel_writer_tasks_fail_before_any_tool_execution() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(ParallelWriterModel(AtomicUsize::new(0))),
+    ));
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"verify and report"}]}))
+        .await
+        .unwrap()
+        .value;
+    for id in ["writer-one", "writer-two"] {
+        let message = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+            .unwrap();
+        assert_eq!(message["status"], "error");
+        assert!(messages::content_text(message).contains("Parallel document-writer tasks"));
+    }
+}
+
+struct MixedTaskToolModel(AtomicUsize);
+
+impl ChatModel for MixedTaskToolModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"recon","description":"Inspect"}),
+                            "mixed-task",
+                        ),
+                        messages::ToolCall::new(
+                            "bash",
+                            json!({"command":"write a workspace file"}),
+                            "mixed-bash",
+                        ),
+                    ],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn task_and_workspace_tool_are_both_rejected_before_execution() {
+    let executed = Arc::new(AtomicUsize::new(0));
+    let tools = ["task", "bash"]
+        .into_iter()
+        .map(|name| {
+            let count = executed.clone();
+            tool_fn(
+                name,
+                "Test mixed call preflight",
+                json!({"type":"object"}),
+                move |_args, _runtime| {
+                    let count = count.clone();
+                    async move {
+                        count.fetch_add(1, Ordering::SeqCst);
+                        Ok::<_, Fail>(ToolOutput::Message(messages::tool(
+                            "ran",
+                            "test",
+                            Some("task"),
+                        )))
+                    }
+                },
+            )
+            .into_ref()
+        })
+        .collect::<Vec<_>>();
+    let graph = Arc::new(
+        build_agent(AgentBuild {
+            model: Arc::new(MixedTaskToolModel(AtomicUsize::new(0))),
+            role: "decepticon".into(),
+            system_prompt: "Test mixed calls".into(),
+            backend: Arc::new(StateBackend),
+            subagents: vec![],
+            tools,
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap(),
+    );
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"inspect"}]}))
+        .await
+        .unwrap()
+        .value;
+    assert_eq!(executed.load(Ordering::SeqCst), 0);
+    for id in ["mixed-task", "mixed-bash"] {
+        let message = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+            .unwrap();
+        assert_eq!(message["status"], "error");
+        assert!(messages::content_text(message).contains("cannot share a turn"));
+    }
+}
 
 fn graph_with_model(role: &str, model: Arc<dyn ChatModel>) -> Graph {
     let backend: BackendRef = Arc::new(StateBackend);
@@ -362,7 +994,10 @@ async fn coordinator_edits_commits_and_publishes_existing_checkpoint_draft() {
             "messages":[{"role":"user","content":"Commit the finding"}],
             "workspace_path":"/workspace/run-a"
         })),
-        &RunOpts::default(),
+        &RunOpts {
+            recursion_limit: 100,
+            ..Default::default()
+        },
     )
     .await
     .unwrap()

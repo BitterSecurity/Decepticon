@@ -8,8 +8,11 @@ use crate::{
     agent::{AgentBuild, build_agent},
     engagement_backend::EngagementBackend,
 };
-use quantum_agent_harness::prelude::{ChatModel, FilesystemBackend, ModelInfo, messages};
+use quantum_agent_harness::prelude::{
+    ChatModel, FilesystemBackend, ModelInfo, RunOpts, Saver, invoke_v2, messages,
+};
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+use quantum_agent_harness::quantum_agent::pregel::Input;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 
 fn objective(status: &str) -> Value {
@@ -145,14 +148,22 @@ async fn run(root: &std::path::Path, reference: &str) -> Value {
         run_controls: None,
     })
     .unwrap();
-    Arc::new(graph)
-        .invoke(json!({
+    invoke_v2(
+        &Arc::new(graph),
+        &Saver::null(),
+        "record-fact",
+        Input::Value(json!({
             "messages":[{"role":"user","content":"record"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value
+        })),
+        &RunOpts {
+            recursion_limit: 100,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap()
+    .value
 }
 
 fn reply(state: &Value) -> &Value {

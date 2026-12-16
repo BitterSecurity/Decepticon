@@ -8,7 +8,9 @@ use quantum_agent_harness::agents::{
     Fut, HookOut, Middleware, ModelCall, ModelResult, Next, content_blocks, system_message,
 };
 use quantum_agent_harness::prelude::BackendRef;
-use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn};
+use quantum_agent_harness::prelude::{
+    CVal, Channel, Fail, NodeCtx, StateKey, ToolRef, messages, tool_fn,
+};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
     ToolCallRequest, ToolCallWrapper, ToolExecute,
@@ -17,14 +19,26 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use super::artifact_tools;
 use super::{SearchEvents, SearchSession, merge_search_events};
+use super::{artifact_tools, specialist_return};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
-pub struct SearchCheckpointMiddleware;
+pub struct SearchCheckpointMiddleware {
+    backend: BackendRef,
+    publisher: Option<artifact_tools::SnapshotPublisherRef>,
+}
 
-const PROTECTED: [&str; 7] = [
+impl SearchCheckpointMiddleware {
+    pub fn new(
+        backend: BackendRef,
+        publisher: Option<artifact_tools::SnapshotPublisherRef>,
+    ) -> Self {
+        Self { backend, publisher }
+    }
+}
+
+pub(super) const PROTECTED: [&str; 8] = [
     "artifact_registry",
     "search_state",
     "search_turn_active",
@@ -32,6 +46,7 @@ const PROTECTED: [&str; 7] = [
     "search_last_review",
     "search_task_events",
     "search_recovery_events",
+    specialist_return::OPPLAN_BASELINE,
 ];
 
 const CONVERSATION_TOOLS: [&str; 7] = [
@@ -65,6 +80,20 @@ const SERIAL_MUTATIONS: [&str; 12] = [
     "load_opplan",
     "bind_workflow_task",
 ];
+
+fn concurrent_writer_handoff(calls: &[messages::ToolCall]) -> bool {
+    let tasks = calls
+        .iter()
+        .filter(|call| call.name == "task")
+        .collect::<Vec<_>>();
+    tasks.len() > 1
+        && tasks.iter().any(|call| {
+            call.args
+                .get("subagent_type")
+                .and_then(Value::as_str)
+                .is_some_and(crate::opplan::dispatch::is_document_writer)
+        })
+}
 
 pub(crate) fn artifact_mutation_tools(
     backend: BackendRef,
@@ -395,6 +424,74 @@ impl Middleware for SearchCheckpointMiddleware {
         PROTECTED.into_iter().map(str::to_owned).collect()
     }
 
+    fn private_keys(&self) -> Vec<String> {
+        vec![specialist_return::OPPLAN_BASELINE.into()]
+    }
+
+    fn has_after_model(&self) -> bool {
+        true
+    }
+
+    fn after_model<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move {
+            specialist_return::capture_opplan_baseline(state, ctx, &self.backend).await
+        })
+    }
+
+    fn has_before_model(&self) -> bool {
+        true
+    }
+
+    fn before_model<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move {
+            specialist_return::restore_opplan_baseline(
+                state,
+                ctx,
+                &self.backend,
+                self.publisher.as_ref(),
+                true,
+            )
+            .await
+        })
+    }
+
+    fn has_after_agent(&self) -> bool {
+        true
+    }
+
+    fn after_agent<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move {
+            specialist_return::restore_opplan_baseline(
+                state,
+                ctx,
+                &self.backend,
+                self.publisher.as_ref(),
+                false,
+            )
+            .await
+        })
+    }
+
+    fn can_jump_to(&self, hook: &str) -> Vec<&'static str> {
+        if hook == "before_model" || hook == "after_model" {
+            vec!["end"]
+        } else {
+            Vec::new()
+        }
+    }
+
     fn has_wrap_model_call(&self) -> bool {
         true
     }
@@ -417,8 +514,12 @@ impl Middleware for SearchCheckpointMiddleware {
     }
 
     fn tool_wrapper(&self) -> Option<ToolCallWrapper> {
+        let backend = self.backend.clone();
+        let publisher = self.publisher.clone();
         Some(Arc::new(
-            |request: ToolCallRequest, execute: ToolExecute| {
+            move |request: ToolCallRequest, execute: ToolExecute| {
+                let backend = backend.clone();
+                let publisher = publisher.clone();
                 Box::pin(async move {
                     let protected = request.tool_call.name == "inspect_artifacts"
                         || ARTIFACT_MUTATIONS.contains(&request.tool_call.name.as_str());
@@ -457,6 +558,32 @@ impl Middleware for SearchCheckpointMiddleware {
                         .iter()
                         .filter(|call| SERIAL_MUTATIONS.contains(&call.name.as_str()))
                         .count();
+                    if calls.iter().any(|call| call.name == "task")
+                        && calls.iter().any(|call| call.name != "task")
+                    {
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(
+                                    "Task calls cannot share a turn with other tools; dispatch the calls in separate turns."
+                                ),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
+                            ),
+                        ));
+                    }
+                    if request.tool_call.name == "task" && concurrent_writer_handoff(&calls) {
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(
+                                    "Parallel document-writer tasks are rejected; dispatch them in separate turns after each artifact revision is committed."
+                                ),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
+                            ),
+                        ));
+                    }
                     if mutations > 0
                         && (mutations > 1 || calls.iter().any(|call| call.name == "task"))
                     {
@@ -500,7 +627,33 @@ impl Middleware for SearchCheckpointMiddleware {
                             _ => {}
                         }
                     }
-                    execute(request).await
+                    let request_is_task = request.tool_call.name == "task";
+                    let request_is_publish = request.tool_call.name == "publish_artifacts";
+                    let handoff = if request_is_task {
+                        specialist_return::TaskHandoff::capture(&request)
+                    } else {
+                        None
+                    };
+                    let runtime = request.runtime.clone();
+                    let result = execute(request).await?;
+                    Ok(if request_is_task {
+                        specialist_return::import_return(
+                            specialist_return::accept_return(result, handoff.as_ref()),
+                            handoff.as_ref(),
+                            &backend,
+                            publisher.as_ref(),
+                            &runtime,
+                        )
+                        .await
+                    } else if request_is_publish {
+                        specialist_return::clear_recovery_after_publish(
+                            result,
+                            &runtime.state,
+                            &runtime.tool_call_id,
+                        )
+                    } else {
+                        result
+                    })
                 })
             },
         ))

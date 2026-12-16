@@ -14,6 +14,7 @@ use super::{
     Objective, ObjectiveStatus, Opplan, PlanFact,
     assign::assign_ids,
     attack::canonicalize_rows,
+    dispatch::invalid_document_assignment,
     graph::{PlanInspection, inspect_plan},
     persist,
 };
@@ -133,6 +134,17 @@ pub fn prepare(
     }
     if objectives.is_empty() {
         return Err("OPPLAN must contain at least one objective.".into());
+    }
+    for objective in &objectives {
+        if !objective.assigned_document_uuids.is_empty()
+            && let Some(reason) =
+                invalid_document_assignment(state, &objective.assigned_document_uuids)
+        {
+            return Err(format!(
+                "Invalid document assignment for {}: {reason}",
+                objective.id
+            ));
+        }
     }
     let old = old_objectives(state).map_err(|error| format!("Invalid OPPLAN payload: {error}"))?;
     let new: HashMap<_, _> = objectives
