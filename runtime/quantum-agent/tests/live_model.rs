@@ -55,16 +55,17 @@ async fn configured_role_completes_with_real_model() {
         _ => env::var(key).ok(),
     };
     let catalog = RoleModelCatalog::builtin();
-    let assignments = if explicit_model.is_some() {
-        catalog.resolve(&env)
-    } else {
-        let key = fs::read_to_string(&key_file).expect("read proxy key");
-        let routes = fetch_proxy_routes(&base_url, &key)
-            .await
-            .expect("proxy inventory");
-        catalog.resolve_with_routes(&env, &routes)
-    }
-    .expect("role model assignment must resolve");
+    let assignments =
+        if env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() == Ok("litellm") {
+            let key = fs::read_to_string(&key_file).expect("read proxy key");
+            let routes = fetch_proxy_routes(&base_url, &key)
+                .await
+                .expect("proxy inventory");
+            catalog.resolve_with_routes(&env, &routes)
+        } else {
+            catalog.resolve(&env)
+        }
+        .expect("role model assignment must resolve");
     let assignment = assignments
         .get(&role)
         .unwrap_or_else(|| panic!("unknown DECEPTICON_LIVE_MODEL_ROLE: {role}"));

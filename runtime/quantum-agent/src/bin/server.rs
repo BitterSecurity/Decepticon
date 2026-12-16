@@ -431,8 +431,8 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     }))
 }
 
-fn should_fetch_proxy_routes(explicit_model: bool, route_mode: &str, healthcheck: bool) -> bool {
-    !explicit_model && route_mode == "litellm" && !healthcheck
+fn should_fetch_proxy_routes(_explicit_model: bool, route_mode: &str, healthcheck: bool) -> bool {
+    route_mode == "litellm" && !healthcheck
 }
 
 #[cfg(test)]
