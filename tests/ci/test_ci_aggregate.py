@@ -129,6 +129,17 @@ class CiAggregateTests(unittest.TestCase):
         self.assert_outcome(json.dumps(results), True, rust_selected="true")
         self.assert_outcome(json.dumps(results), False, rust_selected="")
 
+    def test_runtime_scripts_and_config_select_python_lane(self) -> None:
+        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+        steps = workflow["jobs"]["changes"]["steps"]
+        app = next(step for step in steps if step.get("id") == "app")
+        filters = yaml.safe_load(app["with"]["filters"])
+        python_paths = filters["python"]
+        for path in ("scripts/install.sh", "scripts/changelog/sync.py", "config/litellm.yaml"):
+            self.assertTrue(
+                any(fnmatch.fnmatchcase(path, pattern) for pattern in python_paths), path
+            )
+
     def test_success_and_intentional_scope_skips(self) -> None:
         for status in ("success", "skipped"):
             with self.subTest(status=status):

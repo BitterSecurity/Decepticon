@@ -73,6 +73,8 @@ jobs:
               - 'pyproject.toml'
               - 'uv.lock'
               - 'scripts/export_audit_requirements.py'
+              - 'scripts/**'
+              - 'config/**'
               # tests/ and docker-compose.yml were missing here, so a
               # compose edit could break tests/test_compose_network_isolation.py
               # and no lane would run it. That is how the cli docker.sock
