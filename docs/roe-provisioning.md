@@ -33,6 +33,9 @@ approval marker or optional Plan bundle is required after scope creation.
 `POST /_decepticon/roe/validate` validates candidate bytes without writing files.
 The CLI refuses redirects; use the final server URL. Operator import is outside
 the agent tool surface and is not an authorization bypass.
+The separate Rust [local RoE preflight](design/quantum-local-protocol.md#roe-preflight-for-local-work)
+checks a machine RoE for future chat-first work. It also writes no file and
+does not approve a scope. Existing CLI import still uses `/roe/validate`.
 
 ## Operator procedure
 
