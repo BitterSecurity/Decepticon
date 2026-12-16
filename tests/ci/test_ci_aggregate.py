@@ -136,7 +136,9 @@ class CiAggregateTests(unittest.TestCase):
         filters = yaml.safe_load(app["with"]["filters"])
         python_paths = filters["python"]
         for path in ("scripts/install.sh", "scripts/changelog/sync.py", "config/litellm.yaml"):
-            self.assertTrue(any(fnmatch.fnmatchcase(path, pattern) for pattern in python_paths), path)
+            self.assertTrue(
+                any(fnmatch.fnmatchcase(path, pattern) for pattern in python_paths), path
+            )
 
     def test_success_and_intentional_scope_skips(self) -> None:
         for status in ("success", "skipped"):
