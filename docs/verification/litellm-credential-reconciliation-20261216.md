@@ -23,6 +23,10 @@ through the same LiteLLM proxy; it does not gain a second token store.
 - Go launcher `go test ./internal/credentialmirror ./cmd ./cmd/infracontrol`:
   passed, including atomic host replacement, deletion, symlink rejection,
   daemon heartbeat requirement and stack namespace separation.
+- Cross-compiled the focused credential mirror Go test binary for Windows
+  amd64 and ran it natively through WSL interop: 3 tests passed; the symlink
+  portion was skipped because this Windows user lacks symlink creation
+  privilege. The temporary 6.9 MiB test executable was removed afterward.
 - Python OAuth/mirror targeted suite: 114 passed. It includes actual Claude
   and Codex handler refreshes with fake provider responses, overlay after
   restart, host replacement during refresh, concurrent workers, stale
@@ -52,9 +56,9 @@ through the same LiteLLM proxy; it does not gain a second token store.
 - Build the fresh LiteLLM and LangGraph images once the shared build slot
   admits the build, then run their actual Compose startup and the subscription
   selection/refresh/re-login flow with fake provider responses.
-- Verify a native Windows launcher and a Linux/WSL host daemon against their
-  real Compose stacks. The local Windows C: bind check covers container file
-  behavior but not a native Windows launcher process.
+- Verify the full native Windows launcher and Linux/WSL host daemon against
+  their real Compose stacks. Focused Go mirror tests ran natively on Windows;
+  the local Windows C: bind check covered container file behavior.
 - Reconcile the stacked PR with #1409 after that PR merges, run affected checks
   on the rebased head, and record exact hosted check status. Provider-backed
   account testing needs an authorized test credential and has not run.
