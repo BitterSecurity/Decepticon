@@ -45,7 +45,9 @@ struct InspectCallingModel {
     args: Value,
 }
 
-struct GuidanceCaptureModel(Arc<Mutex<Vec<(String, Vec<String>)>>>);
+type CapturedGuidance = Arc<Mutex<Vec<(String, Vec<String>)>>>;
+
+struct GuidanceCaptureModel(CapturedGuidance);
 
 impl ChatModel for GuidanceCaptureModel {
     fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {

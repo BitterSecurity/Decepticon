@@ -46,9 +46,17 @@ extra graph hook node or new checkpoint field was added.
 - The queued full Rust library gate returned exit 75 before Cargo when the
   shared build slot opened after an unrelated Windows build: C: had 3.8 GiB
   free, below the user-approved 5 GiB floor; WSL had 773.1 GiB free. No
-  rerun or Clippy job was admitted under that floor. Final current-source
-  full library and Clippy results remain pending. Rustfmt and `git diff
-  --check` passed on the current source.
+  rerun or Clippy job was admitted under that floor then. On 2026-12-16,
+  after C: recovered to 9.4 GiB, a new worktree based on current main
+  cherry-picked only the source and verification work, preserving the older
+  worktree and omitting its hand-edited changelog under policy #1357.
+- Current-source focused Cargo check passed. The focused graph test passed:
+  1 passed, 460 filtered out. Full Rust library tests passed: 446 passed,
+  15 ignored, 0 failed. The ignored tests include live dependencies and were
+  not exercised.
+- Clippy on all runtime targets with `-D warnings` initially found a
+  test-only nested type complexity; a named capture alias fixed it. The
+  final Clippy rerun passed. Rustfmt and `git diff --check` passed.
 
 ## Limits
 
