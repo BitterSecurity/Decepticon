@@ -111,7 +111,7 @@ gateway holds the host Docker socket:
 - **Rootless Docker (advanced):** gives the unprivileged boundary. The
   OpenShell docker driver pins the sandbox supervisor to host networking and
   reaches the gateway at `127.0.0.1:8080`; the gateway no longer needs
-  `--network host` for that — compose publishes `127.0.0.1:8080`/`8081` on the
+  `--network host` for that — compose publishes `127.0.0.1:8080` on the
   host loopback, and the supervisor's loopback callback lands on the publish.
   `langgraph` reaches the gateway by compose service DNS
   (`openshell-gateway:8080`), so the older `--disable-host-loopback=false`
@@ -135,7 +135,8 @@ supervisor (host-net) ──127.0.0.1:8080──▶ host loopback publish ──
 ```
 
 - The gateway joins `decepticon-net` (no host networking) and publishes
-  `127.0.0.1:8080`/`127.0.0.1:8081` on the host loopback only. The compute
+  `127.0.0.1:8080` for the API and `127.0.0.1:28081` for health on the host
+  loopback only. The compute
   driver forces the sandbox supervisor onto host networking and dials the
   gateway at `127.0.0.1:8080`; the loopback publish forwards that into the
   gateway container, so the supervisor callback works without sharing the
@@ -188,9 +189,12 @@ The `decepticon-net` + loopback-publish topology (and the authenticated-by-defau
 posture) were exercised live against gateway `0.1.12` on a Docker-engine host
 (scratch project, fixture credentials):
 
+The measurements below used the former host health port 8081. Current Compose
+publishes health on 28081 to avoid the BHCE default host port.
+
 - `GET /readyz` healthy via host loopback (`127.0.0.1:8081`), from a
-  host-network container dialling `127.0.0.1:8081` (the supervisor-callback
-  path), and from a bridge container via service DNS (`openshell-gateway:8081`).
+  host-network container dialling `127.0.0.1:8081`, and from a bridge
+  container via service DNS (`openshell-gateway:8081`).
 - Host listeners for 8080/8081 bound `127.0.0.1` only (no LAN exposure).
 - SDK control plane (`SandboxClient.list`) worked via the loopback publish
   under the unauthenticated opt-in, and failed with

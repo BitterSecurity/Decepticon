@@ -17,7 +17,6 @@ func TestPrepareBHCEAdminForActivation(t *testing.T) {
 		wantNew   bool
 	}{
 		{"litellm only", false, nil, false, true},
-		{"precreated database", false, nil, false, true},
 		{"installed legacy", true, nil, true, false},
 		{"probe unavailable", false, context.DeadlineExceeded, true, false},
 	} {

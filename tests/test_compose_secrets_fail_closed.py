@@ -78,9 +78,7 @@ def test_dogfood_build_supplies_render_only_placeholders() -> None:
         else:
             logical_lines.append(current + line)
             current = ""
-    build_lines = [
-        line for line in logical_lines if "$(COMPOSE)" in line and " build" in line
-    ]
+    build_lines = [line for line in logical_lines if "$(COMPOSE)" in line and " build" in line]
     assert build_lines, "dogfood recipe must contain a compose build command"
     prefix = build_lines[0].split("$(COMPOSE)", 1)[0]
     for var in REQUIRED_SECRETS:
@@ -106,7 +104,16 @@ def test_pre_onboard_compose_renders_without_env_file(tmp_path: Path) -> None:
 
     def render() -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["docker", "compose", "--profile", "cli", "--profile", "openshell", "config", "--quiet"],
+            [
+                "docker",
+                "compose",
+                "--profile",
+                "cli",
+                "--profile",
+                "openshell",
+                "config",
+                "--quiet",
+            ],
             cwd=tmp_path,
             env=env,
             capture_output=True,
@@ -121,7 +128,9 @@ def test_pre_onboard_compose_renders_without_env_file(tmp_path: Path) -> None:
     assert rendered.returncode == 0, rendered.stderr
 
 
-@pytest.mark.parametrize("password,expected", [("DecepticonBhceLocal2026!", 1), ("random-installation-secret", 0)])
+@pytest.mark.parametrize(
+    "password,expected", [("DecepticonBhceLocal2026!", 1), ("random-installation-secret", 0)]
+)
 def test_bhce_admin_legacy_guard(password: str, expected: int) -> None:
     guard = ROOT / "containers/postgres-init/reject-legacy-bhce-admin.sh"
     result = subprocess.run(
@@ -161,7 +170,17 @@ def test_openshell_and_ad_host_ports_do_not_collide() -> None:
         env[key] = "render-only-test-value"
     env.pop("BHCE_PORT", None)
     result = subprocess.run(
-        ["docker", "compose", "--profile", "openshell", "--profile", "ad", "config", "--format", "json"],
+        [
+            "docker",
+            "compose",
+            "--profile",
+            "openshell",
+            "--profile",
+            "ad",
+            "config",
+            "--format",
+            "json",
+        ],
         cwd=ROOT,
         env=env,
         capture_output=True,

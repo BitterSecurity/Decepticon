@@ -18,7 +18,7 @@
 // The gateway joins decepticon-net (not host networking): both engines export
 // DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 (compose service DNS
 // for the bridge-side control plane). The host-networked supervisor reaches
-// the gateway via the loopback-published host ports 127.0.0.1:8080/8081.
+// the gateway via the loopback-published API port 127.0.0.1:8080.
 package openshell
 
 import (

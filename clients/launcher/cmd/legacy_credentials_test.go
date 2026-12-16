@@ -443,14 +443,9 @@ func TestBackupLegacyEnvKeepsFirstCopyPrivate(t *testing.T) {
 	}
 }
 
-// Regression (BHCE upgrade): when bhce_neo4j_data already exists, the
-// Neo4j volume was initialized with whatever password .env held then
-// (commonly the former published default). Rotating BHCE_NEO4J_PASSWORD
-// in .env alone would strand BHCE unable to authenticate, and rotating
-// the default admin password does not change the existing admin. Ensure
-// must therefore keep the former defaults for those two keys when the
-// volume is present, while still generating the self-repairing Postgres
-// password and the JWT key.
+// Existing Neo4j and shared Postgres volumes preserve their own credentials.
+// Repair keeps the legacy values until ad activation checks whether BHCE
+// actually initialized its admin account.
 func TestEnsureBHCECredentialsExistingVolumeKeepsFormerDefaults(t *testing.T) {
 	stubBHCEVolumePresence(t, bhceVolumePresent)
 	stubBHCEPostgresVolumePresence(t, bhceVolumePresent)

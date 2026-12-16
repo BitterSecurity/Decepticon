@@ -83,17 +83,16 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 		_ = down.Run()
 	})
 
-	// Health: the gateway publishes 127.0.0.1:8081 on the host (loopback
-	// only), so probe /readyz from the test process itself. This also
-	// verifies the same loopback-published path the host-networked
-	// supervisor callback uses.
+	// Health: the gateway publishes container port 8081 on host loopback
+	// port 28081, separate from BHCE's default host port 8081. The
+	// supervisor callback uses the gateway API on host port 8080.
 	var healthy bool
 	var lastOut string
 	client := &http.Client{Timeout: 3 * time.Second}
 	for i := 0; i < 60; i++ {
 		// /readyz returns the status JSON ({"status":"healthy",...}); /healthz
 		// is an empty 200, so assert against /readyz.
-		resp, err := client.Get("http://127.0.0.1:8081/readyz")
+		resp, err := client.Get("http://127.0.0.1:28081/readyz")
 		if err == nil {
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 			resp.Body.Close()
@@ -113,7 +112,7 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 		lg, _ := logs.CombinedOutput()
 		t.Fatalf("gateway not healthy after 30s; last probe=%q\n--- logs ---\n%s", lastOut, lg)
 	}
-	t.Logf("gateway healthy via 127.0.0.1:8081/readyz: %s", strings.TrimSpace(lastOut))
+	t.Logf("gateway healthy via 127.0.0.1:28081/readyz: %s", strings.TrimSpace(lastOut))
 
 	// Confirm the podman compute driver connected (the launcher-rendered TOML).
 	logs := exec.Command("podman", "logs", "decepticon-openshell-gateway")

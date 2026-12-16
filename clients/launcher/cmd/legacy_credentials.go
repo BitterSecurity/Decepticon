@@ -114,9 +114,10 @@ func bhceComposeVolumePresence(suffix string) bhceVolumePresence {
 // the persisted value by the bhce-postgres-init sidecar on `ad` start.
 //
 // Neo4j credentials survive in bhce_neo4j_data; the BHCE admin account
-// survives in postgres_data. Preserve a former default separately for each
-// database when its volume exists (or cannot be ruled out). Changing .env
-// alone cannot change either already-initialized credential.
+// survives in shared postgres_data. Volume presence cannot prove that the
+// admin account exists. The ad activation path checks installations rows
+// before replacing a legacy admin secret. Changing .env alone cannot
+// change an already-initialized credential.
 func ensureBHCECredentials(env map[string]string) error {
 	return ensureBHCECredentialsAnnounce(env, true)
 }

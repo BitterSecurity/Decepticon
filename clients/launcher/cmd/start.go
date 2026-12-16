@@ -698,9 +698,7 @@ func ensureOpenShellLoopbackOptIn(env map[string]string) error {
 // while the supported launcher path cannot expose a default-keyed service.
 func checkDefaultCredentials(env map[string]string) error {
 	insecure := make([]string, 0, len(legacyCredentialDefaults))
-	// BHCE defaults are handled by ensureBHCECredentials (runs before this
-	// check and rotates missing/former-default values), so they are not
-	// re-refused here.
+	// BHCE has separate credential repair and an ad activation guard.
 	for name := range legacyCredentialDefaults {
 		if name == "LITELLM_SALT_KEY" && isLegacyCredential(env, name) && env[legacySaltMarker] == "true" && strings.TrimSpace(env[name]) != "" {
 			continue
