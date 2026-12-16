@@ -111,6 +111,7 @@ async fn status(client: &Client) -> Result<Value, &'static str> {
         "latest_seq": sensor.map(|metrics| metrics.latest_seq),
         "events_total": sensor.and_then(|metrics| metrics.events_total),
         "collector_available": sensor.is_some_and(|metrics| metrics.collector_available),
+        "collector_long_lines_skipped_total": sensor.and_then(|metrics| metrics.collector_long_lines_skipped_total),
         "watch_enabled": watch_enabled,
         "watch_backlog": monitor.and_then(|metrics| metrics.watch_backlog),
         "watch_failures_total": monitor.and_then(|metrics| metrics.watch_failures_total),
@@ -209,6 +210,7 @@ struct SensorMetrics {
     collector_dropped_records_total: u64,
     #[serde(default)]
     collector_routing_dropped_records_total: u64,
+    collector_long_lines_skipped_total: Option<u64>,
     collector_start_time_seconds: Option<f64>,
     collector_sources: Option<Object<CollectorSources>>,
     #[serde(default, deserialize_with = "timestamp")]
@@ -236,6 +238,9 @@ impl SensorMetrics {
             || self.collector_paused_inputs > 0
             || self.collector_dropped_records_total > 0
             || self.collector_routing_dropped_records_total > 0
+            || self
+                .collector_long_lines_skipped_total
+                .is_some_and(|count| count > 0)
         {
             "degraded"
         } else {

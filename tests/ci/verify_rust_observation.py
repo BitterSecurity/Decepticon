@@ -293,23 +293,26 @@ class ObservationTests(unittest.TestCase):
         self.assertNotIn("proxy_current", result)
 
     def test_skipped_log_lines_degrade_cli_and_http_coverage(self) -> None:
-        metrics = self.replies[("sensor", "/metrics")]
         counter = "collector_long_lines_skipped_total"
-        for available, skipped, expected in (
-            (True, 3, "degraded"),
-            (False, 3, "unavailable"),
-            (True, 0, "available"),
+        for available, counters, expected in (
+            (True, {}, "available"),
+            (True, {counter: None}, "available"),
+            (True, {counter: 3}, "degraded"),
+            (False, {counter: 3}, "unavailable"),
+            (True, {counter: 0}, "available"),
         ):
-            metrics.update(
-                collector_available=available, collector_long_lines_skipped_total=skipped
-            )
+            self.replies[("sensor", "/metrics")] = {
+                "latest_seq": 7,
+                "collector_available": available,
+                **counters,
+            }
             for client, status in (
                 ("CLI", self.command("status")),
                 ("HTTP", self.http("/blue/status")),
             ):
-                with self.subTest(client=client, available=available, skipped=skipped):
+                with self.subTest(client=client, available=available, counters=counters):
                     self.assertEqual(status["coverage_state"], expected)
-                    self.assertEqual(status[counter], skipped)
+                    self.assertEqual(status[counter], counters.get(counter))
 
     def test_status_keeps_valid_data_when_one_service_fails(self) -> None:
         sensor = ("sensor", "/metrics")
