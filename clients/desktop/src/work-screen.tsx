@@ -177,6 +177,8 @@ async function readTimeline(id: string): Promise<IntakeTurn[]> {
 }
 
 export function App() {
+  const [worksOpen, setWorksOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [legacy, setLegacy] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [connectionChecked, setConnectionChecked] = useState(workDemo);
@@ -215,6 +217,17 @@ export function App() {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  useEffect(() => {
+    if (reviewOpen || (!worksOpen && !detailsOpen)) return;
+    const closeDrawer = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setWorksOpen(false);
+        setDetailsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", closeDrawer);
+    return () => window.removeEventListener("keydown", closeDrawer);
+  }, [worksOpen, detailsOpen, reviewOpen]);
   const [reviewCandidate, setReviewCandidate] = useState<RoeCandidate | null>(null);
   const [reviewApproval, setReviewApproval] = useState<RoeApproval | null | undefined>(undefined);
   const reviewReturn = useRef<HTMLElement | null>(null);
@@ -704,14 +717,26 @@ export function App() {
   if (import.meta.env.DEV && legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
 
   const shown = first?.content && first.content.length > 10_000 && !expanded ? `${first.content.slice(0, 10_000)}…` : first?.content;
-  return <div className={`work-shell ${reviewOpen ? "with-review" : ""}`}>
-    <nav className="work-rail" aria-label="Works">
+  return <div className={`work-shell ${reviewOpen ? "with-review" : ""} ${worksOpen ? "works-open" : ""} ${detailsOpen || reviewOpen ? "details-open" : ""}`}>
+    <nav className="work-icon-rail" aria-label="Desktop navigation">
+      <AgentAvatar definition={coordinator} color="#e77968" size={46} label="Decepticon coordinator" still />
+      <button type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={() => setWorksOpen(value => !value)}>▦</button>
+      <button type="button" aria-label="New work" onClick={() => { newWork(); setWorksOpen(false); }}>＋</button>
+      <button type="button" aria-label="Conversation" disabled={!selected} onClick={() => setWorkView("conversation")}>◌</button>
+      <button type="button" aria-label="Findings" disabled={!selected} onClick={() => setWorkView("findings")}>◇</button>
+      <button type="button" aria-label="Browser captures" disabled={!selected} onClick={() => setWorkView("browser")}>▣</button>
+      <span className="work-icon-rail-spacer" />
+      <button type="button" aria-label="Work details" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={() => setDetailsOpen(value => !value)}>☷</button>
+      {!workDemo && <button type="button" aria-label="Connections" onClick={() => setSettingsOpen(true)}>⚙</button>}
+    </nav>
+    <nav className="work-rail" id="work-list-panel" aria-label="Works" inert={!worksOpen}>
       <div className="work-brand"><img src={logo} alt="Decepticon" /><span>Local security workspace</span></div>
-      <button className="work-new" type="button" disabled={busy} onClick={newWork}><span aria-hidden="true">＋</span> New work</button>
+      <button className="work-drawer-close" type="button" aria-label="Close works" onClick={() => setWorksOpen(false)}>×</button>
+      <button className="work-new" type="button" disabled={busy} onClick={() => { newWork(); setWorksOpen(false); }}><span aria-hidden="true">＋</span> New work</button>
       <div className="work-list-heading"><span>Works</span><button type="button" onClick={() => void refresh()} disabled={loading || busy} aria-label="Refresh works">↻</button></div>
       <div className="work-list" aria-busy={loading}>
         {loading && works.length === 0 ? <p className="work-list-note">Loading local works…</p> : works.length === 0 ? <p className="work-list-note">Your works will appear here after the first message.</p> : works.map(work =>
-          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => void selectWork(work.id)}>
+          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => { void selectWork(work.id); setWorksOpen(false); }}>
             <span className="work-list-title">{work.title}</span><span className="work-list-state"><i className={`work-state-dot ${work.state}`} />{statusText[work.state]}</span>
           </button>)}
         {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
@@ -720,7 +745,7 @@ export function App() {
     </nav>
 
     <main className="work-main" id="work-main">
-      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
+      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<button className="work-details-toggle" type="button" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={() => setDetailsOpen(value => !value)}>{detailsOpen || reviewOpen ? "Hide details" : "Work details"}</button><span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
       {workDemo && <div className="work-demo-banner" role="status">Browser preview. {activityPreview ? "Specialist activity below is synthetic visual data. " : ""}Preview works live only in this tab and are not sent to the native service.</div>}
       {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
       {selected ? (workView === "conversation" ? <section className="work-conversation" aria-label="Work conversation">
@@ -764,7 +789,7 @@ export function App() {
       {(!selected || workView === "conversation") && <div className="work-compose-zone"><form className="work-compose" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><WorkGlassUnderlay /><label htmlFor="work-draft" className="sr-only">{selected ? "Message for this work" : "First message for a new work"}</label><textarea ref={composer} id="work-draft" value={draft} disabled={busy || intakeLocked} onChange={event => changeDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={selected ? "Add scope details for this work…" : "Describe the target, purpose, and any boundaries you already know…"} rows={3} /><button type="submit" disabled={busy || intakeLocked || !draft.trim() || (selected !== null && selected.state !== "interviewing") || turns.some(turn => turn.state !== "completed")} aria-label={selected ? "Send message to Decepticon" : "Create work from first message"}>{busy ? "…" : "↗"}</button></form><p className="work-compose-hint">{selected ? reviewApproval === undefined ? "Approval status is being checked or is unavailable. Reopen this work to retry." : reviewApproval ? "Scope intake is locked after an approval attempt. Review the authorization panel before continuing." : "Decepticon asks about scope after model setup. RoE approval remains a separate action." : "Sending saves a local work. It does not start scanning or approve a target."}</p>{notice && <p className="work-success" role="status">{notice}</p>}</div>}
     </main>
 
-    <aside className={`work-details ${reviewOpen ? "review-open" : ""}`} aria-label="Work details">
+    <aside className={`work-details ${reviewOpen ? "review-open" : ""}`} id="work-details-panel" aria-label="Work details" inert={!(detailsOpen || reviewOpen)}>
       <div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><div className="work-details-title"><h2>{reviewOpen ? "Scope review" : selected ? "At a glance" : "Start with a message"}</h2>{reviewOpen && <button ref={reviewClose} type="button" aria-label="Close scope review" onClick={closeReview}>×</button>}</div><p>{reviewOpen ? "Compare the proposal with the conversation before any approval." : selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
       {selected && selected.state === "interviewing" && <section id="work-review-panel" className="work-review-panel" hidden={!reviewOpen} aria-label="Scope review panel"><RoeReviewCard key={selected.id} workId={selected.id} completedTurnId={completedTurnId} latestTurnSequence={latestTurnSequence} hasPendingTurn={turns.some(turn => turn.state !== "completed")} onCandidateChange={setReviewCandidate} onApprovalChange={setReviewApproval} previewOnly={workDemo} /></section>}
       <div hidden={reviewOpen} className="work-overview">
