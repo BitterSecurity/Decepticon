@@ -83,6 +83,32 @@ pub struct WorkRunSnapshot {
     pub state: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+pub struct WorkRunHistoryEntry {
+    pub sequence: i64,
+    pub intent_id: String,
+    pub generation: Option<String>,
+    pub state: String,
+    pub created_at: String,
+}
+
+fn decode_run_snapshot(row: sqlx::sqlite::SqliteRow) -> Result<WorkRunSnapshot> {
+    let state: String = row.try_get("state")?;
+    if !matches!(
+        state.as_str(),
+        "pending" | "claimed" | "needs_attention" | "ended"
+    ) {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid run state".into(),
+        ));
+    }
+    Ok(WorkRunSnapshot {
+        intent_id: row.try_get("id")?,
+        generation: row.try_get("run_generation")?,
+        state,
+    })
+}
+
 impl WorkStore {
     pub(crate) async fn finish_claim_success(&self, claim: &ClaimedWorkRun) -> Result<i64> {
         self.finish_claim_success_with_artifacts(claim, &ArtifactRegistry::default())
@@ -211,25 +237,52 @@ impl WorkStore {
     }
 
     pub async fn latest_run_snapshot(&self, work_id: &WorkId) -> Result<Option<WorkRunSnapshot>> {
-        let row = sqlx::query("SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? ORDER BY created_at DESC, id DESC LIMIT 1")
+        let row = sqlx::query("SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? ORDER BY rowid DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
-        row.map(|row| {
-            let state: String = row.try_get("state")?;
-            if !matches!(
-                state.as_str(),
-                "pending" | "claimed" | "needs_attention" | "ended"
-            ) {
-                return Err(WorkStoreError::InvalidStoredState(
-                    "invalid run state".into(),
-                ));
-            }
-            Ok(WorkRunSnapshot {
-                intent_id: row.try_get("id")?,
-                generation: row.try_get("run_generation")?,
-                state,
+        row.map(decode_run_snapshot).transpose()
+    }
+
+    pub async fn run_snapshot(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+    ) -> Result<Option<WorkRunSnapshot>> {
+        let row = sqlx::query(
+            "SELECT id, run_generation, state FROM work_run_intents WHERE work_id = ? AND id = ?",
+        )
+        .bind(work_id.as_str())
+        .bind(intent_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(decode_run_snapshot).transpose()
+    }
+
+    pub async fn run_history(
+        &self,
+        work_id: &WorkId,
+        before_sequence: Option<i64>,
+        limit: u32,
+    ) -> Result<Vec<WorkRunHistoryEntry>> {
+        if limit == 0 || limit > 50 || before_sequence.is_some_and(|value| value <= 0) {
+            return Err(WorkStoreError::InvalidInput("invalid run history page"));
+        }
+        let rows = sqlx::query("SELECT rowid AS sequence, id, run_generation, state, created_at FROM work_run_intents WHERE work_id = ? AND rowid < ? ORDER BY rowid DESC LIMIT ?")
+            .bind(work_id.as_str()).bind(before_sequence.unwrap_or(i64::MAX)).bind(i64::from(limit))
+            .fetch_all(&self.pool).await?;
+        rows.into_iter()
+            .map(|row| {
+                let sequence = row.try_get("sequence")?;
+                let created_at = row.try_get("created_at")?;
+                let run = decode_run_snapshot(row)?;
+                Ok(WorkRunHistoryEntry {
+                    sequence,
+                    intent_id: run.intent_id,
+                    generation: run.generation,
+                    state: run.state,
+                    created_at,
+                })
             })
-        })
-        .transpose()
+            .collect()
     }
 
     pub async fn append_run_event(
@@ -356,6 +409,66 @@ mod tests {
         revision.markdown_sha256 = sha256_hex(revision.markdown.as_bytes());
         artifact.revisions.push(revision);
         registry
+    }
+
+    #[tokio::test]
+    async fn run_history_is_ordered_and_exact_observation_is_work_bound() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let first = claimed_fixture(&store, "history-first").await;
+        let second_id = Uuid::new_v4().to_string();
+        sqlx::query("UPDATE work_run_intents SET state = 'ended' WHERE id = ?")
+            .bind(&first.intent.id)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state) VALUES (?, ?, 'history-second', ?, 'roe', 'policy', 1, '2026-12-16T00:00:00Z', 'pending')")
+            .bind(&second_id).bind(first.intent.work_id.as_str()).bind(&first.intent.candidate_id)
+            .execute(&store.pool).await.unwrap();
+        let latest = store
+            .latest_run_snapshot(&first.intent.work_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(latest.intent_id, second_id);
+        let page = store
+            .run_history(&first.intent.work_id, None, 1)
+            .await
+            .unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].intent_id, second_id);
+        let older = store
+            .run_history(&first.intent.work_id, Some(page[0].sequence), 1)
+            .await
+            .unwrap();
+        assert_eq!(older[0].intent_id, first.intent.id);
+        assert_eq!(
+            store
+                .run_snapshot(&first.intent.work_id, &first.intent.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        let other = store
+            .create_from_first_message("history-other", "Assess other.test")
+            .await
+            .unwrap();
+        assert!(
+            store
+                .run_snapshot(&other.id, &first.intent.id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .run_history(&other.id, None, 20)
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[tokio::test]
