@@ -996,6 +996,18 @@ mod tests {
     async fn v8_index_migrates_to_event_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        for table in [
+            "work_run_instruments",
+            "work_instrument_requests",
+            "work_instrument_selection",
+            "work_evidence",
+            "work_artifact_revisions",
+        ] {
+            sqlx::query(&format!("DROP TABLE {table}"))
+                .execute(&store.pool)
+                .await
+                .unwrap();
+        }
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -1018,7 +1030,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         assert!(
             reopened
                 .run_events(&work.id, "missing", "generation", 0, 1)

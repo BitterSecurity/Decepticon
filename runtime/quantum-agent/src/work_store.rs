@@ -22,6 +22,7 @@ mod admission;
 mod artifact_revision;
 mod checkpoint;
 pub(crate) mod evidence;
+mod instruments;
 mod migration;
 mod observed_run;
 mod provisioning;
@@ -37,6 +38,7 @@ pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObserv
 pub use artifact_revision::FindingDetail;
 pub use checkpoint::WorkCheckpoint;
 pub use evidence::EvidenceDetail;
+pub use instruments::InstrumentSelection;
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
 pub use run_event::{SpecialistPhase, WorkRunEvent, WorkRunEventData, WorkRunSnapshot};
 pub use run_intent::{ClaimedWorkRun, WorkRunIntent, WorkRunIntentState};

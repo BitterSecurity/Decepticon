@@ -7,7 +7,7 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
 import logo from "../../../assets/logo_banner.png";
-import { activityPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, workDemo, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
+import { activityPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, instrumentSelection, setInstrumentSelection, workDemo, type InstrumentSelection, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
 function isResultEvent(event: RunEvent): event is ResultEvent {
@@ -40,6 +40,10 @@ function EvidenceContent({ detail }: { detail: EvidenceDetail }) {
   }, [detail.data_b64]);
   if (detail.text !== null) return <pre>{detail.text}</pre>;
   return <div className="work-evidence-binary">{error && <p role="alert">{error}</p>}{file?.image && <img src={file.url} alt={`Saved evidence: ${detail.path}`} />}{file && <a href={file.url} download={detail.path.split("/").at(-1) || "evidence.bin"}>Save evidence file</a>}</div>;
+}
+
+function BrowserInstrumentCard({ selected, busy, available, preview, activeRun, pendingStart, onToggle }: { selected: InstrumentSelection | null; busy: boolean; available: boolean; preview: boolean; activeRun: boolean; pendingStart: boolean; onToggle: () => void }) {
+  return <section className="work-instrument-card" aria-label="Work instruments"><strong>Browser for this work</strong><p>{selected ? selected.browser_enabled ? activeRun ? "Selected. This change does not alter the saved run." : "Selected. Start will pin this choice with the approved scope." : "Off. Enable it if Decepticon needs the isolated browser." : "Checking this work's tools…"}</p><button type="button" disabled={!selected || busy || pendingStart || (!selected?.browser_enabled && !available && !preview)} onClick={onToggle}>{busy ? "Saving…" : selected?.browser_enabled ? "Turn browser off" : "Enable browser"}</button><small>{pendingStart ? "Start is being checked. You can change the selection after its outcome is known. " : ""}{preview ? "Synthetic preview · no sandbox or settings changed" : available ? "Actual availability is checked inside the work sandbox at Start." : "Set Obscura in device Connections before enabling."} Ghidra and BloodHound are unavailable in this build.</small></section>;
 }
 
 function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
@@ -99,11 +103,11 @@ const PENDING_KEY = "decepticon-desktop-work-pending-v1";
 const PENDING_TURN_KEY = "decepticon-desktop-intake-pending-v1";
 const START_KEY = "decepticon-desktop-run-start-v1";
 const settingsPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).has("connections-preview");
-type StartMarker = { workId: string; requestId: string; candidateId: string; sha: string };
+type StartMarker = { workId: string; requestId: string; candidateId: string; sha: string; selectionRevision: number; browserEnabled: boolean };
 function savedStart(id: string): StartMarker | null {
   try {
     const value = JSON.parse(localStorage.getItem(`${START_KEY}:${id}`) ?? "null") as StartMarker | null;
-    return value?.workId === id && typeof value.requestId === "string" && typeof value.candidateId === "string" && typeof value.sha === "string" ? value : null;
+    return value?.workId === id && typeof value.requestId === "string" && typeof value.candidateId === "string" && typeof value.sha === "string" && Number.isInteger(value.selectionRevision) && typeof value.browserEnabled === "boolean" ? value : null;
   } catch { return null; }
 }
 type PendingCreate = { requestId: string; digest: string };
@@ -169,6 +173,8 @@ export function App() {
   const [startMarker, setStartMarker] = useState<StartMarker | null>(null);
   const [startStatus, setStartStatus] = useState<RunStartStatus | null>(null);
   const [startBusy, setStartBusy] = useState(false);
+  const [instruments, setInstruments] = useState<InstrumentSelection | null>(null);
+  const [instrumentBusy, setInstrumentBusy] = useState(false);
   const startFlight = useRef(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -200,10 +206,11 @@ export function App() {
   const latestTurnSequence = turns.at(-1)?.sequence ?? null;
   const reviewStale = reviewCandidate !== null && (reviewCandidate.context_turn_sequence === null || latestTurnSequence !== reviewCandidate.context_turn_sequence || turns.some(turn => turn.state !== "completed"));
   const intakeLocked = selected !== null && reviewApproval !== null;
-  const canStart = !workDemo && selected?.state === "interviewing" && runObserved && !detailLoading && !busy && !startBusy &&
+  const canStart = !workDemo && instruments !== null && selected?.state === "interviewing" && runObserved && !detailLoading && !busy && !startBusy &&
     reviewCandidate !== null && reviewApproval?.publication_state === "approved" &&
     reviewCandidate.id === reviewApproval.candidate_id && reviewCandidate.sha256 === reviewApproval.sha256 &&
     !reviewStale && turns.every(turn => turn.state === "completed") && run === null && !startMarker;
+  const instrumentStartPending = !!startMarker && (!run || run.state === "pending");
 
   async function readRun(id: string, generation: number, afterSequence = 0, replace = false) {
     if (runFlight.current?.generation === generation) return;
@@ -306,15 +313,18 @@ export function App() {
     setRunLoadingMore(false);
     setStartMarker(savedStart(id));
     setStartStatus(null);
+    setInstruments(null);
+    setInstrumentBusy(false);
     setExpanded(false);
     setError("");
     setDetailLoading(true);
     try {
-      const [work, message, timeline] = await Promise.all([getWork(id), getFirstMessage(id), readTimeline(id)]);
+      const [work, message, timeline, selectedInstruments] = await Promise.all([getWork(id), getFirstMessage(id), readTimeline(id), instrumentSelection(id)]);
       if (generation !== selection.current) return;
       setWorks(current => current.map(item => item.id === id ? work : item));
       setFirst(message);
       setTurns(timeline);
+      setInstruments(selectedInstruments);
       void readRun(id, generation, 0, true);
     } catch (cause) {
       if (generation === selection.current) setError(failure(cause));
@@ -417,6 +427,7 @@ export function App() {
     setRunLoadingMore(false);
     setStartMarker(null);
     setStartStatus(null);
+    setInstruments(null);
     setExpanded(false);
     setError("");
     setNotice("");
@@ -510,23 +521,24 @@ export function App() {
   }
 
   async function beginRun() {
-    if (!selectedId || !canStart || !reviewCandidate || startFlight.current) return;
+    if (!selectedId || !canStart || !reviewCandidate || !instruments || startFlight.current) return;
     startFlight.current = true;
     const id = selectedId;
     const generation = selection.current;
     setStartBusy(true);
     setError("");
     try {
-      const [candidate, approval] = await Promise.all([latestRoe(id), roeApproval(id)]);
+      const [candidate, approval, selectedInstruments] = await Promise.all([latestRoe(id), roeApproval(id), instrumentSelection(id)]);
       if (!candidate || !approval || candidate.id !== reviewCandidate.id || candidate.sha256 !== reviewCandidate.sha256 ||
           approval.publication_state !== "approved" || approval.candidate_id !== candidate.id || approval.sha256 !== candidate.sha256 ||
           candidate.context_turn_sequence !== latestTurnSequence) {
         throw new Error("Scope changed. Review the current authorization before starting.");
       }
-      const marker = { workId: id, requestId: crypto.randomUUID(), candidateId: candidate.id, sha: candidate.sha256 };
+      if (selectedInstruments.revision !== instruments.revision || selectedInstruments.browser_enabled !== instruments.browser_enabled) throw new Error("Instrument selection changed. Review it before starting.");
+      const marker = { workId: id, requestId: crypto.randomUUID(), candidateId: candidate.id, sha: candidate.sha256, selectionRevision: instruments.revision, browserEnabled: instruments.browser_enabled };
       localStorage.setItem(`${START_KEY}:${id}`, JSON.stringify(marker));
       if (generation === selection.current) setStartMarker(marker);
-      const status = await startRun(id, marker.requestId, marker.candidateId, marker.sha);
+      const status = await startRun(id, marker.requestId, marker.candidateId, marker.sha, marker.selectionRevision);
       if (generation === selection.current) setStartStatus(status);
     } catch (cause) {
       if (generation === selection.current) setError(`Start may have been received. Inspect run status before another attempt. ${failure(cause)}`);
@@ -534,6 +546,19 @@ export function App() {
       startFlight.current = false;
       if (generation === selection.current) setStartBusy(false);
     }
+  }
+
+  async function toggleBrowser() {
+    if (!selectedId || !instruments || instrumentBusy || instrumentStartPending) return;
+    const id = selectedId;
+    const generation = selection.current;
+    setInstrumentBusy(true);
+    setError("");
+    try {
+      const next = await setInstrumentSelection(id, crypto.randomUUID(), instruments.revision, !instruments.browser_enabled);
+      if (generation === selection.current) setInstruments(next);
+    } catch (cause) { if (generation === selection.current) setError(failure(cause)); }
+    finally { if (generation === selection.current) setInstrumentBusy(false); }
   }
 
   function resetRejectedStart() {
@@ -606,6 +631,7 @@ export function App() {
           {runError && <p className="work-thread-note" role="alert">Run history unavailable. {runError}</p>}
           {turns.some(turn => turn.state === "blocked") && <p className="work-thread-note">This interview reached a 64-turn or 2 MiB context limit, or its saved history needs repair. Your messages are preserved. Start a new work to continue.</p>}
           <div className="work-event"><span className="work-event-line" /><div><strong>Scope interview</strong><p>{turns.some(turn => turn.state === "blocked") ? "The saved scope conversation needs review before it can continue." : turns.some(turn => turn.state === "uncertain") ? "A model response is uncertain. Review this work before retrying." : turns.some(turn => turn.state === "running") ? "Decepticon is considering your scope." : turns.some(turn => turn.state === "pending") ? "Your message is saved. Configure a model if the response does not start." : "Continue the conversation to refine your scope. Approval is a separate action."}</p>{selected.state === "interviewing" && <button className="work-review-link" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>{reviewCandidate ? `Review scope candidate ${reviewCandidate.version}` : "Review scope"}<span aria-hidden="true"> ↗</span></button>}</div></div>
+          <BrowserInstrumentCard selected={instruments} busy={instrumentBusy} available={connection?.profile?.browser_provider === "obscura"} preview={workDemo} activeRun={!!run} pendingStart={instrumentStartPending} onToggle={() => void toggleBrowser()} />
         </div>
       </section> : <section className="work-findings" aria-label="Work findings">
         <div className="work-findings-head">
@@ -629,6 +655,7 @@ export function App() {
       {selected && selected.state === "interviewing" && <section id="work-review-panel" className="work-review-panel" hidden={!reviewOpen} aria-label="Scope review panel"><RoeReviewCard key={selected.id} workId={selected.id} completedTurnId={completedTurnId} latestTurnSequence={latestTurnSequence} hasPendingTurn={turns.some(turn => turn.state !== "completed")} onCandidateChange={setReviewCandidate} onApprovalChange={setReviewApproval} previewOnly={workDemo} /></section>}
       <div hidden={reviewOpen} className="work-overview">
         {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{workDemo ? "Synthetic browser conversation. No local directories or model calls were made." : selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "This interview needs review. Start a new work to continue while this record stays preserved." : turns.some(turn => turn.state === "pending") ? "The question is saved. Set a model in the launcher and restart the app if Decepticon does not respond." : "The local paths are ready for the scope interview."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>{reviewStale ? "Needs revalidation after newer chat" : reviewApproval === undefined && !workDemo ? "Approval status unavailable or loading" : reviewApproval?.publication_state === "approved" && reviewCandidate?.id === reviewApproval.candidate_id ? "Scope approved" : reviewApproval ? `Publication ${reviewApproval.publication_state.replace("_", " ")}` : reviewCandidate ? workDemo ? `Visual candidate ${reviewCandidate.version}` : `Candidate ${reviewCandidate.version} · not approved` : "No candidate yet"}</strong><p>{reviewStale ? "The saved candidate predates the latest message. Prepare a new candidate from the current scope." : reviewApproval ? "Scope intake is locked. Inspect the saved authorization receipt before any run." : reviewCandidate ? workDemo ? "This candidate previews the layout only. The native service has not validated or approved it." : "A saved candidate is ready to inspect and approve." : "Chat with Decepticon, then inspect and correct the proposed scope."}</p>{selected.state === "interviewing" && <button className="work-detail-action" type="button" aria-controls="work-review-panel" aria-expanded={reviewOpen} onClick={openReview}>Review scope</button>}</div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>{run ? run.state.replace("_", " ") : !runObserved ? runError ? "History unavailable" : "Checking run" : startMarker ? "Start pending" : "Not started"}</strong><p>{run ? runEvents.length ? `${runEvents.length} saved observations` : "No run observations have been saved yet." : !runObserved ? runError ? "Reopen the work to retry run history." : "The saved run is being checked." : startMarker ? "The saved Start request is being checked." : "Execution requires reviewed scope and an isolated sandbox."}</p>{runError && <p role="alert">Run history unavailable. {runError}</p>}</div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
+        {selected && <BrowserInstrumentCard selected={instruments} busy={instrumentBusy} available={connection?.profile?.browser_provider === "obscura"} preview={workDemo} activeRun={!!run} pendingStart={instrumentStartPending} onToggle={() => void toggleBrowser()} />}
         <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
       </div>
     </aside>

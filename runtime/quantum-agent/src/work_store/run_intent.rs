@@ -205,6 +205,24 @@ impl WorkStore {
         displayed_candidate_id: &str,
         displayed_sha: &str,
     ) -> Result<WorkRunIntent> {
+        self.request_run_intent_with_selection(
+            work_id,
+            request_id,
+            displayed_candidate_id,
+            displayed_sha,
+            None,
+        )
+        .await
+    }
+
+    pub async fn request_run_intent_with_selection(
+        &self,
+        work_id: &WorkId,
+        request_id: &str,
+        displayed_candidate_id: &str,
+        displayed_sha: &str,
+        displayed_selection_revision: Option<i64>,
+    ) -> Result<WorkRunIntent> {
         validate_request_id(request_id)?;
         let window = self.admission_window_at(work_id, Utc::now()).await?;
         let snapshot = &window.snapshot;
@@ -212,6 +230,26 @@ impl WorkStore {
             return Err(WorkStoreError::RequestConflict);
         }
         let mut tx = self.pool.begin().await?;
+        let selection_row = sqlx::query(
+            "SELECT revision, browser_enabled FROM work_instrument_selection WHERE work_id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&mut *tx)
+        .await?;
+        let selection_revision = selection_row
+            .as_ref()
+            .map(|row| row.get::<i64, _>("revision"))
+            .unwrap_or(0);
+        let browser_enabled = selection_row
+            .as_ref()
+            .map(|row| row.get::<i64, _>("browser_enabled"))
+            .unwrap_or(0);
+        let pinned_revision = displayed_selection_revision.unwrap_or(0);
+        let pinned_browser = if displayed_selection_revision.is_some() {
+            browser_enabled
+        } else {
+            0
+        };
         let existing = sqlx::query(
             "SELECT * FROM work_run_intents WHERE work_id = ? AND client_request_id = ?",
         )
@@ -224,8 +262,20 @@ impl WorkStore {
             if intent.state != WorkRunIntentState::Pending || !intent.matches(snapshot) {
                 return Err(WorkStoreError::RequestConflict);
             }
+            let saved = sqlx::query("SELECT selection_revision FROM work_run_instruments WHERE intent_id = ? AND work_id = ?")
+                .bind(&intent.id).bind(work_id.as_str()).fetch_optional(&mut *tx).await?;
+            if displayed_selection_revision.is_some()
+                && saved
+                    .as_ref()
+                    .is_none_or(|row| row.get::<i64, _>("selection_revision") != pinned_revision)
+            {
+                return Err(WorkStoreError::RequestConflict);
+            }
             intent
         } else {
+            if displayed_selection_revision.is_some_and(|value| value != selection_revision) {
+                return Err(WorkStoreError::RequestConflict);
+            }
             let active: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM work_run_intents WHERE work_id = ? AND state IN ('pending', 'claimed', 'needs_attention')")
                 .bind(work_id.as_str()).fetch_one(&mut *tx).await?;
             if active != 0 {
@@ -246,6 +296,9 @@ impl WorkStore {
                 .bind(&intent.id).bind(work_id.as_str()).bind(request_id)
                 .bind(&intent.candidate_id).bind(&intent.roe_sha256).bind(&intent.policy_sha256)
                 .bind(intent.context_turn_sequence).bind(&intent.created_at)
+                .execute(&mut *tx).await?;
+            sqlx::query("INSERT INTO work_run_instruments (intent_id, work_id, selection_revision, browser_enabled) VALUES (?, ?, ?, ?)")
+                .bind(&intent.id).bind(work_id.as_str()).bind(pinned_revision).bind(pinned_browser)
                 .execute(&mut *tx).await?;
             intent
         };
@@ -298,6 +351,21 @@ mod tests {
     use super::*;
     use crate::work_store::ScopeDraft;
 
+    async fn remove_later_schema(store: &WorkStore) {
+        for table in [
+            "work_run_instruments",
+            "work_instrument_requests",
+            "work_instrument_selection",
+            "work_evidence",
+            "work_artifact_revisions",
+        ] {
+            sqlx::query(&format!("DROP TABLE {table}"))
+                .execute(&store.pool)
+                .await
+                .unwrap();
+        }
+    }
+
     #[tokio::test]
     async fn execution_start_is_single_use_across_store_reopen() {
         let home = tempfile::tempdir().unwrap();
@@ -333,6 +401,7 @@ mod tests {
     async fn v9_index_gains_execution_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        remove_later_schema(&store).await;
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -347,7 +416,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM work_run_invocations")
                 .fetch_one(&reopened.pool)
@@ -361,6 +430,7 @@ mod tests {
     async fn v6_index_migrates_to_empty_intent_ledger() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        remove_later_schema(&store).await;
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -387,7 +457,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         assert_eq!(count, 0);
     }
 
@@ -395,6 +465,7 @@ mod tests {
     async fn v7_intents_gain_claim_columns_without_losing_pending_rows() {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
+        remove_later_schema(&store).await;
         sqlx::query("DROP TABLE work_run_invocations")
             .execute(&store.pool)
             .await
@@ -433,7 +504,7 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 13);
         let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
             .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
         assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
@@ -562,11 +633,62 @@ mod tests {
                 .await,
             Err(WorkStoreError::RequestConflict)
         ));
+        let selected = store
+            .set_instrument_selection(&work.id, &Uuid::new_v4().to_string(), 0, true)
+            .await
+            .unwrap();
+        assert!(matches!(
+            store
+                .request_run_intent_with_selection(
+                    &work.id,
+                    "run-1",
+                    &candidate.id,
+                    &candidate.sha256,
+                    Some(0)
+                )
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
         let first = store
-            .request_run_intent(&work.id, "run-1", &candidate.id, &candidate.sha256)
+            .request_run_intent_with_selection(
+                &work.id,
+                "run-1",
+                &candidate.id,
+                &candidate.sha256,
+                Some(selected.revision),
+            )
             .await
             .unwrap();
         assert_eq!(first.state, WorkRunIntentState::Pending);
+        store
+            .set_instrument_selection(
+                &work.id,
+                &Uuid::new_v4().to_string(),
+                selected.revision,
+                false,
+            )
+            .await
+            .unwrap();
+        assert!(
+            store
+                .run_instrument_selection(&work.id, &first.id)
+                .await
+                .unwrap()
+                .browser_enabled
+        );
+        assert_eq!(
+            store
+                .request_run_intent_with_selection(
+                    &work.id,
+                    "run-1",
+                    &candidate.id,
+                    &candidate.sha256,
+                    Some(selected.revision)
+                )
+                .await
+                .unwrap(),
+            first
+        );
         assert_eq!(
             store
                 .request_run_intent(&work.id, "run-1", &candidate.id, &candidate.sha256)

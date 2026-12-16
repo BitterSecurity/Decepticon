@@ -92,14 +92,35 @@ impl WorkRunOwner {
             );
             guard.transport = Some(binding.transport.clone());
             let scope = WorkToolScope::new(binding);
+            let selection = self
+                .store
+                .run_instrument_selection(&claim.intent.work_id, &claim.intent.id)
+                .await
+                .map_err(|error| error.to_string())?;
+            let mut graph_config = self.graph_config.clone();
+            if selection.browser_enabled {
+                if graph_config.browser_provider.as_deref() != Some("obscura") {
+                    return Err("Selected browser provider is unavailable".into());
+                }
+                let observed = scope
+                    .daemon_for_workspace(WorkToolScope::GRAPH_WORKSPACE)?
+                    .execute("command -v obscura >/dev/null 2>&1", Some(5))
+                    .await?;
+                if observed.exit_code != Some(0) || observed.truncated {
+                    return Err(
+                        "Selected Obscura browser is not installed in this work sandbox".into(),
+                    );
+                }
+            } else {
+                graph_config.browser_provider = None;
+            }
             let input = self
                 .store
                 .prepare_claimed_run_input(&claim)
                 .await
                 .map_err(|error| error.to_string())?;
             let graph = Arc::new(
-                build_work_graph(scope.clone(), self.graph_config.clone())
-                    .map_err(|error| error.to_string())?,
+                build_work_graph(scope.clone(), graph_config).map_err(|error| error.to_string())?,
             );
             let checkpoint = self
                 .store
