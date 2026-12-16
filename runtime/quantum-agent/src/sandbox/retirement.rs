@@ -2,7 +2,7 @@
 use super::provision::{ENGAGEMENT_KIND, KIND_LABEL, WORK_LABEL};
 use openshell_sdk::{DeleteOptions, OpenShellClient, raw};
 use raw::proto::Sandbox;
-use std::{collections::HashSet, time::Duration};
+use std::{collections::HashSet, future::Future, time::Duration};
 
 const BINDING_LABEL: &str = "decepticon-binding";
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
@@ -98,9 +98,70 @@ pub(crate) async fn reconcile(
     desired: &str,
     binding: &str,
 ) -> Result<Option<String>, String> {
-    let scoped = client.workspace(workspace);
+    reconcile_gateway(
+        &SdkGateway { client, workspace },
+        workspace,
+        owner,
+        desired,
+        binding,
+    )
+    .await
+}
+
+trait Gateway: Sync {
+    fn list(&self) -> impl Future<Output = Result<Vec<Sandbox>, String>> + Send;
+    fn delete(&self, name: &str) -> impl Future<Output = Result<Option<String>, String>> + Send;
+    fn wait_deleted(&self, name: &str) -> impl Future<Output = Result<(), String>> + Send;
+}
+
+struct SdkGateway<'a> {
+    client: &'a OpenShellClient,
+    workspace: &'a str,
+}
+
+impl Gateway for SdkGateway<'_> {
+    async fn list(&self) -> Result<Vec<Sandbox>, String> {
+        inventory(self.client, self.workspace).await
+    }
+
+    async fn delete(&self, name: &str) -> Result<Option<String>, String> {
+        let scoped = self.client.workspace(self.workspace);
+        let deleted = tokio::time::timeout(
+            RPC_TIMEOUT,
+            scoped.delete_sandbox(
+                name,
+                DeleteOptions {
+                    allow_missing: true,
+                },
+            ),
+        )
+        .await
+        .map_err(|_| "OpenShell deletion timed out; outcome unknown")?
+        .map_err(|_| "OpenShell deletion failed; outcome unknown")?;
+        Ok(deleted.sandbox_id)
+    }
+
+    async fn wait_deleted(&self, name: &str) -> Result<(), String> {
+        let scoped = self.client.workspace(self.workspace);
+        tokio::time::timeout(
+            DELETE_TIMEOUT,
+            scoped.wait_deleted(name, DELETE_TIMEOUT, None),
+        )
+        .await
+        .map_err(|_| "OpenShell sandbox deletion was not observed")?
+        .map_err(|_| "OpenShell sandbox deletion was not observed")
+    }
+}
+
+async fn reconcile_gateway<G: Gateway>(
+    gateway: &G,
+    workspace: &str,
+    owner: &str,
+    desired: &str,
+    binding: &str,
+) -> Result<Option<String>, String> {
     for _ in 0..3 {
-        let observed = inventory(client, workspace).await?;
+        let observed = gateway.list().await?;
         let owned = owned_sandboxes(&observed, workspace, owner, desired, binding)?;
         if owned
             .iter()
@@ -137,36 +198,12 @@ pub(crate) async fn reconcile(
         }
         for sandbox in stale {
             let id = &sandbox.metadata.as_ref().unwrap().id;
-            let deleted = tokio::time::timeout(
-                RPC_TIMEOUT,
-                scoped.delete_sandbox(
-                    &sandbox.metadata.as_ref().unwrap().name,
-                    DeleteOptions {
-                        allow_missing: true,
-                    },
-                ),
-            )
-            .await
-            .map_err(|_| "OpenShell deletion timed out; outcome unknown")?
-            .map_err(|_| "OpenShell deletion failed; outcome unknown")?;
-            if deleted
-                .sandbox_id
-                .as_deref()
-                .is_some_and(|actual| actual != id)
-            {
+            let name = &sandbox.metadata.as_ref().unwrap().name;
+            let deleted = gateway.delete(name).await?;
+            if deleted.as_deref().is_some_and(|actual| actual != id) {
                 return Err("OpenShell deletion targeted another sandbox generation".into());
             }
-            tokio::time::timeout(
-                DELETE_TIMEOUT,
-                scoped.wait_deleted(
-                    &sandbox.metadata.as_ref().unwrap().name,
-                    DELETE_TIMEOUT,
-                    None,
-                ),
-            )
-            .await
-            .map_err(|_| "OpenShell sandbox deletion was not observed")?
-            .map_err(|_| "OpenShell sandbox deletion was not observed")?;
+            gateway.wait_deleted(name).await?;
         }
     }
     Err("OpenShell owned sandbox inventory did not converge".into())
@@ -176,7 +213,8 @@ pub(crate) async fn reconcile(
 mod tests {
     use super::*;
     use openshell_sdk::raw::proto::ObjectMeta;
-    use std::collections::HashMap;
+    use std::{collections::HashMap, sync::Arc};
+    use tokio::sync::{Mutex, Semaphore};
 
     fn sandbox(name: &str, id: &str, owner: Option<&str>) -> Sandbox {
         let mut labels = HashMap::from([(BINDING_LABEL.into(), "old".into())]);
@@ -251,5 +289,131 @@ mod tests {
             .len(),
             0
         );
+    }
+
+    struct FakeGateway {
+        sandboxes: Mutex<Vec<Sandbox>>,
+        accepted: Mutex<Vec<String>>,
+        accepted_gate: Arc<Semaphore>,
+        deletion_gate: Arc<Semaphore>,
+        fail_wait: bool,
+    }
+
+    impl FakeGateway {
+        fn new(sandboxes: Vec<Sandbox>, fail_wait: bool) -> Self {
+            Self {
+                sandboxes: Mutex::new(sandboxes),
+                accepted: Mutex::new(Vec::new()),
+                accepted_gate: Arc::new(Semaphore::new(0)),
+                deletion_gate: Arc::new(Semaphore::new(0)),
+                fail_wait,
+            }
+        }
+    }
+
+    impl Gateway for FakeGateway {
+        async fn list(&self) -> Result<Vec<Sandbox>, String> {
+            Ok(self.sandboxes.lock().await.clone())
+        }
+        async fn delete(&self, name: &str) -> Result<Option<String>, String> {
+            self.accepted.lock().await.push(name.into());
+            self.accepted_gate.add_permits(1);
+            Ok(self
+                .sandboxes
+                .lock()
+                .await
+                .iter()
+                .find(|item| item.metadata.as_ref().is_some_and(|meta| meta.name == name))
+                .and_then(|item| item.metadata.as_ref().map(|meta| meta.id.clone())))
+        }
+        async fn wait_deleted(&self, name: &str) -> Result<(), String> {
+            if self.fail_wait {
+                return Err("deletion was not observed".into());
+            }
+            let permit = self
+                .deletion_gate
+                .acquire()
+                .await
+                .map_err(|_| "test gate closed")?;
+            permit.forget();
+            self.sandboxes
+                .lock()
+                .await
+                .retain(|item| item.metadata.as_ref().is_none_or(|meta| meta.name != name));
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn accepted_deletion_does_not_admit_until_both_generations_disappear() {
+        let gateway = Arc::new(FakeGateway::new(
+            vec![
+                sandbox("dcpt-old-a", "old-a", Some("work")),
+                sandbox("dcpt-old-b", "old-b", Some("work")),
+                sandbox("dcptw-public", "public", None),
+                sandbox("dcpt-other", "other", Some("other")),
+            ],
+            false,
+        ));
+        let controller = async {
+            tokio::time::timeout(Duration::from_secs(2), gateway.accepted_gate.acquire())
+                .await
+                .unwrap()
+                .unwrap()
+                .forget();
+            assert_eq!(gateway.accepted.lock().await.len(), 1);
+            assert_eq!(
+                gateway.sandboxes.lock().await.len(),
+                4,
+                "accepted deletion remains live"
+            );
+            gateway.deletion_gate.add_permits(1);
+            tokio::time::timeout(Duration::from_secs(2), gateway.accepted_gate.acquire())
+                .await
+                .unwrap()
+                .unwrap()
+                .forget();
+            assert_eq!(gateway.accepted.lock().await.len(), 2);
+            assert_eq!(
+                gateway.sandboxes.lock().await.len(),
+                3,
+                "second generation remains live"
+            );
+            gateway.deletion_gate.add_permits(1);
+        };
+        let (result, ()) = tokio::join!(
+            reconcile_gateway(gateway.as_ref(), "default", "work", "dcpt-new", "desired"),
+            controller
+        );
+        assert_eq!(result.unwrap(), None);
+        let remaining = gateway.sandboxes.lock().await.clone();
+        assert_eq!(
+            remaining.len(),
+            2,
+            "foreign and public-web sandboxes survive"
+        );
+        assert_eq!(
+            gateway.accepted.lock().await.as_slice(),
+            ["dcpt-old-a", "dcpt-old-b"]
+        );
+        // Re-entry uses gateway state alone, with no local binding cache.
+        assert_eq!(
+            reconcile_gateway(gateway.as_ref(), "default", "work", "dcpt-new", "desired")
+                .await
+                .unwrap(),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn uncertain_deletion_blocks_replacement_and_preserves_old_generation() {
+        let gateway = FakeGateway::new(vec![sandbox("dcpt-old", "old", Some("work"))], true);
+        assert!(
+            reconcile_gateway(&gateway, "default", "work", "dcpt-new", "desired")
+                .await
+                .is_err()
+        );
+        assert_eq!(gateway.accepted.lock().await.as_slice(), ["dcpt-old"]);
+        assert_eq!(gateway.sandboxes.lock().await.len(), 1);
     }
 }

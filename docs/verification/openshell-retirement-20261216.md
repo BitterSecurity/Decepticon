@@ -39,11 +39,14 @@ available under the session's inherited-model pstack settings.
 ## Verification still required
 
 Source includes ownership, inventory-identity and creation-label regression
-tests. Rustfmt and `git diff --check` passed. The affected Cargo check was
+tests. A deterministic fake gateway exercises two stale generations, delayed
+deletion acceptance, unrelated/public-web preservation, a failed deletion
+wait, and gateway-only reconciliation re-entry. Rustfmt and
+`git diff --check` passed. The affected Cargo check was
 attempted through `scripts/dev-rust.sh --focused` and returned exit 75:
 Windows C: had 3.8 GiB free, below the shared coordinator's 5 GiB minimum;
 WSL had 750.9 GiB free. No compile or test pass is claimed.
 
-Concurrent resolver tests with a fake gateway, and an isolated live OpenShell
+Concurrent full resolver tests with a fake gateway, and an isolated live OpenShell
 rotation with a running background job are still required. The current machine
 has no running OpenShell gateway. No real gateway result is claimed.
