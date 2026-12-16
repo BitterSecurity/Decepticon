@@ -301,6 +301,11 @@ impl RoleModelCatalog {
             .or_else(|| configured_model(env("DECEPTICON_DESKTOP_MODEL")))
             .or_else(|| configured_model(env("DECEPTICON_QUANTUM_MODEL")));
         if let Some(model) = forced {
+            if routes.is_some_and(|available| !available.contains(&model)) {
+                return Err(format!(
+                    "forced model is not registered by LiteLLM: {model}"
+                ));
+            }
             return Ok(self
                 .catalog
                 .roles
