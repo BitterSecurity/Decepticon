@@ -723,6 +723,15 @@ pub fn sandbox_binding_digest(
         .to_lowercase())
 }
 
+/// Stable, opaque ownership across policy and approval revisions.
+pub fn work_owner_digest(workspace_path: &str) -> Result<String, String> {
+    let workspace = resolved_workspace(workspace_path)?;
+    let mut hash = Sha256::new();
+    hash.update(b"decepticon-work-v1\0");
+    hash.update(workspace.to_string_lossy().as_bytes());
+    Ok(BASE32_NOPAD.encode(&hash.finalize()).to_lowercase())
+}
+
 pub fn sandbox_name(
     workspace_path: &str,
     roe_hash: &str,
@@ -735,6 +744,23 @@ pub fn sandbox_name(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn work_owner_survives_binding_revisions_and_separates_workspaces() {
+        let first = tempfile::tempdir().expect("first work");
+        let second = tempfile::tempdir().expect("second work");
+        let a = work_owner_digest(first.path().to_str().unwrap()).unwrap();
+        assert_eq!(
+            a,
+            work_owner_digest(first.path().to_str().unwrap()).unwrap()
+        );
+        assert_ne!(
+            a,
+            work_owner_digest(second.path().to_str().unwrap()).unwrap()
+        );
+        assert_eq!(a.len(), 52);
+        assert!(!a.contains(first.path().to_str().unwrap()));
+    }
 
     #[test]
     fn workspace_policy_requires_materialized_machine_roe() {
