@@ -17,6 +17,10 @@ PYTHON = (sys.executable, "-B", ROOT / "scripts/workspace_backup.py")
 STAMP = 1_700_000_000_123_456_789
 
 
+def backup_binary(target: str) -> Path:
+    return (ROOT / target / "debug/workspace_backup").resolve()
+
+
 class RustBackupTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -26,7 +30,7 @@ class RustBackupTests(unittest.TestCase):
                 ["scripts/dev-rust.sh", "--print-target-dir"], cwd=ROOT, text=True
             ).strip()
         )
-        binary = (ROOT / target / "debug/workspace_backup").resolve()
+        binary = backup_binary(target)
         if not binary.is_file():
             raise FileNotFoundError(
                 "Build workspace_backup with scripts/dev-rust.sh before running this check"
@@ -58,6 +62,14 @@ class RustBackupTests(unittest.TestCase):
 
     def no_stage(self):
         self.assertEqual(list(self.root.glob(".workspace-backup-*")), [])
+
+    def test_relative_target_finds_the_same_binary_as_an_absolute_path(self) -> None:
+        target = self.root / "build"
+        target.mkdir()
+        (target / "debug").symlink_to(self.rust[0].parent, target_is_directory=True)
+        relative = os.path.relpath(target, ROOT / "runtime/quantum-agent")
+        self.assertEqual(backup_binary(str(target)), self.rust[0])
+        self.assertEqual(backup_binary(relative), self.rust[0])
 
     def test_cli_invalid_usage(self):
         for args in (
