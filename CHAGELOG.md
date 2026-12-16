@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed desktop artifact result projection (PR pending): after a claimed Quantum run completes, validate its final published artifact registry and atomically save revision history, latest Finding events, and completed status in the protected work index. Evidence remains unprojected until it has a distinct provenance model. [Design](docs/design/desktop-artifact-projection.md) and [verification](docs/verification/desktop-artifact-projection-20261216.md).
+- Proposed desktop artifact result projection ([PR #1439](https://github.com/BitterSecurity/Decepticon/pull/1439)): after a claimed Quantum run completes, validate its final published artifact registry and atomically save revision history, latest Finding events, and completed status in the protected work index. Evidence remains unprojected until it has a distinct provenance model. [Design](docs/design/desktop-artifact-projection.md) and [verification](docs/verification/desktop-artifact-projection-20261216.md).
 
 - Proposed claimed desktop work artifact tools ([PR #1438](https://github.com/BitterSecurity/Decepticon/pull/1438)): let the coordinator inspect, create, edit, commit, and publish artifact-model revisions without a search session through its work-bound admitted OpenShell sandbox. Immutable snapshots require canonical `plan/artifacts/<UUID>/<six-digit-revision>.json` paths; host Findings import is still pending. [Verification](docs/verification/desktop-work-artifact-tools-20261216.md).
 
