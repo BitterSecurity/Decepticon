@@ -252,7 +252,7 @@ fn path(relative: &str) -> String {
     format!("/workspace/{relative}")
 }
 
-async fn download(
+pub(super) async fn download(
     backend: &BackendRef,
     cx: &mut BackendCx,
     relative: &str,
@@ -420,7 +420,7 @@ fn alias_target(alias: &str, target: &str) -> String {
         .join("/")
 }
 
-async fn materialize(
+pub(super) async fn materialize(
     backend: &BackendRef,
     cx: &mut BackendCx,
     publisher: Option<&dyn ImmutableSnapshotPublisher>,

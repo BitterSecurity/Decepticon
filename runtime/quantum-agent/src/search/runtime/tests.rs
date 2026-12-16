@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use quantum_agent_harness::prelude::{
     BackendRef, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver, StateBackend,
-    invoke_v2,
+    invoke_v2, tool_fn,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -15,6 +15,168 @@ use super::*;
 use crate::agent::{AgentBuild, build_agent};
 use crate::search::{Disposition, SearchSession, SearchStatus};
 use crate::workflow::WorkflowSnapshot;
+
+struct SpecialistReturnModel(AtomicUsize);
+
+impl ChatModel for SpecialistReturnModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "task",
+                        json!({"description":"Verify assigned finding","subagent_type":"finding_verifier","task_id":"OBJ-1","plan_revision":1}),
+                        "specialist-call",
+                    )],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let mut registry = fixture["committed_registry"].clone();
+    registry["materialized"] = json!(true);
+    let id = registry["artifacts"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap();
+    let artifact: crate::artifact::Artifact =
+        serde_json::from_value(registry["artifacts"][id].clone()).unwrap();
+    let path = artifact.current_path().unwrap();
+    let edited = artifact.revisions[0]
+        .markdown
+        .replace("Evidence body", "Graph verified body");
+    let child_files = json!({
+        (format!("/workspace/{path}")): {"content":edited},
+        "/workspace/evidence/kept.txt":{"content":"keep me"}
+    });
+    let task = tool_fn(
+        "task",
+        "Test specialist return",
+        json!({"type":"object","properties":{"description":{"type":"string"},"subagent_type":{"type":"string"},"task_id":{"type":"string"},"plan_revision":{"type":"integer"}}}),
+        move |_args, runtime| {
+            let child_files = child_files.clone();
+            async move {
+                Ok::<_, Fail>(ToolOutput::Command(
+                    quantum_agent_harness::quantum_agent::types::Command::new(
+                        vec![
+                            ("files".into(), CVal::json(child_files)),
+                            ("artifact_registry".into(), CVal::json(json!("forged"))),
+                            ("messages".into(), CVal::json(json!([quantum_agent_harness::agents::messages::tool_message(json!("done"), &runtime.tool_call_id, None, "success")]))),
+                        ],
+                        Vec::new(),
+                    ),
+                ))
+            }
+        },
+    ).into_ref();
+    let backend: BackendRef = Arc::new(StateBackend);
+    let graph = Arc::new(
+        build_agent(AgentBuild {
+            model: Arc::new(SpecialistReturnModel(AtomicUsize::new(0))),
+            role: "decepticon".into(),
+            system_prompt: "Return import test".into(),
+            backend,
+            subagents: vec![],
+            tools: vec![task],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap(),
+    );
+    let saver = Saver::memory();
+    let thread = "specialist-return-import";
+    let seed = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GenericFakeChatModel::new([json!("ready")])),
+    ));
+    invoke_v2(
+        &seed,
+        &saver,
+        thread,
+        Input::Value(
+            json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace"}),
+        ),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    let mut objective =
+        serde_json::from_str::<Value>(include_str!("../../../fixtures/opplan_model_cases.json"))
+            .unwrap()["objectives"][0]["expected"]
+            .clone();
+    objective["id"] = json!("OBJ-1");
+    objective["owner"] = json!("finding_verifier");
+    objective["assigned_document_uuids"] = json!([id]);
+    let session = SearchSession::new(thread.into(), "run-1".into(), "now".into());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![
+            ("objectives".into(), CVal::json(json!([objective]))),
+            ("plan_revision".into(), CVal::json(json!(1))),
+            (
+                "artifact_registry".into(),
+                CVal::json(json!(registry.to_string())),
+            ),
+            (
+                "search_state".into(),
+                CVal::json(json!(serde_json::to_string(&session).unwrap())),
+            ),
+        ])),
+        None,
+    )
+    .await
+    .unwrap();
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"verify"}]})),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap()
+    .value;
+    let imported: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(imported.artifacts[id].revision(), 2);
+    assert_eq!(
+        imported.artifacts[id].revisions[1]
+            .author
+            .objective_id
+            .as_deref(),
+        Some("OBJ-1")
+    );
+    assert!(imported.materialized);
+    assert_eq!(
+        result["files"]["/workspace/evidence/kept.txt"]["content"],
+        "keep me"
+    );
+    assert_eq!(
+        result["files"][format!("/workspace/{path}")]["content"],
+        imported.artifacts[id].revisions[1].markdown
+    );
+}
 
 #[test]
 fn same_turn_document_writers_are_rejected_together() {

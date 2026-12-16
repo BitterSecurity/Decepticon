@@ -158,9 +158,12 @@ fn build_agent_named(
         tools.push(search::runtime::inspect_artifacts_tool());
         tools.extend(search::runtime::artifact_mutation_tools(
             backend.clone(),
-            artifact_publisher,
+            artifact_publisher.clone(),
         ));
-        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
+        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware::new(
+            backend.clone(),
+            artifact_publisher,
+        )));
     }
     let mut subagents = Some(subagents);
     for slot in role_slots {

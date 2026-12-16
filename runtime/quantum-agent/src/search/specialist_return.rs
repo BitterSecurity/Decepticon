@@ -1,19 +1,314 @@
 //! Server-owned state boundary for specialist task returns.
 
-use quantum_agent_harness::prelude::CVal;
+use quantum_agent_harness::agents::messages::tool_message;
+use quantum_agent_harness::backends::BackendCx;
+use quantum_agent_harness::prelude::{BackendRef, CVal};
 use quantum_agent_harness::quantum_agent::types::Command;
-use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
-use serde_json::json;
+use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
+use quantum_agent_harness::quantum_agent_llm::tool_node::ToolCallRequest;
+use serde_json::{Map, Value, json};
+use std::collections::HashSet;
+use uuid::Uuid;
 
+use super::SearchSession;
+use super::artifact_tools;
 use super::runtime::PROTECTED;
+use super::runtime::inspection_registry;
+use crate::artifact::{
+    ActorContext, Artifact, ArtifactDraft, ArtifactKind, ArtifactRegistry, CommitRequest,
+    DraftUpdate, commit, get_artifact, sha256_hex, update_draft,
+};
 use crate::opplan::runtime::PROTECTED as OPPLAN_PROTECTED;
+use crate::opplan::{dispatch, persist};
 
 const WORKFLOW_PINS: [&str; 2] = ["workflow_snapshot", "planning_workflow_snapshot"];
+const SERVER_FIELDS: [&str; 10] = [
+    "schema_version",
+    "document_type",
+    "document_uuid",
+    "id",
+    "revision",
+    "content_hash",
+    "title",
+    "slug",
+    "links",
+    "severity",
+];
+
+fn specialist_draft(artifact: &Artifact, raw: &str) -> Result<ArtifactDraft, String> {
+    let rest = raw
+        .strip_prefix("---\n")
+        .ok_or("Specialist document has no canonical frontmatter")?;
+    let (header, body) = rest
+        .split_once("\n---\n")
+        .ok_or("Specialist document has no closed frontmatter")?;
+    let mut seen = HashSet::new();
+    for line in header.lines() {
+        let (key, _) = line
+            .split_once(':')
+            .ok_or("Specialist frontmatter must have one key per line")?;
+        let key = serde_json::from_str::<String>(key).unwrap_or_else(|_| key.to_owned());
+        if !seen.insert(key) {
+            return Err("Specialist frontmatter has duplicate keys".into());
+        }
+    }
+    let parsed: Value = serde_yaml::from_str(header)
+        .map_err(|_| "Specialist frontmatter is invalid YAML".to_string())?;
+    let metadata = parsed
+        .as_object()
+        .ok_or("Specialist frontmatter must be an object")?;
+    let latest = artifact
+        .revisions
+        .last()
+        .ok_or("Finding has no committed revision")?;
+    for (key, expected) in [
+        ("schema_version", json!(2)),
+        ("document_type", json!("finding")),
+        ("document_uuid", json!(artifact.document_uuid)),
+        ("id", json!(artifact.label)),
+        ("revision", json!(latest.revision)),
+        ("content_hash", json!(latest.content_hash)),
+        ("slug", json!(artifact.draft.slug)),
+        ("links", json!(artifact.draft.links)),
+    ] {
+        if metadata.get(key) != Some(&expected) {
+            return Err(format!(
+                "Specialist frontmatter {key} does not match the committed finding"
+            ));
+        }
+    }
+    let mut draft = artifact.draft.clone();
+    if let Some(title) = metadata.get("title") {
+        draft.title = title
+            .as_str()
+            .ok_or("Specialist title must be text")?
+            .to_owned();
+    }
+    if let Some(severity) = metadata.get("severity") {
+        draft.severity = serde_json::from_value(severity.clone())
+            .map_err(|_| "Specialist severity is invalid")?;
+    }
+    draft.body = body.trim().to_owned();
+    draft.metadata = metadata
+        .iter()
+        .filter(|(key, _)| !SERVER_FIELDS.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    draft.validate().map_err(|error| error.to_string())?;
+    Ok(draft)
+}
+
+fn evidence_path(raw: &str) -> Result<&str, String> {
+    if raw.is_empty()
+        || raw.len() > 1024
+        || raw.chars().any(|character| {
+            character.is_whitespace()
+                || matches!(character, '\\' | '?' | '#' | '%' | ':')
+                || character <= '\u{1f}'
+                || character == '\u{7f}'
+        })
+        || raw.split('/').any(|part| matches!(part, "" | "." | ".."))
+        || ![
+            "findings/evidence/",
+            "recon/evidence/",
+            "exploit/evidence/",
+            "evidence/",
+        ]
+        .iter()
+        .any(|root| raw.starts_with(root))
+    {
+        return Err("Evidence path is not canonical and engagement-relative".into());
+    }
+    Ok(raw)
+}
+
+async fn evidence_hashes(
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    draft: &ArtifactDraft,
+) -> Result<Map<String, Value>, String> {
+    let mut paths = Vec::<String>::new();
+    if let Some(pointer) = draft.metadata.get("evidence_pointer") {
+        let path = pointer.as_str().ok_or("Evidence pointer must be a path")?;
+        paths.push(evidence_path(path)?.to_owned());
+    }
+    if let Some(manifest) = draft.metadata.get("evidence_manifest") {
+        let entries = manifest
+            .as_array()
+            .ok_or("Evidence manifest must be an array")?;
+        for entry in entries {
+            if let Some(path) = entry.get("path") {
+                let path = path.as_str().ok_or("Evidence manifest path must be text")?;
+                paths.push(evidence_path(path)?.to_owned());
+            }
+        }
+    }
+    let mut hashes = Map::new();
+    for path in paths {
+        if hashes.contains_key(&path) {
+            continue;
+        }
+        let content = artifact_tools::download(backend, cx, &path)
+            .await?
+            .ok_or_else(|| format!("Missing exact evidence bytes: {path}"))?;
+        hashes.insert(path, json!(sha256_hex(&content)));
+    }
+    Ok(hashes)
+}
 
 pub(super) struct TaskHandoff {
     pub run_id: String,
     pub call_id: String,
     pub task_id: String,
+    pub plan_revision: u64,
+    pub role: String,
+    pub assigned_document_uuids: Vec<Uuid>,
+    pub registry: ArtifactRegistry,
+    pub scope_digest: Option<String>,
+}
+
+impl TaskHandoff {
+    /// Capture from the parent checkpoint before Harness runs the child. Raw
+    /// task arguments select an objective; only its committed OPPLAN row grants
+    /// document access. The planned task tool performs the full preflight.
+    pub(super) fn capture(request: &ToolCallRequest) -> Option<Self> {
+        let session: SearchSession =
+            serde_json::from_str(request.state.get("search_state")?.as_str()?).ok()?;
+        let task_id = request.tool_call.args.get("task_id")?.as_str()?;
+        let role = request.tool_call.args.get("subagent_type")?.as_str()?;
+        let revision = request.tool_call.args.get("plan_revision")?.as_u64()?;
+        if request
+            .tool_call
+            .args
+            .get("assigned_document_uuids")
+            .is_some()
+        {
+            return None;
+        }
+        let plan = persist::from_state(&request.state).ok()?;
+        if revision != plan.revision {
+            return None;
+        }
+        if !matches!(
+            dispatch::validate_dispatch(&plan, task_id, revision, role, None, |_| None),
+            Ok(None)
+        ) {
+            return None;
+        }
+        let assigned_document_uuids =
+            dispatch::validated_document_assignment(&plan, task_id, role, &request.state).ok()?;
+        let registry = inspection_registry(&request.state).ok()?;
+        let scope_digest = request
+            .runtime
+            .ctx
+            .context()
+            .and_then(|value| value.get("configurable").or(Some(value)))
+            .and_then(|value| value.get("research_scope_digest"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        Some(Self {
+            run_id: session.run_id,
+            call_id: request.runtime.tool_call_id.clone(),
+            task_id: task_id.to_owned(),
+            plan_revision: revision,
+            role: role.to_owned(),
+            assigned_document_uuids,
+            registry,
+            scope_digest,
+        })
+    }
+
+    fn still_current(&self, state: &Value) -> bool {
+        let Ok(plan) = persist::from_state(state) else {
+            return false;
+        };
+        if plan.revision != self.plan_revision {
+            return false;
+        }
+        if dispatch::validated_document_assignment(&plan, &self.task_id, &self.role, state)
+            .ok()
+            .as_deref()
+            != Some(self.assigned_document_uuids.as_slice())
+        {
+            return false;
+        }
+        inspection_registry(state).is_ok_and(|registry| registry == self.registry)
+    }
+}
+
+async fn import_documents(
+    handoff: &TaskHandoff,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+) -> Result<ArtifactRegistry, String> {
+    let role = match handoff.role.as_str() {
+        "verifier" | "finding_verifier" => "finding_verifier",
+        "finding_reporter" | "report_drafter" => "reporter",
+        _ => return Ok(handoff.registry.clone()),
+    };
+    let context = ActorContext {
+        actor: format!("{}:{}", handoff.run_id, handoff.call_id),
+        role: role.to_owned(),
+        objective_id: Some(handoff.task_id.clone()),
+    };
+    let mut registry = handoff.registry.clone();
+    for id in &handoff.assigned_document_uuids {
+        let artifact = get_artifact(&registry, *id).map_err(|error| error.to_string())?;
+        if artifact.draft.kind != ArtifactKind::Finding || artifact.revisions.is_empty() {
+            return Err(format!(
+                "Assigned document is not a committed finding: {id}"
+            ));
+        }
+        let path = artifact.current_path().map_err(|error| error.to_string())?;
+        let Some(bytes) = artifact_tools::download(backend, cx, &path).await? else {
+            return Err(format!("Assigned finding file is missing: {path}"));
+        };
+        let raw = std::str::from_utf8(&bytes)
+            .map_err(|_| format!("Assigned finding is not UTF-8: {path}"))?;
+        if raw == artifact.revisions.last().expect("committed").markdown {
+            continue;
+        }
+        let mut draft = specialist_draft(artifact, raw)?;
+        if role == "finding_verifier" {
+            let hashes = evidence_hashes(backend, cx, &draft).await?;
+            draft
+                .metadata
+                .insert("verified_evidence_hashes".into(), Value::Object(hashes));
+            draft
+                .metadata
+                .insert("verified_scope_digest".into(), json!(handoff.scope_digest));
+        }
+        let prior_revision = artifact.revision();
+        let prior_draft_version = artifact.draft_version;
+        registry = update_draft(
+            &registry,
+            DraftUpdate {
+                document_uuid: *id,
+                expected_draft_version: prior_draft_version,
+                draft,
+            },
+            &context,
+        )
+        .map_err(|error| error.to_string())?;
+        registry = commit(
+            &registry,
+            &CommitRequest {
+                document_uuid: *id,
+                expected_revision: prior_revision,
+                operation_key: format!(
+                    "{}:{}:{}:{}",
+                    handoff.run_id,
+                    handoff.call_id,
+                    id,
+                    sha256_hex(&bytes)
+                ),
+                reason: "Capture independently returned specialist document".into(),
+            },
+            &context,
+        )
+        .map_err(|error| error.to_string())?;
+    }
+    Ok(registry)
 }
 
 fn task_event(handoff: &TaskHandoff) -> (String, CVal) {
@@ -21,6 +316,220 @@ fn task_event(handoff: &TaskHandoff) -> (String, CVal) {
         "search_task_events".into(),
         CVal::json(json!({(format!("{}:{}", handoff.run_id, handoff.call_id)): handoff.task_id})),
     )
+}
+
+fn return_status(command: &Command, call_id: &str) -> Option<String> {
+    command.update.iter().find_map(|(key, value)| {
+        if key != "messages" {
+            return None;
+        }
+        value.to_value().as_array()?.iter().find_map(|message| {
+            (message.get("tool_call_id").and_then(Value::as_str) == Some(call_id))
+                .then(|| message.get("status")?.as_str().map(str::to_owned))
+                .flatten()
+        })
+    })
+}
+
+pub(super) fn clear_recovery_after_publish(
+    output: ToolOutput,
+    state: &Value,
+    call_id: &str,
+) -> ToolOutput {
+    let ToolOutput::Command(mut command) = output else {
+        return output;
+    };
+    if return_status(&command, call_id).as_deref() != Some("success") {
+        return ToolOutput::Command(command);
+    }
+    let materialized = command.update.iter().any(|(key, value)| {
+        key == "artifact_registry"
+            && value
+                .to_value()
+                .as_str()
+                .and_then(|raw| serde_json::from_str::<ArtifactRegistry>(raw).ok())
+                .is_some_and(|registry| registry.materialized)
+    });
+    if !materialized {
+        return ToolOutput::Command(command);
+    }
+    let cleared = state
+        .get("search_recovery_events")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|events| events.iter())
+        .filter(|(_, resolved)| *resolved == &Value::Bool(false))
+        .map(|(key, _)| (key.clone(), Value::Bool(true)))
+        .collect::<Map<String, Value>>();
+    if !cleared.is_empty() {
+        command.update.push((
+            "search_recovery_events".into(),
+            CVal::json(Value::Object(cleared)),
+        ));
+    }
+    ToolOutput::Command(command)
+}
+
+fn replace_message(command: &mut Command, call_id: &str, detail: String) {
+    command.update.retain(|(key, _)| key != "messages");
+    command.update.push((
+        "messages".into(),
+        CVal::json(json!([tool_message(json!(detail), call_id, None, "error")])),
+    ));
+}
+
+fn child_file_overlay(state: &Value, command: &Command) -> Value {
+    let mut merged = state.clone();
+    let Some(files) = command
+        .update
+        .iter()
+        .find(|(key, _)| key == "files")
+        .and_then(|(_, value)| value.to_value().as_object().cloned())
+    else {
+        return merged;
+    };
+    let Some(root) = merged.as_object_mut() else {
+        return merged;
+    };
+    let target = root.entry("files".to_owned()).or_insert_with(|| json!({}));
+    if let Some(target) = target.as_object_mut() {
+        target.extend(files);
+    }
+    merged
+}
+
+fn protected_file(path: &str, registry: &ArtifactRegistry) -> bool {
+    let mut protected = vec![
+        "plan/artifact-registry.json".to_owned(),
+        "plan/opplan.json".to_owned(),
+    ];
+    for artifact in registry.artifacts.values() {
+        if let Ok(path) = artifact.current_path() {
+            protected.push(path);
+        }
+        protected.extend(artifact.aliases.iter().cloned());
+        for revision in &artifact.revisions {
+            protected.push(revision.relative_path.clone());
+            protected.push(format!(
+                "plan/artifacts/{}/{:06}.json",
+                artifact.document_uuid, revision.revision
+            ));
+        }
+    }
+    protected.iter().any(|relative| {
+        path == format!("/workspace/{relative}") || path.ends_with(&format!("/{relative}"))
+    })
+}
+
+fn merge_returned_files(
+    command: &mut Command,
+    registry: &ArtifactRegistry,
+    pending: Map<String, Value>,
+) {
+    let mut child = command
+        .update
+        .iter()
+        .find(|(key, _)| key == "files")
+        .and_then(|(_, value)| value.to_value().as_object().cloned())
+        .unwrap_or_default();
+    child.retain(|path, _| !protected_file(path, registry));
+    child.extend(pending);
+    command.update.retain(|(key, _)| key != "files");
+    if !child.is_empty() {
+        command
+            .update
+            .push(("files".into(), CVal::json(Value::Object(child))));
+    }
+}
+
+/// Apply a task's authorized document edit and republish canonical files. A
+/// failed task restores the parent registry; a publication failure retains a
+/// successfully imported revision with a recovery receipt.
+pub(super) async fn import_return(
+    output: ToolOutput,
+    handoff: Option<&TaskHandoff>,
+    backend: &BackendRef,
+    publisher: Option<&artifact_tools::SnapshotPublisherRef>,
+    runtime: &ToolRuntime,
+) -> ToolOutput {
+    let ToolOutput::Command(mut command) = output else {
+        return output;
+    };
+    let Some(handoff) = handoff else {
+        return ToolOutput::Command(command);
+    };
+    let status = return_status(&command, &handoff.call_id);
+    let mut diagnostic = None;
+    let active = handoff.still_current(&runtime.state);
+    if !active {
+        diagnostic = Some("Specialist return has a stale plan or artifact revision".to_owned());
+    }
+    let overlay = child_file_overlay(&runtime.state, &command);
+    let mut cx = BackendCx::new(&overlay, runtime.store(), runtime.ctx.context().cloned());
+    let registry = if active && status.as_deref() == Some("success") {
+        match import_documents(handoff, backend, &mut cx).await {
+            Ok(registry) => registry,
+            Err(error) => {
+                diagnostic = Some(format!("Specialist document commit rejected: {error}"));
+                handoff.registry.clone()
+            }
+        }
+    } else {
+        handoff.registry.clone()
+    };
+    let (published, recovery) = if registry.artifacts.is_empty() {
+        (registry, None)
+    } else {
+        match artifact_tools::materialize(
+            backend,
+            &mut cx,
+            publisher.map(|item| item.as_ref()),
+            &registry,
+        )
+        .await
+        {
+            Ok(published) => (published, Some(true)),
+            Err(error) => {
+                diagnostic = Some(format!(
+                    "Document publication pending; call publish_artifacts: {error}"
+                ));
+                (
+                    ArtifactRegistry {
+                        materialized: false,
+                        ..registry
+                    },
+                    Some(false),
+                )
+            }
+        }
+    };
+    if published != handoff.registry || recovery == Some(false) {
+        if let Ok(raw) = serde_json::to_string(&published) {
+            command
+                .update
+                .push(("artifact_registry".into(), CVal::json(json!(raw))));
+        }
+    }
+    if let Some(recovered) = recovery {
+        let key = format!("{}:{}", handoff.run_id, handoff.call_id);
+        if !recovered
+            || runtime
+                .state
+                .get("search_recovery_events")
+                .and_then(|value| value.get(&key))
+                == Some(&Value::Bool(false))
+        {
+            command.update.push((
+                "search_recovery_events".into(),
+                CVal::json(json!({(key):recovered})),
+            ));
+        }
+    }
+    merge_returned_files(&mut command, &published, cx.pending);
+    if let Some(detail) = diagnostic {
+        replace_message(&mut command, &handoff.call_id, detail);
+    }
+    ToolOutput::Command(command)
 }
 
 /// A specialist may return files, but cannot replace coordinator-owned state.
@@ -63,11 +572,112 @@ pub(super) fn accept_return(output: ToolOutput, handoff: Option<&TaskHandoff>) -
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use quantum_agent_harness::backends::BackendCx;
+    use quantum_agent_harness::prelude::{BackendRef, StateBackend};
     use quantum_agent_harness::quantum_agent::types::Command;
     use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
     use serde_json::json;
 
     use super::*;
+
+    fn handoff() -> TaskHandoff {
+        TaskHandoff {
+            run_id: "run".into(),
+            call_id: "call".into(),
+            task_id: "OBJ-1".into(),
+            plan_revision: 1,
+            role: "finding_verifier".into(),
+            assigned_document_uuids: Vec::new(),
+            registry: ArtifactRegistry::default(),
+            scope_digest: None,
+        }
+    }
+
+    fn committed_finding() -> (ArtifactRegistry, Uuid) {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let registry: ArtifactRegistry =
+            serde_json::from_value(cases["committed_registry"].clone()).unwrap();
+        let id = registry.artifacts.values().next().unwrap().document_uuid;
+        (registry, id)
+    }
+
+    #[test]
+    fn specialist_frontmatter_requires_exact_committed_identity() {
+        let (registry, id) = committed_finding();
+        let artifact = get_artifact(&registry, id).unwrap();
+        let canonical = &artifact.revisions[0].markdown;
+        let edited = canonical.replace("Evidence body", "Specialist body");
+        let draft = specialist_draft(artifact, &edited).unwrap();
+        assert_eq!(draft.body, "Specialist body");
+        assert_eq!(draft.kind, ArtifactKind::Finding);
+        assert!(
+            specialist_draft(
+                artifact,
+                &edited.replace(&id.to_string(), "00000000-0000-4000-8000-000000000099")
+            )
+            .is_err()
+        );
+        assert!(
+            specialist_draft(
+                artifact,
+                &edited.replace("\"revision\": 1", "\"revision\": 2")
+            )
+            .is_err()
+        );
+        assert!(
+            specialist_draft(
+                artifact,
+                &edited.replacen("---\n", "---\n\"document_uuid\": \"forged\"\n", 1)
+            )
+            .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn assigned_verifier_imports_exact_evidence_bytes_with_role_provenance() {
+        let (registry, id) = committed_finding();
+        let artifact = get_artifact(&registry, id).unwrap();
+        let path = artifact.current_path().unwrap();
+        let edited = artifact.revisions[0]
+            .markdown
+            .replace("Evidence body", "Specialist body")
+            .replacen(
+                "---\n",
+                "---\n\"evidence_pointer\": \"evidence/response.http\"\n",
+                1,
+            );
+        let state = json!({"files":{
+            (format!("/workspace/{path}")): {"content":edited},
+            "/workspace/evidence/response.http":{"content":"exact evidence bytes"}
+        }});
+        let mut cx = BackendCx::new(&state, None, None);
+        let backend: BackendRef = Arc::new(StateBackend);
+        let mut handoff = handoff();
+        handoff.registry = registry;
+        handoff.assigned_document_uuids = vec![id];
+        handoff.scope_digest = Some("scope-1".into());
+        let imported = import_documents(&handoff, &backend, &mut cx).await.unwrap();
+        let latest = imported.artifacts[&id.to_string()]
+            .revisions
+            .last()
+            .unwrap();
+        assert_eq!(latest.revision, 2);
+        assert_eq!(latest.author.role, "finding_verifier");
+        assert_eq!(latest.author.objective_id.as_deref(), Some("OBJ-1"));
+        assert_eq!(latest.draft.metadata["verified_scope_digest"], "scope-1");
+        assert_eq!(
+            latest.draft.metadata["verified_evidence_hashes"]["evidence/response.http"],
+            sha256_hex(b"exact evidence bytes")
+        );
+        assert_eq!(
+            import_documents(&handoff, &backend, &mut cx).await.unwrap(),
+            imported
+        );
+    }
 
     #[test]
     fn task_result_discards_specialist_owned_search_state_but_keeps_files() {
@@ -92,14 +702,7 @@ mod tests {
             ],
             Vec::new(),
         ));
-        let ToolOutput::Command(command) = accept_return(
-            output,
-            Some(&TaskHandoff {
-                run_id: "run".into(),
-                call_id: "call".into(),
-                task_id: "OBJ-1".into(),
-            }),
-        ) else {
+        let ToolOutput::Command(command) = accept_return(output, Some(&handoff())) else {
             panic!("task must return a command");
         };
         let keys = command
@@ -131,11 +734,7 @@ mod tests {
 
     #[test]
     fn failed_specialist_records_a_terminal_event_without_registry_update() {
-        let handoff = TaskHandoff {
-            run_id: "run".into(),
-            call_id: "call".into(),
-            task_id: "OBJ-1".into(),
-        };
+        let handoff = handoff();
         let failure = ToolOutput::Message(json!({
             "type":"tool", "status":"error", "content":"specialist failed", "tool_call_id":"call"
         }));

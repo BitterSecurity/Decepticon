@@ -22,7 +22,19 @@ use super::{artifact_tools, specialist_return};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
-pub struct SearchCheckpointMiddleware;
+pub struct SearchCheckpointMiddleware {
+    backend: BackendRef,
+    publisher: Option<artifact_tools::SnapshotPublisherRef>,
+}
+
+impl SearchCheckpointMiddleware {
+    pub fn new(
+        backend: BackendRef,
+        publisher: Option<artifact_tools::SnapshotPublisherRef>,
+    ) -> Self {
+        Self { backend, publisher }
+    }
+}
 
 pub(super) const PROTECTED: [&str; 7] = [
     "artifact_registry",
@@ -433,8 +445,12 @@ impl Middleware for SearchCheckpointMiddleware {
     }
 
     fn tool_wrapper(&self) -> Option<ToolCallWrapper> {
+        let backend = self.backend.clone();
+        let publisher = self.publisher.clone();
         Some(Arc::new(
-            |request: ToolCallRequest, execute: ToolExecute| {
+            move |request: ToolCallRequest, execute: ToolExecute| {
+                let backend = backend.clone();
+                let publisher = publisher.clone();
                 Box::pin(async move {
                     let protected = request.tool_call.name == "inspect_artifacts"
                         || ARTIFACT_MUTATIONS.contains(&request.tool_call.name.as_str());
@@ -537,33 +553,29 @@ impl Middleware for SearchCheckpointMiddleware {
                         }
                     }
                     let request_is_task = request.tool_call.name == "task";
+                    let request_is_publish = request.tool_call.name == "publish_artifacts";
                     let handoff = if request_is_task {
-                        let session = request
-                            .state
-                            .get("search_state")
-                            .and_then(Value::as_str)
-                            .and_then(|raw| serde_json::from_str::<SearchSession>(raw).ok());
-                        let task_id = request
-                            .tool_call
-                            .args
-                            .get("task_id")
-                            .and_then(Value::as_str);
-                        match (session, task_id) {
-                            (Some(session), Some(task_id)) => {
-                                Some(specialist_return::TaskHandoff {
-                                    run_id: session.run_id,
-                                    call_id: request.runtime.tool_call_id.clone(),
-                                    task_id: task_id.to_owned(),
-                                })
-                            }
-                            _ => None,
-                        }
+                        specialist_return::TaskHandoff::capture(&request)
                     } else {
                         None
                     };
+                    let runtime = request.runtime.clone();
                     let result = execute(request).await?;
                     Ok(if request_is_task {
-                        specialist_return::accept_return(result, handoff.as_ref())
+                        specialist_return::import_return(
+                            specialist_return::accept_return(result, handoff.as_ref()),
+                            handoff.as_ref(),
+                            &backend,
+                            publisher.as_ref(),
+                            &runtime,
+                        )
+                        .await
+                    } else if request_is_publish {
+                        specialist_return::clear_recovery_after_publish(
+                            result,
+                            &runtime.state,
+                            &runtime.tool_call_id,
+                        )
                     } else {
                         result
                     })
