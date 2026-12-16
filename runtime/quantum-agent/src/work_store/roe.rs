@@ -514,6 +514,10 @@ mod tests {
         let third = store.propose_roe_draft(&work.id, &draft).await.unwrap();
         assert_eq!(third.version, second.version + 1);
         assert!(store.admission_snapshot(&work.id).await.is_err());
+        let inside = chrono::DateTime::parse_from_rfc3339("2026-12-15T18:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert!(store.admission_window_at(&work.id, inside).await.is_err());
         assert!(store.admission_snapshot(&WorkId::new()).await.is_err());
         let latest = store.latest_roe_candidate(&work.id).await.unwrap().unwrap();
         assert!(matches!(
@@ -531,6 +535,18 @@ mod tests {
         assert_eq!(snapshot.roe_sha256, latest.sha256);
         assert_eq!(snapshot.policy_sha256, latest.policy_sha256);
         assert_eq!(snapshot.context_turn_sequence, next_turn.sequence);
+        let observation = store.admission_window_at(&work.id, inside).await.unwrap();
+        assert_eq!(observation.snapshot, snapshot);
+        assert_eq!(
+            observation.valid_until.to_rfc3339(),
+            "2026-12-22T00:00:00+00:00"
+        );
+        assert!(
+            store
+                .admission_window_at(&work.id, observation.valid_until)
+                .await
+                .is_err()
+        );
         #[cfg(unix)]
         {
             let roe = snapshot.canonical_workspace.join("plan/roe.json");

@@ -5,6 +5,9 @@
 
 use std::path::PathBuf;
 
+use chrono::{DateTime, Utc};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
 use sqlx::Row;
 
 use super::{Result, WorkId, WorkState, WorkStore, WorkStoreError};
@@ -20,7 +23,114 @@ pub struct WorkAdmissionSnapshot {
     pub context_turn_sequence: i64,
 }
 
+/// Time-limited observation, not a run or sandbox capability.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkWindowObservation {
+    pub snapshot: WorkAdmissionSnapshot,
+    pub valid_until: DateTime<Utc>,
+}
+
+fn strict_windows(
+    value: Option<&Value>,
+    required: bool,
+) -> Result<Vec<(DateTime<Utc>, DateTime<Utc>)>> {
+    let Some(value) = value else {
+        return if required {
+            Err(WorkStoreError::NeedsAttention)
+        } else {
+            Ok(Vec::new())
+        };
+    };
+    let items = value.as_array().ok_or(WorkStoreError::NeedsAttention)?;
+    if required && items.is_empty() {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    items
+        .iter()
+        .map(|item| {
+            let (start_value, end_value) =
+                if let Some(pair) = item.as_array().filter(|pair| pair.len() == 2) {
+                    (&pair[0], &pair[1])
+                } else if let Some(object) = item.as_object() {
+                    (
+                        object.get("start").ok_or(WorkStoreError::NeedsAttention)?,
+                        object.get("end").ok_or(WorkStoreError::NeedsAttention)?,
+                    )
+                } else {
+                    return Err(WorkStoreError::NeedsAttention);
+                };
+            let parse = |value: &Value| -> Result<DateTime<Utc>> {
+                let raw = value.as_str().ok_or(WorkStoreError::NeedsAttention)?;
+                DateTime::parse_from_rfc3339(raw)
+                    .map(|value| value.with_timezone(&Utc))
+                    .map_err(|_| WorkStoreError::NeedsAttention)
+            };
+            let start = parse(start_value)?;
+            let end = parse(end_value)?;
+            if end <= start {
+                return Err(WorkStoreError::NeedsAttention);
+            }
+            Ok((start, end))
+        })
+        .collect()
+}
+
+fn window_end(document: &[u8], now: DateTime<Utc>) -> Result<DateTime<Utc>> {
+    let roe: Value =
+        serde_json::from_slice(document).map_err(|_| WorkStoreError::NeedsAttention)?;
+    let machine = roe
+        .get("machine_enforcement")
+        .and_then(Value::as_object)
+        .ok_or(WorkStoreError::NeedsAttention)?;
+    let authorized = strict_windows(machine.get("authorized_windows"), true)?;
+    let blackouts = strict_windows(machine.get("blackout_windows"), false)?;
+    if blackouts
+        .iter()
+        .any(|(start, end)| *start <= now && now < *end)
+    {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    let mut end = authorized
+        .iter()
+        .filter(|(start, end)| *start <= now && now < *end)
+        .map(|(_, end)| *end)
+        .min()
+        .ok_or(WorkStoreError::NeedsAttention)?;
+    for (start, _) in blackouts {
+        if now < start && start < end {
+            end = start;
+        }
+    }
+    Ok(end)
+}
+
 impl WorkStore {
+    /// Check the exact approved RoE at an injected clock instant. The caller
+    /// must repeat this check with a fresh clock immediately before each
+    /// target-facing operation and compare that clock with `valid_until`.
+    pub async fn admission_window_at(
+        &self,
+        id: &WorkId,
+        now: DateTime<Utc>,
+    ) -> Result<WorkWindowObservation> {
+        let snapshot = self.admission_snapshot(id).await?;
+        let document: Vec<u8> = sqlx::query_scalar(
+            "SELECT document FROM roe_approvals WHERE work_id = ? AND candidate_id = ? AND publication_state = 'approved'",
+        ).bind(id.as_str()).bind(&snapshot.candidate_id).fetch_optional(&self.pool).await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        if format!("{:x}", Sha256::digest(&document)) != snapshot.roe_sha256 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let valid_until = window_end(&document, now)?;
+        if self.admission_snapshot(id).await? != snapshot {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        Ok(WorkWindowObservation {
+            snapshot,
+            valid_until,
+        })
+    }
+
     /// Check the protected receipt, owned paths, and exact published bytes.
     /// Path reconciliation may create a missing workspace parent or record a
     /// conflict, but this method never grants execution or creates a sandbox.
@@ -131,5 +241,52 @@ impl WorkStore {
             policy_sha256,
             context_turn_sequence,
         })
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    #[test]
+    fn strict_window_rejects_empty_bad_and_exact_end() {
+        let now = DateTime::parse_from_rfc3339("2026-12-15T18:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let document = serde_json::json!({"machine_enforcement": {"authorized_windows": [["2026-12-15T09:00:00-08:00", "2026-12-15T17:00:00-08:00"]]}});
+        let bytes = serde_json::to_vec(&document).unwrap();
+        assert_eq!(
+            window_end(&bytes, now).unwrap().to_rfc3339(),
+            "2026-12-16T01:00:00+00:00"
+        );
+        assert!(window_end(br#"{"machine_enforcement":{}}"#, now).is_err());
+        let end = DateTime::parse_from_rfc3339("2026-12-16T01:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert!(window_end(&bytes, end).is_err());
+        for windows in [
+            serde_json::json!([]),
+            serde_json::json!(["bad"]),
+            serde_json::json!([
+                ["2026-12-15T09:00:00-08:00", "2026-12-15T17:00:00-08:00"],
+                ["bad", "2026-12-15T17:00:00-08:00"]
+            ]),
+            serde_json::json!([["2026-12-15T17:00:00-08:00", "2026-12-15T09:00:00-08:00"]]),
+        ] {
+            let invalid =
+                serde_json::json!({"machine_enforcement": {"authorized_windows": windows}});
+            assert!(window_end(&serde_json::to_vec(&invalid).unwrap(), now).is_err());
+        }
+        let blackout = serde_json::json!({"machine_enforcement": {"authorized_windows": [["2026-12-15T09:00:00-08:00", "2026-12-15T17:00:00-08:00"]], "blackout_windows": [["2026-12-15T09:30:00-08:00", "2026-12-15T10:30:00-08:00"]]}});
+        assert!(window_end(&serde_json::to_vec(&blackout).unwrap(), now).is_err());
+        let objects = serde_json::json!({"machine_enforcement": {"authorized_windows": [{"start": "2026-12-15T09:00:00-08:00", "end": "2026-12-15T17:00:00-08:00"}], "blackout_windows": [{"start": "2026-12-15T11:00:00-08:00", "end": "2026-12-15T12:00:00-08:00"}]}});
+        assert_eq!(
+            window_end(&serde_json::to_vec(&objects).unwrap(), now)
+                .unwrap()
+                .to_rfc3339(),
+            "2026-12-15T19:00:00+00:00"
+        );
+        let invalid_blackout = serde_json::json!({"machine_enforcement": {"authorized_windows": [["2026-12-15T09:00:00-08:00", "2026-12-15T17:00:00-08:00"]], "blackout_windows": [{"start": "bad", "end": "2026-12-15T12:00:00-08:00"}]}});
+        assert!(window_end(&serde_json::to_vec(&invalid_blackout).unwrap(), now).is_err());
     }
 }
