@@ -8,3 +8,5 @@ PR #1458 was merged into a task branch based on `f8dc838b39f83470e3d8d43ef135f27
 - `git diff --check`: passed.
 
 The installed `uv` printed an existing settings-discovery warning for `tool.uv.exclude-dependencies`, but installed the locked environment and ran the tests. No live external target or provider API was contacted; the network assertions use in-process mocks.
+
+Final-head extension: the public `validate_credential()` helper now checks the same engagement RoE before constructing its HTTP client. An absent or empty scope raises `PermissionError`; the scanner maps a concurrent refusal to `unvalidated`. The direct-helper regression uses a mocked transport and asserts zero requests. `test_secret_scanner.py`: 33 passed, 3 existing deprecation warnings.

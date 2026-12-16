@@ -256,6 +256,24 @@ class TestValidationStatus:
 
 
 class TestValidateCredential:
+    async def test_direct_call_refuses_empty_roe_without_network(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        (tmp_path / "plan" / "roe.json").write_text(
+            json.dumps({"machine_enforcement": {"out_of_scope": ["target.test"]}})
+        )
+        calls = 0
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(200)
+
+        _patch_client(monkeypatch, handler)
+        with pytest.raises(PermissionError, match="configured engagement RoE"):
+            await validate_credential("github_token", GITHUB_TOKEN)
+        assert calls == 0
+
     async def test_returns_true_on_200(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _patch_client(monkeypatch, lambda req: httpx.Response(200, json={}))
         assert await validate_credential("github_token", GITHUB_TOKEN) is True
