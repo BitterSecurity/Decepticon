@@ -14,6 +14,9 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(design\): reconcile chat-first desktop architecture with current source ([PR #1487](https://github.com/BitterSecurity/Decepticon/pull/1487)).
+- fix\(ci\): require Rust validation for Quantum changes ([PR #1485](https://github.com/BitterSecurity/Decepticon/pull/1485)).
+- fix\(quantum-local\): accept additive protocol capabilities ([PR #1484](https://github.com/BitterSecurity/Decepticon/pull/1484)).
 - feat\(work\): keep one local work server per home ([PR #1481](https://github.com/BitterSecurity/Decepticon/pull/1481)).
 - feat\(work\): add private local chat work service ([PR #1480](https://github.com/BitterSecurity/Decepticon/pull/1480)).
 - fix\(changelog\): skip mechanical sync PRs by title ([PR #1479](https://github.com/BitterSecurity/Decepticon/pull/1479)).
