@@ -1,0 +1,222 @@
+package cmd
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// lmStudioTestServer fakes LM Studio's OpenAI-compatible /models
+// endpoint (mounted at both /models and /v1/models so tests can use
+// either base shape) and records the path that was hit.
+func lmStudioTestServer(t *testing.T, modelIDs []string, hitPath *string) *httptest.Server {
+	t.Helper()
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if hitPath != nil {
+			*hitPath = r.URL.Path
+		}
+		data := make([]map[string]string, 0, len(modelIDs))
+		for _, id := range modelIDs {
+			data = append(data, map[string]string{"id": id, "object": "model"})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/models", handler)
+	mux.HandleFunc("/v1/models", handler)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestResolveLMStudioModel_AutoSelectsSoleLoadedModel(t *testing.T) {
+	var hitPath string
+	srv := lmStudioTestServer(t, []string{"llama-3.1-8b-instruct"}, &hitPath)
+
+	// Entered model is the wizard's prefilled guess, not what's loaded.
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
+	if res.Model != "llama-3.1-8b-instruct" || !res.Changed {
+		t.Errorf("expected auto-select of sole loaded model, got %+v", res)
+	}
+	if res.Warning != "" {
+		t.Errorf("auto-select must not warn, got %q", res.Warning)
+	}
+	if !strings.Contains(res.Notice, "llama-3.1-8b-instruct") {
+		t.Errorf("notice should name the selected model, got %q", res.Notice)
+	}
+	if hitPath != "/v1/models" {
+		t.Errorf("base ending in /v1 should query /v1/models once, hit %q", hitPath)
+	}
+}
+
+func TestResolveLMStudioModel_BaseWithoutV1(t *testing.T) {
+	var hitPath string
+	srv := lmStudioTestServer(t, []string{"qwen2.5-coder-7b-instruct"}, &hitPath)
+
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/", defaultLMStudioModel)
+	if res.Model != defaultLMStudioModel || res.Changed || res.Warning != "" || res.Notice != "" {
+		t.Errorf("entered model is loaded: keep silently, got %+v", res)
+	}
+	if hitPath != "/v1/models" {
+		t.Errorf("base without /v1 should query /v1/models, hit %q", hitPath)
+	}
+}
+
+func TestResolveLMStudioModel_MultipleLoadedMismatchWarnsAndKeeps(t *testing.T) {
+	srv := lmStudioTestServer(t, []string{"model-a", "model-b"}, nil)
+
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", "model-c")
+	if res.Model != "model-c" || res.Changed {
+		t.Errorf("ambiguous mismatch must keep entered model, got %+v", res)
+	}
+	if !strings.Contains(res.Warning, "model-a") || !strings.Contains(res.Warning, "model-b") {
+		t.Errorf("warning should list served models, got %q", res.Warning)
+	}
+}
+
+func TestResolveLMStudioModel_NoModelLoadedWarnsDistinctly(t *testing.T) {
+	srv := lmStudioTestServer(t, []string{}, nil)
+
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
+	if res.Model != defaultLMStudioModel || res.Changed {
+		t.Errorf("no loaded model must keep entered model, got %+v", res)
+	}
+	if !strings.Contains(res.Warning, "no model loaded") {
+		t.Errorf("reachable-but-empty must say so, got %q", res.Warning)
+	}
+	if strings.Contains(res.Warning, "could not reach") {
+		t.Errorf("reachable-but-empty must not read as server-down, got %q", res.Warning)
+	}
+}
+
+func TestResolveLMStudioModel_ServerDownWarnsAndKeeps(t *testing.T) {
+	client := &http.Client{Timeout: 500 * time.Millisecond}
+	res := resolveLMStudioModel(client, "http://127.0.0.1:1/v1", defaultLMStudioModel)
+	if res.Model != defaultLMStudioModel || res.Changed {
+		t.Errorf("unreachable server must keep entered model, got %+v", res)
+	}
+	if !strings.Contains(res.Warning, "could not reach LM Studio") {
+		t.Errorf("server-down warning should be distinct, got %q", res.Warning)
+	}
+}
+
+func TestResolveLMStudioModel_HTTPErrorIsUnreachable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
+	if !strings.Contains(res.Warning, "could not reach") || !strings.Contains(res.Warning, "HTTP 500") {
+		t.Errorf("HTTP error should warn as unreachable with status, got %q", res.Warning)
+	}
+}
+
+func TestResolveLMStudioModel_MalformedBodyIsUnreachable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<html>oops</html>"))
+	}))
+	t.Cleanup(srv.Close)
+
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
+	if res.Model != defaultLMStudioModel || !strings.Contains(res.Warning, "could not reach") {
+		t.Errorf("malformed body must warn and keep entered model, got %+v", res)
+	}
+}
+
+func TestResolveLMStudioModel_TimeoutBoundsWait(t *testing.T) {
+	prev := localModelDiscoveryTimeout
+	localModelDiscoveryTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { localModelDiscoveryTimeout = prev })
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(5 * time.Second):
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	start := time.Now()
+	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("discovery must respect its deadline, took %v", elapsed)
+	}
+	if !strings.Contains(res.Warning, "could not reach") {
+		t.Errorf("timed-out discovery should warn as unreachable, got %q", res.Warning)
+	}
+}
+
+func TestResolveOllamaModel_AutoSelectsSolePulledModel(t *testing.T) {
+	var hitPath string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/tags", func(w http.ResponseWriter, r *http.Request) {
+		hitPath = r.URL.Path
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"models": []map[string]string{{"name": "qwen3-coder:30b"}},
+		})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	// Base carrying an OpenAI-style /v1 suffix still maps to /api/tags.
+	res := resolveOllamaModel(srv.Client(), srv.URL+"/v1", defaultOllamaModel)
+	if res.Model != "qwen3-coder:30b" || !res.Changed {
+		t.Errorf("expected auto-select of sole pulled model, got %+v", res)
+	}
+	if hitPath != "/api/tags" {
+		t.Errorf("expected /api/tags, hit %q", hitPath)
+	}
+}
+
+func TestResolveOllamaModel_ServerDownWarnsAndKeeps(t *testing.T) {
+	client := &http.Client{Timeout: 500 * time.Millisecond}
+	res := resolveOllamaModel(client, "http://127.0.0.1:1", defaultOllamaModel)
+	if res.Model != defaultOllamaModel || res.Changed {
+		t.Errorf("unreachable Ollama must keep entered model, got %+v", res)
+	}
+	if !strings.Contains(res.Warning, "could not reach Ollama") {
+		t.Errorf("expected distinct server-down warning, got %q", res.Warning)
+	}
+}
+
+func TestReconcileLocalModel_ServerCasingWins(t *testing.T) {
+	res := reconcileLocalModel("LM Studio", "http://x/v1", "Qwen2.5-Coder-7B-Instruct",
+		[]string{"qwen2.5-coder-7b-instruct", "other"}, nil, "hint")
+	if res.Model != "qwen2.5-coder-7b-instruct" || !res.Changed {
+		t.Errorf("expected server casing to win, got %+v", res)
+	}
+}
+
+func TestNonPlaceholderValidator(t *testing.T) {
+	validate := nonPlaceholder("LMSTUDIO_MODEL", "enter a loaded model id")
+
+	for _, bad := range []string{"", "  ", "your-lmstudio-model-here", "<model>", "changeme"} {
+		err := validate(bad)
+		if err == nil {
+			t.Errorf("expected rejection for %q", bad)
+			continue
+		}
+		if !strings.Contains(err.Error(), "LMSTUDIO_MODEL") ||
+			!strings.Contains(err.Error(), "enter a loaded model id") {
+			t.Errorf("error should name field and hint, got %q", err)
+		}
+	}
+	if err := validate("qwen2.5-coder-7b-instruct"); err != nil {
+		t.Errorf("real model id must pass, got %v", err)
+	}
+
+	// Key fields share the validator: the rejected value must not be
+	// echoed back into the terminal.
+	keyValidate := nonPlaceholder("CUSTOM_OPENAI_API_KEY", "paste the real key")
+	err := keyValidate("fake-secret-value")
+	if err == nil {
+		t.Fatal("expected rejection for placeholder key")
+	}
+	if strings.Contains(err.Error(), "fake-secret-value") {
+		t.Errorf("validator must not echo the entered value, got %q", err)
+	}
+}

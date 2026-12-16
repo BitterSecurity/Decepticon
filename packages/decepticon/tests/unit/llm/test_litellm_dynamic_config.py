@@ -138,6 +138,15 @@ def test_build_model_entry_uses_provider_specific_api_key_env() -> None:
     }
 
 
+def test_dynamic_zai_route_drops_unsupported_completion_cap() -> None:
+    entry = build_model_entry("zai/glm-custom")
+    assert entry["litellm_params"] == {
+        "model": "zai/glm-custom",
+        "api_key": "os.environ/ZAI_API_KEY",
+        "additional_drop_params": ["max_completion_tokens"],
+    }
+
+
 def test_build_model_entry_supports_custom_openai_compatible_endpoint() -> None:
     entry = build_model_entry("custom/qwen3-coder")
 
@@ -447,6 +456,32 @@ def test_build_model_entry_gateway_preserves_multi_slash_slug() -> None:
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY",
         "api_base": "https://ai-gateway.vercel.sh/v1",
     }
+
+
+def test_build_model_entry_routes_opencode_go_with_session_header() -> None:
+    """OpenCode Go owns a base URL, key env and session hint of its own.
+
+    The endpoint answers 400 ``MissingSessionID`` without the header, so the
+    dynamic route must carry it exactly like the generated static one.
+    """
+    entry = build_model_entry("opencode_go/glm-5.3")
+
+    assert entry["model_name"] == "opencode_go/glm-5.3"
+    assert entry["litellm_params"] == {
+        "model": "openai/glm-5.3",
+        "api_key": "os.environ/OPENCODE_GO_API_KEY",
+        "api_base": "https://opencode.ai/inference/go/openai/v1",
+        "extra_headers": {"x-opencode-session": "decepticon"},
+    }
+
+
+def test_session_header_stays_scoped_to_opencode_go() -> None:
+    """A vendor's routing hint must not leak into the other gateways."""
+    for prefix in OPENAI_COMPAT_GATEWAYS:
+        if prefix == "opencode_go":
+            continue
+        params = build_model_entry(f"{prefix}/some-model")["litellm_params"]
+        assert "extra_headers" not in params, prefix
 
 
 def test_build_model_entry_gateway_preserves_hf_colon_slug() -> None:
@@ -834,6 +869,41 @@ def test_collect_requested_models_vllm_passes_through_qualified_id() -> None:
     assert "vllm/m" in collect_requested_models(env)
 
 
+_CUSTOM_OPENAI_ENV = {
+    "CUSTOM_OPENAI_API_BASE": "http://gateway.internal:8000/v1",
+    "CUSTOM_OPENAI_API_KEY": "gateway-key-without-vendor-prefix",
+    "CUSTOM_OPENAI_MODEL": "qwen3-coder",
+}
+
+
+def test_collect_requested_models_registers_onboarded_custom_openai_endpoint() -> None:
+    assert collect_requested_models(_CUSTOM_OPENAI_ENV) == {"custom/qwen3-coder"}
+    params = build_model_entry("custom/qwen3-coder")["litellm_params"]
+    assert params == {
+        "model": "openai/qwen3-coder",
+        "api_key": "os.environ/CUSTOM_OPENAI_API_KEY",
+        "api_base": "os.environ/CUSTOM_OPENAI_API_BASE",
+    }
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"CUSTOM_OPENAI_API_BASE": ""},
+        {"CUSTOM_OPENAI_MODEL": "none"},
+        {"CUSTOM_OPENAI_API_KEY": ""},
+        {"CUSTOM_OPENAI_API_KEY": "your-custom-key-here"},
+    ],
+)
+def test_collect_requested_models_skips_incomplete_custom_openai_endpoint(override) -> None:
+    assert collect_requested_models({**_CUSTOM_OPENAI_ENV, **override}) == set()
+
+
+def test_collect_requested_models_keeps_qualified_custom_openai_model() -> None:
+    env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": "custom/qwen3-coder"}
+    assert collect_requested_models(env) == {"custom/qwen3-coder"}
+
+
 def test_build_model_entry_vllm_uses_the_base_url_that_is_set(monkeypatch) -> None:
     """The emitted api_base must name whichever env var the operator set.
 
@@ -1093,7 +1163,7 @@ def test_compat_gateway_default_off_registers_no_models() -> None:
 def test_compat_gateway_placeholder_key_stays_off() -> None:
     models = collect_requested_models(
         {
-            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
             "OPENAI_COMPAT_GATEWAY_API_KEY": "your-openai-compat-gateway-key-here",
             "OPENAI_COMPAT_GATEWAY_MODEL": "gpt-4o-mini",
         }
@@ -1104,7 +1174,7 @@ def test_compat_gateway_placeholder_key_stays_off() -> None:
 def test_compat_gateway_opt_in_registers_model_routes() -> None:
     models = collect_requested_models(
         {
-            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
             "OPENAI_COMPAT_GATEWAY_API_KEY": "sk-compat-" + "a" * 24,
             "OPENAI_COMPAT_GATEWAY_MODEL": "gpt-4o-mini",
         }
@@ -1115,7 +1185,7 @@ def test_compat_gateway_opt_in_registers_model_routes() -> None:
 def test_compat_gateway_per_tier_models(tmp_path: Path) -> None:
     """Per-tier model envs produce distinct compat/* routes in generated config."""
     env = {
-        "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+        "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
         "OPENAI_COMPAT_GATEWAY_API_KEY": "sk-compat-" + "a" * 24,
         "OPENAI_COMPAT_GATEWAY_MODEL_HIGH": "big-model",
         "OPENAI_COMPAT_GATEWAY_MODEL_MID": "mid-model",
@@ -1150,7 +1220,7 @@ def test_compat_gateway_key_only_resolves_end_to_end(monkeypatch: pytest.MonkeyP
     )
 
     monkeypatch.setenv("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api")
-    monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.example.com/v1")
+    monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.internal.corp/v1")
     monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_KEY", "sk-compat-" + "a" * 24)
     monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_MODEL", "gpt-4o-mini")
 

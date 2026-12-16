@@ -14,7 +14,6 @@ Complete installation, authentication, and configuration reference.
   - [ChatGPT Pro/Plus Subscription (OAuth)](#chatgpt-proplus-subscription-oauth)
 - [Supported Providers](#supported-providers)
 - [Model Profiles](#model-profiles)
-- [Web Dashboard](#web-dashboard)
 - [CLI Reference](#cli-reference)
 - [Agentic Setup — End-to-End Walkthrough](#agentic-setup--end-to-end-walkthrough)
 - [Advanced Configuration](#advanced-configuration)
@@ -286,9 +285,22 @@ OPENAI_API_KEY=sk-proj-...
 | NVIDIA NIM | `NVIDIA_API_KEY` | `nvapi-...` | [build.nvidia.com](https://build.nvidia.com) |
 | Moonshot (Kimi K2) | `MOONSHOT_API_KEY` | `sk-...` | [platform.moonshot.cn](https://platform.moonshot.cn) |
 | Kimi for Coding (K3 / K2.7) | `KIMI_API_KEY` | `sk-kimi-...` | [kimi.com](https://www.kimi.com) (api.kimi.com/coding) |
-| Z.ai (GLM-4.5) | `ZAI_API_KEY` | `...` | [z.ai/manage](https://z.ai/manage) |
+| Z.ai (GLM) | `ZAI_API_KEY` | `...` | [z.ai/manage](https://z.ai/manage) |
 | Alibaba DashScope (Qwen) | `DASHSCOPE_API_KEY` | `sk-...` | [dashscope.console.aliyun.com](https://dashscope.console.aliyun.com) |
 | GitHub Models | `GITHUB_TOKEN` | `github_pat_...` | [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) |
+
+If `api.z.ai` rejects the LiteLLM container's egress IP, you can try `ZAI_API_BASE=https://open.bigmodel.cn/api/paas/v4` in the `.env` file used by the LiteLLM service. Set `ZAI_API_KEY` to a key authorized for that endpoint, then restart the container. LiteLLM [documents separate credentials](https://docs.litellm.ai/docs/providers/bigmodel) for its international Z.AI and domestic BigModel platforms, so the same key might not work on both.
+
+Placeholder values (`your-…-here` and friends) never count as
+configuration, for any provider: a provider whose base, model, or key is
+still a template placeholder is treated as unconfigured and stays out of
+the model chain. This also applies to `.env` files written by older
+releases — updating excludes leftover stock placeholders at runtime (and
+the launcher comments the exact stock lines out, after a backup), without
+touching real values you set. Onboarding requires at least one valid
+provider before it finishes, and `decepticon-cli auth doctor` fails fast
+when no usable provider is configured or a selected local model is not
+loaded on its server.
 
 **Cloud platform providers:**
 
@@ -317,6 +329,7 @@ default fallback chain; pick a specific route at runtime with `/model`
 | Provider | Env Var | Console |
 |----------|---------|---------|
 | OpenCode Zen | `OPENCODE_API_KEY` | [opencode.ai/docs/zen](https://opencode.ai/docs/zen/) |
+| OpenCode Go | `OPENCODE_GO_API_KEY` | [opencode.ai/docs/console/go](https://opencode.ai/docs/console/go) |
 | Vercel AI Gateway | `VERCEL_AI_GATEWAY_API_KEY` | [vercel.com/docs/ai-gateway](https://vercel.com/docs/ai-gateway) |
 | Hugging Face Router | `HF_TOKEN` | [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) |
 | Venice AI | `VENICE_API_KEY` | [venice.ai/settings/api](https://venice.ai/settings/api) |
@@ -331,6 +344,19 @@ default fallback chain; pick a specific route at runtime with `/model`
 > Cloudflare's base URL is per-account — set it to your gateway's
 > OpenAI-compat `…/compat` path. Qianfan model ids drift; override per
 > role with `DECEPTICON_MODEL_<ROLE>` if a default 404s.
+>
+> OpenCode Go shares its key format with OpenCode Zen but not its billing:
+> a Go key used on the Zen base is charged to the credit balance instead of
+> the Go plan, without an error. Set `OPENCODE_GO_API_KEY` in `.env` (the
+> `decepticon onboard` wizard does not offer Go yet); setting
+> `OPENCODE_API_KEY` selects Zen.
+>
+> If you set a `DECEPTICON_BUDGET__*` USD cap, the Go routes for DeepSeek V4.1
+> Flash and MiniMax M3 use their published peak token rates in LiteLLM's
+> spend estimate. OpenCode applies those rates only during certain UTC hours
+> or for long contexts, respectively. The cap may therefore stop a run early;
+> the CLI's displayed USD budget usage follows this estimate. It is not your
+> Go subscription payment or exact plan allowance.
 >
 > The generic OpenAI-compatible gateway is **DEFAULT OFF**: all three of
 > base URL, key, and model must be set. No vendor endpoint is hardcoded
@@ -722,33 +748,6 @@ See [Models](models.md) for the full role-to-model mapping.
 
 ---
 
-## Web Dashboard
-
-The web dashboard is optional. Start it from the interactive CLI with `/web`, then open:
-
-```
-http://localhost:3000
-```
-
-**Features:**
-
-- Real-time engagement monitoring
-- Agent activity and conversation timeline
-- Attack chain visualization (Neo4j knowledge graph)
-- Model usage and cost tracking
-- Terminal access to the sandbox environment
-
-**Custom port:**
-
-```bash
-# In ~/.decepticon/.env
-WEB_PORT=8080
-```
-
-See [Web Dashboard](web-dashboard.md) for the full feature reference.
-
----
-
 ## CLI Reference
 
 ### Core Commands
@@ -829,8 +828,8 @@ This single command:
 
 1. **Validates** your `.env` configuration
 2. **Pulls** Docker images (first run only, ~2 GB)
-3. **Starts** 7 services in dependency order:
-   - PostgreSQL → LiteLLM proxy → Neo4j → Sandbox → LangGraph → Web Dashboard → CLI
+3. **Starts** the core services in dependency order:
+   - PostgreSQL → LiteLLM proxy → Neo4j → Sandbox → LangGraph → CLI
 4. **Waits** for all healthchecks to pass (~60-120s first run, ~10s subsequent)
 5. **Shows** the engagement picker
 6. **Launches** the interactive terminal CLI
@@ -845,13 +844,11 @@ Once running, you have:
 | **LangGraph** | 2024 | Agent runtime — hosts all 17 agents as a streaming API |
 | **Neo4j** | 7474/7687 | Knowledge graph — persistent attack chain memory |
 | **Sandbox** | (internal) | Isolated Kali Linux — runs all offensive tools |
-| **Web Dashboard** | 3000 | Browser UI — real-time monitoring, graph visualization |
-| **Terminal Server** | 3003 | WebSocket bridge — embeds CLI in the web dashboard |
-| **PostgreSQL** | 5432 | Persistence — LiteLLM usage logs, web dashboard data |
+| **PostgreSQL** | 5432 | Persistence — LiteLLM usage logs |
 
 ### Step 5: Create Your First Engagement
 
-**Option A — Terminal CLI:**
+Start Decepticon from the terminal:
 
 ```bash
 # Decepticon shows the engagement picker after launch
@@ -861,13 +858,6 @@ Once running, you have:
 # Existing workspaces with missing scope can use /scope import <file> --confirm
 # Inside the session, use /mode plan, /mode red, or /mode blue
 ```
-
-**Option B — Web Dashboard:**
-
-1. Open `http://localhost:3000`
-2. Click "New Engagement"
-3. Enter a name, one root URL or IP/CIDR target, and an authorization reference
-4. Confirm authorization, choose Red, Plan, or Blue, and click "Create"
 
 ### Step 6: Optional Soundwave Plan
 
@@ -910,13 +900,6 @@ All commands execute inside the **sandboxed Kali container** — zero host expos
 - Live streaming of agent activity, tool calls, sub-agent dispatch
 - `Ctrl+O` to toggle transcript mode (full event history)
 - `Ctrl+C` to pause (resume with `/resume`)
-
-**Web Dashboard (`http://localhost:3000`):**
-- Live attack graph visualization (Neo4j-backed)
-- Agent activity timeline
-- OPPLAN progress tracker
-- Findings table with severity ratings
-- Embedded terminal (same CLI, in-browser)
 
 ### Step 9: Post-Engagement
 
@@ -967,7 +950,6 @@ decepticon kg-health    # Knowledge graph diagnostics (LangGraph + Neo4j connect
 decepticon logs              # LangGraph (default)
 decepticon logs litellm      # LLM proxy
 decepticon logs neo4j        # Knowledge graph
-decepticon logs web          # Web dashboard
 ```
 
 ---
@@ -1011,7 +993,6 @@ LANGSMITH_PROJECT=decepticon
 LANGGRAPH_PORT=2024   # Agent runtime
 LITELLM_PORT=4000     # LLM proxy
 POSTGRES_PORT=5432    # Database
-WEB_PORT=3000         # Dashboard
 ```
 
 ### Debug Mode

@@ -29,9 +29,41 @@ import yaml
 _CURRENT_MODEL_CATALOG = Path(__file__).with_name("litellm_prod_catalog.json")
 
 
+_PLACEHOLDER_TOKENS = (
+    "placeholder",
+    "not-used",
+    "not_used",
+    "dummy",
+    "fake",
+    "example",
+    "changeme",
+    "replace-me",
+    "replace_me",
+)
+
+
+def _is_placeholder_value(value: str | None) -> bool:
+    """Mirror decepticon_core.types.llm.is_placeholder_value.
+
+    This module runs inside the LiteLLM container without the
+    decepticon packages importable, so the predicate is duplicated
+    here; keep the two in sync.
+    """
+    text = (value or "").strip()
+    lower = text.lower()
+    if lower in {"", "none", "null", "-", "n/a", "na", "todo"}:
+        return True
+    if lower.startswith("your-") or lower.endswith("-here"):
+        return True
+    if text.startswith("__") and text.endswith("__") and len(text) > 4:
+        return True
+    if text.startswith("<") and text.endswith(">"):
+        return True
+    return any(token in lower for token in _PLACEHOLDER_TOKENS)
+
+
 def _configured_credential(value: str | None) -> bool:
-    candidate = (value or "").strip()
-    return bool(candidate and not candidate.startswith(("your-", "YOUR-")))
+    return not _is_placeholder_value(value)
 
 
 def current_model_routes(env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
@@ -200,6 +232,12 @@ PROVIDER_API_KEY_ENV: dict[str, str] = {
 # ``api_key_env`` is the env var holding the bearer token.
 OPENAI_COMPAT_GATEWAYS: dict[str, tuple[str, str]] = {
     "opencode": ("https://opencode.ai/zen/v1", "OPENCODE_API_KEY"),
+    # OpenCode Go — the subscription tier of the same catalog. Own base URL
+    # and key name because Go bills the monthly plan (its usage windows are
+    # dollar-denominated) while Zen bills credits; the same key works on both
+    # bases, so the credential here is what selects the plan. Every Go route
+    # must send OPENCODE_GO_SESSION_HEADERS or the endpoint rejects it.
+    "opencode_go": ("https://opencode.ai/inference/go/openai/v1", "OPENCODE_GO_API_KEY"),
     "vercel": ("https://ai-gateway.vercel.sh/v1", "VERCEL_AI_GATEWAY_API_KEY"),
     "hf": ("https://router.huggingface.co/v1", "HF_TOKEN"),
     "venice": ("https://api.venice.ai/api/v1", "VENICE_API_KEY"),
@@ -229,6 +267,13 @@ OPENAI_COMPAT_GATEWAYS: dict[str, tuple[str, str]] = {
         "OPENAI_COMPAT_GATEWAY_API_KEY",
     ),
 }
+
+# Headers every OpenCode Go route must send. The endpoint rejects a chat
+# request without ``x-opencode-session`` (400 MissingSessionID) and uses the
+# value to pin routing and prompt cache. The proxy serves many concurrent
+# agents and has no conversation id to forward, so the hint is process-wide;
+# model-catalog/overlay.json carries the same literal for the static routes.
+OPENCODE_GO_SESSION_HEADERS: dict[str, str] = {"x-opencode-session": "decepticon"}
 
 # Providers that accept SEVERAL key env-var names. Resolved at config-write
 # time, preferring the first var actually set in the environment (mirrors the
@@ -384,7 +429,12 @@ def _clean_model(value: str | None) -> str | None:
     if value is None:
         return None
     cleaned = value.strip()
-    if cleaned.lower() in {"", "none", "null", "-"}:
+    # Placeholder values (stock-template leftovers) never register a
+    # route: a real base URL next to a placeholder model must not opt
+    # the provider in. Check the slug too so lm_studio/your-…-here and
+    # __MODEL__ sentinels are rejected in qualified form as well.
+    slug = cleaned.split("/", 1)[1] if "/" in cleaned else cleaned
+    if _is_placeholder_value(cleaned) or _is_placeholder_value(slug):
         return None
     return cleaned
 
@@ -429,6 +479,8 @@ def _ollama_model_from_env(source: Mapping[str, str]) -> str | None:
     """
     base = _clean_model(source.get("OLLAMA_API_BASE"))
     model = _clean_model(source.get("OLLAMA_MODEL"))
+    if (source.get("OLLAMA_MODEL") or "").strip() and model is None:
+        return None  # explicit placeholder model disqualifies the provider
     if base is None and model is None:
         return None
     if model is None:
@@ -476,10 +528,22 @@ def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"hosted_vllm/{model}"
 
 
+def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
+    base = _clean_model(source.get("CUSTOM_OPENAI_API_BASE"))
+    model = _clean_model(source.get("CUSTOM_OPENAI_MODEL"))
+    if base is None or model is None:
+        return None
+    if not _configured_credential(source.get("CUSTOM_OPENAI_API_KEY")):
+        return None
+    if model.lower().startswith("custom/"):
+        return model
+    return f"custom/{model}"
+
+
 def _clean_compat_gateway_model(value: str | None) -> str | None:
     model = (value or "").strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
-    if slug.lower() in {"", "none", "null", "-"} or any(c.isspace() for c in slug):
+    if _is_placeholder_value(slug) or any(c.isspace() for c in slug):
         return None
     return model if model.lower().startswith("compat/") else f"compat/{model}"
 
@@ -558,6 +622,10 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     vllm_model = _vllm_model_from_env(source)
     if vllm_model is not None:
         models.add(vllm_model)
+
+    custom_openai_model = _custom_openai_model_from_env(source)
+    if custom_openai_model is not None:
+        models.add(custom_openai_model)
 
     models.update(_compat_gateway_models_from_env(source))
 
@@ -680,6 +748,7 @@ def build_model_entry(model_name: str) -> dict[str, Any]:
         params = {
             "model": model_name,
             "api_key": "os.environ/ZAI_API_KEY",
+            "additional_drop_params": ["max_completion_tokens"],
         }
     elif provider == "lm_studio":
         # LM Studio runs locally as an OpenAI-compatible server. The
@@ -737,6 +806,10 @@ def build_model_entry(model_name: str) -> dict[str, Any]:
             # Kimi for Coding rejects temperature != 1. Same proxy-level
             # drop as the opus entries in config/litellm.yaml.
             params["additional_drop_params"] = ["temperature"]
+        if provider == "opencode_go":
+            # Copy per entry: every Go route carries the hint but no route
+            # shares the dict with another.
+            params["extra_headers"] = dict(OPENCODE_GO_SESSION_HEADERS)
     else:
         params = {"model": model_name}
         if provider == "ollama_chat":
