@@ -90,7 +90,7 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
           const fields = reviewedFields(value);
           if (fields) setDraft(fields);
         }
-        if (value.source_turn_id === completedTurnId) window.clearInterval(timer);
+        if (value.source_turn_id === completedTurnId || value.source_turn_id === null) window.clearInterval(timer);
       } catch { window.clearInterval(timer); }
     }
     void refresh();
