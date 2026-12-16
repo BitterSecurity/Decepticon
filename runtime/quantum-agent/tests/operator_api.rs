@@ -5,6 +5,8 @@ use tokio::process::Command;
 
 const ROE_FIXTURE: &[u8] =
     include_bytes!("../../../clients/cli/src/commands/__fixtures__/roe.json");
+const GO_DIRECT_ROE_FIXTURE: &[u8] =
+    include_bytes!("../../../packages/decepticon-core/tests/testdata/go-direct-roe.json");
 const MAX_ROE_BYTES: usize = 1_048_576;
 
 #[tokio::test]
@@ -195,6 +197,124 @@ async fn bundle_inventory_reflects_the_registered_graphs() {
 }
 
 #[tokio::test]
+async fn roe_preflight_reconciles_direct_and_reviewed_documents() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, operator_api::routes([]))
+            .await
+            .unwrap();
+    });
+    let client = reqwest::Client::new();
+    let url = format!("http://{address}/_decepticon/roe/preflight");
+    let direct: serde_json::Value = serde_json::from_slice(GO_DIRECT_ROE_FIXTURE).unwrap();
+    let raw = GO_DIRECT_ROE_FIXTURE;
+    let response = client.post(&url).body(raw).send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let result = response.json::<serde_json::Value>().await.unwrap();
+    assert_eq!(result["document_kind"], "direct_machine");
+    assert_eq!(result["engagement_name"], "work-123");
+    assert_eq!(result["sha256"], format!("{:x}", Sha256::digest(raw)));
+    assert_eq!(result["authorized_window_count"], 1);
+    assert_eq!(
+        result["in_scope"],
+        json!(["example.test", "app.example.test"])
+    );
+    assert_eq!(result["out_of_scope"], json!(["admin.example.test"]));
+    assert_eq!(result["policy_sha256"].as_str().unwrap().len(), 64);
+
+    let mut reviewed = direct.clone();
+    reviewed["client"] = json!("Synthetic local operator");
+    reviewed["start_date"] = json!("2026-12-15");
+    reviewed["end_date"] = json!("2026-12-22");
+    reviewed["engagement_type"] = json!("external");
+    reviewed["testing_window"] = json!("UTC window in machine_enforcement");
+    reviewed["authorization_reference"] = json!("Synthetic authorization fixture");
+    reviewed["in_scope"] = json!([
+        {"target":"example.test","type":"domain"},
+        {"target":"https://app.example.test/path","type":"application"}
+    ]);
+    reviewed["out_of_scope"] = json!([{"target":"admin.example.test","type":"domain"}]);
+    let response = client.post(&url).json(&reviewed).send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["document_kind"],
+        "reviewed_operator"
+    );
+    let mut inclusive_end_date = reviewed.clone();
+    inclusive_end_date["end_date"] = json!("2026-12-21");
+    let response = client
+        .post(&url)
+        .json(&inclusive_end_date)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+
+    let mut invalid = Vec::new();
+    let mut no_windows = direct.clone();
+    no_windows["machine_enforcement"]
+        .as_object_mut()
+        .unwrap()
+        .remove("authorized_windows");
+    invalid.push(("missing execution window", no_windows));
+    let mut backwards = direct.clone();
+    backwards["machine_enforcement"]["authorized_windows"][0]["end"] =
+        json!("2026-12-14T00:00:00Z");
+    invalid.push(("backwards window", backwards));
+    let mut unsupported = direct.clone();
+    unsupported["machine_enforcement"]["forbidden_command_patterns"] = json!(["rm"]);
+    invalid.push(("unenforced field", unsupported));
+    let mut object_rule = direct.clone();
+    object_rule["machine_enforcement"]["out_of_scope"] =
+        json!([{"target":"admin.example.test","type":"unknown"}]);
+    invalid.push(("ambiguous machine rule kind", object_rule));
+    let mut mismatch = reviewed.clone();
+    mismatch["machine_enforcement"]["in_scope"] = json!(["example.test", "other.example.test"]);
+    invalid.push(("human and machine scope mismatch", mismatch));
+    let mut invalid_dates = reviewed.clone();
+    invalid_dates["start_date"] = json!("2026-12-23");
+    invalid.push(("reviewed date order", invalid_dates));
+    let mut window_before_review = reviewed.clone();
+    window_before_review["start_date"] = json!("2026-12-16");
+    invalid.push((
+        "machine window starts before reviewed dates",
+        window_before_review,
+    ));
+    let mut offset_before_review = reviewed.clone();
+    offset_before_review["machine_enforcement"]["authorized_windows"][0]["start"] =
+        json!("2026-12-15T00:30:00+09:00");
+    invalid.push((
+        "offset window starts before reviewed UTC date",
+        offset_before_review,
+    ));
+    let mut window_after_review = reviewed.clone();
+    window_after_review["end_date"] = json!("2026-12-20");
+    invalid.push((
+        "machine window ends after reviewed dates",
+        window_after_review,
+    ));
+    let mut blank_exclusion = reviewed.clone();
+    blank_exclusion["out_of_scope"] = json!([{"target":" ","type":"domain"}]);
+    invalid.push(("blank human exclusion", blank_exclusion));
+    let mut missing_machine = reviewed;
+    missing_machine
+        .as_object_mut()
+        .unwrap()
+        .remove("machine_enforcement");
+    invalid.push(("human document without machine scope", missing_machine));
+    for (label, candidate) in invalid {
+        let response = client.post(&url).json(&candidate).send().await.unwrap();
+        assert_eq!(
+            response.status(),
+            reqwest::StatusCode::UNPROCESSABLE_ENTITY,
+            "{label}"
+        );
+    }
+    server.abort();
+}
+
+#[tokio::test]
 async fn local_protocol_reports_only_implemented_read_only_contracts() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -212,7 +332,7 @@ async fn local_protocol_reports_only_implemented_read_only_contracts() {
         json!({
             "schemaVersion": 1,
             "runtime": "quantum-rust",
-            "capabilities": ["role-purpose", "roe-validate", "bundle-inventory"]
+            "capabilities": ["role-purpose", "roe-validate", "bundle-inventory", "roe-preflight"]
         })
     );
     server.abort();

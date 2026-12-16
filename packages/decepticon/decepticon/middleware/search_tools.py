@@ -15,8 +15,11 @@ from decepticon.middleware.search_evidence import (
     ProofContext,
     qualifying_findings,
     scoped_backend,
+    verified_candidate,
 )
 from decepticon.middleware.search_policy import (
+    TERMINAL_CANDIDATE_STATUS_TEXT,
+    TERMINAL_CANDIDATE_STATUSES,
     Disposition,
     SearchContractError,
     SearchObjective,
@@ -29,6 +32,7 @@ from decepticon.middleware.search_policy import (
 from decepticon_core.types.engagement import ACTIONABLE_OBJECTIVE_STATUSES
 
 _OBJECTIVES = TypeAdapter(tuple[SearchObjective, ...])
+_MAX_EXHAUSTION_BLOCKERS = 12
 
 
 class ReviewSearchRequest(BaseModel):
@@ -107,7 +111,9 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
         )
 
     @tool(
-        description="Finalize a search with an explicit disposition and committed assessment-report UUID. Requires reconciled OPPLAN, reviewed specialist returns, matching revision and preserved report snapshot. goal_met requires independently verified High/Critical; negatives or report existence never satisfy it."
+        description="Finalize a search with an explicit disposition and committed assessment-report UUID. Requires reconciled OPPLAN, reviewed specialist returns, matching revision and preserved report snapshot. goal_met requires independently verified High/Critical; negatives or report existence never satisfy it. search_exhausted requires every hypothesis and attack plan to be committed with metadata.status set to "
+        + TERMINAL_CANDIDATE_STATUS_TEXT
+        + "."
     )
     def finalize_search(request: FinalizeSearchRequest, runtime: ToolRuntime) -> Command[str]:
         disposition, report_document_uuid, plan_revision, reason = (
@@ -183,20 +189,65 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
                         for item in registry.artifacts.values()
                         if item.draft.kind in {ArtifactKind.HYPOTHESIS, ArtifactKind.ATTACK_PLAN}
                     ]
-                    if (
-                        not events
-                        or not hypotheses
-                        or any(
-                            not item.revisions
-                            or item.draft != item.revisions[-1].draft
-                            or item.revisions[-1].draft.metadata.get("status")
-                            not in {"refuted", "blocked", "independently_verified"}
-                            for item in candidates
-                        )
-                    ):
+                    if not events or not hypotheses:
                         raise SearchContractError(
-                            "Resolve registered hypotheses and document alternative-path review before declaring search exhausted"
+                            "Search exhaustion requires a reviewed specialist result and at least one registered hypothesis"
                         )
+                    unresolved = []
+                    for item in candidates:
+                        status = (
+                            item.revisions[-1].draft.metadata.get("status")
+                            if item.revisions
+                            else None
+                        )
+                        if not item.revisions:
+                            problem = "no committed revision"
+                        elif item.draft != item.revisions[-1].draft:
+                            problem = "uncommitted draft edits"
+                        elif status not in TERMINAL_CANDIDATE_STATUSES:
+                            if status is None:
+                                current = "missing"
+                            elif isinstance(status, str):
+                                current = repr(status[:64])
+                                if len(status) > 64:
+                                    current += "..."
+                            else:
+                                current = f"invalid {type(status).__name__}"
+                            problem = f"metadata.status={current}"
+                        else:
+                            continue
+                        unresolved.append(f"{item.document_uuid} ({problem})")
+                    if unresolved:
+                        shown = unresolved[:_MAX_EXHAUSTION_BLOCKERS]
+                        remaining = len(unresolved) - len(shown)
+                        raise SearchContractError(
+                            f"Search exhaustion is blocked by {len(unresolved)} candidate document(s): "
+                            + ", ".join(shown)
+                            + (
+                                f"; {remaining} more: inspect_artifacts to list them"
+                                if remaining
+                                else ""
+                            )
+                            + ". Use edit_artifact to set metadata.status to "
+                            + TERMINAL_CANDIDATE_STATUS_TEXT
+                            + " only where the evidence supports that outcome, then commit_artifact each changed document. Review alternative paths before retrying finalize_search."
+                        )
+                    proof_backend = scoped_backend(backend, runtime.state.get("workspace_path"))
+                    proof_context = ProofContext(
+                        scope_digest=get_config()
+                        .get("configurable", {})
+                        .get("research_scope_digest"),
+                        run_id=session.run_id,
+                    )
+                    for item in candidates:
+                        if item.revisions[-1].draft.metadata.get(
+                            "status"
+                        ) == "independently_verified" and not verified_candidate(
+                            registry, proof_backend, item, proof_context
+                        ):
+                            raise SearchContractError(
+                                f"{item.document_uuid}: independently_verified requires a current verifier attestation of this candidate and live evidence"
+                            )
                 case "blocked":
                     if not any(row.status == "blocked" for row in objectives):
                         raise SearchContractError(

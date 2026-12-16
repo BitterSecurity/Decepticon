@@ -51,6 +51,7 @@ log = logging.getLogger("decepticon.subagent_streaming")
 # makes the sub-agent transcript survive reconnect / completion, independent of
 # any attached SSE client.
 TRANSCRIPT_STATE_KEY = "subagent_transcripts"
+SUBAGENT_FAILURE_KEY = "_decepticon_subagent_failed"
 
 # Persisted-copy bound. The live ``writer`` event always carries the FULL
 # tool result; only the copy appended to the durable transcript is capped, so
@@ -128,13 +129,6 @@ def _persisted_tool_result_event(event: dict[str, Any]) -> dict[str, Any]:
     return {**event, "content": content[:cap] + _TRANSCRIPT_TRUNCATION_MARKER}
 
 
-# Terminal guard: cap on consecutive sub-agent failures before we surface a
-# distinct marker the orchestrator can stop on. We can't re-raise from the
-# except branches (it strands tool calls and PatchToolCallsMiddleware turns
-# them into "cancelled" → retry loop), so the only stop signal we own is
-# the *content* of the returned state. After this many back-to-back
-# failures on the same runnable instance, emit a TERMINAL message instead
-# of yet another generic per-failure one.
 MAX_SUBAGENT_CONSECUTIVE_FAILURES = 3
 _TERMINAL_MARKER = "[TERMINAL]"
 
@@ -473,10 +467,6 @@ class StreamingRunnable(RunnableBinding):
             writer is not None,
         )
 
-        if not has_renderer and writer is None:
-            log.warning("[%s] No channels available — falling back to plain invoke()", self._name)
-            return self._runnable.invoke(input, config, **kwargs)
-
         prompt = self._extract_prompt(input)
         # Per-invocation id so consumers can distinguish two concurrent
         # ``task("recon", ...)`` dispatches by SESSION even though the
@@ -542,8 +532,12 @@ class StreamingRunnable(RunnableBinding):
             error_msg = self._bump_failure_and_format(exc)
             if last_state is not None:
                 last_state.setdefault("messages", []).append(AIMessage(content=error_msg))
-                return {**last_state, TRANSCRIPT_STATE_KEY: transcript}
-            return {"messages": [AIMessage(content=error_msg)], TRANSCRIPT_STATE_KEY: transcript}
+                return {**last_state, TRANSCRIPT_STATE_KEY: transcript, SUBAGENT_FAILURE_KEY: True}
+            return {
+                "messages": [AIMessage(content=error_msg)],
+                TRANSCRIPT_STATE_KEY: transcript,
+                SUBAGENT_FAILURE_KEY: True,
+            }
 
         self._emit_end(
             renderer,
@@ -574,6 +568,7 @@ class StreamingRunnable(RunnableBinding):
                     )
                 ],
                 TRANSCRIPT_STATE_KEY: transcript,
+                SUBAGENT_FAILURE_KEY: True,
             }
 
         return {**last_state, TRANSCRIPT_STATE_KEY: transcript}
@@ -593,10 +588,6 @@ class StreamingRunnable(RunnableBinding):
             has_renderer,
             writer is not None,
         )
-
-        if not has_renderer and writer is None:
-            log.warning("[%s] No channels available — falling back to plain ainvoke()", self._name)
-            return await self._runnable.ainvoke(input, config, **kwargs)
 
         prompt = self._extract_prompt(input)
         # Per-invocation id so consumers can distinguish two concurrent
@@ -669,8 +660,12 @@ class StreamingRunnable(RunnableBinding):
             error_msg = self._bump_failure_and_format(exc)
             if last_state is not None:
                 last_state.setdefault("messages", []).append(AIMessage(content=error_msg))
-                return {**last_state, TRANSCRIPT_STATE_KEY: transcript}
-            return {"messages": [AIMessage(content=error_msg)], TRANSCRIPT_STATE_KEY: transcript}
+                return {**last_state, TRANSCRIPT_STATE_KEY: transcript, SUBAGENT_FAILURE_KEY: True}
+            return {
+                "messages": [AIMessage(content=error_msg)],
+                TRANSCRIPT_STATE_KEY: transcript,
+                SUBAGENT_FAILURE_KEY: True,
+            }
 
         self._emit_end(
             renderer,
@@ -699,6 +694,7 @@ class StreamingRunnable(RunnableBinding):
                     )
                 ],
                 TRANSCRIPT_STATE_KEY: transcript,
+                SUBAGENT_FAILURE_KEY: True,
             }
 
         return {**last_state, TRANSCRIPT_STATE_KEY: transcript}

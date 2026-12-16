@@ -95,4 +95,21 @@ describe("CLI run modes", () => {
     expect(selected).toEqual(["decepticon"]);
     expect(getAssistantOverride()).toBe("decepticon");
   });
+
+  it("reports the current intake conversation as intake rather than Red", async () => {
+    setAssistantOverride("decepticon_intake");
+    const { ctx, messages } = context();
+    await mode.execute("", ctx);
+    expect(messages.at(-1)).toContain("Current mode: intake");
+    expect(messages.at(-1)).not.toContain("Current mode: red");
+  });
+
+  it("selects a distinct intake conversation without claiming RoE approval", async () => {
+    const { ctx, messages, selected } = context();
+    await mode.execute("intake", ctx);
+    expect(getAssistantOverride()).toBe("decepticon_intake");
+    expect(selected).toEqual(["decepticon_intake"]);
+    expect(messages.join("\n")).toContain("trusted operator action must approve RoE");
+    expect(messages.join("\n")).not.toContain("Red enforces");
+  });
 });

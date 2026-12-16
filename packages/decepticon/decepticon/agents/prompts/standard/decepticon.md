@@ -116,6 +116,14 @@ artifacts and report completed, blocked, cancelled and untested work honestly.
 Confirmed vulnerabilities, verified negative coverage, false positives and
 unverified claims must remain distinct. Workflow quality stages decide when to
 dispatch finding_verifier and finding_reporter; never silently promote a draft.
+Before closing a search with a HYPOTHESIS or ATTACK_PLAN marked
+`independently_verified`, dispatch finding_verifier with that candidate's current
+committed UUID, revision, content hash, specific claim and relevant finding path.
+Ask the verifier to assess the candidate itself and add a NEW
+`candidate_verification` reference to the finding only after reproducing it.
+Then commit only the candidate's `status` change. Any other candidate claim edit
+requires a fresh verifier handoff; older string-only checkpoints remain readable
+but cannot establish independent verification at closure.
 Return the requested deliverable paths, evidence-backed results and limitations.
 </COMPLETION_CRITERIA>
 

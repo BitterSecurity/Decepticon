@@ -32,9 +32,10 @@ import os
 from collections.abc import Callable
 from typing import Annotated, Any, NotRequired, cast, override
 
+from anyio import to_thread
 from deepagents.backends.protocol import BackendProtocol
 from langchain.agents import AgentState
-from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain.agents.middleware.types import OmitFromInput
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 
@@ -99,6 +100,24 @@ def _reduce_workspace_path(current: str | None, update: str | None) -> str | Non
     return update if update is not None else current
 
 
+def merge_delegation_failure_events(
+    current: dict[str, dict[str, str]] | None,
+    update: dict[str, dict[str, str]] | None,
+) -> dict[str, dict[str, str]]:
+    merged = dict(current or {})
+    for call_id, event in (update or {}).items():
+        if call_id in merged and merged[call_id] != event:
+            raise ValueError(f"delegation failure call {call_id} changed identity")
+        merged[call_id] = event
+    return merged
+
+
+def merge_handled_failure_ids(
+    current: dict[str, bool] | None, update: dict[str, bool] | None
+) -> dict[str, bool]:
+    return {**(current or {}), **(update or {})}
+
+
 # ── State Schema ──────────────────────────────────────────────────────
 
 
@@ -124,6 +143,12 @@ class OPPLANState(AgentState):
 
     plan_revision: Annotated[NotRequired[int], OmitFromInput]
     plan_facts: Annotated[NotRequired[list[dict]], OmitFromInput]
+    delegation_failure_events: Annotated[
+        NotRequired[dict[str, dict[str, str]]], OmitFromInput, merge_delegation_failure_events
+    ]
+    delegation_failure_handled: Annotated[
+        NotRequired[dict[str, bool]], OmitFromInput, merge_handled_failure_ids
+    ]
 
 
 # ── System Prompt ─────────────────────────────────────────────────────
@@ -566,6 +591,114 @@ class OPPLANMiddleware(AgentMiddleware):
         from decepticon.backends import build_sandbox_backend, make_agent_backend
 
         return _run_sandbox_backend.set(make_agent_backend(build_sandbox_backend(config)))
+
+    def _failure_record_already_saved(self, state: dict, rows: list[dict], revision: int) -> bool:
+        scoped = _scoped_opplan_backend(self._backend, state.get("workspace_path"))
+        if scoped is None:
+            return False
+        text, error = _read_text_from_backend(scoped, OPPLAN_VIRTUAL_PATH)
+        if error or text is None:
+            return False
+        try:
+            saved = OPPLAN.model_validate(json.loads(text)).model_dump(mode="json")
+            expected = OPPLAN.model_validate(
+                {
+                    "engagement_name": state.get("engagement_name", ""),
+                    "threat_profile": state.get("threat_profile", ""),
+                    "revision": revision + 1,
+                    "facts": state.get("plan_facts", []),
+                    "objectives": rows,
+                }
+            ).model_dump(mode="json")
+        except (ValueError, TypeError):
+            return False
+        return saved == expected
+
+    @hook_config(can_jump_to=["end"])
+    def before_model(self, state, runtime):
+        events = state.get("delegation_failure_events") or {}
+        handled = state.get("delegation_failure_handled") or {}
+        pending = {call_id: event for call_id, event in events.items() if call_id not in handled}
+        if not pending:
+            return None
+
+        rows = [dict(row) for row in state.get("objectives", [])]
+        by_id = {row["id"]: row for row in rows}
+        changed = False
+        for call_id, event in pending.items():
+            target = by_id.get(event["task_id"])
+            if target is None:
+                return self._stop_failed_delegation(
+                    f"Objective {event['task_id']} disappeared before failure could be recorded."
+                )
+            if target.get("status") in {"pending", "in-progress"}:
+                target["status"] = "blocked"
+                target["outcome"] = "infrastructure-error"
+                changed = True
+            elif target.get("status") != "blocked":
+                return self._stop_failed_delegation(
+                    f"Objective {event['task_id']} is {target.get('status')}; "
+                    "the specialist failure could not be recorded as blocked."
+                )
+            prior = str(target.get("notes") or "").strip()
+            detail = f"Specialist execution failed in task call {call_id}; inspect the task result."
+            if detail not in prior:
+                target["notes"] = f"{prior}\n{detail}".strip()
+                changed = True
+
+        if changed:
+            revision = state.get("plan_revision")
+            if not isinstance(revision, int) or revision < 1:
+                return self._stop_failed_delegation(
+                    "Versioned OPPLAN is required to record the failure."
+                )
+            inspection = _inspect_objective_rows(rows, state.get("plan_facts", []))
+            if inspection.issues:
+                return self._stop_failed_delegation(
+                    "Blocking the failed objective would invalidate the OPPLAN."
+                )
+            token = self._bind_run_sandbox(runtime)
+            try:
+                error = _persist_opplan_to_backend(
+                    self._backend,
+                    state.get("workspace_path"),
+                    rows,
+                    state.get("engagement_name", ""),
+                    state.get("threat_profile", ""),
+                    revision=revision + 1,
+                    facts=state.get("plan_facts", []),
+                    strict=True,
+                    expected_revision=revision,
+                )
+                if error and self._failure_record_already_saved(state, rows, revision):
+                    error = None
+            finally:
+                if token is not None:
+                    _run_sandbox_backend.reset(token)
+            if error:
+                return self._stop_failed_delegation(f"OPPLAN failure record was not saved: {error}")
+
+        return {
+            **(
+                {"objectives": rows, "plan_revision": state["plan_revision"] + 1} if changed else {}
+            ),
+            "delegation_failure_handled": {call_id: True for call_id in pending},
+            **self._stop_failed_delegation(
+                "Specialist execution failed. The affected objective is blocked; "
+                "review the task result before an explicit retry."
+            ),
+        }
+
+    @hook_config(can_jump_to=["end"])
+    async def abefore_model(self, state, runtime):
+        return await to_thread.run_sync(self.before_model, state, runtime)
+
+    @staticmethod
+    def _stop_failed_delegation(detail: str) -> dict[str, Any]:
+        return {
+            "jump_to": "end",
+            "messages": [AIMessage(content=f"[SUBAGENT_FAILURE] {detail}")],
+        }
 
     @override
     def wrap_tool_call(self, request, handler):

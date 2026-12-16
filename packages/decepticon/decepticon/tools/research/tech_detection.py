@@ -16,30 +16,31 @@ redirects) and runs two independent signature engines against it:
   transformers.js, in-page OpenAI/Anthropic SDK usage).
 
 Egress is gated on the engagement's Rules of Engagement: the target host is
-evaluated against ``plan/roe.json:machine_enforcement`` and, in ``enforce``
-mode, an out-of-scope / forbidden host is refused *before* any socket is
-opened, so the tool is safe when invoked directly (CLI one-shots, tests) as
-well as inside an OpenShell-confined sandbox.
+evaluated against ``plan/roe.json:machine_enforcement``, and a missing,
+empty, or out-of-scope RoE is refused *before* any socket is opened, so the
+tool is safe when invoked directly (CLI one-shots, tests) as well as inside
+an OpenShell-confined sandbox.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 from langchain_core.tools import tool
 
-from decepticon_core.types.kg import TechnologyCategory, technology_key
-from decepticon_core.types.roe import (
-    MachineEnforcement,
-    evaluate_target,
+from decepticon.tools.research._roe_gate import (
+    RoeRefused,
+    gated_get,
+    load_roe_rules,
+    refusal_dict,
 )
+from decepticon_core.types.kg import TechnologyCategory, technology_key
+from decepticon_core.types.roe import evaluate_target
 from decepticon_core.utils.logging import get_logger
 
 log = get_logger("research.tech_detection")
@@ -227,29 +228,8 @@ def _json(data: Any) -> str:
     return json.dumps(data, indent=2, default=str, ensure_ascii=False)
 
 
-def _load_roe_rules() -> MachineEnforcement:
-    """Load the engagement's machine-enforcement RoE block.
-
-    Resolves the workspace from ``DECEPTICON_WORKSPACE_PATH`` (the same env
-    the middleware factory reads). Absent / unreadable RoE degrades to an
-    empty (audit-only) ruleset — matching the middleware's fail-open posture
-    so a missing file never silently blocks a legitimate probe.
-    """
-    workspace = os.environ.get("DECEPTICON_WORKSPACE_PATH")
-    if not workspace:
-        return MachineEnforcement()
-    roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement()
-    try:
-        data = json.loads(roe_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning(
-            "tech_detection: failed to read %s: %s; defaulting to audit-only", roe_path, exc
-        )
-        return MachineEnforcement()
-    block = data.get("machine_enforcement") if isinstance(data, dict) else None
-    return MachineEnforcement.from_dict(block)
+# Shared fail-closed gate (see _roe_gate.py).
+_load_roe_rules = load_roe_rules
 
 
 def _detect(
@@ -307,10 +287,10 @@ async def detect_tech_stack(url: str) -> str:
     (vLLM, Ollama, LiteLLM, MLflow, text-generation-inference) or AI
     front-end (Gradio, Streamlit, Open WebUI, ComfyUI) on a target.
 
-    Performs ONE GET (following redirects) and runs two signature engines:
-    a header/banner engine and an HTML-body engine. Egress is gated on the
-    engagement RoE — an out-of-scope or forbidden host is refused before any
-    request is sent when the RoE is in ``enforce`` mode.
+    Performs ONE GET (following redirects, each hop re-checked against
+    the RoE) and runs two signature engines: a header/banner engine and an
+    HTML-body engine. Egress is refused before any request is sent when
+    the engagement RoE is missing, empty, or does not allow the host.
 
     Args:
         url: Absolute target URL (e.g. ``https://target.example/``).
@@ -327,23 +307,22 @@ async def detect_tech_stack(url: str) -> str:
     decision = evaluate_target(host, rules)
     if not decision.allow:
         log.warning("tech_detection: RoE refused %s (%s)", host, decision.reason_code)
-        return _json(
-            {
-                "url": url,
-                "scope": "refused",
-                "reason_code": decision.reason_code,
-                "reason_detail": decision.reason_detail,
-                "error": f"RoE refused egress to {host!r}: {decision.reason_detail}",
-            }
-        )
+        return _json({"url": url, **refusal_dict(host, decision)})
 
     try:
         async with httpx.AsyncClient(
-            follow_redirects=True,
+            follow_redirects=False,
             timeout=DEFAULT_TIMEOUT_SECONDS,
             headers={"User-Agent": _USER_AGENT},
         ) as client:
-            resp = await client.get(url)
+            resp = await gated_get(client, url, rules)
+    except RoeRefused as refused:
+        log.warning(
+            "tech_detection: RoE refused redirect to %s (%s)",
+            refused.host,
+            refused.decision.reason_code,
+        )
+        return _json({"url": url, **refusal_dict(refused.host, refused.decision)})
     except httpx.HTTPError as exc:
         return _json({"url": url, "error": f"{type(exc).__name__}: {exc}"})
 
