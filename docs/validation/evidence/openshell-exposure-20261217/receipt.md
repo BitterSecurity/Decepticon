@@ -31,8 +31,10 @@ corrections. No release or deployment is implied.
   explicit `.env` reconciliation before this path can restart.
 - The selected container runtime now runs the BHCE DB probe. The Compose
   one-time recreate setting is removed. Before `ad` startup, the selected
-  runtime inspects any retained BHCE container for a fixed recreate marker
-  and rejects it; the full container environment is not printed.
+  runtime inspects any retained BHCE container for a recreate flag regardless
+  of case and rejects it. Environment values stay in process memory and are
+  never logged. Linux Argon2 verification uses the smaller of host available
+  memory and cgroup v1/v2 remaining memory.
 
 ## Local verification
 
@@ -42,6 +44,10 @@ corrections. No release or deployment is implied.
   for nonlegacy `.env` over an installed DB; the fixed path probes persisted
   admin data and rejects a mismatched secret. Full launcher suite passed after
   the partial-user probe adjustment.
+- A cached disposable Postgres 17 Alpine instance validated the pinned
+  `users`/`auth_secrets` join and `psql` principal binding: configured admin
+  returned one digest row; an injection-like principal returned zero rows.
+  The container was removed. This checks SQL syntax, not the BHCE image.
 - Current-head Compose static/render tests: 9 passed, including absence of a
   persistent admin recreation flag. `uv` reported an existing project settings
   warning but test execution completed successfully.

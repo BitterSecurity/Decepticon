@@ -4,7 +4,11 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
+	"math"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -55,7 +59,17 @@ func verifyBHCEAdminDigest(method, encoded, secret string) error {
 	if err != nil {
 		return fmt.Errorf("cannot measure free memory for BHCE admin verification: %w", err)
 	}
-	if available.Available < memory*1024+256*1024*1024 {
+	free := available.Available
+	if runtime.GOOS == "linux" {
+		cgroupFree, err := bhceCgroupMemoryAvailable("/sys/fs/cgroup")
+		if err != nil {
+			return fmt.Errorf("cannot measure cgroup memory for BHCE admin verification: %w", err)
+		}
+		if cgroupFree < free {
+			free = cgroupFree
+		}
+	}
+	if free < memory*1024+256*1024*1024 {
 		return fmt.Errorf("not enough free memory to verify BHCE admin credential safely")
 	}
 	actual := argon2.IDKey([]byte(secret), salt, uint32(iterations), uint32(memory), uint8(threads), 16)
@@ -63,4 +77,34 @@ func verifyBHCEAdminDigest(method, encoded, secret string) error {
 		return fmt.Errorf("BHCE admin password does not match its persisted account; refusing ad activation")
 	}
 	return nil
+}
+
+func bhceCgroupMemoryAvailable(root string) (uint64, error) {
+	maxData, maxErr := os.ReadFile(filepath.Join(root, "memory.max"))
+	currentData, currentErr := os.ReadFile(filepath.Join(root, "memory.current"))
+	if os.IsNotExist(maxErr) && os.IsNotExist(currentErr) {
+		maxData, maxErr = os.ReadFile(filepath.Join(root, "memory", "memory.limit_in_bytes"))
+		currentData, currentErr = os.ReadFile(filepath.Join(root, "memory", "memory.usage_in_bytes"))
+		if os.IsNotExist(maxErr) && os.IsNotExist(currentErr) {
+			return math.MaxUint64, nil // No cgroup memory controller; use host availability.
+		}
+	}
+	if maxErr != nil || currentErr != nil {
+		return 0, fmt.Errorf("incomplete cgroup v2 memory data")
+	}
+	if strings.TrimSpace(string(maxData)) == "max" {
+		return math.MaxUint64, nil
+	}
+	limit, err := strconv.ParseUint(strings.TrimSpace(string(maxData)), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid cgroup memory limit")
+	}
+	current, err := strconv.ParseUint(strings.TrimSpace(string(currentData)), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid cgroup memory usage")
+	}
+	if current >= limit {
+		return 0, nil
+	}
+	return limit - current, nil
 }

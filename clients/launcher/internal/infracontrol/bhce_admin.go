@@ -3,6 +3,7 @@ package infracontrol
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -147,18 +148,34 @@ func (b *DockerComposeBackend) rejectPersistedBHCERecreate(ctx context.Context) 
 	if len(ids) == 0 {
 		return nil
 	}
-	// Emit only a fixed marker, never the container's full environment.
-	tmpl := `{{range .Config.Env}}{{if eq . "bhe_recreate_default_admin=true"}}RECREATE_ENABLED{{end}}{{end}}`
-	out, err = b.engineCommand(ctx, "inspect", "--format", tmpl, ids[0]).Output()
+	// Keep inspection output in memory. Never include container env in an error.
+	out, err = b.engineCommand(ctx, "inspect", "--format", `{{range .Config.Env}}{{printf "%q\n" .}}{{end}}`, ids[0]).Output()
 	if err != nil {
 		return fmt.Errorf("cannot inspect BHCE reset state; refusing ad activation: %w", err)
 	}
-	switch strings.TrimSpace(string(out)) {
-	case "":
-		return nil
-	case "RECREATE_ENABLED":
-		return fmt.Errorf("existing BHCE container has one-time admin recreation enabled; refusing ad activation")
-	default:
-		return fmt.Errorf("ambiguous BHCE reset state; refusing ad activation")
+	if len(out) > 65536 {
+		return fmt.Errorf("BHCE container environment is too large; refusing ad activation")
 	}
+	var entries []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		entry, err := strconv.Unquote(line)
+		if err != nil {
+			return fmt.Errorf("ambiguous BHCE reset state; refusing ad activation")
+		}
+		entries = append(entries, entry)
+	}
+	if bhceRecreateEnabled(entries) {
+		return fmt.Errorf("existing BHCE container has one-time admin recreation enabled; refusing ad activation")
+	}
+	return nil
+}
+
+func bhceRecreateEnabled(entries []string) bool {
+	for _, entry := range entries {
+		key, value, ok := strings.Cut(entry, "=")
+		if strings.EqualFold(key, "bhe_recreate_default_admin") && (!ok || !strings.EqualFold(strings.TrimSpace(value), "false")) {
+			return true
+		}
+	}
+	return false
 }

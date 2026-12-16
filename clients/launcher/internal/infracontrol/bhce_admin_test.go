@@ -64,7 +64,7 @@ func TestRejectPersistedBHCERecreateUsesSelectedRuntime(t *testing.T) {
 	for _, name := range []string{"docker", "podman"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), name)
-			script := "#!/bin/sh\ncase \"$*\" in\n  *'ps -aq bhce'*) echo container123;;\n  *'inspect --format'*) echo RECREATE_ENABLED;;\n  *) exit 9;;\nesac\n"
+			script := "#!/bin/sh\ncase \"$*\" in\n  *'ps -aq bhce'*) echo container123;;\n  *'inspect --format'*) echo '\"BHE_RECREATE_DEFAULT_ADMIN=TRUE\"';;\n  *) exit 9;;\nesac\n"
 			if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}
