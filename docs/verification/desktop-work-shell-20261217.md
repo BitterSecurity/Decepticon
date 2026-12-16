@@ -15,6 +15,8 @@ Branch base: OSS `main` `a02736e1`. This slice connects a Tauri Rust host to the
 - `cargo +1.100 fmt --manifest-path clients/desktop/src-tauri/Cargo.toml --all`: passed.
 - `git diff --check`: passed.
 - Ego Lite Chromium browser preview at 907 × 700: first message created one tab-local preview work; a later message appeared once; switching away and back restored an unsent draft; reload retained the selected work and draft; closing the details panel returned focus to its trigger after animation frame. At Manul's 1120 × 780 native baseline, the central conversation, 64 px rail, 282 px details panel and docked composer were visible. The preview label stated that it does not use the native service. Screenshots: `C:\Users\catow\Pictures\Screenshots\decepticon-desktop-work-shell-preview-20261217.png` and `C:\Users\catow\Pictures\Screenshots\decepticon-desktop-work-shell-1120-20261217.png`. Both TaskSpaces and Vite servers were closed.
+- Ego Lite delayed preview requests (`?previewDelayMs=900`): started a saved turn in work Alpha, selected Beta before completion, and confirmed Beta's heading and transcript stayed visible while Alpha gained exactly one saved turn. Repeated with delayed new-work creation: Gamma was saved but selection remained Beta. Simulated a preview storage failure during an Alpha send, switched to Beta, and confirmed the error did not appear in Beta while Alpha's text and request ID remained in local storage for retry. This is renderer race evidence only; the preview adapter does not test the Rust service.
+- The native host maps known WorkService error codes to user-facing recovery text. This mapping is source-reviewed but awaits native execution under the package gate.
 
 ## Remaining native gate
 

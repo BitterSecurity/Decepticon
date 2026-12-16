@@ -33,6 +33,8 @@ export function App() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>(readDrafts);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(true);
   const [rail, setRail] = useState(false);
@@ -56,6 +58,12 @@ export function App() {
     });
   }
 
+  function selectWork(id: string | null) {
+    if (id === selected) return;
+    selection.current += 1;
+    setSelected(id);
+  }
+
   useEffect(() => {
     let alive = true;
     void listWorks().then(items => {
@@ -63,11 +71,12 @@ export function App() {
       setWorks(items);
       let remembered: string | null = null;
       try { remembered = localStorage.getItem(SELECTED_KEY); } catch { /* use first work */ }
-      setSelected(remembered && items.some(item => item.id === remembered) ? remembered : items[0]?.id ?? null);
+      selectWork(remembered && items.some(item => item.id === remembered) ? remembered : items[0]?.id ?? null);
       setLoading(false);
-    }).catch(cause => { if (alive) { setError(message(cause)); setLoading(false); } });
+      setLoadFailed(false);
+    }).catch(cause => { if (alive) { setError(message(cause)); setLoading(false); setLoadFailed(true); } });
     return () => { alive = false; };
-  }, []);
+  }, [loadAttempt]);
 
   useEffect(() => {
     if (loading) return;
@@ -78,7 +87,7 @@ export function App() {
   }, [selected, loading]);
 
   useEffect(() => {
-    const generation = ++selection.current;
+    const generation = selection.current;
     pinned.current = true;
     setFirst(null);
     setTurns([]);
@@ -119,6 +128,8 @@ export function App() {
     const requestId = draft.sendId ?? crypto.randomUUID();
     const sourceKey = draftKey;
     const sourceText = draft.text;
+    const sourceSelection = selection.current;
+    const stillViewingSource = () => selection.current === sourceSelection;
     updateDraft({ text: draft.text, sendId: requestId });
     setBusy(true);
     setError("");
@@ -129,12 +140,13 @@ export function App() {
           setWorks(await listWorks());
         }
         await sendTurn(selected, requestId, text);
-        setTurns(await timeline(selected));
+        const history = await timeline(selected);
+        if (stillViewingSource()) setTurns(history);
       } else {
         const work = await createWork(requestId, text);
         await provisionWork(work.id);
         setWorks(await listWorks());
-        setSelected(work.id);
+        if (stillViewingSource()) selectWork(work.id);
       }
       setDrafts(previous => {
         if (previous[sourceKey]?.sendId !== requestId || previous[sourceKey]?.text !== sourceText) return previous;
@@ -143,10 +155,10 @@ export function App() {
         return next;
       });
     } catch (cause) {
-      setError(message(cause));
+      if (stillViewingSource()) setError(message(cause));
     } finally {
       setBusy(false);
-      requestAnimationFrame(() => composer.current?.focus());
+      if (stillViewingSource()) requestAnimationFrame(() => composer.current?.focus());
     }
   }
 
@@ -154,9 +166,9 @@ export function App() {
     <div className="window-strip"><span>DECEPTICON</span><span>Local work</span></div>
     <aside className="desktop-rail" data-expanded={rail} aria-label="Work navigation">
       <button className="mark" aria-label="Expand navigation" onClick={() => setRail(!rail)}><AgentAvatar definition={coordinator} color="#b84150" size={32} label="Decepticon" still /></button>
-      <button className="rail-action" title="New work" onClick={() => { setSelected(null); setError(""); }}><span>＋</span>{rail && "New work"}</button>
+      <button className="rail-action" title="New work" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New work"}</button>
       <div className="rail-rule" />
-      {works.map(work => <button key={work.id} className="rail-work" aria-current={selected === work.id || undefined} title={work.title} onClick={() => { setSelected(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}
+      {works.map(work => <button key={work.id} className="rail-work" aria-current={selected === work.id || undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}
       <span className="rail-foot">{rail ? "Local only" : "◐"}</span>
     </aside>
     <main className="workspace-surface" data-panel={panel}>
@@ -172,7 +184,7 @@ export function App() {
             {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
           </div>
         </div>
-        <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading}>↑</button></div></form>{error && <p role="alert" className="error">{error}</p>}</div>
+        <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>
       </section>
       {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Decepticon</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-avatar"><AgentAvatar definition={coordinator} color="#b84150" size={94} label="Decepticon" still /><p>Waiting for you</p></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
     </main>

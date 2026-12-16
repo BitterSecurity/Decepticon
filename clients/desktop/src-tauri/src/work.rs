@@ -176,7 +176,23 @@ impl WorkRuntime {
                 .ok()
                 .and_then(|value| value.get("code")?.as_str().map(str::to_owned))
                 .unwrap_or_else(|| "service_error".into());
-            return Err(format!("Local work service: {code}"));
+            let guidance = match code.as_str() {
+                "needs_attention" => {
+                    "This work needs attention. Review its local state before sending another message."
+                }
+                "request_conflict" => {
+                    "This message changed while it was being retried. Edit it and send again."
+                }
+                "invalid_input" => "Check the message and try again.",
+                "body_too_large" => "This message is too large. Shorten it and try again.",
+                "not_found" => "This work could not be found. Refresh the work list.",
+                "unauthorized" => "The local work service lost its connection. Restart the app.",
+                "storage_error" => {
+                    "The local work could not be saved. Check available disk space and try again."
+                }
+                _ => "The local work service could not complete this request. Try again.",
+            };
+            return Err(guidance.into());
         }
         serde_json::from_slice(&bytes).map_err(|_| "Invalid local work reply".into())
     }

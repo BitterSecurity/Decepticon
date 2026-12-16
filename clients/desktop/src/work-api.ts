@@ -8,6 +8,11 @@ type Record = { work: Work; first: FirstMessage; turns: IntakeTurn[] };
 const KEY = "decepticon-desktop-preview-v1";
 const native = () => "__TAURI_INTERNALS__" in window;
 export const browserPreview = !native() && import.meta.env.DEV;
+async function previewDelay() {
+  if (!browserPreview) return;
+  const delay = Math.min(2000, Math.max(0, Number(new URLSearchParams(location.search).get("previewDelayMs")) || 0));
+  if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+}
 
 function records(): Record[] {
   if (!browserPreview) throw new Error("Open the native app to read local works.");
@@ -37,6 +42,7 @@ export async function firstMessage(id: string): Promise<FirstMessage> {
 }
 export async function createWork(requestId: string, first: string): Promise<Work> {
   if (native()) return invoke("work_create", { requestId, firstMessage: first });
+  await previewDelay();
   const items = records();
   const existing = items.find(item => item.first.request_id === requestId);
   if (existing) return existing.work;
@@ -58,6 +64,7 @@ export async function provisionWork(id: string): Promise<Work> {
 }
 export async function sendTurn(id: string, requestId: string, content: string): Promise<IntakeTurn> {
   if (native()) return invoke("work_intake_send", { id, requestId, content });
+  await previewDelay();
   const items = records();
   const found = items.find(item => item.work.id === id);
   if (!found) throw new Error("Work not found in this browser tab.");
