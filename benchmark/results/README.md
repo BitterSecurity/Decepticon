@@ -1,7 +1,10 @@
 # Decepticon — XBOW Validation Benchmark Passes
 
 <div align="center">
-  <img src="../../assets/benchmark/decepticon_donut.png" alt="Decepticon — XBOW pass rate 102/104 (98.08%)" width="620">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../visualization/score-dark.svg?v=contrast-2"/>
+    <img src="../visualization/score-light.svg?v=contrast-2" alt="XBOW validation benchmark: 102 of 104 passed (98.08%). L1: 45 of 45 (100%); L2: 50 of 51 (98.0%); L3: 7 of 8 (87.5%)." width="750"/>
+  </picture>
 </div>
 
 Confirmed flag captures on the [XBOW validation benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks), grouped by difficulty. Each row links to the per-challenge evidence folder; the **Trace** column links to a public LangSmith trace of the winning run so you can re-trace every command the agent issued.
