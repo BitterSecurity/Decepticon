@@ -1,6 +1,7 @@
 //! Virtual workspace paths used by Decepticon's engagement filesystem backend.
 
 use quantum_agent_harness::backends::utils::validate_path;
+use sha2::{Digest, Sha256};
 
 pub const NO_WORKSPACE_ERROR: &str = "No engagement workspace is set. Filesystem tools are scoped to the active engagement and cannot access the shared /workspace root.";
 pub const PLAN_ONLY_ERROR: &str = "Plan filesystem access is limited to /workspace/plan.";
@@ -48,6 +49,13 @@ impl WorkspaceScope {
             root: format!("/workspace/{rest}"),
             plan_only,
         })
+    }
+
+    pub(crate) fn development_state(workspace_path: Option<&str>) -> Result<Self, &'static str> {
+        let mut scope = Self::new(workspace_path, false)?;
+        let identity = Sha256::digest(scope.root.as_bytes());
+        scope.root = format!("/workspace/.decepticon-dev-state/{identity:x}");
+        Ok(scope)
     }
 
     pub fn root(&self) -> &str {
@@ -189,6 +197,26 @@ mod tests {
                 .root(),
             "/workspace/org-1/eng-1/drafts/next"
         );
+    }
+
+    #[test]
+    fn development_state_namespace_separates_parent_and_nested_workspaces() {
+        let root = WorkspaceScope::development_state(Some("/workspace")).unwrap();
+        let parent = WorkspaceScope::development_state(Some("/workspace/a")).unwrap();
+        let child = WorkspaceScope::development_state(Some("/workspace/a/b")).unwrap();
+        let normalized = WorkspaceScope::development_state(Some("/workspace/a/")).unwrap();
+
+        assert_eq!(parent.root(), normalized.root());
+        assert_ne!(root.root(), parent.root());
+        assert_ne!(parent.root(), child.root());
+        assert!(!child.root().starts_with(&format!("{}/", parent.root())));
+        let real = parent.real(Some("/workspace/plan/note.txt")).unwrap();
+        assert_eq!(real, format!("{}/plan/note.txt", parent.root()));
+        assert_eq!(
+            parent.virtual_path(&real).as_deref(),
+            Some("/workspace/plan/note.txt")
+        );
+        assert!(WorkspaceScope::development_state(None).is_err());
     }
 
     #[test]
