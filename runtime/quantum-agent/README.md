@@ -258,7 +258,9 @@ development results; the production service still uses Python.
 
 The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL` and a nonempty
 `DECEPTICON_QUANTUM_MODEL_KEY_FILE`. Set `DECEPTICON_QUANTUM_MODEL` to use one
-explicit model for every role. For Python-compatible role defaults, leave that
+explicit model for every role. In `litellm` route mode, even that explicit
+model must appear in the proxy's authenticated `/v1/models` list. Direct mode
+uses an explicit model without proxy inventory. For Python-compatible role defaults, leave that
 variable unset, point the base URL at a LiteLLM proxy with its model aliases
 registered, and set `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm`. The Rust
 server then reads the proxy's authenticated model list and selects registered
@@ -403,7 +405,7 @@ explicit local preview. It replaces the Compose `langgraph` and
 default Compose file still starts Python. The preview requires an existing
 `.env` with a working LiteLLM provider and the host UID/GID. It selects role
 profiles from the proxy's registered aliases unless `DECEPTICON_QUANTUM_MODEL`
-explicitly selects one alias for every role. Compose mounts
+explicitly selects one registered alias for every role. Compose mounts
 `LITELLM_MASTER_KEY` as a read-only file secret; the Rust server passes its
 path to the real `ChatOpenAi` model. It rejects an unreadable key or mounted
 OpsControl socket at startup. See

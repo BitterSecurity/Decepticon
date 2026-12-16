@@ -13,7 +13,9 @@ The Quantum server now queries the running LiteLLM proxy's authenticated
 `/v1/models` route list with its existing proxy key. The catalog intersects
 that list with the configured profile, priority, dynamic model names and
 per-role overrides. A missing alias fails startup or is excluded from the
-fallback chain. This keeps provider keys in LiteLLM. A launcher-published
+fallback chain. Forced explicit aliases are checked against the same list in
+`litellm` mode; direct mode keeps explicit models without inventory. This
+keeps provider keys in LiteLLM. A launcher-published
 inventory was rejected because it could disagree with the live proxy after
 configuration changes. The proxy route list proves registration, not that an
 OAuth credential is still valid; #1404 tracks that live credential boundary.
@@ -26,8 +28,11 @@ OAuth credential is still valid; #1404 tracks that live credential boundary.
   `.env` rendered exit 0. The Quantum service had an empty explicit-model
   value, `litellm` route mode, `eco` profile and empty priority, which selects
   the catalog's default priority. The disposable `.env` was removed.
-- Rust compilation and affected tests are pending. The shared build slot
-  returned exit 75 because Windows C: had 3.8 GiB free, below its 5 GiB
-  minimum; WSL had 751 GiB free. No direct Cargo bypass was used.
+- At the current branch, Rust compilation and affected tests are pending. The
+  shared build slot returned exit 75 before compilation because Windows C:
+  had 2.8 GiB free, below its 5 GiB minimum; WSL had 751 GiB free. The
+  regression test was committed before the fix but could not be run in either
+  state, so there is no local failing/passing runtime result. No direct Cargo
+  bypass was used.
 - A provider-backed CLI/TUI run and full Quantum image build remain required
   before #1262 can close. The default Python service is unchanged.

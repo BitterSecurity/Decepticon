@@ -431,7 +431,7 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     }))
 }
 
-fn should_fetch_proxy_routes(_explicit_model: bool, route_mode: &str, healthcheck: bool) -> bool {
+fn should_fetch_proxy_routes(route_mode: &str, healthcheck: bool) -> bool {
     route_mode == "litellm" && !healthcheck
 }
 
@@ -440,11 +440,10 @@ mod route_tests {
     use super::should_fetch_proxy_routes;
 
     #[test]
-    fn litellm_forced_model_still_fetches_authenticated_routes() {
-        assert!(should_fetch_proxy_routes(true, "litellm", false));
-        assert!(should_fetch_proxy_routes(false, "litellm", false));
-        assert!(!should_fetch_proxy_routes(true, "direct", false));
-        assert!(!should_fetch_proxy_routes(true, "litellm", true));
+    fn litellm_mode_fetches_authenticated_routes() {
+        assert!(should_fetch_proxy_routes("litellm", false));
+        assert!(!should_fetch_proxy_routes("direct", false));
+        assert!(!should_fetch_proxy_routes("litellm", true));
     }
 }
 
@@ -459,19 +458,7 @@ fn main() {
             step_budget::effective_recursion_limit(step_limit).to_string(),
         );
     }
-    let explicit_model = [
-        "DECEPTICON_FORCED_MODEL",
-        "DECEPTICON_DESKTOP_MODEL",
-        "DECEPTICON_QUANTUM_MODEL",
-    ]
-    .iter()
-    .any(|key| {
-        std::env::var(key)
-            .ok()
-            .is_some_and(|value| !value.trim().is_empty())
-    });
     let inventory = if should_fetch_proxy_routes(
-        explicit_model,
         &std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").unwrap_or_default(),
         std::env::args().nth(1).as_deref() == Some("healthcheck"),
     ) {
