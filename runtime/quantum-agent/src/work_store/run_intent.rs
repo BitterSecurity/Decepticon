@@ -156,6 +156,27 @@ impl WorkStore {
         Ok(changed)
     }
 
+    /// A setup failure closes only this claimed generation. A stale worker
+    /// cannot change a newer or already ended run.
+    pub async fn mark_claim_attention(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+        generation: &str,
+    ) -> Result<bool> {
+        if generation.is_empty() {
+            return Err(WorkStoreError::InvalidInput("run generation is missing"));
+        }
+        let changed = sqlx::query("UPDATE work_run_intents SET state = 'needs_attention' WHERE work_id = ? AND id = ? AND state = 'claimed' AND run_generation = ?")
+            .bind(work_id.as_str())
+            .bind(intent_id)
+            .bind(generation)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        Ok(changed == 1)
+    }
+
     /// Records a separate operator action after approval. This creates no runtime capability.
     pub async fn request_run_intent(
         &self,
@@ -350,6 +371,49 @@ mod tests {
                 .iter()
                 .any(|row| row.try_get::<String, _>("name").unwrap() == "claimed_at")
         );
+    }
+
+    #[tokio::test]
+    async fn attention_transition_is_bound_to_the_claimed_generation() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("attention-work", "Assess example.test")
+            .await
+            .unwrap();
+        let candidate_id = Uuid::new_v4().to_string();
+        let intent_id = Uuid::new_v4().to_string();
+        let generation = Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, context_turn_sequence) VALUES (?, ?, 1, ?, 'roe', 'policy', '2026-12-16T00:00:00Z', 1)")
+            .bind(&candidate_id).bind(work.id.as_str()).bind(b"fixture".as_slice())
+            .execute(&store.pool).await.unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state, run_generation, claimed_at) VALUES (?, ?, 'attention-intent', ?, 'roe', 'policy', 1, '2026-12-16T00:00:00Z', 'claimed', ?, '2026-12-16T00:00:00Z')")
+            .bind(&intent_id).bind(work.id.as_str()).bind(&candidate_id).bind(&generation)
+            .execute(&store.pool).await.unwrap();
+        assert!(
+            !store
+                .mark_claim_attention(&work.id, &intent_id, "stale")
+                .await
+                .unwrap()
+        );
+        assert!(
+            store
+                .mark_claim_attention(&work.id, &intent_id, &generation)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !store
+                .mark_claim_attention(&work.id, &intent_id, &generation)
+                .await
+                .unwrap()
+        );
+        let state: String = sqlx::query_scalar("SELECT state FROM work_run_intents WHERE id = ?")
+            .bind(&intent_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(state, "needs_attention");
     }
 
     #[tokio::test]
