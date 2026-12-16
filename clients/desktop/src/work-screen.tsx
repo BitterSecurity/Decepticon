@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from "react";
+import { AgentAvatar } from "./agent-avatar";
+import { LegacyPreview } from "./app";
+import { coordinator } from "./avatars";
+import logo from "../../../assets/logo_banner.png";
+import { createWork, getFirstMessage, getWork, listWorks, provisionWork, workDemo, type FirstMessage, type Work } from "./work-api";
+
+const statusText: Record<Work["state"], string> = {
+  provisioning: "Preparing work",
+  interviewing: "Awaiting scope intake",
+  needs_attention: "Needs attention",
+};
+const PENDING_KEY = "decepticon-desktop-work-pending-v1";
+type PendingCreate = { requestId: string; digest: string };
+
+function pendingCreate(): PendingCreate | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null") as Partial<PendingCreate> | null;
+    return value && typeof value.requestId === "string" && /^[0-9a-f-]{36}$/.test(value.requestId) &&
+      typeof value.digest === "string" && /^[0-9a-f]{64}$/.test(value.digest) ? value as PendingCreate : null;
+  } catch { return null; }
+}
+
+function savePending(value: PendingCreate) { localStorage.setItem(PENDING_KEY, JSON.stringify(value)); }
+function clearPending() { localStorage.removeItem(PENDING_KEY); }
+
+async function messageDigest(content: string): Promise<string> {
+  const bytes = new TextEncoder().encode(content);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function failure(cause: unknown): string {
+  return cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "Could not read the local work. Try again.";
+}
+
+export function App() {
+  const [legacy, setLegacy] = useState(false);
+  const [works, setWorks] = useState<Work[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [first, setFirst] = useState<FirstMessage | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [nextOffset, setNextOffset] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [notice, setNotice] = useState("");
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const selection = useRef(0);
+  const listGeneration = useRef(0);
+  const legacyButton = useRef<HTMLButtonElement>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const wasLegacy = useRef(false);
+  const selected = works.find(work => work.id === selectedId) ?? null;
+  const draftKey = selectedId ?? "new";
+  const draft = drafts[draftKey] ?? "";
+
+  async function selectWork(id: string, fromRefresh = false) {
+    if (!fromRefresh) { ++listGeneration.current; setLoading(false); }
+    const generation = ++selection.current;
+    setSelectedId(id);
+    setFirst(null);
+    setExpanded(false);
+    setError("");
+    setDetailLoading(true);
+    try {
+      const [work, message] = await Promise.all([getWork(id), getFirstMessage(id)]);
+      if (generation !== selection.current) return;
+      setWorks(current => current.map(item => item.id === id ? work : item));
+      setFirst(message);
+    } catch (cause) {
+      if (generation === selection.current) setError(failure(cause));
+    } finally {
+      if (generation === selection.current) setDetailLoading(false);
+    }
+  }
+
+  async function refresh(selectFirst = false) {
+    const generation = ++listGeneration.current;
+    setLoading(true);
+    setError("");
+    try {
+      const page = await listWorks();
+      if (generation !== listGeneration.current) return;
+      setWorks(current => {
+        const selected = current.find(work => work.id === selectedId);
+        return selected && !page.some(work => work.id === selected.id) ? [...page, selected] : page;
+      });
+      setNextOffset(page.length);
+      setHasMore(page.length === 100);
+      if (selectFirst && page[0] && !pendingCreate()) await selectWork(page[0].id, true);
+      else if (selectFirst && pendingCreate()) setNotice("A previous send may already be saved. Re-enter the same message to retry it safely.");
+    } catch (cause) { if (generation === listGeneration.current) setError(failure(cause)); }
+    finally { if (generation === listGeneration.current) setLoading(false); }
+  }
+
+  useEffect(() => { void refresh(true); }, []);
+
+  useEffect(() => {
+    if (legacy) {
+      returnButton.current?.focus();
+      const onEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setLegacy(false); };
+      window.addEventListener("keydown", onEscape);
+      wasLegacy.current = true;
+      return () => window.removeEventListener("keydown", onEscape);
+    }
+    if (wasLegacy.current) legacyButton.current?.focus();
+  }, [legacy]);
+
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    const generation = listGeneration.current;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const page = await listWorks(nextOffset);
+      if (generation !== listGeneration.current) return;
+      setWorks(current => [...current, ...page.filter(work => !current.some(item => item.id === work.id))]);
+      setNextOffset(current => current + page.length);
+      setHasMore(page.length === 100);
+    } catch (cause) { if (generation === listGeneration.current) setError(failure(cause)); }
+    finally { setLoadingMore(false); }
+  }
+
+  function newWork() {
+    try { clearPending(); }
+    catch { setError("Could not reset the previous send. Retry after local storage is available."); return; }
+    ++listGeneration.current;
+    ++selection.current;
+    setLoading(false);
+    setSelectedId(null);
+    setFirst(null);
+    setExpanded(false);
+    setError("");
+    setNotice("");
+    requestAnimationFrame(() => composer.current?.focus());
+  }
+
+  function changeDraft(value: string) {
+    setDrafts(current => ({ ...current, [draftKey]: value }));
+  }
+
+  async function reconcileWorkState(id: string) {
+    try {
+      const latest = await getWork(id);
+      setWorks(current => current.map(work => work.id === latest.id ? latest : work));
+    } catch { return; }
+  }
+
+  async function sendFirst() {
+    if (selectedId || busy || !draft.trim()) return;
+    const content = draft;
+    ++listGeneration.current;
+    setLoading(false);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const digest = await messageDigest(content);
+      const previous = pendingCreate();
+      const requestId = previous?.digest === digest ? previous.requestId : crypto.randomUUID();
+      savePending({ requestId, digest });
+      const created = await createWork(requestId, content);
+      setDrafts(current => ({ ...current, new: "" }));
+      setWorks(current => [created, ...current.filter(work => work.id !== created.id)]);
+      let markerClearFailed = false;
+      try { clearPending(); }
+      catch { markerClearFailed = true; }
+      await selectWork(created.id);
+      try {
+        const ready = await provisionWork(created.id);
+        setWorks(current => current.map(work => work.id === ready.id ? ready : work));
+        setNotice(workDemo ? "Preview preparation complete. No local directories were created." : "Work saved and its local paths are ready.");
+        if (markerClearFailed) setError(current => `${current ? `${current} ` : ""}Work was saved, but the pending send marker could not be cleared.`);
+      } catch (cause) {
+        await reconcileWorkState(created.id);
+        setError(`Work was saved. ${failure(cause)} You can retry preparation here.${markerClearFailed ? " The pending send marker could not be cleared." : ""}`);
+      }
+    } catch (cause) { setError(`${failure(cause)} Retry this exact message to recover a work that may already be saved.`); }
+    finally { setBusy(false); }
+  }
+
+  async function prepare() {
+    if (!selectedId || busy) return;
+    const id = selectedId;
+    setBusy(true);
+    setError("");
+    try {
+      const ready = await provisionWork(id);
+      setWorks(current => current.map(work => work.id === ready.id ? ready : work));
+      setNotice(workDemo ? "Preview preparation complete. No local directories were created." : "Local work paths are ready.");
+    } catch (cause) {
+      await reconcileWorkState(id);
+      setError(failure(cause));
+    }
+    finally { setBusy(false); }
+  }
+
+  if (import.meta.env.DEV && legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
+
+  const shown = first?.content && first.content.length > 10_000 && !expanded ? `${first.content.slice(0, 10_000)}…` : first?.content;
+  return <div className="work-shell">
+    <nav className="work-rail" aria-label="Works">
+      <div className="work-brand"><img src={logo} alt="Decepticon" /><span>Local security workspace</span></div>
+      <button className="work-new" type="button" disabled={busy} onClick={newWork}><span aria-hidden="true">＋</span> New work</button>
+      <div className="work-list-heading"><span>Works</span><button type="button" onClick={() => void refresh()} disabled={loading || busy} aria-label="Refresh works">↻</button></div>
+      <div className="work-list" aria-busy={loading}>
+        {loading && works.length === 0 ? <p className="work-list-note">Loading local works…</p> : works.length === 0 ? <p className="work-list-note">Your works will appear here after the first message.</p> : works.map(work =>
+          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => void selectWork(work.id)}>
+            <span className="work-list-title">{work.title}</span><span className="work-list-state"><i className={`work-state-dot ${work.state}`} />{statusText[work.state]}</span>
+          </button>)}
+        {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
+      </div>
+      <div className="work-rail-footer">{import.meta.env.DEV && <button ref={legacyButton} type="button" onClick={() => setLegacy(true)}>Open session preview <span aria-hidden="true">↗</span></button>}<small>{workDemo ? "Browser demo · session only" : "Private to this device"}</small></div>
+    </nav>
+
+    <main className="work-main" id="work-main">
+      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div><span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
+      {workDemo && <div className="work-demo-banner" role="status">Browser preview. Preview works live only in this tab and are not sent to the native service.</div>}
+      {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
+      {selected ? <section className="work-conversation" aria-label="Work conversation">
+        <div className="work-thread-head"><div className="work-avatar-small"><AgentAvatar definition={coordinator} color="#e77968" size={52} label="Decepticon coordinator" still /></div><div><span className="work-kicker">WORK CONVERSATION</span><h1>{selected.title}</h1><p>{statusText[selected.state]}</p></div></div>
+        <div className="work-messages" role="log" aria-live="polite" aria-relevant="additions text">
+          {detailLoading ? <p className="work-thread-note">Opening saved first message…</p> : first ? <article className="work-message-user"><span>You · first message</span><p>{shown}</p>{first.content.length > 10_000 && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show full message"}</button>}</article> : <div className="work-thread-note">Could not display the saved first message. <button type="button" onClick={() => void selectWork(selected.id)}>Retry message</button></div>}
+          <div className="work-event"><span className="work-event-line" /><div><strong>Work saved</strong><p>The local work identity and first message are recorded. Scope intake will continue here when its agent connection is ready.</p></div></div>
+        </div>
+      </section> : <section className="work-welcome" aria-label="Start a work"><div className="work-avatar-hero"><AgentAvatar definition={coordinator} color="#e77968" size={148} label="Decepticon coordinator" /></div><span className="work-kicker">DECEPTICON · LOCAL WORKSPACE</span><h1>What are we looking into?</h1><p>Describe your authorized security work in your own words. The first message creates a work you can return to.</p></section>}
+      <div className="work-compose-zone"><form className="work-compose" onSubmit={event => { event.preventDefault(); void sendFirst(); }}><label htmlFor="work-draft" className="sr-only">{selected ? "Draft for this work" : "First message for a new work"}</label><textarea ref={composer} id="work-draft" value={draft} disabled={busy} onChange={event => changeDraft(event.target.value)} onKeyDown={event => { if (!selectedId && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendFirst(); } }} placeholder={selected ? "Keep a note for this work…" : "Describe the target, purpose, and any boundaries you already know…"} rows={3} /><button type="submit" disabled={!!selected || busy || !draft.trim()} aria-label={selected ? "Further chat is not connected yet" : "Create work from first message"}>{busy ? "…" : "↗"}</button></form><p className="work-compose-hint">{selected ? "Your draft stays here while this window is open. Additional chat turns will be available with scope intake." : "Sending saves a local work. It does not start scanning or approve a target."}</p>{notice && <p className="work-success" role="status">{notice}</p>}</div>
+    </main>
+
+    <aside className="work-details" aria-label="Work details"><div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><h2>{selected ? "At a glance" : "Start with a message"}</h2><p>{selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
+      {selected ? <><div className="work-detail-section"><span className="work-detail-label">State</span><strong className="work-detail-state"><i className={`work-state-dot ${selected.state}`} />{statusText[selected.state]}</strong><p>{workDemo ? selected.state === "interviewing" ? "Preview preparation is complete. No local directories were created; scope intake is not connected yet." : "This browser preview does not create local directories." : selected.state === "provisioning" ? "The work is saved. Prepare its private local paths to continue." : selected.state === "needs_attention" ? "Its local paths need attention before intake can proceed." : "The local paths are ready. Scope intake is not connected yet."}</p>{selected.state !== "interviewing" && <button className="work-detail-action" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparing…" : "Retry preparation"}</button>}</div><div className="work-detail-section"><span className="work-detail-label">Authorization</span><strong>Not reviewed</strong><p>No rules of engagement have been approved for this work.</p></div><div className="work-detail-section"><span className="work-detail-label">Run</span><strong>Not started</strong><p>Execution requires reviewed scope and an isolated sandbox.</p></div></> : <div className="work-detail-section"><span className="work-detail-label">How it starts</span><p>Write a first message in chat. Decepticon will save a separate work for it before any agent run.</p></div>}
+      <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
+    </aside>
+  </div>;
+}
