@@ -8,6 +8,7 @@
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
 > **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.
+> The proposed native Works host uses [framed child-process pipes](docs/design/chat-work-stdio.md) for chat work storage and recovery; agent intake and execution are still in progress.
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 

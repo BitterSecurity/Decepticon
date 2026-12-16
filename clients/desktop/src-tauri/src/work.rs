@@ -1,21 +1,21 @@
-use data_encoding::HEXLOWER;
-use reqwest::{Client, Method, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
-    io::{Read, Write},
     path::{Component, Path, PathBuf},
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    sync::mpsc,
+    process::Stdio,
     time::Duration,
 };
 use tauri::State;
-use tokio::sync::Mutex;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    process::{Child, ChildStdin, ChildStdout, Command},
+    sync::Mutex,
+    time::timeout,
+};
 use uuid::Uuid;
 
-const MAX_RESPONSE_BYTES: usize = 6 * 1_048_576 + 1_024;
-const STARTUP_LINE_BYTES: usize = 32;
+const MAX_FRAME_BYTES: usize = 6 * 1_048_576 + 1_024;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
-const PARENT_FRAME: &[u8; 8] = b"DCPTW1!\n";
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub(crate) struct WorkRuntime {
@@ -24,23 +24,25 @@ pub(crate) struct WorkRuntime {
 
 struct OwnedWorkChild {
     child: Child,
-    parent_pipe: Option<ChildStdin>,
-    origin: String,
-    token: String,
+    input: ChildStdin,
+    output: ChildStdout,
+}
+
+async fn stop_child(mut owned: OwnedWorkChild) {
+    let _ = owned.child.kill().await;
+    let _ = owned.child.wait().await;
 }
 
 impl Drop for OwnedWorkChild {
     fn drop(&mut self) {
-        self.parent_pipe.take();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let _ = self.child.start_kill();
     }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Startup {
-    port: u16,
+    ready: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -74,6 +76,35 @@ pub(crate) struct FirstMessageView {
 #[serde(deny_unknown_fields)]
 struct ErrorView {
     code: String,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+enum Request {
+    Create {
+        request_id: String,
+        first_message: String,
+    },
+    List {
+        offset: u32,
+        limit: u32,
+    },
+    Get {
+        id: String,
+    },
+    FirstMessage {
+        id: String,
+    },
+    Provision {
+        id: String,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reply<T> {
+    ok: Option<T>,
+    error: Option<ErrorView>,
 }
 
 fn home() -> Result<PathBuf, String> {
@@ -112,125 +143,98 @@ fn work_server_binary() -> Result<PathBuf, String> {
         .join(name))
 }
 
-fn announced_port(mut stdout: impl Read) -> Result<u16, String> {
-    let mut bytes = Vec::with_capacity(STARTUP_LINE_BYTES);
-    loop {
-        let mut next = [0u8; 1];
-        match stdout.read(&mut next) {
-            Ok(0) => return Err("The work server ended before announcing its port.".into()),
-            Ok(_) if next[0] == b'\n' => break,
-            Ok(_) if bytes.len() < STARTUP_LINE_BYTES => bytes.push(next[0]),
-            Ok(_) => return Err("The work server announcement is too large.".into()),
-            Err(_) => return Err("The work server announcement could not be read.".into()),
-        }
+async fn read_frame(input: &mut ChildStdout) -> Result<Vec<u8>, String> {
+    let mut header = [0u8; 4];
+    input
+        .read_exact(&mut header)
+        .await
+        .map_err(|_| "The work server pipe closed.")?;
+    let length = u32::from_be_bytes(header) as usize;
+    if length == 0 || length > MAX_FRAME_BYTES {
+        return Err("The work server frame is invalid or too large.".into());
     }
-    let announcement: Startup =
-        serde_json::from_slice(&bytes).map_err(|_| "The work server announcement is invalid.")?;
-    if announcement.port == 0 {
-        return Err("The work server announced an invalid port.".into());
-    }
-    Ok(announcement.port)
+    let mut body = vec![0u8; length];
+    input
+        .read_exact(&mut body)
+        .await
+        .map_err(|_| "The work server response was incomplete.")?;
+    Ok(body)
 }
 
-fn complete_bootstrap(child: &mut Child, secret: &[u8; 32]) -> Result<u16, String> {
-    let stdin = child
-        .stdin
-        .as_mut()
-        .ok_or("The work server bootstrap channel is unavailable.")?;
-    let mut frame = [0u8; 40];
-    frame[..32].copy_from_slice(secret);
-    frame[32..].copy_from_slice(PARENT_FRAME);
-    stdin
-        .write_all(&frame)
-        .map_err(|_| "Could not deliver the work service secret.")?;
-    let stdout: ChildStdout = child
-        .stdout
-        .take()
-        .ok_or("The work server startup channel is unavailable.")?;
-    let (send, receive) = mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = send.send(announced_port(stdout));
-    });
-    let port = receive
-        .recv_timeout(STARTUP_TIMEOUT)
-        .map_err(|_| "The work server did not announce a port in time.")??;
-    if child
-        .try_wait()
-        .map_err(|_| "Could not inspect the work server process.")?
-        .is_some()
-    {
-        return Err("The work server exited during startup.".into());
+async fn write_frame(input: &mut ChildStdin, request: &Request) -> Result<(), String> {
+    let body = serde_json::to_vec(request).map_err(|_| "The work request could not be encoded.")?;
+    if body.is_empty() || body.len() > MAX_FRAME_BYTES {
+        return Err("The work request is too large.".into());
     }
-    Ok(port)
+    input
+        .write_all(&(body.len() as u32).to_be_bytes())
+        .await
+        .map_err(|_| "The work server pipe closed.")?;
+    input
+        .write_all(&body)
+        .await
+        .map_err(|_| "The work server pipe closed.")?;
+    input
+        .flush()
+        .await
+        .map_err(|_| "The work server pipe closed.".into())
 }
 
-fn spawn_work_server(path: &Path) -> Result<OwnedWorkChild, String> {
-    let mut secret = [0u8; 32];
-    getrandom::fill(&mut secret).map_err(|_| "Could not generate a work service secret.")?;
+async fn spawn_work_server(path: &Path) -> Result<OwnedWorkChild, String> {
     let mut child = Command::new(work_server_binary()?)
         .arg("--home")
         .arg(path)
-        .args(["--port", "0", "--watch-parent-stdin"])
+        .arg("--stdio")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .spawn()
         .map_err(|_| "Could not start the local work server.")?;
-    let port = match complete_bootstrap(&mut child, &secret) {
-        Ok(port) => port,
-        Err(error) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(error);
+    let started = async {
+        let input = child
+            .stdin
+            .take()
+            .ok_or("The work server input channel is unavailable.")?;
+        let mut output = child
+            .stdout
+            .take()
+            .ok_or("The work server output channel is unavailable.")?;
+        let ready = timeout(STARTUP_TIMEOUT, read_frame(&mut output))
+            .await
+            .map_err(|_| "The work server did not become ready in time.")??;
+        let announcement: Startup = serde_json::from_slice(&ready)
+            .map_err(|_| "The work server readiness frame is invalid.")?;
+        if !announcement.ready {
+            return Err("The work server did not become ready.".into());
         }
-    };
-    let parent_pipe = match child.stdin.take() {
-        Some(pipe) => pipe,
-        None => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("The work server parent channel is unavailable.".into());
+        if child
+            .try_wait()
+            .map_err(|_| "Could not inspect the work server process.")?
+            .is_some()
+        {
+            return Err("The work server exited during startup.".into());
+        }
+        Ok((input, output))
+    }
+    .await;
+    let (input, output) = match started {
+        Ok(pipes) => pipes,
+        Err(error) => {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            return Err(error);
         }
     };
     Ok(OwnedWorkChild {
         child,
-        parent_pipe: Some(parent_pipe),
-        origin: format!("http://127.0.0.1:{port}"),
-        token: HEXLOWER.encode(&secret),
+        input,
+        output,
     })
 }
 
-fn local_client() -> Result<Client, String> {
-    Client::builder()
-        .no_proxy()
-        .redirect(Policy::none())
-        .timeout(Duration::from_secs(10))
-        .build()
-        .map_err(|_| "Could not initialize the local work client.".into())
-}
-
-async fn bounded_body(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
-    let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "The work service response failed.")?
-    {
-        if chunk.len() > MAX_RESPONSE_BYTES - body.len() {
-            return Err("The work service response is too large.".into());
-        }
-        body.extend_from_slice(&chunk);
-    }
-    Ok(body)
-}
-
 impl WorkRuntime {
-    async fn request<T: DeserializeOwned>(
-        &self,
-        method: Method,
-        route: String,
-        body: Option<serde_json::Value>,
-    ) -> Result<T, String> {
+    async fn request<T: DeserializeOwned>(&self, request: Request) -> Result<T, String> {
         let mut slot = self.child.lock().await;
         if let Some(owned) = slot.as_mut()
             && owned
@@ -242,50 +246,54 @@ impl WorkRuntime {
             *slot = None;
         }
         if slot.is_none() {
-            let path = home()?;
-            *slot = Some(
-                tokio::task::spawn_blocking(move || spawn_work_server(&path))
-                    .await
-                    .map_err(|_| "Could not finish work server startup.")??,
-            );
+            *slot = Some(spawn_work_server(&home()?).await?);
         }
         let owned = slot.as_mut().ok_or("The work server is unavailable.")?;
-        let client = local_client()?;
-        let mut request = client
-            .request(method, format!("{}{}", owned.origin, route))
-            .header("x-decepticon-work-auth", &owned.token);
-        if let Some(body) = body {
-            request = request.json(&body);
+        let response = timeout(REQUEST_TIMEOUT, async {
+            write_frame(&mut owned.input, &request).await?;
+            read_frame(&mut owned.output).await
+        })
+        .await;
+        let bytes = match response {
+            Ok(Ok(bytes)) => bytes,
+            _ => {
+                if let Some(owned) = slot.take() {
+                    stop_child(owned).await;
+                }
+                return Err(
+                    "The work server request failed; check work state before retrying.".into(),
+                );
+            }
+        };
+        let reply: Reply<T> = match serde_json::from_slice(&bytes) {
+            Ok(reply) => reply,
+            Err(_) => {
+                if let Some(owned) = slot.take() {
+                    stop_child(owned).await;
+                }
+                return Err("The work server response was invalid.".into());
+            }
+        };
+        match (reply.ok, reply.error) {
+            (Some(ok), None) => Ok(ok),
+            (None, Some(error)) => Err(format!("The work server returned {}.", error.code)),
+            _ => {
+                if let Some(owned) = slot.take() {
+                    stop_child(owned).await;
+                }
+                Err("The work server response was invalid.".into())
+            }
         }
-        let response = request
-            .send()
-            .await
-            .map_err(|_| "The work server request failed; retry only after checking work state.")?;
-        let status = response.status();
-        let bytes = bounded_body(response).await?;
-        if !status.is_success() {
-            let code = serde_json::from_slice::<ErrorView>(&bytes)
-                .map(|error| match error.code.as_str() {
-                    "invalid_input" | "request_conflict" | "needs_attention" | "storage_error"
-                    | "invalid_page" | "not_found" | "unauthorized" | "body_too_large" => {
-                        error.code
-                    }
-                    _ => "unknown_error".into(),
-                })
-                .unwrap_or_else(|_| "unknown_error".into());
-            return Err(format!("The work server returned {status}: {code}."));
-        }
-        serde_json::from_slice(&bytes).map_err(|_| "The work server response was invalid.".into())
     }
 }
 
-fn work_route(id: &str, suffix: &str) -> Result<String, String> {
+fn work_id(id: &str) -> Result<String, String> {
     let uuid = id.strip_prefix("work-").ok_or("Invalid work ID.")?;
     let parsed = Uuid::parse_str(uuid).map_err(|_| "Invalid work ID.")?;
     if parsed.to_string() != uuid {
         return Err("Invalid work ID.".into());
     }
-    Ok(format!("/v1/works/{id}{suffix}"))
+    Ok(id.to_owned())
 }
 
 #[tauri::command]
@@ -295,11 +303,10 @@ pub(crate) async fn work_create(
     first_message: String,
 ) -> Result<WorkView, String> {
     runtime
-        .request(
-            Method::POST,
-            "/v1/works".into(),
-            Some(serde_json::json!({ "request_id": request_id, "first_message": first_message })),
-        )
+        .request(Request::Create {
+            request_id,
+            first_message,
+        })
         .await
 }
 
@@ -312,13 +319,7 @@ pub(crate) async fn work_list(
     if !(1..=100).contains(&limit) {
         return Err("Work page limit must be between 1 and 100.".into());
     }
-    runtime
-        .request(
-            Method::GET,
-            format!("/v1/works?offset={offset}&limit={limit}"),
-            None,
-        )
-        .await
+    runtime.request(Request::List { offset, limit }).await
 }
 
 #[tauri::command]
@@ -326,9 +327,7 @@ pub(crate) async fn work_get(
     runtime: State<'_, WorkRuntime>,
     id: String,
 ) -> Result<WorkView, String> {
-    runtime
-        .request(Method::GET, work_route(&id, "")?, None)
-        .await
+    runtime.request(Request::Get { id: work_id(&id)? }).await
 }
 
 #[tauri::command]
@@ -337,7 +336,7 @@ pub(crate) async fn work_first_message(
     id: String,
 ) -> Result<FirstMessageView, String> {
     runtime
-        .request(Method::GET, work_route(&id, "/first-message")?, None)
+        .request(Request::FirstMessage { id: work_id(&id)? })
         .await
 }
 
@@ -347,7 +346,7 @@ pub(crate) async fn work_provision(
     id: String,
 ) -> Result<WorkView, String> {
     runtime
-        .request(Method::POST, work_route(&id, "/provision")?, None)
+        .request(Request::Provision { id: work_id(&id)? })
         .await
 }
 
@@ -357,86 +356,86 @@ mod tests {
     use std::time::Instant;
 
     #[test]
-    fn startup_rejects_zero_port_and_extra_fields() {
-        assert_eq!(announced_port(&b"{\"port\":43120}\n"[..]).unwrap(), 43120);
-        assert!(announced_port(&b"{\"port\":0}\n"[..]).is_err());
-        assert!(announced_port(&b"{\"port\":43120,\"token\":\"x\"}\n"[..]).is_err());
-        assert!(announced_port(&b"{\"port\":43120"[..]).is_err());
-        assert!(announced_port(&[b'x'; STARTUP_LINE_BYTES + 1][..]).is_err());
-    }
-
-    #[test]
-    fn work_route_rejects_url_metacharacters() {
-        assert!(work_route("work-550e8400-e29b-41d4-a716-446655440000", "").is_ok());
-        assert!(work_route("work-550e8400-e29b-41d4-a716-446655440000/../", "").is_err());
-        assert!(work_route("work-550E8400-e29b-41d4-a716-446655440000", "").is_err());
+    fn work_id_rejects_metacharacters() {
+        assert!(work_id("work-550e8400-e29b-41d4-a716-446655440000").is_ok());
+        assert!(work_id("work-550e8400-e29b-41d4-a716-446655440000/../").is_err());
+        assert!(work_id("work-550E8400-e29b-41d4-a716-446655440000").is_err());
     }
 
     #[tokio::test]
     #[ignore = "set DECEPTICON_WORK_SERVER_BIN to the built work_server binary"]
-    async fn real_child_keeps_secret_private_and_recovers_work() {
+    async fn real_child_stdio_flow_and_pipe_lifetime() {
         assert!(std::env::var_os("DECEPTICON_WORK_SERVER_BIN").is_some());
         let path = std::env::temp_dir().join(format!("decepticon-tauri-work-{}", Uuid::new_v4()));
         std::fs::create_dir(&path).unwrap();
-        let owned = spawn_work_server(&path).unwrap();
-        let origin = owned.origin.clone();
-        let client = local_client().unwrap();
-        let denied = client
-            .get(format!("{origin}/v1/works"))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(denied.status(), reqwest::StatusCode::UNAUTHORIZED);
         let runtime = WorkRuntime {
-            child: Mutex::new(Some(owned)),
+            child: Mutex::new(Some(spawn_work_server(&path).await.unwrap())),
         };
         let created: WorkView = runtime
-            .request(
-                Method::POST,
-                "/v1/works".into(),
-                Some(
-                    serde_json::json!({"request_id":"first", "first_message":"Assess example.com"}),
-                ),
-            )
+            .request(Request::Create {
+                request_id: "first".into(),
+                first_message: "Assess example.com".into(),
+            })
             .await
             .unwrap();
         assert_eq!(created.state, WorkState::Provisioning);
         let recovered: WorkView = runtime
-            .request(Method::GET, work_route(&created.id, "").unwrap(), None)
+            .request(Request::Get {
+                id: created.id.clone(),
+            })
             .await
             .unwrap();
         assert_eq!(recovered, created);
-        drop(runtime);
-        let owned = spawn_work_server(&path).unwrap();
-        let restarted = WorkRuntime {
-            child: Mutex::new(Some(owned)),
-        };
-        let after_restart: WorkView = restarted
-            .request(Method::GET, work_route(&created.id, "").unwrap(), None)
+        let listed: Vec<WorkView> = runtime
+            .request(Request::List {
+                offset: 0,
+                limit: 10,
+            })
             .await
             .unwrap();
-        assert_eq!(after_restart, created);
-        drop(restarted);
-
-        let mut watched = spawn_work_server(&path).unwrap();
-        watched.parent_pipe.take();
+        assert_eq!(listed, vec![created]);
+        let message: FirstMessageView = runtime
+            .request(Request::FirstMessage {
+                id: recovered.id.clone(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(message.content, "Assess example.com");
+        let prepared: WorkView = runtime
+            .request(Request::Provision {
+                id: recovered.id.clone(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(prepared.state, WorkState::Interviewing);
+        let mut owned = runtime.child.lock().await.take().unwrap();
+        owned.input.shutdown().await.unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            if let Some(status) = watched.child.try_wait().unwrap() {
-                assert!(
-                    status.success(),
-                    "work server failed after parent pipe closed"
-                );
+            if let Some(status) = owned.child.try_wait().unwrap() {
+                assert!(status.success(), "work server failed after pipe close");
                 break;
             }
             assert!(
                 Instant::now() < deadline,
-                "work server survived its parent pipe"
+                "server survived parent pipe close"
             );
-            std::thread::sleep(Duration::from_millis(20));
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        drop(watched);
-        drop(spawn_work_server(&path).unwrap());
+        drop(owned);
+        let restarted = spawn_work_server(&path).await.unwrap();
+        let runtime = WorkRuntime {
+            child: Mutex::new(Some(restarted)),
+        };
+        let after_restart: WorkView = runtime
+            .request(Request::Get { id: recovered.id })
+            .await
+            .unwrap();
+        assert_eq!(after_restart, prepared);
+        let mut final_child = runtime.child.lock().await.take().unwrap();
+        final_child.input.shutdown().await.unwrap();
+        final_child.child.wait().await.unwrap();
+        drop(runtime);
         std::fs::remove_dir_all(&path).unwrap();
     }
 }
