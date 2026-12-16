@@ -209,6 +209,7 @@ fn main() {
             verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
+            observation: decepticon_quantum_runtime::GraphObservationPolicy::LegacyWorkspaceFile,
             kg,
             budget: budget.clone(),
         };

@@ -2,10 +2,12 @@
 
 use crate::{
     AgentBuild,
-    agent::prompt,
+    agent::{
+        GraphObservationPolicy, build_agent_with_kg_observed, build_agent_with_ops_observed,
+        build_delegated_agent_with_kg_observed, prompt,
+    },
     attack_lookup,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent_with_kg, build_agent_with_ops, build_delegated_agent_with_kg,
     kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     research::{
@@ -53,6 +55,7 @@ pub struct SpecialistEnvironment {
     pub verification_tool: Option<ToolRef>,
     pub browser_tools: Vec<ToolRef>,
     pub sandbox_notification: Option<MiddlewareRef>,
+    pub observation: GraphObservationPolicy,
 
     pub kg: Option<Arc<KgGraphServices>>,
     pub budget: BudgetEnvironment,
@@ -82,7 +85,7 @@ impl CoordinatorEnvironment {
             self.assignment.primary.clone(),
             self.assignment.fallbacks.clone(),
         );
-        build_agent_with_ops(
+        build_agent_with_ops_observed(
             AgentBuild {
                 model: self.model.clone(),
                 role: "decepticon".into(),
@@ -105,6 +108,7 @@ impl CoordinatorEnvironment {
                 ))),
             },
             self.ops_notification.clone(),
+            self.specialists.observation,
         )
     }
 }
@@ -361,9 +365,9 @@ impl SpecialistEnvironment {
             ))),
         };
         if delegated {
-            build_delegated_agent_with_kg(options, name, kg_context)
+            build_delegated_agent_with_kg_observed(options, name, kg_context, self.observation)
         } else {
-            build_agent_with_kg(options, kg_context)
+            build_agent_with_kg_observed(options, kg_context, self.observation)
         }
     }
 }

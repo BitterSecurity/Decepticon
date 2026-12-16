@@ -46,6 +46,6 @@ pub mod workflow;
 pub mod workspace;
 
 pub use agent::{
-    AgentBuild, build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
-    build_delegated_agent, build_delegated_agent_with_kg,
+    AgentBuild, GraphObservationPolicy, build_agent, build_agent_with_kg, build_agent_with_ops,
+    build_autohunt_agent, build_delegated_agent, build_delegated_agent_with_kg,
 };
