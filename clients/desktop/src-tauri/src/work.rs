@@ -189,6 +189,17 @@ enum Request {
     RoeApproval {
         id: String,
     },
+    RunObserve {
+        id: String,
+        after_sequence: i64,
+        limit: u32,
+    },
+}
+
+#[derive(Deserialize, Serialize)]
+struct RunObservationView {
+    run: Option<serde_json::Value>,
+    events: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -538,6 +549,19 @@ pub(crate) async fn work_roe_approval(
         .request(Request::RoeApproval { id: work_id(&id)? })
         .await?;
     Ok(status.approval)
+}
+
+#[tauri::command]
+pub(crate) async fn work_run_observe(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    after_sequence: i64,
+    limit: u32,
+) -> Result<RunObservationView, String> {
+    if after_sequence < 0 || !(1..=4).contains(&limit) {
+        return Err("Invalid run event page.".into());
+    }
+    runtime.request(Request::RunObserve { id: work_id(&id)?, after_sequence, limit }).await
 }
 
 #[cfg(test)]

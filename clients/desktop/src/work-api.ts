@@ -12,6 +12,21 @@ export type ScopeDraft = {
 };
 export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null; context_turn_sequence: number | null };
 export type RoeApproval = { candidate_id: string; sha256: string; policy_sha256: string; publication_state: "pending" | "approved" | "needs_attention" };
+export type RunSnapshot = { intent_id: string; generation: string | null; state: "pending" | "claimed" | "needs_attention" | "ended" };
+export type RunEventData =
+  | { type: "assistant"; role: string; text: string }
+  | { type: "progress"; role: string; summary: string }
+  | { type: "finding"; id: string; title: string; severity: string }
+  | { type: "evidence"; id: string; label: string }
+  | { type: "status"; state: string };
+export type RunEvent = { sequence: number; data: RunEventData; created_at: string };
+export type RunObservation = { run: RunSnapshot | null; events: RunEvent[] };
+
+export async function observeRun(id: string, afterSequence = 0, limit = 4): Promise<RunObservation> {
+  if (nativeDesktop()) return invoke<RunObservation>("work_run_observe", { id, afterSequence, limit });
+  requireDemo();
+  return { run: null, events: [] };
+}
 
 type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[]; candidate?: RoeCandidate };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
