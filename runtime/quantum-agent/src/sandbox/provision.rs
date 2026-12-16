@@ -166,19 +166,17 @@ pub(crate) async fn ensure_bound_sandbox(
     compiled: &SandboxPolicy,
 ) -> Result<VerifiedRuntime, String> {
     let existing = get_sandbox(client, name, workspace).await?;
-    if let Some(existing) = &existing {
-        if let Some(owner) = owner {
-            let labels = &existing
-                .metadata
-                .as_ref()
-                .ok_or("OpenShell sandbox has no metadata")?
-                .labels;
-            if labels.get(WORK_LABEL).map(String::as_str) != Some(owner)
-                || labels.get(KIND_LABEL).map(String::as_str) != Some(ENGAGEMENT_KIND)
-                || labels.get(BINDING_LABEL).map(String::as_str) != Some(binding_digest)
-            {
-                return Err("OpenShell sandbox ownership does not match the work".into());
-            }
+    if let (Some(existing), Some(owner)) = (&existing, owner) {
+        let labels = &existing
+            .metadata
+            .as_ref()
+            .ok_or("OpenShell sandbox has no metadata")?
+            .labels;
+        if labels.get(WORK_LABEL).map(String::as_str) != Some(owner)
+            || labels.get(KIND_LABEL).map(String::as_str) != Some(ENGAGEMENT_KIND)
+            || labels.get(BINDING_LABEL).map(String::as_str) != Some(binding_digest)
+        {
+            return Err("OpenShell sandbox ownership does not match the work".into());
         }
     }
     if existing.is_none() {

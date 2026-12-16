@@ -109,10 +109,10 @@ impl LocalBindingResolver {
             policy_hash: policy.compiled.canonical_hash.clone(),
             approval_hash: policy.approval_hash.clone(),
         };
-        if state.as_ref().is_some_and(|(old, _)| old != &key) {
-            if let Some((_, old)) = state.take() {
-                old.transport.close();
-            }
+        if state.as_ref().is_some_and(|(old, _)| old != &key)
+            && let Some((_, old)) = state.take()
+        {
+            old.transport.close();
         }
         let path = policy
             .workspace
@@ -138,14 +138,15 @@ impl LocalBindingResolver {
                 return Err(error);
             }
         };
-        if let Some((_, current)) = state.as_ref() {
-            if observed_id.as_deref()
-                != Some(current.source.initial_receipt().await.sandbox_id.as_str())
-            {
-                if let Some((_, old)) = state.take() {
-                    old.transport.close();
-                }
+        let current_matches = match state.as_ref() {
+            Some((_, current)) => {
+                observed_id.as_deref()
+                    == Some(current.source.initial_receipt().await.sandbox_id.as_str())
             }
+            None => true,
+        };
+        if !current_matches && let Some((_, old)) = state.take() {
+            old.transport.close();
         }
         let binding = if let Some((old, current)) = state.as_ref() {
             if old == &key {
