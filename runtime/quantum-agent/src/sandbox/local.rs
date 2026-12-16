@@ -1,7 +1,7 @@
 //! Trusted local RoE-to-OpenShell binding assembly.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use openshell_sdk::OpenShellClient;
@@ -10,10 +10,10 @@ use super::admission::LocalAdmissionSource;
 use super::client::SandboxDaemonClient;
 use super::daemon::start_managed_daemon;
 use super::provision::ensure_policy_sandbox;
-use super::retirement::reconcile;
+use super::retirement::{reconcile, retire_all};
 use super::roe::{
-    PolicyOptions, WorkspacePolicy, read_workspace_policy, sandbox_binding_digest, sandbox_name,
-    work_owner_digest,
+    PolicyOptions, WorkspacePolicy, engagement_workspace, read_workspace_policy,
+    sandbox_binding_digest, sandbox_name, work_owner_digest,
 };
 use super::transport::OpenShellTransport;
 
@@ -43,6 +43,21 @@ pub struct LocalBindingResolver {
 }
 
 impl LocalBindingResolver {
+    async fn retire_work(
+        &self,
+        path: &Path,
+        state: &mut Option<(BindingKey, Arc<LocalBinding>)>,
+    ) -> Result<(), String> {
+        if let Some((_, old)) = state.take() {
+            old.transport.close();
+        }
+        let path = path
+            .to_str()
+            .ok_or("OpenShell workspace path is not UTF-8")?;
+        let owner = work_owner_digest(path)?;
+        retire_all(&self.client, &self.openshell_workspace, &owner).await
+    }
+
     pub fn new(
         client: OpenShellClient,
         openshell_workspace: String,
@@ -62,17 +77,31 @@ impl LocalBindingResolver {
     }
 
     pub async fn resolve(&self, workspace_path: &str) -> Result<Arc<LocalBinding>, String> {
-        let initial = read_workspace_policy(workspace_path, &self.options)?;
+        let (canonical, invalid_path) = engagement_workspace(workspace_path)?;
         let cell = {
             let mut cells = self.work_cells.lock().await;
             cells
-                .entry(initial.workspace.clone())
+                .entry(canonical.clone())
                 .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(None)))
                 .clone()
         };
         let mut state = cell.lock().await;
-        let policy = read_workspace_policy(workspace_path, &self.options)?;
-        if policy.workspace != initial.workspace {
+        if invalid_path {
+            self.retire_work(&canonical, &mut state).await?;
+            return Err(
+                "OpenShell engagement workspace path contains a symlink or inaccessible component"
+                    .into(),
+            );
+        }
+        let policy = match read_workspace_policy(workspace_path, &self.options) {
+            Ok(policy) => policy,
+            Err(error) => {
+                self.retire_work(&canonical, &mut state).await?;
+                return Err(error);
+            }
+        };
+        if policy.workspace != canonical {
+            self.retire_work(&canonical, &mut state).await?;
             return Err("OpenShell workspace changed while resolving its binding".into());
         }
         let key = BindingKey {
@@ -138,15 +167,13 @@ impl LocalBindingResolver {
             fresh
         };
         if let Err(error) = binding.source.verify_current().await {
-            binding.transport.close();
-            *state = None;
+            self.retire_work(&canonical, &mut state).await?;
             return Err(error);
         }
         let final_policy = match read_workspace_policy(workspace_path, &self.options) {
             Ok(policy) => policy,
             Err(error) => {
-                binding.transport.close();
-                *state = None;
+                self.retire_work(&canonical, &mut state).await?;
                 return Err(error);
             }
         };
@@ -154,9 +181,12 @@ impl LocalBindingResolver {
             || final_policy.compiled.canonical_hash != key.policy_hash
             || final_policy.approval_hash != key.approval_hash
         {
-            binding.transport.close();
-            *state = None;
+            self.retire_work(&canonical, &mut state).await?;
             return Err("OpenShell RoE changed while resolving its binding".into());
+        }
+        if engagement_workspace(workspace_path)?.1 {
+            self.retire_work(&canonical, &mut state).await?;
+            return Err("OpenShell engagement workspace path changed during binding".into());
         }
         Ok(binding)
     }

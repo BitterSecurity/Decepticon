@@ -29,6 +29,23 @@ Reject ambiguous legacy engagement sandboxes without an owner label with an
 operator-visible sandbox name. A failed retirement stays closed and retries
 from a fresh gateway observation on the next resolve.
 
+Policy reads occur after obtaining the stable work path's lock. If the RoE is
+removed or invalid, the resolver closes cached admission and retires every
+provably owned generation before returning the policy error. The same cleanup
+follows a final policy reread or admission verification failure. An unrelated
+legacy sandbox still causes an error, but cannot prevent retirement of
+known-owned generations during either invalid-policy cleanup or normal RoE
+rotation. It is never deleted automatically, and no replacement is admitted
+while that ambiguity remains.
+
+Engagement workspace identity uses the lexical absolute path and rejects
+symlink components, including dangling links. This keeps the work-owner label
+stable when a workspace disappears. Installations that previously supplied an
+engagement through a symlink must switch to the real path and review any legacy
+unowned sandbox manually. Public-web path handling is unchanged. Retirement
+attempts every provably owned stale generation even if one delete or wait
+fails; any failure still blocks new admission.
+
 The design compared this lifecycle with a fixed sandbox name per work. A fixed
 name leaves deletion races, in-flight execution and legacy ownership unresolved.
 The two independent design candidates converged on the lifecycle above.
@@ -41,7 +58,9 @@ available under the session's inherited-model pstack settings.
 Source includes ownership, inventory-identity and creation-label regression
 tests. A deterministic fake gateway exercises two stale generations, delayed
 deletion acceptance, unrelated/public-web preservation, a failed deletion
-wait, and gateway-only reconciliation re-entry. Rustfmt and
+wait, gateway-only reconciliation re-entry, normal rotation alongside
+unrelated legacy, and retire-all cleanup for invalid policy with unrelated
+legacy and uncertain deletion. Rustfmt and
 `git diff --check` passed. The affected Cargo check was
 attempted through `scripts/dev-rust.sh --focused` and returned exit 75:
 Windows C: had 3.8 GiB free, below the shared coordinator's 5 GiB minimum;

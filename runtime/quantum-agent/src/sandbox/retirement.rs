@@ -64,10 +64,9 @@ fn owned_sandboxes<'a>(
             && labels.contains_key(BINDING_LABEL)
             && !labels.contains_key(WORK_LABEL)
         {
-            return Err(format!(
-                "Legacy OpenShell engagement sandbox {} lacks work ownership; operator cleanup is required",
-                metadata.name
-            ));
+            // Retire provably owned generations first. Report this ambiguity
+            // after reconciliation, before admitting any replacement.
+            continue;
         }
         if metadata.name == desired && labels.get(WORK_LABEL).map(String::as_str) != Some(owner) {
             return Err("OpenShell desired sandbox name belongs to another owner".into());
@@ -106,6 +105,14 @@ pub(crate) async fn reconcile(
         binding,
     )
     .await
+}
+
+pub(crate) async fn retire_all(
+    client: &OpenShellClient,
+    workspace: &str,
+    owner: &str,
+) -> Result<(), String> {
+    retire_all_gateway(&SdkGateway { client, workspace }, workspace, owner).await
 }
 
 trait Gateway: Sync {
@@ -186,6 +193,17 @@ async fn reconcile_gateway<G: Gateway>(
             })
             .collect();
         if stale.is_empty() {
+            if let Some(legacy) = observed.iter().find_map(|sandbox| {
+                let meta = sandbox.metadata.as_ref()?;
+                (meta.name.starts_with("dcpt-")
+                    && meta.labels.contains_key(BINDING_LABEL)
+                    && !meta.labels.contains_key(WORK_LABEL))
+                .then_some(meta.name.as_str())
+            }) {
+                return Err(format!(
+                    "Legacy OpenShell engagement sandbox {legacy} lacks work ownership; operator cleanup is required"
+                ));
+            }
             return Ok(observed
                 .iter()
                 .find(|sandbox| {
@@ -196,17 +214,40 @@ async fn reconcile_gateway<G: Gateway>(
                 })
                 .and_then(|sandbox| sandbox.metadata.as_ref().map(|meta| meta.id.clone())));
         }
+        let mut failures = Vec::new();
         for sandbox in stale {
             let id = &sandbox.metadata.as_ref().unwrap().id;
             let name = &sandbox.metadata.as_ref().unwrap().name;
-            let deleted = gateway.delete(name).await?;
-            if deleted.as_deref().is_some_and(|actual| actual != id) {
-                return Err("OpenShell deletion targeted another sandbox generation".into());
+            match gateway.delete(name).await {
+                Ok(deleted) if deleted.as_deref().is_some_and(|actual| actual != id) => {
+                    failures
+                        .push("OpenShell deletion targeted another sandbox generation".to_string());
+                }
+                Ok(_) => {
+                    if let Err(error) = gateway.wait_deleted(name).await {
+                        failures.push(error);
+                    }
+                }
+                Err(error) => failures.push(error),
             }
-            gateway.wait_deleted(name).await?;
+        }
+        if let Some(first) = failures.first() {
+            return Err(format!(
+                "OpenShell retirement failed for {} owned sandbox(es): {first}",
+                failures.len()
+            ));
         }
     }
     Err("OpenShell owned sandbox inventory did not converge".into())
+}
+
+async fn retire_all_gateway<G: Gateway>(
+    gateway: &G,
+    workspace: &str,
+    owner: &str,
+) -> Result<(), String> {
+    reconcile_gateway(gateway, workspace, owner, "", "").await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -235,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_legacy_collision_and_ambiguous_inventory() {
+    fn defers_legacy_report_but_rejects_collisions_and_ambiguity() {
         assert!(
             owned_sandboxes(
                 &[sandbox("dcpt-old", "1", None)],
@@ -244,7 +285,8 @@ mod tests {
                 "dcpt-new",
                 "desired"
             )
-            .is_err()
+            .unwrap()
+            .is_empty()
         );
         assert!(
             owned_sandboxes(
@@ -297,6 +339,7 @@ mod tests {
         accepted_gate: Arc<Semaphore>,
         deletion_gate: Arc<Semaphore>,
         fail_wait: bool,
+        fail_wait_name: Option<&'static str>,
     }
 
     impl FakeGateway {
@@ -307,6 +350,7 @@ mod tests {
                 accepted_gate: Arc::new(Semaphore::new(0)),
                 deletion_gate: Arc::new(Semaphore::new(0)),
                 fail_wait,
+                fail_wait_name: None,
             }
         }
     }
@@ -327,7 +371,7 @@ mod tests {
                 .and_then(|item| item.metadata.as_ref().map(|meta| meta.id.clone())))
         }
         async fn wait_deleted(&self, name: &str) -> Result<(), String> {
-            if self.fail_wait {
+            if self.fail_wait || self.fail_wait_name == Some(name) {
                 return Err("deletion was not observed".into());
             }
             let permit = self
@@ -415,5 +459,117 @@ mod tests {
         );
         assert_eq!(gateway.accepted.lock().await.as_slice(), ["dcpt-old"]);
         assert_eq!(gateway.sandboxes.lock().await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn invalid_policy_retires_all_owned_even_with_unrelated_legacy() {
+        let gateway = FakeGateway::new(
+            vec![
+                sandbox("dcpt-owned-a", "a", Some("work")),
+                sandbox("dcpt-owned-b", "b", Some("work")),
+                sandbox("dcpt-legacy", "legacy", None),
+                sandbox("dcptw-public", "public", None),
+                sandbox("dcpt-foreign", "foreign", Some("other")),
+            ],
+            false,
+        );
+        gateway.deletion_gate.add_permits(2);
+        let error = retire_all_gateway(&gateway, "default", "work")
+            .await
+            .unwrap_err();
+        assert!(error.contains("dcpt-legacy"));
+        assert_eq!(
+            gateway.accepted.lock().await.as_slice(),
+            ["dcpt-owned-a", "dcpt-owned-b"]
+        );
+        let remaining = gateway.sandboxes.lock().await.clone();
+        assert_eq!(
+            remaining.len(),
+            3,
+            "legacy, public-web and foreign remain untouched"
+        );
+        assert!(remaining.iter().all(|item| {
+            item.metadata
+                .as_ref()
+                .is_some_and(|meta| meta.name != "dcpt-owned-a" && meta.name != "dcpt-owned-b")
+        }));
+    }
+
+    #[tokio::test]
+    async fn invalid_policy_with_uncertain_delete_never_reports_retirement() {
+        let gateway = FakeGateway::new(vec![sandbox("dcpt-owned", "old", Some("work"))], true);
+        assert!(
+            retire_all_gateway(&gateway, "default", "work")
+                .await
+                .is_err()
+        );
+        assert_eq!(gateway.sandboxes.lock().await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn invalid_policy_retires_owned_generation_without_legacy() {
+        let gateway = FakeGateway::new(
+            vec![
+                sandbox("dcpt-owned", "old", Some("work")),
+                sandbox("dcpt-foreign", "foreign", Some("other")),
+            ],
+            false,
+        );
+        gateway.deletion_gate.add_permits(1);
+        retire_all_gateway(&gateway, "default", "work")
+            .await
+            .unwrap();
+        let remaining = gateway.sandboxes.lock().await.clone();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].metadata.as_ref().unwrap().name, "dcpt-foreign");
+    }
+
+    #[tokio::test]
+    async fn normal_rotation_retires_owned_before_reporting_unrelated_legacy() {
+        let gateway = FakeGateway::new(
+            vec![
+                sandbox("dcpt-owned-old", "old", Some("work")),
+                sandbox("dcpt-unrelated-legacy", "legacy", None),
+                sandbox("dcptw-public", "public", None),
+            ],
+            false,
+        );
+        gateway.deletion_gate.add_permits(1);
+        let error = reconcile_gateway(&gateway, "default", "work", "dcpt-new", "desired")
+            .await
+            .unwrap_err();
+        assert!(error.contains("dcpt-unrelated-legacy"));
+        assert_eq!(gateway.accepted.lock().await.as_slice(), ["dcpt-owned-old"]);
+        let remaining = gateway.sandboxes.lock().await.clone();
+        assert_eq!(remaining.len(), 2);
+        assert!(remaining.iter().all(|item| {
+            item.metadata
+                .as_ref()
+                .is_some_and(|meta| meta.name != "dcpt-owned-old")
+        }));
+    }
+
+    #[tokio::test]
+    async fn failed_first_wait_does_not_skip_other_owned_generation() {
+        let mut gateway = FakeGateway::new(
+            vec![
+                sandbox("dcpt-old-a", "a", Some("work")),
+                sandbox("dcpt-old-b", "b", Some("work")),
+            ],
+            false,
+        );
+        gateway.fail_wait_name = Some("dcpt-old-a");
+        gateway.deletion_gate.add_permits(1);
+        let error = retire_all_gateway(&gateway, "default", "work")
+            .await
+            .unwrap_err();
+        assert!(error.contains("1 owned sandbox"));
+        assert_eq!(
+            gateway.accepted.lock().await.as_slice(),
+            ["dcpt-old-a", "dcpt-old-b"]
+        );
+        let remaining = gateway.sandboxes.lock().await.clone();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].metadata.as_ref().unwrap().name, "dcpt-old-a");
     }
 }
