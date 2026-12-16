@@ -17,20 +17,22 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import socket
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 from langchain_core.tools import tool
 
-from decepticon_core.types.roe import (
-    MachineEnforcement,
-    evaluate_target,
+from decepticon.tools.research._probe_tls import probe_tls_context
+from decepticon.tools.research._roe_gate import (
+    RoeRefused,
+    check_roe,
+    gated_get,
+    load_roe_rules,
 )
+from decepticon_core.types.roe import MachineEnforcement
 from decepticon_core.utils.logging import get_logger
 
 log = get_logger("research.ai_surface")
@@ -46,21 +48,6 @@ _USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/120.0.0.0 Safari/537.36"
 )
-
-
-def _probe_verify() -> bool | str:
-    """TLS verification for active probes.
-
-    Controlled via ``DECEPTICON_PROBE_VERIFY_TLS``. Defaults to
-    ``true``. Set to ``false`` when scanning targets with self-signed
-    or expired certificates.
-    """
-    val = os.environ.get("DECEPTICON_PROBE_VERIFY_TLS", "true").strip().lower()
-    if val in ("0", "false", "no", ""):
-        return False  # noqa: S501 — operator explicitly disabled via env var
-    if val in ("1", "true", "yes"):
-        return True
-    return val
 
 
 def _json_out(data: Any) -> str:
@@ -133,36 +120,11 @@ AI_KEY_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
 ]
 
 # ── RoE gating ──────────────────────────────────────────────────────────
+# Shared fail-closed gate (see _roe_gate.py): a missing, malformed, or
+# empty-scope plan/roe.json refuses egress before any probe.
 
-
-def _load_roe_rules() -> MachineEnforcement:
-    """Load engagement RoE machine-enforcement block."""
-    workspace = os.getenv("DECEPTICON_WORKSPACE_PATH", str(Path.cwd()))
-    roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement.from_dict({})
-    try:
-        with open(roe_path) as fh:
-            data = json.load(fh)
-        block = data.get("machine_enforcement", {})
-    except (json.JSONDecodeError, OSError):
-        return MachineEnforcement.from_dict({})
-    return MachineEnforcement.from_dict(block)
-
-
-def _check_roe(host: str) -> dict[str, Any] | None:
-    """Return an error dict if the host is refused, else None."""
-    rules = _load_roe_rules()
-    decision = evaluate_target(host, rules)
-    if not decision.allow:
-        log.warning("ai_surface: RoE refused %s (%s)", host, decision.reason_code)
-        return {
-            "scope": "refused",
-            "reason_code": decision.reason_code,
-            "reason_detail": decision.reason_detail,
-            "error": f"RoE refused egress to {host!r}: {decision.reason_detail}",
-        }
-    return None
+_load_roe_rules = load_roe_rules
+_check_roe = check_roe
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────
@@ -186,15 +148,19 @@ async def _tcp_connect(host: str, port: int, timeout: float = CONNECT_TIMEOUT_SE
 
 
 async def _http_probe(
-    client: httpx.AsyncClient, url: str
+    client: httpx.AsyncClient, url: str, rules: MachineEnforcement
 ) -> tuple[int, dict[str, str], str] | None:
-    """GET ``url`` and return (status, headers, body). None on failure."""
+    """GET ``url`` and return (status, headers, body). None on failure.
+
+    Redirect hops are re-evaluated against the RoE by ``gated_get``; a
+    refused hop is a failed probe, never a followed connection.
+    """
     try:
-        resp = await client.get(url)
+        resp = await gated_get(client, url, rules)
         headers = {k.lower(): v for k, v in resp.headers.items()}
         body = resp.text[:MAX_BODY_SCAN_CHARS]
         return resp.status_code, headers, body
-    except httpx.HTTPError:
+    except (httpx.HTTPError, RoeRefused):
         return None
 
 
@@ -297,8 +263,8 @@ async def ai_surface_scan(target: str) -> str:
     target. Performs TCP connect probes on known AI ports, HTTP fingerprinting
     on open ports, AI endpoint pattern matching, and JS/HTML key scanning.
 
-    Egress is gated on the engagement RoE — an out-of-scope host is refused
-    before any probe when the RoE is in ``enforce`` mode.
+    Egress is refused before any probe when the engagement RoE is
+    missing, empty, or does not allow the target host.
 
     Args:
         target: IP address or hostname to scan (e.g. ``10.0.0.1`` or
@@ -312,8 +278,9 @@ async def ai_surface_scan(target: str) -> str:
     if not host:
         return _json_out({"error": "empty target", "target": target})
 
-    # RoE gate
-    roe_err = _check_roe(host)
+    # RoE gate (loaded once; redirect hops re-use the same ruleset)
+    rules = _load_roe_rules()
+    roe_err = _check_roe(host, rules)
     if roe_err is not None:
         return _json_out({"target": target, **roe_err})
 
@@ -341,10 +308,10 @@ async def ai_surface_scan(target: str) -> str:
     http_ports = [p for p in open_ports if p["proto"] in ("http", "grpc")]
     if http_ports:
         async with httpx.AsyncClient(
-            follow_redirects=True,
+            follow_redirects=False,
             timeout=DEFAULT_TIMEOUT_SECONDS,
             headers={"User-Agent": _USER_AGENT},
-            verify=_probe_verify(),
+            verify=probe_tls_context(),
         ) as client:
             for port_info in http_ports:
                 port = port_info["port"]
@@ -352,7 +319,7 @@ async def ai_surface_scan(target: str) -> str:
                 base = f"{scheme}://{host}:{port}"
 
                 # Probe root
-                root_result = await _http_probe(client, base + "/")
+                root_result = await _http_probe(client, base + "/", rules)
                 if root_result is not None:
                     status, headers, body = root_result
                     port_info["http_status"] = status
@@ -383,7 +350,7 @@ async def ai_surface_scan(target: str) -> str:
                 ]
                 for ep_path in probe_paths:
                     ep_url = base + ep_path
-                    ep_result = await _http_probe(client, ep_url)
+                    ep_result = await _http_probe(client, ep_url, rules)
                     if ep_result is not None:
                         ep_status, ep_headers, _ = ep_result
                         classifications = _classify_url(ep_url)
@@ -416,7 +383,8 @@ async def ai_endpoint_classify(urls_json: str) -> str:
     which ones serve AI inference, model-serving, or ML pipeline endpoints.
 
     Matches each URL against known AI endpoint patterns and optionally probes
-    to confirm. Egress is gated on the engagement RoE.
+    to confirm. A missing, empty, or out-of-scope RoE refuses egress, and a
+    URL without a hostname is rejected instead of skipping the gate.
 
     Args:
         urls_json: JSON array of URL strings to classify, e.g.
@@ -435,24 +403,34 @@ async def ai_endpoint_classify(urls_json: str) -> str:
         return _json_out({"error": "expected a JSON array of URL strings"})
 
     endpoints: list[dict[str, Any]] = []
+    rules = _load_roe_rules()
 
     async with httpx.AsyncClient(
-        follow_redirects=True,
+        follow_redirects=False,
         timeout=DEFAULT_TIMEOUT_SECONDS,
         headers={"User-Agent": _USER_AGENT},
-        verify=_probe_verify(),
+        verify=probe_tls_context(),
     ) as client:
         for url in urls:
             if not isinstance(url, str):
                 continue
 
-            # RoE gate per host
+            # RoE gate per host; a hostless URL is rejected, never skipped.
             url_host = urlsplit(url).hostname or ""
-            if url_host:
-                roe_err = _check_roe(url_host)
-                if roe_err is not None:
-                    endpoints.append({"url": url, "type": "roe_refused", **roe_err})
-                    continue
+            if not url_host:
+                endpoints.append(
+                    {
+                        "url": url,
+                        "type": "invalid_url",
+                        "confirmed": False,
+                        "error": "URL has no hostname",
+                    }
+                )
+                continue
+            roe_err = _check_roe(url_host, rules)
+            if roe_err is not None:
+                endpoints.append({"url": url, "type": "roe_refused", **roe_err})
+                continue
 
             # Pattern classification
             classifications = _classify_url(url)
@@ -469,7 +447,7 @@ async def ai_endpoint_classify(urls_json: str) -> str:
                 continue
 
             # HTTP probe to confirm
-            probe = await _http_probe(client, url)
+            probe = await _http_probe(client, url, rules)
             for cls in classifications:
                 confirmed = False
                 service = None

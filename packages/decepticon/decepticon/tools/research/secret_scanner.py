@@ -29,6 +29,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 from langchain_core.tools import tool
 
+from decepticon.tools.research._roe_gate import engagement_roe_configured
 from decepticon.tools.research._state import _json
 
 DEFAULT_TIMEOUT = 8.0
@@ -168,22 +169,29 @@ async def validate_credential(pattern_name: str, secret: str) -> bool:
 
     Raises:
         KeyError: If no probe is registered for ``pattern_name``.
+        PermissionError: If the engagement has no configured, nonempty RoE scope.
         httpx.HTTPError: If the probe request fails at the transport layer.
     """
     probe = _VALIDATORS.get(pattern_name)
     if probe is None:
         raise KeyError(f"no validator registered for pattern: {pattern_name}")
+    if not engagement_roe_configured():
+        raise PermissionError("Live credential validation requires a configured engagement RoE")
     async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
         return await probe(client, secret)
 
 
 async def _classify(pattern_name: str, secret: str) -> str:
-    """Resolve the validation status for a single matched secret."""
-    if pattern_name not in _VALIDATORS:
+    """Resolve the validation status for a single matched secret.
+
+    Live probes are host egress with a found credential; without a
+    configured engagement RoE they do not run (fail-closed, issue #1446).
+    """
+    if pattern_name not in _VALIDATORS or not engagement_roe_configured():
         return "unvalidated"
     try:
         return "live" if await validate_credential(pattern_name, secret) else "dead"
-    except (httpx.HTTPError, ValueError, KeyError):
+    except (httpx.HTTPError, ValueError, KeyError, PermissionError):
         # Swallow probe failures and report the credential as unvalidated. We do
         # NOT log here: the exception can embed the request (and its secret), and
         # CodeQL conservatively treats any logging sink in this secret-handling
