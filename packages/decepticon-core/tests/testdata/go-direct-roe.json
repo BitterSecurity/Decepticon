@@ -1,0 +1,18 @@
+{
+  "engagement_name": "work-123",
+  "machine_enforcement": {
+    "in_scope": [
+      "example.test",
+      "app.example.test"
+    ],
+    "out_of_scope": [
+      "admin.example.test"
+    ],
+    "authorized_windows": [
+      {
+        "start": "2026-12-15T00:00:00Z",
+        "end": "2026-12-22T00:00:00Z"
+      }
+    ]
+  }
+}
