@@ -31,6 +31,7 @@ class CredentialMirror:
         self.provider = provider
         self.source = source_dir / "current.json"
         self.overlay = overlay_dir / "current.json"
+        self.pending = overlay_dir / "pending.json"
         self.lock = overlay_dir / ".refresh.lock"
         self.normalize = normalize
 
@@ -76,8 +77,22 @@ class CredentialMirror:
             raise self._error("selected host credential is invalid")
         return digest, normalized
 
-    def _effective(self) -> tuple[str, int, dict[str, Any]]:
+    def _effective(self, *, own_pending: bool = False) -> tuple[str, int, dict[str, Any]]:
         digest, source = self._source()
+        try:
+            pending_exists = self.pending.lstat()
+        except FileNotFoundError:
+            pending_exists = None
+        except OSError:
+            raise self._error("refresh transaction is inaccessible") from None
+        if pending_exists is not None:
+            if not stat.S_ISREG(pending_exists.st_mode):
+                raise self._error("refresh transaction is not a regular file")
+            pending = read_json_file(self.pending)
+            if pending is None or pending.get("version") != 1:
+                raise self._error("refresh transaction is malformed")
+            if pending.get("source_digest") == digest and not own_pending:
+                raise self._error("previous refresh has an uncertain result")
         try:
             if not stat.S_ISREG(self.overlay.lstat().st_mode):
                 raise self._error("refresh overlay is not a regular file")
@@ -132,8 +147,18 @@ class CredentialMirror:
             digest, revision, current = self._effective()
             if current != observed:
                 return current
+            transaction = {
+                "version": 1,
+                "source_digest": digest,
+                "revision": revision + 1,
+            }
+            # Commit the pending state before calling a provider that may
+            # rotate its refresh token. If the later overlay sync fails, a
+            # restarted worker must not fall back to an invalid old token.
+            if not write_json_atomic(self.pending, transaction):
+                raise self._error("refresh transaction could not be prepared")
             refreshed = provider_refresh(copy.deepcopy(current))
-            after_digest, after_revision, winner = self._effective()
+            after_digest, after_revision, winner = self._effective(own_pending=True)
             if after_digest != digest or after_revision != revision:
                 return winner
             state = {
@@ -144,6 +169,10 @@ class CredentialMirror:
             }
             if not write_json_atomic(self.overlay, state):
                 raise self._error("refreshed token could not be persisted")
+            try:
+                self.pending.unlink()
+            except OSError:
+                raise self._error("refresh transaction could not be completed") from None
             # An external host login may have arrived during the rename.
             # Re-read and let its changed source generation take precedence.
             return self._effective()[2]

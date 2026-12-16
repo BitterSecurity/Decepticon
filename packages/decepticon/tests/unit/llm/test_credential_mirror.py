@@ -17,12 +17,14 @@ sys.path.insert(0, str(_CONFIG_DIR))
 if "litellm" not in sys.modules:
     sys.modules["litellm"] = types.ModuleType("litellm")
 if not hasattr(sys.modules["litellm"], "AuthenticationError"):
+
     class _AuthenticationError(Exception):
         def __init__(self, message: str = "", **_: object) -> None:
             super().__init__(message)
 
     sys.modules["litellm"].AuthenticationError = _AuthenticationError
 
+from config import credential_mirror  # noqa: E402
 from config.credential_mirror import CredentialMirror  # noqa: E402
 
 
@@ -52,7 +54,9 @@ def test_refresh_survives_restart_and_host_relogin_wins(tmp_path: Path) -> None:
     publish(mirror.source.parent, {"token": "host-1"})
     observed = mirror.get()
     assert mirror.refresh(observed, lambda _: {"token": "proxy-2"}) == {"token": "proxy-2"}
-    restarted = CredentialMirror("Test", mirror.source.parent, mirror.overlay.parent, lambda raw: raw)
+    restarted = CredentialMirror(
+        "Test", mirror.source.parent, mirror.overlay.parent, lambda raw: raw
+    )
     assert restarted.get() == {"token": "proxy-2"}
     publish(mirror.source.parent, {"token": "host-3"})
     assert restarted.get() == {"token": "host-3"}
@@ -96,16 +100,32 @@ def test_concurrent_workers_only_refresh_once(tmp_path: Path) -> None:
     assert results == [{"token": "proxy-2"}] * 2
 
 
-def test_stale_mirror_and_failed_persist_fail_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_stale_mirror_and_failed_persist_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     mirror = store(tmp_path)
     publish(mirror.source.parent, {"token": "host-1"}, age_seconds=60)
     with pytest.raises(Exception, match="heartbeat is stale"):
         mirror.get()
     publish(mirror.source.parent, {"token": "host-1"})
-    monkeypatch.setattr("config.credential_mirror.write_json_atomic", lambda *_: False)
+    write = credential_mirror.write_json_atomic
+
+    def uncertain_publish(path: Path, state: dict) -> bool:
+        assert write(path, state)
+        return path != mirror.overlay
+
+    monkeypatch.setattr(credential_mirror, "write_json_atomic", uncertain_publish)
     with pytest.raises(Exception, match="could not be persisted"):
         mirror.refresh(mirror.get(), lambda _: {"token": "proxy-2"})
-    assert mirror.get() == {"token": "host-1"}
+    with pytest.raises(Exception, match="uncertain result"):
+        mirror.get()
+    restarted = CredentialMirror(
+        "Test", mirror.source.parent, mirror.overlay.parent, lambda raw: raw
+    )
+    with pytest.raises(Exception, match="uncertain result"):
+        restarted.get()
+    publish(mirror.source.parent, {"token": "host-3"})
+    assert restarted.get() == {"token": "host-3"}
 
 
 def test_corrupt_refresh_overlay_fails_closed(tmp_path: Path) -> None:

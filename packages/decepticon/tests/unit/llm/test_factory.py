@@ -129,18 +129,30 @@ class TestOAuthCredentialsPresent:
         monkeypatch.setenv("DECEPTICON_CODEX_MIRROR_SOURCE", str(source))
 
         def publish(payload, *, age=0, missing=False):
-            (source / "current.json").write_text(json.dumps({
-                "version": 1,
-                "payload": payload,
-                "missing": missing,
-                "checked_at": (datetime.now(UTC) - timedelta(seconds=age)).isoformat(),
-            }))
+            (source / "current.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "digest": "0" * 64,
+                        "payload": payload,
+                        "missing": missing,
+                        "checked_at": (datetime.now(UTC) - timedelta(seconds=age)).isoformat(),
+                    }
+                )
+            )
 
-        publish({"tokens": {"access_token": "selected"}})
+        publish(
+            {"tokens": {"access_token": "selected", "refresh_token": "refresh", "id_token": "id"}}
+        )
         assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is True
+        publish({"junk": 1})
+        assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is False
         publish({}, missing=True)
         assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is False
-        publish({"tokens": {"access_token": "selected"}}, age=60)
+        publish(
+            {"tokens": {"access_token": "selected", "refresh_token": "refresh", "id_token": "id"}},
+            age=60,
+        )
         assert _oauth_credentials_present(AuthMethod.OPENAI_OAUTH) is False
 
 

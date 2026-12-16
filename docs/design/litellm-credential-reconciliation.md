@@ -60,12 +60,18 @@ a private copy of the selected credential under `DECEPTICON_HOME`.
   Otherwise the host source wins and the old overlay is ignored.
 - A per-provider lock serializes refresh across LiteLLM workers. Under the
   lock, the handler rechecks source and overlay before calling the provider.
-  Before atomically publishing a provider response, it checks them again.
+  Before calling the provider, it durably writes a pending transaction marker
+  for the source digest. Before atomically publishing a provider response, it
+  checks the source and overlay again.
   A host change or another committed refresh causes the handler to discard
   its response and reload the winning credential. Failure to sync and publish
   an overlay is an authentication error; the handler must not report the
-  rotated token as a successful durable refresh.
-- A restarted proxy reads the source and overlay envelopes afresh. A missing
+  rotated token as a successful durable refresh. A matching pending marker
+  makes subsequent reads fail closed, including after proxy restart, because
+  the provider may have rotated its refresh token before persistence failed.
+  A later host publication with changed credential bytes changes the digest
+  and clears that uncertainty.
+- A restarted proxy reads the source, pending marker, and overlay envelopes afresh. A missing
   source, stale heartbeat, malformed envelope, or mismatched generation fails
   closed with a re-login or mirror diagnostic. No token bytes appear in the
   diagnostic.

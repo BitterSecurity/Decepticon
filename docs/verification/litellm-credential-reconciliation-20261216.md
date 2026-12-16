@@ -34,6 +34,17 @@ through the same LiteLLM proxy; it does not gain a second token store.
   on affected Python files.
 - Python model factory suite: 239 passed, including a stale direct file that
   must not override a newer mirror logout or stale heartbeat.
+- Independent review found an uncertain-write defect: a completed overlay
+  rename followed by directory-sync failure let the next request use a token
+  whose persistence had been reported as failed. A durable pending marker now
+  blocks that generation after failure and restart until host re-login. The
+  review also found that the factory admitted malformed mirror payloads and
+  that a running graph could keep a subscription route after host logout.
+  Payload shape validation and dispatch-time source checks address both.
+  The final combined affected Python suite passed 352 tests after these changes,
+  including configured and explicit fallback behavior after host logout.
+  Targeted BasedPyright reported 0 errors and 3 existing middleware-slot
+  attribute warnings.
 - `docker compose config --quiet` passed with a temporary empty `.env` for
   both default and named stack interpolation; the temporary file was removed.
 - Using the previously verified `decepticon-litellm:1390-amd64-candidate2`

@@ -87,6 +87,22 @@ def model_name(model: Any) -> str:
     return value[:256] if isinstance(value, str) else type(model).__name__
 
 
+def subscription_credential_available(model: Any) -> bool:
+    """Check selected CLI source at dispatch, not only at graph construction."""
+    name = model_name(model)
+    from decepticon_core.types.llm import AuthMethod
+
+    if name.startswith("auth/claude-"):
+        method = AuthMethod.ANTHROPIC_OAUTH
+    elif name.startswith("auth/gpt-"):
+        method = AuthMethod.OPENAI_OAUTH
+    else:
+        return True
+    from decepticon.llm.factory import _oauth_credentials_present, _oauth_env_credentials_present
+
+    return _oauth_credentials_present(method) or _oauth_env_credentials_present(method)
+
+
 def _context_window(model: str | None) -> int | None:
     """Max input tokens for the model, from LiteLLM's cost map. None if unknown."""
     if not model:
@@ -153,6 +169,10 @@ def invoke_with_run_fallbacks(request: Any, handler: Callable, *, role: str | No
     if controls.fallback_models is None:
         return handler(request)
     try:
+        if not subscription_credential_available(request.model):
+            raise RuntimeError(
+                f"Subscription credential for {model_name(request.model)} is unavailable; re-login on the host."
+            )
         return handler(request)
     except Exception as error:
         if _must_propagate(error):
@@ -168,6 +188,10 @@ def invoke_with_run_fallbacks(request: Any, handler: Callable, *, role: str | No
                 "model_fallback_engaged",
                 {"agent": role or "", "model": name, "attempt": attempt},
             )
+            if not subscription_credential_available(model):
+                raise RuntimeError(
+                    f"Subscription credential for {name} is unavailable; re-login on the host."
+                )
             return handler(request.override(model=model))
         except Exception as error:
             if _must_propagate(error):
@@ -183,6 +207,10 @@ async def ainvoke_with_run_fallbacks(
     if controls.fallback_models is None:
         return await handler(request)
     try:
+        if not subscription_credential_available(request.model):
+            raise RuntimeError(
+                f"Subscription credential for {model_name(request.model)} is unavailable; re-login on the host."
+            )
         return await handler(request)
     except Exception as error:
         if _must_propagate(error):
@@ -198,6 +226,10 @@ async def ainvoke_with_run_fallbacks(
                 "model_fallback_engaged",
                 {"agent": role or "", "model": name, "attempt": attempt},
             )
+            if not subscription_credential_available(model):
+                raise RuntimeError(
+                    f"Subscription credential for {name} is unavailable; re-login on the host."
+                )
             return await handler(request.override(model=model))
         except Exception as error:
             if _must_propagate(error):
@@ -216,6 +248,10 @@ class VisibleModelFallbackMiddleware(ModelFallbackMiddleware):
 
         def observed(candidate):
             nonlocal attempt
+            if not subscription_credential_available(candidate.model):
+                raise RuntimeError(
+                    f"Subscription credential for {model_name(candidate.model)} is unavailable; re-login on the host."
+                )
             if candidate.model is not request.model:
                 attempt += 1
                 emit_runtime_event(
@@ -234,6 +270,10 @@ class VisibleModelFallbackMiddleware(ModelFallbackMiddleware):
 
         async def observed(candidate):
             nonlocal attempt
+            if not subscription_credential_available(candidate.model):
+                raise RuntimeError(
+                    f"Subscription credential for {model_name(candidate.model)} is unavailable; re-login on the host."
+                )
             if candidate.model is not request.model:
                 attempt += 1
                 emit_runtime_event(

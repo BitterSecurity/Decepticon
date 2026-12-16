@@ -619,12 +619,33 @@ def _oauth_credentials_present(method: AuthMethod) -> bool:
             from datetime import datetime
 
             heartbeat = datetime.fromisoformat(checked.replace("Z", "+00:00")).timestamp()
+            digest = envelope.get("digest")
+            payload = envelope.get("payload")
+            valid_payload = False
+            if method == AuthMethod.OPENAI_OAUTH and isinstance(payload, dict):
+                tokens = payload.get("tokens")
+                valid_payload = isinstance(tokens, dict) and all(
+                    tokens.get(name) for name in ("access_token", "refresh_token", "id_token")
+                )
+            elif method == AuthMethod.ANTHROPIC_OAUTH and isinstance(payload, dict):
+                nested = payload.get("claudeAiOauth")
+                candidates = [nested, payload]
+                valid_payload = any(
+                    isinstance(candidate, dict)
+                    and isinstance(
+                        token := candidate.get("accessToken") or candidate.get("oauthToken"), str
+                    )
+                    and token.startswith("sk-ant-oat01-")
+                    for candidate in candidates
+                )
             return bool(
                 envelope.get("version") == 1
                 and abs(time.time() - heartbeat) <= 30
                 and envelope.get("missing") is not True
-                and isinstance(envelope.get("payload"), dict)
-                and envelope["payload"]
+                and isinstance(digest, str)
+                and len(digest) == 64
+                and all(ch in "0123456789abcdef" for ch in digest)
+                and valid_payload
             )
         except (OSError, ValueError, TypeError, AttributeError, KeyError):
             return False
