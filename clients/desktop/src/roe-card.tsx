@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { approveRoe, browserPreview, latestRoe, proposeRoe, roeReceipt, type IntakeTurn, type RoePreview, type RoeReceipt, type ScopeDraft } from "./work-api";
 
 const lines = (value: string) => value.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
 const notice = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
 const emptyDraft = () => ({ client: "", authorization: "", start: "", end: "", windowStart: "", windowEnd: "", kind: "external", targets: "", excluded: "", permitted: "", prohibited: "" });
 
-export function RoeCard({ workId, turns, onApproved }: { workId: string; turns: IntakeTurn[]; onApproved: () => void }) {
+export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: string; turns: IntakeTurn[]; onApproved: () => void; onExpand: () => void }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [candidate, setCandidate] = useState<RoePreview | null>(null);
   const [receipt, setReceipt] = useState<RoeReceipt | null>(null);
@@ -14,7 +14,14 @@ export function RoeCard({ workId, turns, onApproved }: { workId: string; turns: 
   const [error, setError] = useState("");
   const revision = useRef(0);
   const currentWork = useRef(workId);
+  const card = useRef<HTMLElement>(null);
   const lastSequence = turns.at(-1)?.sequence ?? 0;
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    const scroll = card.current?.closest<HTMLElement>(".transcript");
+    if (!scroll || !card.current) return;
+    scroll.scrollTop += card.current.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12;
+  }, [expanded]);
   useEffect(() => {
     let alive = true;
     const current = ++revision.current;
@@ -62,8 +69,8 @@ export function RoeCard({ workId, turns, onApproved }: { workId: string; turns: 
     } finally { if (revision.current === current) setBusy(false); }
   }
   if (receipt?.publication_state === "approved") return <section className="roe-card" aria-label="Approved rules of engagement"><span className="eyebrow">SCOPE APPROVED</span><p>RoE saved for this work. Execution will be available after sandbox admission is connected.</p><code>{receipt.sha256}</code></section>;
-  return <section className="roe-card" aria-label="Rules of engagement">
-    <div className="roe-card-head"><div><span className="eyebrow">RULES OF ENGAGEMENT</span><h2>{candidate ? "Scope ready for review" : "Set your authorized scope"}</h2></div><button type="button" className="roe-toggle" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "Hide" : "Review scope"}</button></div>
+  return <section ref={card} className="roe-card" aria-label="Rules of engagement">
+    <div className="roe-card-head"><div><span className="eyebrow">RULES OF ENGAGEMENT</span><h2>{candidate ? "Scope ready for review" : "Set your authorized scope"}</h2></div><button type="button" className="roe-toggle" aria-expanded={expanded} onClick={() => { if (!expanded) onExpand(); setExpanded(value => !value); }}>{expanded ? "Hide" : "Review scope"}</button></div>
     {expanded && <p>Use the conversation for context. Enter the authorized scope yourself before approval.</p>}
     {browserPreview && <p className="roe-preview-warning">Browser preview. Saving and approval require the native app.</p>}
     {expanded && <fieldset className="roe-form-grid" disabled={busy}>

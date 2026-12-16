@@ -26,9 +26,7 @@ button,textarea{font:inherit}button{cursor:pointer}
 .conversation:has(.welcome-hero) .conversation-header{height:326px}.conversation:has(.welcome-hero) .companion-identity{width:min(600px,calc(100% - 220px))}.welcome-hero{margin-top:12px;text-align:center}.welcome-hero h2{margin:0 0 8px;font-size:22px;font-weight:650;white-space:nowrap}.welcome-hero p{margin:0;font-size:13px;line-height:1.5;color:#405367}
 .presence{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px solid #ffffffb8;background:#f6f9f9bd;box-shadow:0 2px 12px #263e521a;color:#425269;font-size:11px;white-space:nowrap}.presence-dot{width:7px;height:7px;border-radius:50%;background:#ac4052}
 .text-button,.detail-header button{position:relative;z-index:2;border:1px solid #ffffffa8;border-radius:11px;background:#f7f9fbab;color:#425166;padding:9px 12px;font-size:12px;white-space:nowrap}.text-button:hover,.detail-header button:hover{background:#fff}
-.preview-notice{position:absolute;z-index:2;top:218px;left:24px;max-width:calc(100% - 48px);padding:6px 10px;border:1px solid #ffffffa8;border-radius:9px;background:#faf5edb8;color:#65564f;font-size:11px}
-.conversation:has(.welcome-hero) .preview-notice{top:333px}
-.conversation:has(.preview-notice) .transcript{padding-top:52px}
+.preview-notice{align-self:flex-start;max-width:100%;padding:6px 10px;border:1px solid #ffffffa8;border-radius:9px;background:#faf5edb8;color:#65564f;font-size:11px}
 .transcript{flex:1;min-height:0;overflow:auto;padding:16px max(26px,calc((100% - 740px)/2));scroll-padding-bottom:calc(var(--dock-height,170px) + 12px)}
 .transcript-content{padding-bottom:calc(var(--dock-height,170px) + 20px);display:flex;flex-direction:column;gap:20px;min-height:100%}
 .welcome{display:flex;flex-direction:column;align-items:flex-start;gap:9px;margin-top:4px}.welcome h2{font-size:21px;font-weight:650;margin:0}.welcome p,.detail-panel p{font-size:13px;line-height:1.55;color:#435265;margin:0}
