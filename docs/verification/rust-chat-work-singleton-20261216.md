@@ -30,6 +30,14 @@ with `STATUS_IN_PAGE_ERROR (0xc0000006)` after C: free dropped to about 5.02
 GB. The next run after measured space recovery passed 1/1; this linker
 failure did not produce a test result and did not reproduce.
 
+After merging remote `main` at `2436796bfdc0ad88ceed9f416881605f9c58c4a5`,
+the focused Linux process suite passed 2/2 and library Clippy with
+`-D warnings` passed again. The native Windows process suite passed 1/1
+against the merged source using the same C: target; its test binary was a
+Windows `.exe`. The first merged-source Windows command ran from the
+repository root, where there is no `Cargo.toml`; it compiled nothing. The
+corrected command ran from `runtime/quantum-agent` and passed.
+
 ## Storage coordination
 
 The first focused Linux attempt returned build-slot 75 with Windows C: 4.8 GiB
