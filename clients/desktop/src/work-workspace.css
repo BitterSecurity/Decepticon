@@ -153,6 +153,9 @@
 .work-toolbar-glass button { min-height: 29px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #edf0ee; font-size: 11px; }
 .work-toolbar-glass button:first-child { width: 30px; padding: 0; font-size: 15px; }
 .work-toolbar-glass button:hover:not(:disabled) { background: #ffffff31; }
+.work-toolbar-glass > button:nth-child(-n+3) { width: 30px; padding: 0; font-size: 16px; }
+.work-toolbar-menu { position: absolute; z-index: 12; top: 39px; left: 86px; display: grid; min-width: 150px; padding: 5px; border: 1px solid #ffffff4d; border-radius: 13px; background: #303439ed; box-shadow: 0 16px 35px #0008; backdrop-filter: blur(24px); }
+.work-toolbar-menu button { width: 100%; min-height: 33px; padding: 6px 10px; border-radius: 8px; text-align: left; }
 .work-toolbar-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: min(240px, 24vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #ffffffbf; font-size: 11px; text-align: center; }
 .work-icon-rail { grid-column: 1; grid-row: 2; align-items: stretch; gap: 5px; padding: 8px; overflow: clip; }
 .work-icon-rail .agent-avatar { align-self: flex-start; margin: 10px 0 20px; }
@@ -161,8 +164,12 @@
 .work-icon-rail button span:last-child { overflow: hidden; white-space: nowrap; opacity: 0; transition: opacity .15s ease; }
 .rail-expanded .work-icon-rail button span:last-child { opacity: 1; }
 .work-icon-rail button[aria-current="page"] { background: #ffffff22; color: #ffe1d5; }
-.work-phase-switch { margin-top: auto; }
+.work-atmosphere { display: grid; gap: 2px; margin-top: auto; }
+.work-atmosphere button { height: 28px; min-height: 28px; }
+.work-atmosphere button span:first-child { font-size: 17px; }
+.work-atmosphere button[aria-checked="true"] { background: #ffffff28; color: #ffe2d7; }
 .work-main { grid-column: 2; grid-row: 2; margin: 8px 12px 12px 0; padding-right: 0; isolation: isolate; background: transparent; border: 0; border-radius: 28px; box-shadow: inset 0 1px #ffffff61, inset 0 -1px #ffffff1d, 0 8px 36px -12px #05090eaa; backdrop-filter: none; }
+.work-shell[data-habitat-phase="day"] .work-main { background: #20272bc7; }
 .work-main > .work-glass-underlay { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
 .work-main > :not(.work-glass-underlay) { position: relative; }
 .work-main .work-topbar { position: absolute; z-index: 4; inset: 0 0 auto; height: 76px; justify-content: flex-end; padding: 19px 24px; border: 0; background: linear-gradient(#20262a33,transparent); }
