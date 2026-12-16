@@ -49,7 +49,7 @@ async fn configured_role_completes_with_real_model() {
             "profile-selected aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm"
         );
     }
-    let env = |key| match key {
+    let env = |key: &str| match key {
         "DECEPTICON_FORCED_MODEL" | "DECEPTICON_DESKTOP_MODEL" => None,
         "DECEPTICON_QUANTUM_MODEL" => explicit_model.clone(),
         _ => env::var(key).ok(),
