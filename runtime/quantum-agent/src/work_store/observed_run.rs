@@ -4,15 +4,17 @@ use chrono::Utc;
 use quantum_agent::runtime::RunControl;
 use quantum_agent::stream::state_json;
 use quantum_agent_harness::prelude::{
-    Event, Graph, Input, RunOpts, StreamCfg, StreamMode, invoke, messages,
+    Event, Graph, Input, RunOpts, StreamCfg, StreamMode, get_state, invoke, messages,
 };
 use serde_json::Value;
 use tokio::sync::mpsc;
 
+use super::artifact_revision::MAX_REGISTRY_BYTES;
 use super::{
     ClaimedWorkRun, Result, SpecialistPhase, WorkCheckpoint, WorkRunEventData, WorkStore,
     WorkStoreError,
 };
+use crate::artifact::ArtifactRegistry;
 
 const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
@@ -202,9 +204,32 @@ impl WorkCheckpoint {
                 })
             }));
         }
-        self._store.finish_claim_success(claim).await?;
+        let saved = get_state(graph, &self.saver, &self.thread_id, None, false)
+            .await
+            .map_err(|error| WorkStoreError::Checkpoint(error.to_string()))?;
+        if saved.checkpoint_id.is_none() || !saved.next.is_empty() {
+            return Err(WorkStoreError::Checkpoint(
+                "work checkpoint is incomplete".into(),
+            ));
+        }
+        let registry = final_registry(&saved.values_json())?;
+        self._store
+            .finish_claim_success_with_artifacts(claim, &registry)
+            .await?;
         guard.armed = false;
         Ok(())
+    }
+}
+
+fn final_registry(state: &Value) -> Result<ArtifactRegistry> {
+    match state.get("artifact_registry") {
+        None | Some(Value::Null) => Ok(ArtifactRegistry::default()),
+        Some(Value::String(raw)) if raw.is_empty() => Ok(ArtifactRegistry::default()),
+        Some(Value::String(raw)) if raw.len() <= MAX_REGISTRY_BYTES => serde_json::from_str(raw)
+            .map_err(|_| WorkStoreError::Checkpoint("invalid artifact registry checkpoint".into())),
+        _ => Err(WorkStoreError::Checkpoint(
+            "invalid artifact registry checkpoint".into(),
+        )),
     }
 }
 
@@ -360,6 +385,27 @@ mod tests {
     use super::*;
     use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use serde_json::json;
+
+    #[test]
+    fn final_registry_requires_bounded_checkpoint_encoding() {
+        assert!(final_registry(&json!({})).unwrap().artifacts.is_empty());
+        let cases: Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let raw = serde_json::to_string(&cases["committed_registry"]).unwrap();
+        assert_eq!(
+            final_registry(&json!({"artifact_registry":raw}))
+                .unwrap()
+                .artifacts
+                .len(),
+            1
+        );
+        assert!(final_registry(&json!({"artifact_registry":{}})).is_err());
+        assert!(
+            final_registry(&json!({"artifact_registry":"x".repeat(MAX_REGISTRY_BYTES + 1)}))
+                .is_err()
+        );
+    }
 
     #[test]
     fn specialist_projection_keeps_only_valid_identity_and_phase() {

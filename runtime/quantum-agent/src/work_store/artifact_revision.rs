@@ -5,10 +5,66 @@ use uuid::Uuid;
 
 use super::{ClaimedWorkRun, Result, WorkStore, WorkStoreError};
 use crate::artifact::{
-    Artifact, ArtifactKind, ArtifactRevision, canonical_content, render_artifact, sha256_hex,
+    Artifact, ArtifactKind, ArtifactRegistry, ArtifactRevision, canonical_content, render_artifact,
+    sha256_hex,
 };
 
 const MAX_REVISION_BYTES: usize = 1024 * 1024;
+pub(super) const MAX_REGISTRY_BYTES: usize = 8 * 1024 * 1024;
+
+pub(super) fn final_revisions(registry: &ArtifactRegistry) -> Result<Vec<PendingArtifactRevision>> {
+    registry
+        .validate()
+        .map_err(|_| WorkStoreError::InvalidInput("invalid artifact registry"))?;
+    if !registry.materialized
+        && registry
+            .artifacts
+            .values()
+            .any(|item| !item.revisions.is_empty())
+    {
+        return Err(WorkStoreError::InvalidInput(
+            "artifact publication is pending",
+        ));
+    }
+    let mut result = Vec::new();
+    for (key, artifact) in &registry.artifacts {
+        if key != &artifact.document_uuid.to_string()
+            || artifact
+                .revisions
+                .last()
+                .is_some_and(|last| last.draft != artifact.draft)
+        {
+            return Err(WorkStoreError::InvalidInput(
+                "inconsistent artifact identity",
+            ));
+        }
+        let mut previous = None;
+        for (index, revision) in artifact.revisions.iter().enumerate() {
+            if revision.revision != index as u64 + 1 || revision.previous_hash != previous {
+                return Err(WorkStoreError::InvalidInput(
+                    "inconsistent artifact history",
+                ));
+            }
+            let historical = Artifact {
+                draft: revision.draft.clone(),
+                revisions: artifact.revisions[..=index].to_vec(),
+                ..artifact.clone()
+            };
+            let (_, encoded) = validated_revision(&historical)?;
+            if encoded.len() > MAX_REVISION_BYTES {
+                return Err(WorkStoreError::InvalidInput(
+                    "artifact revision is too large",
+                ));
+            }
+            result.push(
+                serde_json::from_slice(&encoded)
+                    .map_err(|_| WorkStoreError::InvalidInput("invalid artifact revision"))?,
+            );
+            previous = Some(revision.content_hash.clone());
+        }
+    }
+    Ok(result)
+}
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PendingArtifactRevision {
