@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed claimed desktop work artifact tools (PR pending): let the coordinator inspect, create, edit, commit, and publish artifact-model revisions without a search session through its work-bound admitted OpenShell sandbox. Immutable snapshots require canonical `plan/artifacts/<UUID>/<six-digit-revision>.json` paths; host Findings import is still pending. [Verification](docs/verification/desktop-work-artifact-tools-20261216.md).
+- Proposed claimed desktop work artifact tools ([PR #1438](https://github.com/BitterSecurity/Decepticon/pull/1438)): let the coordinator inspect, create, edit, commit, and publish artifact-model revisions without a search session through its work-bound admitted OpenShell sandbox. Immutable snapshots require canonical `plan/artifacts/<UUID>/<six-digit-revision>.json` paths; host Findings import is still pending. [Verification](docs/verification/desktop-work-artifact-tools-20261216.md).
 
 - Proposed work-owned artifact revision foundation ([PR #1437](https://github.com/BitterSecurity/Decepticon/pull/1437)): keep bounded pending revision bytes and hashes in the host index for a trusted retry. No workspace publication, committed result read, notice, agent tool, or live Findings connection is included. [Verification](docs/verification/desktop-work-artifacts-20261216.md).
 
