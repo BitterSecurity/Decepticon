@@ -142,9 +142,9 @@ fn is_document_writer(role: &str) -> bool {
     )
 }
 
-/// Validate objective-bound document IDs when dispatching a writer. The OPPLAN
-/// commit stores IDs under revision CAS; an artifact may be created later, so
-/// existence and committed-state checks belong at dispatch and return time.
+/// Recheck objective-bound document IDs when dispatching a writer. OPPLAN
+/// admission already checks nonempty assignments against committed findings;
+/// dispatch must also reject a stale or corrupted checkpoint.
 pub(crate) fn validated_document_assignment(
     plan: &Opplan,
     task_id: &str,
@@ -163,7 +163,7 @@ pub(crate) fn validated_document_assignment(
         .map_or_else(|| Ok(objective.assigned_document_uuids.clone()), Err)
 }
 
-fn invalid_document_assignment(state: &Value, assigned: &[Uuid]) -> Option<String> {
+pub(super) fn invalid_document_assignment(state: &Value, assigned: &[Uuid]) -> Option<String> {
     let registry = match state.get("artifact_registry") {
         None | Some(Value::Null) => ArtifactRegistry::default(),
         Some(Value::String(raw)) if raw.is_empty() => ArtifactRegistry::default(),

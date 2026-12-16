@@ -265,6 +265,85 @@ fn stale_and_rewrite_attempts_fail_before_persistence() {
 }
 
 #[test]
+fn pending_objective_can_bind_committed_finding_but_active_one_cannot() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let registry = &fixture["committed_registry"];
+    let id = registry["artifacts"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap();
+    let mut pending = objective();
+    pending["id"] = json!("kept");
+    let mut amended = pending.clone();
+    amended["assigned_document_uuids"] = json!([id]);
+    let state = json!({
+        "plan_revision":1,
+        "objectives":[pending],
+        "artifact_registry":registry.to_string()
+    });
+    let args = json!({"expected_revision":1,"objectives":[amended]});
+    let prepared = prepare(&state, args.as_object().unwrap(), String::new).unwrap();
+    assert_eq!(
+        prepared.plan.objectives[0].assigned_document_uuids[0].to_string(),
+        id.as_str()
+    );
+
+    let mut active = state.clone();
+    active["objectives"][0]["status"] = json!("in-progress");
+    assert!(
+        prepare(&active, args.as_object().unwrap(), String::new)
+            .err()
+            .unwrap()
+            .contains("Cannot rewrite or remove active/terminal objective")
+    );
+
+    let created = json!({
+        "plan_revision":1,
+        "objectives":state["objectives"],
+        "artifact_registry":fixture["created_registry"].to_string()
+    });
+    assert!(
+        prepare(&created, args.as_object().unwrap(), String::new)
+            .err()
+            .unwrap()
+            .contains("not a committed finding")
+    );
+
+    let mut wrong_kind_registry = registry.clone();
+    wrong_kind_registry["artifacts"][id.as_str()]["draft"]["kind"] = json!("hypothesis");
+    let wrong_kind = json!({
+        "plan_revision":1,
+        "objectives":state["objectives"],
+        "artifact_registry":wrong_kind_registry.to_string()
+    });
+    assert!(
+        prepare(&wrong_kind, args.as_object().unwrap(), String::new)
+            .err()
+            .unwrap()
+            .contains("not a committed finding")
+    );
+
+    for assigned in [
+        json!([id, id]),
+        json!(["00000000-0000-4000-8000-000000000099"]),
+    ] {
+        let mut rejected = args.clone();
+        rejected["objectives"][0]["assigned_document_uuids"] = assigned;
+        assert!(
+            prepare(&state, rejected.as_object().unwrap(), String::new)
+                .err()
+                .unwrap()
+                .contains("Invalid document assignment")
+        );
+    }
+}
+
+#[test]
 fn unknown_ids_and_new_active_nodes_are_rejected() {
     let mut supplied = objective();
     supplied["id"] = json!("attacker-id");

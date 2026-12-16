@@ -6,6 +6,8 @@ OPPLAN is the orchestrator's executable work graph for an authorized engagement.
 
 `commit_opplan` submits the complete graph with stable objective IDs and an `expected_revision`. Forward references are valid within the same commit. The graph rejects duplicate or missing IDs, self-edges, cycles, missing fact producers, and impossible parent completion order. A replan can change pending or blocked work but cannot silently rewrite active, completed, or cancelled objectives. Status changes use `update_objective`, which checks the graph again and saves a new revision. The workspace file at `/workspace/plan/opplan.json` and agent state advance only after persistence succeeds; a stale revision is rejected.
 
+For Rust Quantum specialist document work, an objective may carry `assigned_document_uuids`. Commit the finding first, then amend a **pending** writer objective with the finding UUID and the current plan revision before dispatch. `commit_opplan` rejects duplicate, unknown, non-finding, and uncommitted document IDs. An in-progress, completed, or cancelled objective cannot be retroactively assigned; create or amend eligible pending work instead. The `task()` call selects the objective and cannot supply its own document assignment. Dispatch rechecks the committed registry and plan revision. Older checkpoints load an empty assignment; a writer cannot work on existing committed findings until its pending objective is amended.
+
 Each objective has three prerequisite forms:
 
 - `blocked_by`: every predecessor must be completed.
