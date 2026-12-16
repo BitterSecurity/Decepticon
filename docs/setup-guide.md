@@ -559,7 +559,9 @@ decepticon
 - LiteLLM reads the source directory and writes rotated tokens into a
   separate private overlay directory. Restarting LiteLLM retains a completed
   refresh; a later host CLI login supersedes the overlay. The original Codex
-  CLI file is not overwritten by LiteLLM.
+  CLI file is not overwritten by LiteLLM. If the provider invalidates the
+  previous refresh token after a LiteLLM rotation, run `codex login` before
+  using the host CLI again.
 
 **Setup:**
 

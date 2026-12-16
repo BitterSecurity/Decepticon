@@ -334,6 +334,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := os.Setenv("DECEPTICON_LITELLM_USER", litellmUser); err != nil {
 		return err
 	}
+	credentialSetting := func(key string) string {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+		return strings.TrimSpace(config.Get(env, key, ""))
+	}
 	userHome, homeErr := os.UserHomeDir()
 	if homeErr != nil {
 		// A failed home-dir resolution must not fall through to a relative
@@ -345,7 +351,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		_ = os.Setenv("CODEX_AUTH_VOLUME", credentialFallback)
 	} else {
 		credsPath := filepath.Join(userHome, ".claude", ".credentials.json")
-		if explicit := strings.TrimSpace(os.Getenv("CLAUDE_CODE_CREDENTIALS_PATH")); explicit != "" {
+		if explicit := credentialSetting("CLAUDE_CODE_CREDENTIALS_PATH"); explicit != "" {
 			credsPath = explicit
 		}
 		if _, statErr := os.Stat(credsPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "claude_code") {
@@ -357,10 +363,10 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		// Resolve the Codex CLI's selected host path before publishing it
 		// through the directory mirror below.
 		codexAuthPath := filepath.Join(userHome, ".codex", "auth.json")
-		if codexHome := strings.TrimSpace(os.Getenv("CODEX_HOME")); codexHome != "" {
+		if codexHome := credentialSetting("CODEX_HOME"); codexHome != "" {
 			codexAuthPath = filepath.Join(codexHome, "auth.json")
 		}
-		if explicit := strings.TrimSpace(os.Getenv("CODEX_AUTH_PATH")); explicit != "" {
+		if explicit := credentialSetting("CODEX_AUTH_PATH"); explicit != "" {
 			codexAuthPath = explicit
 		}
 		if _, statErr := os.Stat(codexAuthPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "chatgpt") {

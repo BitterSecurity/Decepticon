@@ -16,6 +16,10 @@ The host CLI does not participate in Decepticon locking. Consequently the
 proxy cannot safely overwrite the host CLI file with a compare-and-swap
 promise. The host file is the external authority. A host file change wins over
 any proxy refresh derived from its previous contents.
+If a provider invalidates an old refresh token when LiteLLM rotates it, the
+host CLI may need a new login before it can refresh independently. The proxy
+cannot guarantee both writers stay synchronized without a CLI-supported
+conditional-write protocol.
 
 ## Two possible shapes
 
