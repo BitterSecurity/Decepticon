@@ -31,6 +31,12 @@ the turn pending. A failure after claim becomes uncertain. A pre-call
 transcript error becomes blocked. The service never automatically replays a
 model request whose result might have been received before a crash.
 
+This runner depends on the shared role-model placeholder validation in
+[#1494](https://github.com/BitterSecurity/Decepticon/pull/1494). Until that
+change is merged and this branch is rebased, a template model value such as
+`todo` can be selected, causing a failed first call to mark a turn uncertain
+instead of leaving it pending. Keep placeholder rules in the shared catalog.
+
 The claim transaction checks the work state, the preceding turns and the
 immutable conversation purpose before the model call. It records the model
 route on each claimed turn. The input contains at most 64 turns and 2 MiB of
