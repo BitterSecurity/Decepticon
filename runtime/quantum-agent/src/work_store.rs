@@ -19,6 +19,7 @@ use sqlx::{
 use uuid::Uuid;
 
 mod admission;
+mod checkpoint;
 mod migration;
 mod provisioning;
 mod roe;
@@ -29,6 +30,7 @@ mod server_lease;
 mod windows_security;
 
 pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
+pub use checkpoint::WorkCheckpoint;
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
 pub use run_event::{WorkRunEvent, WorkRunEventData};
 pub use run_intent::{ClaimedWorkRun, WorkRunIntent, WorkRunIntentState};
@@ -54,6 +56,7 @@ pub enum WorkStoreError {
     UnsupportedPublication,
     NeedsAttention,
     ServerAlreadyRunning,
+    Checkpoint(String),
 }
 
 impl fmt::Display for WorkStoreError {
@@ -74,6 +77,7 @@ impl fmt::Display for WorkStoreError {
             }
             Self::NeedsAttention => write!(f, "work path conflict requires operator attention"),
             Self::ServerAlreadyRunning => write!(f, "work service already runs for this home"),
+            Self::Checkpoint(reason) => write!(f, "work checkpoint error: {reason}"),
         }
     }
 }
