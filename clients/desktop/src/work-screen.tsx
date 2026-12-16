@@ -43,7 +43,7 @@ function EvidenceContent({ detail }: { detail: EvidenceDetail }) {
 }
 
 function BrowserInstrumentCard({ selected, busy, available, preview, activeRun, pendingStart, onToggle }: { selected: InstrumentSelection | null; busy: boolean; available: boolean; preview: boolean; activeRun: boolean; pendingStart: boolean; onToggle: () => void }) {
-  return <section className="work-instrument-card" aria-label="Work instruments"><strong>Browser for this work</strong><p>{selected ? selected.browser_enabled ? activeRun ? "Selected. This change does not alter the saved run." : "Selected. Start will pin this choice with the approved scope." : "Off. Enable it if Decepticon needs the isolated browser." : "Checking this work's tools…"}</p><button type="button" disabled={!selected || busy || pendingStart || (!available && !preview)} onClick={onToggle}>{busy ? "Saving…" : selected?.browser_enabled ? "Turn browser off" : "Enable browser"}</button><small>{pendingStart ? "Start is being checked. You can change the selection after its outcome is known. " : ""}{preview ? "Synthetic preview · no sandbox or settings changed" : available ? "Actual availability is checked inside the work sandbox at Start." : "Set Obscura in device Connections before enabling."} Ghidra and BloodHound are unavailable in this build.</small></section>;
+  return <section className="work-instrument-card" aria-label="Work instruments"><strong>Browser for this work</strong><p>{selected ? selected.browser_enabled ? activeRun ? "Selected. This change does not alter the saved run." : "Selected. Start will pin this choice with the approved scope." : "Off. Enable it if Decepticon needs the isolated browser." : "Checking this work's tools…"}</p><button type="button" disabled={!selected || busy || pendingStart || (!selected?.browser_enabled && !available && !preview)} onClick={onToggle}>{busy ? "Saving…" : selected?.browser_enabled ? "Turn browser off" : "Enable browser"}</button><small>{pendingStart ? "Start is being checked. You can change the selection after its outcome is known. " : ""}{preview ? "Synthetic preview · no sandbox or settings changed" : available ? "Actual availability is checked inside the work sandbox at Start." : "Set Obscura in device Connections before enabling."} Ghidra and BloodHound are unavailable in this build.</small></section>;
 }
 
 function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
@@ -314,6 +314,7 @@ export function App() {
     setStartMarker(savedStart(id));
     setStartStatus(null);
     setInstruments(null);
+    setInstrumentBusy(false);
     setExpanded(false);
     setError("");
     setDetailLoading(true);
