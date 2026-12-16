@@ -22,3 +22,5 @@ Branch base: OSS `main` `a02736e1`. This slice connects a Tauri Rust host to the
 ## Remaining native gate
 
 C: had 4.3 GiB available, below the shared build coordinator's 5 GiB floor. The Tauri Rust crate and Windows NSIS resource bundle have not compiled in this branch. Native work create, service restart and packaged resource loading remain unverified. The current intake timeline API returns one turn per request, so restoring a long work takes one bounded loopback call per turn. A future backend page-size contract should batch without hiding saved turns. The app uses the CLI/TUI `DECEPTICON_HOME` path; its privacy relies on the existing launcher and WorkStore path/file protection rules, which need native verification. The PR must stay draft until those flows run in the packaged Windows app.
+
+The work service holds one server lease per `DECEPTICON_HOME`. This host starts its own child and cannot attach to another desktop process's child. A second desktop process cannot open the same home. Native single-instance and reopen behavior need verification before release.
