@@ -8,6 +8,8 @@ OPPLAN is the orchestrator's executable work graph for an authorized engagement.
 
 For Rust Quantum specialist document work, an objective may carry `assigned_document_uuids`. Commit the finding first, then amend a **pending** writer objective with the finding UUID and the current plan revision before dispatch. `commit_opplan` rejects duplicate, unknown, non-finding, and uncommitted document IDs. An in-progress, completed, or cancelled objective cannot be retroactively assigned; create or amend eligible pending work instead. The `task()` call selects the objective and cannot supply its own document assignment. Dispatch rechecks the committed registry and plan revision. Older checkpoints load an empty assignment; a writer cannot work on existing committed findings until its pending objective is amended.
 
+Rust Quantum rejects all document-writer task calls when a model emits two or more of them in one turn, before either specialist executes. Other independent tasks may run in parallel. API execution serializes runs on one thread, but distinct threads sharing a workspace still need durable artifact-registry concurrency control; see [#1436](https://github.com/BitterSecurity/Decepticon/issues/1436).
+
 Each objective has three prerequisite forms:
 
 - `blocked_by`: every predecessor must be completed.

@@ -66,6 +66,22 @@ const SERIAL_MUTATIONS: [&str; 12] = [
     "bind_workflow_task",
 ];
 
+fn concurrent_document_writers(calls: &[messages::ToolCall]) -> bool {
+    calls
+        .iter()
+        .filter(|call| {
+            call.name == "task"
+                && call
+                    .args
+                    .get("subagent_type")
+                    .and_then(Value::as_str)
+                    .is_some_and(crate::opplan::dispatch::is_document_writer)
+        })
+        .take(2)
+        .count()
+        > 1
+}
+
 pub(crate) fn artifact_mutation_tools(
     backend: BackendRef,
     publisher: Option<artifact_tools::SnapshotPublisherRef>,
@@ -457,6 +473,26 @@ impl Middleware for SearchCheckpointMiddleware {
                         .iter()
                         .filter(|call| SERIAL_MUTATIONS.contains(&call.name.as_str()))
                         .count();
+                    if request.tool_call.name == "task"
+                        && request
+                            .tool_call
+                            .args
+                            .get("subagent_type")
+                            .and_then(Value::as_str)
+                            .is_some_and(crate::opplan::dispatch::is_document_writer)
+                        && concurrent_document_writers(&calls)
+                    {
+                        return Ok(ToolOutput::Message(
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!(
+                                    "Parallel document-writer tasks are rejected; dispatch them in separate turns after each artifact revision is committed."
+                                ),
+                                &request.runtime.tool_call_id,
+                                None,
+                                "error",
+                            ),
+                        ));
+                    }
                     if mutations > 0
                         && (mutations > 1 || calls.iter().any(|call| call.name == "task"))
                     {

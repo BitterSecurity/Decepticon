@@ -16,6 +16,82 @@ use crate::agent::{AgentBuild, build_agent};
 use crate::search::{Disposition, SearchSession, SearchStatus};
 use crate::workflow::WorkflowSnapshot;
 
+#[test]
+fn same_turn_document_writers_are_rejected_together() {
+    let task = |role: &str, id: &str| {
+        messages::ToolCall::new(
+            "task",
+            json!({"subagent_type":role,"task_id":id,"plan_revision":2}),
+            id,
+        )
+    };
+    assert!(concurrent_document_writers(&[
+        task("finding_verifier", "one"),
+        task("finding_reporter", "two"),
+    ]));
+    assert!(!concurrent_document_writers(&[
+        task("finding_verifier", "one"),
+        task("recon", "two"),
+    ]));
+    assert!(!concurrent_document_writers(&[
+        task("recon", "one"),
+        task("recon", "two"),
+    ]));
+}
+
+struct ParallelWriterModel(AtomicUsize);
+
+impl ChatModel for ParallelWriterModel {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(if turn == 0 {
+                messages::ai(
+                    "",
+                    None,
+                    &[
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"finding_verifier","task_id":"one","plan_revision":1,"description":"Verify"}),
+                            "writer-one",
+                        ),
+                        messages::ToolCall::new(
+                            "task",
+                            json!({"subagent_type":"finding_reporter","task_id":"two","plan_revision":1,"description":"Report"}),
+                            "writer-two",
+                        ),
+                    ],
+                )
+            } else {
+                messages::ai("done", None, &[])
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn parallel_writer_tasks_fail_before_any_tool_execution() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(ParallelWriterModel(AtomicUsize::new(0))),
+    ));
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"verify and report"}]}))
+        .await
+        .unwrap()
+        .value;
+    for id in ["writer-one", "writer-two"] {
+        let message = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id") == Some(&json!(id)))
+            .unwrap();
+        assert_eq!(message["status"], "error");
+        assert!(messages::content_text(message).contains("Parallel document-writer tasks"));
+    }
+}
+
 fn graph_with_model(role: &str, model: Arc<dyn ChatModel>) -> Graph {
     let backend: BackendRef = Arc::new(StateBackend);
     build_agent(AgentBuild {

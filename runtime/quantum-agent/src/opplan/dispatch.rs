@@ -129,7 +129,7 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
     .into_ref()
 }
 
-fn is_document_writer(role: &str) -> bool {
+pub(crate) fn is_document_writer(role: &str) -> bool {
     matches!(
         role,
         "verifier"
