@@ -17,34 +17,32 @@ from pathlib import Path
 
 from decepticon.passive_discovery import Fetcher, expand_targets
 from decepticon_core.types.roe import build_engagement_roe, split_scope_targets
-from decepticon_core.utils.engagement_scope import is_valid_engagement_label
+from decepticon_core.utils.engagement_workspace import resolve_workspace_path
 
 log = logging.getLogger(__name__)
 
 
-def engagement_workspace(engagement_name: str) -> Path:
-    """Resolve the workspace directory for an engagement.
+def provision_engagement(
+    engagement_name: str,
+    targets: list[str],
+    out_of_scope: list[str] | None = None,
+    *,
+    fetch: Fetcher | None = None,
+) -> str:
+    """The one creation path: resolve the workspace, write the RoE there, return its path.
 
-    Mirrors ``decepticon.cli.scan`` so the MCP bridge and the headless CLI
-    resolve the same path (``DECEPTICON_ENGAGEMENT_WORKSPACE`` override, else
-    ``~/.decepticon/workspace/<slug>``).
-
-    ``engagement_name`` arrives from a remote MCP caller, so it is validated
-    against the engagement-label contract before it is ever joined onto a
-    filesystem path. Without this guard a value like ``../../etc`` or an
-    absolute ``/root/.ssh`` would escape the workspace root (pathlib discards
-    the left operand of ``/`` when the right side is absolute), turning the
-    findings/status tools into an arbitrary-file read + existence oracle.
+    Every surface that creates an engagement (MCP ``start_engagement``,
+    ``decepticon-cli scan``, any future one) calls this and then dispatches the run
+    with the returned ``workspace_path``. The path comes from the same resolver the
+    runtime's binding contract defines, so no surface chooses its own and none can
+    materialize at one path while dispatching with another. A name the stack cannot
+    hold raises ``EngagementBindingError`` before any file is written.
     """
-    if not is_valid_engagement_label(engagement_name):
-        raise ValueError(
-            f"invalid engagement name {engagement_name!r}; must match "
-            "[A-Za-z0-9][A-Za-z0-9._-]{0,127} (no path separators or '..')"
-        )
-    override = os.environ.get("DECEPTICON_ENGAGEMENT_WORKSPACE")
-    if override:
-        return Path(override)
-    return Path.home() / ".decepticon" / "workspace" / engagement_name
+    workspace_path = resolve_workspace_path(engagement_name)
+    materialize_engagement_roe(
+        engagement_name, targets, out_of_scope, workspace_path=workspace_path, fetch=fetch
+    )
+    return workspace_path
 
 
 def materialize_engagement_roe(
@@ -52,9 +50,15 @@ def materialize_engagement_roe(
     targets: list[str],
     out_of_scope: list[str] | None = None,
     *,
+    workspace_path: str,
     fetch: Fetcher | None = None,
 ) -> None:
     """Generate the engagement's enforced ``plan/roe.json`` from creation data.
+
+    ``workspace_path`` is the run-state value the run will be dispatched with
+    (``decepticon_core.utils.engagement_workspace.resolve_workspace_path``). The
+    RoE is written at exactly the path the runtime reads, so creation and
+    enforcement cannot disagree about where the engagement lives.
 
     The creation inputs *are* the scope. Targets (URLs, hosts, CIDRs, globs,
     git remotes) compile to ``ScopeRule`` entries via ``build_engagement_roe``,
@@ -71,7 +75,7 @@ def materialize_engagement_roe(
     fragments = split_scope_targets(targets)
     network = expand_targets(fragments, fetch=fetch)
     roe = build_engagement_roe(engagement_name, network, out_of_scope or [])
-    plan = engagement_workspace(engagement_name) / "plan"
+    plan = Path(workspace_path) / "plan"
     plan.mkdir(parents=True, exist_ok=True)
     destination = plan / "roe.json"
     if destination.is_symlink():

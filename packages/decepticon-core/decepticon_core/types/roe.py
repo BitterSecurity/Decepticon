@@ -7,7 +7,14 @@ Legacy mode keys are ignored: audit/warn/enforce are not runtime switches.
 Explicit denials precede a nonempty allowlist. Rules support host/IP/CIDR,
 single-label domain globs, forbidden-command regexes and testing windows.
 Concurrency and cadence are consumed by the middleware, not this evaluator.
-An empty allowlist retains the evaluator's allow-default after denials.
+
+Fail-closed invariant: absent state is never read as configured state.
+``MachineEnforcement()`` and ``MachineEnforcement.from_dict(None/{})`` are
+unconfigured, and every evaluator refuses an unconfigured ruleset.
+``evaluate_target`` additionally requires a nonempty ``in_scope`` allowlist:
+an empty allowlist is a missing authorization, never an allow-all default
+(the OpenShell policy compiler and engagement provisioning already require
+scope entries, so no stock flow produces a legitimate empty allowlist).
 """
 
 from __future__ import annotations
@@ -70,9 +77,12 @@ class ScopeRule:
 class MachineEnforcement:
     """Runtime-enforceable RoE rules."""
 
-    # True only when the workspace supplied a valid machine RoE block.
-    # Missing/malformed RoE is fail-closed for gated tools.
-    configured: bool = True
+    # True only when a valid machine RoE block (or explicit rules) was
+    # supplied. ``None`` (the default) derives it from whether any
+    # enforcement field is present, so the zero value
+    # ``MachineEnforcement()`` is unconfigured — missing/malformed RoE is
+    # fail-closed for gated tools, never an implicit allow-all.
+    configured: bool | None = None
     in_scope: tuple[ScopeRule, ...] = field(default_factory=tuple)
     out_of_scope: tuple[ScopeRule, ...] = field(default_factory=tuple)
     forbidden_destinations: tuple[str, ...] = field(default_factory=tuple)
@@ -84,22 +94,55 @@ class MachineEnforcement:
     authorized_windows: tuple[tuple[datetime, datetime], ...] = field(default_factory=tuple)
     blackout_windows: tuple[tuple[datetime, datetime], ...] = field(default_factory=tuple)
 
+    def __post_init__(self) -> None:
+        if self.configured is None:
+            object.__setattr__(
+                self,
+                "configured",
+                bool(
+                    self.in_scope
+                    or self.out_of_scope
+                    or self.forbidden_destinations
+                    or self.forbidden_command_patterns
+                    or self.authorized_windows
+                    or self.blackout_windows
+                ),
+            )
+
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> MachineEnforcement:
-        if not data:
+        """Parse a ``machine_enforcement`` block; anything else is unconfigured.
+
+        Malformed field types (a bare string where a list belongs, a
+        non-numeric delay, ...) degrade to empty fields rather than raising
+        or being iterated character by character, so a broken block ends
+        unconfigured and every evaluator refuses it.
+        """
+        if not isinstance(data, dict) or not data:
             return cls()
         return cls(
-            in_scope=tuple(_parse_rules(data.get("in_scope") or [])),
-            out_of_scope=tuple(_parse_rules(data.get("out_of_scope") or [])),
-            forbidden_destinations=tuple(data.get("forbidden_destinations") or ()),
-            forbidden_command_patterns=tuple(data.get("forbidden_command_patterns") or ()),
+            in_scope=tuple(_parse_rules(data.get("in_scope"))),
+            out_of_scope=tuple(_parse_rules(data.get("out_of_scope"))),
+            forbidden_destinations=_parse_str_tuple(data.get("forbidden_destinations")),
+            forbidden_command_patterns=_parse_str_tuple(data.get("forbidden_command_patterns")),
             allow_cloud_metadata=bool(data.get("allow_cloud_metadata", False)),
             allow_sensitive_tlds=bool(data.get("allow_sensitive_tlds", False)),
-            max_concurrent_connections=data.get("max_concurrent_connections"),
-            min_inter_request_delay_ms=int(data.get("min_inter_request_delay_ms") or 0),
-            authorized_windows=tuple(_parse_windows(data.get("authorized_windows") or ())),
-            blackout_windows=tuple(_parse_windows(data.get("blackout_windows") or ())),
+            max_concurrent_connections=_parse_optional_int(data.get("max_concurrent_connections")),
+            min_inter_request_delay_ms=_parse_optional_int(data.get("min_inter_request_delay_ms"))
+            or 0,
+            authorized_windows=tuple(_parse_windows(data.get("authorized_windows"))),
+            blackout_windows=tuple(_parse_windows(data.get("blackout_windows"))),
         )
+
+    @classmethod
+    def from_document(cls, data: Any) -> MachineEnforcement:
+        """Parse a whole ``plan/roe.json`` document.
+
+        A missing/non-object document or a missing/non-object
+        ``machine_enforcement`` block is unconfigured.
+        """
+        block = data.get("machine_enforcement") if isinstance(data, dict) else None
+        return cls.from_dict(block if isinstance(block, dict) else None)
 
     def effective_forbidden_destinations(self) -> tuple[str, ...]:
         if self.allow_cloud_metadata:
@@ -107,9 +150,28 @@ class MachineEnforcement:
         return self.forbidden_destinations + _DEFAULT_FORBIDDEN_DESTS
 
 
-def _parse_rules(items: Iterable[Any]) -> list[ScopeRule]:
+def _parse_str_tuple(items: Any) -> tuple[str, ...]:
+    if not isinstance(items, (list, tuple)):
+        return ()
+    return tuple(item for item in items if isinstance(item, str) and item)
+
+
+def _parse_optional_int(value: Any) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_rules(items: Any) -> list[ScopeRule]:
+    if not isinstance(items, (list, tuple)):
+        return []
     rules: list[ScopeRule] = []
     for item in items:
+        if isinstance(item, str) and not item.strip():
+            continue
         if isinstance(item, str):
             rules.append(ScopeRule(pattern=item))
         elif isinstance(item, dict) and item.get("target"):
@@ -297,7 +359,9 @@ def _parse_iso(value: Any) -> datetime | None:
         return None
 
 
-def _parse_windows(items: Iterable[Any]) -> list[tuple[datetime, datetime]]:
+def _parse_windows(items: Any) -> list[tuple[datetime, datetime]]:
+    if not isinstance(items, (list, tuple)):
+        return []
     windows: list[tuple[datetime, datetime]] = []
     for item in items:
         start_raw: Any = None
@@ -428,13 +492,46 @@ def _sensitive_tld_match(target: str, tlds: tuple[str, ...]) -> str | None:
     return next((tld for tld in tlds if host.endswith(tld)), None)
 
 
+def _unconfigured_refusal() -> Decision:
+    return Decision.refuse(
+        code="ROE_CONFIG_MISSING",
+        detail=(
+            "machine RoE is not configured (missing, malformed, or empty "
+            "plan/roe.json:machine_enforcement); refusing (fail-closed). "
+            "Provision an engagement RoE with at least one in_scope target."
+        ),
+        risk="high",
+    )
+
+
 def evaluate_target(
     target: str,
     rules: MachineEnforcement,
 ) -> Decision:
-    """Evaluate a single target host or IP against the RoE."""
-    if not target:
-        return Decision.allow_default()
+    """Evaluate a single target host or IP against the RoE.
+
+    Fail-closed: an unconfigured ruleset, an empty target, and a ruleset
+    with no ``in_scope`` allowlist are all refused. There is no allow-all
+    default; egress requires an explicit in-scope match.
+    """
+    if not rules.configured:
+        return _unconfigured_refusal()
+    if not target or not target.strip():
+        return Decision.refuse(
+            code="INVALID_TARGET",
+            detail="empty target host; refusing egress (fail-closed)",
+            risk="high",
+        )
+    if not rules.in_scope:
+        return Decision.refuse(
+            code="ROE_CONFIG_MISSING",
+            detail=(
+                "machine RoE has an empty in_scope allowlist; refusing "
+                "target egress (fail-closed). Add at least one authorized "
+                "in_scope target to plan/roe.json."
+            ),
+            risk="high",
+        )
 
     for forbidden in rules.effective_forbidden_destinations():
         if _matches_rule(ScopeRule(pattern=forbidden), target):
@@ -465,29 +562,32 @@ def evaluate_target(
                 matched=(rule.pattern,),
             )
 
-    if rules.in_scope:
-        for rule in rules.in_scope:
-            if _matches_rule(rule, target):
-                return Decision(
-                    allow=True,
-                    reason_code="IN_SCOPE",
-                    reason_detail=f"{target!r} matches in-scope entry {rule.pattern!r}",
-                    matched_targets=(rule.pattern,),
-                )
-        return Decision.refuse(
-            code="NOT_IN_SCOPE",
-            detail=f"{target!r} matches no in-scope entry",
-            risk="medium",
-        )
-
-    return Decision.allow_default()
+    for rule in rules.in_scope:
+        if _matches_rule(rule, target):
+            return Decision(
+                allow=True,
+                reason_code="IN_SCOPE",
+                reason_detail=f"{target!r} matches in-scope entry {rule.pattern!r}",
+                matched_targets=(rule.pattern,),
+            )
+    return Decision.refuse(
+        code="NOT_IN_SCOPE",
+        detail=f"{target!r} matches no in-scope entry",
+        risk="medium",
+    )
 
 
 def evaluate_command(
     command: str,
     rules: MachineEnforcement,
 ) -> Decision:
-    """Evaluate a shell command against forbidden-command regexes."""
+    """Evaluate a shell command against forbidden-command regexes.
+
+    An unconfigured ruleset refuses: absent RoE must not read as "no
+    command is forbidden" for any future gated caller.
+    """
+    if not rules.configured:
+        return _unconfigured_refusal()
     if not command:
         return Decision.allow_default()
     for pattern in rules.forbidden_command_patterns:
@@ -512,6 +612,8 @@ def evaluate_time_window(
     now: datetime,
     rules: MachineEnforcement,
 ) -> Decision:
+    if not rules.configured:
+        return _unconfigured_refusal()
     for window in rules.blackout_windows:
         if _within(now, window):
             return Decision.refuse(

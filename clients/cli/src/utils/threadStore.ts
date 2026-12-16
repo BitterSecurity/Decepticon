@@ -71,7 +71,7 @@ export async function validateThread(threadId: string, signal?: AbortSignal): Pr
       (saved.workspacePath && !acceptsRuntimeWorkspace(saved.workspacePath))) {
     throw new SessionScopeError(threadId, "Session belongs to a different engagement or workspace. Open that engagement to resume.");
   }
-  if (!["soundwave", "decepticon", "autobot"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Session assistant metadata is missing or unsupported.");
+  if (!["soundwave", "decepticon", "autobot", "decepticon_intake"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Session assistant metadata is missing or unsupported.");
   return saved;
 }
 

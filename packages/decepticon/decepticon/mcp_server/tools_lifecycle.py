@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 from decepticon.mcp_server.config import ServerConfig
 from decepticon.mcp_server.engagements import EngagementClient
 from decepticon.mcp_server.findings import (
+    load_canonical_findings,
     load_findings_graph,
     summarize_findings,
 )
@@ -22,8 +24,13 @@ from decepticon.mcp_server.models import (
     StartResult,
     StatusResult,
 )
-from decepticon.roe_materialization import engagement_workspace, materialize_engagement_roe
+from decepticon.roe_materialization import provision_engagement
 from decepticon_core.utils.engagement_scope import is_valid_engagement_label
+from decepticon_core.utils.engagement_workspace import (
+    EngagementBindingError,
+    is_workspace_of,
+    resolve_workspace_path,
+)
 
 
 def _bluecell():
@@ -57,7 +64,8 @@ async def selected_thread_state(engagements: EngagementClient, thread_id: str) -
         values = state.get("values")
         if not isinstance(values, dict) or (
             values.get("engagement_name") != selected
-            or values.get("workspace_path") != str(engagement_workspace(selected))
+            # Same contract set the runtime binding guard accepts: no I/O, no layout guess.
+            or not is_workspace_of(selected, str(values.get("workspace_path") or ""))
         ):
             raise ValueError("thread does not belong to the selected engagement workspace")
     return state
@@ -88,7 +96,6 @@ def register_lifecycle_tools(
         out_of_scope: list[str] | None = None,
         workflow_id: str | None = None,
         workflow_version: str | None = None,
-        workspace_path: str | None = None,
         blue_target: str | None = None,
         blue_logs: str | None = None,
     ) -> StartResult:
@@ -99,13 +106,11 @@ def register_lifecycle_tools(
         of scope) — the orchestrator gates every tool call against it. Only test
         assets you are authorized to test.
 
-        ``workspace_path`` optionally binds the run to a specific engagement
-        workspace (default: the container's ``/workspace``). When the operator
-        selected an engagement in the interactive CLI, pass the same binding so
-        the thread and the CLI share one workspace. A non-default binding must
-        be the engagement's own directory — its final segment has to equal
-        ``engagement_name`` (e.g. ``/workspace/<engagement_name>``) — so one
-        engagement's run can never write into another engagement's workspace.
+        The engagement's workspace is derived from the stack, never supplied by
+        the caller: ``/workspace/<engagement_name>`` on a stack that holds many
+        engagements, or ``/workspace`` on a stack the launcher bound to one
+        engagement. On a bound stack only that engagement can be started; any
+        other ``engagement_name`` is refused before anything is written.
 
         Returns immediately with a ``thread_id`` (the engagement handle). Drive
         everything else with that handle: ``decepticon_transcript`` to watch,
@@ -118,10 +123,14 @@ def register_lifecycle_tools(
                 f"invalid engagement_name {name!r}; must match "
                 "[A-Za-z0-9][A-Za-z0-9._-]{0,127} (no path separators or '..')"
             )
-        # Generate the enforced RoE from the creation scope before any run is
-        # dispatched. No derivable in-scope target → fail closed (no engagement).
+        # The shared creation path resolves the run-state workspace, writes the
+        # enforced RoE there and returns the path to dispatch with. A name this
+        # stack cannot hold is refused before any file exists. No derivable
+        # in-scope target → fail closed (no engagement).
         try:
-            materialize_engagement_roe(name, targets, out_of_scope)
+            workspace_path = provision_engagement(name, targets, out_of_scope)
+        except EngagementBindingError:
+            raise
         except ValueError as exc:
             raise ValueError(
                 f"cannot start engagement {name!r}: {exc}. Provide at least one "
@@ -144,12 +153,6 @@ def register_lifecycle_tools(
                 raise ValueError(
                     f"cannot materialize blue configuration for {name!r}: {exc}"
                 ) from exc
-        bound_workspace = workspace_path or "/workspace"
-        if "\x00" in bound_workspace or ".." in Path(bound_workspace).parts:
-            raise ValueError(
-                f"invalid workspace_path {bound_workspace!r}; must not contain "
-                "path traversal segments"
-            )
         return await engagements.start(
             targets=targets,
             instruction=instruction,
@@ -158,7 +161,7 @@ def register_lifecycle_tools(
             assistant=assistant or config.default_assistant,
             workflow_id=workflow_id,
             workflow_version=workflow_version,
-            workspace_path=bound_workspace,
+            workspace_path=workspace_path,
         )
 
     @mcp.tool()
@@ -169,18 +172,22 @@ def register_lifecycle_tools(
 
         ``status`` is the LangGraph run status (``pending``/``running``/
         ``success``/``error``/``timeout``/``interrupted``/``none``). Pass
-        ``engagement_name`` to also learn whether findings have been persisted.
+        ``engagement_name`` to also learn whether findings exist (canonical
+        ``findings/*.md`` documents or a persisted ``graph.json``).
         """
         if os.environ.get("DECEPTICON_ENGAGEMENT"):
             await selected_thread_state(engagements, thread_id)
         latest = await engagements.latest_run(thread_id)
         run_id = str(latest["run_id"]) if latest else None
         status = str(latest.get("status", "unknown")) if latest else "none"
-        findings_available = (
-            bool(engagement_name)
-            and is_valid_engagement_label(engagement_name)
-            and (engagement_workspace(engagement_name) / "graph.json").exists()
-        )
+        findings_available = False
+        if engagement_name and is_valid_engagement_label(engagement_name):
+            # An engagement this stack cannot hold has no findings to read here.
+            with contextlib.suppress(EngagementBindingError):
+                workspace = Path(resolve_workspace_path(engagement_name))
+                findings_available = (workspace / "graph.json").exists() or (
+                    load_canonical_findings(engagement_name) != []
+                )
         return StatusResult(
             thread_id=thread_id,
             run_id=run_id,
@@ -196,7 +203,9 @@ def register_lifecycle_tools(
 
         Returns counts by SARIF level plus, when ``include_sarif`` is true, the
         complete SARIF v2.1.0 document. ``available`` is false until the
-        orchestrator persists findings.
+        engagement records findings: canonical ``findings/{severity}_{number}_{slug}.md``
+        documents (and legacy ``FIND-NNN.md``) are summarized when present; a
+        persisted ``graph.json`` additionally enables the SARIF export.
         """
         graph = load_findings_graph(engagement_name)
         return summarize_findings(

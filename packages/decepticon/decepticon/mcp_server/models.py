@@ -38,7 +38,7 @@ class StartResult(BaseModel):
     assistant: str
     status: str
     langgraph_url: str
-    workspace_path: str = "/workspace"
+    workspace_path: str
 
 
 class RunHandle(BaseModel):

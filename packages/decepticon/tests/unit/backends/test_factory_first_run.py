@@ -95,6 +95,51 @@ def test_ambient_default_config_does_not_admit_a_session(monkeypatch):
         var_child_runnable_config.reset(token)
 
 
+def _langgraph_server_import_config(**scope) -> dict:
+    from langgraph._internal._constants import CONFIG_KEY_RUNTIME
+    from langgraph.runtime import Runtime
+
+    return {"configurable": {CONFIG_KEY_RUNTIME: Runtime(store=None), **scope}}
+
+
+def test_langgraph_server_import_config_boots_unbound(monkeypatch):
+    from langchain_core.runnables.config import var_child_runnable_config
+
+    monkeypatch.setenv("DECEPTICON_SANDBOX_PROVIDER", "openshell")
+
+    def unexpected(_config):
+        pytest.fail("Graph import must not resolve an execution session")
+
+    factory.configure_openshell_resolver(unexpected)
+    token = var_child_runnable_config.set(_langgraph_server_import_config())
+    try:
+        backend = factory.build_sandbox_backend()
+        assert backend.id == "openshell:unbound"
+        with pytest.raises(RuntimeError, match="run binding is required"):
+            backend.execute("must not run")
+    finally:
+        var_child_runnable_config.reset(token)
+
+
+def test_langgraph_server_import_config_with_scope_still_requires_authority(monkeypatch):
+    from langchain_core.runnables.config import var_child_runnable_config
+
+    monkeypatch.setenv("DECEPTICON_SANDBOX_PROVIDER", "openshell")
+    ambient = _langgraph_server_import_config(thread_id="thread-without-authority")
+
+    def deny(config):
+        assert config["configurable"]["thread_id"] == "thread-without-authority"
+        raise RuntimeError("Current native session authority is unavailable")
+
+    factory.configure_openshell_resolver(deny)
+    token = var_child_runnable_config.set(ambient)
+    try:
+        with pytest.raises(RuntimeError, match="native session authority"):
+            factory.build_sandbox_backend()
+    finally:
+        var_child_runnable_config.reset(token)
+
+
 @pytest.mark.parametrize(
     "scope",
     [

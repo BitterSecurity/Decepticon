@@ -17,7 +17,7 @@ from .test_engagements import _config, _FakeClient
     "workflow_id", ["red-team", "pentest", "bug-bounty", "vulnerability-research"]
 )
 async def test_execution_selection_reaches_run_through_mcp(
-    workflow_id: str, _roe_hermetic: None
+    workflow_id: str, _roe_hermetic: Path
 ) -> None:
     # Given the real MCP server and a recording LangGraph transport.
     fake = _FakeClient()
@@ -37,7 +37,10 @@ async def test_execution_selection_reaches_run_through_mcp(
     configurable = fake.runs.create_calls[0]["config"]["configurable"]
     assert configurable["workflow_id"] == workflow_id
     assert configurable["workflow_version"] == "1"
-    assert configurable["workspace_path"] == "/workspace"
+    # The run is dispatched with the path its RoE was materialized at.
+    workspace = Path(configurable["workspace_path"])
+    assert workspace.parent == _roe_hermetic
+    assert (workspace / "plan" / "roe.json").is_file()
     assert "planning_workflow_id" not in configurable
 
 
@@ -65,6 +68,7 @@ async def test_invalid_execution_selection_creates_no_thread(
             instruction="",
             scan_mode="standard",
             engagement_name="test",
+            workspace_path="/workspace/test",
             assistant="decepticon",
             workflow_id=workflow_id,
             workflow_version=workflow_version,
@@ -76,7 +80,7 @@ async def test_invalid_execution_selection_creates_no_thread(
 
 async def test_planning_leaves_default_to_target_despite_execution_selection(
     monkeypatch: pytest.MonkeyPatch,
-    _roe_hermetic: None,
+    _roe_hermetic: Path,
 ) -> None:
     # Given execution selectors and no explicit planning configuration.
     monkeypatch.delenv("DECEPTICON_PLANNING_WORKFLOW_ID", raising=False)
@@ -133,6 +137,7 @@ async def test_registered_custom_role_and_catalog_select_by_purpose(
             instruction="",
             scan_mode="standard",
             engagement_name="test",
+            workspace_path="/workspace/test",
             assistant=role,
             workflow_id="vendor_process",
             workflow_version="2",
@@ -159,6 +164,7 @@ async def test_planning_defers_catalog_purpose_validation_to_target(
         instruction="",
         scan_mode="standard",
         engagement_name="test",
+        workspace_path="/workspace/test",
         assistant="soundwave",
     )
     # Then the target runtime receives the selection in its purpose-specific namespace.
@@ -176,6 +182,7 @@ async def test_continuation_does_not_reselect_workflow(monkeypatch: pytest.Monke
         instruction="",
         scan_mode="standard",
         engagement_name="test",
+        workspace_path="/workspace/test",
         assistant="decepticon",
         workflow_id="pentest",
     )
@@ -200,6 +207,7 @@ async def test_observation_omits_execution_selectors(
         instruction="",
         scan_mode="standard",
         engagement_name="test",
+        workspace_path="/workspace/test",
         assistant="blue_cell",
         workflow_id=workflow_id,
         workflow_version=workflow_version,

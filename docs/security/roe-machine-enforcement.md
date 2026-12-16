@@ -5,14 +5,21 @@ separate candidate; it cannot rewrite that protected scope. See
 [provisioning](../roe-provisioning.md) and the
 [extension contract](../design/extension-contract.md).
 
-The `machine_enforcement` block is enforced by exactly two components:
+The `machine_enforcement` block is enforced by exactly two components for
+sandboxed execution, plus one host-side gate: the research tools that open
+connections from the LangGraph host process (`ai_surface`, `tech_detection`,
+`subdomain_takeover`) evaluate every target — and every redirect hop —
+against the same block through a shared fail-closed gate. A missing,
+malformed, blockless, or empty-`in_scope` RoE refuses their egress with
+`ROE_CONFIG_MISSING`; absent state is never read as configured state
+(`MachineEnforcement()` is unconfigured by construction).
 
 | Control | Enforced by |
 | --- | --- |
 | Network scope (`in_scope`, `out_of_scope`, `forbidden_destinations`, `allow_cloud_metadata`, `allow_sensitive_tlds`) | The engagement sandbox's OpenShell policy, compiled by [`policy_compiler`](../../packages/decepticon/decepticon/middleware/policy_compiler.py) |
 | Execution time (`authorized_windows`, `blackout_windows`) | [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
 
-There is no application-layer target or command check. The former RoE guardrail
+There is no application-layer target or command check for sandboxed tools. The former RoE guardrail
 middleware (target extraction, `forbidden_command_patterns`, request pacing,
 concurrency limits, the `.abort` marker and the `audit/roe-decisions.jsonl`
 decision ledger) was removed; `decepticon.middleware.roe` remains importable for

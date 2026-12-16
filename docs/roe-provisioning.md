@@ -33,6 +33,9 @@ approval marker or optional Plan bundle is required after scope creation.
 `POST /_decepticon/roe/validate` validates candidate bytes without writing files.
 The CLI refuses redirects; use the final server URL. Operator import is outside
 the agent tool surface and is not an authorization bypass.
+The separate Rust [local RoE preflight](design/quantum-local-protocol.md#roe-preflight-for-local-work)
+checks a machine RoE for future chat-first work. It also writes no file and
+does not approve a scope. Existing CLI import still uses `/roe/validate`.
 
 ## Operator procedure
 
@@ -119,8 +122,10 @@ extensions during validation. Import preserves the **original bytes**, including
 The command validates the planning schema, not the semantics of signed
 contracts, dates, scope patterns, or machine enforcement. Review the
 [machine enforcement schema and behavior](security/roe-machine-enforcement.md)
-separately: missing or non-object machine configuration causes gated calls to
-be refused with `ROE_CONFIG_MISSING`. Legacy `mode` keys are ignored; they no
-longer select audit-only or warning-only execution. A present empty block still
+separately: missing or non-object machine configuration leaves the machine
+block unconfigured, which fails closed — the engagement's OpenShell sandbox
+refuses to bind (`OpenShell binding ... requires a materialized plan/roe.json`),
+so no gated tool call runs. Legacy `mode` keys are ignored; they no longer
+select audit-only or warning-only execution. A present empty block still
 has an empty allowlist, so review actual scope rules. Provisioning does not
 replace the runtime guardrail; on OpenShell the admitted policy hash is verified against the compiled RoE every turn (`egress_provisioned` audit event).

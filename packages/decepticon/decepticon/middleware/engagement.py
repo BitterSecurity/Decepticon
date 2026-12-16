@@ -48,6 +48,7 @@ from decepticon_core.utils.engagement_scope import (
     reset_active_engagement,
     set_active_engagement,
 )
+from decepticon_core.utils.engagement_workspace import bind_run_workspace
 
 _REPORT_SCOPE_TOOLS = frozenset(
     {
@@ -58,6 +59,9 @@ _REPORT_SCOPE_TOOLS = frozenset(
         "report_sarif",
     }
 )
+
+
+_BASH_TOOLS = frozenset({"bash", "bash_output", "bash_kill", "bash_status"})
 
 
 class ReportingScopeError(ValueError):
@@ -490,22 +494,18 @@ class EngagementContextMiddleware(AgentMiddleware):
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], ToolMessage | Command]
     ) -> ToolMessage | Command:
         _assert_request_binding(request)
-        if request.tool and request.tool.name in _REPORT_SCOPE_TOOLS:
-            token = set_active_engagement(_trusted_report_scope(request))
-            try:
-                return handler(request)
-            finally:
-                reset_active_engagement(token)
-        if request.tool and request.tool.name in {
-            "bash",
-            "bash_output",
-            "bash_kill",
-            "bash_status",
-        }:
-            workspace = _resolve_workspace_path(request.state)
-            with bash_workspace(workspace):
-                return handler(request)
-        return handler(request)
+        workspace = _resolve_workspace_path(request.state)
+        with bind_run_workspace(workspace):
+            if request.tool and request.tool.name in _REPORT_SCOPE_TOOLS:
+                token = set_active_engagement(_trusted_report_scope(request))
+                try:
+                    return handler(request)
+                finally:
+                    reset_active_engagement(token)
+            if request.tool and request.tool.name in _BASH_TOOLS:
+                with bash_workspace(workspace):
+                    return handler(request)
+            return handler(request)
 
     @override
     async def awrap_tool_call(
@@ -514,22 +514,18 @@ class EngagementContextMiddleware(AgentMiddleware):
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
     ) -> ToolMessage | Command:
         _assert_request_binding(request)
-        if request.tool and request.tool.name in _REPORT_SCOPE_TOOLS:
-            token = set_active_engagement(_trusted_report_scope(request))
-            try:
-                return await handler(request)
-            finally:
-                reset_active_engagement(token)
-        if request.tool and request.tool.name in {
-            "bash",
-            "bash_output",
-            "bash_kill",
-            "bash_status",
-        }:
-            workspace = _resolve_workspace_path(request.state)
-            with bash_workspace(workspace):
-                return await handler(request)
-        return await handler(request)
+        workspace = _resolve_workspace_path(request.state)
+        with bind_run_workspace(workspace):
+            if request.tool and request.tool.name in _REPORT_SCOPE_TOOLS:
+                token = set_active_engagement(_trusted_report_scope(request))
+                try:
+                    return await handler(request)
+                finally:
+                    reset_active_engagement(token)
+            if request.tool and request.tool.name in _BASH_TOOLS:
+                with bash_workspace(workspace):
+                    return await handler(request)
+            return await handler(request)
 
     def _inject(self, request):
         _assert_request_binding(request)

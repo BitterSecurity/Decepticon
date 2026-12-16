@@ -19,3 +19,11 @@ it("shows a skipped compaction without claiming the context was checked", () => 
   expect(frame).not.toContain("Compact 1024 · checked");
   view.unmount();
 });
+
+it("labels a resumed Decepticon intake conversation without implying Red execution", () => {
+  const view = render(<SessionFooter assistantId="decepticon_intake" runState="idle" engagement="owned" />);
+  const frame = view.lastFrame();
+  expect(frame).toContain("Mode  INTAKE ");
+  expect(frame).not.toContain("Mode  RED ");
+  view.unmount();
+});

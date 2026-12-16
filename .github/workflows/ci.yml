@@ -50,6 +50,7 @@ jobs:
       launcher: ${{ steps.app.outputs.launcher }}
       compose: ${{ steps.app.outputs.compose }}
       telemetry: ${{ steps.app.outputs.telemetry }}
+      rust: ${{ steps.app.outputs.rust }}
       docker-images: ${{ steps.docker.outputs.changes }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -60,6 +61,10 @@ jobs:
             telemetry:
               - 'telemetry-gateway/**'
               - 'Makefile'
+              - '.github/workflows/ci.yml'
+            rust:
+              - 'runtime/quantum-agent/**'
+              - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
             python:
               - 'packages/decepticon/**'
@@ -153,6 +158,28 @@ jobs:
               - 'containers/public-web.Dockerfile'
               - 'runtime/sandbox-web/**'
               - '.github/workflows/ci.yml'
+
+  rust:
+    name: Rust Quantum (fmt + check + test + clippy)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: runtime/quantum-agent
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100 --profile minimal --component rustfmt,clippy
+      - name: Check formatting
+        run: cargo +1.100 fmt --all --check
+      - name: Check all targets
+        run: cargo +1.100 check --locked --all-targets
+      - name: Test all targets
+        run: cargo +1.100 test --locked --all-targets
+      - name: Lint all targets
+        run: cargo +1.100 clippy --locked --all-targets -- -D warnings
 
   # ── Compose validation guardrail ─────────────────────────────────
   # Closes #215. Catches docker-compose YAML drift early: if a future
@@ -678,6 +705,7 @@ jobs:
     if: always()
     needs:
       - changes
+      - rust
       - compose-validate
       - python
       - cli
@@ -693,6 +721,7 @@ jobs:
       - name: Verify needed jobs succeeded or were intentionally skipped
         env:
           RESULTS: ${{ toJSON(needs) }}
+          RUST_SELECTED: ${{ needs.changes.outputs.rust }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           bad=$(echo "$RESULTS" | jq -er '
@@ -703,5 +732,13 @@ jobs:
             end')
           if [ "$bad" != "0" ]; then
             echo "::error::$bad required job(s) did not succeed or intentionally skip."
+            exit 1
+          fi
+          if [ "$RUST_SELECTED" != "true" ] && [ "$RUST_SELECTED" != "false" ]; then
+            echo "::error::Rust path selection is missing or invalid."
+            exit 1
+          fi
+          if [ "$RUST_SELECTED" = "true" ] && [ "$(echo "$RESULTS" | jq -r '.rust.result // "missing"')" != "success" ]; then
+            echo "::error::Rust source was selected but the Rust job did not succeed."
             exit 1
           fi

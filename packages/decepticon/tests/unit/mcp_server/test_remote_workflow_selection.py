@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
@@ -16,7 +18,7 @@ async def test_remote_selector_reaches_target_without_local_catalog(
     assistant: str,
     version: str | None,
     monkeypatch: pytest.MonkeyPatch,
-    _roe_hermetic: None,
+    _roe_hermetic: Path,
 ) -> None:
     # Given a selector installed only on the target, not in the MCP bridge.
     monkeypatch.delenv("DECEPTICON_WORKFLOW_DIR", raising=False)

@@ -11,6 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, sync::Arc};
 
+use crate::agent::intake;
+
+mod roe_preflight;
+
 const MAX_ROE_BYTES: usize = 1_048_576;
 // These are the two OSS bundles in the Python graph manifest. Their order is
 // part of the CLI inventory response; enabled state comes from Quantum's
@@ -85,6 +89,7 @@ enum Purpose {
     Execution,
     Planning,
     Observation,
+    Intake,
 }
 
 #[derive(Serialize)]
@@ -157,20 +162,16 @@ fn default_cleanup_required() -> bool {
 #[derive(Deserialize)]
 struct OperatorRoe {
     engagement_name: String,
-    #[serde(rename = "client")]
-    _client: String,
-    #[serde(rename = "start_date")]
-    _start_date: String,
-    #[serde(rename = "end_date")]
-    _end_date: String,
+    client: String,
+    start_date: String,
+    end_date: String,
     #[serde(rename = "engagement_type")]
     _engagement_type: EngagementType,
-    #[serde(rename = "testing_window")]
-    _testing_window: String,
+    testing_window: String,
     #[serde(default)]
     in_scope: Vec<ScopeEntry>,
-    #[serde(default, rename = "out_of_scope")]
-    _out_of_scope: Vec<ScopeEntry>,
+    #[serde(default)]
+    out_of_scope: Vec<ScopeEntry>,
     #[serde(default, rename = "prohibited_actions")]
     _prohibited_actions: Vec<String>,
     #[serde(default, rename = "permitted_actions")]
@@ -211,7 +212,7 @@ struct InvalidRoe {
 struct LocalProtocol {
     schema_version: u32,
     runtime: &'static str,
-    capabilities: [&'static str; 3],
+    capabilities: [&'static str; 4],
 }
 
 pub fn routes(graph_ids: impl IntoIterator<Item = String>) -> Router {
@@ -230,40 +231,49 @@ pub fn routes(graph_ids: impl IntoIterator<Item = String>) -> Router {
             "/_decepticon/roe/validate",
             post(validate_roe).layer(DefaultBodyLimit::max(MAX_ROE_BYTES + 1)),
         )
+        .route(
+            "/_decepticon/roe/preflight",
+            post(roe_preflight::preflight_roe).layer(DefaultBodyLimit::max(MAX_ROE_BYTES + 1)),
+        )
 }
 
 async fn local_protocol() -> Json<LocalProtocol> {
     Json(LocalProtocol {
         schema_version: 1,
         runtime: "quantum-rust",
-        capabilities: ["role-purpose", "roe-validate", "bundle-inventory"],
+        capabilities: [
+            "role-purpose",
+            "roe-validate",
+            "bundle-inventory",
+            "roe-preflight",
+        ],
     })
 }
 
-async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, (StatusCode, Json<InvalidRoe>)> {
+type RoeError = (StatusCode, Json<InvalidRoe>);
+
+fn invalid_roe(status: StatusCode, detail: impl Into<String>) -> RoeError {
+    (
+        status,
+        Json(InvalidRoe {
+            detail: detail.into(),
+        }),
+    )
+}
+
+fn parse_operator_roe(body: &[u8]) -> Result<OperatorRoe, RoeError> {
     if body.len() > MAX_ROE_BYTES {
-        return Err((
+        return Err(invalid_roe(
             StatusCode::PAYLOAD_TOO_LARGE,
-            Json(InvalidRoe {
-                detail: "RoE exceeds the 1 MiB document limit.".into(),
-            }),
+            "RoE exceeds the 1 MiB document limit.",
         ));
     }
-    let roe: OperatorRoe = serde_json::from_slice(&body).map_err(|_| {
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(InvalidRoe {
-                detail: "Invalid RoE document.".into(),
-            }),
-        )
-    })?;
+    let roe: OperatorRoe = serde_json::from_slice(body)
+        .map_err(|_| invalid_roe(StatusCode::UNPROCESSABLE_ENTITY, "Invalid RoE document."))?;
     if roe.engagement_name.trim().is_empty() || roe.authorization_reference.trim().is_empty() {
-        return Err((
+        return Err(invalid_roe(
             StatusCode::UNPROCESSABLE_ENTITY,
-            Json(InvalidRoe {
-                detail: "RoE requires a non-empty engagement_name and authorization_reference."
-                    .into(),
-            }),
+            "RoE requires a non-empty engagement_name and authorization_reference.",
         ));
     }
     if roe.in_scope.is_empty()
@@ -272,13 +282,16 @@ async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, (StatusCode, J
             .iter()
             .any(|entry| entry.target.trim().is_empty())
     {
-        return Err((
+        return Err(invalid_roe(
             StatusCode::UNPROCESSABLE_ENTITY,
-            Json(InvalidRoe {
-                detail: "RoE requires at least one non-empty in_scope target.".into(),
-            }),
+            "RoE requires at least one non-empty in_scope target.",
         ));
     }
+    Ok(roe)
+}
+
+async fn validate_roe(body: Bytes) -> Result<Json<RoeValidation>, RoeError> {
+    let roe = parse_operator_roe(&body)?;
     Ok(Json(RoeValidation {
         sha256: format!("{:x}", Sha256::digest(&body)),
         engagement_name: roe.engagement_name,
@@ -302,9 +315,35 @@ async fn role_purpose(
         ));
     }
     let purpose = match role.as_str() {
+        intake::GRAPH_ID => Purpose::Intake,
         "soundwave" => Purpose::Planning,
         "blue_cell" => Purpose::Observation,
         _ => Purpose::Execution,
     };
     Ok(Json(RolePurpose { role, purpose }))
+}
+
+#[cfg(test)]
+mod intake_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn intake_purpose_is_distinct_from_execution_and_plan() {
+        let Json(purpose) = role_purpose(Path("decepticon_intake".into()))
+            .await
+            .ok()
+            .expect("intake purpose");
+        assert_eq!(
+            serde_json::to_value(purpose).expect("purpose JSON"),
+            serde_json::json!({"role": "decepticon_intake", "purpose": "intake"})
+        );
+        let Json(soundwave) = role_purpose(Path("soundwave".into()))
+            .await
+            .ok()
+            .expect("planning purpose");
+        assert_eq!(
+            serde_json::to_value(soundwave).expect("purpose JSON")["purpose"],
+            "planning"
+        );
+    }
 }

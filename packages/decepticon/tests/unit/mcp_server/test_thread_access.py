@@ -15,6 +15,7 @@ from decepticon.mcp_server.server import build_server
 
 class _Threads:
     def __init__(self, workspace: Path) -> None:
+        # The selected engagement's run-state workspace_path in this stack.
         self.workspace = workspace
 
     async def get_state(self, thread_id: str) -> dict[str, Any]:
@@ -69,11 +70,10 @@ def _server(client: _Client) -> FastMCP:
 )
 @pytest.mark.parametrize("thread_id", ["foreign-thread", "misplaced-thread"])
 async def test_selected_workspace_rejects_foreign_thread(
-    tool: str, thread_id: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tool: str, thread_id: str, runtime_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DECEPTICON_ENGAGEMENT", "selected")
-    monkeypatch.setenv("DECEPTICON_ENGAGEMENT_WORKSPACE", str(tmp_path))
-    client = _Client(tmp_path)
+    client = _Client(runtime_root / "selected")
     async with create_connected_server_and_client_session(_server(client)) as session:
         result = await session.call_tool(tool, {"thread_id": thread_id})
         assert result.isError
@@ -86,12 +86,27 @@ async def test_selected_workspace_rejects_foreign_thread(
 
 
 async def test_selected_workspace_list_excludes_foreign_threads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DECEPTICON_ENGAGEMENT", "selected")
-    monkeypatch.setenv("DECEPTICON_ENGAGEMENT_WORKSPACE", str(tmp_path))
-    async with create_connected_server_and_client_session(_server(_Client(tmp_path))) as session:
+    async with create_connected_server_and_client_session(
+        _server(_Client(runtime_root / "selected"))
+    ) as session:
         result = await session.call_tool("decepticon_list_engagements", {"limit": 1})
         assert not result.isError
         assert "foreign-thread" not in str(result.content)
         assert "selected-thread" in str(result.content)
+
+
+async def test_selected_thread_in_a_launcher_bound_workspace_is_accepted(
+    runtime_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On a launcher-bound stack the run's workspace_path is /workspace itself.
+    monkeypatch.setenv("DECEPTICON_ENGAGEMENT", "selected")
+    async with create_connected_server_and_client_session(
+        _server(_Client(runtime_root))
+    ) as session:
+        result = await session.call_tool(
+            "decepticon_engagement_status", {"thread_id": "selected-thread"}
+        )
+        assert not result.isError
