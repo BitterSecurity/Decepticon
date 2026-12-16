@@ -117,11 +117,13 @@ export function App() {
   }, [selected, pollRetry]);
 
   const lastTurn = turns.at(-1);
+  const firstTurn = turns.find(turn => turn.request_id === first?.request_id);
+  const unresolvedTurn = turns.find(turn => ["pending", "running"].includes(turn.state));
   useEffect(() => {
-    if (!selected || !modelReady || pollError || !lastTurn || !["pending", "running"].includes(lastTurn.state)) return;
+    if (!selected || !modelReady || pollError || !unresolvedTurn) return;
     let alive = true;
     const workId = selected;
-    const sequence = lastTurn.sequence;
+    const sequence = unresolvedTurn.sequence;
     const generation = selection.current;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
@@ -130,14 +132,19 @@ export function App() {
         if (!alive || selection.current !== generation) return;
         if (!current) throw new Error("Saved intake turn is unavailable.");
         setTurns(previous => previous.map(turn => turn.sequence === sequence ? current : turn));
-        if (["pending", "running"].includes(current.state)) timer = setTimeout(() => { void poll(); }, 1200);
+        if (["pending", "running"].includes(current.state)) {
+          timer = setTimeout(() => { void poll(); }, 1200);
+        } else {
+          const history = await timeline(workId);
+          if (alive && selection.current === generation) setTurns(history);
+        }
       } catch (cause) {
         if (alive && selection.current === generation) setPollError(`Cannot refresh the saved reply: ${message(cause)}`);
       }
     };
     timer = setTimeout(() => { void poll(); }, 1200);
     return () => { alive = false; if (timer) clearTimeout(timer); };
-  }, [selected, modelReady, pollError, lastTurn?.sequence, lastTurn?.state, pollRetry]);
+  }, [selected, modelReady, pollError, unresolvedTurn?.sequence, unresolvedTurn?.state, pollRetry]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
@@ -218,9 +225,9 @@ export function App() {
         <div ref={transcript} className="transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
           <div ref={content} className="transcript-content">
             {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
-            {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
+            {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div>{firstTurn?.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{firstTurn.assistant_content}</div></div>}</div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
-            {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Messages saved in this browser preview. AI replies require the native app." : pollError ? <>{pollError} <button type="button" onClick={() => { setPollError(""); setPollRetry(value => value + 1); }}>Retry</button></> : modelReady === false ? "Messages saved. Set up a model to continue the AI interview." : lastTurn?.state === "uncertain" || lastTurn?.state === "blocked" ? "Intake needs review before continuing." : lastTurn && ["pending", "running"].includes(lastTurn.state) ? "Decepticon is considering your request…" : "Messages saved in this work."}</div>}
+            {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Messages saved in this browser preview. AI replies require the native app." : pollError ? <>{pollError} <button type="button" onClick={() => { setPollError(""); setPollRetry(value => value + 1); }}>Retry</button></> : modelReady === false ? <>Messages saved. Set up a model to continue the AI interview. <button type="button" onClick={() => setPollRetry(value => value + 1)}>Check again</button></> : lastTurn?.state === "uncertain" || lastTurn?.state === "blocked" ? "Intake needs review before continuing." : lastTurn && ["pending", "running"].includes(lastTurn.state) ? "Decepticon is considering your request…" : "Messages saved in this work."}</div>}
             {active && (active.state === "interviewing" || active.state === "approval_pending" || active.state === "approved") && <RoeCard workId={active.id} turns={turns} onExpand={() => { pinned.current = false; }} onApproved={() => setWorks(previous => previous.map(work => work.id === active.id ? { ...work, state: "approved" } : work))} />}
           </div>
         </div>
