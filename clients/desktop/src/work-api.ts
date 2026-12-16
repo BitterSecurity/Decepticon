@@ -21,6 +21,21 @@ export type RunEventData =
   | { type: "status"; state: string };
 export type RunEvent = { sequence: number; data: RunEventData; created_at: string };
 export type RunObservation = { run: RunSnapshot | null; events: RunEvent[] };
+export type RunStartStatus =
+  | { state: "preparing"; request_id: string }
+  | { state: "claimed"; request_id: string; intent_id: string }
+  | { state: "rejected"; request_id: string; code: string }
+  | { state: "unknown"; request_id: string };
+
+export async function startRun(id: string, requestId: string, candidateId: string, displayedSha: string): Promise<RunStartStatus> {
+  if (nativeDesktop()) return invoke<RunStartStatus>("work_run_start", { id, requestId, candidateId, displayedSha });
+  throw new Error("Start requires the native desktop app.");
+}
+
+export async function startRunStatus(id: string, requestId: string): Promise<RunStartStatus> {
+  if (nativeDesktop()) return invoke<RunStartStatus>("work_run_start_status", { id, requestId });
+  throw new Error("Run status requires the native desktop app.");
+}
 
 export async function observeRun(id: string, afterSequence = 0, limit = 4): Promise<RunObservation> {
   if (nativeDesktop()) return invoke<RunObservation>("work_run_observe", { id, afterSequence, limit });

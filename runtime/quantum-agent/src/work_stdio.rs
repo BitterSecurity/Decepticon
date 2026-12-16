@@ -8,6 +8,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::{
     work_intake::IntakeEngine,
     work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
+    work_start::{StartCoordinator, StartStatus},
     work_store::{
         RoeApproval, RoeCandidate, ScopeDraft, WorkId, WorkRunEventData, WorkStore, WorkStoreError,
     },
@@ -65,6 +66,16 @@ enum Request {
         id: String,
         after_sequence: i64,
         limit: u32,
+    },
+    RunStart {
+        id: String,
+        request_id: String,
+        candidate_id: String,
+        displayed_sha: String,
+    },
+    RunStartStatus {
+        id: String,
+        request_id: String,
     },
 }
 
@@ -158,6 +169,7 @@ enum Payload {
     RoeApproval(RoeApprovalView),
     RoeApprovalStatus(RoeApprovalStatusView),
     RunObservation(RunObservationView),
+    RunStart(StartStatus),
 }
 
 #[derive(Serialize)]
@@ -191,6 +203,7 @@ fn found<T>(value: Option<T>) -> Result<T, Reply> {
 async fn dispatch(
     store: &WorkStore,
     engine: &IntakeEngine,
+    starts: &StartCoordinator,
     request: Request,
 ) -> Result<Payload, Reply> {
     let map = |e| match e {
@@ -339,6 +352,23 @@ async fn dispatch(
                     .collect(),
             }))
         }
+        Request::RunStart {
+            id: raw,
+            request_id,
+            candidate_id,
+            displayed_sha,
+        } => Ok(Payload::RunStart(
+            starts
+                .start(id(&raw)?, request_id, candidate_id, displayed_sha)
+                .await
+                .map_err(error)?,
+        )),
+        Request::RunStartStatus {
+            id: raw,
+            request_id,
+        } => Ok(Payload::RunStart(
+            starts.status(&id(&raw)?, &request_id).await,
+        )),
     }
 }
 
@@ -389,6 +419,7 @@ pub async fn serve(store: WorkStore) -> std::io::Result<()> {
         .await
         .map_err(std::io::Error::other)?;
     let engine = IntakeEngine::from_env(store.clone());
+    let starts = StartCoordinator::new(store.clone());
     engine.resume_pending().await;
     let mut input = tokio::io::stdin();
     let mut output = tokio::io::stdout();
@@ -397,11 +428,12 @@ pub async fn serve(store: WorkStore) -> std::io::Result<()> {
         let request: Request = serde_json::from_slice(&bytes).map_err(|_| {
             std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid work request")
         })?;
-        let reply = match dispatch(&store, &engine, request).await {
+        let reply = match dispatch(&store, &engine, &starts, request).await {
             Ok(ok) => Reply::Ok { ok },
             Err(error) => error,
         };
         write_frame(&mut output, &reply).await?;
     }
+    starts.shutdown().await;
     Ok(())
 }
