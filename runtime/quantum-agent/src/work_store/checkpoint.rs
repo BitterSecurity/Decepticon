@@ -10,6 +10,7 @@ use super::{ClaimedWorkRun, Result, WorkStore, WorkStoreError};
 pub struct WorkCheckpoint {
     saver: Saver,
     thread_id: String,
+    claim: ClaimedWorkRun,
     _store: WorkStore,
 }
 
@@ -52,6 +53,7 @@ impl WorkStore {
                 claim.intent.id,
                 claim.generation
             ),
+            claim: claim.clone(),
             _store: self.clone(),
         })
     }
