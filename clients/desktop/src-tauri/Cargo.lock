@@ -597,6 +597,8 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "data-encoding",
+ "dirs",
+ "getrandom 0.3.4",
  "hmac",
  "reqwest",
  "serde",

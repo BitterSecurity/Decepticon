@@ -11,6 +11,8 @@ tauri-build = "2.7"
 [dependencies]
 chrono = "0.4"
 data-encoding = "2"
+dirs = "7"
+getrandom = "0.3.4"
 hmac = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 serde = { version = "1", features = ["derive"] }
