@@ -74,6 +74,7 @@ impl PublicWebSandbox {
                 &name,
                 &self.workspace,
                 &binding,
+                None,
                 Some(&self.image),
                 &self.policy.proto,
             )

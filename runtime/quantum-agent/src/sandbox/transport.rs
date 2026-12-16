@@ -164,6 +164,9 @@ impl OpenShellTransport {
             .await
             .map_err(|_| "OpenShell session bridge authentication unavailable".to_string())?;
         let admission = self.guard.check_admission().await?;
+        if self.guard.closed.load(Ordering::Acquire) {
+            return Err("OpenShell binding was retired before execution".into());
+        }
         let command = vec![
             "/usr/bin/python3".into(),
             "-I".into(),
@@ -229,6 +232,11 @@ impl OpenShellTransport {
             .map_err(|_| {
                 "OpenShell session bridge timed out; execution outcome may be unknown".to_string()
             })??;
+        if self.guard.closed.load(Ordering::Acquire) {
+            return Err(
+                "OpenShell binding retired during execution; outcome may be unknown".into(),
+            );
+        }
         decode_response(path, &stdout)
     }
 }

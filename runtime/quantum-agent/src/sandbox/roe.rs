@@ -672,18 +672,19 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
     }
 }
 
-fn resolved_workspace(path: &str) -> Result<PathBuf, String> {
+fn absolute_workspace(path: &str) -> Result<PathBuf, String> {
     let input = Path::new(path);
-    let absolute = if input.is_absolute() {
-        input.to_path_buf()
+    if input.is_absolute() {
+        Ok(input.to_path_buf())
     } else {
-        std::env::current_dir()
+        Ok(std::env::current_dir()
             .map_err(|error| error.to_string())?
-            .join(input)
-    };
-    if let Ok(real) = absolute.canonicalize() {
-        return Ok(real);
+            .join(input))
     }
+}
+
+fn lexical_workspace(path: &str) -> Result<PathBuf, String> {
+    let absolute = absolute_workspace(path)?;
     let mut normalized = PathBuf::new();
     for component in absolute.components() {
         match component {
@@ -697,6 +698,36 @@ fn resolved_workspace(path: &str) -> Result<PathBuf, String> {
         }
     }
     Ok(normalized)
+}
+
+pub(crate) fn resolved_workspace(path: &str) -> Result<PathBuf, String> {
+    let absolute = absolute_workspace(path)?;
+    if let Ok(real) = absolute.canonicalize() {
+        Ok(real)
+    } else {
+        lexical_workspace(path)
+    }
+}
+
+/// Stable engagement identity even if the workspace disappears. A symlink
+/// cannot be accepted for a new binding because its target can change later.
+pub(crate) fn engagement_workspace(path: &str) -> Result<(PathBuf, bool), String> {
+    let absolute = absolute_workspace(path)?;
+    let lexical = lexical_workspace(path)?;
+    let mut cursor = PathBuf::new();
+    let mut invalid = false;
+    for component in absolute.components() {
+        cursor.push(component.as_os_str());
+        if matches!(component, Component::Normal(_)) {
+            match std::fs::symlink_metadata(&cursor) {
+                Ok(metadata) if metadata.file_type().is_symlink() => invalid = true,
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => invalid = true,
+            }
+        }
+    }
+    Ok((lexical, invalid))
 }
 
 pub fn sandbox_binding_digest(
@@ -723,6 +754,15 @@ pub fn sandbox_binding_digest(
         .to_lowercase())
 }
 
+/// Stable, opaque ownership across policy and approval revisions.
+pub fn work_owner_digest(workspace_path: &str) -> Result<String, String> {
+    let workspace = lexical_workspace(workspace_path)?;
+    let mut hash = Sha256::new();
+    hash.update(b"decepticon-work-v1\0");
+    hash.update(workspace.to_string_lossy().as_bytes());
+    Ok(BASE32_NOPAD.encode(&hash.finalize()).to_lowercase())
+}
+
 pub fn sandbox_name(
     workspace_path: &str,
     roe_hash: &str,
@@ -735,6 +775,57 @@ pub fn sandbox_name(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn engagement_rejects_live_and_dangling_symlink_components() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let real = root.path().join("real");
+        let alias = root.path().join("alias");
+        std::fs::create_dir(&real).unwrap();
+        symlink(&real, &alias).unwrap();
+        let alias_path = alias.to_str().unwrap();
+        let (identity, invalid) = engagement_workspace(alias_path).unwrap();
+        assert!(invalid);
+        assert_eq!(identity, alias);
+        let owner = work_owner_digest(alias_path).unwrap();
+        std::fs::remove_dir(&real).unwrap();
+        assert!(engagement_workspace(alias_path).unwrap().1);
+        assert_eq!(work_owner_digest(alias_path).unwrap(), owner);
+    }
+
+    #[test]
+    fn engagement_identity_survives_workspace_removal_without_symlinks() {
+        let root = tempfile::tempdir().unwrap();
+        let work = root.path().join("work");
+        std::fs::create_dir(&work).unwrap();
+        let path = work.to_str().unwrap();
+        let before = engagement_workspace(path).unwrap();
+        assert!(!before.1);
+        let owner = work_owner_digest(path).unwrap();
+        std::fs::remove_dir(&work).unwrap();
+        let after = engagement_workspace(path).unwrap();
+        assert_eq!(before, after);
+        assert_eq!(work_owner_digest(path).unwrap(), owner);
+    }
+
+    #[test]
+    fn work_owner_survives_binding_revisions_and_separates_workspaces() {
+        let first = tempfile::tempdir().expect("first work");
+        let second = tempfile::tempdir().expect("second work");
+        let a = work_owner_digest(first.path().to_str().unwrap()).unwrap();
+        assert_eq!(
+            a,
+            work_owner_digest(first.path().to_str().unwrap()).unwrap()
+        );
+        assert_ne!(
+            a,
+            work_owner_digest(second.path().to_str().unwrap()).unwrap()
+        );
+        assert_eq!(a.len(), 52);
+        assert!(!a.contains(first.path().to_str().unwrap()));
+    }
 
     #[test]
     fn workspace_policy_requires_materialized_machine_roe() {
