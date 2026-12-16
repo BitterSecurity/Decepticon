@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"testing"
 
+	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 )
 
@@ -148,6 +149,27 @@ func TestCredentialMountFallbackUnixKeepsDevNull(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, emptyCredentialFileName)); !os.IsNotExist(err) {
 		t.Fatalf("Unix credential fallback must not create a placeholder: %v", err)
+	}
+}
+
+func TestLiteLLMRuntimeUserMatchesPrivateCredentialOwner(t *testing.T) {
+	for _, tc := range []struct {
+		name, goos, requested, want string
+		uid, gid                    int
+		wantErr                     bool
+	}{
+		{name: "linux host owner", goos: "linux", uid: 1234, gid: 2345, want: "1234:2345"},
+		{name: "desktop default", goos: "windows", uid: -1, gid: -1, want: "10001:10001"},
+		{name: "explicit direct compose owner", goos: "linux", uid: 1234, gid: 2345, requested: "3456:4567", want: "3456:4567"},
+		{name: "reject root override", goos: "linux", uid: 1234, gid: 2345, requested: "0:0", wantErr: true},
+		{name: "reject malformed override", goos: "linux", uid: 1234, gid: 2345, requested: "user:group", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := opsinternal.LiteLLMRuntimeUserFor(tc.goos, tc.uid, tc.gid, tc.requested)
+			if (err != nil) != tc.wantErr || got != tc.want {
+				t.Fatalf("user=%q error=%v; want user=%q error=%v", got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 }
 

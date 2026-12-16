@@ -28,7 +28,11 @@ func (c *Compose) ProbeCLI(parent context.Context) error {
 	millis := max(1, time.Until(deadline).Milliseconds())
 	args := append(c.baseArgs(), "exec", "-T", "cli", "node", "-e", cliReadinessScript, strconv.FormatInt(millis, 10), strconv.Itoa(health.MaxCatalogBytes))
 	command := exec.CommandContext(ctx, c.Runtime.Bin, args...)
-	command.Env = c.composeEnv()
+	var err error
+	command.Env, err = c.composeEnv()
+	if err != nil {
+		return err
+	}
 	command.WaitDelay = 100 * time.Millisecond
 	body, err := command.Output()
 	if ctx.Err() != nil {

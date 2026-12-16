@@ -51,6 +51,7 @@ export DECEPTICON_HOME ?= $(HOME)/.decepticon
 # tokens, /dev/null otherwise so docker doesn't synthesize a bind directory.
 export CLAUDE_CREDENTIALS_VOLUME ?= $(shell test -f $(HOME)/.claude/.credentials.json && echo $(HOME)/.claude/.credentials.json || echo /dev/null)
 export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(HOME)/.codex/auth.json || echo /dev/null)
+export DECEPTICON_LITELLM_USER ?= $(shell if [ "$$(uname -s 2>/dev/null)" = "Linux" ] && [ "$$(id -u)" -gt 0 ] && [ "$$(id -g)" -gt 0 ]; then printf '%s:%s' "$$(id -u)" "$$(id -g)"; else printf '10001:10001'; fi)
 
 .PHONY: help \
         dogfood launcher smoke \

@@ -7,8 +7,12 @@
 package infracontrol
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -175,8 +179,40 @@ func ComposeProjectName() string {
 //     append "VAR=" to the returned env. That forces compose to
 //     interpolate the empty string (not the --env-file value, not
 //     the literal "${VAR}" placeholder).
-func ComposeCommandEnv() []string {
+func LiteLLMRuntimeUserFor(goos string, uid, gid int, requested string) (string, error) {
+	if requested != "" {
+		parts := strings.Split(requested, ":")
+		if len(parts) != 2 {
+			return "", fmt.Errorf("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID")
+		}
+		selectedUID, uidErr := strconv.Atoi(parts[0])
+		selectedGID, gidErr := strconv.Atoi(parts[1])
+		if uidErr != nil || gidErr != nil || selectedUID <= 0 || selectedGID <= 0 {
+			return "", fmt.Errorf("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID")
+		}
+		return fmt.Sprintf("%d:%d", selectedUID, selectedGID), nil
+	}
+	if goos == "linux" && uid > 0 && gid > 0 {
+		return fmt.Sprintf("%d:%d", uid, gid), nil
+	}
+	return "10001:10001", nil
+}
+
+func ComposeCommandEnv() ([]string, error) {
 	env := os.Environ()
+	requested := os.Getenv("DECEPTICON_LITELLM_USER")
+	configured, loadErr := config.LoadEnv(config.EnvPath())
+	if loadErr != nil && !errors.Is(loadErr, os.ErrNotExist) {
+		return nil, fmt.Errorf("load LiteLLM runtime user: %w", loadErr)
+	}
+	if value, found := configured["DECEPTICON_LITELLM_USER"]; found {
+		requested = value
+	}
+	litellmUser, err := LiteLLMRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), requested)
+	if err != nil {
+		return nil, err
+	}
+	env = append(env, "DECEPTICON_LITELLM_USER="+litellmUser)
 	for _, key := range []string{
 		"DECEPTICON_STACK_NAME",
 		ComposeProjectEnv,
@@ -205,5 +241,5 @@ func ComposeCommandEnv() []string {
 	// Match --wait-timeout and normalize for the daemon too: different values
 	// change the Compose config hash and can recreate live services unexpectedly.
 	env = append(env, "DECEPTICON_STARTUP_TIMEOUT_SECONDS="+config.StartupTimeoutSeconds())
-	return env
+	return env, nil
 }

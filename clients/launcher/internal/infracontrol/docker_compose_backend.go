@@ -278,7 +278,10 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 		"--wait-timeout", fmt.Sprintf("%d", b.WaitTimeoutSeconds),
 	)
 	cmd := exec.CommandContext(ctx, "docker", args...)
-	cmd.Env = ComposeCommandEnv()
+	cmd.Env, err = ComposeCommandEnv()
+	if err != nil {
+		return Handle{}, err
+	}
 	if workspace != "" {
 		cmd.Env = append(cmd.Env, "DECEPTICON_ENGAGEMENT_WORKSPACE="+workspace)
 	}
@@ -379,7 +382,11 @@ func (b *DockerComposeBackend) listServices(ctx context.Context, profile string)
 	}
 	args = append(args, "config", "--services")
 	cmd := exec.CommandContext(ctx, "docker", args...)
-	cmd.Env = ComposeCommandEnv()
+	var err error
+	cmd.Env, err = ComposeCommandEnv()
+	if err != nil {
+		return nil, err
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		// Include compose stderr: with an invalid user override this
