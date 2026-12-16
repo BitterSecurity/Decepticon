@@ -200,12 +200,6 @@ PROVIDER_API_KEY_ENV: dict[str, str] = {
 # ``api_key_env`` is the env var holding the bearer token.
 OPENAI_COMPAT_GATEWAYS: dict[str, tuple[str, str]] = {
     "opencode": ("https://opencode.ai/zen/v1", "OPENCODE_API_KEY"),
-    # OpenCode Go — the subscription tier of the same catalog. Own base URL
-    # and key name because Go bills the monthly plan (its usage windows are
-    # dollar-denominated) while Zen bills credits; the same key works on both
-    # bases, so the credential here is what selects the plan. Every Go route
-    # must send OPENCODE_GO_SESSION_HEADERS or the endpoint rejects it.
-    "opencode_go": ("https://opencode.ai/inference/go/openai/v1", "OPENCODE_GO_API_KEY"),
     "vercel": ("https://ai-gateway.vercel.sh/v1", "VERCEL_AI_GATEWAY_API_KEY"),
     "hf": ("https://router.huggingface.co/v1", "HF_TOKEN"),
     "venice": ("https://api.venice.ai/api/v1", "VENICE_API_KEY"),
@@ -235,13 +229,6 @@ OPENAI_COMPAT_GATEWAYS: dict[str, tuple[str, str]] = {
         "OPENAI_COMPAT_GATEWAY_API_KEY",
     ),
 }
-
-# Headers every OpenCode Go route must send. The endpoint rejects a chat
-# request without ``x-opencode-session`` (400 MissingSessionID) and uses the
-# value to pin routing and prompt cache. The proxy serves many concurrent
-# agents and has no conversation id to forward, so the hint is process-wide;
-# model-catalog/overlay.json carries the same literal for the static routes.
-OPENCODE_GO_SESSION_HEADERS: dict[str, str] = {"x-opencode-session": "decepticon"}
 
 # Providers that accept SEVERAL key env-var names. Resolved at config-write
 # time, preferring the first var actually set in the environment (mirrors the
@@ -489,18 +476,6 @@ def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"hosted_vllm/{model}"
 
 
-def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
-    base = _clean_model(source.get("CUSTOM_OPENAI_API_BASE"))
-    model = _clean_model(source.get("CUSTOM_OPENAI_MODEL"))
-    if base is None or model is None:
-        return None
-    if not _configured_credential(source.get("CUSTOM_OPENAI_API_KEY")):
-        return None
-    if model.lower().startswith("custom/"):
-        return model
-    return f"custom/{model}"
-
-
 def _clean_compat_gateway_model(value: str | None) -> str | None:
     model = (value or "").strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
@@ -583,10 +558,6 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     vllm_model = _vllm_model_from_env(source)
     if vllm_model is not None:
         models.add(vllm_model)
-
-    custom_openai_model = _custom_openai_model_from_env(source)
-    if custom_openai_model is not None:
-        models.add(custom_openai_model)
 
     models.update(_compat_gateway_models_from_env(source))
 
@@ -709,7 +680,6 @@ def build_model_entry(model_name: str) -> dict[str, Any]:
         params = {
             "model": model_name,
             "api_key": "os.environ/ZAI_API_KEY",
-            "additional_drop_params": ["max_completion_tokens"],
         }
     elif provider == "lm_studio":
         # LM Studio runs locally as an OpenAI-compatible server. The
@@ -767,10 +737,6 @@ def build_model_entry(model_name: str) -> dict[str, Any]:
             # Kimi for Coding rejects temperature != 1. Same proxy-level
             # drop as the opus entries in config/litellm.yaml.
             params["additional_drop_params"] = ["temperature"]
-        if provider == "opencode_go":
-            # Copy per entry: every Go route carries the hint but no route
-            # shares the dict with another.
-            params["extra_headers"] = dict(OPENCODE_GO_SESSION_HEADERS)
     else:
         params = {"model": model_name}
         if provider == "ollama_chat":

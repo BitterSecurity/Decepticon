@@ -313,7 +313,6 @@ _DEFAULT_AUTH_PRIORITY: tuple[AuthMethod, ...] = (
     # a hosted gateway is a reasonable fallback but shouldn't preempt a
     # direct vendor key the user also configured.
     AuthMethod.OPENCODE_API,
-    AuthMethod.OPENCODE_GO_API,
     AuthMethod.VERCEL_GATEWAY_API,
     AuthMethod.ZENMUX_API,
     AuthMethod.NANOGPT_API,
@@ -368,7 +367,6 @@ _API_METHOD_ENV: dict[AuthMethod, str] = {
     # whose per-account CLOUDFLARE_AI_GATEWAY_API_BASE must also be set —
     # documented in .env.example; a key without the base 404s at call time.
     AuthMethod.OPENCODE_API: "OPENCODE_API_KEY",
-    AuthMethod.OPENCODE_GO_API: "OPENCODE_GO_API_KEY",
     AuthMethod.VERCEL_GATEWAY_API: "VERCEL_AI_GATEWAY_API_KEY",
     AuthMethod.HUGGINGFACE_API: "HF_TOKEN",
     AuthMethod.VENICE_API: "VENICE_API_KEY",
@@ -860,7 +858,6 @@ _METHOD_LABEL: dict[AuthMethod, str] = {
     AuthMethod.CEREBRAS_API: "Cerebras — API key",
     AuthMethod.XIAOMI_MIMO_API: "Xiaomi MiMo — API key",
     AuthMethod.OPENCODE_API: "OpenCode Zen — API key",
-    AuthMethod.OPENCODE_GO_API: "OpenCode Go — API key",
     AuthMethod.VERCEL_GATEWAY_API: "Vercel AI Gateway — API key",
     AuthMethod.HUGGINGFACE_API: "Hugging Face Router — token",
     AuthMethod.VENICE_API: "Venice AI — API key",
@@ -1569,13 +1566,12 @@ def _classify_provider_error(exc: BaseException) -> ProviderErrorClass:
 
 
 def _reraise_if_connection_error(exc: Exception) -> None:
-    if _provider_status_code(exc) in _FATAL_STATUS:
-        return
     err_type = type(exc).__name__
     if any(
         kw in err_type.lower() for kw in ("connect", "timeout", "refused", "unreachable")
     ) or any(
-        kw in str(exc).lower() for kw in ("connection refused", "connect error", "unreachable")
+        kw in str(exc).lower()
+        for kw in ("connection refused", "connect error", "proxy", "unreachable")
     ):
         raise RuntimeError(
             f"LLM proxy unreachable ({err_type}): {_redact_secrets(str(exc))}. "
@@ -1805,20 +1801,17 @@ class LLMFactory:
         apply_role_overrides: bool = True,
     ):
         self._proxy = proxy or self._resolve_proxy_config()
-        forced_model = (
-            os.environ.get("DECEPTICON_FORCED_MODEL", "").strip()
-            or os.environ.get("DECEPTICON_DESKTOP_MODEL", "").strip()
-        )
+        desktop_model = os.environ.get("DECEPTICON_DESKTOP_MODEL", "").strip()
         if mapping is not None:
             self._mapping = mapping
-        elif forced_model and apply_role_overrides:
+        elif desktop_model and apply_role_overrides:
             # Desktop Local selects one route for this run.  Building the
             # mapping directly also supports providers without every tier in
             # the profile; no unrelated credential chain can be inherited.
             self._mapping = LLMModelMapping(
                 assignments={
                     role: ModelAssignment(
-                        primary=forced_model,
+                        primary=desktop_model,
                         fallbacks=[],
                         temperature=AGENT_TEMPERATURES.get(role, 0.7),
                     )
@@ -1849,13 +1842,10 @@ class LLMFactory:
         """
         from decepticon.agents.build import resolve_role_model
 
-        forced_model = (
-            os.environ.get("DECEPTICON_FORCED_MODEL", "").strip()
-            or os.environ.get("DECEPTICON_DESKTOP_MODEL", "").strip()
-        )
-        if forced_model:
+        desktop_model = os.environ.get("DECEPTICON_DESKTOP_MODEL", "").strip()
+        if desktop_model:
             return ModelAssignment(
-                primary=forced_model,
+                primary=desktop_model,
                 fallbacks=[],
                 temperature=assignment.temperature,
                 max_tokens=assignment.max_tokens,
@@ -2025,10 +2015,6 @@ class LLMFactory:
             # accounting intact.
             "stream_usage": not disable_streaming,
         }
-        if model.lower().startswith("zai/"):
-            cap = kwargs.pop("max_tokens")
-            if cap is not None:
-                kwargs["extra_body"] = {"max_tokens": cap}
         if model.lower().startswith("ollama_chat/"):
             # LiteLLM <= 1.89 loses the ``tool_calls`` finish reason when
             # Ollama emits tool calls before its final streaming chunk. Buffer
