@@ -71,6 +71,7 @@ async function readTimeline(id: string): Promise<IntakeTurn[]> {
 export function App() {
   const [legacy, setLegacy] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
+  const [connectionChecked, setConnectionChecked] = useState(workDemo);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsRequired, setSettingsRequired] = useState(false);
   const [works, setWorks] = useState<Work[]>([]);
@@ -260,11 +261,13 @@ export function App() {
       setConnection(status);
       if (status.ready) void refresh(true);
       else { setLoading(false); setSettingsRequired(true); setSettingsOpen(true); }
+      setConnectionChecked(true);
     }).catch(cause => {
       setLoading(false);
       setError(`Local connections need attention. ${failure(cause)}`);
       setSettingsRequired(true);
       setSettingsOpen(true);
+      setConnectionChecked(true);
     });
   }, []);
 
@@ -465,6 +468,20 @@ export function App() {
     setNotice("No durable run was found. Review the current scope before choosing Start again.");
   }
 
+  if (!connectionChecked && !workDemo) return <div className="connection-loading" role="status">Checking local connections…</div>;
+
+  if (settingsOpen && (!workDemo || settingsPreview)) return <ConnectionSettings
+    key={`${connection?.source ?? "new"}-${connection?.profile?.model_base_url ?? ""}`}
+    status={connection} required={settingsRequired || settingsPreview} previewOnly={settingsPreview}
+    onClose={() => setSettingsOpen(false)} onSaved={status => {
+      setConnection(status);
+      if (!status.restart_required) {
+        setSettingsRequired(false);
+        setSettingsOpen(false);
+        void refresh(true);
+      }
+    }} />;
+
   if (import.meta.env.DEV && legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
 
   const shown = first?.content && first.content.length > 10_000 && !expanded ? `${first.content.slice(0, 10_000)}…` : first?.content;
@@ -513,13 +530,5 @@ export function App() {
         <div className="work-details-footer">Decepticon OSS · Desktop preview</div>
       </div>
     </aside>
-    {settingsOpen && (!workDemo || settingsPreview) && <ConnectionSettings key={`${connection?.source ?? "new"}-${connection?.profile?.model_base_url ?? ""}`} status={connection} required={settingsRequired} previewOnly={settingsPreview} onClose={() => setSettingsOpen(false)} onSaved={status => {
-      setConnection(status);
-      if (!status.restart_required) {
-        setSettingsRequired(false);
-        setSettingsOpen(false);
-        void refresh(true);
-      }
-    }} />}
   </div>;
 }

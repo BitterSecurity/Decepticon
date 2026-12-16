@@ -33,6 +33,7 @@
 .roe-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 .connection-shade{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:#0b1013dc;backdrop-filter:blur(22px)}
+.connection-loading{min-height:100vh;display:grid;place-items:center;background:#101619;color:#b9c7c6;font-size:13px}
 .connection-panel{width:min(700px,100%);max-height:calc(100vh - 48px);overflow:auto;border:1px solid #ffffff26;border-radius:20px;background:linear-gradient(150deg,#262b2eea,#151b1fee);box-shadow:0 30px 90px #0009,inset 0 1px #ffffff24;color:#e6edeb}
 .connection-panel header{display:flex;justify-content:space-between;gap:24px;padding:29px 33px 21px;border-bottom:1px solid #ffffff18}
 .connection-panel h2{margin:9px 0 7px;font:500 28px 'Space Grotesk',sans-serif;letter-spacing:-.035em}

@@ -6,6 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 use tauri::State;
+use tokio::sync::Mutex;
+
+static SETTINGS_WRITE: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
 
 const MAX_PROFILE: u64 = 16_384;
 const MAX_KEY: usize = 8_192;
@@ -298,6 +301,7 @@ pub(crate) async fn connection_save(
     runtime: State<'_, WorkRuntime>,
     input: SaveConnectionInput,
 ) -> Result<ConnectionStatus, String> {
+    let _write = SETTINGS_WRITE.get_or_init(|| Mutex::new(())).lock().await;
     validate(&input.profile)?;
     let dir = config_dir()?;
     create_private_dir(&dir)?;
