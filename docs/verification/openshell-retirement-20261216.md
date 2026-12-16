@@ -1,6 +1,6 @@
 # OpenShell engagement sandbox retirement
 
-Status: implementation in progress for [#1394](https://github.com/BitterSecurity/Decepticon/issues/1394). The default Python runtime is unchanged.
+Status: draft [PR #1412](https://github.com/BitterSecurity/Decepticon/pull/1412) for [#1394](https://github.com/BitterSecurity/Decepticon/issues/1394). The default Python runtime is unchanged.
 
 ## Root cause and invariant
 
