@@ -227,8 +227,8 @@ We're building Decepticon toward an **Offensive Vaccine** for the AI-driven thre
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg"/>
-    <img src="benchmark/visualization/score-light.svg" alt="XBOW validation benchmark: 102 of 104 passed (98.08%). L1: 45 of 45 (100%); L2: 50 of 51 (98.0%); L3: 7 of 8 (87.5%)." width="750"/>
+    <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg?v=contrast-2"/>
+    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW validation benchmark: 102 of 104 passed (98.08%). L1: 45 of 45 (100%); L2: 50 of 51 (98.0%); L3: 7 of 8 (87.5%)." width="750"/>
   </picture>
 </div>
 
