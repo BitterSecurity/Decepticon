@@ -55,6 +55,7 @@ func stubBHCEVolumePresence(t *testing.T, presence bhceVolumePresence) {
 	orig := bhceNeo4jVolumePresenceFn
 	bhceNeo4jVolumePresenceFn = func() bhceVolumePresence { return presence }
 	t.Cleanup(func() { bhceNeo4jVolumePresenceFn = orig })
+	stubBHCEPostgresVolumePresence(t, presence)
 }
 
 func stubBHCEPostgresVolumePresence(t *testing.T, presence bhceVolumePresence) {

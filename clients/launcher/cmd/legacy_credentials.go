@@ -66,9 +66,8 @@ func isLegacyCredential(env map[string]string, key string) bool {
 	return false
 }
 
-// bhceVolumePresence is the result of probing for the pre-existing
-// bhce_neo4j_data volume, used to decide whether rotating a BHCE secret
-// in .env alone is safe.
+// bhceVolumePresence is the result of probing for a pre-existing database
+// volume, used to decide whether changing its credential in .env is safe.
 type bhceVolumePresence int
 
 const (
@@ -77,16 +76,27 @@ const (
 	bhceVolumeUnknown
 )
 
-// bhceNeo4jVolumePresenceFn is indirected so tests can stub the probe.
+// Volume probes are indirected so tests can model independent database state.
 var bhceNeo4jVolumePresenceFn = defaultBHCENeo4jVolumePresence
+var bhcePostgresVolumePresenceFn = defaultBHCEPostgresVolumePresence
 
 // defaultBHCENeo4jVolumePresence inspects the Compose project's
 // bhce_neo4j_data volume. Only a definitive "No such volume" counts as
 // absent; any other failure (daemon unreachable, ...) is unknown, and
 // callers must not rotate destructively on unknown either.
 func defaultBHCENeo4jVolumePresence() bhceVolumePresence {
+	return bhceComposeVolumePresence("bhce_neo4j_data")
+}
+
+// BHCE stores the admin account in the shared postgres_data volume, even
+// when its dedicated Neo4j volume has been removed.
+func defaultBHCEPostgresVolumePresence() bhceVolumePresence {
+	return bhceComposeVolumePresence("postgres_data")
+}
+
+func bhceComposeVolumePresence(suffix string) bhceVolumePresence {
 	c := compose.New()
-	volume := infracontrol.ComposeProjectName() + "_bhce_neo4j_data"
+	volume := infracontrol.ComposeProjectName() + "_" + suffix
 	out, err := exec.Command(c.Runtime.Bin, "volume", "inspect", volume).CombinedOutput()
 	if err == nil {
 		return bhceVolumePresent
@@ -103,17 +113,10 @@ func defaultBHCENeo4jVolumePresence() bhceVolumePresence {
 // custom values are kept. The BHCE Postgres role password is repaired to
 // the persisted value by the bhce-postgres-init sidecar on `ad` start.
 //
-// The Neo4j password and the default admin password are the exception:
-// when the bhce_neo4j_data volume already exists it was initialized with
-// the password .env held at first start (often a former published
-// default), and the volume's admin account likewise keeps the password
-// it was created with. Rotating those two in .env alone would strand
-// BHCE: Neo4j would reject the new password, and the admin would keep
-// the old one. So when the volume is present (or its presence cannot be
-// ruled out) ensure keeps the former default for those keys — writing
-// it explicitly when the upgraded .env lacked the key entirely — and
-// warns that rotation must happen inside Neo4j/BHCE with .env updated
-// to match.
+// Neo4j credentials survive in bhce_neo4j_data; the BHCE admin account
+// survives in postgres_data. Preserve a former default separately for each
+// database when its volume exists (or cannot be ruled out). Changing .env
+// alone cannot change either already-initialized credential.
 func ensureBHCECredentials(env map[string]string) error {
 	return ensureBHCECredentialsAnnounce(env, true)
 }
@@ -143,8 +146,10 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 		"BHCE_JWT_SIGNING_KEY":        secrets.BhceJWTSigningKey,
 	}
 	updates := map[string]string{}
-	presence := bhceVolumeUnknown
-	probed := false
+	neo4jPresence := bhceVolumeUnknown
+	neo4jProbed := false
+	postgresPresence := bhceVolumeUnknown
+	postgresProbed := false
 	keptExisting := false
 	generatedAny := false
 	for key := range bhceCredentialDefaults {
@@ -152,9 +157,19 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 			continue
 		}
 		if key == "BHCE_NEO4J_PASSWORD" || key == "BHCE_DEFAULT_ADMIN_PASSWORD" {
-			if !probed {
-				presence = bhceNeo4jVolumePresenceFn()
-				probed = true
+			presence := bhceVolumeUnknown
+			if key == "BHCE_NEO4J_PASSWORD" {
+				if !neo4jProbed {
+					neo4jPresence = bhceNeo4jVolumePresenceFn()
+					neo4jProbed = true
+				}
+				presence = neo4jPresence
+			} else {
+				if !postgresProbed {
+					postgresPresence = bhcePostgresVolumePresenceFn()
+					postgresProbed = true
+				}
+				presence = postgresPresence
 			}
 			if presence != bhceVolumeAbsent {
 				keptExisting = true
@@ -176,7 +191,7 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 		}
 	}
 	if announce && keptExisting {
-		ui.Warning("Existing BloodHound CE data was detected (or could not be ruled out): kept the current BHCE_NEO4J_PASSWORD and BHCE_DEFAULT_ADMIN_PASSWORD in " + config.EnvPath() + " instead of rotating them. The initialized Neo4j password and admin account do not change when .env alone changes — rotate the Neo4j password inside the bhce-neo4j container (cypher-shell) and update .env to match, or recreate the bhce_neo4j_data volume.")
+		ui.Warning("Existing BloodHound CE database data was detected (or could not be ruled out): retained legacy credentials in " + config.EnvPath() + ". Neo4j's password lives in bhce_neo4j_data; the BHCE admin account lives in postgres_data. Changing .env alone does not rotate either existing credential; rotate it in the corresponding database and update .env to match.")
 	}
 	if announce && generatedAny {
 		ui.Success("Generated missing BloodHound (BHCE) credentials in " + config.EnvPath())

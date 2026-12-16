@@ -675,12 +675,12 @@ func waitForStartupServices(ctx context.Context, c *compose.Compose, env map[str
 // which fails closed) is always respected.
 func ensureOpenShellLoopbackOptIn(env map[string]string) error {
 	key := openshell.AllowUnauthenticatedEnv
-	if v := strings.TrimSpace(env[key]); v != "" {
-		return os.Setenv(key, v)
-	}
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		env[key] = v
 		return nil
+	}
+	if v := strings.TrimSpace(env[key]); v != "" {
+		return os.Setenv(key, v)
 	}
 	if err := config.SetEnvKeys(config.EnvPath(), map[string]string{key: "1"}); err != nil {
 		return err
