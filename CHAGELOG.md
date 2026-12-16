@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(opplan\): persist failed specialist dispatch outcomes ([PR #1513](https://github.com/BitterSecurity/Decepticon/pull/1513)).
 - fix\(search\): require verifier provenance for candidate closure ([PR #1511](https://github.com/BitterSecurity/Decepticon/pull/1511)).
 - fix\(search\): explain exhausted candidate status repairs ([PR #1508](https://github.com/BitterSecurity/Decepticon/pull/1508)).
 - style\(changelog\): restore Ruff format gate ([PR #1506](https://github.com/BitterSecurity/Decepticon/pull/1506)).
