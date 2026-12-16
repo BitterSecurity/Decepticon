@@ -7,4 +7,4 @@
 - [ ] Verify provider, store, bridge and rendered desktop surfaces; native checks remain blocked by C: pressure.
 - [x] Stack small ordered commits and compare implementation with sketch.
 - [x] Independent code and no-comments review; no contested boundary found.
-- [ ] Open PR with changelog and actual evidence.
+- [x] Open draft PR #1454 with changelog and actual evidence; merge readiness waits for native checks.

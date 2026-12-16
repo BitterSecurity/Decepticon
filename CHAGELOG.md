@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed saved desktop browser captures ([PR pending]): pin successful Obscura screenshots to the exact work run after checking its provider instance, PNG bytes, size and SHA-256 through the admitted OpenShell sandbox. The Browser view opens only saved images; it offers no live navigation or input. Existing browser state without an instance identity restarts on its next active call. Captures are limited to 4 MiB and 16 per run, with an explicit unavailable observation when a capture cannot be saved. [Verification](docs/verification/desktop-browser-frames-20261216.md).
+- Proposed saved desktop browser captures ([PR #1454](https://github.com/BitterSecurity/Decepticon/pull/1454)): pin successful Obscura screenshots to the exact work run after checking its provider instance, PNG bytes, size and SHA-256 through the admitted OpenShell sandbox. The Browser view opens only saved images; it offers no live navigation or input. Existing browser state without an instance identity restarts on its next active call. Captures are limited to 4 MiB and 16 per run, with an explicit unavailable observation when a capture cannot be saved. [Verification](docs/verification/desktop-browser-frames-20261216.md).
 
 - Proposed repeat desktop runs ([PR #1452](https://github.com/BitterSecurity/Decepticon/pull/1452)): after a completed run, Start can pin a fresh selection under the same approved work and work-owned OpenShell sandbox. The run list keeps earlier findings and evidence reachable by exact run identity. Pending, claimed, and needs-attention runs still block another Start. [Verification](docs/verification/desktop-repeat-run-20261216.md).
 
