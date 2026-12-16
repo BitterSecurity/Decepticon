@@ -16,10 +16,10 @@ redirects) and runs two independent signature engines against it:
   transformers.js, in-page OpenAI/Anthropic SDK usage).
 
 Egress is gated on the engagement's Rules of Engagement: the target host is
-evaluated against ``plan/roe.json:machine_enforcement`` and, in ``enforce``
-mode, an out-of-scope / forbidden host is refused *before* any socket is
-opened, so the tool is safe when invoked directly (CLI one-shots, tests) as
-well as inside an OpenShell-confined sandbox.
+evaluated against ``plan/roe.json:machine_enforcement``, and a missing,
+empty, or out-of-scope RoE is refused *before* any socket is opened, so the
+tool is safe when invoked directly (CLI one-shots, tests) as well as inside
+an OpenShell-confined sandbox.
 """
 
 from __future__ import annotations
@@ -228,28 +228,31 @@ def _json(data: Any) -> str:
 
 
 def _load_roe_rules() -> MachineEnforcement:
-    """Load the engagement's machine-enforcement RoE block.
+    """Load the engagement's machine-enforcement RoE block (fail-closed).
 
     Resolves the workspace from ``DECEPTICON_WORKSPACE_PATH`` (the same env
-    the middleware factory reads). Absent / unreadable RoE degrades to an
-    empty (audit-only) ruleset — matching the middleware's fail-open posture
-    so a missing file never silently blocks a legitimate probe.
+    the middleware factory reads). Missing, unreadable, malformed, or
+    empty-scope RoE returns ``MachineEnforcement(configured=False)``, which
+    ``evaluate_target`` refuses with ``ROE_CONFIG_MISSING``.
     """
     workspace = os.environ.get("DECEPTICON_WORKSPACE_PATH")
     if not workspace:
-        return MachineEnforcement()
+        return MachineEnforcement(configured=False)
     roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement()
     try:
         data = json.loads(roe_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         log.warning(
-            "tech_detection: failed to read %s: %s; defaulting to audit-only", roe_path, exc
+            "tech_detection: failed to read %s: %s; refusing egress (fail-closed)", roe_path, exc
         )
-        return MachineEnforcement()
+        return MachineEnforcement(configured=False)
     block = data.get("machine_enforcement") if isinstance(data, dict) else None
-    return MachineEnforcement.from_dict(block)
+    if not isinstance(block, dict):
+        return MachineEnforcement(configured=False)
+    rules = MachineEnforcement.from_dict(block)
+    if not rules.in_scope:
+        return MachineEnforcement(configured=False)
+    return rules
 
 
 def _detect(
@@ -308,9 +311,9 @@ async def detect_tech_stack(url: str) -> str:
     front-end (Gradio, Streamlit, Open WebUI, ComfyUI) on a target.
 
     Performs ONE GET (following redirects) and runs two signature engines:
-    a header/banner engine and an HTML-body engine. Egress is gated on the
-    engagement RoE — an out-of-scope or forbidden host is refused before any
-    request is sent when the RoE is in ``enforce`` mode.
+    a header/banner engine and an HTML-body engine. Egress is refused before
+    any request is sent when the engagement RoE is missing, empty, or does
+    not allow the target host.
 
     Args:
         url: Absolute target URL (e.g. ``https://target.example/``).

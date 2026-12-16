@@ -8,6 +8,7 @@ network is touched. RoE behaviour is exercised by stubbing the rules loader.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -41,7 +42,8 @@ async def _run(url: str = "https://target.test/") -> dict[str, Any]:
 
 
 def _audit_rules() -> MachineEnforcement:
-    return MachineEnforcement()
+    # A configured ruleset must carry a nonempty in_scope allowlist.
+    return MachineEnforcement.from_dict({"in_scope": ["target.test"]})
 
 
 # ── Header engine ────────────────────────────────────────────────────────
@@ -280,3 +282,66 @@ def test_tool_registered_in_research_tools() -> None:
     from decepticon.tools.research.tools import RESEARCH_TOOLS
 
     assert detect_tech_stack in RESEARCH_TOOLS
+
+
+# ── Fail-closed RoE configuration ────────────────────────────────────────
+
+
+def _write_roe(root: Path, payload: object) -> None:
+    plan = root / "plan"
+    plan.mkdir(parents=True, exist_ok=True)
+    path = plan / "roe.json"
+    path.write_text(payload if isinstance(payload, str) else json.dumps(payload))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("payload", "label"),
+    [
+        (None, "missing file"),
+        ("{not json", "invalid json"),
+        ({"scope": ["target.test"]}, "missing machine_enforcement"),
+        ({"machine_enforcement": {}}, "empty machine_enforcement"),
+        ({"machine_enforcement": {"in_scope": []}}, "empty in_scope"),
+    ],
+)
+async def test_missing_or_empty_roe_refuses_without_egress(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    payload: object,
+    label: str,
+) -> None:
+    monkeypatch.setenv("DECEPTICON_WORKSPACE_PATH", str(tmp_path))
+    if payload is not None:
+        _write_roe(tmp_path, payload)
+    called = {"n": 0}
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        called["n"] += 1
+        return httpx.Response(200, text="<html></html>")
+
+    with _install_transport(handler):
+        out = await _run("https://target.test/")
+
+    assert out["scope"] == "refused", label
+    assert out["reason_code"] == "ROE_CONFIG_MISSING", label
+    assert called["n"] == 0, label
+
+
+@pytest.mark.asyncio
+async def test_unset_workspace_refuses_without_egress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DECEPTICON_WORKSPACE_PATH", raising=False)
+    called = {"n": 0}
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        called["n"] += 1
+        return httpx.Response(200, text="<html></html>")
+
+    with _install_transport(handler):
+        out = await _run("https://target.test/")
+
+    assert out["scope"] == "refused"
+    assert out["reason_code"] == "ROE_CONFIG_MISSING"
+    assert called["n"] == 0

@@ -136,22 +136,34 @@ AI_KEY_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
 
 
 def _load_roe_rules() -> MachineEnforcement:
-    """Load engagement RoE machine-enforcement block."""
+    """Load engagement RoE machine-enforcement block (fail-closed).
+
+    Missing, unreadable, malformed, or empty-scope RoE returns
+    ``MachineEnforcement(configured=False)``, which ``evaluate_target``
+    refuses with ``ROE_CONFIG_MISSING``.
+    """
     workspace = os.getenv("DECEPTICON_WORKSPACE_PATH", str(Path.cwd()))
     roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement.from_dict({})
     try:
         with open(roe_path) as fh:
             data = json.load(fh)
-        block = data.get("machine_enforcement", {})
     except (json.JSONDecodeError, OSError):
-        return MachineEnforcement.from_dict({})
-    return MachineEnforcement.from_dict(block)
+        return MachineEnforcement(configured=False)
+    block = data.get("machine_enforcement") if isinstance(data, dict) else None
+    if not isinstance(block, dict):
+        return MachineEnforcement(configured=False)
+    rules = MachineEnforcement.from_dict(block)
+    if not rules.in_scope:
+        return MachineEnforcement(configured=False)
+    return rules
 
 
 def _check_roe(host: str) -> dict[str, Any] | None:
-    """Return an error dict if the host is refused, else None."""
+    """Return an error dict if the host is refused, else None.
+
+    A missing, unreadable, or empty engagement RoE refuses with
+    ``ROE_CONFIG_MISSING``.
+    """
     rules = _load_roe_rules()
     decision = evaluate_target(host, rules)
     if not decision.allow:
@@ -297,8 +309,8 @@ async def ai_surface_scan(target: str) -> str:
     target. Performs TCP connect probes on known AI ports, HTTP fingerprinting
     on open ports, AI endpoint pattern matching, and JS/HTML key scanning.
 
-    Egress is gated on the engagement RoE — an out-of-scope host is refused
-    before any probe when the RoE is in ``enforce`` mode.
+    Egress is refused before any probe when the engagement RoE is missing,
+    empty, or does not allow the target host.
 
     Args:
         target: IP address or hostname to scan (e.g. ``10.0.0.1`` or
@@ -416,7 +428,8 @@ async def ai_endpoint_classify(urls_json: str) -> str:
     which ones serve AI inference, model-serving, or ML pipeline endpoints.
 
     Matches each URL against known AI endpoint patterns and optionally probes
-    to confirm. Egress is gated on the engagement RoE.
+    to confirm. A missing, empty, or out-of-scope RoE refuses egress, and a
+    URL without a hostname is rejected.
 
     Args:
         urls_json: JSON array of URL strings to classify, e.g.
@@ -446,13 +459,22 @@ async def ai_endpoint_classify(urls_json: str) -> str:
             if not isinstance(url, str):
                 continue
 
-            # RoE gate per host
+            # RoE gate per host (an empty hostname is rejected, never skipped)
             url_host = urlsplit(url).hostname or ""
-            if url_host:
-                roe_err = _check_roe(url_host)
-                if roe_err is not None:
-                    endpoints.append({"url": url, "type": "roe_refused", **roe_err})
-                    continue
+            if not url_host:
+                endpoints.append(
+                    {
+                        "url": url,
+                        "type": "invalid_url",
+                        "confirmed": False,
+                        "error": "URL has no hostname",
+                    }
+                )
+                continue
+            roe_err = _check_roe(url_host)
+            if roe_err is not None:
+                endpoints.append({"url": url, "type": "roe_refused", **roe_err})
+                continue
 
             # Pattern classification
             classifications = _classify_url(url)

@@ -10,9 +10,8 @@ The :func:`bulk_subdomain_takeover` tool wraps the single-target check for
 batch processing of subdomain lists (JSON array or newline-separated).
 
 Egress is gated on the engagement's Rules of Engagement: the target
-subdomain is evaluated against ``plan/roe.json:machine_enforcement`` and,
-in ``enforce`` mode, an out-of-scope / forbidden host is refused *before*
-any socket is opened.
+subdomain is evaluated against ``plan/roe.json:machine_enforcement``, and a
+missing, empty, or out-of-scope RoE is refused *before* any socket is opened.
 """
 
 from __future__ import annotations
@@ -215,20 +214,34 @@ def _json(data: Any) -> str:
 
 
 def _load_roe_rules() -> MachineEnforcement:
-    """Load the engagement's machine-enforcement RoE block.
+    """Load the engagement's machine-enforcement RoE block (fail-closed).
 
-    Falls back to a permissive default (mode=``log``) when there is no
-    plan directory or the file cannot be parsed.
+    Reads ``$DECEPTICON_PLAN_DIR/roe.json`` when set, else
+    ``$DECEPTICON_WORKSPACE_PATH/plan/roe.json``, else ``plan/roe.json``.
+    Missing, unreadable, malformed, or empty-scope RoE returns
+    ``MachineEnforcement(configured=False)``, which ``evaluate_target``
+    refuses with ``ROE_CONFIG_MISSING``.
     """
-    plan_root = Path(os.getenv("DECEPTICON_PLAN_DIR", "plan"))
+    workspace = os.getenv("DECEPTICON_WORKSPACE_PATH")
+    plan_dir = os.getenv("DECEPTICON_PLAN_DIR")
+    if plan_dir:
+        plan_root = Path(plan_dir)
+    elif workspace:
+        plan_root = Path(workspace) / "plan"
+    else:
+        plan_root = Path("plan")
     roe_path = plan_root / "roe.json"
-    if not roe_path.is_file():
-        return MachineEnforcement.from_dict({"mode": "log", "scope": []})
     try:
-        block = json.loads(roe_path.read_text()).get("machine_enforcement", {})
-    except Exception:
-        return MachineEnforcement.from_dict({"mode": "log", "scope": []})
-    return MachineEnforcement.from_dict(block)
+        data = json.loads(roe_path.read_text())
+    except (OSError, ValueError):
+        return MachineEnforcement(configured=False)
+    block = data.get("machine_enforcement") if isinstance(data, dict) else None
+    if not isinstance(block, dict):
+        return MachineEnforcement(configured=False)
+    rules = MachineEnforcement.from_dict(block)
+    if not rules.in_scope:
+        return MachineEnforcement(configured=False)
+    return rules
 
 
 def _resolve_cname(subdomain: str) -> list[str]:
@@ -354,8 +367,8 @@ async def check_subdomain_takeover(subdomain: str) -> str:
 
     Performs DNS CNAME resolution, matches against known vulnerable services,
     then makes a single HTTP probe to confirm the provider error fingerprint.
-    Egress is gated on the engagement RoE — an out-of-scope or forbidden host
-    is refused before any request when the RoE is in ``enforce`` mode.
+    Egress is refused before any DNS or HTTP request when the engagement RoE
+    is missing, empty, or does not allow the target subdomain.
 
     Args:
         subdomain: Fully qualified subdomain to check (e.g. ``staging.example.com``).

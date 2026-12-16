@@ -7,7 +7,9 @@ Legacy mode keys are ignored: audit/warn/enforce are not runtime switches.
 Explicit denials precede a nonempty allowlist. Rules support host/IP/CIDR,
 single-label domain globs, forbidden-command regexes and testing windows.
 Concurrency and cadence are consumed by the middleware, not this evaluator.
-An empty allowlist retains the evaluator's allow-default after denials.
+An unconfigured ruleset (``configured=False``) is refused with
+``ROE_CONFIG_MISSING``. On a configured ruleset, an empty allowlist retains
+the evaluator's allow-default after explicit denials.
 """
 
 from __future__ import annotations
@@ -433,6 +435,12 @@ def evaluate_target(
     rules: MachineEnforcement,
 ) -> Decision:
     """Evaluate a single target host or IP against the RoE."""
+    if not rules.configured:
+        return Decision.refuse(
+            code="ROE_CONFIG_MISSING",
+            detail="machine RoE is not configured; refusing target egress (fail-closed)",
+            risk="high",
+        )
     if not target:
         return Decision.allow_default()
 
