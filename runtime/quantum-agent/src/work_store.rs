@@ -19,6 +19,7 @@ use uuid::Uuid;
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
 const MAX_TITLE_CHARS: usize = 80;
+const MAX_RENAMED_TITLE_CHARS: usize = 160;
 
 pub type Result<T> = std::result::Result<T, WorkStoreError>;
 
@@ -129,9 +130,17 @@ pub struct FirstMessage {
     pub created_at: String,
 }
 
+/// Only the workspace path may later be mapped into an engagement sandbox.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkPaths {
+    pub workspace: PathBuf,
+    pub trusted_state: PathBuf,
+}
+
 #[derive(Clone)]
 pub struct WorkStore {
     pool: SqlitePool,
+    home: PathBuf,
 }
 
 impl WorkStore {
@@ -192,7 +201,7 @@ impl WorkStore {
         )
         .execute(&pool)
         .await?;
-        Ok(Self { pool })
+        Ok(Self { pool, home })
     }
 
     /// The work and its first user turn commit together before any model call.
@@ -279,6 +288,37 @@ impl WorkStore {
         rows.iter().map(work_from_row).collect()
     }
 
+    /// Change only the display label. Identity and authorization never use it.
+    pub async fn rename(&self, id: &WorkId, title: &str) -> Result<Option<Work>> {
+        let title = title.trim();
+        if title.is_empty()
+            || title.chars().count() > MAX_RENAMED_TITLE_CHARS
+            || title.chars().any(char::is_control)
+        {
+            return Err(WorkStoreError::InvalidInput(
+                "title must be 1 to 160 characters without control characters",
+            ));
+        }
+        let mut transaction = self.pool.begin().await?;
+        let changed = sqlx::query("UPDATE works SET title = ? WHERE id = ?")
+            .bind(title)
+            .bind(id.as_str())
+            .execute(&mut *transaction)
+            .await?
+            .rows_affected()
+            == 1;
+        if !changed {
+            return Ok(None);
+        }
+        let row = sqlx::query("SELECT id, title, state, created_at FROM works WHERE id = ?")
+            .bind(id.as_str())
+            .fetch_one(&mut *transaction)
+            .await?;
+        let work = work_from_row(&row)?;
+        transaction.commit().await?;
+        Ok(Some(work))
+    }
+
     pub async fn first_message(&self, id: &WorkId) -> Result<Option<FirstMessage>> {
         let row = sqlx::query(
             "SELECT m.id, m.work_id, m.client_request_id, m.content, m.created_at \
@@ -299,6 +339,22 @@ impl WorkStore {
             })
         })
         .transpose()
+    }
+
+    /// Return paths for a registered work. Neither path is created or mounted
+    /// here; the admission service must validate both before use.
+    pub async fn paths(&self, id: &WorkId) -> Result<Option<WorkPaths>> {
+        if self.get(id).await?.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(WorkPaths {
+            workspace: self.home.join("workspace").join(id.as_str()),
+            trusted_state: self
+                .home
+                .join("state")
+                .join("engagements")
+                .join(id.as_str()),
+        }))
     }
 }
 
