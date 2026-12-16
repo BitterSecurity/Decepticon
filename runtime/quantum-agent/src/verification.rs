@@ -13,6 +13,7 @@ use uuid::Uuid;
 use crate::reporting::cvss::score_vector;
 use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
+use crate::sandbox::work::WorkToolScope;
 
 const RUNNER_TIMEOUT_SECONDS: u64 = 120;
 const COMMAND_TIMEOUT_SECONDS: i64 = 60;
@@ -129,8 +130,11 @@ fn patterns(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn workspace(state: &Value) -> Result<String, String> {
+fn workspace(state: &Value, explicit: bool) -> Result<String, String> {
     let raw = state.get("workspace_path").and_then(Value::as_str);
+    if explicit {
+        WorkToolScope::require_workspace_path(raw)?;
+    }
     let normalized = normalize_workspace(raw);
     if raw.is_some_and(|path| {
         (normalized == "/workspace" && path.trim() != "/workspace")
@@ -407,7 +411,7 @@ async fn verify(
     }
 }
 
-fn tool_with_resolver(client: ClientResolver) -> ToolRef {
+fn tool_with_resolver(client: ClientResolver, explicit: bool) -> ToolRef {
     tool_fn(
         "validate_workspace_finding",
         "Run a PoC and a mandatory baseline control in the admitted sandbox. A finding validates only when both commands complete with matching, distinct signals.",
@@ -424,7 +428,7 @@ fn tool_with_resolver(client: ClientResolver) -> ToolRef {
             async move {
                 let value = match VerificationRequest::parse(&args) {
                     Err(error) => error,
-                    Ok(request) => match workspace(&runtime.state) {
+                    Ok(request) => match workspace(&runtime.state, explicit) {
                         Err(error) => json!({"error":error}),
                         Ok(workspace) => match client(workspace.clone()).await {
                             Err(error) => json!({"error":format!("sandbox unavailable: {error}")}),
@@ -446,7 +450,15 @@ pub fn admitted_tool(resolver: Arc<LocalBindingResolver>) -> ToolRef {
         let resolver = resolver.clone();
         Box::pin(async move { Ok(resolver.resolve(&workspace).await?.daemon.clone()) })
     });
-    tool_with_resolver(client)
+    tool_with_resolver(client, false)
+}
+
+pub fn work_verification_tool(scope: WorkToolScope) -> ToolRef {
+    let client: ClientResolver = Arc::new(move |workspace| {
+        let scope = scope.clone();
+        Box::pin(async move { scope.daemon_for_workspace(&workspace) })
+    });
+    tool_with_resolver(client, true)
 }
 
 #[cfg(test)]
