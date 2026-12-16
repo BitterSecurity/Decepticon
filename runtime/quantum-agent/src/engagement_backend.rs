@@ -11,10 +11,13 @@ use serde_json::Value;
 
 use crate::workspace::{LOCKED_APPROVALS_ERROR, LOCKED_ROE_ERROR, WorkspaceScope};
 
+const BACKEND_TRANSFER_ERROR: &str = "workspace backend file transfer failed";
+
 pub struct EngagementBackend {
     source: BackendSource,
     plan_only: bool,
     uses_state: bool,
+    development_state: bool,
 }
 
 pub type BackendResolver =
@@ -31,6 +34,17 @@ impl EngagementBackend {
             uses_state: inner.uses_state(),
             source: BackendSource::Fixed(inner),
             plan_only,
+            development_state: false,
+        }
+    }
+
+    pub fn development_state() -> Self {
+        let inner: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        Self {
+            uses_state: inner.uses_state(),
+            source: BackendSource::Fixed(inner),
+            plan_only: false,
+            development_state: true,
         }
     }
 
@@ -39,6 +53,7 @@ impl EngagementBackend {
             source: BackendSource::PerRun(resolver),
             plan_only,
             uses_state,
+            development_state: false,
         }
     }
 
@@ -50,7 +65,11 @@ impl EngagementBackend {
     }
 
     fn scope(&self, cx: &BackendCx) -> Result<WorkspaceScope, String> {
-        WorkspaceScope::new(workspace_from_run(cx), self.plan_only).map_err(str::to_string)
+        if self.development_state {
+            WorkspaceScope::development_state(workspace_from_run(cx)).map_err(str::to_string)
+        } else {
+            WorkspaceScope::new(workspace_from_run(cx), self.plan_only).map_err(str::to_string)
+        }
     }
 
     async fn scoped_backend(&self, cx: &BackendCx) -> Result<(WorkspaceScope, BackendRef), String> {
@@ -445,18 +464,32 @@ impl Backend for EngagementBackend {
                     }
                 };
             let responses = backend.download_files(cx, &real_paths).await;
+            if responses.len() != real_paths.len()
+                || responses
+                    .iter()
+                    .zip(&real_paths)
+                    .any(|(response, real)| response.path != *real)
+            {
+                return paths
+                    .iter()
+                    .map(|path| DownloadResponse {
+                        path: path.clone(),
+                        error: Some("workspace backend returned different paths or count".into()),
+                        ..Default::default()
+                    })
+                    .collect();
+            }
             responses
                 .into_iter()
-                .enumerate()
-                .map(|(index, mut response)| {
-                    if let Some(requested) = paths.get(index) {
-                        if real_paths.get(index) != Some(&response.path) {
-                            response.content = None;
-                            response.error =
-                                Some("workspace backend returned a different path".into());
+                .zip(paths)
+                .map(|(mut response, requested)| {
+                    if let Some(error) = response.error.as_deref() {
+                        if error != "file_not_found" {
+                            response.error = Some(BACKEND_TRANSFER_ERROR.into());
                         }
-                        response.path = requested.clone();
+                        response.content = None;
                     }
+                    response.path = requested.clone();
                     response
                 })
                 .collect()
@@ -519,14 +552,27 @@ impl Backend for EngagementBackend {
                         .collect();
                 }
             };
-            let mut responses = responses.into_iter();
-            files
-                .iter()
-                .map(|(requested, _)| {
-                    let mut response = responses.next().unwrap_or_else(|| UploadResponse {
+            if responses.len() != mapped.len()
+                || responses
+                    .iter()
+                    .zip(&mapped)
+                    .any(|(response, (real, _))| response.path != *real)
+            {
+                return files
+                    .iter()
+                    .map(|(requested, _)| UploadResponse {
                         path: requested.clone(),
-                        error: Some("upload_files returned no result".into()),
-                    });
+                        error: Some("workspace backend returned different paths or count".into()),
+                    })
+                    .collect();
+            }
+            responses
+                .into_iter()
+                .zip(files)
+                .map(|(mut response, (requested, _))| {
+                    if response.error.is_some() {
+                        response.error = Some(BACKEND_TRANSFER_ERROR.into());
+                    }
                     response.path = requested.clone();
                     response
                 })
@@ -545,6 +591,357 @@ mod tests {
     use quantum_agent_harness::prelude::FilesystemBackend;
     use serde_json::json;
     use std::sync::Arc;
+
+    #[derive(Clone, Copy)]
+    enum UploadReply {
+        WrongPath,
+        Missing,
+        Extra,
+        Reordered,
+        ErrorWithRealPath,
+        ErrorWithOtherRealPath,
+    }
+
+    #[derive(Clone, Copy)]
+    enum DownloadReply {
+        WrongPath,
+        Missing,
+        Extra,
+        Reordered,
+        ErrorWithRealPath,
+        ErrorWithOtherRealPath,
+        CanonicalMissing,
+    }
+
+    struct ScriptedUploadBackend {
+        inner: FilesystemBackend,
+        reply: UploadReply,
+        download_reply: Option<DownloadReply>,
+    }
+
+    impl Backend for ScriptedUploadBackend {
+        fn ls<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+        ) -> Fut<'a, Result<LsResult, Fail>> {
+            self.inner.ls(cx, path)
+        }
+
+        fn read<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+            offset: i64,
+            limit: i64,
+        ) -> Fut<'a, Result<ReadResult, Fail>> {
+            self.inner.read(cx, path, offset, limit)
+        }
+
+        fn write<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+            content: &'a str,
+        ) -> Fut<'a, WriteResult> {
+            self.inner.write(cx, path, content)
+        }
+
+        fn edit<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            path: &'a str,
+            old: &'a str,
+            new: &'a str,
+            replace_all: bool,
+        ) -> Fut<'a, EditResult> {
+            self.inner.edit(cx, path, old, new, replace_all)
+        }
+
+        fn delete<'a>(&'a self, cx: &'a mut BackendCx, path: &'a str) -> Fut<'a, DeleteResult> {
+            self.inner.delete(cx, path)
+        }
+
+        fn grep<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            pattern: &'a str,
+            path: Option<&'a str>,
+            glob: Option<&'a str>,
+            max_count: Option<usize>,
+        ) -> Fut<'a, GrepResult> {
+            self.inner.grep(cx, pattern, path, glob, max_count)
+        }
+
+        fn glob<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            pattern: &'a str,
+            path: Option<&'a str>,
+        ) -> Fut<'a, Result<GlobResult, Fail>> {
+            self.inner.glob(cx, pattern, path)
+        }
+
+        fn download_files<'a>(
+            &'a self,
+            cx: &'a mut BackendCx,
+            paths: &'a [String],
+        ) -> Fut<'a, Vec<DownloadResponse>> {
+            let Some(reply) = self.download_reply else {
+                return self.inner.download_files(cx, paths);
+            };
+            Box::pin(async move {
+                let mut responses: Vec<_> = paths
+                    .iter()
+                    .map(|path| DownloadResponse {
+                        path: path.clone(),
+                        content: Some(b"data".to_vec()),
+                        ..Default::default()
+                    })
+                    .collect();
+                match reply {
+                    DownloadReply::WrongPath => {
+                        responses[0].path = "/workspace/eng/wrong.txt".into()
+                    }
+                    DownloadReply::Missing => {
+                        responses.pop();
+                    }
+                    DownloadReply::Extra => responses.push(DownloadResponse {
+                        path: "/workspace/eng/extra.txt".into(),
+                        content: Some(b"other data".to_vec()),
+                        ..Default::default()
+                    }),
+                    DownloadReply::Reordered => responses.reverse(),
+                    DownloadReply::ErrorWithRealPath => {
+                        responses[0].error =
+                            Some(format!("permission denied: {}", responses[0].path));
+                    }
+                    DownloadReply::ErrorWithOtherRealPath => {
+                        responses[0].error = Some(format!(
+                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; workspace: /workspace/eng.next; host: /mnt/private/secret",
+                            responses[1].path
+                        ));
+                        responses[1].error = Some(
+                            "No access to /workspace/eng. Retry /workspace/eng-next; host: /mnt/private/secret"
+                                .into(),
+                        );
+                    }
+                    DownloadReply::CanonicalMissing => {
+                        responses[0].error = Some("file_not_found".into());
+                        responses[1].error =
+                            Some("file_not_found: /workspace/eng/reports/b.txt".into());
+                    }
+                }
+                responses
+            })
+        }
+
+        fn upload_files<'a>(
+            &'a self,
+            _cx: &'a mut BackendCx,
+            files: &'a [(String, Vec<u8>)],
+        ) -> Option<Fut<'a, Vec<UploadResponse>>> {
+            let reply = self.reply;
+            Some(Box::pin(async move {
+                let mut responses: Vec<_> = files
+                    .iter()
+                    .map(|(path, _)| UploadResponse {
+                        path: path.clone(),
+                        error: None,
+                    })
+                    .collect();
+                match reply {
+                    UploadReply::WrongPath => responses[0].path = "/workspace/eng/wrong.txt".into(),
+                    UploadReply::Missing => {
+                        responses.pop();
+                    }
+                    UploadReply::Extra => responses.push(UploadResponse {
+                        path: "/workspace/eng/extra.txt".into(),
+                        error: None,
+                    }),
+                    UploadReply::Reordered => responses.reverse(),
+                    UploadReply::ErrorWithRealPath => {
+                        responses[0].error =
+                            Some(format!("permission denied: {}", responses[0].path));
+                    }
+                    UploadReply::ErrorWithOtherRealPath => {
+                        responses[0].error = Some(format!(
+                            "permission denied: {}; sibling: /workspace/eng/reports/c.txt; workspace: /workspace/eng.next; host: /mnt/private/secret",
+                            responses[1].path
+                        ));
+                        responses[1].error = Some(
+                            "No access to /workspace/eng. Retry /workspace/eng-next; host: /mnt/private/secret"
+                                .into(),
+                        );
+                    }
+                }
+                responses
+            }))
+        }
+    }
+
+    #[tokio::test]
+    async fn upload_rejects_misrouted_or_incomplete_backend_replies() {
+        for reply in [
+            UploadReply::WrongPath,
+            UploadReply::Missing,
+            UploadReply::Extra,
+            UploadReply::Reordered,
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let backend = EngagementBackend::new(
+                Arc::new(ScriptedUploadBackend {
+                    inner: FilesystemBackend::new(root.path(), true),
+                    reply,
+                    download_reply: None,
+                }),
+                false,
+            );
+            let state = json!({"workspace_path": "/workspace/eng"});
+            let mut cx = BackendCx::new(&state, None, None);
+            let files = [
+                ("/workspace/reports/a.txt".into(), b"a".to_vec()),
+                ("/workspace/reports/b.txt".into(), b"b".to_vec()),
+            ];
+            let results = backend.upload_files(&mut cx, &files).unwrap().await;
+            assert_eq!(results.len(), files.len());
+            assert!(results.iter().all(|result| result.error.is_some()));
+        }
+    }
+
+    #[tokio::test]
+    async fn download_rejects_misrouted_or_incomplete_backend_replies() {
+        for reply in [
+            DownloadReply::WrongPath,
+            DownloadReply::Missing,
+            DownloadReply::Extra,
+            DownloadReply::Reordered,
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let backend = EngagementBackend::new(
+                Arc::new(ScriptedUploadBackend {
+                    inner: FilesystemBackend::new(root.path(), true),
+                    reply: UploadReply::WrongPath,
+                    download_reply: Some(reply),
+                }),
+                false,
+            );
+            let state = json!({"workspace_path": "/workspace/eng"});
+            let mut cx = BackendCx::new(&state, None, None);
+            let paths = [
+                "/workspace/reports/a.txt".into(),
+                "/workspace/reports/b.txt".into(),
+            ];
+            let results = backend.download_files(&mut cx, &paths).await;
+            assert_eq!(results.len(), paths.len());
+            assert!(results.iter().all(|result| result.error.is_some()));
+            assert!(results.iter().all(|result| result.content.is_none()));
+        }
+    }
+
+    #[tokio::test]
+    async fn matched_transfer_errors_use_virtual_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = EngagementBackend::new(
+            Arc::new(ScriptedUploadBackend {
+                inner: FilesystemBackend::new(root.path(), true),
+                reply: UploadReply::ErrorWithRealPath,
+                download_reply: Some(DownloadReply::ErrorWithRealPath),
+            }),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let virtual_path = "/workspace/reports/a.txt";
+        let real_path = "/workspace/eng/reports/a.txt";
+        let files = [(virtual_path.into(), b"data".to_vec())];
+
+        let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
+        assert_eq!(uploaded[0].path, virtual_path);
+        assert_eq!(
+            uploaded[0].error.as_deref(),
+            Some("workspace backend file transfer failed")
+        );
+        assert!(!uploaded[0].error.as_ref().unwrap().contains(real_path));
+
+        let downloaded = backend
+            .download_files(&mut cx, &[virtual_path.into()])
+            .await;
+        assert_eq!(downloaded[0].path, virtual_path);
+        assert_eq!(
+            downloaded[0].error.as_deref(),
+            Some("workspace backend file transfer failed")
+        );
+        assert!(!downloaded[0].error.as_ref().unwrap().contains(real_path));
+        assert!(downloaded[0].content.is_none());
+    }
+
+    #[tokio::test]
+    async fn transfer_errors_hide_arbitrary_backend_text_and_discard_content() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = EngagementBackend::new(
+            Arc::new(ScriptedUploadBackend {
+                inner: FilesystemBackend::new(root.path(), true),
+                reply: UploadReply::ErrorWithOtherRealPath,
+                download_reply: Some(DownloadReply::ErrorWithOtherRealPath),
+            }),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let paths: [String; 2] = [
+            "/workspace/reports/a.txt".into(),
+            "/workspace/reports/b.txt".into(),
+        ];
+        let expected = "workspace backend file transfer failed";
+
+        let files = [
+            (paths[0].clone(), b"a".to_vec()),
+            (paths[1].clone(), b"b".to_vec()),
+        ];
+        let uploaded = backend.upload_files(&mut cx, &files).unwrap().await;
+        assert_eq!(uploaded[0].path, paths[0]);
+        assert_eq!(uploaded[0].error.as_deref(), Some(expected));
+        assert_eq!(uploaded[1].error.as_deref(), Some(expected));
+
+        let downloaded = backend.download_files(&mut cx, &paths).await;
+        assert_eq!(downloaded[0].path, paths[0]);
+        assert_eq!(downloaded[0].error.as_deref(), Some(expected));
+        assert_eq!(downloaded[1].error.as_deref(), Some(expected));
+        assert!(downloaded[0].content.is_none());
+        assert!(downloaded[1].content.is_none());
+    }
+
+    #[tokio::test]
+    async fn download_preserves_only_exact_missing_file_code() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = EngagementBackend::new(
+            Arc::new(ScriptedUploadBackend {
+                inner: FilesystemBackend::new(root.path(), true),
+                reply: UploadReply::WrongPath,
+                download_reply: Some(DownloadReply::CanonicalMissing),
+            }),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let paths: [String; 2] = [
+            "/workspace/reports/a.txt".into(),
+            "/workspace/reports/b.txt".into(),
+        ];
+
+        let downloaded = backend.download_files(&mut cx, &paths).await;
+        assert_eq!(downloaded.len(), paths.len());
+        assert_eq!(downloaded[0].path, paths[0]);
+        assert_eq!(downloaded[0].error.as_deref(), Some("file_not_found"));
+        assert!(downloaded[0].content.is_none());
+        assert_eq!(downloaded[1].path, paths[1]);
+        assert_eq!(
+            downloaded[1].error.as_deref(),
+            Some("workspace backend file transfer failed")
+        );
+        assert!(downloaded[1].content.is_none());
+    }
 
     #[tokio::test]
     async fn binary_upload_stays_in_engagement_and_preserves_operator_files() {
