@@ -38,6 +38,13 @@ policy is preserved. The functional Rust source is unchanged.
 | `uv run --locked --group dev pytest -q packages/decepticon-core/tests/test_roe_builder.py` | 29 passed. |
 | `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml --check` and `git diff --check origin/main...HEAD` | Passed. |
 
+After the RoE fail-closed change (#1458) merged, this branch incorporated
+current main `30b09daef5313bb98623d89965c5d8a6335b9aaa`. The exact combined
+source was checked again: the three Rust scope tests passed (461 filtered),
+the uncached Go engagement test passed, the Python RoE builder suite passed
+29 tests, and Rust Clippy `--lib -- -D warnings` passed. The branch has no
+`AGENTS.md` or `CHAGELOG.md` diff against main.
+
 The local `uv` version also warned that it could not parse the repository's
 `exclude-dependencies` setting; it still ran the selected tests. These checks
 prove the listed normalization cases. The Rust function is not yet called by
