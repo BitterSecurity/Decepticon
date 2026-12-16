@@ -58,6 +58,49 @@ pub struct WorkBinding {
     pub sandbox_name: String,
 }
 
+/// Graph-facing tools for one claimed work. OpenShell already isolates each
+/// work in its own sandbox, whose filesystem root is `/workspace`.
+#[derive(Clone)]
+pub struct WorkToolScope {
+    binding: Arc<WorkBinding>,
+}
+
+impl WorkToolScope {
+    pub const GRAPH_WORKSPACE: &'static str = "/workspace";
+
+    pub fn new(binding: Arc<WorkBinding>) -> Self {
+        Self { binding }
+    }
+
+    pub fn graph_workspace(&self) -> &'static str {
+        Self::GRAPH_WORKSPACE
+    }
+
+    pub fn require_workspace(workspace: &str) -> Result<(), String> {
+        if workspace == Self::GRAPH_WORKSPACE {
+            Ok(())
+        } else {
+            Err("Work tool workspace does not match the claimed sandbox".into())
+        }
+    }
+
+    pub fn require_workspace_path(workspace: Option<&str>) -> Result<(), String> {
+        Self::require_workspace(workspace.unwrap_or(""))
+    }
+
+    pub fn daemon_for_workspace(
+        &self,
+        workspace: &str,
+    ) -> Result<Arc<SandboxDaemonClient>, String> {
+        Self::require_workspace(workspace)?;
+        Ok(self.binding.daemon.clone())
+    }
+
+    pub(crate) fn binding(&self) -> Arc<WorkBinding> {
+        self.binding.clone()
+    }
+}
+
 fn daemon_receipt_matches(
     receipt: &OpenShellAdmission,
     workspace: &str,
@@ -562,9 +605,23 @@ fn classify_sandbox_metadata<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_sandbox_metadata, daemon_receipt_matches, owner_labels, require_pinned_image,
+        WorkToolScope, classify_sandbox_metadata, daemon_receipt_matches, owner_labels,
+        require_pinned_image,
     };
     use crate::sandbox::transport::OpenShellAdmission;
+
+    #[test]
+    fn graph_workspace_requires_explicit_sandbox_root() {
+        assert!(WorkToolScope::require_workspace_path(Some("/workspace")).is_ok());
+        for path in [
+            None,
+            Some(""),
+            Some("/workspace/other"),
+            Some("/owned/workspace"),
+        ] {
+            assert!(WorkToolScope::require_workspace_path(path).is_err());
+        }
+    }
 
     #[test]
     fn daemon_receipt_requires_exact_unexpired_work_binding() {
