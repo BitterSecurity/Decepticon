@@ -45,7 +45,11 @@ pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     }
     let width = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
     let height = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
-    if width == 0 || height == 0 || width > 8192 || height > 8192 || bytes[24] != 8
+    if width == 0
+        || height == 0
+        || width > 8192
+        || height > 8192
+        || bytes[24] != 8
         || !matches!(bytes[25], 2 | 6)
         || !bytes.ends_with(b"\0\0\0\0IEND\xaeB`\x82")
     {

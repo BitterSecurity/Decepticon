@@ -162,8 +162,9 @@ impl BrowserCall {
         match last_json(&result.output) {
             Some(data) => {
                 let frame = frame_candidate(&self.action, &data).or_else(|| {
-                    (self.action == "screenshot" && data.get("ok").and_then(Value::as_bool) == Some(true))
-                        .then(|| json!({"type":"browser_frame_unavailable"}))
+                    (self.action == "screenshot"
+                        && data.get("ok").and_then(Value::as_bool) == Some(true))
+                    .then(|| json!({"type":"browser_frame_unavailable"}))
                 });
                 (format_result(&data), frame)
             }
