@@ -88,7 +88,10 @@ uses `errors.Is(..., os.ErrNotExist)`, treating an absent `.env` as first-run
 state while still rejecting other read errors and invalid UID:GID values. A
 test runs the loader with a genuinely absent `.env`. On the corrected local
 source, `go test ./internal/infracontrol ./internal/compose -count=1` passed.
-Hosted cross-platform reruns are pending.
+On corrected PR head `971c0dd3`, hosted Launcher tests passed on Ubuntu,
+macOS and Windows. Python lint/typecheck/test, LiteLLM image build and the
+required `CI OK` status also passed. The coverage report was informational
+and still running when these results were recorded.
 
 ## Limits and next checks
 
