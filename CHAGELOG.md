@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed desktop work Quantum graph ([PR pending]): assemble the coordinator and standard specialists from one claimed work's admitted OpenShell tool scope and trusted model settings. Disable legacy host-file event logging and browser tools unless a provider is selected. No Start command or model invocation is included; Cargo and native verification remain pending. [Design](docs/design/chat-work-execution-graph.md) and [verification](docs/verification/chat-work-execution-graph-20261216.md).
+- Proposed desktop work Quantum graph ([PR #1427](https://github.com/BitterSecurity/Decepticon/pull/1427)): assemble the coordinator and standard specialists from one claimed work's admitted OpenShell tool scope and trusted model settings. Disable legacy host-file event logging and browser tools unless a provider is selected. No Start command or model invocation is included; Cargo and native verification remain pending. [Design](docs/design/chat-work-execution-graph.md) and [verification](docs/verification/chat-work-execution-graph-20261216.md).
 
 - Proposed work graph observation policy ([PR #1425](https://github.com/BitterSecurity/Decepticon/pull/1425)): let the shared Quantum factory select runtime-only events for both coordinator and specialists, omitting legacy `/workspace/events.jsonl` writes while preserving runtime progress events. Existing API and direct agent builders retain legacy file observation. Desktop Start and native verification remain pending. [Design](docs/design/chat-work-graph-observation-policy.md) and [verification](docs/verification/chat-work-graph-observation-policy-20261216.md).
 
