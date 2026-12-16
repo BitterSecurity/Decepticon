@@ -1,6 +1,6 @@
 # Work index initialization lock, 2026-12-17
 
-Status: implementation pending Rust verification. Base: `origin/main` at
+Status: focused Linux Rust verification passed; native Windows and security rerun pending. Base: `origin/main` at
 `a02736e1`.
 
 Hosted Rust all-target testing on #1494 head `ee52c364` failed in the unchanged
@@ -25,7 +25,17 @@ v1-to-v2 backfill duration depends on stored message count; a caller waiting on
 a live process that never releases the lock remains pending until cancelled.
 
 `cargo +1.100 fmt --manifest-path runtime/quantum-agent/Cargo.toml --all` and
-`git diff --check` passed. The focused Rust test through
+`git diff --check` passed. The first focused Rust test through
 `scripts/dev-rust.sh --focused` returned exit 75 before compilation: Windows C:
 had 4.2 GiB free against the shared coordinator's 5 GiB floor; WSL had
-754.3 GiB free. No local Rust or native Windows pass is claimed.
+754.3 GiB free.
+
+After C: recovered to 5.2 GiB, the same shared slot ran the current-head
+`--test work_store` suite: 14 passed, 0 failed. The isolated
+`concurrent_open_serializes_initial_schema_creation` test passed four further
+runs, then optional repetition stopped to free the shared build slot. Focused
+`check -p decepticon-quantum-runtime` passed. No native Windows result is
+claimed. `--focused clippy` is unsupported by the coordinator's limited-debug
+profile; the current-head hosted all-target Rust check remains a separate
+supplement, not local evidence. The latest hosted Semgrep job failed while
+starting its registry image before any rules ran; it still needs a clean rerun.
