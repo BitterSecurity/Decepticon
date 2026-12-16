@@ -124,3 +124,35 @@ func TestBHCECgroupMountRootMapsProcessPath(t *testing.T) {
 		t.Fatal("unmapped namespace-relative cgroup accepted")
 	}
 }
+
+func TestBHCECgroupRootWithoutMemoryFiles(t *testing.T) {
+	root := t.TempDir()
+	membership := filepath.Join(t.TempDir(), "cgroup")
+	if err := os.WriteFile(membership, []byte("0::/work\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "work"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]string{"memory.max": "2147483648\n", "memory.current": "1610612736\n"} {
+		if err := os.WriteFile(filepath.Join(root, "work", name), []byte(value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/"))
+	if err != nil || got != 536870912 {
+		t.Fatalf("child available=%d error=%v", got, err)
+	}
+	if err := os.Remove(filepath.Join(root, "work", "memory.current")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/")); err == nil {
+		t.Fatal("incomplete child memory data accepted")
+	}
+	if err := os.Remove(filepath.Join(root, "work", "memory.max")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bhceCgroupMemoryAvailable(root, membership, cgroupMountInfo(t, root, "/")); err == nil {
+		t.Fatal("unmeasured cgroup accepted")
+	}
+}
