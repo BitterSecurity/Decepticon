@@ -103,13 +103,16 @@ async fn host_state_is_separate_from_mountable_workspace() {
         .await
         .unwrap();
     let paths = store.paths(&work.id).await.unwrap().unwrap();
+    let canonical_home = home.path().canonicalize().unwrap();
     assert_eq!(
         paths.workspace,
-        home.path().join("workspace").join(work.id.as_str())
+        canonical_home.join("workspace").join(work.id.as_str())
     );
     assert_eq!(
         paths.trusted_state,
-        home.path().join("state/engagements").join(work.id.as_str())
+        canonical_home
+            .join("state/engagements")
+            .join(work.id.as_str())
     );
     assert!(!paths.trusted_state.starts_with(&paths.workspace));
     assert!(!paths.workspace.starts_with(&paths.trusted_state));
