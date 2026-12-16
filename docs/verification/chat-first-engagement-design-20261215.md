@@ -14,6 +14,9 @@ OpenShell isolation, or Windows package was tested for this design change.
 | Public web uses a second sandbox | `runtime/quantum-agent/src/sandbox/public_web.rs`; `docs/adr/0020-public-web-openshell-boundary.md` | The current `dcptw-*` path conflicts with one sandbox per work. Its separate egress boundary cannot be removed without a live replacement proof. |
 | Sandbox binding uses workspace and approval inputs | `runtime/quantum-agent/src/sandbox/roe.rs`; `runtime/quantum-agent/src/sandbox/provision.rs` | A stable canonical workspace is part of sandbox identity; a desktop-private work copy would change that identity. |
 | The sandbox workdir must not hold trusted state | `runtime/quantum-agent/src/sandbox/roe.rs` policy with `include_workdir: true`; `runtime/quantum-agent/src/filesystem.rs`; `runtime/quantum-agent/src/engagement_backend.rs` | The workspace is available to agent tools, while the current filesystem adapter filters tool calls rather than proving shell-level write protection. Keep SQLite, approval receipts and secrets outside the sandbox mount; require a live denied write to `plan/roe.json`. |
+| OSS Browser uses one sandbox-local provider | `runtime/quantum-agent/src/browser.rs`; `packages/decepticon/decepticon_sandbox/browser/provider.py`; `packages/decepticon/decepticon_sandbox/browser/providers/obscura.py` | The current provider registry contains `obscura`. Its process and profile live under the work's browser directory. A live two-work network and profile isolation test is still required. |
+| SaaS instrument tabs use runtime state and capabilities | `apps/web/src/app/[slug]/engagements/[id]/run/console/instrument-policy.ts`; `packages/desktop-ui/src/cloud-remote-desktop.tsx` in the SaaS checkout | Browser and Ghidra tab status comes from overall runtime state and provisioned capabilities; companion status and live-view checks are separate. The Cloud websocket grant and URL are not a local desktop authority. |
+| Ghidra and BloodHound lack OSS work adapters | `runtime/quantum-agent/src`; `packages/decepticon/decepticon_sandbox` | No work-bound Ghidra or BloodHound runtime adapter was found. The local desktop must report them unavailable until a scoped adapter and live isolation proof exist. |
 
 Two independent design candidates and a cross-review are preserved under
 `.audit/chat-engagement-candidate-a.md`, `.audit/chat-engagement-candidate-b.md`
@@ -55,3 +58,6 @@ tests before this transition can be used by a desktop client.
 An independent review found that ordinary POSIX rename can replace an existing
 empty final directory. The design now requires atomic no-replace publication,
 parent metadata flush and a conflict test for an empty occupied path.
+The optional-instrument amendment defines separate operator choice, grant and
+observed runtime state. It does not claim that browser egress, Ghidra,
+BloodHound or a native operator view has passed the one-sandbox gate.

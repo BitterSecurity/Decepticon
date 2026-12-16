@@ -201,11 +201,61 @@ remain unavailable until that is implemented and live-tested. This changes
 the boundary in [ADR-0020](../adr/0020-public-web-openshell-boundary.md): public
 web egress must remain limited to a fixed web command, while the agent shell
 stays restricted to RoE destinations. A live test must prove the binary rule
-cannot be bypassed by the shell or browser. Ghidra and
-BloodHound must likewise use the work's admitted sandbox, or per-work companion
-services whose storage/credentials are isolated and which do not create another
-OpenShell sandbox. Their UI must reflect actual availability and revocation.
+cannot be bypassed by the shell or browser. The first Ghidra and BloodHound
+adapters must run inside the work's admitted sandbox. A companion process
+outside it needs a separate design and live confinement proof before use.
+Their UI must reflect actual availability and revocation.
 The legacy shared Docker sandbox path cannot silently serve this work flow.
+
+### Optional instruments in the work sandbox
+
+The desktop offers Browser, Ghidra and BloodHound as work-scoped instruments.
+An instrument has a saved operator choice, a work-scoped grant, and an observed
+runtime state. None of these alone makes the instrument ready. The native work
+service reports `disabled`, `requested`, `provisioning`, `ready`, `degraded` or
+`revoked` from its current grant and sandbox observation. The renderer can open
+a live instrument only in `ready`. It shows the reason and a retry action for
+`degraded`, without creating a second work or sandbox.
+
+The grant binds the work ID, approved RoE and policy digests, instrument name
+and allowed operations. The host rechecks that binding before it starts a
+process, issues an agent tool call or opens an operator view. Revocation stops
+new calls and closes the operator view. It does not delete recorded evidence.
+Changing the RoE invalidates the grant; an installed binary cannot restore it.
+
+The Browser implementation already uses the `obscura` provider inside the
+sandbox image. Its profile and cookies belong to that work. The browser's
+network requests must pass the same OpenShell egress policy as shell requests.
+Obscura currently allows private-network targets; the Rust browser tool checks
+URL syntax rather than the target RoE. A live negative test must block denied
+DNS results, redirects, subresources and private targets from the browser
+process before Browser can be `ready`. A saved screenshot or page capture
+becomes evidence only after the work service records its path, digest and
+source run event. The user can turn Browser off
+without changing the other work's browser state.
+
+Ghidra and BloodHound need separate runtime adapters inside the work sandbox.
+The desktop cannot offer a live tab until the adapter proves its process,
+storage, credentials and policy belong to the selected work. Its access token
+stays in the native host; the renderer receives an expiring, view-scoped
+connection. Closing the tab does not stop the agent's work, while revocation
+does stop future agent and operator access.
+
+A future companion design must name a host-owned broker between the work
+sandbox, companion and operator view. It must confine the companion's egress,
+filesystem and process namespace to the same work and prove denied cross-work
+paths, credentials and network calls. Without that proof, companions remain
+unavailable and cannot be reported as `ready`.
+
+The SaaS run console derives most instrument tabs from overall runtime state
+and provisioned capabilities. Companion status and live-view observations use
+separate paths. The local desktop needs a direct work-scoped observation before
+it reports `ready`. It must not copy the Cloud remote-desktop URL or plugin
+installation flags as authority. A local test must switch between two active
+works and prove each instrument retains only its own process, profile, output
+and connection token.
+Until those adapters and isolation tests exist, show Ghidra and BloodHound as
+unavailable instead of rendering an empty live panel.
 
 ## Persistence and observation
 
@@ -290,6 +340,13 @@ as previews until their authority, durability and package gates pass.
 The product gate is a real installed app and migrated OSS clients sharing work,
 RoE, run and sandbox identities. Source previews, configuration checks and a
 successful package build alone do not satisfy it.
+
+The proposed work stack adds chat intake, RoE review, a work-owned OpenShell
+binding, Quantum run observation, an explicit Start action and local connection
+setup. These are unmerged PRs with Rust and native Windows checks still blocked
+by the local C: build-space floor. They do not change the installed product
+gate above. The proposed connection setting for `obscura` is device-wide. It
+does not yet provide the work-scoped grant or revocation defined here.
 
 ## Source conflicts and outstanding proofs
 
