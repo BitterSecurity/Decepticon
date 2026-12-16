@@ -3,7 +3,7 @@ import { AgentAvatar } from "./agent-avatar";
 import { coordinator } from "./avatars";
 import { RoeCard } from "./roe-card";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { browserPreview, createWork, firstMessage, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
+import { browserPreview, createWork, firstMessage, intakeStatus, latestTurn, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
 const DRAFT_KEY = "decepticon-desktop-work-drafts-v1";
@@ -31,6 +31,9 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [first, setFirst] = useState<FirstMessage | null>(null);
   const [turns, setTurns] = useState<IntakeTurn[]>([]);
+  const [modelReady, setModelReady] = useState<boolean | null>(null);
+  const [pollError, setPollError] = useState("");
+  const [pollRetry, setPollRetry] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(readDrafts);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -99,6 +102,42 @@ export function App() {
       setTurns(history);
     }).catch(cause => { if (selection.current === generation) setError(message(cause)); });
   }, [selected]);
+
+  useEffect(() => {
+    let alive = true;
+    setModelReady(null);
+    setPollError("");
+    if (!selected) return () => { alive = false; };
+    void intakeStatus().then(status => {
+      if (alive) setModelReady(status.configured);
+    }).catch(cause => {
+      if (alive) setPollError(`Cannot check the local model: ${message(cause)}`);
+    });
+    return () => { alive = false; };
+  }, [selected, pollRetry]);
+
+  const lastTurn = turns.at(-1);
+  useEffect(() => {
+    if (!selected || !modelReady || pollError || !lastTurn || !["pending", "running"].includes(lastTurn.state)) return;
+    let alive = true;
+    const workId = selected;
+    const sequence = lastTurn.sequence;
+    const generation = selection.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const current = await latestTurn(workId, sequence);
+        if (!alive || selection.current !== generation) return;
+        if (!current) throw new Error("Saved intake turn is unavailable.");
+        setTurns(previous => previous.map(turn => turn.sequence === sequence ? current : turn));
+        if (["pending", "running"].includes(current.state)) timer = setTimeout(() => { void poll(); }, 1200);
+      } catch (cause) {
+        if (alive && selection.current === generation) setPollError(`Cannot refresh the saved reply: ${message(cause)}`);
+      }
+    };
+    timer = setTimeout(() => { void poll(); }, 1200);
+    return () => { alive = false; if (timer) clearTimeout(timer); };
+  }, [selected, modelReady, pollError, lastTurn?.sequence, lastTurn?.state, pollRetry]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
@@ -181,7 +220,7 @@ export function App() {
             {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
-            {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
+            {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Messages saved in this browser preview. AI replies require the native app." : pollError ? <>{pollError} <button type="button" onClick={() => { setPollError(""); setPollRetry(value => value + 1); }}>Retry</button></> : modelReady === false ? "Messages saved. Set up a model to continue the AI interview." : lastTurn?.state === "uncertain" || lastTurn?.state === "blocked" ? "Intake needs review before continuing." : lastTurn && ["pending", "running"].includes(lastTurn.state) ? "Decepticon is considering your request…" : "Messages saved in this work."}</div>}
             {active && (active.state === "interviewing" || active.state === "approval_pending" || active.state === "approved") && <RoeCard workId={active.id} turns={turns} onExpand={() => { pinned.current = false; }} onApproved={() => setWorks(previous => previous.map(work => work.id === active.id ? { ...work, state: "approved" } : work))} />}
           </div>
         </div>

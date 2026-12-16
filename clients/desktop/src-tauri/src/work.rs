@@ -389,6 +389,42 @@ pub(crate) async fn work_timeline(
         .await
 }
 
+#[derive(serde::Deserialize, serde::Serialize)]
+pub(crate) struct IntakeStatusView {
+    configured: bool,
+}
+
+#[tauri::command]
+pub(crate) async fn work_intake_status(
+    runtime: State<'_, WorkRuntime>,
+) -> Result<IntakeStatusView, String> {
+    runtime
+        .request(Method::GET, "/v1/intake-status", None)
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_latest_turn(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    sequence: i64,
+) -> Result<Option<IntakeTurnView>, String> {
+    if sequence < 1 {
+        return Err("Invalid intake sequence".into());
+    }
+    let turns: Vec<IntakeTurnView> = runtime
+        .request(
+            Method::GET,
+            &work_path(
+                &id,
+                &format!("/intake-turns?after_sequence={}", sequence - 1),
+            )?,
+            None,
+        )
+        .await?;
+    Ok(turns.into_iter().find(|turn| turn.sequence == sequence))
+}
+
 fn verified_candidate(
     wire: RoeCandidateWire,
     expected_work: &str,

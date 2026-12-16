@@ -88,6 +88,16 @@ export async function timeline(id: string): Promise<IntakeTurn[]> {
   }
 }
 
+export type IntakeStatus = { configured: boolean };
+export async function intakeStatus(): Promise<IntakeStatus> {
+  if (!native()) return { configured: false };
+  return invoke("work_intake_status");
+}
+export async function latestTurn(id: string, sequence: number): Promise<IntakeTurn | null> {
+  if (!native()) return records().find(item => item.work.id === id)?.turns.find(turn => turn.sequence === sequence) ?? null;
+  return invoke("work_latest_turn", { id, sequence });
+}
+
 export type ScopeDraft = {
   client: string; authorization_reference: string; start_date: string; end_date: string;
   testing_window: string; engagement_type: string; in_scope: string[]; out_of_scope: string[];

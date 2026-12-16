@@ -60,6 +60,8 @@ fn main() {
             work::work_provision,
             work::work_intake_send,
             work::work_timeline,
+            work::work_intake_status,
+            work::work_latest_turn,
             work::work_roe_propose,
             work::work_roe_latest,
             work::work_roe_receipt,
