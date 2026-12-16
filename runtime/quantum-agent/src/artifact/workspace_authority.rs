@@ -175,7 +175,7 @@ fn managed_view_path(path: &str) -> bool {
 
 #[derive(Clone, Debug)]
 pub enum BeginPublication {
-    Pending(Snapshot),
+    Pending(Box<Snapshot>),
     AlreadyReady(i64),
 }
 
@@ -370,7 +370,7 @@ impl Authority {
             let status: String = publication.get(0);
             tx.commit().await.map_err(db_error)?;
             return match status.as_str() {
-                "pending" => Ok(BeginPublication::Pending(current)),
+                "pending" => Ok(BeginPublication::Pending(Box::new(current))),
                 "ready" => Ok(BeginPublication::AlreadyReady(prior_revision)),
                 _ => Err("Invalid artifact publication status".into()),
             };
@@ -407,10 +407,10 @@ impl Authority {
             &[&key.installation_id, &key.engagement_id, &key.workspace_path, &next, &value, &manifest_raw, &manifest.digest],
         ).await.map_err(db_error)?;
         tx.commit().await.map_err(db_error)?;
-        Ok(BeginPublication::Pending(Snapshot {
+        Ok(BeginPublication::Pending(Box::new(Snapshot {
             revision: next,
             registry: registry.clone(),
-        }))
+        })))
     }
 
     pub async fn publish_and_mark_ready(
@@ -694,7 +694,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             begin,
-            BeginPublication::Pending(Snapshot { revision: 2, .. })
+            BeginPublication::Pending(snapshot) if snapshot.revision == 2
         ));
         assert!(
             second
@@ -708,7 +708,7 @@ mod tests {
                 .begin_publication(&key, 1, "op-a", &next, views.manifest())
                 .await
                 .unwrap(),
-            BeginPublication::Pending(Snapshot { revision: 2, .. })
+            BeginPublication::Pending(snapshot) if snapshot.revision == 2
         ));
         assert!(
             first
@@ -753,7 +753,7 @@ mod tests {
                 .begin_publication(&key, 2, "op-b", &base, views.manifest())
                 .await
                 .unwrap(),
-            BeginPublication::Pending(Snapshot { revision: 3, .. })
+            BeginPublication::Pending(snapshot) if snapshot.revision == 3
         ));
         assert!(
             first
@@ -798,8 +798,9 @@ mod tests {
             second.begin_publication(&key, 3, "op-d", &base, views.manifest()),
         );
         match (left, right) {
-            (Ok(BeginPublication::Pending(Snapshot { revision: 4, .. })), Err(error))
-            | (Err(error), Ok(BeginPublication::Pending(Snapshot { revision: 4, .. }))) => {
+            (Ok(BeginPublication::Pending(snapshot)), Err(error))
+            | (Err(error), Ok(BeginPublication::Pending(snapshot))) => {
+                assert_eq!(snapshot.revision, 4);
                 assert!(error.contains("pending") || error.contains("conflict"));
             }
             other => panic!("expected one pending publication winner: {other:?}"),
