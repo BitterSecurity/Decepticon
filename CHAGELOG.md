@@ -14,6 +14,9 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(work\): keep one local work server per home ([PR #1481](https://github.com/BitterSecurity/Decepticon/pull/1481)).
+- feat\(work\): add private local chat work service ([PR #1480](https://github.com/BitterSecurity/Decepticon/pull/1480)).
+- fix\(changelog\): skip mechanical sync PRs by title ([PR #1479](https://github.com/BitterSecurity/Decepticon/pull/1479)).
 - feat\(work-store\): publish Windows work paths without replacement ([PR #1477](https://github.com/BitterSecurity/Decepticon/pull/1477)).
 - feat\(work-store\): protect native Windows host state on current store ([PR #1476](https://github.com/BitterSecurity/Decepticon/pull/1476)).
 - feat\(blue\): add bounded observation pages and loopback API ([PR #1474](https://github.com/BitterSecurity/Decepticon/pull/1474)).
