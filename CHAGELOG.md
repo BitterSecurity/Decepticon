@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed protected desktop run observations ([PR #1418](https://github.com/BitterSecurity/Decepticon/pull/1418)): persist typed assistant, progress, finding, evidence and status events in the host-owned work index, bound to an exact claimed run generation with bounded cursor reads. This does not run the Quantum graph or create a checkpoint. [Design](docs/design/chat-work-run-events.md) and [local verification](docs/verification/chat-work-run-events-20261216.md).
+
 - Proposed work-owned daemon binding ([PR pending]): construct a process-local transport only from an exact claimed run and the work's single live OpenShell sandbox. Recheck the claim around provisioning and before sandbox creation; bracket daemon commands with fresh admission and expiry checks. Setup failure marks that run generation for attention. No desktop Start or graph caller is exposed; native verification remains pending. [Local verification](docs/verification/chat-work-binding-20261216.md).
 
 - Proposed guarded desktop daemon startup prerequisite ([PR pending]): accept an exact sandbox name and a required admission check before and after each single daemon command. The legacy CLI/TUI path retains its derived sandbox name and repeats RoE hash and live-policy checks. No desktop Start action or work transport is connected; Rust and native OpenShell verification remain pending. [Local verification](docs/verification/chat-work-guarded-daemon-starter-20261216.md).
