@@ -12,7 +12,7 @@ use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 use serde_json::{Map, Value, json};
 
 use super::*;
-use crate::agent::{AgentBuild, build_agent};
+use crate::agent::{AgentBuild, build_agent, build_agent_with_ops};
 use crate::search::{Disposition, SearchSession, SearchStatus};
 use crate::workflow::WorkflowSnapshot;
 
@@ -39,8 +39,11 @@ impl ChatModel for SpecialistReturnModel {
     }
 }
 
-#[tokio::test]
-async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
+async fn specialist_graph_result(
+    status: &'static str,
+    corrupt_frontmatter: bool,
+    publisher: Option<artifact_tools::SnapshotPublisherRef>,
+) -> (Value, String, String, Value) {
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../fixtures/artifact_registry_cases.json"
     ))
@@ -52,13 +55,17 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
         .unwrap()
         .keys()
         .next()
-        .unwrap();
+        .unwrap()
+        .clone();
     let artifact: crate::artifact::Artifact =
-        serde_json::from_value(registry["artifacts"][id].clone()).unwrap();
+        serde_json::from_value(registry["artifacts"][id.as_str()].clone()).unwrap();
     let path = artifact.current_path().unwrap();
-    let edited = artifact.revisions[0]
+    let mut edited = artifact.revisions[0]
         .markdown
         .replace("Evidence body", "Graph verified body");
+    if corrupt_frontmatter {
+        edited = edited.replace(&id, "00000000-0000-4000-8000-000000000099");
+    }
     let child_files = json!({
         (format!("/workspace/{path}")): {"content":edited},
         "/workspace/evidence/kept.txt":{"content":"keep me"}
@@ -75,7 +82,7 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
                         vec![
                             ("files".into(), CVal::json(child_files)),
                             ("artifact_registry".into(), CVal::json(json!("forged"))),
-                            ("messages".into(), CVal::json(json!([quantum_agent_harness::agents::messages::tool_message(json!("done"), &runtime.tool_call_id, None, "success")]))),
+                            ("messages".into(), CVal::json(json!([quantum_agent_harness::agents::messages::tool_message(json!("done"), &runtime.tool_call_id, None, status)]))),
                         ],
                         Vec::new(),
                     ),
@@ -85,20 +92,24 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
     ).into_ref();
     let backend: BackendRef = Arc::new(StateBackend);
     let graph = Arc::new(
-        build_agent(AgentBuild {
-            model: Arc::new(SpecialistReturnModel(AtomicUsize::new(0))),
-            role: "decepticon".into(),
-            system_prompt: "Return import test".into(),
-            backend,
-            subagents: vec![],
-            tools: vec![task],
-            model_info: ModelInfo::default(),
-            step_budget: None,
-            budget: None,
-            sandbox_notification: None,
-            model_override: None,
-            run_controls: None,
-        })
+        build_agent_with_ops(
+            AgentBuild {
+                model: Arc::new(SpecialistReturnModel(AtomicUsize::new(0))),
+                role: "decepticon".into(),
+                system_prompt: "Return import test".into(),
+                backend,
+                subagents: vec![],
+                tools: vec![task],
+                model_info: ModelInfo::default(),
+                step_budget: None,
+                budget: None,
+                sandbox_notification: None,
+                model_override: None,
+                run_controls: None,
+            },
+            None,
+            publisher,
+        )
         .unwrap(),
     );
     let saver = Saver::memory();
@@ -124,7 +135,7 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
             .clone();
     objective["id"] = json!("OBJ-1");
     objective["owner"] = json!("finding_verifier");
-    objective["assigned_document_uuids"] = json!([id]);
+    objective["assigned_document_uuids"] = json!([id.clone()]);
     let session = SearchSession::new(thread.into(), "run-1".into(), "now".into());
     update_state(
         &seed,
@@ -157,11 +168,17 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
     .await
     .unwrap()
     .value;
+    (result, id, path, registry)
+}
+
+#[tokio::test]
+async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
+    let (result, id, path, _) = specialist_graph_result("success", false, None).await;
     let imported: ArtifactRegistry =
         serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
-    assert_eq!(imported.artifacts[id].revision(), 2);
+    assert_eq!(imported.artifacts[&id].revision(), 2);
     assert_eq!(
-        imported.artifacts[id].revisions[1]
+        imported.artifacts[&id].revisions[1]
             .author
             .objective_id
             .as_deref(),
@@ -174,8 +191,75 @@ async fn specialist_return_imports_assigned_file_and_preserves_other_files() {
     );
     assert_eq!(
         result["files"][format!("/workspace/{path}")]["content"],
-        imported.artifacts[id].revisions[1].markdown
+        imported.artifacts[&id].revisions[1].markdown
     );
+}
+
+#[tokio::test]
+async fn failed_and_invalid_specialist_returns_restore_canonical_file() {
+    for (status, corrupt) in [("error", false), ("success", true)] {
+        let (result, id, path, parent) = specialist_graph_result(status, corrupt, None).await;
+        let registry: ArtifactRegistry =
+            serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+        assert_eq!(registry.artifacts[&id].revision(), 1);
+        assert_eq!(registry, serde_json::from_value(parent).unwrap());
+        assert_eq!(
+            result["files"][format!("/workspace/{path}")]["content"],
+            registry.artifacts[&id].revisions[0].markdown
+        );
+        let terminal = result["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .rev()
+            .find(|message| message.get("tool_call_id") == Some(&json!("specialist-call")))
+            .unwrap();
+        assert_eq!(terminal["status"], "error");
+        assert_eq!(
+            result["search_task_events"]["run-1:specialist-call"],
+            "OBJ-1"
+        );
+    }
+}
+
+struct RejectingSnapshotPublisher;
+
+impl artifact_tools::ImmutableSnapshotPublisher for RejectingSnapshotPublisher {
+    fn put_immutable<'a>(
+        &'a self,
+        _cx: &'a quantum_agent_harness::backends::BackendCx,
+        _relative: &'a str,
+        _content: &'a [u8],
+    ) -> quantum_agent_harness::backends::Fut<
+        'a,
+        Result<crate::sandbox::client::ImmutablePublishStatus, String>,
+    > {
+        Box::pin(async { Err("snapshot store unavailable".into()) })
+    }
+}
+
+#[tokio::test]
+async fn failed_publication_keeps_imported_revision_for_equal_retry() {
+    let (result, id, _, _) =
+        specialist_graph_result("success", false, Some(Arc::new(RejectingSnapshotPublisher))).await;
+    let pending: ArtifactRegistry =
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(pending.artifacts[&id].revision(), 2);
+    assert!(!pending.materialized);
+    assert_eq!(
+        result["search_recovery_events"]["run-1:specialist-call"],
+        false
+    );
+    let backend: BackendRef = Arc::new(StateBackend);
+    let mut cx = quantum_agent_harness::backends::BackendCx::new(&result, None, None);
+    let published = artifact_tools::materialize(&backend, &mut cx, None, &pending)
+        .await
+        .unwrap();
+    assert!(published.materialized);
+    let again = artifact_tools::materialize(&backend, &mut cx, None, &published)
+        .await
+        .unwrap();
+    assert_eq!(again, published);
 }
 
 #[test]

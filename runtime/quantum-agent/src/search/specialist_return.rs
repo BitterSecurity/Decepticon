@@ -218,6 +218,9 @@ impl TaskHandoff {
         })
     }
 
+    /// Check the call snapshot for internal consistency. The API serializes
+    /// runs on one thread and the search wrapper forbids same-turn writers;
+    /// this is not a durable CAS across threads sharing a workspace (#1436).
     fn still_current(&self, state: &Value) -> bool {
         let Ok(plan) = persist::from_state(state) else {
             return false;
@@ -232,7 +235,8 @@ impl TaskHandoff {
         {
             return false;
         }
-        inspection_registry(state).is_ok_and(|registry| registry == self.registry)
+        self.registry.artifacts.is_empty()
+            || inspection_registry(state).is_ok_and(|registry| registry == self.registry)
     }
 }
 
@@ -371,11 +375,18 @@ pub(super) fn clear_recovery_after_publish(
 }
 
 fn replace_message(command: &mut Command, call_id: &str, detail: String) {
+    let mut messages = command
+        .update
+        .iter()
+        .filter(|(key, _)| key == "messages")
+        .flat_map(|(_, value)| value.to_value().as_array().cloned().unwrap_or_default())
+        .filter(|message| message.get("tool_call_id").and_then(Value::as_str) != Some(call_id))
+        .collect::<Vec<_>>();
+    messages.push(tool_message(json!(detail), call_id, None, "error"));
     command.update.retain(|(key, _)| key != "messages");
-    command.update.push((
-        "messages".into(),
-        CVal::json(json!([tool_message(json!(detail), call_id, None, "error")])),
-    ));
+    command
+        .update
+        .push(("messages".into(), CVal::json(json!(messages))));
 }
 
 fn child_file_overlay(state: &Value, command: &Command) -> Value {
@@ -459,6 +470,9 @@ pub(super) async fn import_return(
         return ToolOutput::Command(command);
     };
     let status = return_status(&command, &handoff.call_id);
+    if !dispatch::is_document_writer(&handoff.role) && status.as_deref() == Some("success") {
+        return ToolOutput::Command(command);
+    }
     let mut diagnostic = None;
     let active = handoff.still_current(&runtime.state);
     if !active {
@@ -606,6 +620,50 @@ mod tests {
     }
 
     #[test]
+    fn return_snapshot_rejects_swapped_or_stale_objective_binding() {
+        let (registry, id) = committed_finding();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../fixtures/opplan_model_cases.json")).unwrap();
+        let mut objective = fixture["objectives"][0]["expected"].clone();
+        objective["id"] = json!("OBJ-1");
+        objective["owner"] = json!("finding_verifier");
+        objective["assigned_document_uuids"] = json!([id]);
+        let state = json!({
+            "search_state":"active",
+            "plan_revision":1,
+            "objectives":[objective],
+            "artifact_registry":serde_json::to_string(&registry).unwrap()
+        });
+        let mut handoff = handoff();
+        handoff.assigned_document_uuids = vec![id];
+        handoff.registry = registry;
+        assert!(handoff.still_current(&state));
+        let mut stale = state.clone();
+        stale["plan_revision"] = json!(2);
+        assert!(!handoff.still_current(&stale));
+        let mut swapped = state.clone();
+        swapped["objectives"][0]["assigned_document_uuids"] = json!([]);
+        assert!(!handoff.still_current(&swapped));
+        let mut unknown = state;
+        unknown["artifact_registry"] =
+            json!(serde_json::to_string(&ArtifactRegistry::default()).unwrap());
+        assert!(!handoff.still_current(&unknown));
+    }
+
+    #[test]
+    fn nonwriter_without_registry_does_not_compare_random_empty_defaults() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../fixtures/opplan_model_cases.json")).unwrap();
+        let mut objective = fixture["objectives"][0]["expected"].clone();
+        objective["id"] = json!("OBJ-1");
+        objective["owner"] = json!("recon");
+        let state = json!({"plan_revision":1,"objectives":[objective]});
+        let mut handoff = handoff();
+        handoff.role = "recon".into();
+        assert!(handoff.still_current(&state));
+    }
+
+    #[test]
     fn specialist_frontmatter_requires_exact_committed_identity() {
         let (registry, id) = committed_finding();
         let artifact = get_artifact(&registry, id).unwrap();
@@ -677,6 +735,120 @@ mod tests {
             import_documents(&handoff, &backend, &mut cx).await.unwrap(),
             imported
         );
+
+        let mut missing = state.clone();
+        missing["files"]
+            .as_object_mut()
+            .unwrap()
+            .remove("/workspace/evidence/response.http");
+        let mut cx = BackendCx::new(&missing, None, None);
+        assert!(
+            import_documents(&handoff, &backend, &mut cx)
+                .await
+                .unwrap_err()
+                .contains("Missing exact evidence bytes")
+        );
+    }
+
+    #[tokio::test]
+    async fn reporter_cannot_erase_independent_verdict() {
+        let (registry, id) = committed_finding();
+        let artifact = get_artifact(&registry, id).unwrap();
+        let path = artifact.current_path().unwrap();
+        let edited = artifact.revisions[0]
+            .markdown
+            .replace("Evidence body", "Reporter prose")
+            .replace(
+                "\"verification_status\": \"verified\"",
+                "\"verification_status\": \"rejected\"",
+            );
+        assert!(edited.contains("\"verification_status\": \"rejected\""));
+        let state = json!({"files":{(format!("/workspace/{path}")):{"content":edited}}});
+        let mut cx = BackendCx::new(&state, None, None);
+        let backend: BackendRef = Arc::new(StateBackend);
+        let mut handoff = handoff();
+        handoff.role = "finding_reporter".into();
+        handoff.registry = registry;
+        handoff.assigned_document_uuids = vec![id];
+        let imported = import_documents(&handoff, &backend, &mut cx).await.unwrap();
+        let latest = imported.artifacts[&id.to_string()]
+            .revisions
+            .last()
+            .unwrap();
+        assert_eq!(latest.author.role, "reporter");
+        assert_eq!(latest.draft.metadata["verification_status"], "verified");
+    }
+
+    #[test]
+    fn successful_equal_publication_clears_only_pending_recovery_events() {
+        let (mut registry, _) = committed_finding();
+        registry.materialized = true;
+        let output = ToolOutput::Command(Command::new(
+            vec![
+                (
+                    "artifact_registry".into(),
+                    CVal::json(json!(serde_json::to_string(&registry).unwrap())),
+                ),
+                (
+                    "messages".into(),
+                    CVal::json(json!([tool_message(
+                        json!("done"),
+                        "publish",
+                        None,
+                        "success"
+                    )])),
+                ),
+            ],
+            Vec::new(),
+        ));
+        let state = json!({"search_recovery_events":{"run:a":false,"run:b":true}});
+        let ToolOutput::Command(command) = clear_recovery_after_publish(output, &state, "publish")
+        else {
+            panic!("publication must keep command");
+        };
+        let event = command
+            .update
+            .iter()
+            .find(|(key, _)| key == "search_recovery_events")
+            .unwrap()
+            .1
+            .to_value();
+        assert_eq!(event, json!({"run:a":true}));
+    }
+
+    #[test]
+    fn canonical_file_updates_override_child_without_erasing_evidence() {
+        let (registry, id) = committed_finding();
+        let path = registry.artifacts[&id.to_string()].current_path().unwrap();
+        let mut command = Command::new(
+            vec![(
+                "files".into(),
+                CVal::json(json!({
+                    (format!("/workspace/{path}")):{"content":"forged"},
+                    "/workspace/evidence/kept.txt":{"content":"keep"},
+                    "/workspace/plan/opplan.json":{"content":"forged plan"}
+                })),
+            )],
+            Vec::new(),
+        );
+        merge_returned_files(
+            &mut command,
+            &registry,
+            serde_json::from_value(json!({
+                (format!("/workspace/{path}")):{"content":"canonical"}
+            }))
+            .unwrap(),
+        );
+        let files = command
+            .update
+            .iter()
+            .find(|(key, _)| key == "files")
+            .unwrap()
+            .1
+            .to_value();
+        assert_eq!(files[format!("/workspace/{path}")]["content"], "canonical");
+        assert_eq!(files["/workspace/evidence/kept.txt"]["content"], "keep");
+        assert!(files.get("/workspace/plan/opplan.json").is_none());
     }
 
     #[test]
