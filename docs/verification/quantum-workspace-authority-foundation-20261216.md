@@ -51,10 +51,12 @@ workspace files or publication atomic.
 ## Verification
 
 The focused unit tests cover key normalization and inventory divergence.
-`postgres_import_and_cas_across_connections` runs against a real PostgreSQL
-service when `DECEPTICON_ARTIFACT_TEST_DATABASE_URI` is configured. The Rust CI
-job provisions PostgreSQL 16 and sets that URI; its status must be checked on
-the exact PR head. The local build coordinator deferred compilation because
-Windows C: had 0.6 GiB free (5 GiB required), while WSL had 747.5 GiB free.
-No local PostgreSQL result is claimed. This PR remains a foundation and #1436
-remains open.
+The [Rust CI job](https://github.com/BitterSecurity/Decepticon/actions/runs/49752647878)
+at `7df14c51` provisioned PostgreSQL 16 and ran
+`postgres_import_and_cas_across_connections` against it; the test passed.
+The same job passed formatting, `cargo check --locked --all-targets`, the full
+`cargo test --locked --all-targets` suite (522 passed, 19 ignored across test
+binaries), and `cargo clippy --locked --all-targets -- -D warnings`. The local build
+coordinator deferred compilation because Windows C: had 0.6 GiB free (5 GiB
+required), while WSL had 747.3 GiB free. No local PostgreSQL result is
+claimed. This PR remains a foundation and #1436 remains open.
