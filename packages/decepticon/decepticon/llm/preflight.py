@@ -174,7 +174,6 @@ def preflight_model_configuration(
             "Placeholder values from the stock template do not count as configured."
         )
 
-    priority_explicit = bool(getattr(inventory, "priority_explicit", False))
     report = PreflightReport()
     for method in chain:
         spec = _LOCAL_PROVIDERS.get(method)
@@ -189,9 +188,8 @@ def preflight_model_configuration(
             model = ""
         base = base or default_base
         model = model or default_model
-        # Explicitly prioritized or sole local provider: fail fast.
-        # Fallback-only entry behind a healthy primary: warn only.
-        strict = priority_explicit or len(chain) == 1 or chain[0] == method
+        # The primary provider is required; a later local fallback can warn.
+        strict = chain[0] == method
         try:
             loaded = validate_local_model(
                 method, base=base, model=model, timeout=timeout, transport=transport

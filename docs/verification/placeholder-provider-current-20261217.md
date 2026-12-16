@@ -32,3 +32,19 @@ The disposable TTY directory `/tmp/decepticon-placeholder-onboard-j1OpIz` remain
 Review follow-up: all four languages now reject embedded `__MODEL__` and `<resource>` template markers. Before the fix, the added predicate tests failed twice in Python and once in Go. After the fix, the Python placeholder suite passed 48 tests, the Go config package passed, and a focused CLI doctor test passed. TypeScript and Rust gained matching regression cases; the TypeScript runner was not installed in this review worktree, and the Rust focused test was deferred by the shared slot at 4.2 GiB C: free. A targeted basedpyright run on `cli/auth.py` passed with zero errors after moving its lazy import outside the preflight exception block. Full `make ci-lint` passed Ruff but failed on an unrelated existing optional-subscript diagnostic in `tests/unit/mcp_server/test_start_engagement_workspace.py:125`. The parent PR branch must rerun TypeScript and hosted checks after this follow-up is applied.
 
 At the rebased PR head, the TypeScript model availability suite passed 11 tests and CLI typecheck passed. With #1496 on main, `timeout 120 uv run --extra mcp pytest -q packages/decepticon/tests/unit/llm` passed 919 tests with exit 0. The earlier LLM collection limitation is resolved. Hosted Python CI passed on the pre-rebase review-fix head; exact rebased-head checks remain pending.
+
+## Explicit remote-first fallback review fix
+
+Independent review at `3d0d3bb4` found that an explicit
+`openai_api,ollama_local` priority made a failed Ollama fallback fatal even
+though OpenAI was first. The new regression test failed before the fix
+(`1 failed, 48 deselected`) and passed afterward (`1 passed, 48 deselected`).
+The fix requires a local endpoint only when it is first in the resolved chain.
+
+At the corrected head, `uv run --extra mcp pytest -q packages/decepticon/tests/unit/llm`
+passed 920 tests. A disposable-home run
+through the real `auth_inventory()` resolved
+`['openai_api', 'ollama_local']` with explicit priority and returned one warning,
+zero checked local methods for a simulated Ollama HTTP 503. Ruff check, Ruff
+format check and `git diff --check` passed. Rust local verification remains
+blocked by the shared build slot while C: is below 5 GiB.
