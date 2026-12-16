@@ -445,7 +445,7 @@ class TestLlamacppLocalChain:
         monkeypatch.setenv("LLAMACPP_MODEL", "model-llamacpp")
         monkeypatch.setenv("LMSTUDIO_API_BASE", "http://host.docker.internal:1234/v1")
         monkeypatch.setenv("LMSTUDIO_MODEL", "model-lmstudio")
-        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.example/v1")
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
         monkeypatch.setenv("CUSTOM_OPENAI_MODEL", "model-custom")
         creds = Credentials(
             methods=[
