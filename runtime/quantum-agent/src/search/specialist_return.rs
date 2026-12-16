@@ -908,6 +908,20 @@ mod tests {
     }
 
     #[test]
+    fn baseline_workspace_resolution_accepts_context_only_identity() {
+        let state = json!({});
+        let cx = BackendCx::new(
+            &state,
+            None,
+            Some(json!({"configurable":{"workspace_path":"/workspace/run-a"}})),
+        );
+        assert_eq!(
+            crate::engagement_backend::workspace_from_run(&cx),
+            Some("/workspace/run-a")
+        );
+    }
+
+    #[test]
     fn return_snapshot_rejects_swapped_or_stale_objective_binding() {
         let (registry, id) = committed_finding();
         let fixture: Value =

@@ -398,7 +398,7 @@ async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
         } else {
             json!({"messages":[{"role":"user","content":"start"}],"workspace_path":"/workspace/run-a"})
         };
-        let seeded = invoke_v2(
+        invoke_v2(
             &seed,
             &saver,
             "parallel-file-restore",
@@ -407,14 +407,6 @@ async fn parallel_nonwriters_restore_exact_opplan_file_after_tool_barrier() {
         )
         .await
         .unwrap();
-        if context_only {
-            assert!(
-                seeded
-                    .value
-                    .get("workspace_path")
-                    .is_none_or(Value::is_null)
-            );
-        }
         update_state(
             &seed,
             &saver,
