@@ -1,11 +1,11 @@
-"""Model configuration preflight — fail before the first LLM call.
+"""Model configuration diagnostics for ``decepticon-cli auth doctor``.
 
 Telemetry showed ~36% of installs never received a first LLM response,
 with the LM Studio placeholder model as the largest single group: an
 unconfigured install resolved to a placeholder model and only failed
 when the first request hit the provider. Placeholder exclusion in
 ``decepticon_core.types.llm`` / ``factory`` now keeps such values out
-of the chain entirely; this module adds the execution-time half:
+of the chain entirely; ``auth doctor`` additionally checks:
 
 - no usable method at all → actionable error instead of a 401 cascade;
 - an explicitly chosen (or sole) local provider whose server is down
@@ -56,7 +56,7 @@ _LOCAL_PROVIDERS: dict[AuthMethod, tuple[str, str, str, str, str]] = {
 
 
 class ModelPreflightError(RuntimeError):
-    """Raised when no callable model is configured, before any LLM call."""
+    """Raised when doctor cannot confirm a callable model configuration."""
 
 
 @dataclass(slots=True)
@@ -149,11 +149,11 @@ def preflight_model_configuration(
     transport: httpx.BaseTransport | None = None,
     inventory_fn: Callable[[], object] | None = None,
 ) -> PreflightReport:
-    """Validate the resolved model chain before an engagement starts.
+    """Diagnose the resolved model chain when explicitly called by doctor.
 
-    Import-time construction stays permissive (module-level agents must
-    load without credentials); this is the execution gate. Call it at
-    engagement/CLI start, or via ``decepticon-cli auth doctor``.
+    Module-level agents must load without credentials, and normal graph
+    execution does not call this function. Runtime admission needs a
+    separate gate bound to the model route actually selected for a run.
     """
     env = os.environ if environ is None else environ
     if env.get(SKIP_ENV, "").strip().lower() in {"1", "true", "yes", "on"}:
