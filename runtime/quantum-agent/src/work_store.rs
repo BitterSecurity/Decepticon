@@ -34,7 +34,7 @@ mod windows_security;
 pub use admission::{WorkAdmissionSnapshot, WorkSandboxIdentity, WorkWindowObservation};
 pub use checkpoint::WorkCheckpoint;
 pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
-pub use run_event::{WorkRunEvent, WorkRunEventData, WorkRunSnapshot};
+pub use run_event::{SpecialistPhase, WorkRunEvent, WorkRunEventData, WorkRunSnapshot};
 pub use run_intent::{ClaimedWorkRun, WorkRunIntent, WorkRunIntentState};
 pub use server_lease::WorkServerLease;
 

@@ -16,6 +16,7 @@ export type RunSnapshot = { intent_id: string; generation: string | null; state:
 export type RunEventData =
   | { type: "assistant"; role: string; text: string }
   | { type: "progress"; role: string; summary: string }
+  | { type: "specialist"; agent: string; session_id: string; phase: "started" | "ended" }
   | { type: "finding"; id: string; title: string; severity: string }
   | { type: "evidence"; id: string; label: string }
   | { type: "status"; state: string };
@@ -40,6 +41,13 @@ export async function startRunStatus(id: string, requestId: string): Promise<Run
 export async function observeRun(id: string, afterSequence = 0, limit = 4): Promise<RunObservation> {
   if (nativeDesktop()) return invoke<RunObservation>("work_run_observe", { id, afterSequence, limit });
   requireDemo();
+  if (activityPreview && demoRecords().some(record => record.work.id === id)) {
+    const events: RunEvent[] = [
+      { sequence: 1, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "started" }, created_at: "2026-12-16T00:00:00Z" },
+      { sequence: 2, data: { type: "specialist", agent: "recon", session_id: "a1b2c3d4e5f6", phase: "ended" }, created_at: "2026-12-16T00:01:00Z" },
+    ];
+    return { run: { intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
+  }
   return { run: null, events: [] };
 }
 
@@ -47,6 +55,7 @@ type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[]; candi
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
 
 export const workDemo = !nativeDesktop() && import.meta.env.DEV;
+export const activityPreview = workDemo && new URLSearchParams(window.location.search).has("activity-preview");
 
 function demoRecords(): DemoRecord[] {
   try {

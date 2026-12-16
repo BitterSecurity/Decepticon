@@ -9,7 +9,10 @@ use quantum_agent_harness::prelude::{
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::{ClaimedWorkRun, Result, WorkCheckpoint, WorkRunEventData, WorkStore, WorkStoreError};
+use super::{
+    ClaimedWorkRun, Result, SpecialistPhase, WorkCheckpoint, WorkRunEventData, WorkStore,
+    WorkStoreError,
+};
 
 const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
@@ -80,7 +83,8 @@ impl WorkCheckpoint {
             return Err(WorkStoreError::RequestConflict);
         }
         opts.control = Some(control.clone());
-        opts.stream = StreamCfg::new(&[StreamMode::Values, StreamMode::Tools]).with_subgraphs(true);
+        opts.stream = StreamCfg::new(&[StreamMode::Values, StreamMode::Tools, StreamMode::Custom])
+            .with_subgraphs(true);
         let (sender, mut receiver) = mpsc::channel(EVENT_QUEUE_CAPACITY);
         let store = self._store.clone();
         let writer_claim = claim.clone();
@@ -215,9 +219,12 @@ fn project_event(
     match event {
         Event::Sub { event, .. } => match *event {
             Event::Tools(value) => project_event(Event::Tools(value), tools, final_reply),
+            Event::Custom(value) => Ok(project_specialist(&value)),
+            nested @ Event::Sub { .. } => project_event(nested, tools, final_reply),
             _ => Ok(None),
         },
         Event::Values { state, .. } => project_root_reply(&state_json(&state), final_reply),
+        Event::Custom(value) => Ok(project_specialist(&value)),
         Event::Tools(value) => {
             let Some(id) = value.get("tool_call_id").and_then(Value::as_str) else {
                 return Ok(None);
@@ -252,6 +259,46 @@ fn project_event(
         }
         _ => Ok(None),
     }
+}
+
+fn project_specialist(value: &Value) -> Option<WorkRunEventData> {
+    let phase = match value.get("type").and_then(Value::as_str) {
+        Some("subagent_start") => SpecialistPhase::Started,
+        Some("subagent_end") => SpecialistPhase::Ended,
+        _ => return None,
+    };
+    let Some(agent) = value.get("agent").and_then(Value::as_str) else {
+        return None;
+    };
+    let Some(session_id) = value.get("session_id").and_then(Value::as_str) else {
+        return None;
+    };
+    if session_id.len() != 12
+        || !session_id
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    {
+        return None;
+    }
+    let roster = crate::roles::builtin_roster();
+    if !roster.specs.iter().any(|spec| {
+        spec.name == agent
+            && spec
+                .parent_agents
+                .iter()
+                .any(|parent| parent == "decepticon")
+            && spec
+                .bundle
+                .as_deref()
+                .is_none_or(|bundle| bundle == "standard")
+    }) {
+        return None;
+    }
+    Some(WorkRunEventData::Specialist {
+        agent: agent.to_owned(),
+        session_id: session_id.to_owned(),
+        phase,
+    })
 }
 
 fn has_interrupt(event: &Event) -> bool {
@@ -313,6 +360,65 @@ mod tests {
     use super::*;
     use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use serde_json::json;
+
+    #[test]
+    fn specialist_projection_keeps_only_valid_identity_and_phase() {
+        let mut tools = HashMap::new();
+        let mut reply = None;
+        let event = Event::Sub {
+            ns: vec!["untrusted-namespace".into()],
+            event: Box::new(Event::Sub {
+                ns: vec!["also-untrusted".into()],
+                event: Box::new(Event::Custom(Arc::new(json!({
+                    "type":"subagent_start", "agent":"recon", "session_id":"a1b2c3d4e5f6",
+                    "prompt":"secret prompt", "content":"secret tool output"
+                })))),
+            }),
+        };
+        let projected = project_event(event, &mut tools, &mut reply)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            projected,
+            WorkRunEventData::Specialist {
+                agent: "recon".into(),
+                session_id: "a1b2c3d4e5f6".into(),
+                phase: SpecialistPhase::Started
+            }
+        );
+        let encoded = serde_json::to_string(&projected).unwrap();
+        assert!(!encoded.contains("secret"));
+        assert!(!encoded.contains("namespace"));
+        let ended = project_event(Event::Custom(Arc::new(json!({
+            "type":"subagent_end", "agent":"recon", "session_id":"a1b2c3d4e5f6", "error":"private"
+        }))), &mut tools, &mut reply).unwrap().unwrap();
+        assert_eq!(
+            ended,
+            WorkRunEventData::Specialist {
+                agent: "recon".into(),
+                session_id: "a1b2c3d4e5f6".into(),
+                phase: SpecialistPhase::Ended
+            }
+        );
+    }
+
+    #[test]
+    fn unexpected_custom_events_do_not_create_specialist_records() {
+        let mut tools = HashMap::new();
+        let mut reply = None;
+        for payload in [
+            json!({"type":"subagent_message","agent":"recon","session_id":"a1b2c3d4e5f6","text":"secret"}),
+            json!({"type":"subagent_start","agent":"unknown","session_id":"a1b2c3d4e5f6"}),
+            json!({"type":"subagent_end","agent":"recon","session_id":"../../outside"}),
+            json!({"type":"subagent_start","agent":"recon","session_id":"A1B2C3D4E5F6"}),
+        ] {
+            assert!(
+                project_event(Event::Custom(Arc::new(payload)), &mut tools, &mut reply)
+                    .unwrap()
+                    .is_none()
+            );
+        }
+    }
 
     #[test]
     fn graph_interrupt_cannot_be_projected_as_completion() {
