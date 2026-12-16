@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed desktop RoE review foundation ([PR pending]): reject desktop-managed works in the legacy Go launcher before services start or scope is locked; validate full reviewed RoE candidates against the selected work and save versioned exact bytes and policy hashes in protected local state. Approval, `plan/roe.json` publication, and execution remain unavailable in this unit; no OSS release.
+
 - Proposed desktop intake model connection ([PR pending]): run the tool-free Decepticon Quantum graph inside the private work server using a work-owned durable conversation. Save assistant questions beside operator turns, resume pending turns after model setup, and mark interrupted calls for review without replay. No RoE approval, execution, or sandbox is granted. Native and real-model verification remain pending. [Design](docs/design/chat-work-intake-bridge.md).
 
 - Proposed work-owned intake timeline ([PR pending]): save later chat messages with content-bound request IDs, migrate existing first messages into an ordered work timeline, and reopen pending turns in the desktop Works screen. The intake Quantum graph is registered separately, but this work service does not invoke a model yet; saved turns remain pending and cannot approve RoE or start execution. No OSS release. [Design](docs/design/chat-work-intake-bridge.md) and [local verification](docs/verification/chat-work-intake-turn-20261216.md).

@@ -374,6 +374,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err != nil {
 		return err
 	}
+	if err := rejectManagedWork(home, choice.Engagement, choice.WorkspacePath); err != nil {
+		return err
+	}
 	ui.Info("Mode: Red · Decepticon")
 	if !choice.AuthorizationConfirmed {
 		ui.Info("No engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm. Optional planning: /mode plan.")

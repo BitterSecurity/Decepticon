@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, sync::Arc};
 
-mod roe_preflight;
+pub(crate) mod roe_preflight;
 use crate::agent::intake;
 
 const MAX_ROE_BYTES: usize = 1_048_576;

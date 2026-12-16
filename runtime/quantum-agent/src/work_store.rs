@@ -20,10 +20,12 @@ use uuid::Uuid;
 
 mod migration;
 mod provisioning;
+mod roe;
 mod server_lease;
 #[cfg(windows)]
 mod windows_security;
 
+pub use roe::{RoeCandidate, ScopeDraft};
 pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
@@ -38,6 +40,7 @@ pub enum WorkStoreError {
     Io(std::io::Error),
     Database(sqlx::Error),
     InvalidInput(&'static str),
+    InvalidProposal(String),
     UnsafePath(PathBuf),
     RequestConflict,
     InvalidStoredState(String),
@@ -53,6 +56,7 @@ impl fmt::Display for WorkStoreError {
             Self::Io(err) => write!(f, "work store filesystem error: {err}"),
             Self::Database(err) => write!(f, "work store database error: {err}"),
             Self::InvalidInput(reason) => write!(f, "invalid work input: {reason}"),
+            Self::InvalidProposal(reason) => write!(f, "invalid RoE proposal: {reason}"),
             Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
             Self::RequestConflict => write!(f, "client request ID already has different content"),
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),

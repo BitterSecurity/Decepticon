@@ -127,7 +127,9 @@ fn error(status: StatusCode, code: &'static str) -> (StatusCode, Json<ErrorView>
 
 fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
     match error_value {
-        WorkStoreError::InvalidInput(_) => error(StatusCode::BAD_REQUEST, "invalid_input"),
+        WorkStoreError::InvalidInput(_) | WorkStoreError::InvalidProposal(_) => {
+            error(StatusCode::BAD_REQUEST, "invalid_input")
+        }
         WorkStoreError::RequestConflict => error(StatusCode::CONFLICT, "request_conflict"),
         WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => {
             error(StatusCode::CONFLICT, "needs_attention")
@@ -141,7 +143,7 @@ fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
 
 pub(crate) fn stdio_store_error(error_value: WorkStoreError) -> &'static str {
     match error_value {
-        WorkStoreError::InvalidInput(_) => "invalid_input",
+        WorkStoreError::InvalidInput(_) | WorkStoreError::InvalidProposal(_) => "invalid_input",
         WorkStoreError::RequestConflict => "request_conflict",
         WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => "needs_attention",
         other => {

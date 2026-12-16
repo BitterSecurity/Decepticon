@@ -30,6 +30,57 @@ pub(super) struct RoePreflight {
     authorized_window_count: usize,
 }
 
+pub(crate) struct ReviewedPreflight {
+    pub sha256: String,
+    pub policy_sha256: String,
+}
+
+/// The desktop approval path accepts only full reviewed RoE documents.
+/// Legacy direct-machine documents remain valid only for the read-only API.
+pub(crate) async fn preflight_reviewed(
+    body: &[u8],
+    expected_slug: &str,
+) -> Result<ReviewedPreflight, String> {
+    let Json(result) = preflight_roe(Bytes::copy_from_slice(body))
+        .await
+        .map_err(|(_, Json(error))| error.detail)?;
+    if !matches!(result.document_kind, RoeDocumentKind::ReviewedOperator)
+        || result.engagement_name != expected_slug
+    {
+        return Err("reviewed RoE must match the selected work".into());
+    }
+    Ok(ReviewedPreflight {
+        sha256: result.sha256,
+        policy_sha256: result.policy_sha256,
+    })
+}
+
+#[cfg(test)]
+mod desktop_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn desktop_rejects_legacy_direct_machine_and_wrong_work() {
+        let direct = include_bytes!(
+            "../../../../packages/decepticon-core/tests/testdata/go-direct-roe.json"
+        );
+        assert!(preflight_reviewed(direct, "work-123").await.is_err());
+        let mut reviewed: Value = serde_json::from_slice(direct).unwrap();
+        reviewed["client"] = json!("Synthetic local operator");
+        reviewed["start_date"] = json!("2026-12-15");
+        reviewed["end_date"] = json!("2026-12-22");
+        reviewed["engagement_type"] = json!("external");
+        reviewed["testing_window"] = json!("UTC window in machine_enforcement");
+        reviewed["authorization_reference"] = json!("Synthetic authorization fixture");
+        reviewed["in_scope"] = json!([{"target":"example.test","type":"domain"}, {"target":"https://app.example.test/path","type":"application"}]);
+        reviewed["out_of_scope"] = json!([{"target":"admin.example.test","type":"domain"}]);
+        let bytes = serde_json::to_vec(&reviewed).unwrap();
+        assert!(preflight_reviewed(&bytes, "work-other").await.is_err());
+        assert!(preflight_reviewed(&bytes, "work-123").await.is_ok());
+    }
+}
+
 fn valid_engagement_name(name: &str) -> bool {
     name.len() <= 128
         && name
