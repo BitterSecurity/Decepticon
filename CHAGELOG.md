@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed desktop work sandbox identity prerequisite ([PR pending]): derive a stable per-work OpenShell namespace from protected WorkStore identity and inspect its complete, unfiltered sandbox inventory before any future execution grant. Foreign or duplicate sandboxes fail closed. This unit creates no sandbox or run capability. [Design](docs/design/chat-work-single-sandbox.md) and [verification](docs/verification/chat-work-sandbox-identity-20261216.md).
+- Proposed desktop work sandbox prerequisite ([PR pending]): derive a stable per-work OpenShell namespace from protected WorkStore identity, inspect its complete unfiltered inventory, and create or reuse one policy-bound sandbox with a pinned image. Foreign or duplicate sandboxes fail closed. No chat command, run capability or tool transport is exposed yet. [Design](docs/design/chat-work-single-sandbox.md) and [verification](docs/verification/chat-work-sandbox-identity-20261216.md).
 
 - Proposed desktop work time-window prerequisite ([PR pending]): add a strict WorkStore check of the exact approved RoE at a host-supplied instant, rejecting absent, malformed, empty and expired windows, including the end boundary. The transient observation carries a clipped validity end; the host must recheck with a fresh clock before each target-facing dispatch. This does not grant sandbox or run access. Native tests remain unrun under the C: build-slot floor. [Local verification](docs/verification/chat-work-admission-window-20261216.md).
 
