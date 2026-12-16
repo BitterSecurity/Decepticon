@@ -34,7 +34,7 @@ pub struct AgentBuild {
 pub enum GraphObservationPolicy {
     #[default]
     LegacyWorkspaceFile,
-    HostOwnedRunLedger,
+    RuntimeEventsOnly,
 }
 
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
