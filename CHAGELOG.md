@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed desktop execution claim prerequisite ([PR pending]): atomically claim an approved work run intent once with a host generation, recheck its exact RoE and active window, and mark interrupted claims for operator attention without automatic replay. No desktop command, agent run or sandbox transport is connected yet. Rust tests await the shared build slot; no OSS release. [Design](docs/design/chat-work-execution-binding.md) and [verification](docs/verification/chat-work-claim-lifecycle-20261216.md).
+
 - Proposed desktop run intent prerequisite ([PR pending]): record a separate operator execution request in the protected work index, bound to the exact approved RoE and latest intake turn. An idempotent retry returns the same intent and a second active request is rejected. Pending intents cannot reach a sandbox or agent tool. Rust verification awaits the shared build slot; no OSS release. [Design](docs/design/chat-work-run-intent.md) and [verification](docs/verification/chat-work-run-intent-20261216.md).
 
 - Proposed explicit desktop scope approval ([PR pending]): add protected approval status and exact candidate digest confirmation through the native work server, Tauri host and work review panel. A visual browser preview cannot approve; approval alone does not start a sandbox or run. Native verification remains pending. No OSS release. [Design](docs/design/chat-work-approval-ui.md) and [local verification](docs/verification/chat-work-approval-ui-20261216.md).

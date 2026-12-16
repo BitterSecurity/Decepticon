@@ -43,6 +43,12 @@ pub struct WorkRunIntent {
     pub state: WorkRunIntentState,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClaimedWorkRun {
+    pub intent: WorkRunIntent,
+    pub generation: String,
+}
+
 impl WorkRunIntent {
     fn matches(&self, snapshot: &WorkAdmissionSnapshot) -> bool {
         self.work_id == snapshot.work_id
@@ -70,6 +76,86 @@ fn decode(row: sqlx::sqlite::SqliteRow) -> Result<WorkRunIntent> {
 }
 
 impl WorkStore {
+    /// The trusted host claims once; a retry must inspect state, never replay.
+    pub async fn claim_run_intent(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+    ) -> Result<ClaimedWorkRun> {
+        self.run_intent_at(work_id, intent_id, Utc::now()).await?;
+        let generation = Uuid::new_v4().to_string();
+        let claimed_at = Utc::now().to_rfc3339();
+        let mut tx = self.pool.begin().await?;
+        let changed = sqlx::query("UPDATE work_run_intents SET state = 'claimed', run_generation = ?, claimed_at = ? WHERE id = ? AND work_id = ? AND state = 'pending' AND run_generation IS NULL AND claimed_at IS NULL")
+            .bind(&generation).bind(&claimed_at).bind(intent_id).bind(work_id.as_str())
+            .execute(&mut *tx).await?.rows_affected();
+        if changed != 1 {
+            return Err(WorkStoreError::RequestConflict);
+        }
+        tx.commit().await?;
+        self.claimed_run_at(work_id, intent_id, &generation, Utc::now())
+            .await
+    }
+
+    /// Current protected claim prerequisite; the live OpenShell proof is separate.
+    pub async fn claimed_run_at(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+        generation: &str,
+        now: DateTime<Utc>,
+    ) -> Result<ClaimedWorkRun> {
+        let row = sqlx::query("SELECT * FROM work_run_intents WHERE id = ? AND work_id = ?")
+            .bind(intent_id)
+            .bind(work_id.as_str())
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let recorded_generation: Option<String> = row.try_get("run_generation")?;
+        let claimed_at: Option<String> = row.try_get("claimed_at")?;
+        let intent = decode(row)?;
+        if intent.state != WorkRunIntentState::Claimed
+            || recorded_generation.as_deref() != Some(generation)
+            || generation.is_empty()
+            || claimed_at.as_deref().is_none_or(str::is_empty)
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        if !intent.matches(&self.admission_window_at(work_id, now).await?.snapshot) {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let final_row = sqlx::query("SELECT * FROM work_run_intents WHERE id = ? AND work_id = ?")
+            .bind(intent_id)
+            .bind(work_id.as_str())
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let final_generation: Option<String> = final_row.try_get("run_generation")?;
+        let final_claimed_at: Option<String> = final_row.try_get("claimed_at")?;
+        let final_intent = decode(final_row)?;
+        if final_intent != intent
+            || final_generation != recorded_generation
+            || final_claimed_at != claimed_at
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        Ok(ClaimedWorkRun {
+            intent,
+            generation: generation.to_owned(),
+        })
+    }
+
+    /// Call once after acquiring the sole work-service lease on restart.
+    pub async fn mark_interrupted_claims(&self) -> Result<u64> {
+        let changed = sqlx::query(
+            "UPDATE work_run_intents SET state = 'needs_attention' WHERE state = 'claimed'",
+        )
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        Ok(changed)
+    }
+
     /// Records a separate operator action after approval. This creates no runtime capability.
     pub async fn request_run_intent(
         &self,
@@ -193,8 +279,77 @@ mod tests {
             .fetch_one(&reopened.pool)
             .await
             .unwrap();
-        assert_eq!(version, 7);
+        assert_eq!(version, 8);
         assert_eq!(count, 0);
+    }
+
+    #[tokio::test]
+    async fn v7_intents_gain_claim_columns_without_losing_pending_rows() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("migration-work", "Assess example.test")
+            .await
+            .unwrap();
+        sqlx::query("ALTER TABLE work_run_intents DROP COLUMN claimed_at")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("ALTER TABLE work_run_intents DROP COLUMN run_generation")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA user_version = 7")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        let candidate_id = Uuid::new_v4().to_string();
+        let intent_id = Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO roe_candidates (id, work_id, version, document, sha256, policy_sha256, created_at, context_turn_sequence) VALUES (?, ?, 1, ?, 'roe-digest', 'policy-digest', ?, 1)")
+            .bind(&candidate_id).bind(work.id.as_str()).bind(b"migration fixture".as_slice())
+            .bind("2026-12-16T00:00:00Z").execute(&store.pool).await.unwrap();
+        sqlx::query("INSERT INTO work_run_intents (id, work_id, client_request_id, candidate_id, roe_sha256, policy_sha256, context_turn_sequence, created_at, state) VALUES (?, ?, 'migration-intent', ?, 'roe-digest', 'policy-digest', 1, '2026-12-16T00:00:00Z', 'pending')")
+            .bind(&intent_id).bind(work.id.as_str()).bind(&candidate_id)
+            .execute(&store.pool).await.unwrap();
+        drop(store);
+        let reopened = WorkStore::open(home.path()).await.unwrap();
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap();
+        assert_eq!(version, 8);
+        let restored = sqlx::query("SELECT id, work_id, state, run_generation, claimed_at FROM work_run_intents WHERE id = ?")
+            .bind(&intent_id).fetch_one(&reopened.pool).await.unwrap();
+        assert_eq!(restored.try_get::<String, _>("id").unwrap(), intent_id);
+        assert_eq!(
+            restored.try_get::<String, _>("work_id").unwrap(),
+            work.id.as_str()
+        );
+        assert_eq!(restored.try_get::<String, _>("state").unwrap(), "pending");
+        assert_eq!(
+            restored
+                .try_get::<Option<String>, _>("run_generation")
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            restored.try_get::<Option<String>, _>("claimed_at").unwrap(),
+            None
+        );
+        let columns = sqlx::query("PRAGMA table_info(work_run_intents)")
+            .fetch_all(&reopened.pool)
+            .await
+            .unwrap();
+        assert!(
+            columns
+                .iter()
+                .any(|row| row.try_get::<String, _>("name").unwrap() == "run_generation")
+        );
+        assert!(
+            columns
+                .iter()
+                .any(|row| row.try_get::<String, _>("name").unwrap() == "claimed_at")
+        );
     }
 
     #[tokio::test]
@@ -281,6 +436,56 @@ mod tests {
         assert!(
             reopened
                 .run_intent_at(&work.id, &first.id, expired)
+                .await
+                .is_err()
+        );
+        let (one, two) = tokio::join!(
+            reopened.claim_run_intent(&work.id, &first.id),
+            reopened.claim_run_intent(&work.id, &first.id),
+        );
+        assert_eq!(usize::from(one.is_ok()) + usize::from(two.is_ok()), 1);
+        let claimed = one.or(two).unwrap();
+        assert_eq!(claimed.intent.state, WorkRunIntentState::Claimed);
+        assert_eq!(
+            reopened
+                .claimed_run_at(&work.id, &first.id, &claimed.generation, Utc::now())
+                .await
+                .unwrap(),
+            claimed
+        );
+        assert!(
+            reopened
+                .claimed_run_at(&work.id, &first.id, &claimed.generation, expired)
+                .await
+                .is_err()
+        );
+        let now = Utc::now().to_rfc3339();
+        sqlx::query("INSERT INTO intake_turns (id, work_id, client_request_id, user_content, assistant_content, state, created_at, updated_at) VALUES (?, ?, 'test-late', 'late', 'late', 'completed', ?, ?)")
+            .bind(Uuid::new_v4().to_string()).bind(work.id.as_str())
+            .bind(&now).bind(&now).execute(&reopened.pool).await.unwrap();
+        assert!(
+            reopened
+                .claimed_run_at(&work.id, &first.id, &claimed.generation, Utc::now())
+                .await
+                .is_err()
+        );
+        sqlx::query(
+            "DELETE FROM intake_turns WHERE work_id = ? AND client_request_id = 'test-late'",
+        )
+        .bind(work.id.as_str())
+        .execute(&reopened.pool)
+        .await
+        .unwrap();
+        assert!(
+            reopened
+                .claim_run_intent(&work.id, &first.id)
+                .await
+                .is_err()
+        );
+        assert_eq!(reopened.mark_interrupted_claims().await.unwrap(), 1);
+        assert!(
+            reopened
+                .claimed_run_at(&work.id, &first.id, &claimed.generation, Utc::now())
                 .await
                 .is_err()
         );

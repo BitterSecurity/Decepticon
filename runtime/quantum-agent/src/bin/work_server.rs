@@ -61,6 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if port.is_none() {
         let store = WorkStore::open(&home).await?;
         let _lease = store.acquire_server_lease()?;
+        store.mark_interrupted_claims().await?;
         return Ok(work_stdio::serve(store).await?);
     }
     let mut secret = [0u8; 32];
@@ -86,6 +87,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
+    store.mark_interrupted_claims().await?;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port.unwrap())).await?;
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
