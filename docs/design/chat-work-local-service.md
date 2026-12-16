@@ -1,0 +1,50 @@
+# Private local work service
+
+The first desktop chat message must create a durable work before any model
+call. The host service owns the SQLite-backed `WorkStore` and its protected
+paths. A renderer only sees typed work and message views.
+
+Two shapes were considered:
+
+| Shape | State owner | Consequence |
+| --- | --- | --- |
+| Link the Quantum runtime into Tauri and call `WorkStore` by IPC | Tauri process | Couples the desktop binary and build to the full agent runtime and its dependencies. |
+| Run a dedicated work service with a private loopback protocol | One long-lived host process | Keeps the desktop on one intended state owner and a narrow contract while the agent lifecycle evolves separately. |
+
+The second shape is implemented. `work_server` takes an absolute Decepticon
+home and a port (normally `0`), binds only IPv4 loopback, and reads exactly 32 raw
+secret bytes from stdin before listening. The host must close stdin after
+writing the secret and keep the resulting process and token private. Successful
+startup writes one bounded JSON line such as `{"port":49152}` to stdout after
+the store opens and the listener binds, then flushes it. Port 0 lets the
+service claim its own port without a reserve-and-release race. Every
+request supplies the lowercase hex secret as `x-decepticon-work-auth`; the
+service compares it in constant time. No secret enters an argument, URL,
+environment variable, response or log. The protocol is private to the host,
+not an agent tool or a browser-facing public API.
+
+`POST /v1/works` accepts `{request_id, first_message}` and returns a
+`WorkView`. Repeating the same ID and bytes returns the same work; changing
+the message for an existing ID returns `409 request_conflict`. The first
+message and work row commit together. `GET /v1/works` returns up to 100 works
+per page using `limit` and `offset`; `GET /v1/works/{id}` and
+`GET /v1/works/{id}/first-message` recover one work and its first turn.
+`POST /v1/works/{id}/provision` verifies and publishes that work's separate
+private workspace and trusted state. It moves a recoverable work from
+`Provisioning` to `Interviewing`, or reports `needs_attention` if its paths
+are unsafe. The desktop may retry provisioning after restart. Request bodies
+are capped at 6,292,480 bytes, enough for a fully JSON-escaped 1 MiB first
+message plus envelope. Response size is bounded by the message and page caps.
+
+This service does not set RoE, approve a target, start an agent, create an
+OpenShell sandbox, or grant tool execution. A later desktop host integration
+must own process startup, token delivery and shutdown. A later intake service
+must bind approved RoE and one sandbox to a selected work before execution.
+The process does not yet enforce a cross-process singleton lock for a home;
+the Tauri host must own one instance and discovery before this becomes the
+desktop's sole writer. SQLite serializes concurrent database transactions,
+but that does not establish one service process or serialize path publication
+across independently launched services.
+The host must also keep the child process handle associated with its announced
+port. If the child exits, the host must discard the port and token before
+sending another request, since another local process could reuse that port.

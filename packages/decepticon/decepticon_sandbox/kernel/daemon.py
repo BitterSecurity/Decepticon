@@ -72,10 +72,12 @@ from pathlib import Path
 from typing import ClassVar
 
 from decepticon_sandbox.kernel.core import SandboxKernel
+from decepticon_sandbox.kernel.immutable import put_immutable
 from decepticon_sandbox.kernel.jobs import BackgroundJobTracker
 from decepticon_sandbox.kernel.protocol import (
     FileDownloadResponse,
     FileUploadResponse,
+    ImmutablePublishResponse,
 )
 
 
@@ -136,6 +138,9 @@ class DaemonSandbox(SandboxKernel):
             except OSError:
                 responses.append(FileUploadResponse(path=path, error="file_not_found"))
         return responses
+
+    def put_immutable(self, path: str, content: bytes) -> ImmutablePublishResponse:
+        return put_immutable(self._workspace_path, path, content)
 
     def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
         # See upload_files note on absent path validation.
