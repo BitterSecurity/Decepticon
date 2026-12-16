@@ -29,7 +29,7 @@ func (b *DockerComposeBackend) prepareBHCEAdminForActivation(ctx context.Context
 		return "", fmt.Errorf("cannot verify BHCE admin installation; refusing ad activation: %w", err)
 	}
 	if installed {
-		return "", fmt.Errorf("BHCE admin uses the published legacy password; reset the existing admin account with a new BHCE_DEFAULT_ADMIN_PASSWORD and one-time BHCE_RECREATE_DEFAULT_ADMIN=true before starting ad")
+		return "", fmt.Errorf("BHCE admin uses the published legacy password; refusing ad activation. Stop existing ad services and reset the admin account through a verified recovery procedure. Changing .env alone does not rotate an existing account")
 	}
 	secrets, err := config.NewInstallationSecrets()
 	if err != nil {
