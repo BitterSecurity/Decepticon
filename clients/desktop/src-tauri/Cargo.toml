@@ -9,16 +9,11 @@ publish = false
 tauri-build = "2.7"
 
 [dependencies]
-chrono = "0.4"
 data-encoding = "2"
 dirs = "7"
 getrandom = "0.3.4"
-hmac = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
-subtle = "2"
 tauri = "2.12"
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
-uuid = { version = "1", features = ["v4"] }
