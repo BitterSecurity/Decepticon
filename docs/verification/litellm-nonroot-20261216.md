@@ -63,6 +63,14 @@ The first retry through the shared build slot returned 75 with Windows C:
 After measured host recovery, the candidate2 build acquired the slot and
 completed. The superseded candidate1 tag was removed.
 
+After these image measurements, the task branch merged origin/main
+`2436796b` (Rust Quantum workspace isolation). The merge did not change
+`containers/`, `config/`, `docker-compose.yml`, or launcher files. On the
+merged head, the same three-package Go test command passed again, and a
+rendered Compose config retained UID `1000:1000`, the readiness check, and
+two individual credential mounts. The arm64 disposable stack was removed;
+the candidate2 images remain as the latest verified local artifacts.
+
 ## Limits and next checks
 
 - Subscription credentials were represented by fake files. No real provider
