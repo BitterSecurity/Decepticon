@@ -13,5 +13,10 @@
     "windows": [{ "title": "Decepticon", "width": 1280, "height": 800, "minWidth": 1000, "minHeight": 650 }],
     "security": { "csp": "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" }
   },
-  "bundle": { "active": false }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
 }

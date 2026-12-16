@@ -20,6 +20,7 @@ const PARENT_FRAME: &[u8; 8] = b"DCPTW1!\n";
 #[derive(Default)]
 pub(crate) struct WorkRuntime {
     child: Mutex<Option<OwnedWorkChild>>,
+    binary: Option<PathBuf>,
 }
 
 struct OwnedWorkChild {
@@ -93,11 +94,14 @@ fn home() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn work_server_binary() -> Result<PathBuf, String> {
+fn work_server_binary(bundled: Option<&Path>) -> Result<PathBuf, String> {
     #[cfg(debug_assertions)]
     if let Some(path) = std::env::var_os("DECEPTICON_WORK_SERVER_BIN") {
         return std::fs::canonicalize(path)
             .map_err(|_| "The configured work server binary is unavailable.".into());
+    }
+    if let Some(path) = bundled {
+        return Ok(path.to_path_buf());
     }
     let current =
         std::env::current_exe().map_err(|_| "The desktop application path is unavailable.")?;
@@ -164,10 +168,10 @@ fn complete_bootstrap(child: &mut Child, secret: &[u8; 32]) -> Result<u16, Strin
     Ok(port)
 }
 
-fn spawn_work_server(path: &Path) -> Result<OwnedWorkChild, String> {
+fn spawn_work_server(path: &Path, bundled: Option<&Path>) -> Result<OwnedWorkChild, String> {
     let mut secret = [0u8; 32];
     getrandom::fill(&mut secret).map_err(|_| "Could not generate a work service secret.")?;
-    let mut child = Command::new(work_server_binary()?)
+    let mut child = Command::new(work_server_binary(bundled)?)
         .arg("--home")
         .arg(path)
         .args(["--port", "0", "--watch-parent-stdin"])
@@ -243,8 +247,9 @@ impl WorkRuntime {
         }
         if slot.is_none() {
             let path = home()?;
+            let binary = self.binary.clone();
             *slot = Some(
-                tokio::task::spawn_blocking(move || spawn_work_server(&path))
+                tokio::task::spawn_blocking(move || spawn_work_server(&path, binary.as_deref()))
                     .await
                     .map_err(|_| "Could not finish work server startup.")??,
             );
@@ -276,6 +281,15 @@ impl WorkRuntime {
             return Err(format!("The work server returned {status}: {code}."));
         }
         serde_json::from_slice(&bytes).map_err(|_| "The work server response was invalid.".into())
+    }
+}
+
+impl WorkRuntime {
+    pub(crate) fn with_resource(binary: PathBuf) -> Self {
+        Self {
+            child: Mutex::new(None),
+            binary: Some(binary),
+        }
     }
 }
 
@@ -378,7 +392,7 @@ mod tests {
         assert!(std::env::var_os("DECEPTICON_WORK_SERVER_BIN").is_some());
         let path = std::env::temp_dir().join(format!("decepticon-tauri-work-{}", Uuid::new_v4()));
         std::fs::create_dir(&path).unwrap();
-        let owned = spawn_work_server(&path).unwrap();
+        let owned = spawn_work_server(&path, None).unwrap();
         let origin = owned.origin.clone();
         let client = local_client().unwrap();
         let denied = client
@@ -389,6 +403,7 @@ mod tests {
         assert_eq!(denied.status(), reqwest::StatusCode::UNAUTHORIZED);
         let runtime = WorkRuntime {
             child: Mutex::new(Some(owned)),
+            binary: None,
         };
         let created: WorkView = runtime
             .request(
@@ -407,9 +422,10 @@ mod tests {
             .unwrap();
         assert_eq!(recovered, created);
         drop(runtime);
-        let owned = spawn_work_server(&path).unwrap();
+        let owned = spawn_work_server(&path, None).unwrap();
         let restarted = WorkRuntime {
             child: Mutex::new(Some(owned)),
+            binary: None,
         };
         let after_restart: WorkView = restarted
             .request(Method::GET, work_route(&created.id, "").unwrap(), None)
@@ -418,7 +434,7 @@ mod tests {
         assert_eq!(after_restart, created);
         drop(restarted);
 
-        let mut watched = spawn_work_server(&path).unwrap();
+        let mut watched = spawn_work_server(&path, None).unwrap();
         watched.parent_pipe.take();
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
@@ -436,7 +452,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         drop(watched);
-        drop(spawn_work_server(&path).unwrap());
+        drop(spawn_work_server(&path, None).unwrap());
         std::fs::remove_dir_all(&path).unwrap();
     }
 }

@@ -9,6 +9,8 @@
 
 > **Project status:** We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.
 
+The Windows desktop Works preview is being packaged from source. It saves a new work from the first chat message, reopens that message, and prepares private local paths. Scope intake, model chat, RoE approval, findings, execution and sandbox tools are not connected yet. A packaged Windows preview can be built with `bash ~/.local/bin/with-build-slot --windows-package /path/to/scripts/desktop/package-windows.ps1` from a native Windows x64 MSVC environment with Node.js; see [the package design](docs/design/chat-work-windows-package.md) and [local verification](docs/verification/chat-work-windows-package-20261216.md). This is not an OSS release or a published download.
+
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
 <div align="center">

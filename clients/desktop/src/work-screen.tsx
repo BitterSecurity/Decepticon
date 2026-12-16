@@ -200,7 +200,7 @@ export function App() {
     finally { setBusy(false); }
   }
 
-  if (legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
+  if (import.meta.env.DEV && legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
 
   const shown = first?.content && first.content.length > 10_000 && !expanded ? `${first.content.slice(0, 10_000)}…` : first?.content;
   return <div className="work-shell">
@@ -215,7 +215,7 @@ export function App() {
           </button>)}
         {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
       </div>
-      <div className="work-rail-footer"><button ref={legacyButton} type="button" onClick={() => setLegacy(true)}>Open session preview <span aria-hidden="true">↗</span></button><small>{workDemo ? "Browser demo · session only" : "Private to this device"}</small></div>
+      <div className="work-rail-footer">{import.meta.env.DEV && <button ref={legacyButton} type="button" onClick={() => setLegacy(true)}>Open session preview <span aria-hidden="true">↗</span></button>}<small>{workDemo ? "Browser demo · session only" : "Private to this device"}</small></div>
     </nav>
 
     <main className="work-main" id="work-main">

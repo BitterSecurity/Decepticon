@@ -4,10 +4,23 @@ mod owned;
 mod quantum;
 mod work;
 
+use tauri::{Manager, path::BaseDirectory};
+
 fn main() {
     tauri::Builder::default()
         .manage(owned::OwnedRuntime::default())
-        .manage(work::WorkRuntime::default())
+        .setup(|app| {
+            let binary = app.path().resolve(
+                if cfg!(windows) {
+                    "work_server.exe"
+                } else {
+                    "work_server"
+                },
+                BaseDirectory::Resource,
+            )?;
+            app.manage(work::WorkRuntime::with_resource(binary));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             owned::owned_connect,
             owned::owned_sessions,
