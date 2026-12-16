@@ -8,10 +8,22 @@ type Draft = { text: string; sendId?: string };
 const DRAFT_KEY = "decepticon-desktop-work-drafts-v1";
 const SELECTED_KEY = "decepticon-desktop-selected-work-v1";
 function readDrafts(): Record<string, Draft> {
-  try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "{}") as Record<string, Draft>; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "{}") as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const drafts: Record<string, Draft> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (!value || typeof value !== "object" || !("text" in value) || typeof value.text !== "string") continue;
+      drafts[key] = { text: value.text, ...("sendId" in value && typeof value.sendId === "string" ? { sendId: value.sendId } : {}) };
+    }
+    return drafts;
+  }
   catch { return {}; }
 }
 function message(cause: unknown) { return cause instanceof Error ? cause.message : String(cause); }
+function stateLabel(work: Work) {
+  return { provisioning: "Preparing local work", interviewing: "Ready for details", needs_attention: "Needs attention" }[work.state];
+}
 
 export function App() {
   const [works, setWorks] = useState<Work[]>([]);
@@ -162,7 +174,7 @@ export function App() {
         </div>
         <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading}>↑</button></div></form>{error && <p role="alert" className="error">{error}</p>}</div>
       </section>
-      {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Decepticon</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-avatar"><AgentAvatar definition={coordinator} color="#b84150" size={94} label="Decepticon" still /><p>{active ? "Awaiting intake" : "Waiting for you"}</p></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{active.state.replaceAll("_", " ")}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
+      {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Decepticon</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-avatar"><AgentAvatar definition={coordinator} color="#b84150" size={94} label="Decepticon" still /><p>Waiting for you</p></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
     </main>
   </div>;
 }

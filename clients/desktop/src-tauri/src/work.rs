@@ -12,7 +12,8 @@ use tokio::{
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_RESPONSE_BYTES: usize = 2 * 1_048_576;
+// Two 1 MiB turn strings can expand sixfold as JSON escapes.
+const MAX_RESPONSE_BYTES: usize = 16 * 1_048_576;
 
 pub(crate) struct WorkRuntime {
     binary: PathBuf,
@@ -68,6 +69,7 @@ impl WorkRuntime {
             home,
             client: Client::builder()
                 .redirect(Policy::none())
+                .no_proxy()
                 .timeout(REQUEST_TIMEOUT)
                 .build()
                 .expect("local HTTP client"),
@@ -116,19 +118,20 @@ impl WorkRuntime {
             port: startup.port,
             token: data_encoding::HEXLOWER.encode(&secret),
         };
-        for attempt in 0..10 {
+        let mut retries = 0;
+        loop {
             match self
                 .request_with(&owned, Method::GET, "/v1/works?offset=0&limit=1", None)
                 .await
             {
                 Ok(_) => return Ok(owned),
-                Err(error) if error == "Local work service unavailable" && attempt < 9 => {
+                Err(error) if error == "Local work service unavailable" && retries < 9 => {
+                    retries += 1;
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
                 Err(error) => return Err(error),
             }
         }
-        Ok(owned)
     }
 
     async fn request_with(
