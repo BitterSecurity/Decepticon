@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(cli\): add guarded intake conversation mode ([PR #1490](https://github.com/BitterSecurity/Decepticon/pull/1490)).
+- feat\(intake\): register tool-free Decepticon interview graph ([PR #1489](https://github.com/BitterSecurity/Decepticon/pull/1489)).
 - docs\(design\): reconcile chat-first desktop architecture with current source ([PR #1487](https://github.com/BitterSecurity/Decepticon/pull/1487)).
 - fix\(ci\): require Rust validation for Quantum changes ([PR #1485](https://github.com/BitterSecurity/Decepticon/pull/1485)).
 - fix\(quantum-local\): accept additive protocol capabilities ([PR #1484](https://github.com/BitterSecurity/Decepticon/pull/1484)).
