@@ -8,6 +8,7 @@ All network egress is mocked: probes route through an
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Callable
 
 import httpx
@@ -39,6 +40,18 @@ _SLACK_HOST = "https://hooks.slack.com/services"
 SLACK_WEBHOOK = _SLACK_HOST + "/T00000000" + "/B11111111" + "/" + "0" * 24
 PRIVATE_KEY = "-----BEGIN RSA PRIVATE KEY-----"
 JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N"
+
+
+@pytest.fixture(autouse=True)
+def _configured_roe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Live probes require a configured engagement RoE (issue #1446)."""
+    plan = tmp_path / "plan"
+    plan.mkdir()
+    (plan / "roe.json").write_text(
+        json.dumps({"machine_enforcement": {"in_scope": ["target.test"]}})
+    )
+    monkeypatch.setenv("DECEPTICON_WORKSPACE_PATH", str(tmp_path))
+    monkeypatch.setenv("DECEPTICON_PLAN_DIR", str(plan))
 
 
 def _patch_client(
