@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed shared Quantum execution graph factory ([PR #1417](https://github.com/BitterSecurity/Decepticon/pull/1417)): move coordinator and standard specialist graph construction into the Rust runtime library for trusted host reuse, with one backend and sandbox notification shared by coordinator and specialists. The API retains its existing registration and legacy OpenShell adapter. This does not enable desktop execution; a protected work event/checkpoint sink and native verification remain required. [Design](docs/design/desktop-quantum-graph-factory.md) and [local verification](docs/verification/desktop-quantum-graph-factory-20261216.md).
+
 - Proposed work-owned daemon binding ([PR pending]): construct a process-local transport only from an exact claimed run and the work's single live OpenShell sandbox. Recheck the claim around provisioning and before sandbox creation; bracket daemon commands with fresh admission and expiry checks. Setup failure marks that run generation for attention. No desktop Start or graph caller is exposed; native verification remains pending. [Local verification](docs/verification/chat-work-binding-20261216.md).
 
 - Proposed guarded desktop daemon startup prerequisite ([PR pending]): accept an exact sandbox name and a required admission check before and after each single daemon command. The legacy CLI/TUI path retains its derived sandbox name and repeats RoE hash and live-policy checks. No desktop Start action or work transport is connected; Rust and native OpenShell verification remain pending. [Local verification](docs/verification/chat-work-guarded-daemon-starter-20261216.md).
