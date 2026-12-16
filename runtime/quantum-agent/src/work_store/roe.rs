@@ -117,20 +117,12 @@ impl WorkStore {
         let context_sequence: Option<i64> = row.try_get("context_turn_sequence")?;
         let latest_turn: Option<(i64, String)> = sqlx::query_as("SELECT sequence, state FROM intake_turns WHERE work_id = ? ORDER BY sequence DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
-        let path = self.paths_for(work_id).workspace.join("plan/roe.json");
-        let published = std::fs::symlink_metadata(&path)
-            .ok()
-            .filter(|metadata| {
-                metadata.file_type().is_file() && metadata.len() == document.len() as u64
-            })
-            .and_then(|_| std::fs::read(&path).ok());
         let valid = document == candidate_document
             && approval.sha256 == candidate_sha256
             && approval.policy_sha256 == candidate_policy_sha256
-            && matches!(self.provision(work_id).await, Ok(Some(_)))
             && format!("{:x}", Sha256::digest(&document)) == approval.sha256
             && matches!((context_sequence, latest_turn), (Some(bound), Some((latest, state))) if bound == latest && state == "completed")
-            && published.as_deref() == Some(document.as_slice())
+            && self.verify_approved_roe(work_id, &document).await.is_ok()
             && preflight_reviewed(&document, work_id.as_str())
                 .await
                 .is_ok_and(|checked| {
@@ -592,6 +584,22 @@ mod tests {
                 .unwrap()
                 .publication_state,
             "needs_attention"
+        );
+        let state_before = store.get(&work.id).await.unwrap().unwrap().state;
+        std::fs::remove_file(&published_path).unwrap();
+        assert_eq!(
+            store
+                .roe_approval(&work.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .publication_state,
+            "needs_attention"
+        );
+        assert!(!published_path.exists());
+        assert_eq!(
+            store.get(&work.id).await.unwrap().unwrap().state,
+            state_before
         );
         std::fs::write(&published_path, &latest.document).unwrap();
         assert_eq!(
