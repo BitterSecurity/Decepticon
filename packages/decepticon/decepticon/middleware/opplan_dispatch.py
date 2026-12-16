@@ -20,6 +20,7 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
+from decepticon.core.subagent_streaming import SUBAGENT_FAILURE_KEY
 from decepticon.middleware.workflow_opplan import validate_workflow_transition
 from decepticon.tools.opplan import _evidence_error
 from decepticon.tools.opplan_graph import inspect_plan, unmet_prerequisites
@@ -108,6 +109,23 @@ def planned_task_tool(original: BaseTool, *, backend: BackendProtocol | None = N
     if original.name != "task" or original.func is None or original.coroutine is None:
         raise ValueError("expected Deep Agents task tool with sync and async handlers")
 
+    def propagate_failure(result: Any, task_id: str, subagent_type: str, call_id: str) -> Any:
+        if not isinstance(result, Command) or not result.update:
+            return result
+        update = dict(result.update)
+        if not update.pop(SUBAGENT_FAILURE_KEY, False):
+            return result
+        update["messages"] = [
+            message.model_copy(update={"status": "error"})
+            if isinstance(message, ToolMessage)
+            else message
+            for message in update.get("messages", [])
+        ]
+        update["delegation_failure_events"] = {
+            call_id: {"task_id": task_id, "subagent_type": subagent_type}
+        }
+        return Command(update=update)
+
     def reject(runtime: ToolRuntime, reason: str) -> Command:
         return Command(
             update={
@@ -138,16 +156,29 @@ def planned_task_tool(original: BaseTool, *, backend: BackendProtocol | None = N
         if reason:
             return reject(runtime, reason)
         if not runtime.state.get("workflow_snapshot"):
-            return original.func(
-                description=description, subagent_type=subagent_type, runtime=runtime
+            return propagate_failure(
+                original.func(
+                    description=description, subagent_type=subagent_type, runtime=runtime
+                ),
+                task_id,
+                subagent_type,
+                runtime.tool_call_id or "",
             )
         config = patch_config(
             runtime.config,
             configurable={"workflow_snapshot": runtime.state.get("workflow_snapshot")},
         )
         with set_config_context(config) as context:
-            return context.run(
-                original.func, description=description, subagent_type=subagent_type, runtime=runtime
+            return propagate_failure(
+                context.run(
+                    original.func,
+                    description=description,
+                    subagent_type=subagent_type,
+                    runtime=runtime,
+                ),
+                task_id,
+                subagent_type,
+                runtime.tool_call_id or "",
             )
 
     async def atask(
@@ -170,8 +201,13 @@ def planned_task_tool(original: BaseTool, *, backend: BackendProtocol | None = N
         if reason:
             return reject(runtime, reason)
         if not runtime.state.get("workflow_snapshot"):
-            return await original.coroutine(
-                description=description, subagent_type=subagent_type, runtime=runtime
+            return propagate_failure(
+                await original.coroutine(
+                    description=description, subagent_type=subagent_type, runtime=runtime
+                ),
+                task_id,
+                subagent_type,
+                runtime.tool_call_id or "",
             )
         config = patch_config(
             runtime.config,
@@ -189,7 +225,7 @@ def planned_task_tool(original: BaseTool, *, backend: BackendProtocol | None = N
         with set_config_context(config) as context:
             async with create_task_group() as group:
                 context.run(group.start_soon, invoke_original)
-        return results[0]
+        return propagate_failure(results[0], task_id, subagent_type, runtime.tool_call_id or "")
 
     return StructuredTool.from_function(
         name="task",
