@@ -103,3 +103,18 @@ and still running when these results were recorded.
 - On this Windows C: mount, a fake file appeared as mode `0777` inside Docker
   and was readable by two non-root UIDs. That does not prove all Windows
   account locations. Rootless Podman credential mapping remains unmeasured.
+
+## Current main integration, 2026-12-17
+
+Merged `origin/main` `a02736e1` after Podman launcher PR #1369. The merge
+keeps the launcher Compose environment validation and uses the selected
+Docker, Podman or nerdctl executable for Compose and direct engine commands.
+The resulting head is `c9cf0b22` before this receipt update. The LiteLLM
+Dockerfile and startup scripts are unchanged from verified head `c3d8bc70`.
+
+`cd clients/launcher && go test ./... -count=1` passed all 16 tested
+packages. `git diff --check` passed. A current image build through
+`with-build-slot` returned exit 75 before starting: Windows C: had 4.2 GiB
+free and the coordinator requires 5 GiB. WSL had 754.6 GiB free. This head
+has no new live container measurement; the earlier amd64 and arm64 image,
+Prisma and disposable PostgreSQL results above apply to unchanged image code.
