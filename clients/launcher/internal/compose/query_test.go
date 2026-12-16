@@ -2,7 +2,13 @@ package compose
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	stdRuntime "runtime"
+	"strings"
 	"testing"
+
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 )
 
 func TestParsePsRows(t *testing.T) {
@@ -35,5 +41,38 @@ func TestParsePsRows(t *testing.T) {
 				t.Fatalf("JSON array = %s, %v", encoded, err)
 			}
 		})
+	}
+}
+
+func TestQuerySeparatesComposeDiagnosticsFromJSON(t *testing.T) {
+	if stdRuntime.GOOS == "windows" {
+		t.Skip("shell fixture requires a POSIX host")
+	}
+	bin := filepath.Join(t.TempDir(), "compose")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho 'compose provider notice' >&2\necho '[{\"State\":\"running\"}]'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c := &Compose{Runtime: runtime.Runtime{Name: "podman", Bin: bin}}
+	rows, err := c.PsJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || !strings.Contains(string(rows[0]), `"running"`) {
+		t.Fatalf("Compose rows = %s", rows)
+	}
+}
+
+func TestQueryIncludesComposeErrorOutput(t *testing.T) {
+	if stdRuntime.GOOS == "windows" {
+		t.Skip("shell fixture requires a POSIX host")
+	}
+	bin := filepath.Join(t.TempDir(), "compose")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho 'compose failed' >&2\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c := &Compose{Runtime: runtime.Runtime{Name: "podman", Bin: bin}}
+	_, err := c.PsJSON()
+	if err == nil || !strings.Contains(err.Error(), "compose failed") {
+		t.Fatalf("query error = %v", err)
 	}
 }
