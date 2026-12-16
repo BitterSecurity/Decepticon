@@ -1,5 +1,5 @@
 use decepticon_quantum_runtime::work_store::{WorkId, WorkState, WorkStore, WorkStoreError};
-#[cfg(unix)]
+use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
 use std::fs;
 
 #[tokio::test]
@@ -162,4 +162,126 @@ async fn rejects_symlinked_index_file() {
         WorkStore::open(home.path()).await,
         Err(WorkStoreError::UnsafePath(_))
     ));
+}
+
+#[tokio::test]
+async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
+    let home = tempfile::tempdir().unwrap();
+    let parent = home.path().join("state/engagements");
+    fs::create_dir_all(&parent).unwrap();
+    let database = parent.join("index.sqlite");
+    let options = SqliteConnectOptions::new()
+        .filename(&database)
+        .create_if_missing(true)
+        .foreign_keys(true);
+    let old = SqlitePool::connect_with(options).await.unwrap();
+    sqlx::query("CREATE TABLE works (id TEXT PRIMARY KEY NOT NULL, create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing')), created_at TEXT NOT NULL)")
+        .execute(&old).await.unwrap();
+    sqlx::query("CREATE TABLE messages (id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role = 'user'), content TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(work_id, client_request_id))")
+        .execute(&old).await.unwrap();
+    let first: WorkId = "work-00000000-0000-0000-0000-000000000001".parse().unwrap();
+    let second: WorkId = "work-00000000-0000-0000-0000-000000000002".parse().unwrap();
+    for (id, request, state, message) in [
+        (&first, "first-v0", "provisioning", "example.com"),
+        (&second, "second-v0", "interviewing", "another.example"),
+    ] {
+        sqlx::query("INSERT INTO works VALUES (?, ?, 'Old work', ?, '2026-12-15T00:00:00Z')")
+            .bind(id.as_str())
+            .bind(request)
+            .bind(state)
+            .execute(&old)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO messages VALUES (?, ?, ?, 'user', ?, '2026-12-15T00:00:00Z')")
+            .bind(request)
+            .bind(id.as_str())
+            .bind(request)
+            .bind(message)
+            .execute(&old)
+            .await
+            .unwrap();
+    }
+    old.close().await;
+    let store = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        store.get(&first).await.unwrap().unwrap().state,
+        WorkState::Provisioning
+    );
+    assert_eq!(
+        store.get(&second).await.unwrap().unwrap().state,
+        WorkState::NeedsAttention
+    );
+    assert_eq!(
+        store.first_message(&second).await.unwrap().unwrap().content,
+        "another.example"
+    );
+    assert_eq!(
+        store
+            .create_from_first_message("first-v0", "example.com")
+            .await
+            .unwrap()
+            .id,
+        first
+    );
+    drop(store);
+    let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&verified)
+        .await
+        .unwrap();
+    assert_eq!(version, 1);
+    assert!(
+        sqlx::query("PRAGMA foreign_key_check")
+            .fetch_optional(&verified)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn concurrent_open_serializes_initial_schema_creation() {
+    let home = tempfile::tempdir().unwrap();
+    let (left, right) = tokio::join!(WorkStore::open(home.path()), WorkStore::open(home.path()));
+    let left = left.unwrap();
+    let right = right.unwrap();
+    let work = left
+        .create_from_first_message("one", "example.com")
+        .await
+        .unwrap();
+    assert_eq!(right.get(&work.id).await.unwrap().unwrap(), work);
+}
+
+#[tokio::test]
+async fn future_schema_is_rejected_without_rewriting_version() {
+    let home = tempfile::tempdir().unwrap();
+    let parent = home.path().join("state/engagements");
+    fs::create_dir_all(&parent).unwrap();
+    let database = parent.join("index.sqlite");
+    let pool = SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(&database)
+            .create_if_missing(true),
+    )
+    .await
+    .unwrap();
+    sqlx::query("PRAGMA user_version = 2")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::UnsupportedSchema(2))
+    ));
+    let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&verified)
+        .await
+        .unwrap();
+    assert_eq!(version, 2);
 }

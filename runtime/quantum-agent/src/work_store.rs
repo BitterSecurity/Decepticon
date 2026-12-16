@@ -16,6 +16,8 @@ use sqlx::{
 };
 use uuid::Uuid;
 
+mod migration;
+
 const MAX_REQUEST_ID_BYTES: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 1_048_576;
 const MAX_TITLE_CHARS: usize = 80;
@@ -31,6 +33,7 @@ pub enum WorkStoreError {
     UnsafePath(PathBuf),
     RequestConflict,
     InvalidStoredState(String),
+    UnsupportedSchema(i64),
 }
 
 impl fmt::Display for WorkStoreError {
@@ -42,6 +45,9 @@ impl fmt::Display for WorkStoreError {
             Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
             Self::RequestConflict => write!(f, "client request ID already has different content"),
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
+            Self::UnsupportedSchema(version) => {
+                write!(f, "unsupported work index schema: {version}")
+            }
         }
     }
 }
@@ -94,6 +100,7 @@ impl FromStr for WorkId {
 pub enum WorkState {
     Provisioning,
     Interviewing,
+    NeedsAttention,
 }
 
 impl WorkState {
@@ -101,6 +108,7 @@ impl WorkState {
         match self {
             Self::Provisioning => "provisioning",
             Self::Interviewing => "interviewing",
+            Self::NeedsAttention => "needs_attention",
         }
     }
 
@@ -108,6 +116,7 @@ impl WorkState {
         match value {
             "provisioning" => Ok(Self::Provisioning),
             "interviewing" => Ok(Self::Interviewing),
+            "needs_attention" => Ok(Self::NeedsAttention),
             _ => Err(WorkStoreError::InvalidStoredState(value.to_owned())),
         }
     }
@@ -167,40 +176,13 @@ impl WorkStore {
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
-            .foreign_keys(true)
             .busy_timeout(Duration::from_secs(5));
+        migration::migrate(&options).await?;
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
-            .connect_with(options)
+            .connect_with(options.foreign_keys(true))
             .await?;
         protect_file(&database)?;
-        sqlx::query(
-            "CREATE TABLE IF NOT EXISTS works (\
-             id TEXT PRIMARY KEY NOT NULL, \
-             create_request_id TEXT NOT NULL UNIQUE, \
-             title TEXT NOT NULL, \
-             state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing')), \
-             created_at TEXT NOT NULL)",
-        )
-        .execute(&pool)
-        .await?;
-        sqlx::query(
-            "CREATE TABLE IF NOT EXISTS messages (\
-             id TEXT PRIMARY KEY NOT NULL, \
-             work_id TEXT NOT NULL REFERENCES works(id), \
-             client_request_id TEXT NOT NULL, \
-             role TEXT NOT NULL CHECK (role = 'user'), \
-             content TEXT NOT NULL, \
-             created_at TEXT NOT NULL, \
-             UNIQUE(work_id, client_request_id))",
-        )
-        .execute(&pool)
-        .await?;
-        sqlx::query(
-            "CREATE INDEX IF NOT EXISTS messages_work_idx ON messages(work_id, created_at, id)",
-        )
-        .execute(&pool)
-        .await?;
         Ok(Self { pool, home })
     }
 
@@ -219,8 +201,8 @@ impl WorkStore {
         let created_at = chrono::Utc::now().to_rfc3339();
         let mut transaction = self.pool.begin().await?;
         let inserted = sqlx::query(
-            "INSERT INTO works (id, create_request_id, title, state, created_at) \
-             VALUES (?, ?, ?, ?, ?) \
+            "INSERT INTO works (id, create_request_id, title, state, created_at, owner_nonce) \
+             VALUES (?, ?, ?, ?, ?, ?) \
              ON CONFLICT(create_request_id) DO NOTHING",
         )
         .bind(id.as_str())
@@ -228,6 +210,7 @@ impl WorkStore {
         .bind(&title)
         .bind(WorkState::Provisioning.as_str())
         .bind(&created_at)
+        .bind(Uuid::new_v4().to_string())
         .execute(&mut *transaction)
         .await?
         .rows_affected()
