@@ -92,15 +92,6 @@
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<p align="center">
-  <a href="https://refuseless.com/?ref=yhh2qmei">
-    <picture>
-      <source media="(max-width: 640px)" srcset="assets/refuseless-mobile.png">
-      <img src="assets/refuseless.png" alt="Refuseless AI sponsors Decepticon with API credits. Abliterated models served via API. Visit refuseless.com" width="720">
-    </picture>
-  </a>
-</p>
-
 ---
 
 ## Coming soon: Self-hosted web workspace
