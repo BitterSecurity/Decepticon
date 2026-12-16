@@ -286,6 +286,13 @@ def _verified_finding(artifact: Artifact, backend: BackendProtocol, context: Pro
     if not verdicts or verdicts[-1].draft.metadata.get("verification_status") != "verified":
         return False
     verified = verdicts[-1]
+    if (
+        latest.draft.title != verified.draft.title
+        or latest.draft.slug != verified.draft.slug
+        or latest.draft.severity != verified.draft.severity
+        or latest.draft.body != verified.draft.body
+    ):
+        return False
     if context.run_id is not None and not verified.author.actor.startswith(context.run_id + ":"):
         return False
     if verified.draft.metadata.get("verified_scope_digest") != context.scope_digest:
@@ -341,12 +348,19 @@ def verified_candidate(
     for finding in registry.artifacts.values():
         if finding.draft.kind != ArtifactKind.FINDING or not finding.revisions:
             continue
-        latest = finding.revisions[-1]
-        if latest.author.role not in _VERIFIERS:
+        verified = next(
+            (
+                revision
+                for revision in reversed(finding.revisions)
+                if revision.author.role in _VERIFIERS
+            ),
+            None,
+        )
+        if verified is None:
             continue
         try:
             attestation = CandidateAttestation.model_validate(
-                latest.draft.metadata.get(_ATTESTATION)
+                verified.draft.metadata.get(_ATTESTATION)
             )
         except ValidationError:
             continue
@@ -364,7 +378,9 @@ def verified_candidate(
             or candidate_claim_hash(source.draft) != claim_hash
         ):
             continue
-        if latest.draft.metadata.get("candidate_verification") != reference.model_dump(mode="json"):
+        if finding.revisions[-1].draft.metadata.get(
+            "candidate_verification"
+        ) != reference.model_dump(mode="json"):
             continue
         if not _verified_finding(finding, backend, context):
             continue
