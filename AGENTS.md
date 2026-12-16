@@ -6,15 +6,14 @@ limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-Update the single root `CHAGELOG.md` before opening or updating every PR,
-including documentation and maintenance changes. Add proposed changes under
-Unreleased with their PR link; distinguish proposed, merged and released work.
-Preserve earlier history and do not create `Chagelog.md` or `CHANGELOG.md`.
-If changelog automation also appends entries on merge, reconcile duplicates
-without losing history. On release, move entries into a dated section using
-the actual version or immutable release identifier. Do not invent dates, bump
-unrelated versions or edit another dirty worktree. SaaS releases and OSS package
-versions are independent.
+Do not hand-edit `CHAGELOG.md` in feature, fix, documentation or maintenance
+PRs. Run `python3 scripts/changelog/sync.py` in a dedicated changelog sync or
+release worktree to generate Unreleased entries from merged PR metadata. The
+sync PR follows ordinary review and branch protections. Preserve the single
+root history; do not create `Chagelog.md` or `CHANGELOG.md`. On release, move
+entries into a dated section using the actual version or immutable release
+identifier. Do not invent dates, bump unrelated versions or edit another dirty
+worktree. SaaS releases and OSS package versions are independent.
 
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming
