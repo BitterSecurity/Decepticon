@@ -2,6 +2,7 @@
 
 mod binding;
 mod injection;
+pub mod scope;
 
 use std::sync::Arc;
 
