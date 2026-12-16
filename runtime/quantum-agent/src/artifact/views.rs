@@ -142,6 +142,10 @@ mod tests {
             serde_json::from_slice::<ArtifactRegistry>(&views.views()[0].content).unwrap(),
             published
         );
+        let (recovered, retry_views) = prepare_artifact_views(&published).unwrap();
+        assert_eq!(recovered, published);
+        assert_eq!(retry_views.manifest(), views.manifest());
+        assert_eq!(retry_views.views()[0].content, views.views()[0].content);
     }
 
     #[test]

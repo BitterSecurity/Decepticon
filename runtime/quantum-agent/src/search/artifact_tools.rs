@@ -722,6 +722,9 @@ mod tests {
         ] {
             let registry: ArtifactRegistry = serde_json::from_value(source).unwrap();
             let (projected, views) = prepare_artifact_views(&registry).unwrap();
+            let (recovered, retry_views) = prepare_artifact_views(&projected).unwrap();
+            assert_eq!(recovered, projected);
+            assert_eq!(retry_views.manifest(), views.manifest());
             let backend: BackendRef =
                 Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
             let state = json!({"workspace_path":"/workspace/run-a"});

@@ -37,6 +37,10 @@ impl WorkspaceKey {
             workspace_path: path.root().into(),
         })
     }
+
+    pub fn workspace_path(&self) -> &str {
+        &self.workspace_path
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -681,6 +685,19 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(prepared.manifest().views().len(), 2);
+        let many = (0..129)
+            .map(|index| view(&format!("findings/{index}.md")))
+            .collect();
+        assert_eq!(
+            PreparedViews::new(many).unwrap().manifest().views().len(),
+            129
+        );
+        assert!(
+            PreparedViews::new(vec![view(
+                "plan/artifacts/123e4567-e89b-12d3-a456-426614174000/000001.json"
+            )])
+            .is_ok()
+        );
         assert!(
             ViewManifest::new(vec![ViewDigest {
                 relative_path: "findings/a.md".into(),

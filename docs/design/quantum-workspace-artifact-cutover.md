@@ -1,5 +1,13 @@
 # Quantum workspace artifact cutover contract (proposed)
 
+This change adds three inactive building blocks: a diagnostic Quantum source
+scan, a deterministic registry-to-view projection with publication/recovery
+helpers, and a pinned ready-manifest reader. The production search tools,
+engagement backend, specialist return and Python runtime do not call them.
+Nothing here authorizes a workspace to enter authority mode. The following
+sections define the still-required cutover and the boundaries these blocks
+will join when the complete path can be enabled together.
+
 ## Authority and activation
 
 The Decepticon PostgreSQL workspace row owns the registry head, pending intent,
@@ -55,6 +63,10 @@ artifact snapshots and identify unregistered protected files rather than
 adopting them. Select a descendant only when preserved revision/operation
 lineage proves it; otherwise require explicit reconciliation. No candidate is
 discarded merely because another has a later timestamp.
+The current Quantum scan reports source IDs, binding evidence, checkpoint
+heads and active runs only. It does not decode registry blobs, prove lineage,
+read Python or filesystem candidates, freeze writers, or authorize activation;
+an empty blocker list is only an empty blocker list for that partial scan.
 
 The read-only `discover_quantum_sources` report implements the database ID
 union, active-run observation and checkpoint-head diagnostics. An empty
@@ -82,6 +94,11 @@ files fail closed. In particular, physical `plan/artifacts` entries outside
 the manifest never appear in a managed listing. Ordinary evidence
 paths keep their current backend semantics. Direct agent Bash remains an
 untrusted editing surface; its changes cannot update PG ready state.
+The present reader primitive verifies only manifest entries under the
+requested protected subtree for `ls`, `glob` and `grep`; a listing of the
+entire snapshot namespace still scales with its full contents. It is not
+attached to the production backend until mixed-directory overlay and
+operational capacity are tested.
 
 Create, edit and commit read the current PG head, reject pending intent, build
 the next deterministic registry and full view set, and call

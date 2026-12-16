@@ -1,5 +1,6 @@
 //! Pure artifact identity, revision, and content-hash transitions.
 
+mod cutover;
 pub mod managed_reader;
 pub mod migration_inventory;
 mod model;
@@ -8,6 +9,7 @@ mod render;
 mod views;
 pub mod workspace_authority;
 
+pub use cutover::{publish_registry_to_authority, recover_pending_publication};
 pub use model::{
     ActorContext, Artifact, ArtifactDraft, ArtifactError, ArtifactKind, ArtifactLink,
     ArtifactRegistry, ArtifactRelation, ArtifactRevision, CommitRequest, DraftUpdate,

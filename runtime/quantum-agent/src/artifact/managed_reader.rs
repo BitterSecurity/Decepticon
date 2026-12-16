@@ -21,8 +21,8 @@ impl ManagedArtifactReader {
         scope: WorkspaceScope,
         backend: BackendRef,
     ) -> Result<Self, String> {
-        if scope.root() == "/workspace" {
-            return Err("Artifact reader requires an engagement workspace".into());
+        if scope.root() != key.workspace_path() {
+            return Err("Artifact reader workspace does not match authority key".into());
         }
         let ready = authority
             .read_ready(key)
@@ -95,7 +95,7 @@ impl ManagedArtifactReader {
             );
         }
         self.require_manifest_scope(&relative)?;
-        let files = self.verified_files(cx).await?;
+        let files = self.verified_files(cx, &relative).await?;
         let path = self.virtual_path(path)?;
         Ok(Some(LsResult {
             entries: Some(utils::ls(&files, &path)),
@@ -119,7 +119,7 @@ impl ManagedArtifactReader {
             );
         }
         self.require_manifest_scope(&relative)?;
-        let files = self.verified_files(cx).await?;
+        let files = self.verified_files(cx, &relative).await?;
         let path = self.virtual_path(path)?;
         let matches = utils::glob(&files, pattern, Some(&path))?;
         Ok(Some(GlobResult {
@@ -146,7 +146,7 @@ impl ManagedArtifactReader {
             );
         }
         self.require_manifest_scope(&relative)?;
-        let files = self.verified_files(cx).await?;
+        let files = self.verified_files(cx, &relative).await?;
         let path = self.virtual_path(path)?;
         Ok(Some(utils::grep(
             &files,
@@ -183,9 +183,13 @@ impl ManagedArtifactReader {
         }
     }
 
-    async fn verified_files(&self, cx: &mut BackendCx) -> Result<Files, String> {
+    async fn verified_files(&self, cx: &mut BackendCx, scope: &str) -> Result<Files, String> {
         let mut files = Files::new();
+        let prefix = format!("{scope}/");
         for view in self.ready.manifest.views() {
+            if view.relative_path != scope && !view.relative_path.starts_with(&prefix) {
+                continue;
+            }
             let content = self.verified(cx, &view.relative_path, &view.sha256).await?;
             let text = String::from_utf8(content)
                 .map_err(|_| "Artifact view is not UTF-8 text".to_string())?;
