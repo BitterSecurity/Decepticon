@@ -406,7 +406,8 @@ fn readable_conversation(messages: &[Value]) -> bool {
         let Some(text) = message_has_text(message, role) else {
             return false;
         };
-        visible |= text && matches!(role, "user" | "assistant");
+        let internal = message["additional_kwargs"]["decepticon_internal"].as_bool() == Some(true);
+        visible |= text && !internal && matches!(role, "user" | "assistant");
     }
     visible
 }
