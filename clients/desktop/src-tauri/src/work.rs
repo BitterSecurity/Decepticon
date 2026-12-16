@@ -129,6 +129,21 @@ struct RoeLatestView {
     candidate: Option<RoeCandidateView>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RoeApprovalView {
+    candidate_id: String,
+    sha256: String,
+    policy_sha256: String,
+    publication_state: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoeApprovalStatusView {
+    approval: Option<RoeApprovalView>,
+}
+
 #[derive(Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request {
@@ -164,6 +179,14 @@ enum Request {
         draft: ScopeDraft,
     },
     RoeLatest {
+        id: String,
+    },
+    RoeApprove {
+        id: String,
+        candidate_id: String,
+        displayed_sha: String,
+    },
+    RoeApproval {
         id: String,
     },
 }
@@ -488,6 +511,33 @@ pub(crate) async fn work_roe_latest(
         .request(Request::RoeLatest { id: work_id(&id)? })
         .await?;
     Ok(latest.candidate)
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_approve(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    candidate_id: String,
+    displayed_sha: String,
+) -> Result<RoeApprovalView, String> {
+    runtime
+        .request(Request::RoeApprove {
+            id: work_id(&id)?,
+            candidate_id,
+            displayed_sha,
+        })
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_approval(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<Option<RoeApprovalView>, String> {
+    let status: RoeApprovalStatusView = runtime
+        .request(Request::RoeApproval { id: work_id(&id)? })
+        .await?;
+    Ok(status.approval)
 }
 
 #[cfg(test)]

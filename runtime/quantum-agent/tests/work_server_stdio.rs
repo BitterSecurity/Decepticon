@@ -105,6 +105,17 @@ fn stdio_roundtrip_retry_conflict_recovery_and_lifetime() {
         request(&mut server.0, json!({"op":"provision", "id":id}))["ok"]["state"],
         "interviewing"
     );
+    assert_eq!(
+        request(&mut server.0, json!({"op":"roe_approval", "id":id}))["ok"]["approval"],
+        Value::Null
+    );
+    assert_eq!(
+        request(
+            &mut server.0,
+            json!({"op":"roe_approve", "id":id, "candidate_id":"missing", "displayed_sha":"missing"})
+        )["error"]["code"],
+        "needs_attention"
+    );
     exit_after_pipe_close(&mut server.0, true);
     let mut restarted = spawn(home.path());
     assert_eq!(

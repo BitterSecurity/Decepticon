@@ -11,6 +11,7 @@ export type ScopeDraft = {
   authorized_windows: [string, string][]; prohibited_actions: string[]; permitted_actions: string[];
 };
 export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null; context_turn_sequence: number | null };
+export type RoeApproval = { candidate_id: string; sha256: string; policy_sha256: string; publication_state: "pending" | "approved" | "needs_attention" };
 
 type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[]; candidate?: RoeCandidate };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
@@ -132,4 +133,15 @@ export async function latestRoe(id: string): Promise<RoeCandidate | null> {
   if (nativeDesktop()) return invoke<RoeCandidate | null>("work_roe_latest", { id });
   requireDemo();
   return demoRecords().find(item => item.work.id === id)?.candidate ?? null;
+}
+
+export async function roeApproval(id: string): Promise<RoeApproval | null> {
+  if (nativeDesktop()) return invoke<RoeApproval | null>("work_roe_approval", { id });
+  requireDemo();
+  return null;
+}
+
+export async function approveRoe(id: string, candidateId: string, displayedSha: string): Promise<RoeApproval> {
+  if (nativeDesktop()) return invoke<RoeApproval>("work_roe_approve", { id, candidateId, displayedSha });
+  throw new Error("RoE approval requires the native desktop app.");
 }

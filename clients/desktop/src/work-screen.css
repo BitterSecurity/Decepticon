@@ -30,3 +30,4 @@
 .work-overview{display:flex;flex:1;min-height:0;flex-direction:column}.work-overview[hidden],.work-review-panel[hidden]{display:none}.work-review-panel{min-width:0}.work-review-panel .roe-card{border:0;border-radius:0;background:none;box-shadow:none;padding:22px 24px 32px}.work-review-panel .roe-card-grid{grid-template-columns:1fr}.work-review-panel .roe-card-head{display:none}.work-review-panel .roe-card form{margin-top:0}
 .work-review-link{margin-top:13px;border:1px solid #e7796866;border-radius:9px;padding:8px 11px;background:#e7796818;color:#f2b8a6;font-size:11px;font-weight:600}.work-review-link:hover{background:#e7796830}
 @media(max-width:1100px){.work-shell.with-review{grid-template-columns:190px minmax(380px,1fr) minmax(315px,360px)}}
+.roe-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

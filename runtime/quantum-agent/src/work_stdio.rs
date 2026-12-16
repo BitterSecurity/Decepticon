@@ -8,7 +8,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::{
     work_intake::IntakeEngine,
     work_service::{FirstMessageView, IntakeTurnView, WorkView, stdio_store_error},
-    work_store::{RoeCandidate, ScopeDraft, WorkId, WorkStore, WorkStoreError},
+    work_store::{RoeApproval, RoeCandidate, ScopeDraft, WorkId, WorkStore, WorkStoreError},
 };
 
 // One 1 MiB message can expand sixfold through JSON escapes; leave room for metadata.
@@ -51,6 +51,38 @@ enum Request {
     RoeLatest {
         id: String,
     },
+    RoeApprove {
+        id: String,
+        candidate_id: String,
+        displayed_sha: String,
+    },
+    RoeApproval {
+        id: String,
+    },
+}
+
+#[derive(Serialize)]
+struct RoeApprovalView {
+    candidate_id: String,
+    sha256: String,
+    policy_sha256: String,
+    publication_state: String,
+}
+
+#[derive(Serialize)]
+struct RoeApprovalStatusView {
+    approval: Option<RoeApprovalView>,
+}
+
+impl From<RoeApproval> for RoeApprovalView {
+    fn from(value: RoeApproval) -> Self {
+        Self {
+            candidate_id: value.candidate_id,
+            sha256: value.sha256,
+            policy_sha256: value.policy_sha256,
+            publication_state: value.publication_state,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -96,6 +128,8 @@ enum Payload {
     Timeline(Vec<IntakeTurnView>),
     RoeCandidate(RoeCandidateView),
     RoeLatest(RoeLatestView),
+    RoeApproval(RoeApprovalView),
+    RoeApprovalStatus(RoeApprovalStatusView),
 }
 
 #[derive(Serialize)]
@@ -219,6 +253,23 @@ async fn dispatch(
             let candidate = store.latest_roe_candidate(&id(&raw)?).await.map_err(map)?;
             Ok(Payload::RoeLatest(RoeLatestView {
                 candidate: candidate.map(roe_view).transpose()?,
+            }))
+        }
+        Request::RoeApprove {
+            id: raw,
+            candidate_id,
+            displayed_sha,
+        } => {
+            let approval = store
+                .approve_roe(&id(&raw)?, &candidate_id, &displayed_sha)
+                .await
+                .map_err(map)?;
+            Ok(Payload::RoeApproval(approval.into()))
+        }
+        Request::RoeApproval { id: raw } => {
+            let approval = store.roe_approval(&id(&raw)?).await.map_err(map)?;
+            Ok(Payload::RoeApprovalStatus(RoeApprovalStatusView {
+                approval: approval.map(Into::into),
             }))
         }
     }

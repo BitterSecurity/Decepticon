@@ -96,6 +96,20 @@ impl ScopeDraft {
 }
 
 impl WorkStore {
+    pub async fn roe_approval(&self, work_id: &WorkId) -> Result<Option<RoeApproval>> {
+        let row = sqlx::query("SELECT candidate_id, sha256, policy_sha256, publication_state FROM roe_approvals WHERE work_id = ?")
+            .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
+        row.map(|row| {
+            Ok(RoeApproval {
+                candidate_id: row.try_get("candidate_id")?,
+                sha256: row.try_get("sha256")?,
+                policy_sha256: row.try_get("policy_sha256")?,
+                publication_state: row.try_get("publication_state")?,
+            })
+        })
+        .transpose()
+    }
+
     async fn mark_roe_attention(&self, work_id: &WorkId) -> Result<()> {
         sqlx::query(
             "UPDATE roe_approvals SET publication_state = 'needs_attention' WHERE work_id = ?",
@@ -517,6 +531,7 @@ mod tests {
         let third = store.propose_roe_draft(&work.id, &draft).await.unwrap();
         assert_eq!(third.version, second.version + 1);
         let latest = store.latest_roe_candidate(&work.id).await.unwrap().unwrap();
+        assert_eq!(store.roe_approval(&work.id).await.unwrap(), None);
         assert!(matches!(
             store.approve_roe(&work.id, &first.id, &first.sha256).await,
             Err(WorkStoreError::RequestConflict)
@@ -526,6 +541,10 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(approved.publication_state, "approved");
+        assert_eq!(
+            store.roe_approval(&work.id).await.unwrap(),
+            Some(approved.clone())
+        );
         assert_eq!(
             std::fs::read(
                 home.path()
