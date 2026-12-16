@@ -39,6 +39,13 @@ corrections. No release or deployment is implied.
 
 ## Local verification
 
+- Dependency review on `638561fc` rejected newly added
+  `golang.org/x/crypto v0.46.0` under GHSA-89gr-r52h-f8rx and related
+  advisories. The minimum patched `v0.52.0` requires Go 1.25.0 and updates
+  `x/sys` to `v0.45.0` and `x/term` to `v0.43.0`; this host runs Go 1.25.8.
+  `go mod verify`, focused tests, and `go test ./... -count=1` passed after
+  the update. Windows amd64 `go test -c` cross-compilation passed for
+  `./internal/infracontrol` and `./cmd`; the binaries were not run.
 - `go test ./...` in `clients/launcher`: exit 0 across all packages.
 - Current-head focused `go test ./internal/infracontrol -count=1`: pass.
   Failing regression commit `83d97f23` measured `probed=false error=<nil>`
