@@ -8,9 +8,9 @@ use rusqlite::{Connection, OpenFlags};
 use super::{ClaimedWorkRun, Result, WorkStore, WorkStoreError};
 
 pub struct WorkCheckpoint {
-    _store: WorkStore,
     saver: Saver,
     thread_id: String,
+    _store: WorkStore,
 }
 
 impl WorkCheckpoint {
@@ -45,7 +45,6 @@ impl WorkStore {
             return Err(WorkStoreError::NeedsAttention);
         }
         Ok(WorkCheckpoint {
-            _store: self.clone(),
             saver,
             thread_id: format!(
                 "work:{}:intent:{}:generation:{}",
@@ -53,6 +52,7 @@ impl WorkStore {
                 claim.intent.id,
                 claim.generation
             ),
+            _store: self.clone(),
         })
     }
 }
