@@ -51,6 +51,21 @@ func TestPrepareBHCEAdminForActivation(t *testing.T) {
 	}
 }
 
+func TestPrepareBHCEAdminDoesNotTrustNonlegacyEnvOverInstalledDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(path, []byte("BHCE_DEFAULT_ADMIN_PASSWORD=ChangedOnlyInEnv-123!\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	probed := false
+	b := &DockerComposeBackend{EnvFile: path, probeBHCEInstallation: func(context.Context) (bool, error) {
+		probed = true
+		return true, nil
+	}}
+	if _, err := b.prepareBHCEAdminForActivation(context.Background()); err == nil || !probed {
+		t.Fatalf("existing admin was accepted without persisted credential proof: probed=%v error=%v", probed, err)
+	}
+}
+
 func TestProbeBHCEInstallationStates(t *testing.T) {
 	for _, tc := range []struct {
 		name, database, table, rows string
