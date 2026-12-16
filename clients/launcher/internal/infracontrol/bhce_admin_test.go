@@ -47,3 +47,39 @@ func TestPrepareBHCEAdminForActivation(t *testing.T) {
 		})
 	}
 }
+
+func TestProbeBHCEInstallationStates(t *testing.T) {
+	for _, tc := range []struct {
+		name, database, table, rows string
+		installed                   bool
+		wantError                   bool
+	}{
+		{"no database", "f", "t", "t", false, false},
+		{"no table", "t", "f", "t", false, false},
+		{"no rows", "t", "t", "f", false, false},
+		{"installed", "t", "t", "t", true, false},
+		{"query failure", "error", "t", "t", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			fake := filepath.Join(dir, "docker")
+			body := "#!/bin/sh\nquery=$(cat)\ncase \"$query\" in\n  *pg_database*) result=$MOCK_DATABASE;;\n  *to_regclass*) result=$MOCK_TABLE;;\n  *public.installations*) result=$MOCK_ROWS;;\n  *) exit 7;;\nesac\nif [ \"$result\" = error ]; then exit 7; fi\nprintf '%s\\n' \"$result\"\n"
+			if err := os.WriteFile(fake, []byte(body), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, ".env")
+			if err := os.WriteFile(path, []byte("BHCE_POSTGRES_DB=bloodhound\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("MOCK_DATABASE", tc.database)
+			t.Setenv("MOCK_TABLE", tc.table)
+			t.Setenv("MOCK_ROWS", tc.rows)
+			b := &DockerComposeBackend{ComposeFile: filepath.Join(dir, "compose.yml"), EnvFile: path}
+			installed, err := b.hasBHCEInstallation(context.Background())
+			if installed != tc.installed || (err != nil) != tc.wantError {
+				t.Fatalf("installed=%v error=%v", installed, err)
+			}
+		})
+	}
+}

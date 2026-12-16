@@ -32,9 +32,10 @@ type DockerComposeBackend struct {
 	// WaitTimeoutSeconds caps the `--wait` flag on `up`. ADR-0006
 	// notes BHCE cold-start is ~30s; we default to 180s to absorb
 	// goose migrations and dawgs index build.
-	WaitTimeoutSeconds int
-	Runtime            containerruntime.Runtime
-	runs               sync.Map
+	WaitTimeoutSeconds    int
+	Runtime               containerruntime.Runtime
+	probeBHCEInstallation func(context.Context) (bool, error)
+	runs                  sync.Map
 }
 
 // NewDockerComposeBackend constructs a backend with the launcher's
@@ -268,6 +269,14 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 	if engagementID == "" {
 		return Handle{}, fmt.Errorf("workload %s requires an engagement id", workload)
 	}
+	adminSecret := ""
+	if workload == "ad" {
+		var err error
+		adminSecret, err = b.prepareBHCEAdminForActivation(ctx)
+		if err != nil {
+			return Handle{}, err
+		}
+	}
 	workspace := ""
 	if workload == "reversing" {
 		var err error
@@ -296,6 +305,9 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 		"--wait-timeout", fmt.Sprintf("%d", b.WaitTimeoutSeconds),
 	)
 	cmd := b.command(ctx, args...)
+	if adminSecret != "" {
+		cmd.Env = append(cmd.Env, "BHCE_DEFAULT_ADMIN_PASSWORD="+adminSecret)
+	}
 	if workspace != "" {
 		cmd.Env = append(cmd.Env, "DECEPTICON_ENGAGEMENT_WORKSPACE="+workspace)
 	}
