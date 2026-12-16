@@ -83,14 +83,12 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                     Ok(plan) => plan,
                     Err(error) => return Ok(reject(&runtime, format!("invalid OPPLAN record: {error}"))),
                 };
-                if is_document_writer(&role)
-                    && runtime.state.get("search_state").is_some()
-                    && let Some(objective) = plan.objectives.iter().find(|item| item.id == task_id)
-                    && let Some(reason) = invalid_document_assignment(
-                        &runtime.state,
-                        &objective.assigned_document_uuids,
-                    )
-                {
+                if let Err(reason) = validated_document_assignment(
+                    &plan,
+                    &task_id,
+                    &role,
+                    &runtime.state,
+                ) {
                     return Ok(reject(&runtime, reason));
                 }
                 let workflow = match runtime.state.get("workflow_snapshot") {
@@ -142,6 +140,27 @@ fn is_document_writer(role: &str) -> bool {
             | "finding_reporter"
             | "report_drafter"
     )
+}
+
+/// Validate objective-bound document IDs when dispatching a writer. The OPPLAN
+/// commit stores IDs under revision CAS; an artifact may be created later, so
+/// existence and committed-state checks belong at dispatch and return time.
+pub(crate) fn validated_document_assignment(
+    plan: &Opplan,
+    task_id: &str,
+    role: &str,
+    state: &Value,
+) -> Result<Vec<Uuid>, String> {
+    if !is_document_writer(role) || state.get("search_state").is_none() {
+        return Ok(Vec::new());
+    }
+    let objective = plan
+        .objectives
+        .iter()
+        .find(|item| item.id == task_id)
+        .ok_or_else(|| format!("unknown OPPLAN objective {task_id}"))?;
+    invalid_document_assignment(state, &objective.assigned_document_uuids)
+        .map_or_else(|| Ok(objective.assigned_document_uuids.clone()), Err)
 }
 
 fn invalid_document_assignment(state: &Value, assigned: &[Uuid]) -> Option<String> {
@@ -299,6 +318,75 @@ mod tests {
         let restored: Objective =
             serde_json::from_value(serde_json::to_value(objective).unwrap()).unwrap();
         assert_eq!(restored.assigned_document_uuids, [id]);
+    }
+
+    #[test]
+    fn dispatch_uses_selected_checkpoint_objective_not_task_claim() {
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../fixtures/opplan_dispatch_cases.json"))
+                .unwrap();
+        let mut first = cases[0].objectives[0].clone();
+        let fixtures: Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let registry = &fixtures["committed_registry"];
+        let id = Uuid::parse_str(
+            registry["artifacts"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .next()
+                .unwrap(),
+        )
+        .unwrap();
+        first.assigned_document_uuids = vec![id];
+        let mut other = first.clone();
+        other.id = "OTHER-OBJECTIVE".into();
+        other.assigned_document_uuids.clear();
+        let plan = Opplan {
+            engagement_name: "local".into(),
+            threat_profile: String::new(),
+            objectives: vec![first.clone(), other],
+            revision: 2,
+            facts: vec![],
+        };
+        let state = json!({"search_state":"active", "artifact_registry":registry.to_string()});
+        let restored: Opplan = serde_json::from_value(serde_json::to_value(plan).unwrap()).unwrap();
+        assert_eq!(
+            validated_document_assignment(&restored, &first.id, "finding_verifier", &state)
+                .unwrap(),
+            [id]
+        );
+        assert!(
+            validated_document_assignment(&restored, "OTHER-OBJECTIVE", "finding_verifier", &state)
+                .is_err()
+        );
+
+        let mut duplicate = restored.clone();
+        duplicate.objectives[0].assigned_document_uuids.push(id);
+        assert!(
+            validated_document_assignment(&duplicate, &first.id, "finding_verifier", &state)
+                .is_err()
+        );
+        let created = json!({"search_state":"active", "artifact_registry":fixtures["created_registry"].to_string()});
+        assert!(
+            validated_document_assignment(&restored, &first.id, "finding_verifier", &created)
+                .is_err()
+        );
+        let mut wrong_kind = registry.clone();
+        let id_key = id.to_string();
+        wrong_kind["artifacts"][id_key.as_str()]["draft"]["kind"] = json!("hypothesis");
+        let wrong_kind_state =
+            json!({"search_state":"active", "artifact_registry":wrong_kind.to_string()});
+        assert!(
+            validated_document_assignment(
+                &restored,
+                &first.id,
+                "finding_verifier",
+                &wrong_kind_state
+            )
+            .is_err()
+        );
     }
 
     #[test]
