@@ -14,6 +14,34 @@ function isResultEvent(event: RunEvent): event is ResultEvent {
   return event.data.type === "finding" || event.data.type === "evidence";
 }
 
+function evidenceImageType(bytes: Uint8Array): string | null {
+  if (bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+function EvidenceContent({ detail }: { detail: EvidenceDetail }) {
+  const [file, setFile] = useState<{ url: string; image: boolean } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!detail.data_b64) return;
+    try {
+      const encoded = atob(detail.data_b64);
+      const bytes = Uint8Array.from(encoded, char => char.charCodeAt(0));
+      const mime = evidenceImageType(bytes);
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime ?? "application/octet-stream" }));
+      setFile({ url, image: mime !== null });
+      setError("");
+      return () => URL.revokeObjectURL(url);
+    } catch {
+      setError("The saved binary evidence could not be opened.");
+    }
+  }, [detail.data_b64]);
+  if (detail.text !== null) return <pre>{detail.text}</pre>;
+  return <div className="work-evidence-binary">{error && <p role="alert">{error}</p>}{file?.image && <img src={file.url} alt={`Saved evidence: ${detail.path}`} />}{file && <a href={file.url} download={detail.path.split("/").at(-1) || "evidence.bin"}>Save evidence file</a>}</div>;
+}
+
 function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<FindingDetail | EvidenceDetail | null>(null);
@@ -47,7 +75,7 @@ function ResultCard({ workId, event }: { workId: string; event: ResultEvent }) {
     {open && readable && <div className="work-result-detail">
       {loading && <p role="status">Opening protected revision…</p>}
       {error && <p role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-      {detail && <><div className="work-result-detail-meta"><span>{"title" in detail ? `${detail.label} · revision ${detail.revision}` : `${detail.path} · finding revision ${detail.revision}`}</span><span>{workDemo ? "Synthetic browser preview" : `SHA-256 ${("content_hash" in detail ? detail.content_hash : detail.sha256).slice(0, 12)}…`}</span></div><pre>{"markdown" in detail ? detail.markdown : detail.text ?? "Binary evidence saved. Use the native record for provenance."}</pre></>}
+      {detail && <><div className="work-result-detail-meta"><span>{"title" in detail ? `${detail.label} · revision ${detail.revision}` : `${detail.path} · finding revision ${detail.revision}`}</span><span>{workDemo ? "Synthetic browser preview" : `SHA-256 ${("content_hash" in detail ? detail.content_hash : detail.sha256).slice(0, 12)}…`}</span></div>{"markdown" in detail ? <pre>{detail.markdown}</pre> : <EvidenceContent detail={detail} />}</>}
     </div>}
   </article>;
 }

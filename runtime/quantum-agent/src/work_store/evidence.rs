@@ -85,7 +85,27 @@ pub(super) fn references(metadata: &indexmap::IndexMap<String, Value>) -> Result
             return Err(WorkStoreError::InvalidInput("too many attack steps"));
         }
         for step in items {
-            if let Some(refs) = step.as_object().and_then(|item| item.get("evidence_refs")) {
+            if let Some(text) = step.as_str() {
+                if text.trim().is_empty() || text.len() > 2000 {
+                    return Err(WorkStoreError::InvalidInput("invalid attack step"));
+                }
+                continue;
+            }
+            let item = step
+                .as_object()
+                .ok_or(WorkStoreError::InvalidInput("invalid attack step"))?;
+            if !item
+                .get("label")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.trim().is_empty() && value.len() <= 2000)
+                || !matches!(
+                    item.get("status").and_then(Value::as_str),
+                    Some("observed" | "untested")
+                )
+            {
+                return Err(WorkStoreError::InvalidInput("invalid attack step"));
+            }
+            if let Some(refs) = item.get("evidence_refs") {
                 let refs = refs
                     .as_array()
                     .ok_or(WorkStoreError::InvalidInput("invalid step evidence"))?;
@@ -248,6 +268,11 @@ mod tests {
             "evidence_manifest".into(),
             json!([{"path":"evidence/ok.txt"}, {"path":"../secret"}]),
         );
+        assert!(references(&metadata).is_err());
+        metadata.clear();
+        metadata.insert("attack_steps".into(), json!([42]));
+        assert!(references(&metadata).is_err());
+        metadata.insert("attack_steps".into(), json!([{"status":"observed"}]));
         assert!(references(&metadata).is_err());
     }
 }

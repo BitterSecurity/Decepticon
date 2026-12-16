@@ -52,6 +52,7 @@ export async function observeRun(id: string, afterSequence = 0, limit = 4): Prom
       ...(findingPreview ? [
         { sequence: 3, data: { type: "finding", id: "11111111-1111-4111-8111-111111111111", title: "Preview finding", severity: "medium", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:00Z" },
         { sequence: 4, data: { type: "evidence", id: "visual-preview-only", label: "findings/evidence/preview.txt", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:01Z" },
+        { sequence: 5, data: { type: "evidence", id: "visual-image-preview-only", label: "findings/evidence/preview.png", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1 } as RunEventData, created_at: "2026-12-16T00:02:02Z" },
       ] : []),
     ];
     return { run: { intent_id: "visual-preview-only", generation: "visual-preview-only", state: "ended" }, events: events.filter(event => event.sequence > afterSequence).slice(0, limit) };
@@ -64,6 +65,9 @@ export async function evidenceDetail(id: string, eventSequence: number): Promise
   requireDemo();
   if (findingPreview && eventSequence === 4 && demoRecords().some(record => record.work.id === id)) {
     return { id: "visual-preview-only", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1, path: "findings/evidence/preview.txt", sha256: "visual-preview-only", text: "Synthetic evidence preview. No sandbox file was read.", data_b64: null };
+  }
+  if (findingPreview && eventSequence === 5 && demoRecords().some(record => record.work.id === id)) {
+    return { id: "visual-image-preview-only", finding_id: "11111111-1111-4111-8111-111111111111", revision: 1, path: "findings/evidence/preview.png", sha256: "visual-preview-only", text: null, data_b64: "iVBORw0KGgoAAAANSUhEUgAAAKAAAABICAYAAABx2P7CAAAAxUlEQVR42u3SMREAIAwEwXigookoKnRjCAykzwyzxRn43xgzr9RVGEEACkAJQAEoASgAJQAFoASgAJQAFIASgAJQAlAAVp219WkACkAAAQRQAAIIIIACEEAAARSAAAIIoAB0FIAACkABCKAAFIAACkABCKAAFIAACkABCKAAFIAACkABCCCAAApAAAEEUAACCCCAAlACUABKAApACUABKAEoACUABaAEoACUABSAAtAI6usBVy+FFEaRDlgAAAAASUVORK5CYII=" };
   }
   return null;
 }

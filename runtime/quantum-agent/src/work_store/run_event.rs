@@ -293,7 +293,7 @@ impl WorkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::artifact::ArtifactRegistry;
+    use crate::artifact::{ArtifactRegistry, canonical_content, render_artifact};
     use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use uuid::Uuid;
 
@@ -335,6 +335,118 @@ mod tests {
             serde_json::from_value(cases["renamed_committed_registry"].clone()).unwrap();
         registry.materialized = true;
         registry
+    }
+
+    fn finding_with_evidence() -> ArtifactRegistry {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
+                .unwrap();
+        let mut registry: ArtifactRegistry =
+            serde_json::from_value(cases["committed_registry"].clone()).unwrap();
+        let artifact = registry.artifacts.values_mut().next().unwrap();
+        artifact.draft.metadata.insert(
+            "evidence_pointer".into(),
+            serde_json::json!("evidence/proof.txt"),
+        );
+        let mut revision = artifact.revisions.pop().unwrap();
+        revision.draft = artifact.draft.clone();
+        revision.content_hash = sha256_hex(&canonical_content(&artifact.draft).unwrap());
+        revision.markdown =
+            render_artifact(artifact, revision.revision, &revision.content_hash).unwrap();
+        revision.markdown_sha256 = sha256_hex(revision.markdown.as_bytes());
+        artifact.revisions.push(revision);
+        registry
+    }
+
+    #[tokio::test]
+    async fn evidence_capture_is_atomic_and_bound_to_ended_finding_revision() {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let claim = claimed_fixture(&store, "evidence-atomic").await;
+        assert!(store.begin_claim_execution(&claim).await.unwrap());
+        let registry = finding_with_evidence();
+        let artifact = registry.artifacts.values().next().unwrap();
+        let revision = artifact.revisions.last().unwrap();
+        let bytes = b"saved proof".to_vec();
+        let mut capture = CapturedEvidence {
+            finding_id: artifact.document_uuid.to_string(),
+            revision: revision.revision,
+            finding_hash: revision.content_hash.clone(),
+            path: "evidence/proof.txt".into(),
+            sha256: sha256_hex(&bytes),
+            bytes,
+        };
+        capture.path = "evidence/other.txt".into();
+        assert!(matches!(
+            store
+                .finish_claim_success_with_evidence(&claim, &registry, &[capture.clone()])
+                .await,
+            Err(WorkStoreError::InvalidInput(_))
+        ));
+        assert!(
+            store
+                .run_events(
+                    &claim.intent.work_id,
+                    &claim.intent.id,
+                    &claim.generation,
+                    0,
+                    10
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM work_evidence")
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+        capture.path = "evidence/proof.txt".into();
+        store
+            .finish_claim_success_with_evidence(&claim, &registry, &[capture])
+            .await
+            .unwrap();
+        let events = store
+            .run_events(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                0,
+                10,
+            )
+            .await
+            .unwrap();
+        assert_eq!(events.len(), 3);
+        assert!(
+            matches!(&events[0].data, WorkRunEventData::Evidence { finding_id: Some(id), revision: Some(1), .. } if id == &artifact.document_uuid.to_string())
+        );
+        let detail = store
+            .evidence_detail(&claim.intent.work_id, events[0].sequence)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(detail.text.as_deref(), Some("saved proof"));
+        assert_eq!(detail.sha256, sha256_hex(b"saved proof"));
+        let other = claimed_fixture(&store, "evidence-other-work").await;
+        assert!(
+            store
+                .evidence_detail(&other.intent.work_id, events[0].sequence)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        sqlx::query("UPDATE work_evidence SET content = ? WHERE event_sequence = ?")
+            .bind(b"changed".as_slice())
+            .bind(events[0].sequence)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        assert!(matches!(
+            store
+                .evidence_detail(&claim.intent.work_id, events[0].sequence)
+                .await,
+            Err(WorkStoreError::NeedsAttention)
+        ));
     }
 
     #[tokio::test]

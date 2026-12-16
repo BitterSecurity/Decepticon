@@ -61,3 +61,6 @@
 @media(prefers-reduced-motion:reduce){
   .work-glass-underlay .liqui-glass__refract--fade,.work-glass-underlay .liqui-glass__specular--fade{animation:none}
 }
+.work-evidence-binary { display: grid; gap: 12px; justify-items: start; }
+.work-evidence-binary img { display: block; max-width: 100%; max-height: 560px; object-fit: contain; border-radius: 8px; }
+.work-evidence-binary a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
