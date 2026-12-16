@@ -210,7 +210,7 @@ export function App() {
     reviewCandidate !== null && reviewApproval?.publication_state === "approved" &&
     reviewCandidate.id === reviewApproval.candidate_id && reviewCandidate.sha256 === reviewApproval.sha256 &&
     !reviewStale && turns.every(turn => turn.state === "completed") && run === null && !startMarker;
-  const instrumentStartPending = !!startMarker && (!run || run.state === "pending" || run.state === "claimed");
+  const instrumentStartPending = !!startMarker && (!run || run.state === "pending");
 
   async function readRun(id: string, generation: number, afterSequence = 0, replace = false) {
     if (runFlight.current?.generation === generation) return;
