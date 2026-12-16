@@ -6,10 +6,11 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Update **Unreleased** for every PR before opening or updating it. Existing
-merge automation may also append an entry; reconcile any duplicate without
-discarding history. Only dated release sections describe shipped work; at
-release, move merged entries into a dated version section and add a comparison link.
+Do not hand-edit this file in feature PRs. Generate missing **Unreleased**
+entries from merged PR metadata with `python3 scripts/changelog/sync.py` in an
+ordinary changelog sync or release PR. Existing entries and dated release
+history are preserved; at release, move merged entries into a dated version
+section and add a comparison link.
 
 ## [Unreleased]
 
