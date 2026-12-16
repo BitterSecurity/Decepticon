@@ -517,12 +517,12 @@ pub(super) async fn import_return(
             }
         }
     };
-    if published != handoff.registry || recovery == Some(false) {
-        if let Ok(raw) = serde_json::to_string(&published) {
-            command
-                .update
-                .push(("artifact_registry".into(), CVal::json(json!(raw))));
-        }
+    if (published != handoff.registry || recovery == Some(false))
+        && let Ok(raw) = serde_json::to_string(&published)
+    {
+        command
+            .update
+            .push(("artifact_registry".into(), CVal::json(json!(raw))));
     }
     if let Some(recovered) = recovery {
         let key = format!("{}:{}", handoff.run_id, handoff.call_id);
