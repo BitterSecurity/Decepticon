@@ -74,6 +74,7 @@ pub fn has_bash(name: &str) -> bool {
     matches!(
         name,
         "recon"
+            | "scanner"
             | "osint_operator"
             | "phisher"
             | "exploit"
@@ -115,7 +116,7 @@ pub fn default_step_budget(name: &str) -> Option<usize> {
         | "forensicator" => 250,
         "osint_operator" | "wireless_operator" => 200,
         "finding_reporter" => 150,
-        "finding_verifier" | "verifier" | "detector" | "patcher" | "exploiter" => 2000,
+        "finding_verifier" | "verifier" | "scanner" | "detector" | "patcher" | "exploiter" => 2000,
         _ => return None,
     })
 }

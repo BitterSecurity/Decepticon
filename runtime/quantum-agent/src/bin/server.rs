@@ -15,8 +15,9 @@ use decepticon_quantum_runtime::{
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
     research::{
-        kg_ingest_tool,
+        kg_candidate, kg_ingest_tool,
         kg_record::{self, Neo4jObservationStore},
+        scanner,
     },
     role_models::{RoleModelAssignment, RoleModelCatalog},
     roles,
@@ -26,7 +27,7 @@ use decepticon_quantum_runtime::{
         public_web::PublicWebSandbox, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    slots, step_budget, verification,
+    sandbox_scanner, slots, step_budget, verification,
     web::public_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
@@ -46,6 +47,7 @@ struct SpecialistEnvironment {
     verification_tool: Option<ToolRef>,
     browser_tools: Vec<ToolRef>,
     sandbox_notification: Option<MiddlewareRef>,
+    scanner_binding: Option<Arc<LocalBindingResolver>>,
 
     kg: Option<Arc<KgGraphServices>>,
     budget: BudgetEnvironment,
@@ -212,6 +214,7 @@ struct OpenShellGraphTools {
     verification: ToolRef,
     browser: Vec<ToolRef>,
     notification: MiddlewareRef,
+    binding: Arc<LocalBindingResolver>,
 }
 
 fn development_state_backend() -> BackendRef {
@@ -219,6 +222,22 @@ fn development_state_backend() -> BackendRef {
 }
 
 impl SpecialistEnvironment {
+    fn scanner_tools(&self) -> Result<Vec<ToolRef>, Fail> {
+        let binding = self.scanner_binding.clone().ok_or_else(|| {
+            Fail::Py(
+                "RuntimeError",
+                "scanner requires an admitted OpenShell workspace".into(),
+            )
+        })?;
+        let mut tools = vec![
+            sandbox_scanner::admitted_scan_shard_tool(binding),
+            scanner::tool(),
+            kg_candidate::lazy_neo4j_tool(),
+        ];
+        tools.extend_from_slice(&self.bash_tools);
+        Ok(tools)
+    }
+
     fn build(&self, name: &str) -> Result<Graph, Fail> {
         self.build_with_mode(name, false)
     }
@@ -253,13 +272,17 @@ impl SpecialistEnvironment {
         if roles::has_workspace_verification(name) {
             tools.extend(self.verification_tool.clone());
         }
-        tools.extend(roles::tools_for_role(
-            name,
-            &self.bash_tools,
-            &self.web_tools,
-            &self.browser_tools,
-            &self.backend,
-        ));
+        if name == "scanner" {
+            tools.extend(self.scanner_tools()?);
+        } else {
+            tools.extend(roles::tools_for_role(
+                name,
+                &self.bash_tools,
+                &self.web_tools,
+                &self.browser_tools,
+                &self.backend,
+            ));
+        }
         let kg_context = if let Some(kg) = &self.kg {
             let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
             for kind in manifest {
@@ -333,6 +356,82 @@ fn claude_compat_enabled() -> bool {
                 "0" | "false" | "off" | "no"
             )
         })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SelectedBundles {
+    standard: bool,
+    plugins: bool,
+}
+
+fn bundle_names<'a>(names: impl Iterator<Item = &'a str>) -> SelectedBundles {
+    let names: Vec<_> = names
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .collect();
+    let all = names.is_empty() || names == ["*"];
+    SelectedBundles {
+        standard: all || names.contains(&"standard"),
+        plugins: all || names.contains(&"plugins"),
+    }
+}
+
+fn bundles_from_toml(value: &toml::Value) -> Option<SelectedBundles> {
+    match value {
+        toml::Value::String(value) => Some(bundle_names(value.split(','))),
+        toml::Value::Array(values) => {
+            let values: Vec<_> = values
+                .iter()
+                .map(|value| match value {
+                    toml::Value::String(value) => value.clone(),
+                    other => other.to_string(),
+                })
+                .collect();
+            Some(bundle_names(values.iter().map(String::as_str)))
+        }
+        _ => None,
+    }
+}
+
+fn selected_bundles_at(env: &str, cwd: &std::path::Path) -> SelectedBundles {
+    if !env.trim().is_empty() {
+        return bundle_names(env.split(','));
+    }
+    for (file, keys) in [
+        (".decepticon.toml", &["plugins", "enabled"][..]),
+        (
+            "pyproject.toml",
+            &["tool", "decepticon", "plugins", "enabled"][..],
+        ),
+    ] {
+        let path = cwd.join(file);
+        let source = match std::fs::read_to_string(&path) {
+            Ok(source) => source,
+            Err(_) => continue,
+        };
+        let document: toml::Value = match toml::from_str(&source) {
+            Ok(document) => document,
+            Err(_) => continue,
+        };
+        if let Some(selection) = keys
+            .iter()
+            .try_fold(&document, |node, key| node.get(*key))
+            .and_then(bundles_from_toml)
+        {
+            return selection;
+        }
+    }
+    SelectedBundles {
+        standard: true,
+        plugins: false,
+    }
+}
+
+fn selected_bundles() -> SelectedBundles {
+    selected_bundles_at(
+        &std::env::var("DECEPTICON_PLUGINS").unwrap_or_default(),
+        &std::env::current_dir().unwrap_or_default(),
+    )
 }
 
 fn system_prompt(model_name: &str) -> Result<String, String> {
@@ -426,7 +525,8 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
             &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
         ),
 
-        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
+        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver.clone())),
+        binding: resolver,
     }))
 }
 
@@ -488,6 +588,7 @@ fn main() {
             verification_tool,
             specialist_browser_tools,
             sandbox_notification,
+            scanner_binding,
         ) = openshell_graph_tools()?
             .map(|tools| {
                 (
@@ -498,6 +599,7 @@ fn main() {
                     Some(tools.verification),
                     tools.browser,
                     Some(tools.notification),
+                    Some(tools.binding),
                 )
             })
             .unwrap_or_else(|| {
@@ -508,6 +610,7 @@ fn main() {
                     Vec::new(),
                     None,
                     Vec::new(),
+                    None,
                     None,
                 )
             });
@@ -523,9 +626,11 @@ fn main() {
             verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
+            scanner_binding,
             kg,
             budget: budget.clone(),
         };
+        let selected = selected_bundles();
         let planning_root = std::env::var("DECEPTICON_QUANTUM_PLANNING_ROOT")
             .unwrap_or_else(|_| "/workspace".into());
         let planning_assignments = assignments.clone();
@@ -584,67 +689,133 @@ fn main() {
                 build_agent(options)
             }
         };
-        let autohunt_graph = planning_graph.clone();
-        setup.graph("soundwave", move || planning_graph("soundwave"))?;
-        setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
         let roster = roles::builtin_roster();
-        for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
-            let graph_id = spec.name.clone();
-            let role_name = graph_id.clone();
-            let environment = specialist_environment.clone();
-            setup.graph(&graph_id, move || environment.build(&role_name))?;
-            setup.describe(&graph_id, &spec.description);
-        }
-        #[cfg(unix)]
-        let ops_notification = opscontrol.as_ref().map(|client| {
-            Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
-        });
-        #[cfg(not(unix))]
-        let ops_notification: Option<MiddlewareRef> = None;
-        setup.graph("decepticon", move || {
-            let subagents = roles::compile_standard_subagents(|spec| {
-                specialist_environment.build_delegated(&spec.name)
-            })?;
+        if selected.standard {
+            let autohunt_graph = planning_graph.clone();
+            setup.graph("soundwave", move || planning_graph("soundwave"))?;
+            setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
+            for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
+                let graph_id = spec.name.clone();
+                let role_name = graph_id.clone();
+                let environment = specialist_environment.clone();
+                setup.graph(&graph_id, move || environment.build(&role_name))?;
+                setup.describe(&graph_id, &spec.description);
+            }
             #[cfg(unix)]
-            let ops_tools = opscontrol
-                .as_ref()
-                .map(|client| opscontrol::tools(client.clone()))
-                .unwrap_or_default();
+            let ops_notification = opscontrol.as_ref().map(|client| {
+                Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
+            });
             #[cfg(not(unix))]
-            let ops_tools = Vec::new();
-            let mut coordinator_tools =
-                decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
-            coordinator_tools.extend(ops_tools);
-            let coordinator_budget = budget.for_role(
-                "decepticon",
-                coordinator_assignment.primary.clone(),
-                coordinator_assignment.fallbacks.clone(),
-            );
-            build_agent_with_ops(
-                AgentBuild {
-                    model: model.clone(),
-                    role: "decepticon".into(),
-                    system_prompt: prompt.clone(),
-                    backend: backend.clone(),
+            let ops_notification: Option<MiddlewareRef> = None;
+            let standard_environment = specialist_environment.clone();
+            setup.graph("decepticon", move || {
+                let subagents = roles::compile_standard_subagents(|spec| {
+                    standard_environment.build_delegated(&spec.name)
+                })?;
+                #[cfg(unix)]
+                let ops_tools = opscontrol
+                    .as_ref()
+                    .map(|client| opscontrol::tools(client.clone()))
+                    .unwrap_or_default();
+                #[cfg(not(unix))]
+                let ops_tools = Vec::new();
+                let mut coordinator_tools =
+                    decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
+                coordinator_tools.extend(ops_tools);
+                let coordinator_budget = budget.for_role(
+                    "decepticon",
+                    coordinator_assignment.primary.clone(),
+                    coordinator_assignment.fallbacks.clone(),
+                );
+                build_agent_with_ops(
+                    AgentBuild {
+                        model: model.clone(),
+                        role: "decepticon".into(),
+                        system_prompt: prompt.clone(),
+                        backend: backend.clone(),
+                        subagents,
+                        tools: coordinator_tools,
+                        model_info: model_info.clone(),
+                        step_budget: Some(step_limit),
+                        budget: coordinator_budget,
+                        sandbox_notification: sandbox_notification.clone(),
+                        model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
+                            "decepticon".into(),
+                            model_config.clone(),
+                        ))),
+                        run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
+                            "decepticon".into(),
+                            model_config.clone(),
+                            coordinator_assignment.fallbacks.clone(),
+                        ))),
+                    },
+                    ops_notification.clone(),
+                )
+            })?;
+        }
+        if selected.plugins {
+            for spec in roles::for_parent(&roster.specs, "vulnresearch", &["plugins"]) {
+                let graph_id = spec.name.clone();
+                let role_name = graph_id.clone();
+                let environment = specialist_environment.clone();
+                setup.graph(&graph_id, move || environment.build(&role_name))?;
+                setup.describe(&graph_id, &spec.description);
+            }
+            let environment = specialist_environment.clone();
+            setup.graph("vulnresearch", move || {
+                let role = "vulnresearch";
+                let (model, model_info, model_config, assignment) =
+                    role_model(&environment.assignments, &environment.model_template, role)
+                        .map_err(|error| Fail::Py("ValueError", error))?;
+                let plugin_prompt = prompt::render_at(
+                    role,
+                    false,
+                    chrono::Utc::now(),
+                    &environment.language,
+                    &assignment.primary,
+                    claude_compat_enabled(),
+                )
+                .map_err(|error| Fail::Py("ValueError", error))?;
+                let roster = roles::builtin_roster();
+                let subagents = roles::for_parent(&roster.specs, role, &["plugins"])
+                    .into_iter()
+                    .map(|spec| {
+                        let graph = environment.build_delegated(&spec.name)?;
+                        Ok(CompiledSubAgent::new(
+                            spec.name.clone(),
+                            spec.description.clone(),
+                            Arc::new(graph),
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, Fail>>()?;
+                let parent_budget = environment.budget.for_role(
+                    role,
+                    assignment.primary.clone(),
+                    assignment.fallbacks.clone(),
+                );
+                build_agent(AgentBuild {
+                    model,
+                    role: role.into(),
+                    system_prompt: plugin_prompt,
+                    backend: environment.backend.clone(),
                     subagents,
-                    tools: coordinator_tools,
-                    model_info: model_info.clone(),
-                    step_budget: Some(step_limit),
-                    budget: coordinator_budget,
-                    sandbox_notification: sandbox_notification.clone(),
+                    tools: vec![],
+                    model_info,
+                    step_budget: Some(2000),
+                    budget: parent_budget,
+                    sandbox_notification: environment.sandbox_notification.clone(),
                     model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                        "decepticon".into(),
+                        role.into(),
                         model_config.clone(),
                     ))),
                     run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                        "decepticon".into(),
-                        model_config.clone(),
-                        coordinator_assignment.fallbacks.clone(),
+                        role.into(),
+                        model_config,
+                        assignment.fallbacks,
                     ))),
-                },
-                ops_notification.clone(),
-            )
-        })?;
+                })
+            })?;
+        }
         setup.routes(operator_api::routes(setup.graphs.ids()));
         Ok(())
     });
@@ -652,6 +823,56 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn plugin_bundle_selection_matches_python_precedence() {
+        let cwd = tempfile::tempdir().unwrap();
+        assert_eq!(
+            super::selected_bundles_at("", cwd.path()),
+            super::SelectedBundles {
+                standard: true,
+                plugins: false
+            }
+        );
+        std::fs::write(
+            cwd.path().join("pyproject.toml"),
+            "[tool.decepticon.plugins]\nenabled = ['plugins']\n",
+        )
+        .unwrap();
+        assert_eq!(
+            super::selected_bundles_at("", cwd.path()),
+            super::SelectedBundles {
+                standard: false,
+                plugins: true
+            }
+        );
+        std::fs::write(
+            cwd.path().join(".decepticon.toml"),
+            "[plugins]\nenabled = ['standard']\n",
+        )
+        .unwrap();
+        assert_eq!(
+            super::selected_bundles_at("", cwd.path()),
+            super::SelectedBundles {
+                standard: true,
+                plugins: false
+            }
+        );
+        assert_eq!(
+            super::selected_bundles_at("plugins", cwd.path()),
+            super::SelectedBundles {
+                standard: false,
+                plugins: true
+            }
+        );
+        assert_eq!(
+            super::selected_bundles_at("*", cwd.path()),
+            super::SelectedBundles {
+                standard: true,
+                plugins: true
+            }
+        );
+    }
+
     use super::{
         KgToolKind, development_state_backend, has_kg_slot, kg_prompt_notice, kg_tool_manifest,
         optional_kg,
