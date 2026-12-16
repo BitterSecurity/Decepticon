@@ -13,6 +13,8 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
+- Proposed work-scoped Quantum observation bridge ([PR pending]): project final assistant text and sanitized tool lifecycle progress through a bounded writer into the protected run event ledger. Queue, projection, write, graph, or admission failure requests cancellation and marks the exact claim for attention. This internal method does not expose Start or complete a run; Rust and native verification remain pending. [Design](docs/design/chat-work-quantum-event-bridge.md) and [verification](docs/verification/chat-work-quantum-event-bridge-20261216.md).
+
 - Proposed protected work Quantum checkpoints ([PR #1421](https://github.com/BitterSecurity/Decepticon/pull/1421)): open a durable SQLite saver on the host-owned WorkStore index only for an exact claimed run, with a thread ID derived from work, intent and generation. The dependency resolves by downgrading `libsqlite3-sys` to 0.35; compile and native compatibility remain unverified. This does not start a desktop run or replay interrupted tools. [Design](docs/design/chat-work-quantum-checkpoints.md) and [local verification](docs/verification/chat-work-quantum-checkpoints-20261216.md).
 
 - Proposed protected desktop run observations ([PR #1418](https://github.com/BitterSecurity/Decepticon/pull/1418)): persist typed assistant, progress, finding, evidence and status events in the host-owned work index, bound to an exact claimed run generation with bounded cursor reads. This does not run the Quantum graph or create a checkpoint. [Design](docs/design/chat-work-run-events.md) and [local verification](docs/verification/chat-work-run-events-20261216.md).

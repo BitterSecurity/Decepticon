@@ -21,6 +21,7 @@ use uuid::Uuid;
 mod admission;
 mod checkpoint;
 mod migration;
+mod observed_run;
 mod provisioning;
 mod roe;
 mod run_event;
