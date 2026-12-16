@@ -1,5 +1,6 @@
 //! Pure artifact identity, revision, and content-hash transitions.
 
+pub mod managed_reader;
 pub mod migration_inventory;
 mod model;
 mod registry;
