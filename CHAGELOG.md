@@ -13,7 +13,7 @@ release, move merged entries into a dated version section and add a comparison l
 
 ## [Unreleased]
 
-- Proposed claimed desktop run owner ([PR pending]): attach one approved work sandbox, prepare the claim-bound chat input, build its admitted Quantum graph, and invoke through the protected checkpoint and event writer. Failed or aborted setup marks only that generation for attention and closes its transport. No desktop Start command is exposed; Cargo and native verification remain pending. [Design](docs/design/chat-work-run-owner.md) and [verification](docs/verification/chat-work-run-owner-20261216.md).
+- Proposed claimed desktop run owner ([PR #1429](https://github.com/BitterSecurity/Decepticon/pull/1429)): attach one approved work sandbox, prepare the claim-bound chat input, build its admitted Quantum graph, and invoke through the protected checkpoint and event writer. Failed or aborted setup marks only that generation for attention and closes its transport. No desktop Start command is exposed; Cargo and native verification remain pending. [Design](docs/design/chat-work-run-owner.md) and [verification](docs/verification/chat-work-run-owner-20261216.md).
 
 - Proposed claimed work run input ([PR #1428](https://github.com/BitterSecurity/Decepticon/pull/1428)): build the first Quantum input from the exact claimed generation, approved RoE candidate, and its completed bounded chat interview. The graph receives the sandbox-private `/workspace`, never the host work path; stale claims and mismatched candidate bytes fail closed. This does not expose Start or invoke a model; Cargo and native verification remain pending. [Design](docs/design/chat-work-run-input.md) and [verification](docs/verification/chat-work-run-input-20261216.md).
 
