@@ -26,7 +26,7 @@ mod transition;
 #[cfg(windows)]
 mod windows_security;
 
-pub use roe::{RoeApproval, RoeCandidate, ScopeDraft};
+pub use roe::{ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft};
 pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
@@ -59,7 +59,7 @@ impl fmt::Display for WorkStoreError {
             Self::InvalidInput(reason) => write!(f, "invalid work input: {reason}"),
             Self::InvalidProposal(reason) => write!(f, "invalid RoE proposal: {reason}"),
             Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
-            Self::RequestConflict => write!(f, "client request ID already has different content"),
+            Self::RequestConflict => write!(f, "request conflicts with the current work state"),
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
             Self::UnsupportedSchema(version) => {
                 write!(f, "unsupported work index schema: {version}")

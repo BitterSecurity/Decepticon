@@ -21,6 +21,20 @@ pub struct RoeCandidate {
     pub source_workflow_revision: Option<String>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpectedTurn {
+    pub id: String,
+    pub sequence: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpectedCandidate {
+    pub id: String,
+    pub version: i64,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RoeApproval {
     pub candidate_id: String,
@@ -352,6 +366,22 @@ impl WorkStore {
         let document = draft.document(work_id)?;
         self.propose_roe(work_id, &document).await
     }
+    pub async fn propose_roe_draft_checked(
+        &self,
+        work_id: &WorkId,
+        draft: &ScopeDraft,
+        expected_turn: &ExpectedTurn,
+        expected_candidate: Option<&ExpectedCandidate>,
+    ) -> Result<RoeCandidate> {
+        let document = draft.document(work_id)?;
+        self.propose_roe_internal(
+            work_id,
+            &document,
+            None,
+            Some((expected_turn, expected_candidate)),
+        )
+        .await
+    }
     pub async fn propose_roe_suggestion(
         &self,
         work_id: &WorkId,
@@ -379,10 +409,21 @@ impl WorkStore {
         document: &[u8],
         source: Option<(&str, Option<&str>)>,
     ) -> Result<RoeCandidate> {
+        self.propose_roe_internal(work_id, document, source, None)
+            .await
+    }
+
+    async fn propose_roe_internal(
+        &self,
+        work_id: &WorkId,
+        document: &[u8],
+        source: Option<(&str, Option<&str>)>,
+        manual: Option<(&ExpectedTurn, Option<&ExpectedCandidate>)>,
+    ) -> Result<RoeCandidate> {
         let checked = preflight_reviewed(document, work_id.as_str())
             .await
             .map_err(WorkStoreError::InvalidProposal)?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let state: Option<String> = sqlx::query_scalar("SELECT state FROM works WHERE id = ?")
             .bind(work_id.as_str())
             .fetch_optional(&mut *transaction)
@@ -405,6 +446,30 @@ impl WorkStore {
             if latest.as_ref().map(|(id, _)| id.as_str()) != expected_id
                 || latest.is_some_and(|(_, source_id)| source_id.is_none())
             {
+                return Err(WorkStoreError::RequestConflict);
+            }
+        }
+        if let Some((expected_turn, expected_candidate)) = manual {
+            let latest: Option<(String, i64)> = sqlx::query_as("SELECT id, version FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+                .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?;
+            if latest.as_ref().map(|(id, version)| (id.as_str(), *version))
+                != expected_candidate.map(|candidate| (candidate.id.as_str(), candidate.version))
+            {
+                return Err(WorkStoreError::RequestConflict);
+            }
+            let latest_turn: Option<(String, i64, String)> = sqlx::query_as("SELECT id, sequence, state FROM intake_turns WHERE work_id = ? ORDER BY sequence DESC LIMIT 1")
+                .bind(work_id.as_str()).fetch_optional(&mut *transaction).await?;
+            if !matches!(latest_turn, Some((id, sequence, state)) if id == expected_turn.id && sequence == expected_turn.sequence && state == "completed")
+            {
+                return Err(WorkStoreError::RequestConflict);
+            }
+            let unresolved: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM intake_turns WHERE work_id = ? AND state != 'completed'",
+            )
+            .bind(work_id.as_str())
+            .fetch_one(&mut *transaction)
+            .await?;
+            if unresolved != 0 {
                 return Err(WorkStoreError::RequestConflict);
             }
         }
@@ -513,6 +578,124 @@ mod tests {
             .await
             .unwrap();
         (home, store, work.id)
+    }
+
+    #[tokio::test]
+    async fn manual_proposal_rejects_stale_turn_and_candidate_and_accepts_matching_context() {
+        let (_home, store, id) = ready().await;
+        let first_turn = store
+            .intake_timeline(&id, 0, 1)
+            .await
+            .unwrap()
+            .unwrap()
+            .pop()
+            .unwrap();
+        let expected = ExpectedTurn {
+            id: first_turn.id,
+            sequence: first_turn.sequence,
+        };
+        let first = store
+            .propose_roe_draft_checked(&id, &draft(), &expected, None)
+            .await
+            .unwrap();
+        assert_eq!(first.context_turn_sequence, expected.sequence);
+        assert!(matches!(
+            store
+                .propose_roe_draft_checked(&id, &draft(), &expected, None)
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        let candidate = ExpectedCandidate {
+            id: first.id.clone(),
+            version: first.version,
+        };
+        let second = store
+            .propose_roe_draft_checked(&id, &draft(), &expected, Some(&candidate))
+            .await
+            .unwrap();
+        assert_eq!(second.document, first.document);
+        assert!(matches!(
+            store
+                .propose_roe_draft_checked(&id, &draft(), &expected, Some(&candidate))
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        let pending = store
+            .submit_intake_turn(&id, "next", "Change scope")
+            .await
+            .unwrap()
+            .unwrap();
+        let latest = ExpectedCandidate {
+            id: second.id,
+            version: second.version,
+        };
+        assert!(matches!(
+            store
+                .propose_roe_draft_checked(&id, &draft(), &expected, Some(&latest))
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        let claimed = store
+            .claim_intake_turn(&id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(claimed.id, pending.id);
+        store
+            .complete_intake_turn(&claimed, "Scope changed")
+            .await
+            .unwrap();
+        assert!(matches!(
+            store
+                .propose_roe_draft_checked(&id, &draft(), &expected, Some(&latest))
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        let current = ExpectedTurn {
+            id: pending.id,
+            sequence: pending.sequence,
+        };
+        let third = store
+            .propose_roe_draft_checked(&id, &draft(), &current, Some(&latest))
+            .await
+            .unwrap();
+        assert_eq!(third.context_turn_sequence, current.sequence);
+    }
+
+    #[tokio::test]
+    async fn concurrent_stores_admit_only_one_candidate_for_same_expected_state() {
+        let (home, first_store, id) = ready().await;
+        let second_store = WorkStore::open(home.path()).await.unwrap();
+        let turn = first_store
+            .intake_timeline(&id, 0, 1)
+            .await
+            .unwrap()
+            .unwrap()
+            .pop()
+            .unwrap();
+        let expected = ExpectedTurn {
+            id: turn.id,
+            sequence: turn.sequence,
+        };
+        let proposal = draft();
+        let (first, second) = tokio::join!(
+            first_store.propose_roe_draft_checked(&id, &proposal, &expected, None),
+            second_store.propose_roe_draft_checked(&id, &proposal, &expected, None),
+        );
+        assert_eq!(first.is_ok() as u8 + second.is_ok() as u8, 1);
+        assert!(matches!(
+            first.as_ref().err().or(second.as_ref().err()),
+            Some(WorkStoreError::RequestConflict)
+        ));
+        let winner = first.ok().or(second.ok()).unwrap();
+        assert_eq!(
+            first_store
+                .latest_roe_candidate(&id)
+                .await
+                .unwrap()
+                .unwrap(),
+            winner
+        );
     }
 
     #[tokio::test]

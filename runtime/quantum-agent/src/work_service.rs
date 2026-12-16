@@ -17,8 +17,8 @@ use subtle::ConstantTimeEq;
 
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
-    FirstMessage, IntakeTurn, RoeApproval, RoeCandidate, ScopeDraft, Work, WorkId, WorkState,
-    WorkStore, WorkStoreError,
+    ExpectedCandidate, ExpectedTurn, FirstMessage, IntakeTurn, RoeApproval, RoeCandidate,
+    ScopeDraft, Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -129,6 +129,14 @@ struct IntakePage {
 struct SubmitIntakeTurnRequest {
     request_id: String,
     content: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProposeRoeRequest {
+    draft: ScopeDraft,
+    expected_turn: ExpectedTurn,
+    expected_candidate: Option<ExpectedCandidate>,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -363,11 +371,16 @@ async fn provision(
 async fn propose_roe(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
-    Json(draft): Json<ScopeDraft>,
+    Json(body): Json<ProposeRoeRequest>,
 ) -> ApiResult<Json<RoeCandidateView>> {
     let candidate = state
         .store
-        .propose_roe_draft(&parse_id(&id)?, &draft)
+        .propose_roe_draft_checked(
+            &parse_id(&id)?,
+            &body.draft,
+            &body.expected_turn,
+            body.expected_candidate.as_ref(),
+        )
         .await
         .map_err(store_error)?;
     Ok(Json(candidate.into()))
