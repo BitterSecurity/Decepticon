@@ -198,6 +198,7 @@ impl WorkCheckpoint {
                 })
             }));
         }
+        self._store.finish_claim_success(claim).await?;
         guard.armed = false;
         Ok(())
     }
@@ -208,6 +209,9 @@ fn project_event(
     tools: &mut HashMap<String, String>,
     final_reply: &mut Option<String>,
 ) -> std::result::Result<Option<WorkRunEventData>, ()> {
+    if has_interrupt(&event) {
+        return Err(());
+    }
     match event {
         Event::Sub { event, .. } => match *event {
             Event::Tools(value) => project_event(Event::Tools(value), tools, final_reply),
@@ -247,6 +251,18 @@ fn project_event(
             }
         }
         _ => Ok(None),
+    }
+}
+
+fn has_interrupt(event: &Event) -> bool {
+    match event {
+        Event::Interrupt(_) => true,
+        Event::Values {
+            interrupts: Some(interrupts),
+            ..
+        } => !interrupts.is_empty(),
+        Event::Sub { event, .. } => has_interrupt(event),
+        _ => false,
     }
 }
 
@@ -297,6 +313,46 @@ mod tests {
     use super::*;
     use crate::work_store::{WorkRunIntent, WorkRunIntentState};
     use serde_json::json;
+
+    #[test]
+    fn graph_interrupt_cannot_be_projected_as_completion() {
+        let mut tools = HashMap::new();
+        let mut reply = None;
+        assert!(project_event(Event::Interrupt(vec![]), &mut tools, &mut reply).is_err());
+        assert!(
+            project_event(
+                Event::Sub {
+                    ns: vec!["specialist".into()],
+                    event: Box::new(Event::Interrupt(vec![])),
+                },
+                &mut tools,
+                &mut reply,
+            )
+            .is_err()
+        );
+        assert!(
+            project_event(
+                Event::Values {
+                    state: vec![],
+                    interrupts: Some(vec![Arc::new(json!("pause"))]),
+                },
+                &mut tools,
+                &mut reply,
+            )
+            .is_err()
+        );
+        assert!(
+            project_event(
+                Event::Values {
+                    state: vec![],
+                    interrupts: Some(vec![]),
+                },
+                &mut tools,
+                &mut reply,
+            )
+            .is_ok()
+        );
+    }
 
     #[tokio::test]
     async fn aborted_started_invocation_marks_exact_generation_for_attention() {
