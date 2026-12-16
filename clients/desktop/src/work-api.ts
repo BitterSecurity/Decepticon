@@ -10,9 +10,9 @@ export type ScopeDraft = {
   testing_window: string; engagement_type: string; in_scope: string[]; out_of_scope: string[];
   authorized_windows: [string, string][]; prohibited_actions: string[]; permitted_actions: string[];
 };
-export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null };
+export type RoeCandidate = { id: string; work_id: string; version: number; document_text: string; sha256: string; policy_sha256: string; source_turn_id: string | null; source_workflow_revision: string | null; context_turn_sequence: number | null };
 
-type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[] };
+type DemoRecord = { work: Work; first: FirstMessage; turns?: IntakeTurn[]; candidate?: RoeCandidate };
 const DEMO_KEY = "decepticon-desktop-work-demo-v1";
 
 export const workDemo = !nativeDesktop() && import.meta.env.DEV;
@@ -88,7 +88,7 @@ export async function intakeTimeline(id: string, afterSequence = 0, limit = 1): 
   requireDemo();
   const record = demoRecords().find(item => item.work.id === id);
   if (!record) throw new Error("This preview work is no longer available.");
-  const first: IntakeTurn = { sequence: 1, id: record.first.id, work_id: id, request_id: record.first.request_id, user_content: record.first.content, assistant_content: null, state: "pending", created_at: record.first.created_at };
+  const first: IntakeTurn = { sequence: 1, id: record.first.id, work_id: id, request_id: record.first.request_id, user_content: record.first.content, assistant_content: "I can help prepare this work. Tell me the client, authorization reference, exact targets, exclusions, and testing window. The browser preview cannot approve scope or run tools.", state: "completed", created_at: record.first.created_at };
   return [first, ...(record.turns ?? [])].filter(turn => turn.sequence > afterSequence).slice(0, limit);
 }
 
@@ -105,7 +105,7 @@ export async function sendIntakeTurn(id: string, requestId: string, text: string
     return existing;
   }
   if (!text.trim() || new TextEncoder().encode(text).length > 1_048_576) throw new Error("Enter a message up to 1 MiB.");
-  const turn: IntakeTurn = { sequence: 2 + (record.turns?.length ?? 0), id: crypto.randomUUID(), work_id: id, request_id: requestId, user_content: text, assistant_content: null, state: "pending", created_at: new Date().toISOString() };
+  const turn: IntakeTurn = { sequence: 2 + (record.turns?.length ?? 0), id: crypto.randomUUID(), work_id: id, request_id: requestId, user_content: text, assistant_content: "Saved in this browser preview. Add any missing boundaries, then inspect the scope review panel. The native coordinator performs the real extraction and validation.", state: "completed", created_at: new Date().toISOString() };
   record.turns = [...(record.turns ?? []), turn];
   saveDemo(records);
   return turn;
@@ -113,11 +113,23 @@ export async function sendIntakeTurn(id: string, requestId: string, text: string
 
 export async function proposeRoe(id: string, draft: ScopeDraft): Promise<RoeCandidate> {
   if (nativeDesktop()) return invoke<RoeCandidate>("work_roe_propose", { id, draft });
-  throw new Error("RoE candidate review requires the native desktop app.");
+  requireDemo();
+  const records = demoRecords();
+  const record = records.find(item => item.work.id === id);
+  if (!record) throw new Error("This preview work is no longer available.");
+  if (!draft.in_scope.length || !draft.authorized_windows.length) throw new Error("Add a target and testing window for the visual preview.");
+  const entries = (targets: string[]) => targets.map(target => ({ target, type: "target" }));
+  const document_text = JSON.stringify({ engagement_name: id, client: draft.client, authorization_reference: draft.authorization_reference, start_date: draft.start_date, end_date: draft.end_date, engagement_type: draft.engagement_type, testing_window: draft.testing_window, in_scope: entries(draft.in_scope), out_of_scope: entries(draft.out_of_scope), prohibited_actions: draft.prohibited_actions, permitted_actions: draft.permitted_actions, machine_enforcement: { in_scope: draft.in_scope, out_of_scope: draft.out_of_scope, authorized_windows: draft.authorized_windows } });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(document_text));
+  const sha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  const candidate: RoeCandidate = { id: crypto.randomUUID(), work_id: id, version: (record.candidate?.version ?? 0) + 1, document_text, sha256, policy_sha256: "visual-preview-only", source_turn_id: null, source_workflow_revision: null, context_turn_sequence: 1 + (record.turns?.length ?? 0) };
+  record.candidate = candidate;
+  saveDemo(records);
+  return candidate;
 }
 
 export async function latestRoe(id: string): Promise<RoeCandidate | null> {
   if (nativeDesktop()) return invoke<RoeCandidate | null>("work_roe_latest", { id });
   requireDemo();
-  return null;
+  return demoRecords().find(item => item.work.id === id)?.candidate ?? null;
 }

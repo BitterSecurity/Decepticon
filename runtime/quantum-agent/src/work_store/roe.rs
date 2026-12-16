@@ -17,6 +17,7 @@ pub struct RoeCandidate {
     pub policy_sha256: String,
     pub source_turn_id: Option<String>,
     pub source_workflow_revision: Option<String>,
+    pub context_turn_sequence: Option<i64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -324,11 +325,12 @@ impl WorkStore {
             policy_sha256: checked.policy_sha256,
             source_turn_id: source_turn_id.map(str::to_owned),
             source_workflow_revision,
+            context_turn_sequence: Some(context_turn_sequence),
         })
     }
 
     pub async fn latest_roe_candidate(&self, work_id: &WorkId) -> Result<Option<RoeCandidate>> {
-        let row = sqlx::query("SELECT id, version, document, sha256, policy_sha256, source_turn_id, source_workflow_revision FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
+        let row = sqlx::query("SELECT id, version, document, sha256, policy_sha256, source_turn_id, source_workflow_revision, context_turn_sequence FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1")
             .bind(work_id.as_str()).fetch_optional(&self.pool).await?;
         row.map(|row| {
             Ok(RoeCandidate {
@@ -340,6 +342,7 @@ impl WorkStore {
                 policy_sha256: row.try_get("policy_sha256")?,
                 source_turn_id: row.try_get("source_turn_id")?,
                 source_workflow_revision: row.try_get("source_workflow_revision")?,
+                context_turn_sequence: row.try_get("context_turn_sequence")?,
             })
         })
         .transpose()

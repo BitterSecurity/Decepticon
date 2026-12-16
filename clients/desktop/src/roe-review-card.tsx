@@ -6,6 +6,8 @@ const emptyDraft: ScopeDraft = {
   testing_window: "", engagement_type: "external",
   in_scope: [], out_of_scope: [], authorized_windows: [], prohibited_actions: [], permitted_actions: [],
 };
+type UnsavedScope = { draft: ScopeDraft; windowStart: string; windowEnd: string };
+const unsavedByWork = new Map<string, UnsavedScope>();
 const lines = (text: string) => text.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
 const joined = (items: string[]) => items.join("\n");
 function localDateTime(value: string): string {
@@ -37,10 +39,10 @@ function reviewedFields(candidate: RoeCandidate): ScopeDraft | null {
   } catch { return null; }
 }
 
-export function RoeReviewCard({ workId, completedTurnId }: { workId: string; completedTurnId: string | null }) {
-  const [draft, setDraft] = useState<ScopeDraft>(emptyDraft);
-  const [windowStart, setWindowStart] = useState("");
-  const [windowEnd, setWindowEnd] = useState("");
+export function RoeReviewCard({ workId, completedTurnId, latestTurnSequence, onCandidateChange, previewOnly = false }: { workId: string; completedTurnId: string | null; latestTurnSequence: number | null; onCandidateChange?: (candidate: RoeCandidate | null) => void; previewOnly?: boolean }) {
+  const [draft, setDraft] = useState<ScopeDraft>(() => unsavedByWork.get(workId)?.draft ?? emptyDraft);
+  const [windowStart, setWindowStart] = useState(() => unsavedByWork.get(workId)?.windowStart ?? "");
+  const [windowEnd, setWindowEnd] = useState(() => unsavedByWork.get(workId)?.windowEnd ?? "");
   const [candidate, setCandidate] = useState<RoeCandidate | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -48,12 +50,15 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
   const editGeneration = useRef(0);
   const baseGeneration = useRef(0);
   const displayedCandidateId = useRef<string | null>(null);
+  const staleCandidate = candidate && (candidate.context_turn_sequence === null || latestTurnSequence !== candidate.context_turn_sequence);
+  useEffect(() => { onCandidateChange?.(candidate); }, [candidate, onCandidateChange]);
   useEffect(() => {
     let alive = true;
     const initialGeneration = ++editGeneration.current;
     baseGeneration.current = initialGeneration;
     displayedCandidateId.current = null;
-    setCandidate(null); setDraft(emptyDraft); setWindowStart(""); setWindowEnd(""); setError(""); setLoading(true);
+    const unsaved = unsavedByWork.get(workId);
+    setCandidate(null); setDraft(unsaved?.draft ?? emptyDraft); setWindowStart(unsaved?.windowStart ?? ""); setWindowEnd(unsaved?.windowEnd ?? ""); setError(""); setLoading(true);
     let attempts = 0;
     const timer = window.setInterval(() => { if (++attempts <= 50) void readLatest(); else window.clearInterval(timer); }, 3000);
     async function readLatest() {
@@ -61,7 +66,7 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
       try {
         const value = await latestRoe(workId);
         if (!alive || editGeneration.current !== initialGeneration) return;
-        if (value) {
+        if (value && !unsavedByWork.has(workId)) {
           displayedCandidateId.current = value.id;
           setCandidate(value);
           const fields = reviewedFields(value);
@@ -84,7 +89,7 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
       try {
         const value = await latestRoe(workId);
         if (!alive || editGeneration.current !== baseGeneration.current || !value) return;
-        if (value.id !== displayedCandidateId.current) {
+        if (value.id !== displayedCandidateId.current && !unsavedByWork.has(workId)) {
           displayedCandidateId.current = value.id;
           setCandidate(value);
           const fields = reviewedFields(value);
@@ -98,11 +103,12 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
   }, [workId, completedTurnId]);
   function edit<K extends keyof ScopeDraft>(key: K, value: ScopeDraft[K]) {
     ++editGeneration.current;
-    setDraft(current => ({ ...current, [key]: value }));
+    setDraft(current => { const next = { ...current, [key]: value }; unsavedByWork.set(workId, { draft: next, windowStart, windowEnd }); return next; });
     setCandidate(null);
   }
   function editWindow(start: string, end: string) {
     ++editGeneration.current;
+    unsavedByWork.set(workId, { draft, windowStart: start, windowEnd: end });
     setWindowStart(start); setWindowEnd(end); setCandidate(null);
   }
   async function submit(event: FormEvent) {
@@ -113,6 +119,7 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
       const windows = windowStart || windowEnd ? [[localDateTime(windowStart), localDateTime(windowEnd)] as [string, string]] : draft.authorized_windows;
       const result = await proposeRoe(workId, { ...draft, authorized_windows: windows });
       if (editGeneration.current !== submittedGeneration) return;
+      unsavedByWork.delete(workId);
       setCandidate(result);
       displayedCandidateId.current = result.id;
       const fields = reviewedFields(result);
@@ -122,7 +129,7 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
     finally { setBusy(false); }
   }
   return <article className="roe-card" aria-label="Rules of engagement review">
-    <div className="roe-card-head"><span>RULES OF ENGAGEMENT</span><strong>Review the scope together</strong><p>Fill gaps from the conversation, then prepare an exact local candidate. This does not grant authorization.</p></div>
+    <div className="roe-card-head"><span>RULES OF ENGAGEMENT</span><strong>Review the scope together</strong><p>{previewOnly ? "Visual preview only. The native app performs real scope validation and approval." : "Fill gaps from the conversation, then prepare an exact local candidate. This does not grant authorization."}</p></div>
     {loading ? <p>Loading saved candidate…</p> : <form onSubmit={event => void submit(event)}>
       <div className="roe-card-grid">
         <label>Client <input value={draft.client} onChange={event => edit("client", event.target.value)} required /></label>
@@ -143,8 +150,8 @@ export function RoeReviewCard({ workId, completedTurnId }: { workId: string; com
       <label>Prohibited actions <textarea value={joined(draft.prohibited_actions)} onChange={event => edit("prohibited_actions", lines(event.target.value))} placeholder="One action per line" /></label>
       <label>Permitted actions <textarea value={joined(draft.permitted_actions)} onChange={event => edit("permitted_actions", lines(event.target.value))} placeholder="One action per line" /></label>
       {error && <p className="roe-card-error" role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{busy ? "Validating…" : candidate ? "Revalidate candidate" : "Prepare review candidate"}</button>
+      <button type="submit" disabled={busy}>{busy ? previewOnly ? "Preparing preview…" : "Validating…" : previewOnly ? "Preview candidate" : candidate ? "Revalidate candidate" : "Prepare review candidate"}</button>
     </form>}
-    {candidate && <section className="roe-candidate" aria-label="Exact candidate"><div><span>Candidate {candidate.version}</span><strong>{candidate.source_turn_id && completedTurnId && candidate.source_turn_id !== completedTurnId ? "Older chat suggestion · awaiting refresh" : "Awaiting explicit operator approval"}</strong></div>{candidate.source_turn_id && <p>Suggested from saved chat turn {candidate.source_turn_id} · {candidate.source_workflow_revision}. Check every field; the model cannot approve it.</p>}<p>SHA-256 of the exact reviewed document</p><code>{candidate.sha256}</code><details><summary>Inspect exact RoE JSON</summary><pre>{candidate.document_text}</pre></details><p className="roe-card-windows">Editing any field clears this displayed digest. No sandbox or agent run is started.</p></section>}
+    {candidate && <section className="roe-candidate" aria-label="Exact candidate"><div><span>Candidate {candidate.version}</span><strong>{staleCandidate ? "Needs revalidation after newer chat" : previewOnly ? "Visual preview · no approval" : "Awaiting explicit operator approval"}</strong></div>{candidate.source_turn_id && <p>Suggested from saved chat turn {candidate.source_turn_id} · {candidate.source_workflow_revision}. Check every field; the model cannot approve it.</p>}<p>SHA-256 of the {previewOnly ? "preview" : "exact reviewed"} document</p><code>{candidate.sha256}</code><details><summary>Inspect {previewOnly ? "preview" : "exact RoE"} JSON</summary><pre>{candidate.document_text}</pre></details><p className="roe-card-windows">{staleCandidate ? "A newer chat turn changed the review context. Prepare a new candidate before approval." : "Editing any field clears this displayed digest. No sandbox or agent run is started."}</p></section>}
   </article>;
 }
