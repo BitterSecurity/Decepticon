@@ -5,7 +5,7 @@ mod work;
 use tauri::{Manager, path::BaseDirectory};
 
 fn main() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     #[cfg(windows)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         if let Some(window) = app.get_webview_window("main") {
@@ -60,6 +60,10 @@ fn main() {
             work::work_provision,
             work::work_intake_send,
             work::work_timeline,
+            work::work_roe_propose,
+            work::work_roe_latest,
+            work::work_roe_receipt,
+            work::work_roe_approve,
         ])
         .run(tauri::generate_context!())
         .expect("Decepticon desktop failed to start");
