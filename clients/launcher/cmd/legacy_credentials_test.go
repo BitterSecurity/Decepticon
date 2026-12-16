@@ -57,6 +57,13 @@ func stubBHCEVolumePresence(t *testing.T, presence bhceVolumePresence) {
 	t.Cleanup(func() { bhceNeo4jVolumePresenceFn = orig })
 }
 
+func stubBHCEPostgresVolumePresence(t *testing.T, presence bhceVolumePresence) {
+	t.Helper()
+	orig := bhcePostgresVolumePresenceFn
+	bhcePostgresVolumePresenceFn = func() bhceVolumePresence { return presence }
+	t.Cleanup(func() { bhcePostgresVolumePresenceFn = orig })
+}
+
 func TestEnsureBHCECredentialsFillsMissingAndRotatesDefaults(t *testing.T) {
 	stubBHCEVolumePresence(t, bhceVolumeAbsent)
 	home := t.TempDir()
@@ -445,6 +452,7 @@ func TestBackupLegacyEnvKeepsFirstCopyPrivate(t *testing.T) {
 // password and the JWT key.
 func TestEnsureBHCECredentialsExistingVolumeKeepsFormerDefaults(t *testing.T) {
 	stubBHCEVolumePresence(t, bhceVolumePresent)
+	stubBHCEPostgresVolumePresence(t, bhceVolumePresent)
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)
 	path := filepath.Join(home, ".env")
@@ -470,6 +478,30 @@ func TestEnsureBHCECredentialsExistingVolumeKeepsFormerDefaults(t *testing.T) {
 	}
 	if env["BHCE_JWT_SIGNING_KEY"] == "" {
 		t.Fatal("missing JWT signing key was not generated")
+	}
+}
+
+func TestEnsureBHCECredentialsPostgresPresentNeo4jAbsentPreservesAdmin(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumeAbsent)
+	stubBHCEPostgresVolumePresence(t, bhceVolumePresent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("BHCE_DEFAULT_ADMIN_PASSWORD=DecepticonBhceLocal2026!\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBHCECredentials(env); err != nil {
+		t.Fatal(err)
+	}
+	if got := env["BHCE_DEFAULT_ADMIN_PASSWORD"]; got != "DecepticonBhceLocal2026!" {
+		t.Fatalf("Postgres-backed admin credential rotated to %q", got)
+	}
+	if got := env["BHCE_NEO4J_PASSWORD"]; got == "decepticon-bhce-graph" {
+		t.Fatal("absent Neo4j volume retained the former Neo4j password")
 	}
 }
 

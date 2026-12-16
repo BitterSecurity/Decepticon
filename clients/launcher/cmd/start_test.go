@@ -423,3 +423,31 @@ func TestEnsureOpenShellLoopbackOptInRespectsExplicitValue(t *testing.T) {
 		t.Fatalf("explicit opt-out .env was modified: %q", saved)
 	}
 }
+
+func TestEnsureOpenShellLoopbackOptInProcessOverridesEnvFile(t *testing.T) {
+	for _, test := range []struct{ process, file string }{{"0", "1"}, {"1", "0"}} {
+		t.Run(test.process+"_over_"+test.file, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("DECEPTICON_HOME", home)
+			t.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", test.process)
+			path := filepath.Join(home, ".env")
+			seed := "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=" + test.file + "\n"
+			if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			env := map[string]string{"DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED": test.file}
+			if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+				t.Fatal(err)
+			}
+			if got := os.Getenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"); got != test.process {
+				t.Fatalf("process override changed from %q to %q", test.process, got)
+			}
+			if got := env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"]; got != test.process {
+				t.Fatalf("effective configuration = %q, want process override %q", got, test.process)
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != seed {
+				t.Fatalf("persisted .env changed: %q, %v", got, err)
+			}
+		})
+	}
+}
