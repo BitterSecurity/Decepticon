@@ -9,7 +9,11 @@ import (
 func cgroupMountInfo(t *testing.T, root, mountRoot string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "mountinfo")
-	line := "1 0 0:1 " + mountRoot + " " + root + " rw - cgroup2 cgroup rw\n"
+	fs := "cgroup2"
+	if filepath.Base(root) == "memory" {
+		fs = "cgroup"
+	}
+	line := "1 0 0:1 " + mountRoot + " " + root + " rw - " + fs + " cgroup rw\n"
 	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}

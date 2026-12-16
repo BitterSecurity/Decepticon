@@ -46,6 +46,15 @@ corrections. No release or deployment is implied.
   `go mod verify`, focused tests, and `go test ./... -count=1` passed after
   the update. Windows amd64 `go test -c` cross-compilation passed for
   `./internal/infracontrol` and `./cmd`; the binaries were not run.
+- Hosted Ubuntu Launcher at `638561fc` failed the matching admin test with
+  `cannot measure cgroup memory ... incomplete cgroup memory data`. The
+  process cgroup path was being appended to the mount point without accounting
+  for the cgroup mount root. A failing fixture was committed first. The fix
+  maps the process path through `/proc/self/mountinfo`, then checks the visible
+  process node and ancestors. Focused tests, full `go test ./... -count=1`,
+  Windows amd64 `go test -c` for `internal/infracontrol`, and diff check passed
+  locally. The Windows test binary was removed without execution. A mount or
+  membership that cannot be mapped still fails closed. Hosted rerun is pending.
 - `go test ./...` in `clients/launcher`: exit 0 across all packages.
 - Current-head focused `go test ./internal/infracontrol -count=1`: pass.
   Failing regression commit `83d97f23` measured `probed=false error=<nil>`

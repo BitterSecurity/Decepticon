@@ -61,7 +61,7 @@ func verifyBHCEAdminDigest(method, encoded, secret string) error {
 	}
 	free := available.Available
 	if runtime.GOOS == "linux" {
-		cgroupFree, err := bhceCgroupMemoryAvailable("/sys/fs/cgroup", "/proc/self/cgroup")
+		cgroupFree, err := bhceCgroupMemoryAvailable("/sys/fs/cgroup", "/proc/self/cgroup", "/proc/self/mountinfo")
 		if err != nil {
 			return fmt.Errorf("cannot measure cgroup memory for BHCE admin verification: %w", err)
 		}
@@ -79,7 +79,7 @@ func verifyBHCEAdminDigest(method, encoded, secret string) error {
 	return nil
 }
 
-func bhceCgroupMemoryAvailable(root, membershipPath string) (uint64, error) {
+func bhceCgroupMemoryAvailable(root, membershipPath, mountinfoPath string) (uint64, error) {
 	membership, err := os.ReadFile(membershipPath)
 	if err != nil {
 		return 0, fmt.Errorf("read cgroup membership: %w", err)
@@ -112,8 +112,42 @@ func bhceCgroupMemoryAvailable(root, membershipPath string) (uint64, error) {
 		base = filepath.Join(root, "memory")
 		limitName, usageName = "memory.limit_in_bytes", "memory.usage_in_bytes"
 	}
+	mountinfo, err := os.ReadFile(mountinfoPath)
+	if err != nil {
+		return 0, fmt.Errorf("read cgroup mount: %w", err)
+	}
+	mountRoot := ""
+	for _, line := range strings.Split(strings.TrimSpace(string(mountinfo)), "\n") {
+		sides := strings.SplitN(line, " - ", 2)
+		if len(sides) != 2 {
+			continue
+		}
+		left, right := strings.Fields(sides[0]), strings.Fields(sides[1])
+		if len(left) < 5 || len(right) < 1 || left[4] != base {
+			continue
+		}
+		if controller == "v2" && right[0] != "cgroup2" || controller == "v1" && right[0] != "cgroup" {
+			continue
+		}
+		if mountRoot != "" {
+			return 0, fmt.Errorf("ambiguous cgroup mount")
+		}
+		mountRoot = left[3]
+	}
+	if mountRoot == "" || !strings.HasPrefix(mountRoot, "/") || strings.Contains(mountRoot, "..") {
+		return 0, fmt.Errorf("cgroup memory mount unavailable")
+	}
+	group = filepath.Clean(group)
+	mountRoot = filepath.Clean(mountRoot)
+	if group != mountRoot && mountRoot != "/" && !strings.HasPrefix(group, mountRoot+"/") {
+		return 0, fmt.Errorf("cgroup process is outside memory mount")
+	}
+	relativeGroup := strings.TrimPrefix(group, mountRoot)
+	if mountRoot == "/" {
+		relativeGroup = group
+	}
 	free := uint64(math.MaxUint64)
-	for relative := strings.TrimPrefix(filepath.Clean(group), "/"); ; relative = filepath.Dir(relative) {
+	for relative := strings.TrimPrefix(relativeGroup, "/"); ; relative = filepath.Dir(relative) {
 		dir := filepath.Join(base, relative)
 		limitData, limitErr := os.ReadFile(filepath.Join(dir, limitName))
 		usageData, usageErr := os.ReadFile(filepath.Join(dir, usageName))
