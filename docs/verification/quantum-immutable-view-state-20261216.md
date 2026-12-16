@@ -7,7 +7,8 @@ This follow-up replaces its registry-only CAS entry point with
 `begin_publication`. The transaction advances the registry head and records
 the operation key, validated manifest of supplied views, digest and pending intent
 together. A second mutation is rejected while a publication is pending.
-An exact operation-key retry can resume only the current pending revision.
+`read_pending` returns the current pending registry, manifest and operation key
+after a restart. An exact operation-key retry can resume only that revision.
 After ready, it returns `AlreadyReady`; once a newer head exists, the old
 operation is rejected instead of returning a historical registry as current.
 

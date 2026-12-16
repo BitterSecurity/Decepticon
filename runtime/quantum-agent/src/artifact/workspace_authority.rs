@@ -186,6 +186,13 @@ pub struct ReadyPublication {
 }
 
 #[derive(Clone, Debug)]
+pub struct PendingPublication {
+    pub snapshot: Snapshot,
+    pub manifest: ViewManifest,
+    pub operation_key: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct PreparedView {
     pub relative_path: String,
     pub content: Vec<u8>,
@@ -498,6 +505,39 @@ impl Authority {
             manifest,
         }))
     }
+
+    pub async fn read_pending(
+        &self,
+        key: &WorkspaceKey,
+    ) -> Result<Option<PendingPublication>, String> {
+        let row = self.client.query_opt(
+            "SELECT p.revision, p.registry, p.manifest, p.manifest_sha256, o.operation_key
+             FROM decepticon_artifact_publication p
+             JOIN decepticon_artifact_workspace w USING (installation_id, engagement_id, workspace_path)
+             JOIN decepticon_artifact_operation o ON o.installation_id=p.installation_id
+               AND o.engagement_id=p.engagement_id AND o.workspace_path=p.workspace_path AND o.revision=p.revision
+             WHERE p.installation_id=$1 AND p.engagement_id=$2 AND p.workspace_path=$3
+               AND p.status='pending' AND p.revision=w.revision",
+            &[&key.installation_id, &key.engagement_id, &key.workspace_path],
+        ).await.map_err(db_error)?;
+        row.map(|row| {
+            let revision: i64 = row.get(0);
+            let raw: String = row.get(2);
+            let views = serde_json::from_str(&raw)
+                .map_err(|error| format!("Invalid pending artifact manifest: {error}"))?;
+            let manifest = ViewManifest::new(views)?;
+            let digest: String = row.get(3);
+            if manifest.digest != digest {
+                return Err("Pending artifact publication digest mismatch".into());
+            }
+            Ok(PendingPublication {
+                snapshot: decode(revision, row.get(1))?,
+                manifest,
+                operation_key: row.get(4),
+            })
+        })
+        .transpose()
+    }
 }
 
 fn decode(revision: i64, value: String) -> Result<Snapshot, String> {
@@ -696,6 +736,11 @@ mod tests {
             begin,
             BeginPublication::Pending(snapshot) if snapshot.revision == 2
         ));
+        let pending = second.read_pending(&key).await.unwrap().unwrap();
+        assert_eq!(pending.snapshot.revision, 2);
+        assert_eq!(pending.snapshot.registry, next);
+        assert_eq!(pending.operation_key, "op-a");
+        assert_eq!(&pending.manifest, views.manifest());
         assert!(
             second
                 .begin_publication(&key, 2, "op-b", &base, views.manifest())
@@ -738,6 +783,7 @@ mod tests {
             .await
             .unwrap();
         let ready = second.read_ready(&key).await.unwrap().unwrap();
+        assert!(second.read_pending(&key).await.unwrap().is_none());
         assert_eq!(ready.snapshot.revision, 2);
         assert_eq!(ready.snapshot.registry, next);
         assert_eq!(&ready.manifest, views.manifest());

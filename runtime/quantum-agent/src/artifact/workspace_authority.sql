@@ -41,3 +41,7 @@ CREATE TABLE IF NOT EXISTS decepticon_artifact_publication (
         (installation_id, engagement_id, workspace_path)
         ON DELETE RESTRICT
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS decepticon_artifact_operation_revision_idx
+    ON decepticon_artifact_operation
+    (installation_id, engagement_id, workspace_path, revision);
