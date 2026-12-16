@@ -56,6 +56,10 @@ impl WorkAdmissionSource {
         &self.claim.intent.work_id
     }
 
+    pub(crate) fn original_observation(&self) -> &WorkSandboxObservation {
+        &self.original
+    }
+
     pub async fn initial_receipt(&self) -> OpenShellAdmission {
         self.receipt.lock().await.clone()
     }

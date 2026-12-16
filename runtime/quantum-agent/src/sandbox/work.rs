@@ -1,16 +1,20 @@
 //! Work-owned OpenShell namespace and sandbox provisioning boundary.
-//! This module is not connected to a run, daemon transport, or tool caller.
+//! The work binding is process-local and has no desktop or graph caller yet.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use chrono::Utc;
 use openshell_sdk::{ListOptions, OpenShellClient, SandboxRef, WorkspaceRef};
 
 use super::admission::{VerifiedRuntime, verify_live_runtime};
+use super::client::SandboxDaemonClient;
+use super::daemon::start_managed_daemon_in_sandbox;
 use super::policy::compiled_to_proto;
 use super::provision::{RPC_TIMEOUT, await_ready, create_request, get_sandbox};
 use super::roe::{PolicyOptions, read_workspace_policy, sandbox_binding_digest};
-use crate::work_store::{WorkId, WorkSandboxIdentity, WorkStore};
+use super::transport::{OpenShellAdmission, OpenShellTransport};
+use super::work_admission::WorkAdmissionSource;
+use crate::work_store::{ClaimedWorkRun, WorkId, WorkSandboxIdentity, WorkStore};
 
 const WORK_LABEL: &str = "decepticon-work-id";
 const OWNER_LABEL: &str = "decepticon-owner-nonce";
@@ -45,6 +49,154 @@ pub enum WorkSandboxInventory {
 pub struct WorkSandboxObservation {
     pub identity: WorkSandboxIdentity,
     pub runtime: VerifiedRuntime,
+}
+
+pub struct WorkBinding {
+    pub source: Arc<WorkAdmissionSource>,
+    pub transport: Arc<OpenShellTransport>,
+    pub daemon: Arc<SandboxDaemonClient>,
+    pub sandbox_name: String,
+}
+
+fn daemon_receipt_matches(
+    receipt: &OpenShellAdmission,
+    workspace: &str,
+    approval_hash: &str,
+    binding_id: &str,
+    now: f64,
+) -> bool {
+    receipt.ready
+        && receipt.expires_at > now
+        && receipt.workspace == workspace
+        && receipt.approval_hash == approval_hash
+        && receipt.binding_id == binding_id
+}
+
+impl WorkBinding {
+    pub async fn attach(
+        store: WorkStore,
+        resolver: Arc<WorkSandboxResolver>,
+        claim: ClaimedWorkRun,
+    ) -> Result<Self, String> {
+        let result = Self::attach_current(&store, &resolver, &claim).await;
+        if result.is_err() {
+            store
+                .mark_claim_attention(&claim.intent.work_id, &claim.intent.id, &claim.generation)
+                .await
+                .map_err(|error| {
+                    format!("Work binding failed and run attention could not be recorded: {error}")
+                })?;
+        }
+        result
+    }
+
+    async fn attach_current(
+        store: &WorkStore,
+        resolver: &Arc<WorkSandboxResolver>,
+        claim: &ClaimedWorkRun,
+    ) -> Result<Self, String> {
+        let current = store
+            .claimed_run_at(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                Utc::now(),
+            )
+            .await
+            .map_err(|_| "Work run claim changed or expired".to_string())?;
+        if current != *claim {
+            return Err("Work run claim changed".into());
+        }
+        resolver.ensure_approved(store, claim).await?;
+        let current = store
+            .claimed_run_at(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                Utc::now(),
+            )
+            .await
+            .map_err(|_| "Work run claim changed or expired".to_string())?;
+        if current != *claim {
+            return Err("Work run claim changed".into());
+        }
+        let source =
+            WorkAdmissionSource::attach(store.clone(), resolver.clone(), claim.clone()).await?;
+        let observation = source.original_observation();
+        let identity = &observation.identity;
+        let path = identity
+            .window
+            .snapshot
+            .canonical_workspace
+            .to_str()
+            .ok_or("Work workspace path is not UTF-8")?;
+        let policy = read_workspace_policy(path, &resolver.options)?;
+        if policy.approval_hash != claim.intent.roe_sha256
+            || policy.compiled.canonical_hash != claim.intent.policy_sha256
+        {
+            return Err("Work policy does not match claimed run".into());
+        }
+        let workspace = identity.openshell_workspace.clone();
+        let sandbox_name = identity.sandbox_name.clone();
+        let approval_hash = claim.intent.roe_sha256.clone();
+        let binding_id = format!("work-run-{}-{}", claim.intent.id, claim.generation);
+        let guard_source = source.clone();
+        let guard_workspace = workspace.clone();
+        let guard_hash = approval_hash.clone();
+        let guard = move || {
+            let source = guard_source.clone();
+            let workspace = guard_workspace.clone();
+            let approval_hash = guard_hash.clone();
+            let binding_id = binding_id.clone();
+            async move {
+                let mut receipt = (source.current_reader())().await?;
+                let now = Utc::now().timestamp_millis() as f64 / 1000.0;
+                if receipt.expires_at <= now {
+                    receipt = (source.renew_reader())().await?;
+                }
+                if !daemon_receipt_matches(
+                    &receipt,
+                    &workspace,
+                    &approval_hash,
+                    &binding_id,
+                    Utc::now().timestamp_millis() as f64 / 1000.0,
+                ) {
+                    return Err("Work daemon admission changed or expired".into());
+                }
+                Ok(())
+            }
+        };
+        start_managed_daemon_in_sandbox(
+            &resolver.client,
+            &workspace,
+            &sandbox_name,
+            &policy.approved_roe,
+            &approval_hash,
+            guard,
+        )
+        .await?;
+        let current = (source.current_reader())().await?;
+        if current.expires_at <= Utc::now().timestamp_millis() as f64 / 1000.0 {
+            return Err("Work admission expired after daemon readiness".into());
+        }
+        let transport = Arc::new(
+            OpenShellTransport::new(
+                resolver.client.clone(),
+                sandbox_name.clone(),
+                current,
+                source.current_reader(),
+                Some(source.renew_reader()),
+            )
+            .await?,
+        );
+        let daemon = Arc::new(SandboxDaemonClient::new(transport.clone()));
+        Ok(Self {
+            source,
+            transport,
+            daemon,
+            sandbox_name,
+        })
+    }
 }
 
 impl WorkSandboxResolver {
@@ -120,13 +272,13 @@ impl WorkSandboxResolver {
         &self.image
     }
 
-    /// Not wired to chat or tools. A future trusted run grant must gate calls
-    /// to this method; its result is only an observed runtime, not a capability.
+    /// Provision only while this exact claimed run remains current.
     pub(crate) async fn ensure_approved(
         &self,
         store: &WorkStore,
-        id: &WorkId,
+        claim: &ClaimedWorkRun,
     ) -> Result<VerifiedRuntime, String> {
+        let id = &claim.intent.work_id;
         let identity = store
             .sandbox_identity_at(id, Utc::now())
             .await
@@ -149,12 +301,12 @@ impl WorkSandboxResolver {
             &policy.compiled.canonical_hash,
             &policy.approval_hash,
         )?;
-        self.check_current(store, id, &identity).await?;
+        self.check_claim_current(store, claim, &identity).await?;
         if matches!(
             self.inspect(&identity).await?,
             WorkSandboxInventory::MissingWorkspace
         ) {
-            self.check_current(store, id, &identity).await?;
+            self.check_claim_current(store, claim, &identity).await?;
             let result = tokio::time::timeout(
                 RPC_TIMEOUT,
                 self.client
@@ -163,7 +315,7 @@ impl WorkSandboxResolver {
             .await;
             // A timeout or conflict has an unknown outcome. Inventory decides.
             if !matches!(result, Ok(Ok(_))) {
-                self.check_current(store, id, &identity).await?;
+                self.check_claim_current(store, claim, &identity).await?;
                 if matches!(
                     self.inspect(&identity).await?,
                     WorkSandboxInventory::MissingWorkspace
@@ -172,7 +324,7 @@ impl WorkSandboxResolver {
                 }
             }
         }
-        self.check_current(store, id, &identity).await?;
+        self.check_claim_current(store, claim, &identity).await?;
         let inventory = self.inspect(&identity).await?;
         if matches!(inventory, WorkSandboxInventory::MissingWorkspace) {
             return Err("OpenShell work workspace is missing".into());
@@ -186,14 +338,15 @@ impl WorkSandboxResolver {
                 compiled.clone(),
             )?;
             request.labels.extend(owner_labels(&identity));
-            self.check_current(store, id, &identity).await?;
+            self.check_claim_current(store, claim, &identity).await?;
             let mut grpc =
                 self.client.raw_grpc_fresh().await.map_err(|_| {
                     "OpenShell sandbox creation authentication unavailable".to_string()
                 })?;
+            self.check_claim_current(store, claim, &identity).await?;
             let outcome = tokio::time::timeout(RPC_TIMEOUT, grpc.create_sandbox(request)).await;
             if !matches!(outcome, Ok(Ok(_))) {
-                self.check_current(store, id, &identity).await?;
+                self.check_claim_current(store, claim, &identity).await?;
                 if !matches!(
                     self.inspect(&identity).await?,
                     WorkSandboxInventory::Existing(_)
@@ -208,7 +361,7 @@ impl WorkSandboxResolver {
             )
             .await?;
         }
-        self.check_current(store, id, &identity).await?;
+        self.check_claim_current(store, claim, &identity).await?;
         if !matches!(
             self.inspect(&identity).await?,
             WorkSandboxInventory::Existing(_)
@@ -224,7 +377,7 @@ impl WorkSandboxResolver {
             &compiled,
         )
         .await?;
-        self.check_current(store, id, &identity).await?;
+        self.check_claim_current(store, claim, &identity).await?;
         self.check_image(&identity).await?;
         if !matches!(
             self.inspect(&identity).await?,
@@ -234,8 +387,31 @@ impl WorkSandboxResolver {
         }
         // The image and inventory reads above are asynchronous. The approval
         // or window can change while either read is in flight.
-        self.check_current(store, id, &identity).await?;
+        self.check_claim_current(store, claim, &identity).await?;
         Ok(runtime)
+    }
+
+    async fn check_claim_current(
+        &self,
+        store: &WorkStore,
+        claim: &ClaimedWorkRun,
+        identity: &WorkSandboxIdentity,
+    ) -> Result<(), String> {
+        self.check_current(store, &claim.intent.work_id, identity)
+            .await?;
+        let current = store
+            .claimed_run_at(
+                &claim.intent.work_id,
+                &claim.intent.id,
+                &claim.generation,
+                Utc::now(),
+            )
+            .await
+            .map_err(|_| "Work run claim changed or expired".to_string())?;
+        if current != *claim {
+            return Err("Work run claim changed".into());
+        }
+        Ok(())
     }
 
     async fn check_image(&self, identity: &WorkSandboxIdentity) -> Result<(), String> {
@@ -378,7 +554,67 @@ fn classify_sandbox_metadata<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_sandbox_metadata, owner_labels, require_pinned_image};
+    use super::{
+        classify_sandbox_metadata, daemon_receipt_matches, owner_labels, require_pinned_image,
+    };
+    use crate::sandbox::transport::OpenShellAdmission;
+
+    #[test]
+    fn daemon_receipt_requires_exact_unexpired_work_binding() {
+        let mut receipt = OpenShellAdmission {
+            binding_id: "work-run-intent-generation".into(),
+            sandbox_id: "sandbox-id".into(),
+            workspace: "work-space".into(),
+            runtime_generation: "runtime".into(),
+            approval_hash: "roe-hash".into(),
+            effective_policy_hash: "policy-hash".into(),
+            expires_at: 100.0,
+            ready: true,
+        };
+        assert!(daemon_receipt_matches(
+            &receipt,
+            "work-space",
+            "roe-hash",
+            "work-run-intent-generation",
+            99.0
+        ));
+        assert!(!daemon_receipt_matches(
+            &receipt,
+            "work-space",
+            "roe-hash",
+            "work-run-intent-generation",
+            100.0
+        ));
+        assert!(!daemon_receipt_matches(
+            &receipt,
+            "other-space",
+            "roe-hash",
+            "work-run-intent-generation",
+            99.0
+        ));
+        assert!(!daemon_receipt_matches(
+            &receipt,
+            "work-space",
+            "other-hash",
+            "work-run-intent-generation",
+            99.0
+        ));
+        assert!(!daemon_receipt_matches(
+            &receipt,
+            "work-space",
+            "roe-hash",
+            "other-binding",
+            99.0
+        ));
+        receipt.ready = false;
+        assert!(!daemon_receipt_matches(
+            &receipt,
+            "work-space",
+            "roe-hash",
+            "work-run-intent-generation",
+            99.0
+        ));
+    }
     use crate::work_store::{
         WorkAdmissionSnapshot, WorkId, WorkSandboxIdentity, WorkWindowObservation,
     };
