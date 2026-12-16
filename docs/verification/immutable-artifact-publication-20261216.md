@@ -14,6 +14,12 @@ The first committed test run failed 2/2 because `put_immutable` was absent. A la
 
 After approved PRs #1395 and #1400 merged, this draft merged `main` at `2436796b` without rewriting its branch. The conflicts were confined to `AGENTS.md` and `CHAGELOG.md`; both histories and instructions were retained. On the combined source, the immutable publication and daemon-client Python tests passed 35/35 using `uv run --locked --extra openshell`, and the focused Rust daemon-client test passed 1/1 through `scripts/dev-rust.sh --focused` and the shared build slot. These checks do not replace the live OpenShell and GCS gates below.
 
+The first CI run on that merge stopped at `ruff format --check` because the
+merged test fixture needed formatting. After formatting that file, local
+`make ci-lint` passed across the repository: Ruff check and format passed,
+and BasedPyright reported 0 errors and 1,031 warnings. The current head still
+needs its own hosted check result.
+
 ## Integration gates
 
 Python `_snapshot` selects the create-only method when the trusted default backend is an admitted `OpenShellSandbox`. If a CompositeBackend route captures the specific artifact path, publication returns `unsupported` and materialization fails; it cannot fall back to generic upload. Route matching checks both an exact route root and the slash-delimited prefix, matching Deep Agents' CompositeBackend semantics. The SaaS HTTP daemon remains on its existing generic upload path to avoid an immediate artifact outage, so its partial-final risk is unresolved. Cloud Storage FUSE does not support hard links and does not promise POSIX atomic rename ([overview](https://docs.cloud.google.com/storage/docs/cloud-storage-fuse/overview)). The silo needs an authorized native Cloud Storage create with `ifGenerationMatch=0`, mapped from trusted provisioner bucket/object metadata, then a read/hash on HTTP 412 to distinguish identical retry from conflict ([preconditions](https://docs.cloud.google.com/storage/docs/request-preconditions)). A generic-upload fallback must never be used for the admitted OpenShell route.
