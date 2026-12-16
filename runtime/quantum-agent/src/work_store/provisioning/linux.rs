@@ -55,16 +55,18 @@ impl PublishedWorkPaths {
         let fd = openat(
             &plan,
             "roe.json",
-            OFlags::RDONLY | OFlags::NOFOLLOW,
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK,
             Mode::empty(),
         )
         .map_err(|_| WorkStoreError::NeedsAttention)?;
-        let mut file = File::from(fd);
-        if file.metadata()?.len() != bytes.len() as u64 {
+        let file = File::from(fd);
+        let metadata = file.metadata()?;
+        if !metadata.is_file() || metadata.len() != bytes.len() as u64 {
             return Err(WorkStoreError::NeedsAttention);
         }
         let mut actual = Vec::new();
-        file.read_to_end(&mut actual)?;
+        file.take((bytes.len() as u64).saturating_add(1))
+            .read_to_end(&mut actual)?;
         if actual != bytes {
             return Err(WorkStoreError::NeedsAttention);
         }

@@ -669,4 +669,57 @@ mod tests {
             WorkState::NeedsAttention
         );
     }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn fifo_projection_is_rejected_without_blocking() {
+        if std::env::var_os("DECEPTICON_ROE_FIFO_CHILD").is_some() {
+            let (home, store, id) = ready().await;
+            let candidate = store.propose_roe_draft(&id, &draft()).await.unwrap();
+            let plan = home.path().join("workspace").join(id.as_str()).join("plan");
+            std::fs::create_dir(&plan).unwrap();
+            let plan_fd = std::fs::File::open(&plan).unwrap();
+            rustix::fs::mkfifoat(&plan_fd, "roe.json", rustix::fs::Mode::from_raw_mode(0o600))
+                .unwrap();
+            assert!(matches!(
+                store
+                    .approve_roe(&id, &candidate.id, &candidate.sha256)
+                    .await,
+                Err(WorkStoreError::NeedsAttention)
+            ));
+            assert_eq!(
+                store.get(&id).await.unwrap().unwrap().state,
+                WorkState::NeedsAttention
+            );
+            return;
+        }
+
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("fifo_projection_is_rejected_without_blocking")
+            .env("DECEPTICON_ROE_FIFO_CHILD", "1")
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                let output = child.wait_with_output().unwrap();
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                assert!(status.success(), "child failed: {stdout}\n{stderr}");
+                assert!(stdout.contains("1 passed"), "test was not run: {stdout}");
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                child.kill().unwrap();
+                let output = child.wait_with_output().unwrap();
+                panic!(
+                    "FIFO publication blocked: {}",
+                    String::from_utf8_lossy(&output.stdout)
+                );
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
 }
