@@ -66,7 +66,7 @@ pub struct WorkToolScope {
 }
 
 impl WorkToolScope {
-    pub const GRAPH_WORKSPACE: &'static str = "/workspace";
+    pub const GRAPH_WORKSPACE: &'static str = crate::workspace::WORK_GRAPH_WORKSPACE;
 
     pub fn new(binding: Arc<WorkBinding>) -> Self {
         Self { binding }

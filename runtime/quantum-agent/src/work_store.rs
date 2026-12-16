@@ -25,6 +25,7 @@ mod observed_run;
 mod provisioning;
 mod roe;
 mod run_event;
+mod run_input;
 mod run_intent;
 mod server_lease;
 #[cfg(windows)]
