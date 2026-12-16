@@ -32,19 +32,21 @@ def test_merge_order_preserves_history_and_is_idempotent():
         row(10),
         row(9, "2026-12-15T07:45:51Z"),
     ]
-    output, added = sync.generate(original, rows)
+    output, added, corrected = sync.generate(original, rows)
     assert added == [12, 11]
+    assert corrected == []
     assert output.index("[PR #12]") < output.index("[PR #11]") < output.index("[PR #10]")
     assert output.endswith("## [1.4.0]\nHistory.\n")
-    assert sync.generate(output, rows) == (output, [])
+    assert sync.generate(output, rows) == (output, [], [])
 
 
 def test_skips_labeled_and_unmerged_prs():
-    output, added = sync.generate(
+    output, added, corrected = sync.generate(
         "## [Unreleased]\n\n", [row(20, labels=("skip-changelog",)), row(21, merged=None)]
     )
     assert output == "## [Unreleased]\n\n"
     assert added == []
+    assert corrected == []
 
 
 def test_rejects_malformed_heading_and_untrusted_url():
@@ -57,10 +59,45 @@ def test_rejects_malformed_heading_and_untrusted_url():
 
 
 def test_normalizes_title_without_changing_existing_text():
-    output, added = sync.generate(
+    output, added, corrected = sync.generate(
         "## [Unreleased]\n\nold\n", [row(40, title="Fix  [scope]\n and  path")]
     )
     assert added == [40]
+    assert corrected == []
     assert "Fix  " not in output
     assert "\\[scope\\] and path" in output
     assert output.endswith("old\n")
+
+
+def test_corrects_only_merged_unreleased_proposals_and_preserves_exact_history():
+    original = (
+        "# History\n\n## [Unreleased]\n\n"
+        "- Proposed old work ([PR #50](https://github.com/BitterSecurity/Decepticon/pull/50)): detail.\n"
+        "- Proposed still open ([PR #51](https://github.com/BitterSecurity/Decepticon/pull/51)).\n"
+        "- Proposed excluded ([PR #52](https://github.com/BitterSecurity/Decepticon/pull/52)).\n"
+        "\n## [1.4.0]\n"
+        "- Proposed released ([PR #53](https://github.com/BitterSecurity/Decepticon/pull/53)).\n"
+    )
+    rows = [
+        row(50, merged="2026-12-01T12:00:00Z"),
+        row(51, merged=None),
+        row(52, labels=("skip-changelog",)),
+        row(53),
+    ]
+    changes = sync.generate(original, rows)
+    assert changes.added == []
+    assert changes.corrected == [50]
+    assert changes.text == original.replace("- Proposed old work ", "- Merged old work ")
+    assert changes.text.count("[PR #50]") == 1
+    assert sync.generate(changes.text, rows) == (changes.text, [], [])
+
+
+def test_corrects_existing_entry_without_adding_it_twice():
+    original = (
+        "## [Unreleased]\n\n"
+        "- Proposed current work ([PR #60](https://github.com/BitterSecurity/Decepticon/pull/60)).\n"
+    )
+    changes = sync.generate(original, [row(60)])
+    assert changes.added == []
+    assert changes.corrected == [60]
+    assert changes.text == original.replace("- Proposed ", "- Merged ")

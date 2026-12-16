@@ -13,11 +13,18 @@ import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 BASELINE = "2026-12-15T07:45:51Z"  # #1357, when automatic tracking was introduced
 HEADING = "## [Unreleased]"
 MARKER = re.compile(r"\[PR #(\d+)\]\(")
+PROPOSED = re.compile(r"^- Proposed .*?\[PR #(\d+)\]\(")
+
+
+class Changes(NamedTuple):
+    text: str
+    added: list[int]
+    corrected: list[int]
 
 
 def merged_prs(repo: str) -> list[dict[str, Any]]:
@@ -40,10 +47,32 @@ def merged_prs(repo: str) -> list[dict[str, Any]]:
     return rows
 
 
-def generate(text: str, rows: list[dict[str, Any]]) -> tuple[str, list[int]]:
+def generate(text: str, rows: list[dict[str, Any]]) -> Changes:
     if text.count(HEADING) != 1 or len(re.findall(r"^## \[Unreleased\]$", text, re.M)) != 1:
         raise ValueError("expected exactly one standalone Unreleased heading")
     known = {int(number) for number in MARKER.findall(text)}
+    heading_end = text.index(HEADING) + len(HEADING)
+    if text[heading_end : heading_end + 1] != "\n":
+        raise ValueError("Unreleased heading must end with a newline")
+    next_section = re.search(r"^## ", text[heading_end + 1 :], re.M)
+    section_end = heading_end + 1 + next_section.start() if next_section else len(text)
+    merged_numbers = {
+        int(row["number"])
+        for row in rows
+        if row.get("mergedAt")
+        and "skip-changelog"
+        not in {
+            label["name"] if isinstance(label, dict) else label for label in row.get("labels", [])
+        }
+    }
+    corrected = []
+    lines = text[heading_end + 1 : section_end].splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        match = PROPOSED.match(line)
+        if match and (number := int(match.group(1))) in merged_numbers:
+            lines[index] = line.replace("- Proposed ", "- Merged ", 1)
+            corrected.append(number)
+    text = text[: heading_end + 1] + "".join(lines) + text[section_end:]
     eligible = []
     for row in rows:
         merged = row.get("mergedAt")
@@ -67,14 +96,13 @@ def generate(text: str, rows: list[dict[str, Any]]) -> tuple[str, list[int]]:
         known.add(number)
     eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
     if not eligible:
-        return text, []
-    heading_end = text.index(HEADING) + len(HEADING)
-    if text[heading_end : heading_end + 1] != "\n":
-        raise ValueError("Unreleased heading must end with a newline")
+        return Changes(text, [], corrected)
     insertion = "\n".join(item[2] for item in eligible) + "\n"
-    return text[: heading_end + 1] + "\n" + insertion + text[heading_end + 1 :].lstrip("\n"), [
-        item[1] for item in eligible
-    ]
+    return Changes(
+        text[: heading_end + 1] + "\n" + insertion + text[heading_end + 1 :].lstrip("\n"),
+        [item[1] for item in eligible],
+        corrected,
+    )
 
 
 def main() -> None:
@@ -86,10 +114,11 @@ def main() -> None:
     path = Path(__file__).resolve().parents[2] / "CHAGELOG.md"
     rows = json.loads(args.input.read_text()) if args.input else merged_prs(args.repo)
     original = path.read_text()
-    output, numbers = generate(original, rows)
-    if not args.check and output != original:
-        path.write_text(output)
-    print(f"pending changelog entries: {numbers}")
+    changes = generate(original, rows)
+    if not args.check and changes.text != original:
+        path.write_text(changes.text)
+    print(f"pending changelog entries: {changes.added}")
+    print(f"pending merged-status corrections: {changes.corrected}")
 
 
 if __name__ == "__main__":
