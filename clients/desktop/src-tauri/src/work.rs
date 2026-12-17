@@ -159,6 +159,16 @@ pub(crate) struct IntakeTurnView {
 }
 
 impl WorkRuntime {
+    pub(crate) async fn has_child(&self) -> bool {
+        self.child.lock().await.as_mut().is_some_and(|owned| {
+            owned
+                .child
+                .try_wait()
+                .ok()
+                .is_none_or(|status| status.is_none())
+        })
+    }
+
     pub(crate) fn new(binary: PathBuf, home: PathBuf) -> Self {
         Self {
             binary,
@@ -179,7 +189,12 @@ impl WorkRuntime {
         std::fs::create_dir_all(&self.home).map_err(|_| "Cannot create private work directory")?;
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|_| "Cannot create local work secret")?;
-        let mut child = Command::new(&self.binary)
+        let model_environment = crate::model_settings::child_environment()?;
+        let mut command = Command::new(&self.binary);
+        if let Some(environment) = model_environment {
+            command.envs(environment);
+        }
+        let mut child = command
             .arg("--home")
             .arg(&self.home)
             .arg("--port")

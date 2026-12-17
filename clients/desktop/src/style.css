@@ -61,3 +61,14 @@ button,textarea{font:inherit}button{cursor:pointer}
 .roe-context-transcript p:last-child{margin-bottom:0}
 @media(max-width:720px){.roe-form-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.roe-card{background:#f6f8fb;backdrop-filter:none}}
+.model-shade { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: rgba(5, 8, 15, .55); backdrop-filter: blur(12px); }
+.model-panel { width: min(100%, 480px); max-height: min(90vh, 700px); overflow: auto; padding: 28px; border: 1px solid rgba(255,255,255,.24); border-radius: 24px; background: rgba(21, 27, 38, .94); color: white; box-shadow: 0 24px 75px rgba(0,0,0,.4); }
+.model-panel header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.model-panel h2 { margin: 8px 0; font-size: 24px; }
+.model-panel p { line-height: 1.5; color: #c8cdd5; }
+.model-panel header button { border: 0; background: transparent; color: white; font-size: 28px; cursor: pointer; }
+.model-panel form { display: grid; gap: 17px; margin-top: 20px; }
+.model-panel label { display: grid; gap: 7px; font-size: 13px; color: #d5dae2; }
+.model-panel input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 11px; border: 1px solid #647080; background: #161c26; color: white; font: inherit; }
+.model-panel form button { padding: 12px 18px; border: 0; border-radius: 12px; background: #b84150; color: white; font: inherit; cursor: pointer; }
+.model-panel form button:disabled { opacity: .55; cursor: default; }
