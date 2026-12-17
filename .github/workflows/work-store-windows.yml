@@ -1,0 +1,68 @@
+name: WorkStore Windows verification
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/work-store-windows.yml
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: Exact Decepticon commit to verify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  work-store-windows:
+    name: WorkStore Windows (exact commit)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha }}
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_BUILD_JOBS: "4"
+    steps:
+      - name: Validate requested commit
+        shell: pwsh
+        run: |
+          if ($env:TARGET_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'target_sha must be a full lowercase commit SHA'
+          }
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - name: Confirm checkout identity
+        shell: pwsh
+        run: |
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:TARGET_SHA) {
+            throw "checkout does not match requested commit: $actual"
+          }
+          Write-Host "Testing Decepticon commit $actual on Windows"
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100 --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed' }
+      - name: Verify Windows runner setup
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          cargo +1.100 --version
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Cargo setup failed' }
+      - name: Test WorkStore and repeat concurrent initialization
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: runtime/quantum-agent
+        shell: pwsh
+        run: |
+          cargo +1.100 test --locked -p decepticon-quantum-runtime --test work_store
+          if ($LASTEXITCODE -ne 0) { throw 'WorkStore test suite failed' }
+          for ($attempt = 1; $attempt -le 25; $attempt++) {
+            cargo +1.100 test --locked -p decepticon-quantum-runtime --test work_store concurrent_open_serializes_initial_schema_creation -- --exact
+            if ($LASTEXITCODE -ne 0) { throw "Concurrent initialization failed on attempt $attempt" }
+          }
+          Write-Host 'WorkStore suite and 25 Windows initialization repeats passed'
