@@ -50,7 +50,10 @@ jobs:
             fi
             sleep 2
           done
-          test "$ready" -eq 1
+          if [ "$ready" -ne 1 ]; then
+            echo "LiteLLM inventory unavailable after $attempt probes" >&2
+            exit 1
+          fi
           cargo +1.100 test --locked --test live_model \
             live_ollama_only_inventory_selects_local_model -- --ignored --exact
       - name: Proxy logs and cleanup
