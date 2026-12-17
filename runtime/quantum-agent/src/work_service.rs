@@ -108,6 +108,14 @@ impl From<IntakeTurn> for IntakeTurnView {
     }
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WorkDraftView {
+    pub work_id: String,
+    pub content: String,
+    pub request_id: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct Page {
     offset: Option<u32>,
@@ -240,6 +248,44 @@ async fn first_message(
     ))
 }
 
+async fn draft(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<WorkDraftView>> {
+    let draft = found(
+        state
+            .store
+            .draft(&parse_id(&id)?)
+            .await
+            .map_err(store_error)?,
+    )?;
+    Ok(Json(WorkDraftView {
+        work_id: id,
+        content: draft.content,
+        request_id: draft.request_id,
+    }))
+}
+
+async fn save_draft(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<WorkDraftView>,
+) -> ApiResult<Json<WorkDraftView>> {
+    let work_id = parse_id(&id)?;
+    if body.work_id != id {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    if !state
+        .store
+        .save_draft(&work_id, &body.content, body.request_id.as_deref())
+        .await
+        .map_err(store_error)?
+    {
+        return Err(error(StatusCode::NOT_FOUND, "not_found"));
+    }
+    Ok(Json(body))
+}
+
 async fn submit_intake_turn(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
@@ -314,6 +360,7 @@ fn routes(store: WorkStore, secret: [u8; 32]) -> (Router<Arc<ServiceState>>, Arc
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))
+        .route("/v1/works/{id}/draft", get(draft).put(save_draft))
         .route(
             "/v1/works/{id}/intake-turns",
             post(submit_intake_turn).get(intake_timeline),

@@ -1,4 +1,4 @@
-//! Private loopback process for durable desktop work identity and first-turn storage.
+//! Private loopback process for durable desktop work, messages, and drafts.
 
 use std::{
     io::{Read, Write},

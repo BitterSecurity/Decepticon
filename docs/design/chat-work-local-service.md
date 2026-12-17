@@ -63,6 +63,51 @@ and v1 work indexes. One turn per page bounds escaped 1 MiB messages. The
 timeline is stored under trusted host state and survives service restarts.
 The loopback routes require the same private service secret as every work route.
 
+### Saved composer for an existing work
+
+The native client uses the same Tauri-owned `work_server` child as for
+`work_get` and `work_timeline`. For an existing Work ID, the private draft
+contract is:
+
+| Request | Response |
+| --- | --- |
+| `GET /v1/works/{id}/draft` | `200` with `{"work_id":"…","content":"…","request_id":null}` (an untouched composer has `content: ""`). |
+| `PUT /v1/works/{id}/draft` | Takes the same JSON shape and returns it with `200` after the replacement commits. Send `content: ""` and `request_id: null` to clear. |
+
+The URL and body must contain the same canonical Work ID or the write returns
+`400 invalid_input`. A well-formed but unknown Work ID returns `404 not_found`.
+Content is stored verbatim, including spacing and line breaks, and must
+occupy at most 1,048,576 UTF-8 bytes. An optional request ID uses the same
+1–128 byte limit and no-control-character rule as intake submission. A blank
+or whitespace-only draft cannot carry a request ID. The existing wire-body
+cap and host-only authentication header apply to both draft routes.
+
+For [#1525](https://github.com/BitterSecurity/Decepticon/pull/1525), the host
+seam is `clients/desktop/src-tauri/src/work.rs`: implement native
+`work_draft_get(id)` and `work_draft_save(id, content, request_id)` through
+`WorkRuntime::request`, using `work_path(&id, "/draft")` and duplicating the
+captured ID into the PUT body. Register the commands in the existing Tauri
+invoke handler; expose them through `clients/desktop/src/work-api.ts` as
+`invoke<WorkDraft>("work_draft_get", { id })` and
+`invoke<WorkDraft>("work_draft_save", { id, content, requestId })`, where
+`WorkDraft` uses the JSON field names above. The `requestId` invoke argument
+maps to `request_id` in the private HTTP body.
+The renderer must bind saves and responses to the captured Work ID, not
+whatever row is selected when a request completes. Keep writes ordered per
+work, discard stale load results, and clear only the draft that was sent,
+not edits made since. Save a stable request ID before attempting a send;
+after an interrupted send, retry the same Work ID, request ID, and submitted
+bytes (the preview trims composer text for submission). The service stores
+drafts independently of submitted turns: it never submits or clears them
+automatically.
+
+Only existing works use these routes. The unsaved **New work** composer and
+browser preview are outside this contract. The #1525 draft currently uses
+renderer storage; the contract above is the native adoption seam, not a claim
+that the existing package calls these endpoints. Bundle the updated
+`work_server` when adopting it. The database upgrades in place, preserving
+works and turns; older binaries cannot open the upgraded index.
+
 This stage records pending turns. It does not call a model, claim a turn, or
 write a model reply. A later intake worker must make a durable claim before
 invocation and mark interrupted execution uncertain instead of replaying it
