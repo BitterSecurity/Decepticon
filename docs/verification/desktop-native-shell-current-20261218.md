@@ -1,8 +1,8 @@
 # Native desktop shell integration, 2026-12-18
 
-This branch starts from OSS `main` `115452ae` and carries the desktop Work shell
-from draft #1525 plus the protected existing-service attach behavior from draft
-#1591. The current main already contains the Work service's Unix socket and
+This branch starts from OSS `main` `115452ae`. It carries the desktop Work shell
+from draft #1525 and the protected existing-service attach behavior from draft #1591.
+The current main already contains the Work service's Unix socket and
 Windows named-pipe transports from #1627. The host now probes those endpoints
 before starting a service for the same `DECEPTICON_HOME`.
 
@@ -13,8 +13,19 @@ SaaS's daybreak lake image, byte-for-byte equal to the SaaS source at
 The [asset attribution](../../clients/desktop/src/assets/backgrounds/ATTRIBUTION.md)
 records the photographer and stock-photo license. The composer no longer
 repeats a scope or local-work label. No run, approval or instrument control is
-implied by these visual changes. Rendered desktop QA on this visual head is
-still pending.
+implied by these visual changes.
+
+At 1120 × 780 in Ego Lite Chromium, the browser preview opened with the
+expanded engagement rail and the SaaS lake visible through the single glass
+workspace. A first message created one engagement and a saved user bubble;
+the composer returned to its empty state. The details panel opened at 248 px,
+moved focus to its close button, and showed saved-state guidance. Escape closed
+it and returned focus to the trigger. The rail collapsed and the toolbar
+control changed to **Expand sidebar**. Browser preview uses tab-local data;
+these checks do not exercise Tauri or the native Work service. Screenshots are
+`C:\Users\catow\Pictures\Screenshots\decepticon-pr1629-manul-saas-lake-work-1120-20261218.png`
+and `decepticon-pr1629-manul-saas-lake-details-1120-20261218.png` in the same
+directory. The TaskSpace and Vite server were closed.
 
 The Windows integration test starts one `work_server`, creates a saved
 Work through the first native host, then opens a second host for the same home.

@@ -3,7 +3,7 @@
 html,body,#root{height:100%;margin:0}
 button,textarea{font:inherit}button{cursor:pointer}
 .desktop-frame{height:100%;display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);position:relative;isolation:isolate;overflow:hidden;background:#9dbbc5 url('./assets/backgrounds/daybreak-lake.webp') center center/cover no-repeat}
-.desktop-frame::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#e6eee89c,#edf1e466 50%,#e8eee47a)}
+.desktop-frame::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#e6eee83b,#edf1e427 50%,#e8eee43e)}
 .desktop-frame:has(.desktop-rail[data-expanded=true]){grid-template-columns:216px minmax(0,1fr)}
 .window-strip{grid-column:1/-1;display:flex;align-items:center;padding:3px 8px;z-index:5}
 .toolbar-glass{position:relative;display:flex;align-items:center;gap:12px;min-height:35px;padding:2px 12px 2px 4px;border:1px solid #ffffff8c;border-radius:16px;background:#f5f8f3da;box-shadow:0 2px 12px #263c5726;overflow:hidden;font-size:11px;letter-spacing:.1em;color:#5f6876}
@@ -17,7 +17,7 @@ button,textarea{font:inherit}button{cursor:pointer}
 .rail-action,.rail-work{min-height:40px;border-radius:12px!important;display:flex;gap:12px;align-items:center;padding:0 13px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rail-action>span:first-child{font-size:22px;line-height:1}
 .rail-action:hover,.rail-work:hover,.rail-work[aria-current=true]{background:#f7fafbd1}.rail-work[aria-current=true]{box-shadow:inset 0 0 0 1px #ffffffc0}.rail-work>span:last-child{overflow:hidden;text-overflow:ellipsis}
 .rail-dot{width:12px;height:12px;border:2px solid #ab4052;border-radius:4px;flex:none}.rail-rule{height:1px;background:#edf2f6a8;margin:2px 6px}.rail-foot{margin-top:auto;text-align:center;color:#42566f;font-size:11px}
-.workspace-surface{grid-row:2;display:flex;min-width:0;position:relative;margin:1px 8px 8px 0;border-radius:22px;overflow:hidden;border:1px solid #ffffffb3;background:#edf2eee3;box-shadow:0 14px 48px #26374c38;backdrop-filter:blur(18px)}
+.workspace-surface{grid-row:2;display:flex;min-width:0;position:relative;margin:1px 8px 8px 0;border-radius:22px;overflow:hidden;border:1px solid #ffffffb3;background:#edf2ee91;box-shadow:0 14px 48px #26374c38;backdrop-filter:blur(4px)}
 .workspace-surface>.work-glass-underlay{position:absolute;inset:0;pointer-events:none;opacity:.34}
 .conversation{position:relative;display:flex;flex-direction:column;min-width:0;flex:1;isolation:isolate}
 .conversation-header{height:214px;flex:none;position:relative;display:flex;justify-content:space-between;align-items:flex-start;padding:20px 24px;background:linear-gradient(#f5f8f9bc,transparent);z-index:1}
