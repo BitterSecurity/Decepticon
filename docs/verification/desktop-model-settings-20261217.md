@@ -16,8 +16,18 @@ save a model connection or start a chat work.
   explicitly says it saves nothing. A prefilled chat draft remained intact
   while opening and closing the dialog. Tab stayed inside the dialog; Escape
   closed it and restored focus to the Model settings button.
-- Screenshot:
-  `C:\Users\catow\Pictures\Screenshots\decepticon-model-settings-preview-20261217.png`.
+- The first screenshot revealed that the primary button was clipped below the
+  dialog viewport. The first footer revision exposed the button but put
+  save/error messages inside the scrollable fields, where they could be hidden.
+  After moving notices to a fixed area, the same `907 × 700` Ego viewport
+  measured the dialog at y=25–675, notices at y=219.4–255.4, fields at
+  y=267.4–516.8, and the full button at y=557.6–603.2. The button remained
+  disabled in browser preview; only the form fields scroll.
+- Current screenshot:
+  `C:\Users\catow\Pictures\Screenshots\decepticon-model-settings-fixed-status-footer-20261217.png`.
+  Earlier superseded evidence:
+  `C:\Users\catow\Pictures\Screenshots\decepticon-model-settings-preview-20261217.png`
+  and `C:\Users\catow\Pictures\Screenshots\decepticon-model-settings-footer-visible-20261217.png`.
 - Independent review of exact writer head `d5509b5b` found no remaining
   actionable code or browser UI defect. Earlier review found an incorrect
   pre-save status and missing modal focus containment; both were fixed before
