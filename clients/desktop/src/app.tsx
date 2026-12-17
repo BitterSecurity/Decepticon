@@ -3,7 +3,7 @@ import { AgentAvatar } from "./agent-avatar";
 import { coordinator } from "./avatars";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeWindows, WindowCaption } from "./window-caption";
-import { browserPreview, createWork, firstMessage, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
+import { browserPreview, createWork, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
 type Atmosphere = "day" | "night";
@@ -35,12 +35,24 @@ function message(cause: unknown) { return cause instanceof Error ? cause.message
 function stateLabel(work: Work) {
   return { provisioning: "Preparing engagement", interviewing: "Scope pending", needs_attention: "Needs attention" }[work.state];
 }
+function mergeTurns(previous: IntakeTurn[], incoming: IntakeTurn[]): IntakeTurn[] {
+  const bySequence = new Map(previous.map(turn => [turn.sequence, turn]));
+  for (const turn of incoming) {
+    const saved = bySequence.get(turn.sequence);
+    if (saved?.state === "completed" && turn.state !== "completed") continue;
+    bySequence.set(turn.sequence, turn);
+  }
+  return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
+}
 
 export function App() {
   const [works, setWorks] = useState<Work[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [first, setFirst] = useState<FirstMessage | null>(null);
   const [turns, setTurns] = useState<IntakeTurn[]>([]);
+  const [status, setStatus] = useState<IntakeStatus | null>(null);
+  const [observationError, setObservationError] = useState("");
+  const [refreshAttempt, setRefreshAttempt] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(readDrafts);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -107,13 +119,38 @@ export function App() {
     pinned.current = true;
     setFirst(null);
     setTurns([]);
+    setStatus(null);
+    setObservationError("");
     if (!selected) { requestAnimationFrame(() => composer.current?.focus()); return; }
-    void Promise.all([firstMessage(selected), timeline(selected)]).then(([entry, history]) => {
+    void Promise.all([firstMessage(selected), timeline(selected), intakeStatus()]).then(([entry, history, readiness]) => {
       if (selection.current !== generation) return;
       setFirst(entry);
-      setTurns(history);
-    }).catch(cause => { if (selection.current === generation) setError(message(cause)); });
-  }, [selected]);
+      setTurns(previous => mergeTurns(previous, history));
+      setStatus(readiness);
+    }).catch(cause => { if (selection.current === generation) setObservationError(message(cause)); });
+  }, [selected, refreshAttempt]);
+
+  useEffect(() => {
+    if (!selected || !first || observationError || status?.configured === false) return;
+    const generation = selection.current;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      const unresolved = turns.filter(turn => turn.state !== "completed" && turn.state !== "blocked" && turn.state !== "uncertain");
+      const next = (turns.at(-1)?.sequence ?? 0) + 1;
+      try {
+        const updates = await Promise.all([...unresolved.map(turn => intakeTurn(selected, turn.sequence)), intakeTurn(selected, next)]);
+        if (cancelled || selection.current !== generation) return;
+        setTurns(previous => mergeTurns(previous, updates.filter((turn): turn is IntakeTurn => turn !== null)));
+        setObservationError("");
+      } catch (cause) {
+        if (!cancelled && selection.current === generation) setObservationError(message(cause));
+      }
+      if (!cancelled) timer = setTimeout(refresh, 1500);
+    };
+    timer = setTimeout(refresh, 1500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [selected, first, turns, observationError, refreshAttempt]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
@@ -178,7 +215,7 @@ export function App() {
         }
         await sendTurn(selected, requestId, text);
         const history = await timeline(selected);
-        if (stillViewingSource()) setTurns(history);
+        if (stillViewingSource()) setTurns(previous => mergeTurns(previous, history));
       } else {
         const work = await createWork(requestId, text);
         await provisionWork(work.id);
@@ -216,8 +253,8 @@ export function App() {
         <div ref={transcript} className="transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
           <div ref={content} className="transcript-content">
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
-            {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <Fragment key={turn.id}><div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div></div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
-            {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
+            {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
+            {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : observationError ? <>Could not refresh intake. <button type="button" onClick={() => { setObservationError(""); setRefreshAttempt(value => value + 1); }}>Retry</button></> : status?.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : status === null ? "Checking AI intake readiness…" : "AI intake is ready."}</div>}
           </div>
         </div>
         <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span className="composer-context"><span className="context-dot" />{active ? stateLabel(active) : "New engagement"}</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>
