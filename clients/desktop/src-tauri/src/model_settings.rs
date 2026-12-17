@@ -42,7 +42,7 @@ pub(crate) struct ModelStatus {
 }
 
 fn config_dir() -> Result<PathBuf, String> {
-    dirs::config_dir()
+    dirs::data_local_dir()
         .map(|path| path.join("decepticon-desktop"))
         .ok_or_else(|| "Local settings directory is unavailable.".into())
 }
@@ -67,6 +67,13 @@ fn validate(profile: &ModelProfile) -> Result<(), String> {
     {
         return Err("Enter an HTTP(S) model server URL without embedded credentials.".into());
     }
+    if url.scheme() == "http"
+        && !url
+            .host_str()
+            .is_some_and(|host| matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1"))
+    {
+        return Err("Use HTTPS for a model server outside this device.".into());
+    }
     if profile.model_id.trim().is_empty()
         || profile.model_id.len() > 256
         || profile.model_id.chars().any(char::is_control)
@@ -74,6 +81,24 @@ fn validate(profile: &ModelProfile) -> Result<(), String> {
         return Err("Enter a model ID up to 256 characters.".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_model_requires_https() {
+        let profile = |url: &str| ModelProfile {
+            model_base_url: url.into(),
+            model_id: "route".into(),
+        };
+        assert!(validate(&profile("http://model.example/v1")).is_err());
+        assert!(validate(&profile("http://127.0.0.1:4000/v1")).is_ok());
+        assert!(validate(&profile("http://localhost:4000/v1")).is_ok());
+        assert!(validate(&profile("http://[::1]:4000/v1")).is_ok());
+        assert!(validate(&profile("https://model.example/v1")).is_ok());
+    }
 }
 
 fn create_private_dir(dir: &Path) -> Result<(), String> {

@@ -51,6 +51,7 @@ export function App() {
   const composer = useRef<HTMLTextAreaElement>(null);
   const panelTrigger = useRef<HTMLButtonElement>(null);
   const panelClose = useRef<HTMLButtonElement>(null);
+  const modelTrigger = useRef<HTMLButtonElement>(null);
   const selection = useRef(0);
   const active = works.find(work => work.id === selected) ?? null;
   const draftKey = selected ?? "new";
@@ -186,7 +187,7 @@ export function App() {
       <button className="rail-action" title="New work" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New work"}</button>
       <div className="rail-rule" />
       {works.map(work => <button key={work.id} className="rail-work" aria-current={selected === work.id || undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}
-      <button type="button" className="rail-action" title="Model settings" aria-label="Model settings" onClick={() => setModelSettings(true)}><span>⚙</span>{rail && "Model"}</button>
+      <button ref={modelTrigger} type="button" className="rail-action" title="Model settings" aria-label="Model settings" onClick={() => setModelSettings(true)}><span>⚙</span>{rail && "Model"}</button>
       <span className="rail-foot">{rail ? "Local only" : "◐"}</span>
     </aside>
     <main className="workspace-surface" data-panel={panel}>
@@ -207,6 +208,6 @@ export function App() {
       </section>
       {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Work details</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
     </main>
-    {modelSettings && <ModelSettings onClose={() => setModelSettings(false)} />}
+    {modelSettings && <ModelSettings onClose={() => { setModelSettings(false); requestAnimationFrame(() => modelTrigger.current?.focus()); }} />}
   </div>;
 }

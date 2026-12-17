@@ -14,10 +14,20 @@ export function ModelSettings({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const firstInput = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLElement>(null);
 
   useEffect(() => {
     firstInput.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); }
+      if (event.key !== "Tab" || !dialog.current) return;
+      const focusable = [...dialog.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)")];
+      if (!focusable.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      else if (!dialog.current.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
@@ -44,10 +54,10 @@ export function ModelSettings({ onClose }: { onClose: () => void }) {
     finally { setBusy(false); }
   }
 
-  return <div className="model-shade" role="presentation"><section className="model-panel" role="dialog" aria-modal="true" aria-label="Model connection settings">
-    <header><div><span className="eyebrow">LOCAL MODEL</span><h2>Connect Decepticon</h2><p>Choose the model used for your scope conversation. Sandbox setup comes after scope review.</p></div><button type="button" onClick={onClose} aria-label="Close model settings">×</button></header>
+  return <div className="model-shade" role="presentation"><section ref={dialog} className="model-panel" role="dialog" aria-modal="true" aria-label="Model connection settings">
+    <header><div><span className="eyebrow">LOCAL MODEL</span><h2>Connect Decepticon</h2><p>Choose the model used for your scope conversation. Use HTTPS for remote servers. Sandbox setup comes after scope review.</p></div><button type="button" onClick={onClose} aria-label="Close model settings">×</button></header>
     {browserPreview && <p role="status">Browser preview only. Nothing is saved here.</p>}
-    {status?.restart_required && <p role="status">Settings saved for the next app launch. The current conversation service keeps its existing model connection until you restart Decepticon.</p>}
+    {status?.restart_required && <p role="status">{saved ? "Settings saved for the next app launch. The current conversation service keeps its existing model connection until you restart Decepticon." : "The local conversation service is running. Changes saved here will apply after you restart Decepticon."}</p>}
     {saved && !status?.restart_required && <p role="status">Model settings saved. They apply when the local conversation service starts.</p>}
     {error && <p role="alert">{error}</p>}
     <form onSubmit={event => void submit(event)}><label>Model server URL<input ref={firstInput} required type="url" maxLength={2048} value={profile.model_base_url} onChange={event => setProfile(value => ({ ...value, model_base_url: event.target.value }))} /></label>
