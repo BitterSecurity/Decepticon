@@ -295,10 +295,24 @@ async fn provision(
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
+    let (routes, state) = routes(store, secret);
+    routes
+        .layer(from_fn_with_state(state.clone(), authorize))
+        .with_state(state)
+}
+
+/// Serve the same bounded Work operations on an OS-authenticated local stream.
+/// The listener must verify the peer before passing a connection to this router.
+pub fn local_router(store: WorkStore) -> Router {
+    let (routes, state) = routes(store, [0; 32]);
+    routes.with_state(state)
+}
+
+fn routes(store: WorkStore, secret: [u8; 32]) -> (Router<Arc<ServiceState>>, Arc<ServiceState>) {
     let mut token = [0; 64];
     data_encoding::HEXLOWER.encode_mut(&secret, &mut token);
     let state = Arc::new(ServiceState { store, token });
-    Router::new()
+    let routes = Router::new()
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))
@@ -307,7 +321,6 @@ pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
             post(submit_intake_turn).get(intake_timeline),
         )
         .route("/v1/works/{id}/provision", post(provision))
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .layer(from_fn_with_state(state.clone(), authorize))
-        .with_state(state)
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
+    (routes, state)
 }

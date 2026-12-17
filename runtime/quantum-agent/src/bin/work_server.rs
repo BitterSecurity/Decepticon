@@ -6,6 +6,8 @@ use std::{
     path::PathBuf,
 };
 
+#[cfg(any(target_os = "linux", windows))]
+use decepticon_quantum_runtime::local_attach::LocalListener;
 use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
 
 #[tokio::main]
@@ -34,8 +36,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
+    #[cfg(any(target_os = "linux", windows))]
+    let local = LocalListener::bind(&home.canonicalize()?).await?;
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        let local_store = store.clone();
+        tokio::try_join!(
+            axum::serve(listener, work_service::router(store, secret)),
+            axum::serve(local, work_service::local_router(local_store)),
+        )?;
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
     axum::serve(listener, work_service::router(store, secret)).await?;
     Ok(())
 }

@@ -15,6 +15,8 @@ pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
 pub mod kg_context;
+#[cfg(any(target_os = "linux", windows))]
+pub mod local_attach;
 pub mod model_output;
 pub mod model_override;
 pub mod operator_api;

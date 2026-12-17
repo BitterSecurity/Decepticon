@@ -364,7 +364,7 @@ fn private_descriptor(directory: bool) -> Result<LocalSecurityDescriptor> {
     Ok(LocalSecurityDescriptor(pointer))
 }
 
-fn user_sid() -> Result<String> {
+pub(crate) fn user_sid() -> Result<String> {
     let mut handle = null_mut();
     // SAFETY: the current process pseudo-handle is valid and output is writable.
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut handle) } == 0 {
