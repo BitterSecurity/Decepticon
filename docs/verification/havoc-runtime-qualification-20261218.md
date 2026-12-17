@@ -14,6 +14,12 @@ private temporary file before it becomes authoritative. It has mode `0600` and
 contains one `decepticon` operator. Passwords must be 20–128 characters from
 `A–Z`, `a–z`, `0–9`, `.`, `_`, `@`, `#`, `%`, `+`, or `=`. The entrypoint does not
 print the password. An existing private profile can restart without the file.
+The minimal `Demon` defaults follow the pinned upstream sample. Havoc's
+`SendProfile` dereferences that block during teamserver startup, even when no
+agent listener is configured. The first hosted runtime attempt exposed this
+requirement: it created the private profile and then panicked at
+`teamserver/pkg/events/events.go:96` because `Demon` was absent. The profile
+now includes the required block; its corrected startup still needs a rerun.
 The runtime stage includes the compilers and NASM checked at startup. No
 listener is preconfigured; the teamserver port remains internal to its Docker
 network namespace.

@@ -34,6 +34,17 @@ Operators {
         Password = "$password"
     }
 }
+
+Demon {
+    Sleep = 2
+    Jitter = 15
+    TrustXForwardedFor = false
+
+    Injection {
+        Spawn64 = "C:\\\\Windows\\\\System32\\\\notepad.exe"
+        Spawn32 = "C:\\\\Windows\\\\SysWOW64\\\\notepad.exe"
+    }
+}
 PROFILE
     unset password
     mv -n "$profile_temp" "$profile"

@@ -50,7 +50,11 @@ jobs:
             --mount "type=bind,src=$secret_file,dst=/run/secrets/havoc_operator_password,readonly" \
             decepticon-havoc:pin-ci > /dev/null
           ready=0
-          for attempt in $(seq 1 30); do
+          for ((attempt = 0; attempt < 30; attempt++)); do
+            if [ "$(docker inspect havoc-runtime-smoke --format '{{.State.Running}}')" != true ]; then
+              docker logs havoc-runtime-smoke
+              exit 1
+            fi
             if docker exec havoc-runtime-smoke curl -ksS --output /dev/null \
               --connect-timeout 2 https://127.0.0.1:40056/; then
               ready=1
@@ -63,7 +67,7 @@ jobs:
             exit 1
           fi
           docker exec havoc-runtime-smoke /bin/sh -c \
-            'test "$(id -u)" -ne 0 && test -s /opt/havoc/profiles/havoc.yaotl && test "$(stat -c %a /opt/havoc/profiles/havoc.yaotl)" = 600'
+            'test "$(id -u)" -ne 0 && test -s /opt/havoc/profiles/havoc.yaotl && test "$(stat -c %a /opt/havoc/profiles/havoc.yaotl)" = 600 && grep -q "^Demon {" /opt/havoc/profiles/havoc.yaotl'
           test "$(docker inspect havoc-runtime-smoke --format '{{len .HostConfig.PortBindings}}')" = 0
           if docker logs havoc-runtime-smoke 2>&1 | grep -Fq "$(cat "$secret_file")"; then
             echo 'Operator password appeared in logs' >&2
