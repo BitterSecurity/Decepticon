@@ -37,16 +37,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _lease = store.acquire_server_lease()?;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     #[cfg(any(target_os = "linux", windows))]
-    let local = LocalListener::bind(&home.canonicalize()?).await?;
+    let local = match LocalListener::bind(&home.canonicalize()?).await {
+        Ok(listener) => Some(listener),
+        Err(error) => {
+            eprintln!("local Work attach unavailable: {error}");
+            None
+        }
+    };
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
     #[cfg(any(target_os = "linux", windows))]
     {
-        let local_store = store.clone();
-        tokio::try_join!(
-            axum::serve(listener, work_service::router(store, secret)),
-            axum::serve(local, work_service::local_router(local_store)),
-        )?;
+        if let Some(local) = local {
+            let local_store = store.clone();
+            tokio::try_join!(
+                axum::serve(listener, work_service::router(store, secret)),
+                axum::serve(local, work_service::local_router(local_store)),
+            )?;
+        } else {
+            axum::serve(listener, work_service::router(store, secret)).await?;
+        }
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     axum::serve(listener, work_service::router(store, secret)).await?;

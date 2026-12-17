@@ -39,8 +39,16 @@ approved RoE or an admitted run. A model response is never an operator action.
 
 The existing loopback HTTP token is a child bootstrap secret, not a discovery
 credential. Keep it private to the service launcher. Give each canonical,
-protected Decepticon home one attach endpoint. On Unix, place a Unix domain
-socket in a mode-0700 directory under that home and check peer credentials.
+protected Decepticon home one attach endpoint. On Linux, place the Unix domain
+socket in the current user's protected `/run/user/<uid>` directory, or in a
+validated mode-0700 `/tmp/decepticon-work-<uid>` directory if the first path
+is unavailable. Derive the socket name from the canonical home path and
+check peer credentials. A socket under the home can exceed Linux's Unix
+socket path limit for a long `DECEPTICON_HOME` and prevent even the existing
+HTTP service from starting. If no safe short directory exists, keep the
+legacy authenticated HTTP service available and disable only local attach.
+This is the accepted path deviation for the first Linux implementation.
+Other Unix platforms still need a protected attach path and peer checks.
 On Windows, derive a named pipe name from the canonical home and current user
 SID, then restrict its ACL to that SID. The attach endpoint must reject a
 different user before accepting a request. Same-user processes remain in the same

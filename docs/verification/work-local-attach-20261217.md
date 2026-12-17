@@ -12,6 +12,13 @@ transport does not return the loopback bearer secret.
 | `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin work_server` | Exit 75 before Cargo compilation. Windows C: had 2.6 GiB free against the shared 5 GiB floor; WSL had 751.0 GiB free against 20 GiB. |
 
 The new `work_service_local` integration cases are written but have not run.
+One case uses a home longer than the Linux Unix socket path limit, checks
+that the legacy HTTP port still responds, and attaches through a shorter
+OS-protected runtime path. If neither `/run/user/<uid>` nor the validated
+private `/tmp` fallback is available, `work_server` keeps HTTP and disables
+local attach. A second case holds that Work's socket from another process and
+checks that the authenticated HTTP route still responds with an attach
+diagnostic. These tests are pending a compiled exact-head binary.
 Linux and native Windows compilation, a second client process, pipe ACL,
 same-home launch race, stale endpoint replacement, and packaged desktop use
 remain unverified. The Windows endpoint derives its name from the canonical

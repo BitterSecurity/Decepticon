@@ -5,11 +5,15 @@ mod linux {
     use std::{
         future::Future,
         io,
-        os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt},
+        os::unix::{
+            ffi::OsStrExt,
+            fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt},
+        },
         path::{Path, PathBuf},
     };
 
     use axum::serve::Listener;
+    use sha2::{Digest, Sha256};
     use tokio::net::{UnixListener, UnixStream, unix::SocketAddr};
 
     pub struct LocalListener {
@@ -22,19 +26,8 @@ mod linux {
 
     impl LocalListener {
         pub async fn bind(home: &Path) -> io::Result<Self> {
-            let path = home.join("state/engagements/.work-server.sock");
-            let parent = path.parent().expect("socket parent");
-            let metadata = std::fs::symlink_metadata(parent)?;
+            let path = endpoint(home)?;
             let uid = rustix::process::geteuid().as_raw();
-            if !metadata.is_dir()
-                || metadata.uid() != uid
-                || metadata.permissions().mode() & 0o077 != 0
-            {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "unsafe socket directory",
-                ));
-            }
             match std::fs::symlink_metadata(&path) {
                 Ok(existing) => {
                     if !existing.file_type().is_socket() || existing.uid() != uid {
@@ -71,6 +64,58 @@ mod linux {
                 inode: socket.ino(),
             })
         }
+    }
+
+    pub fn endpoint(home: &Path) -> io::Result<PathBuf> {
+        let uid = rustix::process::geteuid().as_raw();
+        let directory = runtime_directory(uid)?;
+        let canonical = home.canonicalize()?;
+        let digest = Sha256::digest(canonical.as_os_str().as_bytes());
+        let hash = data_encoding::HEXLOWER.encode(&digest);
+        Ok(directory.join(format!("decepticon-work-{}.sock", &hash[..32])))
+    }
+
+    fn runtime_directory(uid: u32) -> io::Result<PathBuf> {
+        if let Ok(base) = std::fs::symlink_metadata("/run/user")
+            && base.is_dir()
+            && base.uid() == 0
+            && base.permissions().mode() & 0o022 == 0
+        {
+            let directory = PathBuf::from(format!("/run/user/{uid}"));
+            if private_directory(&directory, uid).is_ok() {
+                return Ok(directory);
+            }
+        }
+        let temporary = std::fs::symlink_metadata("/tmp")?;
+        if !temporary.is_dir()
+            || temporary.uid() != 0
+            || temporary.permissions().mode() & 0o1000 == 0
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "unsafe runtime root",
+            ));
+        }
+        let directory = PathBuf::from(format!("/tmp/decepticon-work-{uid}"));
+        match std::fs::DirBuilder::new().mode(0o700).create(&directory) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+        private_directory(&directory, uid)?;
+        Ok(directory)
+    }
+
+    fn private_directory(path: &Path, uid: u32) -> io::Result<()> {
+        let metadata = std::fs::symlink_metadata(path)?;
+        if !metadata.is_dir() || metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "unsafe socket directory",
+            ));
+        }
+        Ok(())
     }
 
     impl Drop for LocalListener {
@@ -116,6 +161,8 @@ mod linux {
 
 #[cfg(target_os = "linux")]
 pub use linux::PlatformListener as LocalListener;
+#[cfg(target_os = "linux")]
+pub use linux::endpoint as linux_endpoint;
 
 #[cfg(windows)]
 mod windows {

@@ -400,7 +400,7 @@ async fn local_socket_reuses_work_routes_without_bearer_token() {
         .read_line(&mut line)
         .unwrap();
     assert!(line.contains("port"));
-    let socket = home.path().join("state/engagements/.work-server.sock");
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
     let client = reqwest::Client::builder()
         .unix_socket(&socket)
         .build()
@@ -452,6 +452,92 @@ async fn local_socket_external_client_helper() {
         .await
         .unwrap();
     assert_eq!(reopened["id"], id);
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn long_home_keeps_legacy_http_and_short_attach_path() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("a".repeat(70)).join("b".repeat(70));
+    std::fs::create_dir_all(&home).unwrap();
+    assert!(home.as_os_str().len() > 108);
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    let http = client()
+        .get(format!("http://127.0.0.1:{port}/v1/works"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(http.status(), StatusCode::OK);
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(&home).unwrap();
+    assert!(socket.as_os_str().len() < 108);
+    let attached = reqwest::Client::builder()
+        .unix_socket(&socket)
+        .build()
+        .unwrap()
+        .get("http://localhost/v1/works")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(attached.status(), StatusCode::OK);
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn occupied_attach_socket_does_not_block_authenticated_http() {
+    use std::io::Read as _;
+
+    let home = tempfile::tempdir().unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let other = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    let response = client()
+        .get(format!("http://127.0.0.1:{port}/v1/works"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let mut stderr = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    assert!(stderr.contains("local Work attach unavailable"));
+    drop(other);
+    std::fs::remove_file(socket).unwrap();
 }
 
 #[cfg(windows)]
