@@ -178,6 +178,31 @@ pub(crate) fn child_environment() -> Result<Option<Vec<(&'static str, String)>>,
     ]))
 }
 
+fn inherited_profile() -> Option<ModelProfile> {
+    let get = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+    };
+    let profile = ModelProfile {
+        model_base_url: get("DECEPTICON_QUANTUM_MODEL_BASE_URL")?,
+        model_id: get("DECEPTICON_FORCED_MODEL")
+            .or_else(|| get("DECEPTICON_DESKTOP_MODEL"))
+            .or_else(|| get("DECEPTICON_QUANTUM_MODEL"))?,
+    };
+    validate(&profile).ok()?;
+    Some(profile)
+}
+
+fn inherited_key_present() -> bool {
+    let Some(path) = std::env::var_os("DECEPTICON_QUANTUM_MODEL_KEY_FILE") else {
+        return false;
+    };
+    fs::symlink_metadata(path).ok().is_some_and(|meta| {
+        meta.file_type().is_file() && meta.len() > 0 && meta.len() <= MAX_KEY as u64
+    })
+}
+
 #[tauri::command]
 pub(crate) async fn model_status(runtime: State<'_, WorkRuntime>) -> Result<ModelStatus, String> {
     let dir = config_dir()?;
@@ -186,14 +211,15 @@ pub(crate) async fn model_status(runtime: State<'_, WorkRuntime>) -> Result<Mode
         .as_ref()
         .is_some_and(|value| key_present(&dir, &value.key_revision));
     let profile = saved.as_ref().map(|value| value.profile.clone());
+    let (profile, key_present, source) = if saved.is_some() {
+        (profile, key_present, "saved")
+    } else {
+        (inherited_profile(), inherited_key_present(), "environment")
+    };
     Ok(ModelStatus {
         profile,
         key_present,
-        source: if saved.is_some() {
-            "saved"
-        } else {
-            "environment"
-        },
+        source,
         restart_required: runtime.has_child().await,
     })
 }

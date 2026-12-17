@@ -52,7 +52,7 @@ export function ModelSettings({ onClose }: { onClose: () => void }) {
     {error && <p role="alert">{error}</p>}
     <form onSubmit={event => void submit(event)}><label>Model server URL<input ref={firstInput} required type="url" maxLength={2048} value={profile.model_base_url} onChange={event => setProfile(value => ({ ...value, model_base_url: event.target.value }))} /></label>
       <label>Model ID<input required maxLength={256} value={profile.model_id} onChange={event => setProfile(value => ({ ...value, model_id: event.target.value }))} placeholder="Your model route" /></label>
-      <label>API key<input type="password" autoComplete="new-password" maxLength={8192} value={key} required={!status?.key_present} onChange={event => setKey(event.target.value)} placeholder={status?.key_present ? "Saved locally · leave blank to keep" : "Enter API key"} /></label>
+      <label>API key<input type="password" autoComplete="new-password" maxLength={8192} value={key} required={!status?.key_present || status.source === "environment"} onChange={event => setKey(event.target.value)} placeholder={status?.source === "saved" && status.key_present ? "Saved locally · leave blank to keep" : "Enter API key to save on this device"} /></label>
       <p>Saved on this device. The API key is never shown again.</p><button type="submit" disabled={busy || browserPreview}>{browserPreview ? "Native app required" : busy ? "Saving…" : "Save model"}</button>
     </form>
   </section></div>;
