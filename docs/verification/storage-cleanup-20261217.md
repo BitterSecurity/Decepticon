@@ -40,3 +40,14 @@ The retirement audit found 195 linked Decepticon OSS worktrees before these remo
 The routine cleanup dry run found 0 B of eligible aged files. The previously authorized, age-filtered Docker BuildKit prune also reclaimed 0 B. The Ubuntu VHDX is not sparse. Recovering C: space from the freed Ubuntu blocks requires the separate offline WSL compaction procedure, which interrupts Ubuntu and was not run in this cleanup. C: must be sampled again after that procedure before retrying native builds.
 
 The measurements came from `scripts/status.py` in the local disk maintenance skill, `df -B1`, `du -sb`, Git worktree and PR checks, and the shared build-slot admission result. This documentation change does not change product behavior.
+
+## Follow-up worktree retirement at 20:54 KST
+
+Two more inactive checkouts were removed after fetching `origin/main`, checking that each HEAD was its ancestor, and confirming no unique commits. Before removal, their files used 40,403,130 B and 40,947,280 B respectively. Their local Entire and Codex files, plus any `.audit` records, were copied to `~/.local/state/storage-maintenance/retired-worktrees-20261217/` with SHA-256 manifests.
+
+| Worktree | Local state preserved | Result |
+| --- | --- | --- |
+| `decepticon-entire-native-20261216` | Six Entire and Codex files | Removed; branch had no PR or unique commits. |
+| `decepticon-desktop-work-shell-20261217` | Nine Entire, Codex, and `.audit` files | Removed; only two untracked audit records remained. |
+
+At 20:54 KST, `df -B1` reported 212,263,919,616 B used on Ubuntu and 2,216,538,112 B available on C:. These are point-in-time filesystem values, not a sum of removed file lengths. C: remains below the 5 GiB shared build admission threshold. Including this record's new worktree, the OSS main Git common directory has 193 linked worktrees; 191 point to commits not yet on `origin/main`, including open draft PRs and branches with no PR. They need source and PR review before retirement. The separate `decepticon_new` Git common directory has an open PR #1580 review worktree with seven staged source files; it was retained. The clean `decepticon-oss-main` checkout is the Git common directory and was retained.
