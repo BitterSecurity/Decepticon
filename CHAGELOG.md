@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(work\): define OpenShell sandbox storage contract ([PR #1562](https://github.com/BitterSecurity/Decepticon/pull/1562)).
 - docs: refresh open PR disposition queue ([PR #1560](https://github.com/BitterSecurity/Decepticon/pull/1560)).
 - docs\(desktop\): record SaaS conversational intake authorization ([PR #1553](https://github.com/BitterSecurity/Decepticon/pull/1553)).
 - fix\(ci\): block critical Trivy filesystem and config findings ([PR #1547](https://github.com/BitterSecurity/Decepticon/pull/1547)).
