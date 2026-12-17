@@ -227,6 +227,10 @@
   .work-shell[data-habitat-phase="day"] .work-main .work-compose textarea::placeholder { color: #56636a; }
   .work-shell[data-habitat-phase="day"] .work-main .work-demo-banner { background: #fff8; color: #60494a; border-color: #8c555138; }
   .work-shell[data-habitat-phase="day"] .work-main .work-details-toggle { color: #29343c; background: #f6f7f4b0; border-color: #fff; }
+  .work-shell[data-habitat-phase="day"] .work-main :is(.work-findings-head p, .work-results-summary, .work-result dt, .work-result dd, .work-results-empty p, .work-run-nav span, .work-run-nav button, .work-browser-frame-meta, .work-browser-frame > p) { color: #4d5b62; }
+  .work-shell[data-habitat-phase="day"] .work-main :is(.work-result, .work-results-empty, .work-run-nav button, .work-browser-frame) { background: #f6f8f5a8; border-color: #4e646c35; }
+  .work-shell[data-habitat-phase="day"] .work-main :is(.work-result-kind, .work-browser-frame-meta span) { color: #a5423d; }
+  .work-shell[data-habitat-phase="day"] .work-main :is(.work-result-severity, .work-results-more, .work-results-empty button) { color: #8d3834; }
 }
 .work-rail { top: 50px; bottom: 12px; left: var(--work-rail-width); }
 .work-details { top: 50px; bottom: 12px; right: 12px; }
