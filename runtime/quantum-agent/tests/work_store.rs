@@ -293,7 +293,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -348,6 +348,50 @@ async fn v1_upgrade_backfills_first_turn_without_changing_work_identity() {
 }
 
 #[tokio::test]
+async fn v2_upgrade_opens_existing_work_with_an_empty_draft() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("seed-v2", "Local test fixture")
+        .await
+        .unwrap();
+    let turns = store.intake_timeline(&work.id, 0, 1).await.unwrap();
+    drop(store);
+
+    let database = home.path().join("state/engagements/index.sqlite");
+    let previous = SqlitePool::connect_with(SqliteConnectOptions::new().filename(database))
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE work_drafts")
+        .execute(&previous)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA user_version = 2")
+        .execute(&previous)
+        .await
+        .unwrap();
+    previous.close().await;
+
+    let upgraded = WorkStore::open(home.path()).await.unwrap();
+    let empty = upgraded.draft(&work.id).await.unwrap().unwrap();
+    assert!(empty.content.is_empty());
+    assert_eq!(empty.request_id, None);
+    assert_eq!(
+        upgraded.intake_timeline(&work.id, 0, 1).await.unwrap(),
+        turns
+    );
+    assert!(
+        upgraded
+            .save_draft(&work.id, "Unsent", Some("resume-v2"))
+            .await
+            .unwrap()
+    );
+    let saved = upgraded.draft(&work.id).await.unwrap().unwrap();
+    assert_eq!(saved.content, "Unsent");
+    assert_eq!(saved.request_id.as_deref(), Some("resume-v2"));
+}
+
+#[tokio::test]
 async fn concurrent_open_serializes_initial_schema_creation() {
     let home = tempfile::tempdir().unwrap();
     let (left, right) = tokio::join!(WorkStore::open(home.path()), WorkStore::open(home.path()));
@@ -373,14 +417,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 3")
+    sqlx::query("PRAGMA user_version = 4")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(3))
+        Err(WorkStoreError::UnsupportedSchema(4))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -389,5 +433,5 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, 4);
 }

@@ -1,4 +1,4 @@
-//! Host-owned engagement identity and first-message persistence.
+//! Host-owned engagement identity, messages, and composer drafts.
 //!
 //! The index is outside every sandbox-mounted workspace. This module does not
 //! approve scope, admit execution, or create a sandbox.
@@ -166,6 +166,13 @@ pub struct IntakeTurn {
     pub assistant_content: Option<String>,
     pub state: String,
     pub created_at: String,
+}
+
+/// Unsent composer state; this does not create or update a timeline turn.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkDraft {
+    pub content: String,
+    pub request_id: Option<String>,
 }
 
 /// Only the workspace path may later be mapped into an engagement sandbox.
@@ -497,6 +504,60 @@ impl WorkStore {
             .map(intake_turn_from_row)
             .collect::<Result<Vec<_>>>()
             .map(Some)
+    }
+
+    /// Return an empty composer for known works that have no saved draft.
+    pub async fn draft(&self, work_id: &WorkId) -> Result<Option<WorkDraft>> {
+        let row = sqlx::query(
+            "SELECT COALESCE(d.content, '') AS content, d.request_id \
+             FROM works w LEFT JOIN work_drafts d ON d.work_id = w.id WHERE w.id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|row| {
+            Ok(WorkDraft {
+                content: row.try_get("content")?,
+                request_id: row.try_get("request_id")?,
+            })
+        })
+        .transpose()
+    }
+
+    /// Replace the work's unsent composer as a unit; false means no such work.
+    /// The optional request ID lets the client retry an interrupted send.
+    pub async fn save_draft(
+        &self,
+        work_id: &WorkId,
+        content: &str,
+        request_id: Option<&str>,
+    ) -> Result<bool> {
+        if content.len() > MAX_MESSAGE_BYTES {
+            return Err(WorkStoreError::InvalidInput(
+                "draft must be at most 1048576 bytes",
+            ));
+        }
+        if let Some(id) = request_id {
+            validate_request_id(id)?;
+            if content.trim().is_empty() {
+                return Err(WorkStoreError::InvalidInput(
+                    "blank draft cannot have a request ID",
+                ));
+            }
+        }
+        let changed = sqlx::query(
+            "INSERT INTO work_drafts (work_id, content, request_id) \
+             SELECT id, ?, ? FROM works WHERE id = ? \
+             ON CONFLICT(work_id) DO UPDATE SET \
+             content = excluded.content, request_id = excluded.request_id",
+        )
+        .bind(content)
+        .bind(request_id)
+        .bind(work_id.as_str())
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        Ok(changed != 0)
     }
 
     /// Return paths for a registered work. Neither path is created or mounted

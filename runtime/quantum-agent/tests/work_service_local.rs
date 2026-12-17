@@ -1,14 +1,14 @@
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::Ipv4Addr,
     path::Path,
-    process::Stdio,
+    process::{Child, Command, Stdio},
     sync::mpsc,
     time::Duration,
 };
 
 use decepticon_quantum_runtime::{
-    work_service::{self, FirstMessageView, IntakeTurnView, WorkView},
+    work_service::{self, FirstMessageView, IntakeTurnView, WorkDraftView, WorkView},
     work_store::WorkStore,
 };
 use reqwest::{Client, StatusCode};
@@ -32,17 +32,65 @@ async fn serve(home: &Path) -> (String, JoinHandle<()>) {
 }
 
 fn client() -> Client {
+    client_for(&SECRET)
+}
+
+fn client_for(secret: &[u8; 32]) -> Client {
     Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(10))
         .default_headers({
             let mut headers = reqwest::header::HeaderMap::new();
             headers.insert(
                 "x-decepticon-work-auth",
-                data_encoding::HEXLOWER.encode(&SECRET).parse().unwrap(),
+                data_encoding::HEXLOWER.encode(secret).parse().unwrap(),
             );
             headers
         })
         .build()
         .unwrap()
+}
+
+struct WorkServer(Child);
+
+impl Drop for WorkServer {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start_binary(home: &Path, secret: &[u8; 32]) -> (String, WorkServer) {
+    let mut child = WorkServer(
+        Command::new(env!("CARGO_BIN_EXE_work_server"))
+            .arg("--home")
+            .arg(home)
+            .args(["--port", "0"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    child.0.stdin.take().unwrap().write_all(secret).unwrap();
+    let stdout = child.0.stdout.take().unwrap();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let result = BufReader::new(stdout.take(33))
+            .read_line(&mut line)
+            .map(|_| line);
+        let _ = sender.send(result);
+    });
+    let line = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("bounded port announcement")
+        .unwrap();
+    assert!(line.len() <= 32 && line.ends_with('\n'));
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    assert!((1..=65535).contains(&port));
+    (format!("http://127.0.0.1:{port}/v1/works"), child)
 }
 
 #[tokio::test]
@@ -298,35 +346,7 @@ async fn localhost_protocol_persists_first_turn_and_recovers_independent_works()
 #[tokio::test]
 async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
     let home = tempfile::tempdir().unwrap();
-    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
-        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
-    let stdout = child.stdout.take().unwrap();
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut line = String::new();
-        let result = BufReader::new(stdout).read_line(&mut line).map(|_| line);
-        sender.send(result).unwrap();
-    });
-    let line = match receiver.recv_timeout(Duration::from_secs(10)) {
-        Ok(Ok(line)) => line,
-        other => {
-            child.kill().unwrap();
-            child.wait().unwrap();
-            panic!("no bounded port announcement: {other:?}");
-        }
-    };
-    assert!(line.len() <= 32, "port announcement must be bounded");
-    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
-        .as_u64()
-        .unwrap();
-    assert!((1..=65535).contains(&port));
-    let url = format!("http://127.0.0.1:{port}/v1/works");
+    let (url, child) = start_binary(home.path(), &SECRET);
     let client = client();
     let mut ready = false;
     for _ in 0..100 {
@@ -369,10 +389,9 @@ async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
     assert_eq!(boundary.status(), StatusCode::OK);
     let boundary_work: WorkView = boundary.json().await.unwrap();
     assert_eq!(boundary_work.title, "A".repeat(80));
-    child.kill().unwrap();
-    child.wait().unwrap();
+    drop(child);
 
-    let mut invalid = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+    let mut invalid = Command::new(env!("CARGO_BIN_EXE_work_server"))
         .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -381,4 +400,217 @@ async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
         .unwrap();
     invalid.stdin.take().unwrap().write_all(&[7; 31]).unwrap();
     assert!(!invalid.wait().unwrap().success());
+}
+
+#[tokio::test]
+async fn binary_reopens_independent_work_drafts_without_sending_them() {
+    let home = tempfile::tempdir().unwrap();
+    let (url, server) = start_binary(home.path(), &SECRET);
+    let owner = client();
+    let mut saved = Vec::new();
+    for (number, label, content) in [
+        (
+            1,
+            "First local fixture",
+            "  Draft A\nMixed-case  ".to_owned(),
+        ),
+        (2, "Second local fixture", "é".repeat(524_288)),
+    ] {
+        let work: WorkView = owner
+            .post(&url)
+            .json(&json!({"request_id": format!("create-{number}"), "first_message": label}))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let draft = WorkDraftView {
+            work_id: work.id.clone(),
+            content,
+            request_id: Some(format!("send-{number}")),
+        };
+        let written: WorkDraftView = owner
+            .put(format!("{url}/{}/draft", work.id))
+            .json(&draft)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(written, draft);
+        saved.push((work, draft));
+    }
+
+    let (first, first_draft) = &saved[0];
+    let (second, _) = &saved[1];
+    let first_url = format!("{url}/{}/draft", first.id);
+    let second_url = format!("{url}/{}/draft", second.id);
+    let untrusted = client_for(&[0; 32]);
+    assert_eq!(
+        untrusted.get(&first_url).send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        untrusted
+            .put(&first_url)
+            .json(&json!({"work_id": first.id, "content": "Not the owner"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        owner
+            .put(&second_url)
+            .json(first_draft)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+    let mut oversized = "é".repeat(524_288);
+    oversized.push('x');
+    let invalid_inputs = [
+        json!({"work_id": first.id, "content": oversized}),
+        json!({"work_id": first.id, "content": "draft", "request_id": "x".repeat(129)}),
+        json!({"work_id": first.id, "content": " \n\t", "request_id": "blank-send"}),
+    ];
+    for body in invalid_inputs {
+        assert_eq!(
+            owner
+                .put(&first_url)
+                .json(&body)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    let missing = "work-00000000-0000-0000-0000-000000000000";
+    let missing_url = format!("{url}/{missing}/draft");
+    assert_eq!(
+        owner.get(&missing_url).send().await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        owner
+            .put(&missing_url)
+            .json(&json!({"work_id": missing, "content": "No such work"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    drop(server);
+    let restart_secret = [0x7b; 32];
+    let (url, _server) = start_binary(home.path(), &restart_secret);
+    assert_eq!(
+        owner
+            .get(format!("{url}/{}/draft", first.id))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let owner = client_for(&restart_secret);
+    let reopened: Vec<WorkView> = owner
+        .get(&url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(reopened.len(), saved.len());
+
+    for (work, draft) in &saved {
+        assert!(reopened.contains(work));
+        let recovered: WorkDraftView = owner
+            .get(format!("{url}/{}/draft", work.id))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(&recovered, draft);
+        let timeline = format!("{url}/{}/intake-turns", work.id);
+        let page: Vec<IntakeTurnView> = owner
+            .get(&timeline)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(page[0].user_content, work.title);
+        let rest: Vec<IntakeTurnView> = owner
+            .get(timeline)
+            .query(&[("after_sequence", page[0].sequence)])
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(rest.is_empty());
+    }
+
+    let first_url = format!("{url}/{}/draft", first.id);
+    let cleared = WorkDraftView {
+        work_id: first.id.clone(),
+        content: String::new(),
+        request_id: None,
+    };
+    owner
+        .put(&first_url)
+        .json(&cleared)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let recovered: WorkDraftView = owner
+        .get(&first_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(recovered, cleared);
+    let untouched: WorkDraftView = owner
+        .get(format!("{url}/{}/draft", second.id))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(untouched, saved[1].1);
 }

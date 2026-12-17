@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -21,8 +21,20 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             verify_v1(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v2(&mut transaction).await?,
+        2 => verify_v2(&mut transaction).await?,
+        SCHEMA_VERSION => {
+            verify_v2(&mut transaction).await?;
+            verify_columns(
+                &mut transaction,
+                "work_drafts",
+                &["work_id", "content", "request_id"],
+            )
+            .await?;
+        }
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
+    }
+    if version < SCHEMA_VERSION {
+        migrate_v3(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -33,6 +45,20 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query(
+        "CREATE TABLE work_drafts (\
+         work_id TEXT PRIMARY KEY NOT NULL REFERENCES works(id) ON DELETE CASCADE, \
+         content TEXT NOT NULL, request_id TEXT)",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("PRAGMA user_version = 3")
+        .execute(&mut **transaction)
+        .await?;
     Ok(())
 }
 
@@ -226,6 +252,7 @@ async fn verify_columns(
         "works" => "PRAGMA table_info(works)",
         "messages" => "PRAGMA table_info(messages)",
         "intake_turns" => "PRAGMA table_info(intake_turns)",
+        "work_drafts" => "PRAGMA table_info(work_drafts)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
