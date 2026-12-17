@@ -14,6 +14,10 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(evidence\): export reviewed offline evidence packs ([PR #1579](https://github.com/BitterSecurity/Decepticon/pull/1579)).
+- feat\(backup\): inspect and report workspace-only recovery ([PR #1578](https://github.com/BitterSecurity/Decepticon/pull/1578)).
+- feat\(doctor\): preview shareable support diagnostics ([PR #1577](https://github.com/BitterSecurity/Decepticon/pull/1577)).
+- fix\(release\): require approval of built OSS artifacts ([PR #1573](https://github.com/BitterSecurity/Decepticon/pull/1573)).
 - docs\(work\): define one cross-client Work owner ([PR #1574](https://github.com/BitterSecurity/Decepticon/pull/1574)).
 - docs: distinguish installed releases from source previews ([PR #1572](https://github.com/BitterSecurity/Decepticon/pull/1572)).
 - docs\(oss\): refresh open PR disposition queue ([PR #1568](https://github.com/BitterSecurity/Decepticon/pull/1568)).
