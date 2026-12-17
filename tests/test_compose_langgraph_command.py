@@ -73,6 +73,7 @@ def _run_langgraph_shell(
     config_exit: int = 0,
     registry_json: str = '{"autobot":"x:y"}',
     autobot_model: str = "ollama/qwen2.5:0.5b",
+    gateway_model: str = "",
     strict_async: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     command = _rendered_langgraph_command()
@@ -106,6 +107,7 @@ def _run_langgraph_shell(
         "PATH": f"{stubs}:{os.environ['PATH']}",
         "DECEPTICON_ENABLE_BLUE": "1" if blue_enabled else "0",
         "AUTOBOT_MODEL": autobot_model,
+        "DECEPTICON_BLUE_MODEL": gateway_model,
         "LANGGRAPH_STRICT_ASYNC": "1" if strict_async else "",
         "INSTALL_EXIT": str(install_exit),
         "REGISTRY_EXIT": str(registry_exit),
@@ -123,6 +125,14 @@ def test_blue_requires_configured_model(tmp_path: Path):
     assert result.returncode != 0
     assert "AUTOBOT_MODEL" in result.stderr
     assert not marker.exists()
+
+
+def test_blue_accepts_shared_gateway_model(tmp_path: Path):
+    result, marker = _run_langgraph_shell(
+        tmp_path, blue_enabled=True, autobot_model="", gateway_model="ollama_chat/qwen2.5:0.5b"
+    )
+    assert result.returncode == 0, result.stderr
+    assert marker.exists()
 
 
 @pytest.mark.parametrize(

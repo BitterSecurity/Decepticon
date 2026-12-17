@@ -49,7 +49,12 @@ config-render path. At `ebfd8f5c`, LangGraph used that generated config but
 failed to load AutoBot. AutoBot 0.1.1 declares `autobot.agent.autobot:graph`,
 yet supplies `graph` through module `__getattr__`; the LangGraph loader looks
 for a concrete export. Decepticon now points the Blue graph to a small adapter
-that exports a real `graph` from AutoBot's public factory. Blue startup also
-requires `AUTOBOT_MODEL`, which the factory needs. The hosted smoke provides a
-local model name for registration only and still does not run inference. This
-correction needs an exact-head hosted API result.
+that exports a real `graph` from AutoBot's public factory. At `29a195e5`,
+the factory then failed because the smoke supplied an Ollama standalone model
+without the optional `langchain-ollama` integration. AutoBot's documented
+co-deploy path uses `DECEPTICON_LLM__PROXY_URL`, proxy key, and
+`DECEPTICON_BLUE_MODEL` through `langchain-openai`, which the LangGraph image
+already carries. The smoke now supplies that gateway configuration and checks
+registration without inference. Startup requires either the gateway model or
+an explicitly configured standalone `AUTOBOT_MODEL`. This correction needs an
+exact-head hosted API result.

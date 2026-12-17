@@ -424,7 +424,7 @@ services:
       - >
         set --;
         if [ "$${DECEPTICON_ENABLE_BLUE:-0}" = "1" ]; then
-          if [ -z "$${AUTOBOT_MODEL:-}" ]; then echo "Blue requires AUTOBOT_MODEL" >&2; exit 1; fi;
+          if [ -z "$${AUTOBOT_MODEL:-}" ] && [ -z "$${DECEPTICON_BLUE_MODEL:-}" ]; then echo "Blue requires DECEPTICON_BLUE_MODEL or AUTOBOT_MODEL" >&2; exit 1; fi;
           echo "blue capability: installing AutoBot (bs-autobot)…";
           uv pip install --python /app/.venv/bin/python "bs-autobot==0.1.1" || exit 1;
           graphs="$$(python -m decepticon.graph_registry)" || exit 1;
