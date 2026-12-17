@@ -402,7 +402,7 @@ async fn local_socket_reuses_work_routes_without_bearer_token() {
     assert!(line.contains("port"));
     let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
     let client = reqwest::Client::builder()
-        .unix_socket(&socket)
+        .unix_socket(socket.as_path())
         .build()
         .unwrap();
     let base = "http://localhost/v1/works";
@@ -485,7 +485,7 @@ async fn long_home_keeps_legacy_http_and_short_attach_path() {
     let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(&home).unwrap();
     assert!(socket.as_os_str().len() < 108);
     let attached = reqwest::Client::builder()
-        .unix_socket(&socket)
+        .unix_socket(socket.as_path())
         .build()
         .unwrap()
         .get("http://localhost/v1/works")
