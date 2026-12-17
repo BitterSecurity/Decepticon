@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(oss\): refresh open PR disposition queue ([PR #1568](https://github.com/BitterSecurity/Decepticon/pull/1568)).
 - fix\(session\): bind thread scope at creation ([PR #1564](https://github.com/BitterSecurity/Decepticon/pull/1564)).
 - docs\(work\): define OpenShell sandbox storage contract ([PR #1562](https://github.com/BitterSecurity/Decepticon/pull/1562)).
 - docs: refresh open PR disposition queue ([PR #1560](https://github.com/BitterSecurity/Decepticon/pull/1560)).
