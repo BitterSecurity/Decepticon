@@ -69,8 +69,11 @@ jobs:
         env:
           DECEPTICON_DESKTOP_WORK_SERVER: ${{ runner.temp }}/decepticon-target/debug/work_server.exe
         run: |
-          cargo +1.100 test --locked --manifest-path clients/desktop/src-tauri/Cargo.toml work::tests::native_work_host_attaches_to_existing_service -- --exact --nocapture
+          cargo +1.100 test --locked --manifest-path clients/desktop/src-tauri/Cargo.toml work::tests::native_work_host_attaches_to_existing_service -- --exact --nocapture 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/native-host-test.log"
           if ($LASTEXITCODE -ne 0) { throw 'Native Work host integration failed' }
+          if (!(Select-String -Path "$env:RUNNER_TEMP/native-host-test.log" -SimpleMatch 'test result: ok. 1 passed; 0 failed' -Quiet)) {
+            throw 'Native Work host integration did not run exactly one passing test'
+          }
       - name: Record built installer
         shell: pwsh
         run: |
