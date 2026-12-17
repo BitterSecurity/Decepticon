@@ -1,5 +1,9 @@
 # Getting Started
 
+The installer selects a [published OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest),
+not the source on `main`. Use the guide at your installed version's tag for the
+matching commands. See [version history](../CHAGELOG.md) for unreleased changes.
+
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2
