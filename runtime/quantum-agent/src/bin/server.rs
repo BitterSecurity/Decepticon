@@ -42,13 +42,6 @@ fn development_state_backend() -> BackendRef {
     Arc::new(EngagementBackend::development_state())
 }
 
-fn required(name: &str) -> Result<String, String> {
-    std::env::var(name)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| format!("{name} must be set"))
-}
-
 fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
         .unwrap_or_default()

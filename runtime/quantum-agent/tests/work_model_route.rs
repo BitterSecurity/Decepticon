@@ -2,7 +2,7 @@ use decepticon_quantum_runtime::model_route::resolve;
 use std::collections::BTreeMap;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-fn environment(values: &[(&str, String)]) -> impl Fn(&str) -> Option<String> {
+fn environment(values: &[(&str, String)]) -> impl Fn(&str) -> Option<String> + use<> {
     let values = values
         .iter()
         .map(|(key, value)| ((*key).to_owned(), value.clone()))
