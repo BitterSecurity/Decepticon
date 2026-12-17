@@ -11,7 +11,8 @@ Local checks on the task worktree:
   warnings appeared.
 - TUI `useAgent` and `threadStore` tests: 91 passed after building the shared
   streaming library. `npm run typecheck --workspace @decepticon/cli` passed.
-- Ruff on the four changed Python source and test files passed.
+- Ruff check and format check on the four changed Python source and test files
+  passed.
 - The installed Python LangGraph SDK sent the exact metadata in one local
   `POST /threads` request and parsed the response. The installed TypeScript SDK
   did the same against a separate loopback HTTP listener.

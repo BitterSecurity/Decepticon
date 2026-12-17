@@ -114,11 +114,13 @@ async def test_start_dispatches_background_run_with_scope() -> None:
     )
 
     assert (result.thread_id, result.run_id, result.status) == ("t-123", "r-456", "pending")
-    assert fake.threads.create_metadata == [{
-        "engagement_name": "eng-1",
-        "workspace_path": "/workspace/eng-1",
-        "assistantId": "decepticon",
-    }]
+    assert fake.threads.create_metadata == [
+        {
+            "engagement_name": "eng-1",
+            "workspace_path": "/workspace/eng-1",
+            "assistantId": "decepticon",
+        }
+    ]
     call = fake.runs.create_calls[0]
     assert call["assistant_id"] == "decepticon"
     assert call["config"]["configurable"]["engagement_name"] == "eng-1"

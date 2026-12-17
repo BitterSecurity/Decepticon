@@ -213,11 +213,13 @@ class EngagementClient:
                 assert_never(unreachable)
 
         client = self._ensure_client()
-        thread = await client.threads.create(metadata={
-            "engagement_name": engagement_name,
-            "workspace_path": workspace_path,
-            "assistantId": assistant,
-        })
+        thread = await client.threads.create(
+            metadata={
+                "engagement_name": engagement_name,
+                "workspace_path": workspace_path,
+                "assistantId": assistant,
+            }
+        )
         thread_id = str(thread["thread_id"])
         run = await client.runs.create(
             thread_id,
