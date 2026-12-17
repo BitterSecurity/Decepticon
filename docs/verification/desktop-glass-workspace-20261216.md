@@ -22,7 +22,12 @@ The Manul repository records the source and Unsplash license for Petr Slováček
 - `npm run typecheck --workspace=@decepticon/desktop` and `git diff --check` passed. No native package or production build ran because C: remained below the shared build slot's 5 GiB floor.
 - Ego Lite browser preview verified the local photo URL and all three phase selections. Final 907 × 700 screenshots: `C:\Users\catow\Pictures\Screenshots\decepticon-habitat-photo-day-final-20261217.png` and `decepticon-habitat-photo-night-907-final-20261217.png`. The night capture waited for the layer's computed opacity to reach 1. The Day panel background computed to `rgba(32, 39, 43, 0.58)`, which leaves the photo visible behind the white chat text. Forced-colors emulation computed the photo layer as `display: none`. A 1536 × 864 follow-up hit an Ego screenshot frame timeout, so final visual verification is limited to 907 × 700. The preview uses synthetic data and does not validate Tauri or OpenShell.
 
-The native window caption remains a visual parity gap.
+## Windows native caption follow-up, 2026-12-17
+
+- Considered two host shapes: disabling decorations in the cross-platform Tauri window config, or changing the Windows window in host setup. Used the Windows-only host change so other systems retain their OS chrome. The toolbar now has a direct Tauri drag region plus Minimize, Maximize/Restore, and Close controls only when running under Tauri on Windows. A resize listener keeps the Restore label in sync with the host state. The existing work alert reports window API errors.
+- Added only the four window permissions needed by the caption and drag region. `core:default` already supplies `isMaximized` for the state read.
+- `npm run typecheck --workspace=@decepticon/desktop`, `cargo fmt --manifest-path clients/desktop/src-tauri/Cargo.toml -- --check`, and `git diff --check` passed. Native behavior and packaging remain unverified while C: is below the shared build slot's 5 GiB floor.
+- Ego Lite browser preview on a Windows host at 1280 × 800 measured a 1280 × 42 CSS pixel toolbar. The native caption and drag filler were absent (`captionCount=0`, `dragCount=0`), as were Minimize, Maximize, Restore and Close window controls. The PNG header confirmed 1280 × 800: `C:\Users\catow\Pictures\Screenshots\decepticon-caption-browser-preview-1280-20261217.png`. Browser preview cannot exercise Tauri window actions.
 
 ## Day glass contrast follow-up, 2026-12-17
 

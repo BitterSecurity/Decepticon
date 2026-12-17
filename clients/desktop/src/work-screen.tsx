@@ -4,6 +4,8 @@ import { AgentAvatar } from "./agent-avatar";
 import { LegacyPreview } from "./app";
 import { agents, coordinator } from "./avatars";
 import { RoeReviewCard } from "./roe-review-card";
+import { nativeDesktop } from "./quantum";
+import { WindowCaption } from "./window-caption";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
@@ -821,6 +823,10 @@ export function App() {
         </div>}
       </div>
       <span className="work-toolbar-title" data-tauri-drag-region>Decepticon · {selected?.title ?? "New work"}</span>
+      {nativeDesktop() && navigator.userAgent.includes("Windows") && <>
+        <div className="work-titlebar-drag" data-tauri-drag-region aria-hidden="true" />
+        <WindowCaption onError={setError} />
+      </>}
     </header>
     <nav className="work-icon-rail" data-expanded={railExpanded} aria-label="Desktop navigation">
       <AgentAvatar definition={coordinator} color="#e77968" size={46} label="Decepticon coordinator" still />

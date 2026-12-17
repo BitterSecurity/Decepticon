@@ -159,6 +159,10 @@
 .work-toolbar-menu { position: absolute; z-index: 12; top: 39px; left: 86px; display: grid; min-width: 150px; padding: 5px; border: 1px solid #ffffff4d; border-radius: 13px; background: #303439ed; box-shadow: 0 16px 35px #0008; backdrop-filter: blur(24px); }
 .work-toolbar-menu button { width: 100%; min-height: 33px; padding: 6px 10px; border-radius: 8px; text-align: left; }
 .work-toolbar-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: min(240px, 24vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #ffffffbf; font-size: 11px; text-align: center; }
+.work-titlebar-drag { flex: 1; min-width: 28px; align-self: stretch; }
+.work-window-caption { margin-left: auto; }
+.work-window-caption button { display: grid; place-items: center; width: 32px; min-height: 29px; padding: 0; }
+.work-toolbar-glass.work-window-caption .work-window-close:hover:not(:disabled) { background: #e0474d; color: #fff; }
 .work-icon-rail { grid-column: 1; grid-row: 2; align-items: stretch; gap: 5px; padding: 8px; overflow: clip; }
 .work-icon-rail .agent-avatar { align-self: flex-start; margin: 10px 0 20px; }
 .work-icon-rail button { display: grid; grid-template-columns: 46px minmax(0,1fr); align-items: center; place-items: unset; width: 100%; min-height: 42px; height: 42px; padding: 0; text-align: left; border-radius: 12px; font-size: 11px; }
