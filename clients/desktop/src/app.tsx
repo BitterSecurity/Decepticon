@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./agent-avatar";
 import { coordinator } from "./avatars";
 import { WorkGlassUnderlay } from "./glass/underlay";
@@ -205,7 +205,7 @@ export function App() {
         <div ref={transcript} className="transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
           <div ref={content} className="transcript-content">
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
-            {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
+            {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <Fragment key={turn.id}><div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div></div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
             {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
           </div>
         </div>
