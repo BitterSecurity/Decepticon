@@ -5,8 +5,7 @@ use serde_json::json;
 
 use crate::{
     agent::intake,
-    model_override,
-    role_models::RoleModelCatalog,
+    model_override, model_route,
     work_store::{WorkId, WorkStore},
 };
 
@@ -29,32 +28,24 @@ impl IntakeEngine {
 
     /// Resolve the configured Decepticon role without exposing the model key
     /// to the renderer or a model-callable tool.
-    pub fn from_env(store: WorkStore) -> Self {
-        let configured = (|| -> Result<(Arc<Graph>, String), String> {
-            let base = std::env::var("DECEPTICON_QUANTUM_MODEL_BASE_URL")
-                .map_err(|_| "model base URL is not configured".to_owned())?;
-            let key_file = std::env::var("DECEPTICON_QUANTUM_MODEL_KEY_FILE")
-                .map_err(|_| "model key file is not configured".to_owned())?;
-            if std::fs::read_to_string(&key_file)
-                .ok()
-                .is_none_or(|key| key.trim().is_empty())
-            {
-                return Err("model key file is missing or empty".into());
-            }
-            let assignments =
-                RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?;
-            let assignment = assignments
-                .get("decepticon")
+    pub async fn from_env(store: WorkStore) -> Self {
+        let configured = async {
+            let env = |key: &str| std::env::var(key).ok();
+            let resolved = model_route::resolve(&env, false).await?;
+            let assignment = resolved
+                .assignment("decepticon")
+                .cloned()
                 .ok_or("Decepticon model route missing")?;
-            let mut config =
-                OpenAiConfig::new(base, "unused-template-model").api_key_file(key_file);
+            let mut config = OpenAiConfig::new(resolved.base_url, "unused-template-model")
+                .api_key_file(resolved.key_file);
             config.temperature = Some(assignment.temperature);
             let (model, info) = model_override::instantiate_openai(&config, &assignment.primary)
                 .map_err(|error| error.to_string())?;
             let graph = intake::build_intake_agent(Arc::new(model), info)
                 .map_err(|error| error.to_string())?;
-            Ok((Arc::new(graph), assignment.primary.clone()))
-        })();
+            Ok::<_, String>((Arc::new(graph), assignment.primary.clone()))
+        }
+        .await;
         match configured {
             Ok((graph, route)) => Self {
                 store,
