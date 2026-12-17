@@ -12,7 +12,7 @@ use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
+    let mut args = std::env::args_os().skip(1).peekable();
     #[cfg(any(target_os = "linux", windows))]
     if args.next_if(|arg| arg == "--attach-endpoint").is_some() {
         let home = match (args.next(), args.next(), args.next()) {
