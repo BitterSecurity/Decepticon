@@ -21,19 +21,22 @@ func mountSourceMatchesWorkspace(source, expected string) bool {
 	if runtime.GOOS != "windows" {
 		return filepath.Clean(source) == filepath.Clean(expected)
 	}
-	normalize := func(value string) string {
-		value = strings.ToLower(strings.ReplaceAll(value, "\\", "/"))
-		for _, prefix := range []string{"/run/desktop/mnt/host", "/host_mnt"} {
-			if strings.HasPrefix(value, prefix+"/") {
-				value = strings.TrimPrefix(value, prefix)
-			}
+	return normalizeWindowsMountPath(source) == normalizeWindowsMountPath(expected)
+}
+
+func normalizeWindowsMountPath(value string) string {
+	value = strings.ToLower(strings.ReplaceAll(value, "\\", "/"))
+	for _, prefix := range []string{"/run/desktop/mnt/host", "/host_mnt"} {
+		if strings.HasPrefix(value, prefix+"/") {
+			value = strings.TrimPrefix(value, prefix)
 		}
-		if len(value) >= 2 && value[1] == ':' {
-			value = "/" + value[:1] + value[2:]
-		}
-		return filepath.Clean(value)
 	}
-	return normalize(source) == normalize(expected)
+	// Docker Desktop reports bind-mount sources either as native Windows
+	// paths (C:\Users\...) or as WSL paths
+	// (/run/desktop/mnt/host/c/Users/...). Strip the drive colon from
+	// both shapes so the two forms normalize to the same path.
+	value = strings.ReplaceAll(value, ":", "")
+	return filepath.Clean(value)
 }
 
 func validateDesktopSandboxMounts(data []byte, expected string) error {
