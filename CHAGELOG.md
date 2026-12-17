@@ -14,6 +14,9 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(config\): reject placeholder provider settings across runtimes ([PR #1494](https://github.com/BitterSecurity/Decepticon/pull/1494)).
+- test\(mcp\): assert structured status content before reading findings ([PR #1612](https://github.com/BitterSecurity/Decepticon/pull/1612)).
+- fix\(step-budget\): preserve final answers before graph recursion cap ([PR #1516](https://github.com/BitterSecurity/Decepticon/pull/1516)).
 - fix\(work\): serialize SQLite WAL initialization ([PR #1523](https://github.com/BitterSecurity/Decepticon/pull/1523)).
 - fix\(work\): keep Windows WorkStore paths owned by current user ([PR #1610](https://github.com/BitterSecurity/Decepticon/pull/1610)).
 - ci\(work-store\): verify an exact commit on native Windows ([PR #1605](https://github.com/BitterSecurity/Decepticon/pull/1605)).
