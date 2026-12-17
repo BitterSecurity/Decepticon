@@ -95,6 +95,11 @@ pub struct IntakeTurnView {
     pub created_at: String,
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct IntakeStatusView {
+    pub configured: bool,
+}
+
 impl From<IntakeTurn> for IntakeTurnView {
     fn from(turn: IntakeTurn) -> Self {
         Self {
@@ -348,6 +353,12 @@ async fn intake_timeline(
     ))
 }
 
+async fn intake_status(State(state): State<Arc<ServiceState>>) -> Json<IntakeStatusView> {
+    Json(IntakeStatusView {
+        configured: state.intake.as_ref().is_some_and(IntakeEngine::configured),
+    })
+}
+
 async fn provision(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
@@ -396,6 +407,7 @@ fn routes(
         intake,
     });
     let routes = Router::new()
+        .route("/v1/intake-status", get(intake_status))
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))
