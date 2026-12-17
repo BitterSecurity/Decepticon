@@ -34,12 +34,12 @@ export async function assertRedApproved(): Promise<void> {
     try {
       roe = JSON.parse(await handle.readFile("utf-8"));
     } catch {
-      throw new Error("plan/roe.json is not a valid scope document. Import a scope with /scope import <file> --confirm.");
+      throw new Error("plan/roe.json is not a valid scope document. Scope import cannot replace an existing file; create a new engagement with reviewed targets.");
     }
   } finally {
     await handle.close();
   }
   if (!machineScopeTargets(roe).length) {
-    throw new Error("The engagement scope has no enforced machine block. Create the engagement with targets, or import an updated plan/roe.json with /scope import <file> --confirm.");
+    throw new Error("The engagement scope has no enforced machine block. Scope import cannot replace this file; create a new engagement with reviewed targets.");
   }
 }

@@ -74,7 +74,7 @@ const mode: Command = {
       }
       setAssistantOverride(assistant);
       if (next === "intake") ctx.addSystemEvent("Intake collects a draft scope. A trusted operator action must approve RoE before execution.");
-      if (next === "red") ctx.addSystemEvent("Red enforces the engagement scope in plan/roe.json. Create the engagement with targets, or import a scope with /scope import <file> --confirm.");
+      if (next === "red") ctx.addSystemEvent("Red enforces the engagement scope in plan/roe.json. Import an operator-reviewed scope only if that file is missing; otherwise create a new engagement with reviewed targets.");
       if (next === "blue") ctx.addSystemEvent("Blue conversation selected — the AutoBot sensor stack is running. Send target traffic to http://127.0.0.1:18080; use /blue status to inspect coverage.");
       ctx.addSystemEvent(`Mode: ${next}. The next message goes to ${assistant}.`);
     } catch (error) {
