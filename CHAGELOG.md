@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(havoc\): pin archived source and smoke packaged CLI ([PR #1623](https://github.com/BitterSecurity/Decepticon/pull/1623)).
 - fix\(runtime\): pin installs and verify live Blue startup ([PR #1620](https://github.com/BitterSecurity/Decepticon/pull/1620)).
 - docs\(desktop\): define native workspace screen composition ([PR #1618](https://github.com/BitterSecurity/Decepticon/pull/1618)).
 - fix\(quantum\): resolve models from authenticated LiteLLM routes ([PR #1616](https://github.com/BitterSecurity/Decepticon/pull/1616)).
