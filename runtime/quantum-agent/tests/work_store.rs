@@ -86,6 +86,150 @@ async fn intake_timeline_survives_reopen_and_binds_request_bytes() {
 }
 
 #[tokio::test]
+async fn intake_claim_and_recovery_preserve_turn_order_without_replay() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let first = store
+        .create_from_first_message("first", "Assess example.com")
+        .await
+        .unwrap();
+    let other = store
+        .create_from_first_message("other", "Assess other.test")
+        .await
+        .unwrap();
+    assert!(
+        store
+            .claim_intake_turn(&first.id, "test-model")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    store.provision(&first.id).await.unwrap();
+    store.provision(&other.id).await.unwrap();
+    let claimed = store
+        .claim_intake_turn(&first.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(claimed.state, "running");
+    assert_eq!(
+        store.intake_context(&claimed).await.unwrap(),
+        vec![("user".into(), "Assess example.com".into())]
+    );
+    assert!(
+        store
+            .claim_intake_turn(&first.id, "test-model")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        store
+            .claim_intake_turn(&other.id, "test-model")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    store
+        .complete_intake_turn(&claimed, "Which systems are excluded?")
+        .await
+        .unwrap();
+    let follow_up = store
+        .submit_intake_turn(&first.id, "second", "Exclude staging")
+        .await
+        .unwrap()
+        .unwrap();
+    let claimed = store
+        .claim_intake_turn(&first.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(claimed.id, follow_up.id);
+    assert_eq!(
+        store.intake_context(&claimed).await.unwrap(),
+        vec![
+            ("user".into(), "Assess example.com".into()),
+            ("assistant".into(), "Which systems are excluded?".into()),
+            ("user".into(), "Exclude staging".into()),
+        ]
+    );
+    drop(store);
+    let reopened = WorkStore::open(home.path()).await.unwrap();
+    reopened.mark_interrupted_intake().await.unwrap();
+    let timeline = reopened
+        .intake_timeline(&first.id, follow_up.sequence - 1, 1)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(timeline[0].state, "uncertain");
+    assert!(
+        reopened
+            .claim_intake_turn(&first.id, "test-model")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(matches!(
+        reopened
+            .submit_intake_turn(&first.id, "third", "More scope")
+            .await,
+        Err(WorkStoreError::NeedsAttention)
+    ));
+    assert_eq!(
+        reopened
+            .submit_intake_turn(&first.id, "second", "Exclude staging")
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        "uncertain"
+    );
+    assert!(reopened.pending_intake_works().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn oversized_intake_context_blocks_without_truncating_scope() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let long = "A".repeat(1_048_576);
+    let work = store
+        .create_from_first_message("first", &long)
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let first = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    store.complete_intake_turn(&first, &long).await.unwrap();
+    store
+        .submit_intake_turn(&work.id, "second", "B")
+        .await
+        .unwrap();
+    let second = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        store.intake_context(&second).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+    store.block_intake_turn(&second).await.unwrap();
+    let state = store
+        .intake_timeline(&work.id, first.sequence, 1)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(state[0].state, "blocked");
+    assert!(matches!(
+        store.submit_intake_turn(&work.id, "third", "C").await,
+        Err(WorkStoreError::NeedsAttention)
+    ));
+}
+
+#[tokio::test]
 async fn request_id_cannot_be_reused_with_different_message() {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
@@ -293,7 +437,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, 4);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -435,14 +579,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 4")
+    sqlx::query("PRAGMA user_version = 5")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(4))
+        Err(WorkStoreError::UnsupportedSchema(5))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -451,5 +595,147 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
+}
+
+#[tokio::test]
+async fn v4_open_rejects_corrupt_intake_state_and_conversation_binding() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("first", "Assess example.com")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let claimed = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    drop(store);
+
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    sqlx::query("PRAGMA ignore_check_constraints = ON")
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE intake_turns SET state = 'invalid' WHERE id = ?")
+        .bind(&claimed.id)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    drop(connection);
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    sqlx::query("UPDATE intake_turns SET state = 'running' WHERE id = ?")
+        .bind(&claimed.id)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA ignore_check_constraints = ON")
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE intake_conversations SET graph_id = 'execution' WHERE work_id = ?")
+        .bind(work.id.as_str())
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    drop(connection);
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+}
+
+#[tokio::test]
+async fn v3_draft_upgrade_preserves_unsent_text_and_pending_intake() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("first-v3", "Assess example.com")
+        .await
+        .unwrap();
+    store
+        .save_draft(&work.id, "Exclude staging", Some("next-v3"), 0)
+        .await
+        .unwrap();
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE intake_conversations")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE intake_turns_v3 (sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, user_content TEXT NOT NULL, assistant_content TEXT, state TEXT NOT NULL CHECK (state IN ('pending', 'uncertain', 'completed')), thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(work_id, client_request_id))")
+        .execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO intake_turns_v3 SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, thread_id, run_id, created_at, updated_at FROM intake_turns")
+        .execute(&pool).await.unwrap();
+    sqlx::query("DROP TABLE intake_turns")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE intake_turns_v3 RENAME TO intake_turns")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("CREATE INDEX intake_turns_work_idx ON intake_turns(work_id, sequence)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA user_version = 3")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+
+    let upgraded = WorkStore::open(home.path()).await.unwrap();
+    let draft = upgraded.draft(&work.id).await.unwrap().unwrap();
+    assert_eq!(draft.content, "Exclude staging");
+    assert_eq!(draft.request_id.as_deref(), Some("next-v3"));
+    assert_eq!(draft.revision, 1);
+    assert_eq!(
+        upgraded
+            .intake_timeline(&work.id, 0, 1)
+            .await
+            .unwrap()
+            .unwrap()[0]
+            .state,
+        "pending"
+    );
+    upgraded.provision(&work.id).await.unwrap();
+    let claimed = upgraded
+        .claim_intake_turn(&work.id, "local-model")
+        .await
+        .unwrap()
+        .unwrap();
+    upgraded
+        .complete_intake_turn(&claimed, "What is excluded?")
+        .await
+        .unwrap();
+    assert_eq!(
+        upgraded
+            .intake_timeline(&work.id, 0, 1)
+            .await
+            .unwrap()
+            .unwrap()[0]
+            .assistant_content
+            .as_deref(),
+        Some("What is excluded?")
+    );
 }

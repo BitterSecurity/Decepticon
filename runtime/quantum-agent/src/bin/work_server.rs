@@ -8,7 +8,7 @@ use std::{
 
 #[cfg(any(target_os = "linux", windows))]
 use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local};
-use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
+use decepticon_quantum_runtime::{work_intake::IntakeEngine, work_service, work_store::WorkStore};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -53,6 +53,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
+    store.mark_interrupted_intake().await?;
+    let intake = IntakeEngine::from_env(store.clone());
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     #[cfg(any(target_os = "linux", windows))]
     let local = match LocalListener::bind(&home.canonicalize()?).await {
@@ -64,19 +66,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
+    intake.resume_pending().await;
     #[cfg(any(target_os = "linux", windows))]
     {
         if let Some(local) = local {
             let local_store = store.clone();
             tokio::try_join!(
-                axum::serve(listener, work_service::router(store, secret)),
-                serve_local(local, local_store),
+                axum::serve(
+                    listener,
+                    work_service::router_with_intake(store, secret, intake.clone())
+                ),
+                serve_local(local, local_store, Some(intake.clone())),
             )?;
         } else {
-            axum::serve(listener, work_service::router(store, secret)).await?;
+            axum::serve(
+                listener,
+                work_service::router_with_intake(store, secret, intake.clone()),
+            )
+            .await?;
         }
     }
     #[cfg(not(any(target_os = "linux", windows)))]
-    axum::serve(listener, work_service::router(store, secret)).await?;
+    axum::serve(
+        listener,
+        work_service::router_with_intake(store, secret, intake),
+    )
+    .await?;
     Ok(())
 }
