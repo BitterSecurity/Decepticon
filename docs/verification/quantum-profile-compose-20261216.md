@@ -28,11 +28,15 @@ OAuth credential is still valid; #1404 tracks that live credential boundary.
   `.env` rendered exit 0. The Quantum service had an empty explicit-model
   value, `litellm` route mode, `eco` profile and empty priority, which selects
   the catalog's default priority. The disposable `.env` was removed.
-- At the current branch, Rust compilation and affected tests are pending. The
-  shared build slot returned exit 75 before compilation because Windows C:
-  had 2.8 GiB free, below its 5 GiB minimum; WSL had 751 GiB free. The
-  regression test was committed before the fix but could not be run in either
-  state, so there is no local failing/passing runtime result. No direct Cargo
-  bypass was used.
+- The first local Rust attempt returned exit 75 before compilation because
+  Windows C: had 2.8 GiB free, below the shared slot's 5 GiB floor. After
+  space recovered, `scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime role_models::tests` compiled and passed 10
+  role-model tests, including forced-model advertised-route rejection. A
+  subsequent focused `check -p decepticon-quantum-runtime` returned exit 75
+  before compilation when C: fell to 4.9 GiB; WSL had 750.9 GiB free. The
+  regression test was committed before the fix but could not run in the red
+  state, so there is no local failing/passing pair. No direct Cargo bypass was
+  used. Hosted run 49932416016 passed Rust all-target check/test/Clippy at
+  code head `b45039f2`; hosted evidence does not prove the live proxy route.
 - A provider-backed CLI/TUI run and full Quantum image build remain required
   before #1262 can close. The default Python service is unchanged.
