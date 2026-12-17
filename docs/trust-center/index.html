@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Trust Center · Bitter Security</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+  <a href="https://bittersecurity.com/"><img width="138" height="64" src="assets/lockup.png" alt="Bitter Security"></a>
+  <nav aria-label="Sections"><a href="#release">Release</a><a href="#security">Security</a><a href="#privacy">Privacy</a></nav>
+  <a class="locale" lang="ko" href="ko.html">한국어</a>
+</div></header>
+<main class="wrap" id="main">
+  <div class="hero">
+    <div><div class="eyebrow">Bitter Security &nbsp; / &nbsp; Decepticon</div>
+    <h1>Trust <em>Center</em></h1>
+    <p>Check a release, review security notices and see how optional telemetry handles data.</p>
+    <div class="actions"><a class="primary" href="https://github.com/BitterSecurity/Decepticon/security/advisories/new">Report privately ↗</a><button id="guide" hidden>Take a tour</button></div></div>
+    <img class="art" src="assets/carbon.webp" width="470" height="420" alt="">
+  </div>
+  <div class="asof"><span>Public GitHub snapshot · 2026-12-17 12:12 UTC</span><a href="https://github.com/BitterSecurity/Decepticon/releases/latest">Check live release ↗</a></div>
+  <section id="release" tabindex="-1">
+    <h2><span>01</span> Release health</h2>
+    <div class="stats">
+      <a href="https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2">Latest final<strong>v2.2.2</strong><small>2026-10-28</small></a>
+      <a href="#queue">Merged, not released<strong>3</strong><small>Labeled issues</small></a>
+      <a href="#security">Security advisories<strong>1</strong><small>Published, not withdrawn</small></a>
+    </div>
+    <div class="check" id="version-check" hidden>
+      <div><label for="version">Compare your version</label><p id="hint">Enter a final version, e.g. 2.2.2. This check stays on your device.</p></div>
+      <div class="actions"><input id="version" type="text" spellcheck="false" maxlength="32" autocomplete="off" aria-describedby="hint" placeholder="2.2.2"><button class="primary" id="compare" data-tag="v2.2.2">Compare</button></div>
+      <output for="version" id="verdict" aria-live="polite"></output>
+    </div>
+    <p>Only the latest final release line receives security updates. A merge to main does not update installed copies. The stable channel has a separate review process. <a href="https://github.com/BitterSecurity/Decepticon/blob/main/RELEASE.md">Release policy ↗</a></p>
+    <details id="queue"><summary>Open issues by release label</summary>
+      <p>Merged, unreleased: <a href="https://github.com/BitterSecurity/Decepticon/issues/1353">#1353</a> · <a href="https://github.com/BitterSecurity/Decepticon/issues/1321">#1321</a> · <a href="https://github.com/BitterSecurity/Decepticon/issues/1287">#1287</a></p><p>Regression: No matching labels</p>
+      <p>Counts reflect GitHub labels, not a complete list of defects. Check release notes for breaking changes. <a href="https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2">Release notes ↗</a></p>
+    </details>
+    <details><summary>Checksums and software bills of materials (12)</summary>
+      <p>GitHub lists these SHA-256 digests for manifest files and CycloneDX inventories. They are not signatures. The release policy describes Cosign image signing. This page does not verify signatures.</p>
+      <ul class="digests"><li>agent-skill-checksums.txt<code>sha256:c8186557c46ace3b01968eb8c520a6fe6e5bf3044972dd8ae29af66e12714691</code></li><li>bittersecurity-decepticon-c2-sliver_2_2_2.cyclonedx.json<code>sha256:ea05e64534b10a7e6c19b60b5dead12ca30150a4e390dcde8d2b3672438b4fa4</code></li><li>bittersecurity-decepticon-cli_2_2_2.cyclonedx.json<code>sha256:a926847b51aa1d6f3c2a2e2e1e75b21fe1ae66f26e1c49b9725a98d0e483eacb</code></li><li>bittersecurity-decepticon-langgraph_2_2_2.cyclonedx.json<code>sha256:ca62ec72d2e9346a99fff176999698c56aeb954e2136ae6f29bd0ae4ebdec5a2</code></li><li>bittersecurity-decepticon-litellm_2_2_2.cyclonedx.json<code>sha256:5adf4b9b958fc7f0ce186768dd032f4f24c487969da317a067ac05587e1bc6f3</code></li><li>bittersecurity-decepticon-rea_2_2_2.cyclonedx.json<code>sha256:47b06774b4ff023848f4383c3f12ebd4dcbf49639007895e330f0dbde89fe1f4</code></li><li>bittersecurity-decepticon-sandbox_2_2_2.cyclonedx.json<code>sha256:ba84e3c9b544f1b40b436d445ce253b70c48c1aed52a210dad43307227c93edc</code></li><li>bittersecurity-decepticon-skillogy_2_2_2.cyclonedx.json<code>sha256:b5db0dce78e676f56c29eb2d65649abac473c72cad5ef8c2fc4c3cf1dce304e9</code></li><li>bittersecurity-decepticon-web_2_2_2.cyclonedx.json<code>sha256:b02f16eaecedfeb1942bcc6aff755da542f0c1d543a34da02848c1bbfe213b3c</code></li><li>checksums.txt<code>sha256:b916ddd5d6cb0b336de802eff7393e97e72da464f7428d0caa59d966d18dfc60</code></li><li>config-checksums.txt<code>sha256:5f2cf09250444422c7e81fe45f5564ed230b2cdc8a4a3a9dd736e12ee9004f77</code></li><li>image-digests.txt<code>sha256:4c2310b267cab5e3cd826947add564d0c1f85417992dd0f9d8baa1fb3aee9db6</code></li></ul>
+    </details>
+  </section>
+  <section id="security" tabindex="-1">
+    <h2><span>02</span> Security notices</h2>
+    <p>Historical notices may not apply to your version. See each advisory for its affected packages and conditions. <a href="https://github.com/BitterSecurity/Decepticon/security/advisories">All advisories ↗</a></p>
+    <details><summary>Critical · GHSA-g5f9-3xfg-p9mf · 2026-06-24</summary><a href="https://github.com/BitterSecurity/Decepticon/security/advisories/GHSA-g5f9-3xfg-p9mf">CVE-2026-61732</a><ul><li>decepticon-core · Patched 1.1.17</li><li>decepticon · Patched 1.1.17</li><li>decepticon-sdk · Patched 1.1.17</li></ul></details>
+    <div class="panel">
+      <h3>Coordinated disclosure</h3>
+      <p>Keep sensitive details out of public issues. Use GitHub’s private reporting form or email the maintainers if the form is unavailable.</p>
+      <div class="actions"><a href="https://github.com/BitterSecurity/Decepticon/security/advisories/new">Private report ↗</a><a href="mailto:markus@decepticon.red">markus@decepticon.red</a></div>
+      <p>Policy targets: acknowledgment within 48 hours, initial assessment within 7 days. Mitigation depends on severity. <a href="https://github.com/BitterSecurity/Decepticon/security/policy">Security policy ↗</a></p>
+    </div>
+  </section>
+  <section id="privacy" tabindex="-1">
+    <h2><span>03</span> Privacy & data</h2>
+    <p>The telemetry documentation on main describes sharing as optional and off by default. These are documented settings, not a reading of your device or a guarantee for every release.</p>
+    <dl>
+      <dt>Basic</dt><dd>Event categories, model identifiers, token counts and classifications.</dd>
+      <dt>Research</dt><dd>Can additionally share objectives, reasoning, commands and observations for training. Identifier masking does not make free text anonymous.</dd>
+      <dt>Recipients</dt><dd>The documented analytics path is a Bitter Security gateway on Cloudflare Workers, then PostHog. Model providers are separate from telemetry.</dd>
+      <dt>Retention</dt><dd>The analytics backend’s default applies. The document does not specify a fixed period or self-service deletion. Turning sharing off does not erase prior submissions.</dd>
+    </dl>
+    <div class="actions"><a href="https://github.com/BitterSecurity/Decepticon/blob/main/TELEMETRY.md">Telemetry disclosure ↗</a><a href="mailto:contact@bittersecurity.com?subject=Privacy%20request">Ask about deletion ↗</a></div>
+    <details><summary>Policy, audit and incident records</summary>
+      <p>This summary is not a company privacy policy, a complete subprocessor register or an audit opinion. Security advisories are not an incident history. Request current records directly from Bitter Security.</p>
+      <a href="mailto:contact@bittersecurity.com?subject=Trust%20documentation">Request documentation ↗</a>
+    </details>
+  </section>
+</main>
+<footer class="wrap">This site has no analytics, cookies or account access. Links open external services. <a href="#main">Back to top ↑</a></footer>
+<dialog id="tour" aria-labelledby="step-title" aria-describedby="step-text">
+  <div class="eyebrow" id="progress"></div><h2 id="step-title"></h2><p id="step-text"></p>
+  <div class="actions"><button id="stop">Close</button><button id="back">Back</button><button class="primary" id="next">Next</button></div>
+</dialog>
+</body>
+</html>

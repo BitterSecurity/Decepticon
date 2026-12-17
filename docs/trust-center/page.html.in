@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>[[Trust Center|신뢰 센터]] · Bitter Security</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">[[Skip to content|본문으로 이동]]</a>
+<header><div class="wrap bar">
+  <a href="https://bittersecurity.com/"><img width="138" height="64" src="assets/lockup.png" alt="Bitter Security"></a>
+  <nav aria-label="[[Sections|목차]]"><a href="#release">[[Release|릴리스]]</a><a href="#security">[[Security|보안]]</a><a href="#privacy">[[Privacy|개인정보]]</a></nav>
+  <a class="locale" lang="[[ko|en]]" href="[[ko|index]].html">[[한국어|English]]</a>
+</div></header>
+<main class="wrap" id="main">
+  <div class="hero">
+    <div><div class="eyebrow">Bitter Security &nbsp; / &nbsp; Decepticon</div>
+    <h1>[[Trust <em>Center</em>|신뢰 센터]]</h1>
+    <p>[[Check a release, review security notices and see how optional telemetry handles data.|릴리스와 보안 권고를 확인하고 선택적 원격 측정에서 데이터를 처리하는 방식을 살펴보세요.]]</p>
+    <div class="actions"><a class="primary" href="$web/security/advisories/new">[[Report privately|비공개 제보]] ↗</a><button id="guide" hidden>[[Take a tour|둘러보기]]</button></div></div>
+    <img class="art" src="assets/carbon.webp" width="470" height="420" alt="">
+  </div>
+  <div class="asof"><span>[[Public GitHub snapshot|GitHub 공개 자료 기준]] · $timestamp</span><a href="$web/releases/latest">[[Check live release|최신 릴리스 확인]] ↗</a></div>
+  <section id="release" tabindex="-1">
+    <h2><span>01</span> [[Release health|릴리스 현황]]</h2>
+    <div class="stats">
+      <a href="$web/releases/tag/$tag">[[Latest final|최신 정식 버전]]<strong>$tag</strong><small>$published</small></a>
+      <a href="#queue">[[Merged, not released|병합 후 미출시]]<strong>$pending_count</strong><small>[[Labeled issues|라벨이 있는 이슈]]</small></a>
+      <a href="#security">[[Security advisories|보안 권고]]<strong>$alert_count</strong><small>[[Published, not withdrawn|공개 후 철회되지 않은 권고]]</small></a>
+    </div>
+    <div class="check" id="version-check" hidden>
+      <div><label for="version">[[Compare your version|사용 중인 버전 비교]]</label><p id="hint">[[Enter a final version, e.g. 2.2.2. This check stays on your device.|정식 버전을 입력하세요(예: 2.2.2). 이 기기에서만 비교합니다.]]</p></div>
+      <div class="actions"><input id="version" type="text" spellcheck="false" maxlength="32" autocomplete="off" aria-describedby="hint" placeholder="2.2.2"><button class="primary" id="compare" data-tag="$tag">[[Compare|비교]]</button></div>
+      <output for="version" id="verdict" aria-live="polite"></output>
+    </div>
+    <p>[[Only the latest final release line receives security updates. A merge to main does not update installed copies. The stable channel has a separate review process.|최신 정식 릴리스 계열만 보안 업데이트를 받습니다. main 브랜치에 병합해도 기존 설치본에는 반영되지 않습니다. stable 채널은 별도 검토를 거칩니다.]] <a href="$web/blob/main/RELEASE.md">[[Release policy|릴리스 정책]] ↗</a></p>
+    <details id="queue"><summary>[[Open issues by release label|릴리스 라벨별 열린 이슈]]</summary>
+      <p>[[Merged, unreleased|병합 후 미출시]]: $pending</p><p>[[Regression|회귀]]: $regressions</p>
+      <p>[[Counts reflect GitHub labels, not a complete list of defects. Check release notes for breaking changes.|GitHub 라벨 기준이며 모든 결함을 포함하지 않습니다. 호환성 변경은 릴리스 노트를 참고하세요.]] <a href="$web/releases/tag/$tag">[[Release notes|릴리스 노트]] ↗</a></p>
+    </details>
+    <details><summary>[[Checksums and software bills of materials|체크섬 및 소프트웨어 자재 명세서]] ($count)</summary>
+      <p>[[GitHub lists these SHA-256 digests for manifest files and CycloneDX inventories. They are not signatures. The release policy describes Cosign image signing. This page does not verify signatures.|GitHub에서 제공한 매니페스트와 CycloneDX 명세서 파일의 SHA-256 해시입니다. 해시는 서명이 아닙니다. 릴리스 정책에 Cosign 이미지 서명 절차가 설명되어 있습니다. 이 페이지는 서명을 검증하지 않습니다.]]</p>
+      $files
+    </details>
+  </section>
+  <section id="security" tabindex="-1">
+    <h2><span>02</span> [[Security notices|보안 권고]]</h2>
+    <p>[[Historical notices may not apply to your version. See each advisory for its affected packages and conditions.|과거 권고가 현재 버전에 해당하지 않을 수 있습니다. 각 권고에서 영향을 받는 패키지와 조건을 확인하세요.]] <a href="$web/security/advisories">[[All advisories|전체 권고]] ↗</a></p>
+    $alerts
+    <div class="panel">
+      <h3>[[Coordinated disclosure|취약점 제보]]</h3>
+      <p>[[Keep sensitive details out of public issues. Use GitHub’s private reporting form or email the maintainers if the form is unavailable.|공개 이슈에 민감한 정보를 적지 마세요. GitHub 비공개 제보 양식을 이용하고, 양식을 사용할 수 없다면 담당자에게 이메일을 보내세요.]]</p>
+      <div class="actions"><a href="$web/security/advisories/new">[[Private report|비공개 제보]] ↗</a><a href="mailto:markus@decepticon.red">markus@decepticon.red</a></div>
+      <p>[[Policy targets: acknowledgment within 48 hours, initial assessment within 7 days. Mitigation depends on severity.|정책상 목표는 48시간 이내 접수 확인, 7일 이내 초기 평가입니다. 조치 시점은 심각도에 따라 달라집니다.]] <a href="$web/security/policy">[[Security policy|보안 정책]] ↗</a></p>
+    </div>
+  </section>
+  <section id="privacy" tabindex="-1">
+    <h2><span>03</span> [[Privacy & data|개인정보 및 데이터]]</h2>
+    <p>[[The telemetry documentation on main describes sharing as optional and off by default. These are documented settings, not a reading of your device or a guarantee for every release.|main 브랜치의 문서에 따르면 원격 측정 데이터 공유는 선택 사항이며 기본값은 꺼짐입니다. 실제 기기 설정을 조회한 결과가 아니며 릴리스에 따라 다를 수 있습니다.]]</p>
+    <dl>
+      <dt>[[Basic|기본]]</dt><dd>[[Event categories, model identifiers, token counts and classifications.|이벤트 유형, 모델 식별자, 토큰 수 및 분류 정보.]]</dd>
+      <dt>[[Research|연구]]</dt><dd>[[Can additionally share objectives, reasoning, commands and observations for training. Identifier masking does not make free text anonymous.|학습용으로 목표, 추론, 명령 및 관찰 내용까지 공유할 수 있습니다. 식별자를 가려도 자유 형식 텍스트의 익명성이 보장되지는 않습니다.]]</dd>
+      <dt>[[Recipients|수신자]]</dt><dd>[[The documented analytics path is a Bitter Security gateway on Cloudflare Workers, then PostHog. Model providers are separate from telemetry.|문서에 따르면 분석 데이터는 Cloudflare Workers에서 운영하는 Bitter Security 게이트웨이를 거쳐 PostHog로 전달됩니다. 모델 제공업체는 이 경로와 별개입니다.]]</dd>
+      <dt>[[Retention|보관 기간]]</dt><dd>[[The analytics backend’s default applies. The document does not specify a fixed period or self-service deletion. Turning sharing off does not erase prior submissions.|분석 서비스의 기본 보관 기간이 적용됩니다. 문서에는 고정 기간이나 직접 삭제 기능이 명시되어 있지 않습니다. 공유를 중지해도 이전 전송분은 삭제되지 않습니다.]]</dd>
+    </dl>
+    <div class="actions"><a href="$web/blob/main/TELEMETRY.md">[[Telemetry disclosure|원격 측정 안내]] ↗</a><a href="mailto:contact@bittersecurity.com?subject=Privacy%20request">[[Ask about deletion|삭제 문의]] ↗</a></div>
+    <details><summary>[[Policy, audit and incident records|정책, 감사 및 사고 기록]]</summary>
+      <p>[[This summary is not a company privacy policy, a complete subprocessor register or an audit opinion. Security advisories are not an incident history. Request current records directly from Bitter Security.|이 요약은 회사 개인정보 처리방침, 전체 재위탁 업체 목록 또는 감사 의견이 아닙니다. 보안 권고는 사고 이력이 아닙니다. 최신 자료는 Bitter Security에 직접 요청하세요.]]</p>
+      <a href="mailto:contact@bittersecurity.com?subject=Trust%20documentation">[[Request documentation|자료 요청]] ↗</a>
+    </details>
+  </section>
+</main>
+<footer class="wrap">[[This site has no analytics, cookies or account access. Links open external services.|이 사이트는 방문 분석이나 쿠키를 사용하지 않으며 계정에 접근하지 않습니다. 외부 링크는 각 서비스로 연결됩니다.]] <a href="#main">[[Back to top|맨 위로]] ↑</a></footer>
+<dialog id="tour" aria-labelledby="step-title" aria-describedby="step-text">
+  <div class="eyebrow" id="progress"></div><h2 id="step-title"></h2><p id="step-text"></p>
+  <div class="actions"><button id="stop">[[Close|닫기]]</button><button id="back">[[Back|이전]]</button><button class="primary" id="next">[[Next|다음]]</button></div>
+</dialog>
+</body>
+</html>
