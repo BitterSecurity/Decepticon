@@ -10,5 +10,7 @@ The Windows Tauri overlay removes system decorations from the main window. The e
 - `npm run typecheck -w @decepticon/desktop`: passed.
 - Parsed both Tauri configuration files and the default capability as JSON. Verified matching `main` labels, `decorations: false`, all seven required permissions, and `windows: ["main"]`: passed.
 - `git diff --check`: passed.
+- Ego Lite desktop browser preview at 907.2 px: `.window-caption` count 0, `[data-tauri-drag-region]` count 0, and the workspace toolbar retained the sidebar control. TaskSpace `decepticon-native-caption-browser-preview` was finished and closed.
+- Independent source review at `7fe82b32` passed for the Tauri configuration merge, main-window permissions, button labels, resize listener cleanup, and browser guard.
 
 These checks do not establish native button behavior. The exact-head Windows NSIS package must be built and installed, then dragging, minimize, maximize, restore, close, Work creation and reopening must be exercised. Browser preview rendering should also confirm that native controls stay absent outside Tauri.
