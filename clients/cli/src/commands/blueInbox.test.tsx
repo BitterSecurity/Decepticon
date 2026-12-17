@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { render } from "ink-testing-library";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -44,7 +44,7 @@ it("groups by identity and kind, sorts by latest activity, and keeps last known 
 
 const ALERTS = localCommands.find(({ name }) => name === "alerts")!;
 const noDispatch = () => { throw new Error("Review must not dispatch a model or run."); };
-function Fixture({ state }: { state: BlueReviewState }) {
+function Fixture({ state, onReady }: { state: BlueReviewState; onReady?: (picker: boolean) => void }) {
   const [messages, setMessages] = useState<string[]>([]);
   const addSystemEvent = (message: string) => setMessages((previous) => [...previous.slice(-2), message]);
   const local = useLocalCommands({ agent: { addSystemEvent } as Parameters<typeof useLocalCommands>[0]["agent"],
@@ -58,6 +58,9 @@ function Fixture({ state }: { state: BlueReviewState }) {
     if (input === "b") void blueCommand.execute("bookmark incident-a", context);
     if (input === "s") void blueCommand.execute("bookmarks", context);
   });
+  // A frame can be visible before Ink's input effects subscribe. Child effects
+  // run before this parent effect, including when a new picker mounts.
+  useEffect(() => { onReady?.(Boolean(local.picker)); }, [onReady, local.picker]);
   return <Box flexDirection="column">
     {messages.map((message, index) => <Text key={index}>{message}</Text>)}
     {local.picker && <CommandPicker request={local.picker} onClose={() => local.setPicker(null)} onError={addSystemEvent} />}
@@ -70,29 +73,34 @@ const blueState: BlueReviewState = { status: "connected", notifications: notices
 it.skipIf(process.platform === "win32")("drives the inbox picker, a grouped timeline, and a saved incident after reopening", async () => {
   const fetchFixture = vi.fn(async () => new Response(JSON.stringify({ latest_seq: 0, collector_available: true })));
   vi.stubGlobal("fetch", fetchFixture);
-  const first = render(<Fixture state={blueState} />);
+  const ready = vi.fn();
+  const first = render(<Fixture state={blueState} onReady={ready} />);
   try {
-    await vi.waitFor(() => expect(first.lastFrame()).toBeDefined());
+    await vi.waitFor(() => expect(ready).toHaveBeenLastCalledWith(false));
     first.stdin.write("i");
     await vi.waitFor(() => expect(first.lastFrame()).toContain("Blue incident inbox"));
     expect(first.lastFrame()).toContain("HIGH · policy-drift");
     expect(first.lastFrame()).toContain("Coverage · coverage restored");
+    await vi.waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
     first.stdin.write("\r");
     await vi.waitFor(() => expect(first.lastFrame()).toContain("Review pending."));
     const frame = first.lastFrame() ?? "";
     expect(frame).toContain("#1 · detected");
     expect(frame.indexOf("#1 · detected")).toBeLessThan(frame.indexOf("#5 · assessment"));
+    await vi.waitFor(() => expect(ready).toHaveBeenLastCalledWith(false));
     first.stdin.write("b");
     await vi.waitFor(() => expect(first.lastFrame()).toContain("Blue bookmark saved: incident-a."));
     expect(fetchFixture.mock.calls).toEqual([["http://127.0.0.1:18081/metrics", expect.objectContaining({ redirect: "error" })]]);
   } finally { first.unmount(); }
 
-  const reopened = render(<Fixture state={{ ...blueState, status: "disconnected", notifications: [] }} />);
+  ready.mockClear();
+  const reopened = render(<Fixture state={{ ...blueState, status: "disconnected", notifications: [] }} onReady={ready} />);
   try {
-    await vi.waitFor(() => expect(reopened.lastFrame()).toBeDefined());
+    await vi.waitFor(() => expect(ready).toHaveBeenLastCalledWith(false));
     reopened.stdin.write("s");
     await vi.waitFor(() => expect(reopened.lastFrame()).toContain("Blue bookmarks"));
     expect(reopened.lastFrame()).toContain("incident-a · timeline not retained");
+    await vi.waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
     reopened.stdin.write("\r");
     await vi.waitFor(() => expect(reopened.lastFrame()).toContain("No retained timeline details"));
     expect(fetchFixture).toHaveBeenCalledOnce();
