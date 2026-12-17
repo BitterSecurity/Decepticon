@@ -1,8 +1,8 @@
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::Ipv4Addr,
     path::Path,
-    process::Stdio,
+    process::{Child, Command, Stdio},
     sync::mpsc,
     time::Duration,
 };
@@ -32,17 +32,65 @@ async fn serve(home: &Path) -> (String, JoinHandle<()>) {
 }
 
 fn client() -> Client {
+    client_for(&SECRET)
+}
+
+fn client_for(secret: &[u8; 32]) -> Client {
     Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(10))
         .default_headers({
             let mut headers = reqwest::header::HeaderMap::new();
             headers.insert(
                 "x-decepticon-work-auth",
-                data_encoding::HEXLOWER.encode(&SECRET).parse().unwrap(),
+                data_encoding::HEXLOWER.encode(secret).parse().unwrap(),
             );
             headers
         })
         .build()
         .unwrap()
+}
+
+struct WorkServer(Child);
+
+impl Drop for WorkServer {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start_binary(home: &Path, secret: &[u8; 32]) -> (String, WorkServer) {
+    let mut child = WorkServer(
+        Command::new(env!("CARGO_BIN_EXE_work_server"))
+            .arg("--home")
+            .arg(home)
+            .args(["--port", "0"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    child.0.stdin.take().unwrap().write_all(secret).unwrap();
+    let stdout = child.0.stdout.take().unwrap();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let result = BufReader::new(stdout.take(33))
+            .read_line(&mut line)
+            .map(|_| line);
+        let _ = sender.send(result);
+    });
+    let line = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("bounded port announcement")
+        .unwrap();
+    assert!(line.len() <= 32 && line.ends_with('\n'));
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    assert!((1..=65535).contains(&port));
+    (format!("http://127.0.0.1:{port}/v1/works"), child)
 }
 
 #[tokio::test]
