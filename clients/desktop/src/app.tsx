@@ -7,11 +7,11 @@ import { browserPreview, createWork, firstMessage, listWorks, provisionWork, sen
 
 type Draft = { text: string; sendId?: string };
 type WorkNavigation = { entries: (string | null)[]; index: number };
-type Atmosphere = "day" | "dusk" | "night";
+type Atmosphere = "day" | "night";
 const ATMOSPHERE_KEY = "decepticon-desktop-atmosphere-v1";
 function readAtmosphere(): Atmosphere {
-  try { const value = localStorage.getItem(ATMOSPHERE_KEY); return value === "day" || value === "night" ? value : "dusk"; }
-  catch { return "dusk"; }
+  try { return localStorage.getItem(ATMOSPHERE_KEY) === "day" ? "day" : "night"; }
+  catch { return "night"; }
 }
 const DRAFT_KEY = "decepticon-desktop-work-drafts-v1";
 const SELECTED_KEY = "decepticon-desktop-selected-work-v1";
@@ -30,7 +30,7 @@ function readDrafts(): Record<string, Draft> {
 }
 function message(cause: unknown) { return cause instanceof Error ? cause.message : String(cause); }
 function stateLabel(work: Work) {
-  return { provisioning: "Preparing local work", interviewing: "Ready for details", needs_attention: "Needs attention" }[work.state];
+  return { provisioning: "Preparing engagement", interviewing: "Scope pending", needs_attention: "Needs attention" }[work.state];
 }
 
 export function App() {
@@ -45,7 +45,7 @@ export function App() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(false);
-  const [rail, setRail] = useState(false);
+  const [rail, setRail] = useState(true);
   const [atmosphere, setAtmosphere] = useState<Atmosphere>(readAtmosphere);
   function chooseAtmosphere(value: Atmosphere) {
     setAtmosphere(value);
@@ -139,6 +139,27 @@ export function App() {
     return () => observer.disconnect();
   }, [selected]);
 
+  useLayoutEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    const resize = () => {
+      input.style.height = "0px";
+      input.style.height = `${Math.min(180, Math.max(72, input.scrollHeight))}px`;
+    };
+    resize();
+    let width = input.clientWidth;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      const next = input.clientWidth;
+      if (next === width) return;
+      width = next;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(resize);
+    });
+    observer.observe(input);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [draft.text, selected]);
+
   useEffect(() => {
     if (!panel) return;
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") closePanel(); };
@@ -189,29 +210,30 @@ export function App() {
   }
 
   return <div className="desktop-frame" data-atmosphere={atmosphere}>
-    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label="Go back" title="Go back" disabled={navigation.index === 0} onClick={() => navigateWork(-1)}>←</button><button type="button" aria-label="Go forward" title="Go forward" disabled={navigation.index === navigation.entries.length - 1} onClick={() => navigateWork(1)}>→</button><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span className="toolbar-brand">DECEPTICON</span><span className="toolbar-location">Local work</span></div>{nativeWindows && <><div className="window-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></>}</header>
+    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label="Go back" title="Go back" disabled={navigation.index === 0} onClick={() => navigateWork(-1)}>←</button><button type="button" aria-label="Go forward" title="Go forward" disabled={navigation.index === navigation.entries.length - 1} onClick={() => navigateWork(1)}>→</button><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span className="toolbar-brand">DECEPTICON</span><span className="toolbar-location">Engagements</span></div>{nativeWindows && <><div className="window-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></>}</header>
     <aside className="desktop-rail" data-expanded={rail} aria-label="Work navigation">
-      <button className="mark" aria-label="New Decepticon work" title="New work" onClick={() => { selectWork(null); setError(""); }}><span className="brand-mark">D</span>{rail && <strong>Decepticon</strong>}</button>
-      <button className="rail-action" title="New work" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New work"}</button>
+      <button className="mark" aria-label="New Decepticon engagement" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span className="brand-mark">D</span>{rail && <strong>Decepticon</strong>}</button>
+      <button className="rail-action" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New engagement"}</button>
       <div className="rail-rule" />
-      {works.map(work => <button key={work.id} className="rail-work" aria-current={selected === work.id || undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}
-      <div className="rail-foot"><div className="atmosphere-picker" role="group" aria-label="Landscape atmosphere">{(["day", "dusk", "night"] as const).map(value => <button key={value} type="button" className="atmosphere-option" aria-label={`${value} atmosphere`} aria-pressed={atmosphere === value} title={`${value[0].toUpperCase()}${value.slice(1)}`} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} /><span className="atmosphere-name">{value}</span></button>)}</div>{rail && <span className="rail-foot-label">Local only</span>}</div>
+      {rail && <span className="rail-heading">Engagements</span>}
+      <nav className="rail-works" aria-label="Engagements">{works.map(work => <button key={work.id} className="rail-work" data-state={work.state} aria-current={selected === work.id || undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}</nav>
+      <div className="rail-foot"><div className="atmosphere-picker" role="group" aria-label="Workspace background">{(["day", "night"] as const).map(value => <button key={value} type="button" className="atmosphere-option" aria-label={`${value} background`} aria-pressed={atmosphere === value} title={`${value[0].toUpperCase()}${value.slice(1)}`} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} /><span className="atmosphere-name">{value}</span></button>)}</div>{rail && <span className="rail-foot-label">On this device</span>}</div>
     </aside>
     <main className="workspace-surface" data-panel={panel}>
       <WorkGlassUnderlay />
       <section className="conversation" aria-label="Decepticon work conversation">
-        <header className="conversation-header"><div className="conversation-title"><span className="eyebrow">WORKSPACE</span><h1>{active?.title ?? "New work"}</h1></div><div className="companion-identity"><AgentAvatar definition={coordinator} color="#b84150" size={130} label="Decepticon" still /><span className="presence"><span className="presence-dot" />Local workspace</span>{!active && <div className="welcome-hero"><h2>What would you like to assess?</h2><p>Tell Decepticon about an authorized engagement. Your first message creates a local work.</p></div>}</div><button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide work details" : "Show work details"} aria-expanded={panel}>{panel ? "Hide details" : "Work details"}</button></header>
+        <header className="conversation-header"><div className="conversation-title"><span className="eyebrow">ENGAGEMENT</span><h1>{active?.title ?? "New engagement"}</h1></div><div className="companion-identity"><AgentAvatar definition={coordinator} color="#b84150" size={active ? 52 : 108} label="Decepticon" still /><span className="presence"><span className="presence-dot" />Decepticon</span>{!active && <div className="welcome-hero"><h2>What are we working on?</h2><p>Describe your authorized assessment. We’ll set up the engagement together.</p></div>}</div><button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Engagement details"}</button></header>
         {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
         <div ref={transcript} className="transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
           <div ref={content} className="transcript-content">
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <Fragment key={turn.id}><div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div></div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
-            {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
+            {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Message saved. The engagement interview is not available yet."}</div>}
           </div>
         </div>
-        <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>
+        <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span className="composer-context"><span className="context-dot" />{active ? stateLabel(active) : "New engagement"}</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>
       </section>
-      {panel && <aside className="detail-panel" aria-label="Work details"><div className="detail-header"><strong>Work details</strong><button ref={panelClose} onClick={closePanel} aria-label="Close work details">×</button></div><div className="detail-section"><span className="eyebrow">CURRENT WORK</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Your messages are saved on this device. AI intake and scope approval will appear when their runtime is connected." : "A first message creates a private work on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
+      {panel && <aside className="detail-panel" aria-label="Engagement details"><div className="detail-header"><strong>Engagement details</strong><button ref={panelClose} onClick={closePanel} aria-label="Close engagement details">×</button></div><div className="detail-section"><span className="eyebrow">CURRENT ENGAGEMENT</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Messages are saved on this device. Scope review will appear here when available." : "Your first message creates a private engagement on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
     </main>
   </div>;
 }
