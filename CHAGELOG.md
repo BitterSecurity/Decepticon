@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(storage\): record superseded Blue review retirement ([PR #1602](https://github.com/BitterSecurity/Decepticon/pull/1602)).
 - docs\(storage\): record further worktree retirements ([PR #1599](https://github.com/BitterSecurity/Decepticon/pull/1599)).
 - docs\(storage\): record measured cleanup and worktree retirement ([PR #1597](https://github.com/BitterSecurity/Decepticon/pull/1597)).
 - docs\(prs\): refresh open disposition queue ([PR #1594](https://github.com/BitterSecurity/Decepticon/pull/1594)).
