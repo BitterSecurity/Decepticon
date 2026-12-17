@@ -156,11 +156,19 @@ See [update-channels.md](docs/update-channels.md) for implemented behavior:
   backup/rollback compatibility and supported prior versions when applicable;
   ordinary compatible updates must not require deleting credentials or volumes.
 
-A known blocking regression must not be promoted to stable. The current scheduled
-promotion filters age, not incident status: the release owner must suspend that
-promotion workflow while a known-bad candidate would be selected, publish a
-verified correction, and resume promotion only when its eligible target is safe.
-Do not shorten the seven-day floor to expedite a hotfix; users can opt into latest.
+**GHCR stable approval.** Age alone never authorizes a `:stable` retag.
+The release owner submits a reviewed change to
+[stable-approval.json](.github/stable-approval.json) on protected `main`.
+Set `status` to `approved`, `version` to the exact final version without `v`,
+and `evidence` to the full URL of this repository's qualification issue, PR or
+Actions run. Reviewers check the evidence and absence of blocking incidents.
+A newer eligible final does not inherit an older approval. Seven days is the floor.
+
+For an incident, stop any in-flight promotion, then set `status` to `hold`
+and both other fields to `null` by PR. The job reads current `main` before
+registry login, including on reruns. A hold does not undo earlier tag writes.
+Verify existing channel tags and warn users separately: installed launchers
+and installers can select GitHub releases directly, independently of GHCR.
 
 ## 6. Failure, recovery and hotfixes
 
