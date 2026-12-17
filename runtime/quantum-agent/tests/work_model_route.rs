@@ -16,12 +16,21 @@ async fn direct_route_needs_no_proxy_inventory() {
     std::fs::write(key.path(), "private-test-key").unwrap();
     let env = environment(&[
         ("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE", "direct".into()),
-        ("DECEPTICON_QUANTUM_MODEL_BASE_URL", "http://127.0.0.1:1/v1".into()),
-        ("DECEPTICON_QUANTUM_MODEL_KEY_FILE", key.path().display().to_string()),
+        (
+            "DECEPTICON_QUANTUM_MODEL_BASE_URL",
+            "http://127.0.0.1:1/v1".into(),
+        ),
+        (
+            "DECEPTICON_QUANTUM_MODEL_KEY_FILE",
+            key.path().display().to_string(),
+        ),
         ("DECEPTICON_FORCED_MODEL", "direct/model".into()),
     ]);
     let route = resolve(&env, false).await.unwrap();
-    assert_eq!(route.assignment("decepticon").unwrap().primary, "direct/model");
+    assert_eq!(
+        route.assignment("decepticon").unwrap().primary,
+        "direct/model"
+    );
 }
 
 #[tokio::test]
@@ -43,12 +52,27 @@ async fn proxy_rejects_forced_alias_missing_from_authenticated_inventory() {
         assert!(request.starts_with("get /v1/models http/1.1"));
         assert!(request.contains("authorization: bearer private-test-key"));
         let body = r#"{"data":[{"id":"registered/model"}]}"#;
-        socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes()).await.unwrap();
+        socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
     });
     let env = environment(&[
         ("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE", "litellm".into()),
-        ("DECEPTICON_QUANTUM_MODEL_BASE_URL", format!("http://{address}/v1")),
-        ("DECEPTICON_QUANTUM_MODEL_KEY_FILE", key.path().display().to_string()),
+        (
+            "DECEPTICON_QUANTUM_MODEL_BASE_URL",
+            format!("http://{address}/v1"),
+        ),
+        (
+            "DECEPTICON_QUANTUM_MODEL_KEY_FILE",
+            key.path().display().to_string(),
+        ),
         ("DECEPTICON_FORCED_MODEL", "missing/model".into()),
     ]);
     let error = resolve(&env, false).await.err().unwrap();

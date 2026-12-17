@@ -34,7 +34,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
     store.mark_interrupted_intake().await?;
-    let intake = IntakeEngine::from_env(store.clone());
+    let intake = IntakeEngine::from_env(store.clone()).await;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
