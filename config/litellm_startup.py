@@ -61,8 +61,6 @@ def _replace_config_arg() -> None:
     requested = collect_requested_models()
     needs_subscription = has_subscription_routes()
     current_routes = current_model_routes()
-    if not requested and not needs_subscription and not current_routes:
-        return
 
     config_path: str | None = None
     for idx, arg in enumerate(sys.argv):
@@ -99,6 +97,8 @@ def _replace_config_arg() -> None:
         parts.append("subscription OAuth route(s)")
     if current_routes:
         parts.append(f"{len(current_routes)} current model route(s)")
+    if not parts:
+        parts.append("static route inventory")
     print(f"[decepticon] registered dynamic config: {', '.join(parts)}", flush=True)
 
 
