@@ -579,8 +579,13 @@ mod tests {
     };
 
     const SESSION_ID: &str = "d9ab260e-72cc-4e35-bc36-657e09688d23";
+    const RUN_ID: &str = "c913bc83-257f-4919-a1bb-201982fa5432";
+    const ASSISTANT_ID: &str = "74810600-7319-50f3-9e36-bd81f54be32b";
+    const UNBOUND: &str =
+        "unsupported saved session: missing thread binding or verifiable saved run";
+    type Fixture = (Value, Value, Option<Value>);
 
-    fn saved_fixture() -> (Value, Value) {
+    fn saved_fixture() -> Fixture {
         (
             json!({
                 "thread_id": SESSION_ID, "status": "idle", "updated_at": "2026-12-08T00:00:00Z",
@@ -595,32 +600,65 @@ mod tests {
                            "messages": [{"type": "human", "content": "fixture question"},
                                         {"role": "assistant", "content": [{"type": "text", "text": "fixture answer"}]}]}
             }),
+            None,
         )
     }
 
+    // Before #1564 the CLI and MCP supplied scope to the run, not to threads.create.
+    fn historical_fixture(assistant: &str) -> Fixture {
+        let (mut thread, mut state, _) = saved_fixture();
+        thread["metadata"] = json!({"graph_id": "decepticon", "assistant_id": assistant});
+        let scope = json!({"engagement_name": "fixture engagement", "workspace_path": "/fixture"});
+        let mut config = scope.clone();
+        config["graph_id"] = json!("decepticon");
+        config["assistant_id"] = json!(assistant);
+        config["thread_id"] = json!(SESSION_ID);
+        config["run_id"] = json!(RUN_ID);
+        state["metadata"] = config.clone();
+        let run = json!({
+            "run_id": RUN_ID, "thread_id": SESSION_ID, "assistant_id": assistant, "status": "success",
+            "metadata": {"assistant_id": assistant, "graph_id": "decepticon"},
+            "kwargs": {"input": scope, "config": {"configurable": config}}
+        });
+        (thread, state, Some(run))
+    }
+
     async fn fixture_server(
-        first: (Value, Value),
-        second: (Value, Value),
+        first: Fixture,
+        second: Fixture,
     ) -> (String, tokio::task::JoinHandle<()>, Arc<AtomicUsize>) {
         let reads = Arc::new(AtomicUsize::new(0));
         let server_reads = Arc::clone(&reads);
+        let mut replies = BTreeMap::<String, std::collections::VecDeque<Value>>::new();
+        for (thread, state, run) in [first, second] {
+            for (suffix, response) in [
+                (String::new(), Some(thread)),
+                ("/state".into(), Some(state)),
+                (format!("/runs/{RUN_ID}"), run),
+            ] {
+                if let Some(response) = response {
+                    replies
+                        .entry(format!("/threads/{SESSION_ID}{suffix}"))
+                        .or_default()
+                        .push_back(response);
+                }
+            }
+        }
+        let replies = Arc::new(std::sync::Mutex::new(replies));
         let app =
             Router::new().fallback(move |method: axum::http::Method, uri: axum::http::Uri| {
-                let first = first.clone();
-                let second = second.clone();
+                let replies = Arc::clone(&replies);
                 let server_reads = Arc::clone(&server_reads);
                 async move {
                     assert_eq!(method, axum::http::Method::GET);
                     assert!(uri.query().is_none());
-                    let read = server_reads.fetch_add(1, Ordering::Relaxed);
-                    let (suffix, response) = match read {
-                        0 => ("", first.0),
-                        1 => ("/state", first.1),
-                        2 => ("", second.0),
-                        3 => ("/state", second.1),
-                        _ => panic!("extra fixture request"),
-                    };
-                    assert_eq!(uri.path(), format!("/threads/{SESSION_ID}{suffix}"));
+                    server_reads.fetch_add(1, Ordering::Relaxed);
+                    let response = replies
+                        .lock()
+                        .unwrap()
+                        .get_mut(uri.path())
+                        .and_then(|queue| queue.pop_front())
+                        .expect("unexpected session read");
                     let status = if response.is_null() {
                         AxumStatus::NOT_FOUND
                     } else {
@@ -636,9 +674,9 @@ mod tests {
     }
 
     async fn compare_fixtures(
-        legacy: (Value, Value),
-        target: (Value, Value),
-        target_reread: (Value, Value),
+        legacy: Fixture,
+        target: Fixture,
+        target_reread: Fixture,
     ) -> (Result<Value, String>, usize, usize) {
         let (legacy_url, legacy_server, legacy_reads) =
             fixture_server(legacy.clone(), legacy).await;
@@ -713,6 +751,76 @@ mod tests {
             json!({"saved_session_verified":true,"migration_supported":false})
         );
         assert_eq!((legacy_reads, target_reads), (4, 4));
+    }
+
+    #[tokio::test]
+    async fn saved_session_rejects_unbound_thread_metadata() {
+        let bound = saved_fixture();
+        let mut graph_only = bound.clone();
+        graph_only.0["metadata"] = json!({"graph_id": "decepticon"});
+        let mut empty_metadata = bound.clone();
+        empty_metadata.0["metadata"] = json!({});
+        let mut partial = historical_fixture(ASSISTANT_ID);
+        partial.0["metadata"]["engagement_name"] = json!("fixture engagement");
+        let mut invalid_id = graph_only.clone();
+        invalid_id.1["metadata"] = json!({"run_id": "../../another-thread"});
+
+        for (case, original, target) in [
+            ("partial binding", partial.clone(), partial),
+            ("invalid run id", invalid_id, bound.clone()),
+            ("original unbound", graph_only.clone(), bound.clone()),
+            ("target unbound", bound, empty_metadata.clone()),
+            ("both unbound", graph_only, empty_metadata),
+        ] {
+            let (result, _, _) = compare_fixtures(original, target.clone(), target).await;
+            assert_eq!(result.unwrap_err(), UNBOUND, "{case}");
+        }
+    }
+
+    #[tokio::test]
+    async fn pre_1564_sessions_require_the_same_successful_run_and_scope() {
+        let saved = historical_fixture(ASSISTANT_ID);
+        let (result, left, right) =
+            compare_fixtures(saved.clone(), saved.clone(), saved.clone()).await;
+        assert_eq!(
+            result.unwrap(),
+            json!({"saved_session_verified":true,"migration_supported":false})
+        );
+        assert_eq!((left, right), (6, 6));
+
+        let other = historical_fixture("384c24ef-e783-5b44-8395-607e9d4ba152");
+        let (result, _, _) = compare_fixtures(saved.clone(), other.clone(), other).await;
+        assert_eq!(result.unwrap_err(), "saved session scope mismatch");
+
+        // Matching copies of an inconsistent run are still unverifiable.
+        for (pointer, value) in [
+            ("/status", json!("error")),
+            ("/run_id", json!(SESSION_ID)),
+            ("/assistant_id", json!(SESSION_ID)),
+            ("/thread_id", json!(RUN_ID)),
+            ("/metadata/graph_id", json!("other")),
+            ("/kwargs/input/workspace_path", json!("/different")),
+            (
+                "/kwargs/config/configurable/engagement_name",
+                json!("different"),
+            ),
+            ("", Value::Null),
+        ] {
+            let mut invalid = saved.clone();
+            *invalid.2.as_mut().unwrap().pointer_mut(pointer).unwrap() = value;
+            let (result, _, _) = compare_fixtures(invalid.clone(), invalid.clone(), invalid).await;
+            let expected = if pointer.is_empty() {
+                "cannot verify saved run: legacy session API returned HTTP 404 Not Found"
+            } else {
+                UNBOUND
+            };
+            assert_eq!(result.unwrap_err(), expected, "run field {pointer}");
+        }
+
+        let mut changed = saved.clone();
+        changed.2.as_mut().unwrap()["updated_at"] = json!("2026-12-09T00:00:00Z");
+        let (result, _, _) = compare_fixtures(saved.clone(), saved, changed).await;
+        assert_eq!(result.unwrap_err(), "saved session changed while reading");
     }
 
     #[tokio::test]
