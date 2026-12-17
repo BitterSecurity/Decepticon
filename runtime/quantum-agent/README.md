@@ -262,7 +262,12 @@ explicit model for every role. In `litellm` route mode, even that explicit
 model must appear in the proxy's authenticated `/v1/models` list. Direct mode
 uses an explicit model without proxy inventory. For Python-compatible role defaults, leave that
 variable unset, point the base URL at a LiteLLM proxy with its model aliases
-registered, and set `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm`. The Rust
+registered, and set `DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm`. The shared
+model route requires HTTPS for remote endpoints. Numeric loopback HTTP is
+allowed for local models, and `http://litellm:4000/v1` is allowed only in
+LiteLLM mode for the bundled private Compose service. Other remote HTTP
+endpoints are rejected before the model key is read.
+The Rust
 server then reads the proxy's authenticated model list and selects registered
 aliases using `DECEPTICON_MODEL_PROFILE` (`eco`, `max`, or `test`),
 `DECEPTICON_AUTH_PRIORITY`, and
