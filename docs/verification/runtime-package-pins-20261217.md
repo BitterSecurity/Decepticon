@@ -22,7 +22,7 @@ The package pins and rendered command were reapplied to `main` `813a6132` in
 `fix/runtime-pins-current-20261218`. The seven direct versions still match
 `uv.lock`. The Compose command rendered with a disposable `.env` copy.
 `pytest tests/test_compose_langgraph_command.py tests/test_runtime_graph_config.py -q`
-passed 12/12, and actionlint v1.7.7 accepted the new workflow. A local Skillogy image build exited 75
+passed 14/14, and actionlint v1.7.7 accepted the new workflow. A local Skillogy image build exited 75
 before running: the shared slot measured Windows C: at 1.7 GiB free against
 its 5 GiB floor, and WSL at 758.6 GiB against 20 GiB.
 
@@ -58,3 +58,12 @@ already carries. The smoke now supplies that gateway configuration and checks
 registration without inference. Startup requires either the gateway model or
 an explicitly configured standalone `AUTOBOT_MODEL`. This correction needs an
 exact-head hosted API result.
+
+At `da48ad68`, [the Blue smoke](https://github.com/BitterSecurity/Decepticon/actions/runs/50105681145/job/154488835051)
+passed: the container installed `bs-autobot==0.1.1`, served `/ok` by probe 11,
+returned `autobot.agent.autobot:graph` from plugin discovery, and advertised
+the AutoBot assistant through the live API. The smoke did not invoke the graph
+or contact a model. Exact-head LangGraph, LiteLLM and Skillogy image builds
+also passed. Independent review found no source blocker, but identified that
+the new scripts were absent from image and smoke path filters; both filters
+were corrected before readiness. The final head must pass again.

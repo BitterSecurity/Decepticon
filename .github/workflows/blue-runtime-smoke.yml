@@ -6,6 +6,8 @@ on:
       - 'docker-compose.yml'
       - 'containers/langgraph.Dockerfile'
       - 'packages/decepticon/decepticon/graph_registry.py'
+      - 'scripts/blue_autobot_graph.py'
+      - 'scripts/render_langgraph_runtime_config.py'
       - '.github/workflows/blue-runtime-smoke.yml'
 
 permissions:
