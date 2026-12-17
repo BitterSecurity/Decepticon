@@ -1,0 +1,101 @@
+# Open pull request disposition queue
+
+Snapshot: 2026-12-17, `origin/main` at `42c34880`. GitHub reported 65 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
+
+The target architecture is recorded in [desktop stack integration](../design/desktop-stack-integration-20261217.md) and [work-owned OpenShell sandbox admission](../design/work-owned-openshell-sandbox.md). The proposed desktop train uses one Rust `WorkStore` and one owned local service. RoE approval is a separate operator action. A later execution intent can admit one verified OpenShell sandbox for an approved work. The legacy desktop and artifact branches need a behavior-by-behavior comparison against this contract before closure.
+
+## Current work and desktop train
+
+| PR | Current role | Next gate |
+| --- | --- | --- |
+| [#1537](https://github.com/BitterSecurity/Decepticon/pull/1537) | Local model settings, stacked on #1536 | Native Windows repeat save, key ACL, package, and real provider flow. |
+| [#1536](https://github.com/BitterSecurity/Decepticon/pull/1536) | Desktop RoE context compare-and-swap, stacked on #1529 | Native approval flow with #1535 and a real saved timeline. |
+| [#1535](https://github.com/BitterSecurity/Decepticon/pull/1535) | Service-side stale turn and candidate rejection, stacked on #1528 | Integrate the desktop request and verify the native conflict flow. |
+| [#1532](https://github.com/BitterSecurity/Decepticon/pull/1532) | Current-main replacement for #1411 model route selection | Live LiteLLM startup and model route check; then use the same rule in chat intake. |
+| [#1531](https://github.com/BitterSecurity/Decepticon/pull/1531) | Desktop AI reply observation, stacked on #1529 | Integrate #1530 and #1526 with a real model and packaged app. |
+| [#1530](https://github.com/BitterSecurity/Decepticon/pull/1530) | Authenticated intake readiness, stacked on #1526 | Local Rust service test and desktop integration. |
+| [#1529](https://github.com/BitterSecurity/Decepticon/pull/1529) | Desktop RoE review card, stacked on #1525 | Integrate #1528 and #1535; verify native approval and digest pinning. |
+| [#1528](https://github.com/BitterSecurity/Decepticon/pull/1528) | Authenticated RoE API, stacked on #1527 | Native Tauri request and approval flow. |
+| [#1527](https://github.com/BitterSecurity/Decepticon/pull/1527) | Exact RoE bytes, approval receipt, and create-only publication, stacked on #1526 | Exact-head focused Rust checks and tests, then native Windows publication and Go/Rust RoE parity. |
+| [#1526](https://github.com/BitterSecurity/Decepticon/pull/1526) | Tool-free Quantum intake from a saved work | Live configured model, restart recovery, and desktop service integration. |
+| [#1525](https://github.com/BitterSecurity/Decepticon/pull/1525) | Tauri work shell and saved chat | Package and reopen the Windows app with the owned service. |
+| [#1523](https://github.com/BitterSecurity/Decepticon/pull/1523) | SQLite WAL initialization lock | Native Windows concurrent-open test; Linux focused tests passed. |
+
+## Independent current-main repairs
+
+| PR | Current role | Next gate |
+| --- | --- | --- |
+| [#1516](https://github.com/BitterSecurity/Decepticon/pull/1516) | Current-main replacement for #1377 step budget | Exact-head local all-target Rust verification; live model behavior remains unmeasured. |
+| [#1509](https://github.com/BitterSecurity/Decepticon/pull/1509) | Current-main replacement for #1381 OPPLAN positions | Focused local Rust test alongside the passed Python cases. |
+| [#1503](https://github.com/BitterSecurity/Decepticon/pull/1503) | Current-main replacement for #1350 exposure hardening | Live OpenShell, BloodHound, and Podman exposure check. |
+| [#1501](https://github.com/BitterSecurity/Decepticon/pull/1501) | Reference cache invalidation by source and root | Focused local Rust test; #1502 tracks the separate in-flight reader race. |
+| [#1494](https://github.com/BitterSecurity/Decepticon/pull/1494) | Current-main replacement for #1413 placeholder provider handling | Focused local Rust test and actual provider startup; normal scan preflight remains separate. |
+| [#1493](https://github.com/BitterSecurity/Decepticon/pull/1493) | Current-main replacement for #1455 Rust backup | Local Rust and Python v1 interoperability with a stopped workspace. |
+| [#1492](https://github.com/BitterSecurity/Decepticon/pull/1492) | Current-main replacement for #1417 graph factory | Focused local Rust test and graph construction check. |
+
+## Legacy desktop execution and presentation train
+
+These PRs form a stacked branch train. Their base branches are not current `main`, and the base of #1418 has no open root PR. Keep each open until its distinct behavior is present in a verified replacement, already on `main`, or explicitly retired with evidence. The new shell in #1525 does not by itself replace execution, findings, or instruments.
+
+| PR | Distinct behavior to account for | Next gate |
+| --- | --- | --- |
+| [#1464](https://github.com/BitterSecurity/Decepticon/pull/1464) | Manul-style glass workspace | Compare its screen behavior and assets with #1525 and later native flows. |
+| [#1454](https://github.com/BitterSecurity/Decepticon/pull/1454) | Saved browser frames | Port after work-scoped browser grants and run identity exist. |
+| [#1452](https://github.com/BitterSecurity/Decepticon/pull/1452) | Repeat runs | Port after durable run intent and retained findings. |
+| [#1449](https://github.com/BitterSecurity/Decepticon/pull/1449) | Browser selection at Start | Bind selection to one admitted work sandbox. |
+| [#1443](https://github.com/BitterSecurity/Decepticon/pull/1443) | Pinned evidence capture | Check sandbox source and finding revision before porting. |
+| [#1440](https://github.com/BitterSecurity/Decepticon/pull/1440) | Exact finding revision detail | Port after authoritative finding projection. |
+| [#1439](https://github.com/BitterSecurity/Decepticon/pull/1439) | Finding projection into saved work | Validate committed artifact source and revision. |
+| [#1438](https://github.com/BitterSecurity/Decepticon/pull/1438) | Work-bound artifact tools | Admit only through the verified work sandbox. |
+| [#1437](https://github.com/BitterSecurity/Decepticon/pull/1437) | Pending artifact revisions | Compare with the artifact authority train below. |
+| [#1435](https://github.com/BitterSecurity/Decepticon/pull/1435) | Specialist activity and avatars | Port saved event identity and distinct speaker display. |
+| [#1434](https://github.com/BitterSecurity/Decepticon/pull/1434) | Findings and evidence view | Port after committed finding projection. |
+| [#1433](https://github.com/BitterSecurity/Decepticon/pull/1433) | Model and sandbox connection settings | #1537 covers model setup only; map OpenShell settings to work admission. |
+| [#1430](https://github.com/BitterSecurity/Decepticon/pull/1430) | Approved work Start | Require verified work sandbox and durable run claim. |
+| [#1429](https://github.com/BitterSecurity/Decepticon/pull/1429) | Claimed execution owner | Reconcile one run and uncertain external effects after restart. |
+| [#1428](https://github.com/BitterSecurity/Decepticon/pull/1428) | First Quantum run input | Pin chat and approved RoE revision to the run. |
+| [#1427](https://github.com/BitterSecurity/Decepticon/pull/1427) | Coordinator and specialist graph assembly | Use the shared graph factory from #1492. |
+| [#1426](https://github.com/BitterSecurity/Decepticon/pull/1426) | Work-bound graph tools | Prove one sandbox and effective policy at tool admission. |
+| [#1425](https://github.com/BitterSecurity/Decepticon/pull/1425) | Graph observation policy | Port after the work-owned execution graph. |
+| [#1424](https://github.com/BitterSecurity/Decepticon/pull/1424) | Atomic run terminal state | Verify completed, failed, and uncertain run recovery. |
+| [#1423](https://github.com/BitterSecurity/Decepticon/pull/1423) | Reopened run observations | Render committed event pages after restart. |
+| [#1422](https://github.com/BitterSecurity/Decepticon/pull/1422) | Saved Quantum run events | Bind checkpoint and event sequence to the work. |
+| [#1421](https://github.com/BitterSecurity/Decepticon/pull/1421) | Protected Quantum saver | Keep saver outside the sandbox and pin its work identity. |
+| [#1418](https://github.com/BitterSecurity/Decepticon/pull/1418) | Claimed run observations | Compare saved event schema with the new WorkStore. |
+
+## Artifact authority train
+
+| PR | Distinct behavior to account for | Next gate |
+| --- | --- | --- |
+| [#1453](https://github.com/BitterSecurity/Decepticon/pull/1453) | Workspace artifact cutover | Prove the candidate view before changing authority. |
+| [#1448](https://github.com/BitterSecurity/Decepticon/pull/1448) | Immutable view readiness | Validate revision manifest and restart behavior. |
+| [#1441](https://github.com/BitterSecurity/Decepticon/pull/1441) | Workspace artifact owner | Compare PostgreSQL owner with WorkId and Quantum saver. |
+| [#1431](https://github.com/BitterSecurity/Decepticon/pull/1431) | Specialist document returns | Validate returned provenance before mutation. |
+| [#1402](https://github.com/BitterSecurity/Decepticon/pull/1402) | Create-only artifact snapshot publication | Verify OpenShell and Quantum publication on a real filesystem. |
+| [#1399](https://github.com/BitterSecurity/Decepticon/pull/1399) | Checkpoint-owned artifact mutations | Reconcile with #1402 and workspace artifact authority. |
+
+## Other open PRs
+
+| PR | Current role | Next gate |
+| --- | --- | --- |
+| [#1455](https://github.com/BitterSecurity/Decepticon/pull/1455) | Original backup proposal | Compare exact behavior with #1493, then close only after replacement merges. |
+| [#1444](https://github.com/BitterSecurity/Decepticon/pull/1444) | Saved-session audit CLI | Review against current checkpoint schema and test one real saved conversation across two servers. |
+| [#1420](https://github.com/BitterSecurity/Decepticon/pull/1420) | v2.2.2 hotfix review branch | Review-only; do not merge into current `main`. Resolve its release disposition separately. |
+| [#1417](https://github.com/BitterSecurity/Decepticon/pull/1417) | Original graph factory | Compare with #1492, then close after replacement merges. |
+| [#1414](https://github.com/BitterSecurity/Decepticon/pull/1414) | Optional vulnresearch graph startup | Rebase off old CI stack and test startup, registration, and absence behavior. |
+| [#1413](https://github.com/BitterSecurity/Decepticon/pull/1413) | Original placeholder provider fix | Compare with #1494, then close after replacement merges. |
+| [#1412](https://github.com/BitterSecurity/Decepticon/pull/1412) | Stale OpenShell retirement | Rework around WorkId ownership and verified one-sandbox inventory. |
+| [#1411](https://github.com/BitterSecurity/Decepticon/pull/1411) | Original role model inventory | Compare with #1532, then close after replacement merges. |
+| [#1410](https://github.com/BitterSecurity/Decepticon/pull/1410) | Subscription credential refresh | Verify live atomic relogin with non-root LiteLLM from #1409. |
+| [#1409](https://github.com/BitterSecurity/Decepticon/pull/1409) | Non-root LiteLLM image | Build current image and verify amd64, arm64, Prisma, and credential mounts. |
+| [#1387](https://github.com/BitterSecurity/Decepticon/pull/1387) | ScopeBench Lite adapter | Run one real pinned raw/scoped pair and record the score. |
+| [#1381](https://github.com/BitterSecurity/Decepticon/pull/1381) | Original OPPLAN position fix | Compare with #1509, then close after replacement merges. |
+| [#1377](https://github.com/BitterSecurity/Decepticon/pull/1377) | Original step budget fix | Compare with #1516, then close after replacement merges. |
+| [#1368](https://github.com/BitterSecurity/Decepticon/pull/1368) | Earlier local Quantum server proof | Map its unique process and session behavior against #1525 and #1526. |
+| [#1365](https://github.com/BitterSecurity/Decepticon/pull/1365) | Earlier desktop preview | Map its unique UI and native behavior against #1525 and later work. |
+| [#1351](https://github.com/BitterSecurity/Decepticon/pull/1351) | CI and supply-chain changes | Remove the unproduced Havoc image from promotion and recovery; verify current image builds and digests. |
+| [#1350](https://github.com/BitterSecurity/Decepticon/pull/1350) | Original runtime exposure hardening | Compare with #1503, then close after replacement merges. |
+
+## Refresh rule
+
+Use `gh pr list --repo BitterSecurity/Decepticon --state open --limit 100` to refresh membership. Use `gh pr list --repo BitterSecurity/Decepticon --state open --limit 100 --json number --jq length` to check the count. For a decision, inspect the exact head, base, changed files, current `main`, review comments, and the required live or native gate. A closed PR needs a recorded replacement or explicit reason. A merged PR needs the applicable local verification record. `CHAGELOG.md` is generated in a separate post-merge synchronization PR.
