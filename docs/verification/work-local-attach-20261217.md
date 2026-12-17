@@ -37,8 +37,14 @@ The #1576 transport patch was applied to `main` `621c618f`. The merge
 preserved the newer `model_inventory` module and the Windows token SID helper;
 the local attach code uses the current user's SID from that helper. A targeted
 `work-attach-windows.yml` workflow now runs the native Windows named-pipe
-integration test. Its result is pending. Local `cargo +1.100 fmt --all --check`,
+integration test. At `1c33b882`, [the Windows job](https://github.com/BitterSecurity/Decepticon/actions/runs/50111717134/job/154510166781)
+passed the real `work_server` named-pipe create/list flow. The corresponding
+[Linux Rust job](https://github.com/BitterSecurity/Decepticon/actions/runs/50111716500/job/154510331854)
+also passed. The Windows test now additionally checks that a second process
+cannot acquire the same home's server lease; that added assertion needs an
+exact-head run. Local `cargo +1.100 fmt --all --check`,
 actionlint v1.7.7, and diff checks passed. The focused local Cargo check exited
 75 before compilation: C: had 1.5 GiB free against 5 required, and WSL had
-758.7 GiB against 20 required. The Windows test, same-home race and packaged
-Tauri flow remain gates, not completed evidence.
+758.7 GiB against 20 required. A simultaneous two-start race, cross-user ACL
+challenge, and packaged Tauri client remain separate gates, not completed
+evidence.

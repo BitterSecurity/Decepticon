@@ -580,6 +580,11 @@ async fn local_named_pipe_reuses_work_routes_without_bearer_token() {
         .await
         .unwrap();
     assert_eq!(listed[0]["id"], created["id"]);
+    let rival = WorkStore::open(home.path()).await.unwrap();
+    assert!(matches!(
+        rival.acquire_server_lease(),
+        Err(decepticon_quantum_runtime::work_store::WorkStoreError::ServerAlreadyRunning)
+    ));
     child.kill().unwrap();
     child.wait().unwrap();
 }
