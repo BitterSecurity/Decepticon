@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(work\): define one cross-client Work owner ([PR #1574](https://github.com/BitterSecurity/Decepticon/pull/1574)).
+- docs: distinguish installed releases from source previews ([PR #1572](https://github.com/BitterSecurity/Decepticon/pull/1572)).
 - docs\(oss\): refresh open PR disposition queue ([PR #1568](https://github.com/BitterSecurity/Decepticon/pull/1568)).
 - fix\(session\): bind thread scope at creation ([PR #1564](https://github.com/BitterSecurity/Decepticon/pull/1564)).
 - docs\(work\): define OpenShell sandbox storage contract ([PR #1562](https://github.com/BitterSecurity/Decepticon/pull/1562)).
