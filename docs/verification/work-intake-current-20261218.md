@@ -6,6 +6,8 @@ The old #1526 runner was adapted to the current v3 WorkStore, which already owns
 
 The first hosted Rust and Windows named-pipe runs on `c41e362b` both reproduced `InvalidStoredState("unexpected intake_turns columns")` when reopening v4. `verify_v4` inherited the v2 intake-column assertion through `verify_drafts_v3`; it now checks v1 base tables and v3 drafts separately before verifying the v4 intake schema. After #1643 merged, Work Intake startup changed to its shared async route resolver, so forced LiteLLM aliases require authenticated inventory and remote HTTP is rejected before key access. The API and Work process now make the same route decision.
 
+The next hosted Rust run on `9aed6493` passed 473 runtime tests but failed two upgrade fixtures. The v2 fixture had only changed `user_version` on a v4 schema, so v2 validation correctly rejected its v4 intake columns. It now reconstructs the actual v2 intake table and removes the v4 conversation table. The v3 fixture made several schema edits through a connection pool and hit a stale table-name conflict; both fixtures now use one SQLite connection for their ordered schema downgrade. Their upgraded data assertions are unchanged. The exact new head must rerun the full gate.
+
 | Local check | Result |
 | --- | --- |
 | `cargo fmt --manifest-path runtime/quantum-agent/Cargo.toml --all -- --check` | Exit 0. |

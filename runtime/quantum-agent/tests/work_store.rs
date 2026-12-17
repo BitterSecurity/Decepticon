@@ -1,5 +1,5 @@
 use decepticon_quantum_runtime::work_store::{WorkId, WorkState, WorkStore, WorkStoreError};
-use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
+use sqlx::{Connection, SqliteConnection, SqlitePool, sqlite::SqliteConnectOptions};
 use std::fs;
 
 #[tokio::test]
@@ -503,18 +503,39 @@ async fn v2_upgrade_opens_existing_work_with_an_empty_draft() {
     drop(store);
 
     let database = home.path().join("state/engagements/index.sqlite");
-    let previous = SqlitePool::connect_with(SqliteConnectOptions::new().filename(database))
+    let mut previous =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
+            .await
+            .unwrap();
+    sqlx::query("DROP TABLE intake_conversations")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE intake_turns_v2 (sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, user_content TEXT NOT NULL, assistant_content TEXT, state TEXT NOT NULL CHECK (state IN ('pending', 'uncertain', 'completed')), thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(work_id, client_request_id))")
+        .execute(&mut previous).await.unwrap();
+    sqlx::query("INSERT INTO intake_turns_v2 SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, thread_id, run_id, created_at, updated_at FROM intake_turns")
+        .execute(&mut previous).await.unwrap();
+    sqlx::query("DROP TABLE intake_turns")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE intake_turns_v2 RENAME TO intake_turns")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("CREATE INDEX intake_turns_work_idx ON intake_turns(work_id, sequence)")
+        .execute(&mut previous)
         .await
         .unwrap();
     sqlx::query("DROP TABLE work_drafts")
-        .execute(&previous)
+        .execute(&mut previous)
         .await
         .unwrap();
     sqlx::query("PRAGMA user_version = 2")
-        .execute(&previous)
+        .execute(&mut previous)
         .await
         .unwrap();
-    previous.close().await;
+    previous.close().await.unwrap();
 
     let upgraded = WorkStore::open(home.path()).await.unwrap();
     let empty = upgraded.draft(&work.id).await.unwrap().unwrap();
@@ -675,34 +696,35 @@ async fn v3_draft_upgrade_preserves_unsent_text_and_pending_intake() {
         .unwrap();
     drop(store);
     let database = home.path().join("state/engagements/index.sqlite");
-    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
-        .await
-        .unwrap();
+    let mut connection =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
+            .await
+            .unwrap();
     sqlx::query("DROP TABLE intake_conversations")
-        .execute(&pool)
+        .execute(&mut connection)
         .await
         .unwrap();
     sqlx::query("CREATE TABLE intake_turns_v3 (sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, user_content TEXT NOT NULL, assistant_content TEXT, state TEXT NOT NULL CHECK (state IN ('pending', 'uncertain', 'completed')), thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(work_id, client_request_id))")
-        .execute(&pool).await.unwrap();
+        .execute(&mut connection).await.unwrap();
     sqlx::query("INSERT INTO intake_turns_v3 SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, thread_id, run_id, created_at, updated_at FROM intake_turns")
-        .execute(&pool).await.unwrap();
+        .execute(&mut connection).await.unwrap();
     sqlx::query("DROP TABLE intake_turns")
-        .execute(&pool)
+        .execute(&mut connection)
         .await
         .unwrap();
     sqlx::query("ALTER TABLE intake_turns_v3 RENAME TO intake_turns")
-        .execute(&pool)
+        .execute(&mut connection)
         .await
         .unwrap();
     sqlx::query("CREATE INDEX intake_turns_work_idx ON intake_turns(work_id, sequence)")
-        .execute(&pool)
+        .execute(&mut connection)
         .await
         .unwrap();
     sqlx::query("PRAGMA user_version = 3")
-        .execute(&pool)
+        .execute(&mut connection)
         .await
         .unwrap();
-    pool.close().await;
+    connection.close().await.unwrap();
 
     let upgraded = WorkStore::open(home.path()).await.unwrap();
     let draft = upgraded.draft(&work.id).await.unwrap().unwrap();
