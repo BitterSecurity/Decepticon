@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs: record disposition of 65 open PRs ([PR #1538](https://github.com/BitterSecurity/Decepticon/pull/1538)).
 - docs\(design\): define work-owned OpenShell admission ([PR #1533](https://github.com/BitterSecurity/Decepticon/pull/1533)).
 - fix\(launcher\): use selected container runtime across Podman paths ([PR #1369](https://github.com/BitterSecurity/Decepticon/pull/1369)).
 - feat\(work\): persist bounded intake timeline ([PR #1521](https://github.com/BitterSecurity/Decepticon/pull/1521)).
