@@ -1,0 +1,17 @@
+# Runtime package pins and Blue startup
+
+Branch head before the Blue registry correction: `9b93164c`. The Compose command was rendered with `docker compose --env-file .env.example config --format json` using a disposable copy of `.env.example` as `.env`. A shell fixture ran that rendered command with only `uv`, `python`, and `langgraph` stubbed. The fixture did not start an image or install AutoBot.
+
+The original command used `python -m decepticon.graph_registry 2>/dev/null || echo '{}'` inside command substitution. With a successful installer, a failing registry process exited the startup command with status 0 and started `langgraph`. A registry that returned `{}` also exited 0 and started `langgraph`. Both violate the requested Blue capability contract in [Blue Cell integration](../features/blue-cell.md), which says `/mode blue` selects the `autobot` graph.
+
+The correction requires a successful registry command and a JSON object with a nonempty string `autobot` entry before exporting `LANGSERVE_GRAPHS`. The regression test renders the Compose command, applies Compose's runtime `$$` to `$` expansion, and executes it under `/bin/sh` with only the installer, registry call, and server process stubbed. The older strict-async test only searched command text and could split at an unrelated `else`; it now checks the launched command's arguments. `python3 -m pytest tests/test_compose_langgraph_command.py -q` passed 7 tests. The rendered-command fixture produced:
+
+| Blue path | Shell exit | `langgraph` started |
+| --- | ---: | --- |
+| Installer exits 7 | 1 | No |
+| Registry exits 8 | 1 | No |
+| Registry returns `{}` | 1 | No |
+| Registry returns `{"autobot":"x:y"}` | 0 | Yes |
+| Blue disabled, registry would fail | 0 | Yes |
+
+The fixture exercises the actual Compose shell shape and its startup decisions. It does not prove that the pinned `bs-autobot==0.1.1` installs in the current image, that its real entry point registers, or that the LangGraph API serves Blue. Those remain the local image and Blue-path gate for PR #1559. Windows C: had about 2.7 GiB free when this correction was made, below the shared build coordinator's 5 GiB minimum.
