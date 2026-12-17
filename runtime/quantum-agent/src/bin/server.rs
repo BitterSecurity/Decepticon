@@ -12,6 +12,7 @@ use decepticon_quantum_runtime::{
     build_delegated_agent_with_kg,
     engagement_backend::EngagementBackend,
     kg_context::KgContextMiddleware,
+    model_inventory::fetch_proxy_routes,
     model_override::ModelOverrideMiddleware,
     operator_api, planning,
     research::{
@@ -430,6 +431,22 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
     }))
 }
 
+fn should_fetch_proxy_routes(route_mode: &str, healthcheck: bool) -> bool {
+    route_mode == "litellm" && !healthcheck
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::should_fetch_proxy_routes;
+
+    #[test]
+    fn litellm_mode_fetches_authenticated_routes() {
+        assert!(should_fetch_proxy_routes("litellm", false));
+        assert!(!should_fetch_proxy_routes("direct", false));
+        assert!(!should_fetch_proxy_routes("litellm", true));
+    }
+}
+
 fn main() {
     let step_limit =
         step_budget::configured_steps(std::env::var("DECEPTICON_RECURSION_LIMIT").ok().as_deref());
@@ -441,7 +458,27 @@ fn main() {
             step_budget::effective_recursion_limit(step_limit).to_string(),
         );
     }
-    quantum_agent_api::launch::main_with(|setup: &mut Setup| {
+    let inventory = if should_fetch_proxy_routes(
+        &std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").unwrap_or_default(),
+        std::env::args().nth(1).as_deref() == Some("healthcheck"),
+    ) {
+        (|| {
+            let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
+            let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
+            let key = std::fs::read_to_string(&key_file)
+                .map_err(|_| "Quantum model key file is unreadable".to_string())?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|_| "LiteLLM inventory runtime is unavailable".to_string())?;
+            runtime
+                .block_on(fetch_proxy_routes(&base_url, &key))
+                .map(Some)
+        })()
+    } else {
+        Ok(None)
+    };
+    quantum_agent_api::launch::main_with(move |setup: &mut Setup| {
         let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
         let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
         if std::fs::read_to_string(&key_file)
@@ -466,8 +503,12 @@ fn main() {
         {
             return Err("role profile aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm with a LiteLLM proxy endpoint and registered routes".into());
         }
-        let assignments =
-            Arc::new(RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?);
+        let catalog = RoleModelCatalog::builtin();
+        let routes = inventory?;
+        let assignments = Arc::new(match routes.as_ref() {
+            Some(routes) => catalog.resolve_with_routes(&|key| std::env::var(key).ok(), routes)?,
+            None => catalog.resolve(&|key| std::env::var(key).ok())?,
+        });
         let budget = BudgetEnvironment::new(&base_url, &key_file)?;
         let template = OpenAiConfig::new(base_url, "unused-template-model").api_key_file(key_file);
         let (model, model_info, model_config, coordinator_assignment) =

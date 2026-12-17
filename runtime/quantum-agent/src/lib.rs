@@ -15,6 +15,7 @@ pub mod filesystem;
 pub mod hitl;
 pub mod injection_detector;
 pub mod kg_context;
+pub mod model_inventory;
 pub mod model_output;
 pub mod model_override;
 pub mod operator_api;
