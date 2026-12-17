@@ -49,7 +49,7 @@ export function RoeCard({ workId, turns, onRefreshTimeline, onApproved, onExpand
     const current = revision.current;
     setBusy(true); setError("");
     try {
-      if (!contextVisible) {
+      if (!contextVisible || displayedTurn?.state !== "completed") {
         await onRefreshTimeline();
         if (revision.current === current) setContextVisible(true);
         return;
@@ -115,7 +115,14 @@ export function RoeCard({ workId, turns, onRefreshTimeline, onApproved, onExpand
     {expanded && <p>Use the conversation for context. Enter the authorized scope yourself before approval.</p>}
     {browserPreview && <p className="roe-preview-warning">Browser preview. Saving and approval require the native app.</p>}
     {stale && <p role="alert" className="roe-preview-warning">Conversation or scope changed. Your entries are kept. Review the updated context before saving.</p>}
-    {expanded && stale && <button type="button" className="roe-action" onClick={() => void refreshReview()} disabled={busy || browserPreview}>{contextVisible ? "Use reviewed context" : "Refresh conversation"}</button>}
+    {expanded && stale && <section className="roe-context-review" aria-label="Latest conversation turn for scope review">
+      <h3>Latest conversation turn</h3>
+      {displayedTurn ? <div className="roe-context-transcript" tabIndex={0}>
+        <strong>You</strong><p>{displayedTurn.user_content}</p>
+        <strong>Decepticon</strong><p>{displayedTurn.assistant_content ?? "Response pending."}</p>
+      </div> : <p>Refresh the conversation to see the latest turn.</p>}
+    </section>}
+    {expanded && stale && <button type="button" className="roe-action" onClick={() => void refreshReview()} disabled={busy || browserPreview}>{contextVisible && displayedTurn?.state === "completed" ? "Use reviewed context" : "Refresh conversation"}</button>}
     {expanded && !stale && review && !review.ready && !browserPreview && <p className="roe-preview-warning">Wait for the conversation to finish before saving scope.</p>}
     {expanded && <fieldset className="roe-form-grid" disabled={busy}>
       <label>Client<input value={draft.client} onChange={event => set("client", event.target.value)} /></label>
