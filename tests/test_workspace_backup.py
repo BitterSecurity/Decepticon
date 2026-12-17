@@ -2,6 +2,7 @@
 
 import errno
 import io
+import json
 import os
 import stat
 import subprocess
@@ -20,9 +21,9 @@ TIMESTAMP = 1_700_000_000_123_456_789
 
 class WorkspaceBackupTests(unittest.TestCase):
     def setUp(self) -> None:
-        temp = tempfile.TemporaryDirectory(dir=Path.cwd())
+        temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(temp.name).resolve()
         self.source = self.root / "source"
         self.backup = self.root / "backup"
         self.restored = self.root / "restored"
@@ -51,11 +52,13 @@ class WorkspaceBackupTests(unittest.TestCase):
         result = self.cli(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def refused(self, *args: str | Path) -> None:
+    def refused(self, *args: str | Path) -> str:
         result = self.cli(*args)
         self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, "")
         self.assertTrue(result.stderr.strip())
         self.assertFalse(list(self.root.glob(".workspace-backup-*")))
+        return result.stderr
 
     def run_with_sync(
         self, action: str, source: Path, target: Path, inspect: Callable[[os.stat_result], None]
@@ -130,21 +133,26 @@ class WorkspaceBackupTests(unittest.TestCase):
 
     def test_parent_sync_failure_reports_published_result_and_refuses_overwrite(self) -> None:
         parent_inode = self.root.stat().st_ino
+        for action, source, target, workspace in (
+            ("backup", self.source, self.backup, self.source),
+            ("restore", self.backup, self.restored, self.restored),
+        ):
 
-        def fail_parent(info: os.stat_result) -> None:
-            if info.st_ino == parent_inode and self.backup.exists():
-                raise OSError(errno.EIO, "injected parent sync failure")
+            def fail_parent(info: os.stat_result, published_path: Path = target) -> None:
+                if info.st_ino == parent_inode and published_path.exists():
+                    raise OSError(errno.EIO, "injected parent sync failure")
 
-        code, stdout, stderr = self.run_with_sync("backup", self.source, self.backup, fail_parent)
-        self.assertEqual(code, 1)
-        self.assertEqual(stdout, "")
-        self.assertIn("published", stderr)
-        self.assertIn(str(self.backup), stderr)
-        self.assertIn("injected parent sync failure", stderr)
-        self.success("validate", self.source, self.backup)
-        existing_inode = self.backup.stat().st_ino
-        self.refused("backup", self.source, self.backup)
-        self.assertEqual(self.backup.stat().st_ino, existing_inode)
+            with self.subTest(action=action):
+                code, stdout, stderr = self.run_with_sync(action, source, target, fail_parent)
+                self.assertEqual(code, 1)
+                self.assertEqual(stdout, "")
+                self.assertIn("published", stderr)
+                self.assertIn(str(target), stderr)
+                self.assertIn("injected parent sync failure", stderr)
+                self.success("validate", workspace, self.backup)
+                existing_inode = target.stat().st_ino
+                self.refused(action, source, target)
+                self.assertEqual(target.stat().st_ino, existing_inode)
 
     def test_restore_read_only_root_preserves_mode_and_flushes_it(self) -> None:
         self.source.chmod(0o555)
@@ -162,11 +170,57 @@ class WorkspaceBackupTests(unittest.TestCase):
         self.success("validate", self.restored, self.backup)
         self.assertFalse(list(self.root.glob(".workspace-backup-*")))
 
-    def test_backup_validate_restore_without_the_original(self) -> None:
+    def test_backup_inspect_and_restore_without_the_original(self) -> None:
         self.success("backup", "source", "backup")
         self.success("validate", self.source, self.backup)
         self.source.rename(self.root / "offline")
-        self.success("restore", self.backup, self.restored)
+
+        inspection = self.cli("inspect", "backup")
+        self.assertEqual(inspection.returncode, 0, inspection.stderr)
+        self.assertEqual(inspection.stderr, "")
+        self.assertEqual(
+            json.loads(inspection.stdout),
+            {
+                "status": "verified",
+                "manifest_version": 1,
+                "regular_files": 2,
+                "directories": 3,
+                "total_bytes": 19,
+                "coverage": {
+                    "included": [
+                        "regular_files",
+                        "directories",
+                        "permission_bits",
+                        "modification_times",
+                    ],
+                    "excluded": [
+                        "session_checkpoints",
+                        "database_snapshots",
+                        "live_state",
+                        "ownership",
+                        "acls",
+                        "extended_attributes",
+                    ],
+                },
+            },
+        )
+        self.assertFalse(self.restored.exists())
+
+        restore = self.cli("restore", self.backup, self.restored)
+        self.assertEqual(restore.returncode, 0, restore.stderr)
+        self.assertEqual(
+            restore.stdout.splitlines()[0], f"restore complete: {str(self.restored)!r}"
+        )
+        for detail in (
+            "regular files: 2",
+            "19 bytes",
+            "directories: 3",
+            "Not restored:",
+            "session checkpoints",
+            "database snapshots",
+            "live runtime state",
+        ):
+            self.assertIn(detail, restore.stdout)
         self.success("validate", self.restored, self.backup)
         self.assertEqual(
             {str(path.relative_to(self.restored)) for path in self.restored.rglob("*")},
@@ -184,6 +238,25 @@ class WorkspaceBackupTests(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), mode)
                 self.assertEqual(path.stat().st_mtime_ns, TIMESTAMP)
 
+    def test_inspect_accepts_an_empty_version_one_bundle(self) -> None:
+        self.backup.mkdir()
+        workspace = self.backup / "workspace"
+        workspace.mkdir()
+        workspace.chmod(0o700)
+        os.utime(workspace, ns=(TIMESTAMP, TIMESTAMP))
+        (self.backup / "manifest.json").write_text(
+            '{"entries": {".": {"kind": "directory", "mode": 448, '
+            '"mtime_ns": 1700000000123456789}}, "version": 1}\n',
+            encoding="utf-8",
+        )
+
+        result = self.cli("inspect", self.backup)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(
+            (summary["regular_files"], summary["directories"], summary["total_bytes"]), (0, 1, 0)
+        )
+
     def test_validate_rejects_a_changed_original(self) -> None:
         self.success("backup", self.source, self.backup)
         path = self.source / ".hidden"
@@ -200,16 +273,30 @@ class WorkspaceBackupTests(unittest.TestCase):
         original = path.stat()
         path.write_bytes(b"changed\x00\xff")
         os.utime(path, ns=(original.st_atime_ns, original.st_mtime_ns))
+        self.refused("inspect", self.backup)
         self.refused("validate", self.source, self.backup)
         self.refused("restore", self.backup, self.restored)
         self.assertFalse(self.restored.exists())
         self.assertEqual((self.source / ".hidden").read_bytes(), b"fixture\x00\xff")
+
+    def test_inspect_rejects_a_file_not_in_the_manifest(self) -> None:
+        self.success("backup", self.source, self.backup)
+        workspace = self.backup / "workspace"
+        before = workspace.stat()
+        (workspace / "private-added-file").write_bytes(b"synthetic")
+        os.utime(workspace, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+        stderr = self.refused("inspect", self.backup)
+        self.assertNotIn("private-added-file", stderr)
+        self.refused("restore", self.backup, self.restored)
+        self.assertFalse(self.restored.exists())
 
     def test_rejects_a_tampered_manifest_and_can_retry_after_repair(self) -> None:
         self.success("backup", self.source, self.backup)
         manifest = self.backup / "manifest.json"
         original = manifest.read_bytes()
         manifest.write_bytes(b'{"path":"../source"}\n')
+        self.refused("inspect", self.backup)
         self.refused("restore", self.backup, self.restored)
         self.assertFalse(self.restored.exists())
         manifest.write_bytes(original)
@@ -234,6 +321,9 @@ class WorkspaceBackupTests(unittest.TestCase):
         path = self.backup / "workspace" / ".hidden"
         path.unlink()
         path.symlink_to(self.source / ".hidden")
+        stderr = self.refused("inspect", self.backup)
+        self.assertNotIn(".hidden", stderr)
+        self.assertNotIn(str(self.backup), stderr)
         self.refused("restore", self.backup, self.restored)
         self.assertFalse(self.restored.exists())
 
@@ -263,6 +353,8 @@ class WorkspaceBackupTests(unittest.TestCase):
         self.assertEqual(list(existing.iterdir()), [])
         self.success("backup", self.source, self.backup)
         self.refused("restore", self.backup, self.source)
+        self.refused("restore", self.backup, existing)
+        self.assertEqual(list(existing.iterdir()), [])
         existing.rmdir()
         existing.write_bytes(b"keep me")
         self.refused("restore", self.backup, existing)
