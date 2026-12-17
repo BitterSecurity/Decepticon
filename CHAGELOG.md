@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(work\): run tool-free Intake through native local attach ([PR #1641](https://github.com/BitterSecurity/Decepticon/pull/1641)).
 - fix\(quantum\): share validated model route selection ([PR #1643](https://github.com/BitterSecurity/Decepticon/pull/1643)).
 - refactor\(quantum\): share graph construction on current main ([PR #1638](https://github.com/BitterSecurity/Decepticon/pull/1638)).
 - feat\(desktop\): add native Windows caption to lake shell ([PR #1637](https://github.com/BitterSecurity/Decepticon/pull/1637)).
