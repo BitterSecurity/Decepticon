@@ -37,6 +37,7 @@ jobs:
                   'docker', 'run', '-d', '--name', 'decepticon-blue-runtime-ci',
                   '-p', '127.0.0.1:2024:2024',
                   '-e', 'DECEPTICON_ENABLE_BLUE=1',
+                  '-e', 'AUTOBOT_MODEL=ollama/qwen2.5:0.5b',
                   'decepticon-langgraph:blue-ci', *command,
               ],
               check=True,

@@ -16,6 +16,8 @@ The Compose LangGraph startup has an opt-in `DECEPTICON_ENABLE_BLUE=1` branch
 that installs AutoBot and rebuilds the graph manifest. This is a startup install
 path, not a claim that every published default image already includes the extra.
 Consumers should verify their exact package/image versions and graph catalog.
+Set `AUTOBOT_MODEL` to an available LiteLLM model route before enabling Blue.
+Startup fails if the model is missing or the AutoBot graph cannot be loaded.
 
 ## Sensor and CLI integration
 

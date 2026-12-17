@@ -31,7 +31,7 @@ def test_runtime_config_preserves_server_settings_and_maps_graph_paths(tmp_path:
     assert result["http"] == {"app": "api:app"}
     assert result["graphs"] == {
         "decepticon": "./packages/decepticon/decepticon/agents/standard/decepticon.py:graph",
-        "autobot": "autobot.agent.autobot:graph",
+        "autobot": "./scripts/blue_autobot_graph.py:graph",
     }
 
 

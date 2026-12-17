@@ -20,6 +20,8 @@ def render_config(base: Path, output: Path, graphs_json: str, required: str) -> 
     for name, spec in graphs.items():
         if not isinstance(name, str) or not name or not isinstance(spec, str) or not spec:
             raise ValueError("graph names and specifications must be nonempty strings")
+        if name == "autobot" and spec == "autobot.agent.autobot:graph":
+            spec = "./scripts/blue_autobot_graph.py:graph"
         if spec.startswith("./decepticon/"):
             spec = f"./packages/decepticon/{spec.removeprefix('./')}"
         normalized[name] = spec

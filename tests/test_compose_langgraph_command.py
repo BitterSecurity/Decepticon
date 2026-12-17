@@ -72,6 +72,7 @@ def _run_langgraph_shell(
     registry_exit: int = 0,
     config_exit: int = 0,
     registry_json: str = '{"autobot":"x:y"}',
+    autobot_model: str = "ollama/qwen2.5:0.5b",
     strict_async: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     command = _rendered_langgraph_command()
@@ -104,6 +105,7 @@ def _run_langgraph_shell(
         **os.environ,
         "PATH": f"{stubs}:{os.environ['PATH']}",
         "DECEPTICON_ENABLE_BLUE": "1" if blue_enabled else "0",
+        "AUTOBOT_MODEL": autobot_model,
         "LANGGRAPH_STRICT_ASYNC": "1" if strict_async else "",
         "INSTALL_EXIT": str(install_exit),
         "REGISTRY_EXIT": str(registry_exit),
@@ -114,6 +116,13 @@ def _run_langgraph_shell(
     }
     result = subprocess.run(command, env=env, cwd=tmp_path, capture_output=True, text=True)
     return result, marker
+
+
+def test_blue_requires_configured_model(tmp_path: Path):
+    result, marker = _run_langgraph_shell(tmp_path, blue_enabled=True, autobot_model="")
+    assert result.returncode != 0
+    assert "AUTOBOT_MODEL" in result.stderr
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize(

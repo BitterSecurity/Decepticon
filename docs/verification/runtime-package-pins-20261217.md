@@ -45,4 +45,11 @@ server had loaded only the graphs from the static `langgraph.json`. An exported
 image. The startup now renders a same-directory LangGraph config from the
 discovered inventory and passes it with `--config`. Tests cover retained
 server settings, corrected built-in paths, required AutoBot, and a failed
-config-render path. This correction still needs an exact-head hosted API result.
+config-render path. At `ebfd8f5c`, LangGraph used that generated config but
+failed to load AutoBot. AutoBot 0.1.1 declares `autobot.agent.autobot:graph`,
+yet supplies `graph` through module `__getattr__`; the LangGraph loader looks
+for a concrete export. Decepticon now points the Blue graph to a small adapter
+that exports a real `graph` from AutoBot's public factory. Blue startup also
+requires `AUTOBOT_MODEL`, which the factory needs. The hosted smoke provides a
+local model name for registration only and still does not run inference. This
+correction needs an exact-head hosted API result.
