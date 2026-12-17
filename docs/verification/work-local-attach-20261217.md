@@ -13,19 +13,20 @@ accepting a connection.
 | `cargo +1.100 fmt --manifest-path runtime/quantum-agent/Cargo.toml --all -- --check` | Passed after formatting. |
 | `git diff --check` | Passed. |
 | `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin work_server` | Exit 75 before Cargo compilation. Windows C: had 2.6 GiB free against the shared 5 GiB floor; WSL had 751.0 GiB free against 20 GiB. |
+| [Hosted Rust all-target job at `a7f01700`](https://github.com/BitterSecurity/Decepticon/actions/runs/50012204755/job/154164668845) | Passed formatting, all-target check, tests, and Clippy. The `work_service_local` suite passed 7/7, including the Linux second-client, long-home, and occupied-socket cases. This is hosted Linux evidence, not local or Windows evidence. |
+| [Hosted Quantum Agent image job at `a7f01700`](https://github.com/BitterSecurity/Decepticon/actions/runs/50012204755/job/154164668837) | Passed the Docker image build. This does not verify the local attach transport in a packaged desktop app. |
 
-The new `work_service_local` integration cases are written but have not run.
-One case uses a home longer than the Linux Unix socket path limit, checks
+One integration case uses a home longer than the Linux Unix socket path limit, checks
 that the legacy HTTP port still responds, and attaches through a shorter
 OS-protected runtime path. If neither `/run/user/<uid>` nor the validated
 private `/tmp` fallback is available, `work_server` keeps HTTP and disables
 local attach. A second case holds that Work's socket from another process and
 checks that the authenticated HTTP route still responds with an attach
-diagnostic. These tests are pending a compiled exact-head binary.
-Linux and native Windows compilation, a second client process, pipe ACL,
-same-home launch race, stale endpoint replacement, and packaged desktop use
-remain unverified. The Windows endpoint derives its name from the canonical
-home and current user SID; the pipe creation uses an explicit protected DACL
-and rejects remote clients. macOS has no attach transport in this first slice.
+diagnostic. These cases passed in the hosted Linux job.
+Local Linux and native Windows compilation, pipe ACL, same-home launch race,
+stale endpoint replacement, and packaged desktop use remain unverified. The
+Windows endpoint derives its name from the canonical home and current user
+SID. Pipe creation uses a protected DACL and rejects remote clients. macOS
+has no attach transport in this first slice.
 Keep this work out of a merge-ready PR until the platform tests and real
 multi-client flows pass.
