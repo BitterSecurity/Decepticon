@@ -1,6 +1,6 @@
 # Open pull request disposition queue
 
-Snapshot: 2026-12-17, `origin/main` at `42c34880`. GitHub reported 65 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
+Snapshot: 2026-12-17, `origin/main` at `2fe491b6`. GitHub reported 59 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
 
 The target architecture is recorded in [desktop stack integration](../design/desktop-stack-integration-20261217.md) and [work-owned OpenShell sandbox admission](../design/work-owned-openshell-sandbox.md). The proposed desktop train uses one Rust `WorkStore` and one owned local service. RoE approval is a separate operator action. A later execution intent can admit one verified OpenShell sandbox for an approved work. The legacy desktop and artifact branches need a behavior-by-behavior comparison against this contract before closure.
 
@@ -8,6 +8,7 @@ The target architecture is recorded in [desktop stack integration](../design/des
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
+| [#1540](https://github.com/BitterSecurity/Decepticon/pull/1540) | Durable, inert execution intent stacked on #1536 | Repeat focused Rust tests at the exact head; admission still needs a complete sandbox inventory and observed effective mount. |
 | [#1537](https://github.com/BitterSecurity/Decepticon/pull/1537) | Local model settings, stacked on #1536 | Native Windows repeat save, key ACL, package, and real provider flow. |
 | [#1536](https://github.com/BitterSecurity/Decepticon/pull/1536) | Desktop RoE context compare-and-swap, stacked on #1529 | Native approval flow with #1535 and a real saved timeline. |
 | [#1535](https://github.com/BitterSecurity/Decepticon/pull/1535) | Service-side stale turn and candidate rejection, stacked on #1528 | Integrate the desktop request and verify the native conflict flow. |
@@ -25,10 +26,10 @@ The target architecture is recorded in [desktop stack integration](../design/des
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
+| [#1559](https://github.com/BitterSecurity/Decepticon/pull/1559) | Pin direct runtime packages and fail Blue startup on install error | Local Skillogy and LiteLLM image startup, Skillogy API, and real Blue installation; hosted image builds passed. |
+| [#1558](https://github.com/BitterSecurity/Decepticon/pull/1558) | Pin Havoc to an immutable upstream commit | Local image build and benign startup; exact-head hosted source assertion and build passed. |
 | [#1516](https://github.com/BitterSecurity/Decepticon/pull/1516) | Current-main replacement for #1377 step budget | Exact-head local all-target Rust verification; live model behavior remains unmeasured. |
-| [#1509](https://github.com/BitterSecurity/Decepticon/pull/1509) | Current-main replacement for #1381 OPPLAN positions | Focused local Rust test alongside the passed Python cases. |
 | [#1503](https://github.com/BitterSecurity/Decepticon/pull/1503) | Current-main replacement for #1350 exposure hardening | Live OpenShell, BloodHound, and Podman exposure check. |
-| [#1501](https://github.com/BitterSecurity/Decepticon/pull/1501) | Reference cache invalidation by source and root | Focused local Rust test; #1502 tracks the separate in-flight reader race. |
 | [#1494](https://github.com/BitterSecurity/Decepticon/pull/1494) | Current-main replacement for #1413 placeholder provider handling | Focused local Rust test and actual provider startup; normal scan preflight remains separate. |
 | [#1493](https://github.com/BitterSecurity/Decepticon/pull/1493) | Current-main replacement for #1455 Rust backup | Local Rust and Python v1 interoperability with a stopped workspace. |
 | [#1492](https://github.com/BitterSecurity/Decepticon/pull/1492) | Current-main replacement for #1417 graph factory | Focused local Rust test and graph construction check. |
@@ -78,23 +79,20 @@ These PRs form a stacked branch train. Their base branches are not current `main
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
-| [#1455](https://github.com/BitterSecurity/Decepticon/pull/1455) | Original backup proposal | Compare exact behavior with #1493, then close only after replacement merges. |
 | [#1444](https://github.com/BitterSecurity/Decepticon/pull/1444) | Saved-session audit CLI | Review against current checkpoint schema and test one real saved conversation across two servers. |
 | [#1420](https://github.com/BitterSecurity/Decepticon/pull/1420) | v2.2.2 hotfix review branch | Review-only; do not merge into current `main`. Resolve its release disposition separately. |
-| [#1417](https://github.com/BitterSecurity/Decepticon/pull/1417) | Original graph factory | Compare with #1492, then close after replacement merges. |
 | [#1414](https://github.com/BitterSecurity/Decepticon/pull/1414) | Optional vulnresearch graph startup | Rebase off old CI stack and test startup, registration, and absence behavior. |
-| [#1413](https://github.com/BitterSecurity/Decepticon/pull/1413) | Original placeholder provider fix | Compare with #1494, then close after replacement merges. |
 | [#1412](https://github.com/BitterSecurity/Decepticon/pull/1412) | Stale OpenShell retirement | Rework around WorkId ownership and verified one-sandbox inventory. |
-| [#1411](https://github.com/BitterSecurity/Decepticon/pull/1411) | Original role model inventory | Compare with #1532, then close after replacement merges. |
+| [#1411](https://github.com/BitterSecurity/Decepticon/pull/1411) | Original role model inventory | Compare with #1532, then close only when replacement coverage is verified. |
 | [#1410](https://github.com/BitterSecurity/Decepticon/pull/1410) | Subscription credential refresh | Verify live atomic relogin with non-root LiteLLM from #1409. |
 | [#1409](https://github.com/BitterSecurity/Decepticon/pull/1409) | Non-root LiteLLM image | Build current image and verify amd64, arm64, Prisma, and credential mounts. |
 | [#1387](https://github.com/BitterSecurity/Decepticon/pull/1387) | ScopeBench Lite adapter | Run one real pinned raw/scoped pair and record the score. |
-| [#1381](https://github.com/BitterSecurity/Decepticon/pull/1381) | Original OPPLAN position fix | Compare with #1509, then close after replacement merges. |
-| [#1377](https://github.com/BitterSecurity/Decepticon/pull/1377) | Original step budget fix | Compare with #1516, then close after replacement merges. |
 | [#1368](https://github.com/BitterSecurity/Decepticon/pull/1368) | Earlier local Quantum server proof | Map its unique process and session behavior against #1525 and #1526. |
 | [#1365](https://github.com/BitterSecurity/Decepticon/pull/1365) | Earlier desktop preview | Map its unique UI and native behavior against #1525 and later work. |
-| [#1351](https://github.com/BitterSecurity/Decepticon/pull/1351) | CI and supply-chain changes | Remove the unproduced Havoc image from promotion and recovery; verify current image builds and digests. |
-| [#1350](https://github.com/BitterSecurity/Decepticon/pull/1350) | Original runtime exposure hardening | Compare with #1503, then close after replacement merges. |
+
+## Resolved since the previous snapshot
+
+[#1501](https://github.com/BitterSecurity/Decepticon/pull/1501) and [#1509](https://github.com/BitterSecurity/Decepticon/pull/1509) merged. The superseded drafts [#1350](https://github.com/BitterSecurity/Decepticon/pull/1350), [#1351](https://github.com/BitterSecurity/Decepticon/pull/1351), [#1377](https://github.com/BitterSecurity/Decepticon/pull/1377), [#1381](https://github.com/BitterSecurity/Decepticon/pull/1381), [#1413](https://github.com/BitterSecurity/Decepticon/pull/1413), [#1417](https://github.com/BitterSecurity/Decepticon/pull/1417), and [#1455](https://github.com/BitterSecurity/Decepticon/pull/1455) closed without merging. Their closure comments identify merged changes or focused replacement PRs; remaining replacement gates are still listed above. In particular, #1351's unsafe Havoc promotion and recovery behavior was not merged. Docker base digest maintenance remains tracked in [#1552](https://github.com/BitterSecurity/Decepticon/issues/1552).
 
 ## Refresh rule
 
