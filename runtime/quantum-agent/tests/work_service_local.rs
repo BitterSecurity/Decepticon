@@ -1,14 +1,14 @@
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::Ipv4Addr,
     path::Path,
-    process::Stdio,
+    process::{Child, Command, Stdio},
     sync::mpsc,
     time::Duration,
 };
 
 use decepticon_quantum_runtime::{
-    work_service::{self, FirstMessageView, IntakeTurnView, WorkView},
+    work_service::{self, FirstMessageView, IntakeTurnView, WorkDraftView, WorkView},
     work_store::WorkStore,
 };
 use reqwest::{Client, StatusCode};
@@ -32,17 +32,65 @@ async fn serve(home: &Path) -> (String, JoinHandle<()>) {
 }
 
 fn client() -> Client {
+    client_for(&SECRET)
+}
+
+fn client_for(secret: &[u8; 32]) -> Client {
     Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(10))
         .default_headers({
             let mut headers = reqwest::header::HeaderMap::new();
             headers.insert(
                 "x-decepticon-work-auth",
-                data_encoding::HEXLOWER.encode(&SECRET).parse().unwrap(),
+                data_encoding::HEXLOWER.encode(secret).parse().unwrap(),
             );
             headers
         })
         .build()
         .unwrap()
+}
+
+struct WorkServer(Child);
+
+impl Drop for WorkServer {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start_binary(home: &Path, secret: &[u8; 32]) -> (String, WorkServer) {
+    let mut child = WorkServer(
+        Command::new(env!("CARGO_BIN_EXE_work_server"))
+            .arg("--home")
+            .arg(home)
+            .args(["--port", "0"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    child.0.stdin.take().unwrap().write_all(secret).unwrap();
+    let stdout = child.0.stdout.take().unwrap();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let result = BufReader::new(stdout.take(33))
+            .read_line(&mut line)
+            .map(|_| line);
+        let _ = sender.send(result);
+    });
+    let line = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("bounded port announcement")
+        .unwrap();
+    assert!(line.len() <= 32 && line.ends_with('\n'));
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    assert!((1..=65535).contains(&port));
+    (format!("http://127.0.0.1:{port}/v1/works"), child)
 }
 
 #[tokio::test]
@@ -609,4 +657,304 @@ async fn local_named_pipe_reuses_work_routes_without_bearer_token() {
     ));
     child.kill().unwrap();
     child.wait().unwrap();
+}
+
+#[tokio::test]
+async fn binary_reopens_independent_work_drafts_without_sending_them() {
+    let home = tempfile::tempdir().unwrap();
+    let (url, server) = start_binary(home.path(), &SECRET);
+    let owner = client();
+    let mut saved = Vec::new();
+    for (number, label, content) in [
+        (
+            1,
+            "First local fixture",
+            "  Draft A\nMixed-case  ".to_owned(),
+        ),
+        (2, "Second local fixture", "é".repeat(524_288)),
+    ] {
+        let work: WorkView = owner
+            .post(&url)
+            .json(&json!({"request_id": format!("create-{number}"), "first_message": label}))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let draft = WorkDraftView {
+            work_id: work.id.clone(),
+            content,
+            request_id: Some(format!("send-{number}")),
+            revision: 0,
+        };
+        let written: WorkDraftView = owner
+            .put(format!("{url}/{}/draft", work.id))
+            .json(&draft)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            written,
+            WorkDraftView {
+                revision: 1,
+                ..draft
+            }
+        );
+        saved.push((work, written));
+    }
+
+    let (first, first_draft) = &saved[0];
+    let (second, _) = &saved[1];
+    let first_url = format!("{url}/{}/draft", first.id);
+    let second_url = format!("{url}/{}/draft", second.id);
+    let untrusted = client_for(&[0; 32]);
+    assert_eq!(
+        untrusted.get(&first_url).send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        untrusted
+            .put(&first_url)
+            .json(&json!({"work_id": first.id, "content": "Not the owner", "revision": 1}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        owner
+            .put(&second_url)
+            .json(first_draft)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+    let mut oversized = "é".repeat(524_288);
+    oversized.push('x');
+    let invalid_inputs = [
+        json!({"work_id": first.id, "content": oversized, "revision": 1}),
+        json!({"work_id": first.id, "content": "draft", "revision": 1, "request_id": "x".repeat(129)}),
+        json!({"work_id": first.id, "content": " \n\t", "revision": 1, "request_id": "blank-send"}),
+        json!({"work_id": first.id, "content": "draft", "revision": -1}),
+    ];
+    for body in invalid_inputs {
+        assert_eq!(
+            owner
+                .put(&first_url)
+                .json(&body)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    let missing = "work-00000000-0000-0000-0000-000000000000";
+    let missing_url = format!("{url}/{missing}/draft");
+    assert_eq!(
+        owner.get(&missing_url).send().await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        owner
+            .put(&missing_url)
+            .json(&json!({"work_id": missing, "content": "No such work", "revision": 0}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    drop(server);
+    let restart_secret = [0x7b; 32];
+    let (url, _server) = start_binary(home.path(), &restart_secret);
+    assert_eq!(
+        owner
+            .get(format!("{url}/{}/draft", first.id))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let owner = client_for(&restart_secret);
+    let reopened: Vec<WorkView> = owner
+        .get(&url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(reopened.len(), saved.len());
+
+    for (work, draft) in &saved {
+        assert!(reopened.contains(work));
+        let recovered: WorkDraftView = owner
+            .get(format!("{url}/{}/draft", work.id))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(&recovered, draft);
+        let timeline = format!("{url}/{}/intake-turns", work.id);
+        let page: Vec<IntakeTurnView> = owner
+            .get(&timeline)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(page[0].user_content, work.title);
+        let rest: Vec<IntakeTurnView> = owner
+            .get(timeline)
+            .query(&[("after_sequence", page[0].sequence)])
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(rest.is_empty());
+    }
+
+    let first_url = format!("{url}/{}/draft", first.id);
+    let other_client = client_for(&restart_secret);
+    let stale: WorkDraftView = other_client
+        .get(&first_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(&stale, first_draft);
+
+    let newer = WorkDraftView {
+        work_id: first.id.clone(),
+        content: "A newer unsent draft".into(),
+        request_id: None,
+        revision: first_draft.revision,
+    };
+    let newer_saved: WorkDraftView = owner
+        .put(&first_url)
+        .json(&newer)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        newer_saved,
+        WorkDraftView {
+            revision: 2,
+            ..newer
+        }
+    );
+
+    let stale_clear = WorkDraftView {
+        content: String::new(),
+        request_id: None,
+        ..stale
+    };
+    let stale_save = WorkDraftView {
+        work_id: first.id.clone(),
+        content: "Other client's unsent edit".into(),
+        request_id: Some("other-send".into()),
+        revision: stale_clear.revision,
+    };
+    for edit in [&stale_save, &stale_clear] {
+        let rejected = other_client
+            .put(&first_url)
+            .json(edit)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(rejected.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            rejected.json::<serde_json::Value>().await.unwrap(),
+            json!({"code": "draft_conflict", "current_revision": newer_saved.revision})
+        );
+    }
+    let still_current: WorkDraftView = other_client
+        .get(&first_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(still_current, newer_saved);
+
+    let cleared = WorkDraftView {
+        revision: still_current.revision,
+        ..stale_clear
+    };
+    owner
+        .put(&first_url)
+        .json(&cleared)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let recovered: WorkDraftView = owner
+        .get(&first_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        recovered,
+        WorkDraftView {
+            revision: 3,
+            ..cleared
+        }
+    );
+    let untouched: WorkDraftView = owner
+        .get(format!("{url}/{}/draft", second.id))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(untouched, saved[1].1);
 }

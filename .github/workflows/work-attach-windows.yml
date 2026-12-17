@@ -23,3 +23,5 @@ jobs:
         run: rustup toolchain install 1.100 --profile minimal
       - name: Run native named-pipe integration
         run: cargo +1.100 test --locked --test work_service_local local_named_pipe_reuses_work_routes_without_bearer_token -- --exact --nocapture
+      - name: Reopen independent drafts in the native Work service
+        run: cargo +1.100 test --locked --test work_service_local binary_reopens_independent_work_drafts_without_sending_them -- --exact --nocapture

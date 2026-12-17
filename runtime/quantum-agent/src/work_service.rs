@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
 use crate::work_store::{
-    FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    DraftSave, FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -108,6 +108,15 @@ impl From<IntakeTurn> for IntakeTurnView {
     }
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WorkDraftView {
+    pub work_id: String,
+    pub content: String,
+    pub request_id: Option<String>,
+    pub revision: i64,
+}
+
 #[derive(Deserialize)]
 struct Page {
     offset: Option<u32>,
@@ -128,12 +137,20 @@ struct SubmitIntakeTurnRequest {
 #[derive(Serialize)]
 struct ErrorView {
     code: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    current_revision: Option<i64>,
 }
 
 type ApiResult<T> = Result<T, (StatusCode, Json<ErrorView>)>;
 
 fn error(status: StatusCode, code: &'static str) -> (StatusCode, Json<ErrorView>) {
-    (status, Json(ErrorView { code }))
+    (
+        status,
+        Json(ErrorView {
+            code,
+            current_revision: None,
+        }),
+    )
 }
 
 fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
@@ -240,6 +257,57 @@ async fn first_message(
     ))
 }
 
+async fn draft(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<WorkDraftView>> {
+    let draft = found(
+        state
+            .store
+            .draft(&parse_id(&id)?)
+            .await
+            .map_err(store_error)?,
+    )?;
+    Ok(Json(WorkDraftView {
+        work_id: id,
+        content: draft.content,
+        request_id: draft.request_id,
+        revision: draft.revision,
+    }))
+}
+
+async fn save_draft(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<WorkDraftView>,
+) -> ApiResult<Json<WorkDraftView>> {
+    let work_id = parse_id(&id)?;
+    if body.work_id != id {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    match state
+        .store
+        .save_draft(
+            &work_id,
+            &body.content,
+            body.request_id.as_deref(),
+            body.revision,
+        )
+        .await
+        .map_err(store_error)?
+    {
+        DraftSave::Saved(revision) => Ok(Json(WorkDraftView { revision, ..body })),
+        DraftSave::Missing => Err(error(StatusCode::NOT_FOUND, "not_found")),
+        DraftSave::Conflict(current_revision) => Err((
+            StatusCode::CONFLICT,
+            Json(ErrorView {
+                code: "draft_conflict",
+                current_revision: Some(current_revision),
+            }),
+        )),
+    }
+}
+
 async fn submit_intake_turn(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
@@ -314,6 +382,7 @@ fn routes(store: WorkStore, secret: [u8; 32]) -> (Router<Arc<ServiceState>>, Arc
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))
+        .route("/v1/works/{id}/draft", get(draft).put(save_draft))
         .route(
             "/v1/works/{id}/intake-turns",
             post(submit_intake_turn).get(intake_timeline),
