@@ -295,6 +295,28 @@ async fn localhost_protocol_persists_first_turn_and_recovers_independent_works()
     server.abort();
 }
 
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn binary_reports_attach_endpoint_without_opening_the_work_store() {
+    let home = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--attach-endpoint", "--home", home.path().to_str().unwrap()])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let reported: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    #[cfg(target_os = "linux")]
+    let expected = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path())
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    #[cfg(windows)]
+    let expected = decepticon_quantum_runtime::local_attach::windows_endpoint(home.path()).unwrap();
+    assert_eq!(reported["endpoint"], expected);
+    assert!(!home.path().join("state").exists());
+}
+
 #[tokio::test]
 async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
     let home = tempfile::tempdir().unwrap();

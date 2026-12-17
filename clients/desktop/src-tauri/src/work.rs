@@ -12,6 +12,7 @@ use tokio::{
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const ATTACH_PROBE_TIMEOUT: Duration = Duration::from_millis(500);
 // Two 1 MiB turn strings can expand sixfold as JSON escapes.
 const MAX_RESPONSE_BYTES: usize = 16 * 1_048_576;
 
@@ -19,7 +20,12 @@ pub(crate) struct WorkRuntime {
     binary: PathBuf,
     home: PathBuf,
     client: Client,
-    child: Mutex<Option<OwnedChild>>,
+    connection: Mutex<Option<Connection>>,
+}
+
+enum Connection {
+    Owned(OwnedChild),
+    Attached(Client),
 }
 
 struct OwnedChild {
@@ -31,6 +37,32 @@ struct OwnedChild {
 #[derive(Deserialize)]
 struct Startup {
     port: u16,
+}
+
+#[derive(Deserialize)]
+struct AttachEndpoint {
+    endpoint: String,
+}
+
+struct RequestFailure {
+    message: String,
+    reset_connection: bool,
+}
+
+impl RequestFailure {
+    fn disconnected(message: &str) -> Self {
+        Self {
+            message: message.into(),
+            reset_connection: true,
+        }
+    }
+
+    fn service(message: &str) -> Self {
+        Self {
+            message: message.into(),
+            reset_connection: false,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -73,12 +105,98 @@ impl WorkRuntime {
                 .timeout(REQUEST_TIMEOUT)
                 .build()
                 .expect("local HTTP client"),
-            child: Mutex::new(None),
+            connection: Mutex::new(None),
         }
     }
 
-    async fn start(&self) -> Result<OwnedChild, String> {
+    #[cfg(any(target_os = "linux", windows))]
+    async fn attach_client(&self) -> Option<Client> {
+        let mut child = Command::new(&self.binary)
+            .arg("--attach-endpoint")
+            .arg("--home")
+            .arg(&self.home)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .ok()?;
+        let output = child.stdout.take()?;
+        let (bytes, status) = timeout(Duration::from_secs(3), async {
+            let mut bytes = Vec::new();
+            output.take(513).read_to_end(&mut bytes).await.ok()?;
+            if bytes.len() > 512 {
+                return None;
+            }
+            let status = child.wait().await.ok()?;
+            Some((bytes, status))
+        })
+        .await
+        .ok()??;
+        if !status.success() {
+            return None;
+        }
+        let endpoint: AttachEndpoint = serde_json::from_slice(&bytes).ok()?;
+        if endpoint.endpoint.is_empty() {
+            return None;
+        }
+        let mut builder = Client::builder()
+            .redirect(Policy::none())
+            .no_proxy()
+            .timeout(REQUEST_TIMEOUT);
+        #[cfg(target_os = "linux")]
+        {
+            builder = builder.unix_socket(endpoint.endpoint.as_str());
+        }
+        #[cfg(windows)]
+        {
+            builder = builder.windows_named_pipe(endpoint.endpoint.as_str());
+        }
+        builder.build().ok()
+    }
+
+    #[cfg(not(any(target_os = "linux", windows)))]
+    async fn attach_client(&self) -> Option<Client> {
+        None
+    }
+
+    async fn connect_or_start(&self) -> Result<Connection, String> {
         std::fs::create_dir_all(&self.home).map_err(|_| "Cannot create private work directory")?;
+        let attached = self.attach_client().await;
+        if let Some(client) = attached.as_ref() {
+            if self.probe(&Connection::Attached(client.clone())).await {
+                return Ok(Connection::Attached(client.clone()));
+            }
+        }
+        match self.start_owned().await {
+            Ok(owned) => Ok(owned),
+            Err(error) => {
+                if let Some(client) = attached {
+                    for _ in 0..20 {
+                        if self.probe(&Connection::Attached(client.clone())).await {
+                            return Ok(Connection::Attached(client));
+                        }
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
+                }
+                Err(error)
+            }
+        }
+    }
+
+    async fn probe(&self, connection: &Connection) -> bool {
+        timeout(
+            ATTACH_PROBE_TIMEOUT,
+            self.request_with(connection, Method::GET, "/v1/works?offset=0&limit=1", None),
+        )
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .and_then(|value| serde_json::from_value::<Vec<WorkView>>(value).ok())
+        .is_some()
+    }
+
+    async fn start_owned(&self) -> Result<Connection, String> {
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|_| "Cannot create local work secret")?;
         let mut child = Command::new(&self.binary)
@@ -113,11 +231,11 @@ impl WorkRuntime {
         if startup.port == 0 {
             return Err("Invalid local work service port".into());
         }
-        let owned = OwnedChild {
+        let owned = Connection::Owned(OwnedChild {
             child,
             port: startup.port,
             token: data_encoding::HEXLOWER.encode(&secret),
-        };
+        });
         let mut retries = 0;
         loop {
             match self
@@ -125,49 +243,57 @@ impl WorkRuntime {
                 .await
             {
                 Ok(_) => return Ok(owned),
-                Err(error) if error == "Local work service unavailable" && retries < 9 => {
+                Err(error) if error.reset_connection && retries < 9 => {
                     retries += 1;
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
-                Err(error) => return Err(error),
+                Err(error) => return Err(error.message),
             }
         }
     }
 
     async fn request_with(
         &self,
-        child: &OwnedChild,
+        connection: &Connection,
         method: Method,
         path: &str,
         body: Option<serde_json::Value>,
-    ) -> Result<serde_json::Value, String> {
-        let url = format!("http://127.0.0.1:{}{path}", child.port);
-        let mut request = self
-            .client
-            .request(method, url)
-            .header("x-decepticon-work-auth", &child.token);
+    ) -> Result<serde_json::Value, RequestFailure> {
+        let mut request = match connection {
+            Connection::Owned(child) => self
+                .client
+                .request(method, format!("http://127.0.0.1:{}{path}", child.port))
+                .header("x-decepticon-work-auth", &child.token),
+            Connection::Attached(client) => {
+                client.request(method, format!("http://localhost{path}"))
+            }
+        };
         if let Some(body) = body {
             request = request.json(&body);
         }
         let mut response = request
             .send()
             .await
-            .map_err(|_| "Local work service unavailable")?;
+            .map_err(|_| RequestFailure::disconnected("Local work service unavailable"))?;
         let status = response.status();
         if response
             .content_length()
             .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
         {
-            return Err("Local work reply is too large".into());
+            return Err(RequestFailure::disconnected(
+                "Local work reply is too large",
+            ));
         }
         let mut bytes = Vec::new();
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|_| "Cannot read local work reply")?
+            .map_err(|_| RequestFailure::disconnected("Cannot read local work reply"))?
         {
             if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
-                return Err("Local work reply is too large".into());
+                return Err(RequestFailure::disconnected(
+                    "Local work reply is too large",
+                ));
             }
             bytes.extend_from_slice(&chunk);
         }
@@ -192,9 +318,14 @@ impl WorkRuntime {
                 }
                 _ => "The local work service could not complete this request. Try again.",
             };
-            return Err(guidance.into());
+            return Err(if code == "unauthorized" {
+                RequestFailure::disconnected(guidance)
+            } else {
+                RequestFailure::service(guidance)
+            });
         }
-        serde_json::from_slice(&bytes).map_err(|_| "Invalid local work reply".into())
+        serde_json::from_slice(&bytes)
+            .map_err(|_| RequestFailure::disconnected("Invalid local work reply"))
     }
 
     async fn request<T: DeserializeOwned>(
@@ -203,22 +334,43 @@ impl WorkRuntime {
         path: &str,
         body: Option<serde_json::Value>,
     ) -> Result<T, String> {
-        let mut guard = self.child.lock().await;
+        let mut guard = self.connection.lock().await;
         let stopped = match guard.as_mut() {
-            Some(owned) => owned
+            Some(Connection::Owned(owned)) => owned
                 .child
                 .try_wait()
                 .map_err(|_| "Cannot inspect local work service")?
                 .is_some(),
+            Some(Connection::Attached(_)) => false,
             None => true,
         };
         if stopped {
-            *guard = Some(self.start().await?);
+            *guard = Some(self.connect_or_start().await?);
         }
-        let value = self
-            .request_with(guard.as_ref().expect("child started"), method, path, body)
-            .await?;
-        serde_json::from_value(value).map_err(|_| "Invalid local work reply".into())
+        let value = match self
+            .request_with(
+                guard.as_ref().expect("connection selected"),
+                method,
+                path,
+                body,
+            )
+            .await
+        {
+            Ok(value) => value,
+            Err(error) => {
+                if error.reset_connection {
+                    *guard = None;
+                }
+                return Err(error.message);
+            }
+        };
+        match serde_json::from_value(value) {
+            Ok(parsed) => Ok(parsed),
+            Err(_) => {
+                *guard = None;
+                Err("Invalid local work reply".into())
+            }
+        }
     }
 }
 
