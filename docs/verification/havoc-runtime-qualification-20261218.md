@@ -19,7 +19,9 @@ The minimal `Demon` defaults follow the pinned upstream sample. Havoc's
 agent listener is configured. The first hosted runtime attempt exposed this
 requirement: it created the private profile and then panicked at
 `teamserver/pkg/events/events.go:96` because `Demon` was absent. The profile
-now includes the required block; its corrected startup still needs a rerun.
+now includes the required block. The exact-head hosted rerun (`f9adc4da`,
+job `154551730919`) built the image and passed private teamserver startup
+and TLS readiness checks.
 The runtime stage includes the compilers and NASM checked at startup. No
 listener is preconfigured; the teamserver port remains internal to its Docker
 network namespace.
@@ -42,5 +44,9 @@ their own authorization and verification before that step.
 configuration with an empty temporary `.env` passed locally. ShellCheck was
 not installed. The local full Docker build was requested through the shared
 build slot and exited 75 before Docker ran: C: had 1.5 GiB free against the
-5 GiB floor, while WSL had 758.6 GiB free. The hosted runtime smoke has not
-run yet, so this branch does not claim teamserver startup or readiness.
+5 GiB floor, while WSL had 758.6 GiB free. The hosted runtime smoke on
+`f9adc4da` passed: first start without a password was refused; a container
+with `--network none` and no published ports started, served its internal
+TLS endpoint, ran as non-root, and held a `0600` profile with a `Demon`
+block. Its random operator password did not appear in logs. The smoke does
+not exercise a client login, listener, or OpenShell admission.
