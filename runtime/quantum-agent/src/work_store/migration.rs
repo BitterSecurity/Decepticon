@@ -117,7 +117,13 @@ async fn migrate_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
 }
 
 async fn verify_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
-    verify_drafts_v3(transaction).await?;
+    verify_v1(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_drafts",
+        &["work_id", "content", "request_id", "revision"],
+    )
+    .await?;
     verify_columns(
         transaction,
         "intake_turns",
