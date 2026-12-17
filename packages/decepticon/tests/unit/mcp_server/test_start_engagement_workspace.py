@@ -122,4 +122,5 @@ async def test_status_reports_no_findings_for_an_engagement_the_stack_cannot_hol
         )
 
     assert not result.isError
+    assert result.structuredContent is not None
     assert result.structuredContent["findings_available"] is False
