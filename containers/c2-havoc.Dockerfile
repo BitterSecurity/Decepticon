@@ -9,7 +9,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     nasm \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth=1 https://github.com/HavocFramework/Havoc.git /opt/havoc-src
+# Havoc was archived without a release tag. Pin its final main revision.
+RUN git init /opt/havoc-src \
+    && git -C /opt/havoc-src remote add origin https://github.com/HavocFramework/Havoc.git \
+    && git -C /opt/havoc-src fetch --depth=1 origin c84f7755a8b1c0f737576bdd3a0e982a296012f1 \
+    && git -C /opt/havoc-src checkout --detach FETCH_HEAD \
+    && test "$(git -C /opt/havoc-src rev-parse HEAD)" = "c84f7755a8b1c0f737576bdd3a0e982a296012f1"
 
 WORKDIR /opt/havoc-src/teamserver
 RUN go build -o /opt/havoc-teamserver .
