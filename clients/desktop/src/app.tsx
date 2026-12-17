@@ -39,7 +39,8 @@ function mergeTurns(previous: IntakeTurn[], incoming: IntakeTurn[]): IntakeTurn[
   const bySequence = new Map(previous.map(turn => [turn.sequence, turn]));
   for (const turn of incoming) {
     const saved = bySequence.get(turn.sequence);
-    if (saved?.state === "completed" && turn.state !== "completed") continue;
+    const rank = (state: string) => state === "pending" ? 0 : state === "running" ? 1 : 2;
+    if (saved && rank(turn.state) < rank(saved.state)) continue;
     bySequence.set(turn.sequence, turn);
   }
   return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
@@ -122,24 +123,26 @@ export function App() {
     setStatus(null);
     setObservationError("");
     if (!selected) { requestAnimationFrame(() => composer.current?.focus()); return; }
-    void Promise.all([firstMessage(selected), timeline(selected), intakeStatus()]).then(([entry, history, readiness]) => {
+    void Promise.all([firstMessage(selected), timeline(selected)]).then(([entry, history]) => {
       if (selection.current !== generation) return;
       setFirst(entry);
-      setTurns(previous => mergeTurns(previous, history));
-      setStatus(readiness);
+      setTurns(previous => mergeTurns(previous.filter(turn => turn.work_id === selected), history));
+    }).catch(cause => { if (selection.current === generation) setObservationError(message(cause)); });
+    void intakeStatus().then(readiness => {
+      if (selection.current === generation) setStatus(readiness);
     }).catch(cause => { if (selection.current === generation) setObservationError(message(cause)); });
   }, [selected, refreshAttempt]);
 
   useEffect(() => {
-    if (!selected || !first || observationError || status?.configured === false) return;
+    if (!selected || !first || observationError || status?.configured !== true) return;
+    const unresolved = turns.filter(turn => turn.state === "pending" || turn.state === "running");
+    if (!unresolved.length) return;
     const generation = selection.current;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
-      const unresolved = turns.filter(turn => turn.state !== "completed" && turn.state !== "blocked" && turn.state !== "uncertain");
-      const next = (turns.at(-1)?.sequence ?? 0) + 1;
       try {
-        const updates = await Promise.all([...unresolved.map(turn => intakeTurn(selected, turn.sequence)), intakeTurn(selected, next)]);
+        const updates = await Promise.all(unresolved.map(turn => intakeTurn(selected, turn.sequence)));
         if (cancelled || selection.current !== generation) return;
         setTurns(previous => mergeTurns(previous, updates.filter((turn): turn is IntakeTurn => turn !== null)));
         setObservationError("");
