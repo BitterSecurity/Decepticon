@@ -64,7 +64,7 @@ def create_finding_reporter(
     if system_prompt is None:
         system_prompt = load_prompt(_ROLE)
     step_budget = recursion_limit or 150
-    return create_agent(
+    agent = create_agent(
         llm,
         system_prompt=system_prompt,
         tools=tools,
@@ -73,9 +73,10 @@ def create_finding_reporter(
             StepBudgetMiddleware(total_steps=step_budget),
         ],
         name=_ROLE,
-    ).with_config(
+    )
+    return agent.with_config(
         {
-            "recursion_limit": effective_recursion_limit(step_budget),
+            "recursion_limit": effective_recursion_limit(step_budget, agent),
             "callbacks": load_plugin_callbacks(role=_ROLE, backend=backend),
         }
     )
