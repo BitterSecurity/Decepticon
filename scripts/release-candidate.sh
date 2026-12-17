@@ -37,9 +37,24 @@ package_version=${version/-rc./rc}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
-gh api --paginate "repos/$repo/releases?per_page=100" | jq -es --arg tag "$tag" '
-  [.[][] | select(.tag_name == $tag and .draft == true)] | if length == 1 then .[0] else empty end
-' > "$work/draft.json" || fail "Expected exactly one draft release for $tag."
+gh api --paginate "repos/$repo/releases?per_page=100" | jq -es '[.[][]]' > "$work/releases.json"
+jq -e --arg tag "$tag" '
+  [.[] | select(.tag_name == $tag and .draft == true)] | if length == 1 then .[0] else empty end
+' "$work/releases.json" > "$work/draft.json" || fail "Expected exactly one draft release for $tag."
+
+require_current_final() {
+  [[ $version != *-rc.* ]] || return 0
+  local newest
+  newest=$(jq -r --arg tag "$tag" '
+    def rank: ltrimstr("v") | split(".") | map([length, .]);
+    ($tag | rank) as $candidate
+    | [.[] | select(.draft == false and .prerelease == false)
+      | .tag_name | select(test("^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))
+      | select(rank > $candidate)]
+    | max_by(rank) // ""
+  ' "$work/releases.json")
+  [[ -z $newest ]] || fail "Refusing to publish $tag after newer final $newest."
+}
 
 asset_digest() {
   jq -er --arg name "$1" '
@@ -60,9 +75,15 @@ package_names() {
 record_live_assets() {
   local name digest ref
   for name in "${assets[@]}"; do
-    digest=$(asset_digest "$name")
-    printf 'github %s %s\n' "$digest" "$name"
+    asset_digest "$name" >/dev/null
   done
+  # The image manifest and candidate record are generated from this inventory.
+  jq -er '
+    [.assets[] | select(.name != "image-digests.txt" and .name != "release-candidate.txt")]
+    | if all(.[]; .state == "uploaded" and (.digest // "" | test("^sha256:[0-9a-f]{64}$")))
+      then sort_by(.name)[] | "github " + ([.name, .digest] | @json)
+      else error("Draft contains an asset without a verified digest") end
+  ' "$work/draft.json"
   : > "$work/image-digests.txt"
   for name in "${images[@]}"; do
     ref=$registry/$name:$version
@@ -101,20 +122,33 @@ verify_approval() {
 }
 
 verify_pypi() {
-  local project file digest
+  local phase=$1 project status unapproved
   for project in "${projects[@]}"; do
-    curl --fail --silent --show-error --max-time 30 "https://pypi.org/pypi/$project/$package_version/json" > "$work/pypi.json"
-    while read -r _ file; do
-      digest=$(jq -er --arg file "$file" '
-        [.urls[] | select(.filename == $file and .yanked == false) | .digests.sha256]
-        | if length == 1 then .[0] | strings | select(test("^[0-9a-f]{64}$")) else empty end
-      ' "$work/pypi.json") || fail "Missing published PyPI distribution: $file"
-      grep -Fxq "pypi $digest $project $file" "$work/release-candidate.txt" ||
-        fail "Published distribution does not match the candidate: $file"
-    done < <(package_names "$project")
+    status=$(curl --silent --show-error --max-time 30 --output "$work/pypi.json" --write-out '%{http_code}' \
+      "https://pypi.org/pypi/$project/$package_version/json")
+    if [[ $phase == before-upload && $status == 404 ]]; then
+      continue
+    fi
+    [[ $status == 200 ]] || fail "Cannot verify PyPI $project $package_version (HTTP $status)."
+    jq -r --arg project "$project" '
+      .urls | if type == "array" and all(.[]; .yanked == false and
+        (.filename | test("^[A-Za-z0-9._-]+$")) and (.digests.sha256 | test("^[0-9a-f]{64}$")))
+      then .[] | "pypi \(.digests.sha256) \($project) \(.filename)"
+      else error("Invalid PyPI distribution inventory") end
+    ' "$work/pypi.json" | LC_ALL=C sort > "$work/pypi-live.txt"
+    awk -v project="$project" '$1 == "pypi" && $3 == project' "$work/release-candidate.txt" |
+      LC_ALL=C sort > "$work/pypi-approved.txt"
+    unapproved=$(LC_ALL=C comm -23 "$work/pypi-live.txt" "$work/pypi-approved.txt")
+    [[ -z $unapproved ]] || fail "PyPI contains an unapproved distribution: $unapproved"
+    if [[ $phase == after-upload ]]; then
+      cmp -s "$work/pypi-live.txt" "$work/pypi-approved.txt" || fail "PyPI is missing an approved distribution for $project."
+    fi
   done
 }
 
+if [[ $operation == verify || $operation == publish ]]; then
+  require_current_final
+fi
 record_live_assets > "$work/live.txt"
 case $operation in
   stage|verify)
@@ -131,6 +165,7 @@ case $operation in
     else
       verify_approval
       cmp -s "$work/current.txt" "$work/release-candidate.txt" || fail 'Live artifacts differ from the approved candidate.'
+      verify_pypi before-upload
     fi
     ;;
   publish)
@@ -140,7 +175,7 @@ case $operation in
     fi
     grep -E '^(github|image) ' "$work/release-candidate.txt" | cmp -s - "$work/live.txt" ||
       fail 'Live assets or registry digests changed after approval.'
-    verify_pypi
+    verify_pypi after-upload
     prerelease=false
     if [[ $version == *-rc.* ]]; then
       prerelease=true

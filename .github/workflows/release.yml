@@ -44,22 +44,7 @@ jobs:
           version: "0.13.14"
 
       - name: Stamp version from the tag across the workspace
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          # All four pyprojects share one version string per spec §13.1
-          # (lockstep release). Root umbrella stays at the sentinel since
-          # it doesn't ship as a wheel, but stamping it keeps uv build
-          # invariants happy.
-          sed -i 's/^version = "[^"]*"/version = "'"$version"'"/' \
-              pyproject.toml \
-              packages/decepticon-core/pyproject.toml \
-              packages/decepticon/pyproject.toml \
-              packages/decepticon-sdk/pyproject.toml
-          sed -i 's/"decepticon-core"/"decepticon-core=='"$version"'"/' \
-              packages/decepticon/pyproject.toml \
-              packages/decepticon-sdk/pyproject.toml
-          sed -i 's/"decepticon"/"decepticon=='"$version"'"/' \
-              packages/decepticon-sdk/pyproject.toml
+        run: bash scripts/stamp-python-release.sh
 
       - name: Build three workspace wheels + sdists
         run: |
@@ -533,6 +518,9 @@ jobs:
   publish-release:
     name: Verify distribution & publish release
     needs: publish-pypi
+    concurrency:
+      group: oss-release-channel-promotion
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: pypi-release
     permissions:

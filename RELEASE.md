@@ -111,10 +111,12 @@ authorization to publish; follow the user's or maintainer's actual release scope
    ```
    Use the successful build run ID and the approved manifest SHA-256 from step 6
    of the gates above. The dispatch verifies the tag/commit and artifact bytes,
-   publishes the prebuilt distributions to PyPI, checks their published digests,
-   and only then promotes final images and undrafts. Do not dispatch from an older
-   tag that lacks the candidate workflow. Publication across PyPI, GHCR and
-   GitHub is not atomic.
+   checks any existing PyPI files against the candidate before uploading, and
+   verifies the full published file set before promoting final images and
+   undrafting. Final promotion is serialized across versions and rejects a
+   candidate older than a published final. Do not dispatch from an older tag
+   that lacks the candidate workflow. Publication across PyPI, GHCR and GitHub
+   is not atomic.
 4. Publish reviewed release notes: highlights, fixes, breaking/upgrade notes,
    known limitations, PR links and measured verification. Confirm actual public
    release metadata and downloadable assets. Never announce success from a tag

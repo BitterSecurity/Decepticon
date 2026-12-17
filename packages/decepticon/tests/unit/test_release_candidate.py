@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "scripts/release-candidate.sh"
 COMMIT = "a" * 40
 ASSETS = (
@@ -41,7 +41,9 @@ release = root / "draft"
 args = sys.argv[1:]
 cli = Path(sys.argv[0]).name
 if cli == "gh" and args[:2] == ["api", "--paginate"]:
-    print(json.dumps([{
+    published = root / "published.json"
+    others = json.loads(published.read_text()) if published.exists() else []
+    print(json.dumps([*others, {
         "draft": True,
         "tag_name": os.environ["GITHUB_REF_NAME"],
         "assets": [
@@ -62,7 +64,12 @@ elif cli == "docker" and args[:3] == ["buildx", "imagetools", "inspect"]:
     print("sha256:" + hashlib.sha256((args[3] + os.getenv("IMAGE_GENERATION", "")).encode()).hexdigest())
 elif cli == "curl":
     project = args[-1].split("/")[-3]
-    print((root / f"{project}.json").read_text())
+    result = root / f"{project}.json"
+    if result.exists():
+        shutil.copyfile(result, args[args.index("--output") + 1])
+        print("200", end="")
+    else:
+        print("404", end="")
 elif (
     cli == "gh" and args[:2] in (["release", "edit"], ["api", "--method"])
     or cli == "docker" and args[:3] == ["buildx", "imagetools", "create"]
@@ -176,6 +183,26 @@ class ReleaseCandidateTests(unittest.TestCase):
         self.assertEqual(len(self.mutations()), 1)
         self.assertIn("--prerelease=true", self.mutations()[0])
 
+    def test_delayed_approval_cannot_roll_back_latest(self) -> None:
+        self.stage()
+        (self.cwd / "published.json").write_text(
+            json.dumps(
+                [
+                    {"tag_name": "v3.0.0", "draft": True, "prerelease": False},
+                    {"tag_name": "v3.0.0-rc.1", "draft": False, "prerelease": True},
+                    {"tag_name": "v2.2.2", "draft": False, "prerelease": False},
+                ]
+            )
+        )
+        self.run_shell(str(SCRIPT), "verify")
+        (self.cwd / "published.json").write_text(
+            json.dumps([{"tag_name": "v2.2.10", "draft": False, "prerelease": False}])
+        )
+        for step in ("verify", "publish"):
+            result = self.run_shell(str(SCRIPT), step, success=False)
+            self.assertIn("newer final v2.2.10", result.stderr)
+        self.assertEqual(self.mutations(), [])
+
     def test_changed_run_or_unapproved_ref_is_rejected(self) -> None:
         self.stage()
         for overrides in (
@@ -197,6 +224,15 @@ class ReleaseCandidateTests(unittest.TestCase):
         result = self.run_shell(str(SCRIPT), "verify", success=False)
         self.assertIn("Live artifacts differ", result.stderr)
 
+    def test_extra_github_asset_cannot_bypass_approval(self) -> None:
+        (self.draft / "candidate-sbom.json").write_text("included at staging")
+        self.stage()
+        self.run_shell(str(SCRIPT), "verify")
+        (self.draft / "unreviewed.txt").write_text("added after staging")
+        self.run_shell(str(SCRIPT), "verify", success=False)
+        self.run_shell(str(SCRIPT), "publish", success=False)
+        self.assertEqual(self.mutations(), [])
+
     def test_changed_approval_or_registry_digest_never_moves_channel(self) -> None:
         self.stage()
         approved = self.env["CANDIDATE_SHA256"]
@@ -209,17 +245,34 @@ class ReleaseCandidateTests(unittest.TestCase):
         self.assertIn("does not match the registry", result.stderr)
         self.assertEqual(self.mutations(), [])
 
-    def test_missing_or_mismatched_pypi_artifact_never_moves_channel(self) -> None:
+    def test_only_approved_pypi_files_can_be_uploaded_or_promoted(self) -> None:
         self.stage()
         distribution = self.cwd / "decepticon-sdk.json"
         original = json.loads(distribution.read_text())
+        distribution.unlink()
+        self.run_shell(str(SCRIPT), "verify")
         distribution.write_text(json.dumps({"urls": original["urls"][1:]}))
+        self.run_shell(str(SCRIPT), "verify")
         result = self.run_shell(str(SCRIPT), "publish", success=False)
-        self.assertIn("Missing published PyPI distribution", result.stderr)
-        original["urls"][0]["digests"]["sha256"] = "b" * 64
-        distribution.write_text(json.dumps(original))
-        result = self.run_shell(str(SCRIPT), "publish", success=False)
-        self.assertIn("does not match the candidate", result.stderr)
+        self.assertIn("missing an approved distribution", result.stderr)
+
+        for unexpected in ("changed-wheel", "extra-wheel"):
+            with self.subTest(unexpected=unexpected):
+                uploaded = json.loads(json.dumps(original))
+                if unexpected == "changed-wheel":
+                    uploaded["urls"][0]["digests"]["sha256"] = "b" * 64
+                else:
+                    uploaded["urls"].append(
+                        {
+                            "filename": "decepticon_sdk-2.2.3-py3-none-manylinux_x86_64.whl",
+                            "digests": {"sha256": "b" * 64},
+                            "yanked": False,
+                        }
+                    )
+                distribution.write_text(json.dumps(uploaded))
+                for step in ("verify", "publish"):
+                    result = self.run_shell(str(SCRIPT), step, success=False)
+                    self.assertIn("contains an unapproved distribution", result.stderr)
         self.assertEqual(self.mutations(), [])
 
     def test_recovery_only_retries_failed_manual_publication(self) -> None:
