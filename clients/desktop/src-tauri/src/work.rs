@@ -1,4 +1,4 @@
-use std::{path::PathBuf, process::Stdio, time::Duration};
+use std::{collections::HashMap, path::PathBuf, process::Stdio, time::Duration};
 
 use base64::Engine;
 use reqwest::{Client, Method, redirect::Policy};
@@ -24,6 +24,31 @@ pub(crate) struct WorkRuntime {
     client: Client,
     child: Mutex<Option<OwnedChild>>,
     pinned: Mutex<Option<PinnedCandidate>>,
+    review: Mutex<HashMap<String, ReviewContext>>,
+}
+
+#[derive(Clone, Serialize)]
+struct ExpectedTurn {
+    id: String,
+    sequence: i64,
+}
+#[derive(Clone, Serialize)]
+struct ExpectedCandidate {
+    id: String,
+    version: i64,
+}
+#[derive(Clone)]
+struct ReviewContext {
+    turn: Option<ExpectedTurn>,
+    candidate: Option<ExpectedCandidate>,
+    stale: bool,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ReviewView {
+    ready: bool,
+    turn_sequence: Option<i64>,
+    candidate: Option<RoePreview>,
 }
 
 struct OwnedChild {
@@ -69,7 +94,7 @@ struct RoeCandidateWire {
     policy_sha256: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub(crate) struct RoePreview {
     id: String,
     version: i64,
@@ -136,6 +161,7 @@ impl WorkRuntime {
                 .expect("local HTTP client"),
             child: Mutex::new(None),
             pinned: Mutex::new(None),
+            review: Mutex::new(HashMap::new()),
         }
     }
 
@@ -241,6 +267,9 @@ impl WorkRuntime {
             let guidance = match code.as_str() {
                 "needs_attention" => {
                     "This work needs attention. Review its local state before sending another message."
+                }
+                "request_conflict" if path.ends_with("/roe-candidates") => {
+                    "RoE context changed. Review the updated conversation and scope before saving again."
                 }
                 "request_conflict" => {
                     "This message changed while it was being retried. Edit it and send again."
@@ -432,21 +461,118 @@ fn verified_candidate(
     Ok((pinned, preview))
 }
 
+impl WorkRuntime {
+    async fn capture_review(&self, id: &str, stale: bool) -> Result<ReviewView, String> {
+        let mut turns = Vec::new();
+        let mut after = 0;
+        loop {
+            let page: Vec<IntakeTurnView> = self
+                .request(
+                    Method::GET,
+                    &work_path(id, &format!("/intake-turns?after_sequence={after}"))?,
+                    None,
+                )
+                .await?;
+            if page.is_empty() {
+                break;
+            }
+            if page[0].sequence <= after {
+                return Err("Saved timeline did not advance".into());
+            }
+            after = page[0].sequence;
+            turns.extend(page);
+        }
+        let turn = completed_context_turn(&turns);
+        let candidate_wire: Option<RoeCandidateWire> = match self
+            .request(Method::GET, &work_path(id, "/roe-candidates/latest")?, None)
+            .await
+        {
+            Ok(candidate) => Some(candidate),
+            Err(error) if error == "This work could not be found. Refresh the work list." => None,
+            Err(error) => return Err(error),
+        };
+        let candidate = candidate_wire
+            .map(|wire| verified_candidate(wire, id))
+            .transpose()?;
+        if !stale {
+            *self.pinned.lock().await = candidate.as_ref().map(|(pinned, _)| pinned.clone());
+        }
+        let context = ReviewContext {
+            turn: turn.clone(),
+            candidate: candidate.as_ref().map(|(pinned, _)| ExpectedCandidate {
+                id: pinned.id.clone(),
+                version: pinned.version,
+            }),
+            stale,
+        };
+        self.review.lock().await.insert(id.to_owned(), context);
+        Ok(ReviewView {
+            ready: turn.is_some() && !stale,
+            turn_sequence: turn.map(|turn| turn.sequence),
+            candidate: candidate.map(|(_, preview)| preview),
+        })
+    }
+}
+
+fn completed_context_turn(turns: &[IntakeTurnView]) -> Option<ExpectedTurn> {
+    if turns.iter().any(|turn| turn.state != "completed") {
+        return None;
+    }
+    turns.last().map(|turn| ExpectedTurn {
+        id: turn.id.clone(),
+        sequence: turn.sequence,
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn work_roe_open(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<ReviewView, String> {
+    runtime.capture_review(&id, false).await
+}
+
 #[tauri::command]
 pub(crate) async fn work_roe_propose(
     runtime: State<'_, WorkRuntime>,
     id: String,
     draft: ScopeDraft,
 ) -> Result<RoePreview, String> {
-    let wire: RoeCandidateWire = runtime
+    let context = runtime
+        .review
+        .lock()
+        .await
+        .get(&id)
+        .cloned()
+        .ok_or("Review the current conversation before saving scope")?;
+    if context.stale {
+        return Err(
+            "RoE context changed. Review the updated conversation and scope before saving again."
+                .into(),
+        );
+    }
+    let turn = context
+        .turn
+        .ok_or("Wait for the conversation to finish before saving scope")?;
+    let wire: RoeCandidateWire = match runtime
         .request(
             Method::POST,
             &work_path(&id, "/roe-candidates")?,
-            Some(serde_json::to_value(draft).map_err(|_| "Invalid RoE draft")?),
+            Some(serde_json::json!({"draft": draft, "expected_turn": turn, "expected_candidate": context.candidate})),
         )
-        .await?;
+        .await {
+            Ok(wire) => wire,
+            Err(error) if error.starts_with("RoE context changed.") => {
+                *runtime.pinned.lock().await = None;
+                if let Some(review) = runtime.review.lock().await.get_mut(&id) { review.stale = true; }
+                runtime.capture_review(&id, true).await?;
+                return Err(error);
+            }
+            Err(error) => return Err(error),
+        };
     let (candidate, preview) = verified_candidate(wire, &id)?;
     *runtime.pinned.lock().await = Some(candidate);
+    runtime.review.lock().await.remove(&id);
     Ok(preview)
 }
 
@@ -599,5 +725,24 @@ mod roe_tests {
         assert!(verified_candidate(wire(digest.clone()), "work-1").is_ok());
         assert!(verified_candidate(wire("0".repeat(64)), "work-1").is_err());
         assert!(verified_candidate(wire(digest), "work-2").is_err());
+    }
+
+    #[test]
+    fn unfinished_or_earlier_unresolved_turn_blocks_review() {
+        let turn = |sequence, state: &str| IntakeTurnView {
+            sequence,
+            id: format!("turn-{sequence}"),
+            work_id: "work-1".into(),
+            request_id: format!("request-{sequence}"),
+            user_content: "scope".into(),
+            assistant_content: None,
+            state: state.into(),
+            created_at: "now".into(),
+        };
+        assert!(completed_context_turn(&[turn(1, "completed"), turn(2, "pending")]).is_none());
+        assert!(completed_context_turn(&[turn(1, "uncertain"), turn(2, "completed")]).is_none());
+        let selected =
+            completed_context_turn(&[turn(1, "completed"), turn(2, "completed")]).unwrap();
+        assert_eq!((selected.id.as_str(), selected.sequence), ("turn-2", 2));
     }
 }

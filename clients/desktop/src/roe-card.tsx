@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { approveRoe, browserPreview, latestRoe, proposeRoe, roeReceipt, type IntakeTurn, type RoePreview, type RoeReceipt, type ScopeDraft } from "./work-api";
+import { approveRoe, browserPreview, latestRoe, openRoe, proposeRoe, roeReceipt, type IntakeTurn, type RoePreview, type RoeReceipt, type RoeReview, type ScopeDraft } from "./work-api";
 
 const lines = (value: string) => value.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
 const notice = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
@@ -9,6 +9,8 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
   const [draft, setDraft] = useState(emptyDraft);
   const [candidate, setCandidate] = useState<RoePreview | null>(null);
   const [receipt, setReceipt] = useState<RoeReceipt | null>(null);
+  const [review, setReview] = useState<RoeReview | null>(null);
+  const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState("");
@@ -27,14 +29,26 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
     const current = ++revision.current;
     if (currentWork.current !== workId) {
       currentWork.current = workId;
-      setDraft(emptyDraft()); setExpanded(false); setBusy(false);
+      setDraft(emptyDraft()); setExpanded(false); setBusy(false); setStale(false); setReview(null);
     }
     setCandidate(null); setReceipt(null); setError(""); setBusy(false);
-    void Promise.all([latestRoe(workId), roeReceipt(workId)]).then(([next, approved]) => {
-      if (alive && revision.current === current) { setCandidate(next); setReceipt(approved); }
+    void Promise.all([openRoe(workId), roeReceipt(workId)]).then(([context, approved]) => {
+      if (alive) { setReview(context); if (revision.current === current) setCandidate(context.candidate); setReceipt(approved); }
     }).catch(cause => { if (alive && revision.current === current) setError(notice(cause)); });
     return () => { alive = false; };
-  }, [workId, lastSequence]);
+  }, [workId]);
+  useEffect(() => {
+    if (review?.turn_sequence != null && lastSequence > review.turn_sequence) setStale(true);
+  }, [lastSequence, review]);
+  async function refreshReview() {
+    const current = revision.current;
+    setBusy(true); setError("");
+    try {
+      const next = await openRoe(workId);
+      if (revision.current === current) { setReview(next); setCandidate(next.candidate); setStale(false); }
+    } catch (cause) { if (revision.current === current) setError(notice(cause)); }
+    finally { if (revision.current === current) setBusy(false); }
+  }
   function set(field: keyof typeof draft, value: string) { ++revision.current; setDraft(previous => ({ ...previous, [field]: value })); setCandidate(null); }
   async function save() {
     const current = revision.current;
@@ -50,7 +64,7 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
       };
       const next = await proposeRoe(workId, scope);
       if (revision.current === current) setCandidate(next);
-    } catch (cause) { if (revision.current === current) setError(notice(cause)); }
+    } catch (cause) { if (revision.current === current) { const message = notice(cause); setError(message); if (message.startsWith("RoE context changed.")) { setStale(true); setCandidate(null); } } }
     finally { if (revision.current === current) setBusy(false); }
   }
   async function approve() {
@@ -73,6 +87,9 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
     <div className="roe-card-head"><div><span className="eyebrow">RULES OF ENGAGEMENT</span><h2>{candidate ? "Scope ready for review" : "Set your authorized scope"}</h2></div><button type="button" className="roe-toggle" aria-expanded={expanded} onClick={() => { if (!expanded) onExpand(); setExpanded(value => !value); }}>{expanded ? "Hide" : "Review scope"}</button></div>
     {expanded && <p>Use the conversation for context. Enter the authorized scope yourself before approval.</p>}
     {browserPreview && <p className="roe-preview-warning">Browser preview. Saving and approval require the native app.</p>}
+    {stale && <p role="alert" className="roe-preview-warning">Conversation or scope changed. Your entries are kept. Review the updated context before saving.</p>}
+    {expanded && stale && <button type="button" className="roe-action" onClick={() => void refreshReview()} disabled={busy || browserPreview}>Review updated context</button>}
+    {expanded && !stale && review && !review.ready && !browserPreview && <p className="roe-preview-warning">Wait for the conversation to finish before saving scope.</p>}
     {expanded && <fieldset className="roe-form-grid" disabled={busy}>
       <label>Client<input value={draft.client} onChange={event => set("client", event.target.value)} /></label>
       <label>Authorization reference<input value={draft.authorization} onChange={event => set("authorization", event.target.value)} /></label>
@@ -86,7 +103,7 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
       <label>Permitted actions<textarea value={draft.permitted} onChange={event => set("permitted", event.target.value)} /></label>
       <label>Prohibited actions<textarea value={draft.prohibited} onChange={event => set("prohibited", event.target.value)} /></label>
     </fieldset>}
-    {expanded && <button type="button" className="roe-action" onClick={() => void save()} disabled={busy || browserPreview || !draft.client.trim() || !draft.authorization.trim() || !draft.targets.trim() || !draft.windowStart || !draft.windowEnd || !draft.start || !draft.end}>Save scope for review</button>}
+    {expanded && <button type="button" className="roe-action" onClick={() => void save()} disabled={busy || stale || !review?.ready || browserPreview || !draft.client.trim() || !draft.authorization.trim() || !draft.targets.trim() || !draft.windowStart || !draft.windowEnd || !draft.start || !draft.end}>Save scope for review</button>}
     {expanded && candidate && <div className="roe-candidate"><span className="eyebrow">CANDIDATE {candidate.version}</span><p>Review the saved scope and confirm its full digest in the native dialog.</p><pre>{JSON.stringify(candidate.document, null, 2)}</pre><code>{candidate.sha256}</code><button type="button" className="roe-action" onClick={() => void approve()} disabled={busy || browserPreview || candidate.context_turn_sequence !== lastSequence}>Approve in native dialog</button>{candidate.context_turn_sequence !== lastSequence && <p>Conversation changed. Save a new scope before approval.</p>}</div>}
     {error && <p role="alert" className="error">{error}</p>}
   </section>;
