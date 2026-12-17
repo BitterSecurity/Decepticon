@@ -1,6 +1,6 @@
 # Open pull request disposition queue
 
-Snapshot: 2026-12-17, `origin/main` at `930a876a`. GitHub reported 57 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
+Snapshot: 2026-12-17, `origin/main` at `a0d7352d`. GitHub reported 61 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
 
 The target architecture is recorded in [desktop stack integration](../design/desktop-stack-integration-20261217.md) and [work-owned OpenShell sandbox admission](../design/work-owned-openshell-sandbox.md). The proposed desktop train uses one Rust `WorkStore` and one owned local service. RoE approval is a separate operator action. A later execution intent can admit one verified OpenShell sandbox for an approved work. The legacy desktop and artifact branches need a behavior-by-behavior comparison against this contract before closure.
 
@@ -8,6 +8,8 @@ The target architecture is recorded in [desktop stack integration](../design/des
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
+| [#1580](https://github.com/BitterSecurity/Decepticon/pull/1580) | Save a separate unsent composer draft for each Work | The revision transaction and real-service stale-write checks passed source review. Repeat the focused local Rust test at `e981cd43` after C: reaches the shared build threshold; update the PR's verification record before merge. |
+| [#1576](https://github.com/BitterSecurity/Decepticon/pull/1576) | Protected local attach transport for one Work owner | Hosted Rust and image jobs passed. Verify local two-process attach, same-home launch race, stale endpoint replacement, and native Windows pipe ACL at `0c1a13ed`; then connect clients to the service. |
 | [#1567](https://github.com/BitterSecurity/Decepticon/pull/1567) | Manul-style native Work shell presentation, stacked on #1525 | Windows package and persisted Work reopen; browser preview and accessibility checks passed. |
 | [#1540](https://github.com/BitterSecurity/Decepticon/pull/1540) | Durable, inert execution intent stacked on #1536 | Repeat focused Rust tests at the exact head; admission still needs a complete sandbox inventory and observed effective mount. |
 | [#1537](https://github.com/BitterSecurity/Decepticon/pull/1537) | Local model settings, stacked on #1536 | Native Windows repeat save, key ACL, package, and real provider flow. |
@@ -80,6 +82,8 @@ These PRs form a stacked branch train. Their base branches are not current `main
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
+| [#1581](https://github.com/BitterSecurity/Decepticon/pull/1581) | Local Blue incident inbox and workspace bookmarks | Changes requested at `3c9877fe`: the full bookmark test fails after dangling-symlink cleanup on Node 24, and Windows file privacy is accepted without an owner or ACL check. Fix and rerun the affected tests on Linux and Windows. |
+| [#1571](https://github.com/BitterSecurity/Decepticon/pull/1571) | Route an unscoped launcher selection to Plan | The existing Python Plan graph cannot take a first turn without a materialized RoE under OpenShell. Keep draft until the launcher and TUI use the shared Rust Work intake service and a real first-turn, approval, and Red transition are measured. |
 | [#1444](https://github.com/BitterSecurity/Decepticon/pull/1444) | Saved-session audit CLI | Resolve requested review for pre-#1564 metadata-free sessions and test one real saved conversation across two servers. |
 | [#1420](https://github.com/BitterSecurity/Decepticon/pull/1420) | v2.2.2 hotfix review branch | Review-only; do not merge into current `main`. Resolve its release disposition separately. |
 | [#1414](https://github.com/BitterSecurity/Decepticon/pull/1414) | Optional vulnresearch graph startup | Rebase off old CI stack and test startup, registration, and absence behavior. |
@@ -89,6 +93,8 @@ These PRs form a stacked branch train. Their base branches are not current `main
 | [#1387](https://github.com/BitterSecurity/Decepticon/pull/1387) | ScopeBench Lite adapter | Run one real pinned raw/scoped pair and record the score. |
 
 ## Resolved since the previous snapshot
+
+[#1577](https://github.com/BitterSecurity/Decepticon/pull/1577), [#1578](https://github.com/BitterSecurity/Decepticon/pull/1578), and [#1579](https://github.com/BitterSecurity/Decepticon/pull/1579) merged. [#1582](https://github.com/BitterSecurity/Decepticon/pull/1582) generated their `CHAGELOG.md` entries together with the entry for merged #1573. These changes are on the current `main`; do not reopen their PRs as pending work.
 
 [#1501](https://github.com/BitterSecurity/Decepticon/pull/1501) and [#1509](https://github.com/BitterSecurity/Decepticon/pull/1509) merged. The superseded drafts [#1350](https://github.com/BitterSecurity/Decepticon/pull/1350), [#1351](https://github.com/BitterSecurity/Decepticon/pull/1351), [#1377](https://github.com/BitterSecurity/Decepticon/pull/1377), [#1381](https://github.com/BitterSecurity/Decepticon/pull/1381), [#1413](https://github.com/BitterSecurity/Decepticon/pull/1413), [#1417](https://github.com/BitterSecurity/Decepticon/pull/1417), and [#1455](https://github.com/BitterSecurity/Decepticon/pull/1455) closed without merging. Their closure comments identify the retained work and replacements.
 
