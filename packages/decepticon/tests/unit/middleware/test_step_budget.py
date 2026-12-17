@@ -15,7 +15,6 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
-from langgraph.errors import GraphRecursionError
 
 from decepticon.middleware.step_budget import StepBudgetMiddleware
 
@@ -225,25 +224,19 @@ def _hook_heavy_agent(model: Any, middleware: list[Any], budget: int) -> Any:
     )
 
 
-def test_budget_plus_margin_dies_on_recursion_limit_before_the_hard_stop_fires():
-    """#1213 characterization: N before/after_model middleware pairs add 2N
-    graph nodes; each model call then consumes 2 + 2N supersteps while the
-    message budget grows by 2 per call. A budget-plus-margin limit reaches
-    GraphRecursionError at a fraction of the budget — the graceful hard stop
-    never fires and the run's momentum is discarded."""
+def test_superstep_guard_stops_hook_heavy_run_before_recursion_limit():
+    """Hook nodes consume graph steps faster than the message budget."""
     from decepticon.middleware.step_budget import effective_recursion_limit
 
     budget = 20
     model = _AlwaysToolCallingModel()
     agent = _hook_heavy_agent(model, [_model_hook_middleware(i) for i in range(6)], budget)
-    with pytest.raises(GraphRecursionError):
-        agent.invoke(
-            {"messages": [HumanMessage(content="go")]},
-            {"recursion_limit": effective_recursion_limit(budget)},
-        )
-    # The hard stop needs the 11th model call (20-message budget); the run
-    # dies long before that.
-    assert model.calls < 11
+    result = agent.invoke(
+        {"messages": [HumanMessage(content="go")]},
+        {"recursion_limit": effective_recursion_limit(budget)},
+    )
+    assert result["messages"][-1].content == "final answer"
+    assert model.calls == 5
 
 
 def test_graph_sized_limit_lets_the_hard_stop_end_a_hook_heavy_run():
