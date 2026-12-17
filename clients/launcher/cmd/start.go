@@ -379,11 +379,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 	if !choice.AuthorizationConfirmed {
 		ui.Info("Mode: Plan · Soundwave")
-		if choice.Target != "" {
-			ui.Info("This legacy RoE names a target but has no enforced machine scope. Plan can discuss it; create a new engagement with targets before Red. /scope import cannot replace the existing plan/roe.json.")
-		} else {
-			ui.Info("No engagement scope. Plan can help draft it; import an operator-reviewed plan/roe.json with /scope import <file> --confirm before switching to Red.")
-		}
+		ui.Info("No enforced machine scope. Plan can help draft targets. If plan/roe.json is absent, import an operator-reviewed scope with /scope import <file> --confirm; if it exists, create a new engagement because import is create-only.")
 	} else {
 		ui.Info("Mode: Red · Decepticon")
 		ui.Info("Target scope loaded. Red enforces this scope; /mode plan is optional.")
