@@ -1,0 +1,30 @@
+name: Havoc image smoke
+
+on:
+  pull_request:
+    paths:
+      - 'containers/c2-havoc.Dockerfile'
+      - 'containers/c2-havoc-entrypoint.sh'
+      - '.github/workflows/havoc-image-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  image-smoke:
+    name: Pinned Havoc image runs its CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Build the pinned runtime image
+        run: docker build -f containers/c2-havoc.Dockerfile -t decepticon-havoc:pin-ci .
+      - name: Run the packaged CLI without network or listeners
+        run: |
+          docker run --rm --network none \
+            --entrypoint /opt/havoc/teamserver decepticon-havoc:pin-ci --help \
+            > /tmp/decepticon-havoc-help.txt
+          grep -q 'Havoc Framework' /tmp/decepticon-havoc-help.txt
+          grep -q 'server' /tmp/decepticon-havoc-help.txt
+          docker run --rm --network none --entrypoint /bin/sh decepticon-havoc:pin-ci \
+            -c 'test "$(id -u)" -ne 0 && test -x /opt/havoc/teamserver'
