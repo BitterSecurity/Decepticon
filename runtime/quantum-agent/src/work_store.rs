@@ -173,6 +173,13 @@ pub struct IntakeTurn {
 pub struct WorkDraft {
     pub content: String,
     pub request_id: Option<String>,
+    pub revision: i64,
+}
+
+pub enum DraftSave {
+    Saved(i64),
+    Missing,
+    Conflict(i64),
 }
 
 /// Only the workspace path may later be mapped into an engagement sandbox.
@@ -509,7 +516,8 @@ impl WorkStore {
     /// Return an empty composer for known works that have no saved draft.
     pub async fn draft(&self, work_id: &WorkId) -> Result<Option<WorkDraft>> {
         let row = sqlx::query(
-            "SELECT COALESCE(d.content, '') AS content, d.request_id \
+            "SELECT COALESCE(d.content, '') AS content, d.request_id, \
+             COALESCE(d.revision, 0) AS revision \
              FROM works w LEFT JOIN work_drafts d ON d.work_id = w.id WHERE w.id = ?",
         )
         .bind(work_id.as_str())
@@ -519,19 +527,24 @@ impl WorkStore {
             Ok(WorkDraft {
                 content: row.try_get("content")?,
                 request_id: row.try_get("request_id")?,
+                revision: row.try_get("revision")?,
             })
         })
         .transpose()
     }
 
-    /// Replace the work's unsent composer as a unit; false means no such work.
+    /// Replace the unsent composer only if its revision is still current.
     /// The optional request ID lets the client retry an interrupted send.
     pub async fn save_draft(
         &self,
         work_id: &WorkId,
         content: &str,
         request_id: Option<&str>,
-    ) -> Result<bool> {
+        expected_revision: i64,
+    ) -> Result<DraftSave> {
+        if expected_revision < 0 {
+            return Err(WorkStoreError::InvalidInput("invalid draft revision"));
+        }
         if content.len() > MAX_MESSAGE_BYTES {
             return Err(WorkStoreError::InvalidInput(
                 "draft must be at most 1048576 bytes",
@@ -545,19 +558,36 @@ impl WorkStore {
                 ));
             }
         }
-        let changed = sqlx::query(
-            "INSERT INTO work_drafts (work_id, content, request_id) \
-             SELECT id, ?, ? FROM works WHERE id = ? \
-             ON CONFLICT(work_id) DO UPDATE SET \
-             content = excluded.content, request_id = excluded.request_id",
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let current: Option<i64> = sqlx::query_scalar(
+            "SELECT COALESCE(d.revision, 0) \
+             FROM works w LEFT JOIN work_drafts d ON d.work_id = w.id WHERE w.id = ?",
         )
+        .bind(work_id.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(current) = current else {
+            return Ok(DraftSave::Missing);
+        };
+        if current != expected_revision {
+            return Ok(DraftSave::Conflict(current));
+        }
+        let revision = current
+            .checked_add(1)
+            .ok_or_else(|| WorkStoreError::InvalidStoredState("draft revision exhausted".into()))?;
+        sqlx::query(
+            "INSERT INTO work_drafts (work_id, content, request_id, revision) VALUES (?, ?, ?, ?) \
+             ON CONFLICT(work_id) DO UPDATE SET content = excluded.content, \
+             request_id = excluded.request_id, revision = excluded.revision",
+        )
+        .bind(work_id.as_str())
         .bind(content)
         .bind(request_id)
-        .bind(work_id.as_str())
-        .execute(&self.pool)
-        .await?
-        .rows_affected();
-        Ok(changed != 0)
+        .bind(revision)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(DraftSave::Saved(revision))
     }
 
     /// Return paths for a registered work. Neither path is created or mounted

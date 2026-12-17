@@ -54,11 +54,14 @@ contract is:
 
 | Request | Response |
 | --- | --- |
-| `GET /v1/works/{id}/draft` | `200` with `{"work_id":"…","content":"…","request_id":null}` (an untouched composer has `content: ""`). |
-| `PUT /v1/works/{id}/draft` | Takes the same JSON shape and returns it with `200` after the replacement commits. Send `content: ""` and `request_id: null` to clear. |
+| `GET /v1/works/{id}/draft` | `200` with `{"work_id":"…","content":"…","request_id":null,"revision":0}` (an untouched composer has empty content and revision zero). |
+| `PUT /v1/works/{id}/draft` | Takes the same JSON shape with the last observed revision. On success `200` returns the next revision. Send `content: ""` and `request_id: null` to clear; clearing also increments the revision. |
 
 The URL and body must contain the same canonical Work ID or the write returns
 `400 invalid_input`. A well-formed but unknown Work ID returns `404 not_found`.
+A stale revision returns `409` with `{"code":"draft_conflict","current_revision":N}`.
+On conflict, fetch the current draft and keep the local unsaved text for the
+operator to reconcile; do not silently retry with the newer revision.
 Content is stored verbatim, including spacing and line breaks, and must
 occupy at most 1,048,576 UTF-8 bytes. An optional request ID uses the same
 1–128 byte limit and no-control-character rule as intake submission. A blank
@@ -67,12 +70,12 @@ cap and host-only authentication header apply to both draft routes.
 
 For [#1525](https://github.com/BitterSecurity/Decepticon/pull/1525), the host
 seam is `clients/desktop/src-tauri/src/work.rs`: implement native
-`work_draft_get(id)` and `work_draft_save(id, content, request_id)` through
+`work_draft_get(id)` and `work_draft_save(id, content, request_id, revision)` through
 `WorkRuntime::request`, using `work_path(&id, "/draft")` and duplicating the
 captured ID into the PUT body. Register the commands in the existing Tauri
 invoke handler; expose them through `clients/desktop/src/work-api.ts` as
 `invoke<WorkDraft>("work_draft_get", { id })` and
-`invoke<WorkDraft>("work_draft_save", { id, content, requestId })`, where
+`invoke<WorkDraft>("work_draft_save", { id, content, requestId, revision })`, where
 `WorkDraft` uses the JSON field names above. The `requestId` invoke argument
 maps to `request_id` in the private HTTP body.
 The renderer must bind saves and responses to the captured Work ID, not

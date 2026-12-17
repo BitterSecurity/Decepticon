@@ -431,6 +431,7 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
             work_id: work.id.clone(),
             content,
             request_id: Some(format!("send-{number}")),
+            revision: 0,
         };
         let written: WorkDraftView = owner
             .put(format!("{url}/{}/draft", work.id))
@@ -443,8 +444,14 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
             .json()
             .await
             .unwrap();
-        assert_eq!(written, draft);
-        saved.push((work, draft));
+        assert_eq!(
+            written,
+            WorkDraftView {
+                revision: 1,
+                ..draft
+            }
+        );
+        saved.push((work, written));
     }
 
     let (first, first_draft) = &saved[0];
@@ -459,7 +466,7 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
     assert_eq!(
         untrusted
             .put(&first_url)
-            .json(&json!({"work_id": first.id, "content": "Not the owner"}))
+            .json(&json!({"work_id": first.id, "content": "Not the owner", "revision": 1}))
             .send()
             .await
             .unwrap()
@@ -479,9 +486,10 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
     let mut oversized = "é".repeat(524_288);
     oversized.push('x');
     let invalid_inputs = [
-        json!({"work_id": first.id, "content": oversized}),
-        json!({"work_id": first.id, "content": "draft", "request_id": "x".repeat(129)}),
-        json!({"work_id": first.id, "content": " \n\t", "request_id": "blank-send"}),
+        json!({"work_id": first.id, "content": oversized, "revision": 1}),
+        json!({"work_id": first.id, "content": "draft", "revision": 1, "request_id": "x".repeat(129)}),
+        json!({"work_id": first.id, "content": " \n\t", "revision": 1, "request_id": "blank-send"}),
+        json!({"work_id": first.id, "content": "draft", "revision": -1}),
     ];
     for body in invalid_inputs {
         assert_eq!(
@@ -505,7 +513,7 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
     assert_eq!(
         owner
             .put(&missing_url)
-            .json(&json!({"work_id": missing, "content": "No such work"}))
+            .json(&json!({"work_id": missing, "content": "No such work", "revision": 0}))
             .send()
             .await
             .unwrap()
@@ -578,10 +586,83 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
     }
 
     let first_url = format!("{url}/{}/draft", first.id);
-    let cleared = WorkDraftView {
+    let other_client = client_for(&restart_secret);
+    let stale: WorkDraftView = other_client
+        .get(&first_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(&stale, first_draft);
+
+    let newer = WorkDraftView {
         work_id: first.id.clone(),
+        content: "A newer unsent draft".into(),
+        request_id: None,
+        revision: first_draft.revision,
+    };
+    let newer_saved: WorkDraftView = owner
+        .put(&first_url)
+        .json(&newer)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        newer_saved,
+        WorkDraftView {
+            revision: 2,
+            ..newer
+        }
+    );
+
+    let stale_clear = WorkDraftView {
         content: String::new(),
         request_id: None,
+        ..stale
+    };
+    let stale_save = WorkDraftView {
+        work_id: first.id.clone(),
+        content: "Other client's unsent edit".into(),
+        request_id: Some("other-send".into()),
+        revision: stale_clear.revision,
+    };
+    for edit in [&stale_save, &stale_clear] {
+        let rejected = other_client
+            .put(&first_url)
+            .json(edit)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(rejected.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            rejected.json::<serde_json::Value>().await.unwrap(),
+            json!({"code": "draft_conflict", "current_revision": newer_saved.revision})
+        );
+    }
+    let still_current: WorkDraftView = other_client
+        .get(&first_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(still_current, newer_saved);
+
+    let cleared = WorkDraftView {
+        revision: still_current.revision,
+        ..stale_clear
     };
     owner
         .put(&first_url)
@@ -601,7 +682,13 @@ async fn binary_reopens_independent_work_drafts_without_sending_them() {
         .json()
         .await
         .unwrap();
-    assert_eq!(recovered, cleared);
+    assert_eq!(
+        recovered,
+        WorkDraftView {
+            revision: 3,
+            ..cleared
+        }
+    );
     let untouched: WorkDraftView = owner
         .get(format!("{url}/{}/draft", second.id))
         .send()

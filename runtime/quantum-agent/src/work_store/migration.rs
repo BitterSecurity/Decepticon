@@ -27,7 +27,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             verify_columns(
                 &mut transaction,
                 "work_drafts",
-                &["work_id", "content", "request_id"],
+                &["work_id", "content", "request_id", "revision"],
             )
             .await?;
         }
@@ -52,7 +52,8 @@ async fn migrate_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
     sqlx::query(
         "CREATE TABLE work_drafts (\
          work_id TEXT PRIMARY KEY NOT NULL REFERENCES works(id) ON DELETE CASCADE, \
-         content TEXT NOT NULL, request_id TEXT)",
+         content TEXT NOT NULL, request_id TEXT, \
+         revision INTEGER NOT NULL CHECK (revision > 0))",
     )
     .execute(&mut **transaction)
     .await?;
