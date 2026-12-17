@@ -21,8 +21,8 @@ The fixture exercises the actual Compose shell shape and its startup decisions. 
 The package pins and rendered command were reapplied to `main` `813a6132` in
 `fix/runtime-pins-current-20261218`. The seven direct versions still match
 `uv.lock`. The Compose command rendered with a disposable `.env` copy.
-`pytest tests/test_compose_langgraph_command.py -q` passed 7/7, and actionlint
-v1.7.7 accepted the new workflow. A local Skillogy image build exited 75
+`pytest tests/test_compose_langgraph_command.py tests/test_runtime_graph_config.py -q`
+passed 12/12, and actionlint v1.7.7 accepted the new workflow. A local Skillogy image build exited 75
 before running: the shared slot measured Windows C: at 1.7 GiB free against
 its 5 GiB floor, and WSL at 758.6 GiB against 20 GiB.
 
@@ -34,3 +34,15 @@ exact PR head before this replacement can be called verified. The pinned
 Skillogy and LiteLLM image builds also need exact-head results; their prior
 results are linked in #1559. The smoke does not execute an AutoBot inference
 run.
+
+Two initial hosted runs exposed a runtime gap. At `0e4d8746`, the real
+installation and `/ok` passed; the unfiltered assistants search returned only
+its default first page. At `c8c17785`, the smoke requested `graph_id=autobot`
+and received HTTP 404. The container log showed `bs-autobot==0.1.1` installed
+and registry discovery returned `autobot.agent.autobot:graph`, but the live
+server had loaded only the graphs from the static `langgraph.json`. An exported
+`LANGSERVE_GRAPHS` value did not change what `langgraph dev` served in this
+image. The startup now renders a same-directory LangGraph config from the
+discovered inventory and passes it with `--config`. Tests cover retained
+server settings, corrected built-in paths, required AutoBot, and a failed
+config-render path. This correction still needs an exact-head hosted API result.

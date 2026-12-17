@@ -70,6 +70,7 @@ def _run_langgraph_shell(
     blue_enabled: bool,
     install_exit: int = 0,
     registry_exit: int = 0,
+    config_exit: int = 0,
     registry_json: str = '{"autobot":"x:y"}',
     strict_async: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
@@ -83,9 +84,12 @@ def _run_langgraph_shell(
         "uv": '#!/bin/sh\nexit "$INSTALL_EXIT"\n',
         "python": (
             "#!/bin/sh\n"
-            'if [ "$1" = "-m" ]; then\n'
+            'if [ "$1" = "-m" ] && [ "$2" = "decepticon.graph_registry" ]; then\n'
             '  if [ "$REGISTRY_EXIT" != "0" ]; then exit "$REGISTRY_EXIT"; fi\n'
             '  printf "%s" "$REGISTRY_JSON"\n'
+            'elif [ "$1" = "/app/scripts/render_langgraph_runtime_config.py" ]; then\n'
+            "  cat >/dev/null\n"
+            '  exit "$CONFIG_EXIT"\n'
             "else\n"
             '  exec "$REAL_PYTHON" "$@"\n'
             "fi\n"
@@ -103,6 +107,7 @@ def _run_langgraph_shell(
         "LANGGRAPH_STRICT_ASYNC": "1" if strict_async else "",
         "INSTALL_EXIT": str(install_exit),
         "REGISTRY_EXIT": str(registry_exit),
+        "CONFIG_EXIT": str(config_exit),
         "REGISTRY_JSON": registry_json,
         "REAL_PYTHON": sys.executable,
         "START_MARKER": str(marker),
@@ -112,13 +117,14 @@ def _run_langgraph_shell(
 
 
 @pytest.mark.parametrize(
-    ("blue_enabled", "install_exit", "registry_exit", "registry_json", "starts"),
+    ("blue_enabled", "install_exit", "registry_exit", "config_exit", "registry_json", "starts"),
     [
-        (True, 7, 0, '{"autobot":"x:y"}', False),
-        (True, 0, 8, '{"autobot":"x:y"}', False),
-        (True, 0, 0, "{}", False),
-        (True, 0, 0, '{"autobot":"x:y"}', True),
-        (False, 7, 8, "{}", True),
+        (True, 7, 0, 0, '{"autobot":"x:y"}', False),
+        (True, 0, 8, 0, '{"autobot":"x:y"}', False),
+        (True, 0, 0, 0, "{}", False),
+        (True, 0, 0, 8, '{"autobot":"x:y"}', False),
+        (True, 0, 0, 0, '{"autobot":"x:y"}', True),
+        (False, 7, 8, 0, "{}", True),
     ],
 )
 def test_blue_startup_requires_discovered_graph(
@@ -126,6 +132,7 @@ def test_blue_startup_requires_discovered_graph(
     blue_enabled: bool,
     install_exit: int,
     registry_exit: int,
+    config_exit: int,
     registry_json: str,
     starts: bool,
 ):
@@ -134,6 +141,7 @@ def test_blue_startup_requires_discovered_graph(
         blue_enabled=blue_enabled,
         install_exit=install_exit,
         registry_exit=registry_exit,
+        config_exit=config_exit,
         registry_json=registry_json,
     )
     assert (result.returncode == 0) is starts, result.stderr
