@@ -51,8 +51,8 @@ Quantum change tests that same route set with the default priority and no
 provider credentials in the Quantum environment. The Quantum Compose override
 now forwards forced and desktop model names alongside the existing Quantum
 model value; a rendered Compose configuration confirmed all three values.
-Local focused Rust testing
-at this branch's current head was deferred before compilation by the shared
-build slot: Windows C: 2.0 GiB free, 5 GiB required. Hosted Rust verification
-and an actual combined Quantum-to-proxy request are still pending. A listed
-route signals proxy registration; it does not validate expiring upstream auth.
+Local focused Rust testing was deferred before compilation by the shared build
+slot: Windows C: 2.0 GiB free, 5 GiB required. The PR's hosted integration job
+starts the real LiteLLM proxy and tests Rust's authenticated route selection;
+its exact-head result is recorded in the PR. A listed route signals proxy
+registration; it does not validate expiring upstream auth or run inference.
