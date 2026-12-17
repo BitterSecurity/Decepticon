@@ -90,9 +90,16 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Do not hand-edit [CHAGELOG.md](CHAGELOG.md) in feature PRs. Run
-   `python3 scripts/changelog/sync.py` in this release PR or a dedicated sync PR;
-   it adds missing merged PRs under Unreleased and preserves prior history.
+1. Do not hand-edit [CHAGELOG.md](CHAGELOG.md) in feature PRs. Review the
+   [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
+   When no sync PR is open it generates a review patch for pending changes
+   without repository write access. Use one dedicated `docs(changelog): sync`
+   PR against `main`, updating that PR rather than opening another. Regenerate
+   with `python3 scripts/changelog/sync.py` from latest `main` in the sync
+   worktree; keep ordinary review and required checks. Before qualification,
+   run `python3 scripts/changelog/sync.py --require-current` at the proposed
+   SHA. A nonzero exit blocks qualification. Unlike `--check`, this fails on
+   pending entries and merged-status corrections. Neither check writes files.
 2. Record the selected SHA and version rationale. Tag only after the source gates
    pass and a maintainer authorizes building a candidate:
    ```bash

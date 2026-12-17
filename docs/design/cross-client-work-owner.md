@@ -116,5 +116,5 @@ migrated; it must not silently claim to be the shared Work path.
 
 Record each step in its own PR from current `main`. Keep #1571 blocked until
 step 3 proves the first unscoped conversation through the actual launcher and
-service. Generate `CHAGELOG.md` in the separate mechanical sync PR after each
-merged product change.
+service. Include merged product changes in the separate daily `CHAGELOG.md`
+review batch.

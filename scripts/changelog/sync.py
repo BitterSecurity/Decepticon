@@ -129,16 +129,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default="BitterSecurity/Decepticon")
     parser.add_argument("--input", type=Path, help="local JSON fixture instead of GitHub")
-    parser.add_argument("--check", action="store_true", help="report pending PRs without writing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="report pending PRs without writing")
+    mode.add_argument(
+        "--require-current",
+        action="store_true",
+        help="fail without writing if a release needs a sync",
+    )
     args = parser.parse_args()
     path = Path(__file__).resolve().parents[2] / "CHAGELOG.md"
     rows = json.loads(args.input.read_text()) if args.input else merged_prs(args.repo)
     original = path.read_text()
     changes = generate(original, rows)
-    if not args.check and changes.text != original:
+    if not (args.check or args.require_current) and changes.text != original:
         path.write_text(changes.text)
     print(f"pending changelog entries: {changes.added}")
     print(f"pending merged-status corrections: {changes.corrected}")
+    if args.require_current and changes.text != original:
+        raise SystemExit("Merge the pending changelog batch before qualifying a release.")
 
 
 if __name__ == "__main__":
