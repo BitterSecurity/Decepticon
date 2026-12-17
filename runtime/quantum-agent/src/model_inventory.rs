@@ -76,6 +76,7 @@ pub async fn fetch_proxy_routes(base_url: &str, key: &str) -> Result<BTreeSet<St
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{io::ErrorKind, net::TcpListener, process::Command, time::Instant};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]
@@ -128,5 +129,80 @@ mod tests {
         server.await.expect("server");
         assert!(routes.contains("openai/gpt-5.5"));
         assert!(routes.contains("anthropic/claude-opus-4-8"));
+    }
+
+    #[tokio::test]
+    async fn rejects_redirected_inventory() {
+        let source = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let destination = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target = destination.local_addr().unwrap();
+        let source_addr = source.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = source.accept().await.unwrap();
+            let mut request = [0u8; 4096];
+            let size = socket.read(&mut request).await.unwrap();
+            assert!(String::from_utf8_lossy(&request[..size]).starts_with("GET /v1/models"));
+            socket.write_all(format!("HTTP/1.1 302 Found\r\nLocation: http://{target}/v1/models\r\nContent-Length: 0\r\n\r\n").as_bytes()).await.unwrap();
+        });
+        let response = fetch_proxy_routes(&format!("http://{source_addr}/v1"), "test-key").await;
+        server.await.unwrap();
+        assert!(response.unwrap_err().contains("HTTP 302"));
+        assert!(
+            tokio::time::timeout(Duration::from_millis(200), destination.accept())
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn proxy_probe_child() {
+        if std::env::var_os("DECEPTICON_INVENTORY_PROXY_PROBE").is_none() {
+            return;
+        }
+        assert!(
+            fetch_proxy_routes("http://203.0.113.1:9/v1", "test-key")
+                .await
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn ignores_ambient_proxy_for_inventory() {
+        let observer = TcpListener::bind("127.0.0.1:0").unwrap();
+        observer.set_nonblocking(true).unwrap();
+        let proxy = format!("http://{}", observer.local_addr().unwrap());
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "model_inventory::tests::proxy_probe_child"])
+            .env("DECEPTICON_INVENTORY_PROXY_PROBE", "1")
+            .env("HTTP_PROXY", &proxy)
+            .env("http_proxy", &proxy)
+            .env("ALL_PROXY", &proxy)
+            .env("all_proxy", &proxy)
+            .env("NO_PROXY", "")
+            .env("no_proxy", "")
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(13);
+        loop {
+            match observer.accept() {
+                Ok(_) => {
+                    child.kill().unwrap();
+                    child.wait().unwrap();
+                    panic!("model inventory used an ambient HTTP proxy");
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+                Err(error) => panic!("proxy observer failed: {error}"),
+            }
+            if let Some(status) = child.try_wait().unwrap() {
+                assert!(status.success(), "isolated inventory probe failed");
+                break;
+            }
+            if Instant::now() >= deadline {
+                child.kill().unwrap();
+                child.wait().unwrap();
+                panic!("isolated inventory probe timed out");
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }
