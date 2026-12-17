@@ -1,5 +1,6 @@
 use std::{env, fs, time::Duration};
 
+use decepticon_quantum_runtime::model_inventory::fetch_proxy_routes;
 use decepticon_quantum_runtime::role_models::RoleModelCatalog;
 use quantum_agent_harness::prelude::{ChatModel, ChatOpenAi, OpenAiConfig};
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
@@ -48,12 +49,22 @@ async fn configured_role_completes_with_real_model() {
             "profile-selected aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm"
         );
     }
-    let assignments = RoleModelCatalog::builtin()
-        .resolve(&|key| match key {
-            "DECEPTICON_FORCED_MODEL" | "DECEPTICON_DESKTOP_MODEL" => None,
-            "DECEPTICON_QUANTUM_MODEL" => explicit_model.clone(),
-            _ => env::var(key).ok(),
-        })
+    let env = |key: &str| match key {
+        "DECEPTICON_FORCED_MODEL" | "DECEPTICON_DESKTOP_MODEL" => None,
+        "DECEPTICON_QUANTUM_MODEL" => explicit_model.clone(),
+        _ => env::var(key).ok(),
+    };
+    let catalog = RoleModelCatalog::builtin();
+    let assignments =
+        if env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() == Ok("litellm") {
+            let key = fs::read_to_string(&key_file).expect("read proxy key");
+            let routes = fetch_proxy_routes(&base_url, &key)
+                .await
+                .expect("proxy inventory");
+            catalog.resolve_with_routes(&env, &routes)
+        } else {
+            catalog.resolve(&env)
+        }
         .expect("role model assignment must resolve");
     let assignment = assignments
         .get(&role)
