@@ -639,6 +639,23 @@ jobs:
             done < .pip-audit-ignore
           fi
           uv tool run pip-audit --disable-pip --no-deps --requirement requirements.txt "${ignore_args[@]}"
+      - name: Trivy filesystem scan (blocking, CRITICAL)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          trivyignores: .github/trivy/fs/.trivyignore
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Trivy config scan (blocking, CRITICAL)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL
+          exit-code: "1"
 
   # Validate every GitHub Actions workflow + composite action. Cheap (~15s)
   # and catches expression/shell/schema errors before they ship — exactly the
