@@ -220,9 +220,7 @@ class TestPreflight:
 
     def test_no_configured_method_fails_fast(self):
         with pytest.raises(ModelPreflightError, match="No usable model provider"):
-            preflight_model_configuration(
-                inventory_fn=lambda: SimpleNamespace(resolved_chain=())
-            )
+            preflight_model_configuration(inventory_fn=lambda: SimpleNamespace(resolved_chain=()))
 
     def test_lmstudio_model_loaded_passes(self, monkeypatch):
         monkeypatch.setenv("LMSTUDIO_API_BASE", "http://localhost:1234/v1")
