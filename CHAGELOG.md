@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(blue\): add a local incident inbox and bookmarks ([PR #1581](https://github.com/BitterSecurity/Decepticon/pull/1581)).
+- chore\(community\): collect sanitized bug reports and flag triage and vouch requirements ([PR #1584](https://github.com/BitterSecurity/Decepticon/pull/1584)).
 - docs\(prs\): refresh open disposition queue ([PR #1583](https://github.com/BitterSecurity/Decepticon/pull/1583)).
 - feat\(evidence\): export reviewed offline evidence packs ([PR #1579](https://github.com/BitterSecurity/Decepticon/pull/1579)).
 - feat\(backup\): inspect and report workspace-only recovery ([PR #1578](https://github.com/BitterSecurity/Decepticon/pull/1578)).
