@@ -246,11 +246,15 @@ impl WorkStore {
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
             .busy_timeout(Duration::from_secs(5));
+        // WAL initialization needs an exclusive lock that SQLite's busy timeout
+        // cannot wait on. Serialize connection setup across local processes.
+        let init_lock = server_lease::acquire_init(&home).await?;
         migration::migrate(&options).await?;
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect_with(options.foreign_keys(true))
             .await?;
+        drop(init_lock);
         #[cfg(not(windows))]
         protect_file(&database)?;
         Ok(Self {
