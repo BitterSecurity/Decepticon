@@ -301,9 +301,7 @@ pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
         .with_state(state)
 }
 
-/// Serve the same bounded Work operations on an OS-authenticated local stream.
-/// The listener must verify the peer before passing a connection to this router.
-pub fn local_router(store: WorkStore) -> Router {
+pub(crate) fn local_router(store: WorkStore) -> Router {
     let (routes, state) = routes(store, [0; 32]);
     routes.with_state(state)
 }

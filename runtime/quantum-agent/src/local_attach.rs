@@ -290,3 +290,11 @@ mod windows {
 pub use windows::PlatformListener as LocalListener;
 #[cfg(windows)]
 pub use windows::endpoint as windows_endpoint;
+
+#[cfg(any(target_os = "linux", windows))]
+pub async fn serve_local(
+    listener: LocalListener,
+    store: crate::work_store::WorkStore,
+) -> std::io::Result<()> {
+    axum::serve(listener, crate::work_service::local_router(store)).await
+}

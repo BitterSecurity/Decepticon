@@ -4,6 +4,9 @@ Status: implementation in progress, 2026-12-17. The current branch adds a
 Linux Unix socket and a Windows named pipe to the existing `work_server`.
 Both use the same Work routes as the private loopback service. The attach
 transport does not return the loopback bearer secret.
+The unauthenticated route builder is crate-private. The public local serve
+function consumes a `LocalListener` that validates the OS endpoint before
+accepting a connection.
 
 | Check | Result |
 | --- | --- |

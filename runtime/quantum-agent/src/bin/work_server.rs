@@ -7,7 +7,7 @@ use std::{
 };
 
 #[cfg(any(target_os = "linux", windows))]
-use decepticon_quantum_runtime::local_attach::LocalListener;
+use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local};
 use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
 
 #[tokio::main]
@@ -52,7 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let local_store = store.clone();
             tokio::try_join!(
                 axum::serve(listener, work_service::router(store, secret)),
-                axum::serve(local, work_service::local_router(local_store)),
+                serve_local(local, local_store),
             )?;
         } else {
             axum::serve(listener, work_service::router(store, secret)).await?;
