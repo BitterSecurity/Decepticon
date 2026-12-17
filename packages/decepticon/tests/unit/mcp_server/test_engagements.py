@@ -27,9 +27,11 @@ class _FakeThreads:
     def __init__(self, threads: list[dict[str, Any]] | None) -> None:
         self._threads = threads or []
         self.created = 0
+        self.create_metadata: list[dict[str, Any]] = []
 
-    async def create(self) -> dict[str, Any]:
+    async def create(self, *, metadata: dict[str, Any]) -> dict[str, Any]:
         self.created += 1
+        self.create_metadata.append(metadata)
         return {"thread_id": "t-123"}
 
     async def search(
@@ -112,6 +114,13 @@ async def test_start_dispatches_background_run_with_scope() -> None:
     )
 
     assert (result.thread_id, result.run_id, result.status) == ("t-123", "r-456", "pending")
+    assert fake.threads.create_metadata == [
+        {
+            "engagement_name": "eng-1",
+            "workspace_path": "/workspace/eng-1",
+            "assistantId": "decepticon",
+        }
+    ]
     call = fake.runs.create_calls[0]
     assert call["assistant_id"] == "decepticon"
     assert call["config"]["configurable"]["engagement_name"] == "eng-1"

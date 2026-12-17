@@ -22,8 +22,8 @@ vi.mock("@langchain/langgraph-sdk", () => ({
   Client: vi.fn(function Client() { return mockState.client; }),
 }));
 
-vi.mock("../utils/threadStore.js", () => ({
-  saveThread: vi.fn(async () => {}),
+vi.mock("../utils/threadStore.js", async importOriginal => ({
+  threadMetadata: (await importOriginal<typeof import("../utils/threadStore.js")>()).threadMetadata,
   touchThread: vi.fn(async () => {}),
   loadThreadByIndex: vi.fn(async () => null),
   listThreads: vi.fn(async () => []),
@@ -233,6 +233,9 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     // Then thread creation happens again without deleting the saved thread
     expect(client.threads.create).toHaveBeenCalledTimes(2);
+    expect(client.threads.create).toHaveBeenNthCalledWith(1, { metadata: expect.objectContaining({
+      engagement_name: "eng-abc", workspace_path: "/tmp/ws", assistantId: "soundwave", title: "first conversation",
+    }) });
   });
 
   it("starts in Red when no assistant override is configured", async () => {

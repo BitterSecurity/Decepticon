@@ -17,7 +17,7 @@ import { runtimeWorkspace } from "../utils/runtimeWorkspace.js";
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Client } from "@langchain/langgraph-sdk";
-import { saveThread, touchThread, loadThreadByIndex, validateThread, listThreads } from "../utils/threadStore.js";
+import { threadMetadata, touchThread, loadThreadByIndex, validateThread, listThreads } from "../utils/threadStore.js";
 import type { ActiveQuestion, AgentEvent, AskUserOption } from "../types.js";
 import {
   type SubagentCustomEvent,
@@ -1149,12 +1149,11 @@ export function useAgent({
           for (let attempt = 1; attempt <= maxRetries; attempt++) {
             if (abortController.signal.aborted) return;
             try {
-              const thread = await client.threads.create();
+              const thread = await client.threads.create({
+                metadata: threadMetadata(selectedAssistant, message, workspaceRef.current),
+              });
               if (abortController.signal.aborted) return;
               threadIdRef.current = thread.thread_id;
-              await saveThread(thread.thread_id, selectedAssistant, message, workspaceRef.current).catch((error: unknown) => {
-                addSystemEvent(`Session metadata could not be saved: ${error instanceof Error ? error.message : String(error)}`);
-              });
               break;
             } catch (err) {
               if (abortController.signal.aborted) return;
