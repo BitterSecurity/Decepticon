@@ -373,9 +373,9 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
             />
           )}
           <Box flexDirection="column" marginTop={1}>
-            {blue.status === "connected" || blue.unreadCount > 0 ? (
+            {agent.assistantId === "autobot" || blue.status === "connected" || blue.status === "disconnected" || blue.unreadCount > 0 ? (
               <Text color={PALETTE.text} dimColor wrap="truncate-end">
-                Blue · collector {blue.collectorStatus} · AI {blue.aiStatus} · unread {blue.unreadCount} · /alerts
+                Blue · {blue.status} · collector {blue.collectorStatus} · AI {blue.aiStatus} · unread {blue.unreadCount} · /blue inbox
               </Text>
             ) : null}
             {footer}
