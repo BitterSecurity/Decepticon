@@ -436,7 +436,7 @@ fn private_descriptor(directory: bool) -> Result<LocalSecurityDescriptor> {
     Ok(LocalSecurityDescriptor(pointer))
 }
 
-fn user_sid() -> Result<String> {
+pub(crate) fn user_sid() -> Result<String> {
     token_sid(TokenUser)
 }
 

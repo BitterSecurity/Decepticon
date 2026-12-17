@@ -23,7 +23,7 @@ pub mod provisioning;
 mod server_lease;
 mod transition;
 #[cfg(windows)]
-mod windows_security;
+pub(crate) mod windows_security;
 
 pub use server_lease::WorkServerLease;
 

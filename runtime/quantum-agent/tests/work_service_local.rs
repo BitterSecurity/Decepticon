@@ -382,3 +382,209 @@ async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
     invalid.stdin.take().unwrap().write_all(&[7; 31]).unwrap();
     assert!(!invalid.wait().unwrap().success());
 }
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn local_socket_reuses_work_routes_without_bearer_token() {
+    let home = tempfile::tempdir().unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert!(line.contains("port"));
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let client = reqwest::Client::builder()
+        .unix_socket(socket.as_path())
+        .build()
+        .unwrap();
+    let base = "http://localhost/v1/works";
+    let first = client
+        .post(base)
+        .json(&json!({"request_id":"socket-first", "first_message":"Assess example.org"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    let work: serde_json::Value = first.json().await.unwrap();
+    let listed: serde_json::Value = client.get(base).send().await.unwrap().json().await.unwrap();
+    assert_eq!(listed[0]["id"], work["id"]);
+    let second = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "local_socket_external_client_helper"])
+        .env("DECEPTICON_TEST_WORK_SOCKET", &socket)
+        .env("DECEPTICON_TEST_WORK_ID", work["id"].as_str().unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        second.status.success(),
+        "{}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    assert!(String::from_utf8_lossy(&second.stdout).contains("1 passed"));
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn local_socket_external_client_helper() {
+    let Ok(socket) = std::env::var("DECEPTICON_TEST_WORK_SOCKET") else {
+        return;
+    };
+    let id = std::env::var("DECEPTICON_TEST_WORK_ID").unwrap();
+    let client = reqwest::Client::builder()
+        .unix_socket(socket)
+        .build()
+        .unwrap();
+    let reopened: serde_json::Value = client
+        .get(format!("http://localhost/v1/works/{id}"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(reopened["id"], id);
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn long_home_keeps_legacy_http_and_short_attach_path() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("a".repeat(70)).join("b".repeat(70));
+    std::fs::create_dir_all(&home).unwrap();
+    assert!(home.as_os_str().len() > 108);
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    let http = client()
+        .get(format!("http://127.0.0.1:{port}/v1/works"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(http.status(), StatusCode::OK);
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(&home).unwrap();
+    assert!(socket.as_os_str().len() < 108);
+    let attached = reqwest::Client::builder()
+        .unix_socket(socket.as_path())
+        .build()
+        .unwrap()
+        .get("http://localhost/v1/works")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(attached.status(), StatusCode::OK);
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn occupied_attach_socket_does_not_block_authenticated_http() {
+    use std::io::Read as _;
+
+    let home = tempfile::tempdir().unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let other = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let port = serde_json::from_str::<serde_json::Value>(&line).unwrap()["port"]
+        .as_u64()
+        .unwrap();
+    let response = client()
+        .get(format!("http://127.0.0.1:{port}/v1/works"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let mut stderr = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    assert!(stderr.contains("local Work attach unavailable"));
+    drop(other);
+    std::fs::remove_file(socket).unwrap();
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn local_named_pipe_reuses_work_routes_without_bearer_token() {
+    let home = tempfile::tempdir().unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert!(line.contains("port"));
+    let pipe = decepticon_quantum_runtime::local_attach::windows_endpoint(home.path()).unwrap();
+    let client = reqwest::Client::builder()
+        .windows_named_pipe(pipe)
+        .build()
+        .unwrap();
+    let created: serde_json::Value = client
+        .post("http://localhost/v1/works")
+        .json(&json!({"request_id":"pipe-first", "first_message":"Assess example.org"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let listed: serde_json::Value = client
+        .get("http://localhost/v1/works")
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listed[0]["id"], created["id"]);
+    let rival = WorkStore::open(home.path()).await.unwrap();
+    assert!(matches!(
+        rival.acquire_server_lease(),
+        Err(decepticon_quantum_runtime::work_store::WorkStoreError::ServerAlreadyRunning)
+    ));
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
