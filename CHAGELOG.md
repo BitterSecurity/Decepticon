@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- ci\(work-store\): verify an exact commit on native Windows ([PR #1605](https://github.com/BitterSecurity/Decepticon/pull/1605)).
 - Compare one saved conversation across local upgrades in the Rust checkpoint audit ([PR #1444](https://github.com/BitterSecurity/Decepticon/pull/1444)).
 - docs\(storage\): record superseded Blue review retirement ([PR #1602](https://github.com/BitterSecurity/Decepticon/pull/1602)).
 - docs\(storage\): record further worktree retirements ([PR #1599](https://github.com/BitterSecurity/Decepticon/pull/1599)).
