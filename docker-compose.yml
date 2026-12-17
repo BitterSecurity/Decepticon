@@ -424,7 +424,7 @@ services:
       - >
         if [ "$${DECEPTICON_ENABLE_BLUE:-0}" = "1" ]; then
           echo "blue capability: installing AutoBot (bs-autobot)…";
-          uv pip install --python /app/.venv/bin/python "bs-autobot>=0.1.0" &&
+          uv pip install --python /app/.venv/bin/python "bs-autobot==0.1.1" || exit 1;
           export LANGSERVE_GRAPHS="$$(python -m decepticon.graph_registry 2>/dev/null || echo '{}')";
         fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
