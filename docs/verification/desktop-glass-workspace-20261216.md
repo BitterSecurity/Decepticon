@@ -24,4 +24,10 @@ The Manul repository records the source and Unsplash license for Petr Slováček
 
 The native window caption remains a visual parity gap.
 
+## Day glass contrast follow-up, 2026-12-17
+
+- Matched Manul's brighter Day material with a pale optical work surface and dark chat text. Dusk and Night retain their dark surface and Decepticon's coordinator avatar is unchanged.
+- Ego Lite desktop preview at 1120 × 780: the selected Day phase computed the work surface to `rgba(233, 237, 239, 0.65)`, heading to `rgb(39, 50, 59)`, body copy to `rgb(77, 91, 98)`, and composer to `rgba(248, 249, 247, 0.86)`. The final PNG header confirmed 1120 × 780 at `C:\Users\catow\Pictures\Screenshots\decepticon-day-light-glass-desktop-final-v2-20261217.png`. An earlier frame timeout and a 726 × 560 capture were superseded. Night still computed a transparent main surface and light heading. Forced-colors emulation hid the photo layer and mapped the Day text to system colors.
+- `npm run typecheck --workspace=@decepticon/desktop` and `git diff --check` passed. This is a browser preview with synthetic data. The native Tauri package and live OpenShell work remain unverified because C: is below the shared build-slot floor.
+
 The repository's merged no-hand-edit changelog policy is followed: this UI branch does not edit `CHAGELOG.md` relative to its stacked Browser base.
