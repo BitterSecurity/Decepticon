@@ -148,7 +148,6 @@ impl WorkStore {
         if unresolved != 0 {
             return Err(WorkStoreError::RequestConflict);
         }
-        active_window(&document, now)?;
         let prior = sqlx::query(
             "SELECT id, work_id, owner_nonce, request_id, generation, candidate_id, \
             operator_action_id, roe_sha256, policy_sha256, state, created_at \
@@ -182,6 +181,7 @@ impl WorkStore {
             }
             return Err(WorkStoreError::RequestConflict);
         }
+        active_window(&document, now)?;
         let intent = ExecutionIntent {
             id: format!("intent-{}", Uuid::new_v4()),
             work_id: work_id.as_str().into(),
@@ -288,16 +288,30 @@ mod tests {
         assert_eq!(first.state, "pending");
         assert_eq!(first.generation, 1);
         let reopened = WorkStore::open(home.path()).await.unwrap();
+        let expired = time("2026-12-22T00:00:00Z");
         assert_eq!(
             reopened
-                .claim_execution_intent_at(&id, "start-1", &candidate, &sha, &action, now)
+                .claim_execution_intent_at(&id, "start-1", &candidate, &sha, &action, expired)
                 .await
                 .unwrap(),
             first
         );
         assert!(matches!(
             reopened
-                .claim_execution_intent_at(&id, "start-2", &candidate, &sha, &action, now)
+                .claim_execution_intent_at(
+                    &id,
+                    "start-1",
+                    "stale-candidate",
+                    &sha,
+                    &action,
+                    expired
+                )
+                .await,
+            Err(WorkStoreError::RequestConflict)
+        ));
+        assert!(matches!(
+            reopened
+                .claim_execution_intent_at(&id, "start-2", &candidate, &sha, &action, expired)
                 .await,
             Err(WorkStoreError::RequestConflict)
         ));
