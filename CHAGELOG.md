@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- refactor\(quantum\): share graph construction on current main ([PR #1638](https://github.com/BitterSecurity/Decepticon/pull/1638)).
 - feat\(desktop\): add native Windows caption to lake shell ([PR #1637](https://github.com/BitterSecurity/Decepticon/pull/1637)).
 - feat\(desktop\): adapt SaaS lake shell to native Work ([PR #1635](https://github.com/BitterSecurity/Decepticon/pull/1635)).
 - feat\(work\): persist independent composer drafts on current main ([PR #1633](https://github.com/BitterSecurity/Decepticon/pull/1633)).
