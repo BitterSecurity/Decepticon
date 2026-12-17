@@ -284,7 +284,7 @@ func (i pickerItem) Description() string {
 		return "Create a new engagement workspace"
 	}
 	if i.inProgress {
-		return "No enforced scope: create with targets or import plan/roe.json"
+		return "Plan first · no enforced scope; /scope import requires an unused roe.json path"
 	}
 	state := "draft — edit scope before starting"
 	if i.started {
@@ -565,7 +565,7 @@ func Select(home, inventoryDSN string) (Choice, error) {
 		confirm := huh.NewForm(
 			huh.NewGroup(
 				huh.NewConfirm().
-					Title("\""+slug+"\" is a draft — edit its scope before starting?").
+					Title("\"" + slug + "\" is a draft — edit its scope before starting?").
 					Description("Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope with passive suggestions, or Keep to start as-is.").
 					Affirmative("Edit").
 					Negative("Keep").
@@ -939,7 +939,7 @@ func promptEditDraftScope(home, slug string, inv *inventory.Store) (scopeLists, 
 					_, _, err := dedupeScopeTargets(splitScopeTargets([]string{s}))
 					return err
 				}),
-		).Title("Edit draft scope — "+slug),
+		).Title("Edit draft scope — " + slug),
 	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
 	if err := form.Run(); err != nil {
 		return scopeLists{}, scopeOptions{}, fmt.Errorf("scope edit cancelled: %w", err)
