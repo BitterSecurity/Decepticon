@@ -1,7 +1,8 @@
-//! Read-only inventory of legacy LangGraph checkpoints before a Rust cutover.
+//! Inventory legacy checkpoints or compare one saved conversation across two local APIs.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env;
+use std::net::IpAddr;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -275,22 +276,261 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
     }
 }
 
-fn audit_client() -> Result<Client, reqwest::Error> {
+fn audit_client_builder() -> reqwest::ClientBuilder {
     Client::builder()
         .timeout(Duration::from_secs(20))
         // Only the two explicitly selected endpoints are authorized for this audit.
         .redirect(reqwest::redirect::Policy::none())
+}
+
+fn audit_client() -> Result<Client, reqwest::Error> {
+    audit_client_builder().build()
+}
+
+fn loopback_origin(input: &str) -> Option<Url> {
+    let (scheme, authority) = input.strip_suffix('/').unwrap_or(input).split_once("://")?;
+    if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https")
+        || authority.contains(['@', '/', '\\', '?', '#'])
+        || authority
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
+        return None;
+    }
+    let host = if let Some(ipv6) = authority.strip_prefix('[') {
+        ipv6.split_once(']')?.0
+    } else {
+        authority.split(':').next()?
+    };
+    if !host.parse::<IpAddr>().ok()?.is_loopback() {
+        return None;
+    }
+    Url::parse(input).ok()
+}
+
+fn nonblank(value: &Value) -> Option<&str> {
+    value.as_str().filter(|s| !s.trim().is_empty())
+}
+
+fn optional_binding<'a>(object: &'a Value, key: &str) -> Result<Option<&'a str>, &'static str> {
+    object
+        .get(key)
+        .map(|value| nonblank(value).ok_or("session scope is malformed"))
+        .transpose()
+}
+
+type SessionScope<'a> = (&'a str, &'a str, &'a str, Option<&'a str>);
+
+fn session_scope<'a>(thread: &'a Value, state: &Value) -> Result<SessionScope<'a>, &'static str> {
+    let metadata = &thread["metadata"];
+    let engagement = optional_binding(metadata, "engagement_name")?;
+    let workspace = optional_binding(metadata, "workspace_path")?;
+    let assistant = optional_binding(metadata, "assistantId")?;
+    let legacy_assistant = optional_binding(metadata, "decepticon_assistant")?;
+    let title = optional_binding(metadata, "title")?;
+    let (Some(engagement), Some(workspace), Some(assistant)) =
+        (engagement, workspace, assistant.or(legacy_assistant))
+    else {
+        return Err("session scope is incomplete");
+    };
+    for (key, expected) in [
+        ("engagement_name", Some(engagement)),
+        ("workspace_path", Some(workspace)),
+        ("assistantId", Some(assistant)),
+        ("decepticon_assistant", Some(assistant)),
+        ("title", title),
+    ] {
+        for source in [metadata, &state["values"], &state["metadata"]] {
+            if let Some(actual) = optional_binding(source, key)?
+                && Some(actual) != expected
+            {
+                return Err("session scope has conflicting bindings");
+            }
+        }
+    }
+    Ok((engagement, workspace, assistant, title))
+}
+
+fn message_role(value: &Value) -> Option<&'static str> {
+    match value.as_str()? {
+        "human" | "user" => Some("user"),
+        "ai" | "assistant" => Some("assistant"),
+        "system" => Some("system"),
+        "developer" => Some("developer"),
+        "tool" => Some("tool"),
+        "function" => Some("function"),
+        _ => None,
+    }
+}
+
+// None means malformed. Opaque blocks are retained for exact comparison.
+fn message_has_text(message: &Value, role: &str) -> Option<bool> {
+    match message.get("content")? {
+        Value::String(text) if !text.trim().is_empty() => Some(true),
+        Value::Array(parts) if !parts.is_empty() => {
+            let mut visible = false;
+            for part in parts {
+                let text = if let Some(text) = part.as_str() {
+                    text
+                } else if nonblank(&part["type"])? == "text" {
+                    part["text"].as_str()?
+                } else {
+                    continue;
+                };
+                visible |= !text.trim().is_empty();
+            }
+            Some(visible)
+        }
+        Value::String(_) | Value::Array(_) | Value::Null => {
+            let calls = message["tool_calls"]
+                .as_array()
+                .is_some_and(|items| !items.is_empty() && items.iter().all(Value::is_object));
+            (role == "tool" || (role == "assistant" && calls)).then_some(false)
+        }
+        _ => None,
+    }
+}
+
+fn readable_conversation(messages: &[Value]) -> bool {
+    let mut visible = false;
+    for message in messages {
+        let Some(role) = message_role(message.get("type").unwrap_or(&message["role"])) else {
+            return false;
+        };
+        if message
+            .get("role")
+            .is_some_and(|v| message_role(v) != Some(role))
+        {
+            return false;
+        }
+        let Some(text) = message_has_text(message, role) else {
+            return false;
+        };
+        let internal = message["additional_kwargs"]["decepticon_internal"].as_bool() == Some(true);
+        visible |= text && !internal && matches!(role, "user" | "assistant");
+    }
+    visible
+}
+
+fn check_snapshot(thread: &Value, state: &Value, id: Uuid) -> Result<(), &'static str> {
+    let matches_id =
+        |value: &Value| value.as_str().and_then(|s| Uuid::parse_str(s).ok()) == Some(id);
+    if !matches_id(&thread["thread_id"])
+        || !matches_id(&state["checkpoint"]["thread_id"])
+        || state
+            .get("thread_id")
+            .is_some_and(|value| !matches_id(value))
+    {
+        return Err("saved session identity mismatch");
+    }
+    let checkpoint = &state["checkpoint"]["checkpoint_id"];
+    if classify(thread, state) != ThreadClass::Completed
+        || nonblank(checkpoint).is_none()
+        || state
+            .get("checkpoint_id")
+            .is_some_and(|id| id != checkpoint)
+    {
+        return Err("saved session is not complete");
+    }
+    for timestamp in std::iter::once(&thread["updated_at"]).chain(state.get("updated_at")) {
+        if timestamp
+            .as_str()
+            .is_none_or(|v| chrono::DateTime::parse_from_rfc3339(v).is_err())
+        {
+            return Err("saved session has an invalid update timestamp");
+        }
+    }
+    Ok(())
+}
+
+async fn verify_saved_session(legacy: &str, target: &str, id: &str) -> Result<Value, String> {
+    let id = Uuid::parse_str(id).map_err(|_| "invalid session UUID")?;
+    let (Some(legacy), Some(target)) = (loopback_origin(legacy), loopback_origin(target)) else {
+        return Err("session verification requires HTTP or HTTPS loopback IP origins".into());
+    };
+    if legacy.origin() == target.origin() {
+        return Err("session verification requires distinct origins".into());
+    }
+    let client = audit_client_builder()
+        .no_proxy()
         .build()
+        .map_err(|_| "cannot initialize session verification client")?;
+    let thread_path = format!("/threads/{id}");
+    let state_path = format!("{thread_path}/state");
+    let read = async |base: &Url, label: &str| {
+        let thread = get_json(&client, Method::GET, base, &thread_path, None, label).await?;
+        let state = get_json(&client, Method::GET, base, &state_path, None, label).await?;
+        check_snapshot(&thread, &state, id).map_err(|cause| format!("{label}: {cause}"))?;
+        Ok::<_, String>((thread, state))
+    };
+    let original = read(&legacy, "legacy session").await?;
+    let upgraded = read(&target, "Quantum session").await?;
+    // Check both again after the two reads. Neither API promises an atomic snapshot.
+    if read(&legacy, "legacy session").await? != original
+        || read(&target, "Quantum session").await? != upgraded
+    {
+        return Err("saved session changed while reading".into());
+    }
+    compare_conversations(&original, &upgraded)
+}
+
+fn compare_conversations(
+    (legacy_thread, legacy_state): &(Value, Value),
+    (target_thread, target_state): &(Value, Value),
+) -> Result<Value, String> {
+    if session_scope(legacy_thread, legacy_state)? != session_scope(target_thread, target_state)? {
+        return Err("saved session scope mismatch".into());
+    }
+    // Preserve message order and metadata, including fields hidden by the transcript view.
+    let legacy_messages = &legacy_state["values"]["messages"];
+    let target_messages = &target_state["values"]["messages"];
+    if !legacy_messages
+        .as_array()
+        .is_some_and(|messages| readable_conversation(messages))
+    {
+        return Err("saved session messages are empty or malformed".into());
+    }
+    if legacy_messages != target_messages {
+        return Err("saved session messages differ".into());
+    }
+    Ok(json!({"saved_session_verified": true, "migration_supported": false}))
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let mut args = env::args().skip(1);
-    let (Some(legacy), Some(target), None) = (args.next(), args.next(), args.next()) else {
-        eprintln!("usage: legacy_checkpoint_audit <legacy-api-url> <quantum-api-url>");
+    let Ok(args) = env::args_os()
+        .skip(1)
+        .map(|a| a.into_string())
+        .collect::<Result<Vec<_>, _>>()
+    else {
+        eprintln!("arguments must be valid UTF-8");
         return ExitCode::FAILURE;
     };
-    let (Ok(legacy), Ok(target)) = (Url::parse(&legacy), Url::parse(&target)) else {
+    if let [legacy, target, flag, id] = args.as_slice()
+        && flag == "--verify-session"
+    {
+        return match verify_saved_session(legacy, target, id).await {
+            Ok(report) => {
+                println!("{report}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let [legacy, target] = args.as_slice() else {
+        eprintln!(
+            "usage: legacy_checkpoint_audit <legacy-api-url> <quantum-api-url> [--verify-session <thread-uuid>]"
+        );
+        return ExitCode::FAILURE;
+    };
+    run_inventory(legacy, target).await
+}
+
+async fn run_inventory(legacy: &str, target: &str) -> ExitCode {
+    let (Ok(legacy), Ok(target)) = (Url::parse(legacy), Url::parse(target)) else {
         eprintln!("both API addresses must be absolute URLs");
         return ExitCode::FAILURE;
     };
@@ -333,6 +573,287 @@ mod tests {
         http::StatusCode as AxumStatus,
         routing::{get, post},
     };
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    const SESSION_ID: &str = "d9ab260e-72cc-4e35-bc36-657e09688d23";
+
+    fn saved_fixture() -> (Value, Value) {
+        (
+            json!({
+                "thread_id": SESSION_ID, "status": "idle", "updated_at": "2026-12-08T00:00:00Z",
+                "metadata": {"engagement_name": "fixture engagement", "workspace_path": "/fixture",
+                             "assistantId": "decepticon", "title": "fixture title"}
+            }),
+            json!({
+                "next": [], "tasks": [], "interrupts": [],
+                "checkpoint": {"thread_id": SESSION_ID, "checkpoint_id": "checkpoint-1"},
+                "checkpoint_id": "checkpoint-1",
+                "values": {"engagement_name": "fixture engagement", "workspace_path": "/fixture",
+                           "messages": [{"type": "human", "content": "fixture question"},
+                                        {"role": "assistant", "content": [{"type": "text", "text": "fixture answer"}]}]}
+            }),
+        )
+    }
+
+    async fn fixture_server(
+        first: (Value, Value),
+        second: (Value, Value),
+    ) -> (String, tokio::task::JoinHandle<()>, Arc<AtomicUsize>) {
+        let reads = Arc::new(AtomicUsize::new(0));
+        let server_reads = Arc::clone(&reads);
+        let app =
+            Router::new().fallback(move |method: axum::http::Method, uri: axum::http::Uri| {
+                let first = first.clone();
+                let second = second.clone();
+                let server_reads = Arc::clone(&server_reads);
+                async move {
+                    assert_eq!(method, axum::http::Method::GET);
+                    assert!(uri.query().is_none());
+                    let read = server_reads.fetch_add(1, Ordering::Relaxed);
+                    let (suffix, response) = match read {
+                        0 => ("", first.0),
+                        1 => ("/state", first.1),
+                        2 => ("", second.0),
+                        3 => ("/state", second.1),
+                        _ => panic!("extra fixture request"),
+                    };
+                    assert_eq!(uri.path(), format!("/threads/{SESSION_ID}{suffix}"));
+                    let status = if response.is_null() {
+                        AxumStatus::NOT_FOUND
+                    } else {
+                        AxumStatus::OK
+                    };
+                    (status, Json(response))
+                }
+            });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (address, server, reads)
+    }
+
+    async fn compare_fixtures(
+        legacy: (Value, Value),
+        target: (Value, Value),
+        target_reread: (Value, Value),
+    ) -> (Result<Value, String>, usize, usize) {
+        let (legacy_url, legacy_server, legacy_reads) =
+            fixture_server(legacy.clone(), legacy).await;
+        let (target_url, target_server, target_reads) = fixture_server(target, target_reread).await;
+        let result =
+            verify_saved_session(&legacy_url, &target_url, &SESSION_ID.to_uppercase()).await;
+        legacy_server.abort();
+        target_server.abort();
+        (
+            result,
+            legacy_reads.load(Ordering::Relaxed),
+            target_reads.load(Ordering::Relaxed),
+        )
+    }
+
+    #[test]
+    fn saved_session_accepts_only_bare_loopback_ip_origins() {
+        for valid in ["http://127.0.0.2:3000/", "https://[::1]:3000"] {
+            assert!(loopback_origin(valid).is_some(), "{valid}");
+        }
+        for invalid in [
+            "file://127.0.0.1",
+            "http://localhost",
+            "http://127.1",
+            "http://192.0.2.1",
+            "http://[::2]",
+            "http://@127.0.0.1",
+            "http://name:pass@127.0.0.1",
+            "http://127.0.0.1//",
+            "http://127.0.0.1/.",
+            "http://127.0.0.1/?",
+            "http://127.0.0.1/#",
+        ] {
+            assert!(loopback_origin(invalid).is_none(), "{invalid}");
+        }
+    }
+
+    #[tokio::test]
+    async fn saved_session_rejects_same_origin_and_invalid_uuid() {
+        let (url, server, reads) = fixture_server(saved_fixture(), saved_fixture()).await;
+        let equivalent = format!("{url}/");
+        assert_eq!(
+            verify_saved_session(&url, &equivalent, SESSION_ID)
+                .await
+                .unwrap_err(),
+            "session verification requires distinct origins"
+        );
+        assert_eq!(
+            verify_saved_session(&url, &url, "private invalid input")
+                .await
+                .unwrap_err(),
+            "invalid session UUID"
+        );
+        assert_eq!(reads.load(Ordering::Relaxed), 0);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn saved_session_reports_only_preservation_after_two_stable_reads() {
+        let legacy = saved_fixture();
+        let mut target = legacy.clone();
+        let metadata = target.0["metadata"].as_object_mut().unwrap();
+        let assistant = metadata.remove("assistantId").unwrap();
+        metadata.insert("decepticon_assistant".into(), assistant);
+        target.0["updated_at"] = json!("2026-12-09T00:00:00Z");
+        target.1["checkpoint"]["checkpoint_id"] = json!("checkpoint-2");
+        target.1["checkpoint_id"] = json!("checkpoint-2");
+        let (result, legacy_reads, target_reads) =
+            compare_fixtures(legacy, target.clone(), target).await;
+        assert_eq!(
+            result.unwrap(),
+            json!({"saved_session_verified":true,"migration_supported":false})
+        );
+        assert_eq!((legacy_reads, target_reads), (4, 4));
+    }
+
+    #[tokio::test]
+    async fn internal_messages_must_match_but_do_not_make_a_conversation_visible() {
+        let mut saved = saved_fixture();
+        saved.1["values"]["messages"] = json!([
+            {"type":"human","content":"hidden note","additional_kwargs":{"decepticon_internal":true}},
+            {"type":"ai","content":"reply","additional_kwargs":{"decepticon_internal":true}}
+        ]);
+        let (result, _, _) = compare_fixtures(saved.clone(), saved.clone(), saved.clone()).await;
+        assert_eq!(
+            result.unwrap_err(),
+            "saved session messages are empty or malformed"
+        );
+
+        saved.1["values"]["messages"][1]["additional_kwargs"]["decepticon_internal"] = json!(false);
+        let (result, _, _) = compare_fixtures(saved.clone(), saved.clone(), saved.clone()).await;
+        assert_eq!(result.unwrap()["saved_session_verified"], true);
+
+        let mut changed = saved.clone();
+        changed.1["values"]["messages"][0]["content"] = json!("edited note");
+        let (result, _, _) = compare_fixtures(saved, changed.clone(), changed).await;
+        assert_eq!(result.unwrap_err(), "saved session messages differ");
+    }
+
+    #[tokio::test]
+    async fn saved_session_preserves_structured_records_and_unknown_assistant_names() {
+        let mut saved = saved_fixture();
+        saved.0["metadata"]["assistantId"] = json!("archived-assistant");
+        saved.1["values"]["messages"] = json!([
+            {"type":"human", "content":"A calendar entry"},
+            {"type":"ai", "content":"", "tool_calls":[{"id":"a","name":"fixture","args":{}}]},
+            {"type":"tool", "tool_call_id":"a", "content":""},
+            {"type":"ai", "content":[{"type":"text","text":"Note"},
+                {"type":"tool_use","id":"b","name":"fixture","input":{}}]},
+            {"type":"tool", "tool_call_id":"b", "content":"date"}
+        ]);
+        let (result, _, _) = compare_fixtures(saved.clone(), saved.clone(), saved.clone()).await;
+        assert_eq!(result.unwrap()["saved_session_verified"], true);
+        let mut changed = saved.clone();
+        changed.1["values"]["messages"][4]["content"] = json!("different");
+        let (result, _, _) = compare_fixtures(saved, changed.clone(), changed).await;
+        assert_eq!(result.unwrap_err(), "saved session messages differ");
+    }
+
+    #[tokio::test]
+    async fn saved_session_rejects_loss_identity_or_scope_mismatch() {
+        let original = saved_fixture();
+        let changed = "saved session messages differ";
+        let identity = "Quantum session: saved session identity mismatch";
+        let incomplete = "Quantum session: saved session is not complete";
+        let scope = "saved session scope mismatch";
+        let conflict = "session scope has conflicting bindings";
+        let malformed = "session scope is malformed";
+        let invalid_time = "Quantum session: saved session has an invalid update timestamp";
+        let missing = "Quantum session API returned HTTP 404 Not Found";
+        for (in_thread, pointer, replacement, expected) in [
+            (false, "/values/messages", json!([]), changed),
+            (
+                false,
+                "/values/messages/0/content",
+                json!("changed"),
+                changed,
+            ),
+            (false, "/values/messages/0/type", json!("ai"), changed),
+            (true, "/thread_id", json!(Uuid::nil()), identity),
+            (false, "/checkpoint/thread_id", json!(Uuid::nil()), identity),
+            (false, "/checkpoint_id", json!("different"), incomplete),
+            (true, "/metadata/title", json!("changed"), scope),
+            (true, "/metadata/assistantId", json!("autobot"), scope),
+            (
+                false,
+                "/values/workspace_path",
+                json!("/different"),
+                conflict,
+            ),
+            (true, "/metadata/engagement_name", json!(" "), malformed),
+            (true, "/updated_at", json!("not a timestamp"), invalid_time),
+            (true, "/status", json!("busy"), incomplete),
+            (false, "/next", json!(["pending"]), incomplete),
+            (false, "", Value::Null, missing),
+        ] {
+            let mut target = original.clone();
+            let response = if in_thread {
+                &mut target.0
+            } else {
+                &mut target.1
+            };
+            *response.pointer_mut(pointer).unwrap() = replacement;
+            let (result, _, _) = compare_fixtures(original.clone(), target.clone(), target).await;
+            assert_eq!(result.unwrap_err(), expected, "change at {pointer}");
+        }
+        let mut reordered = original.clone();
+        reordered.1["values"]["messages"]
+            .as_array_mut()
+            .unwrap()
+            .reverse();
+        let (result, _, _) = compare_fixtures(original, reordered.clone(), reordered).await;
+        assert_eq!(result.unwrap_err(), "saved session messages differ");
+    }
+
+    #[tokio::test]
+    async fn saved_session_rejects_identical_empty_or_malformed_messages_and_conflicting_aliases() {
+        for malformed in [
+            json!([]),
+            json!([null]),
+            json!([{"role":"system","content":"instructions only"}]),
+            json!([{"content":"text"}]),
+            json!([{"role":"assistant","type":"human","content":"text"}]),
+            json!([{"role":"user","content":" "}]),
+            json!([{"role":"user","content":[{"type":"text","text":""}]}]),
+        ] {
+            let mut fixture = saved_fixture();
+            fixture.1["values"]["messages"] = malformed;
+            let (result, _, _) = compare_fixtures(fixture.clone(), fixture.clone(), fixture).await;
+            assert_eq!(
+                result.unwrap_err(),
+                "saved session messages are empty or malformed"
+            );
+        }
+        let mut fixture = saved_fixture();
+        fixture.0["metadata"]["decepticon_assistant"] = json!("autobot");
+        let (result, _, _) = compare_fixtures(fixture.clone(), fixture.clone(), fixture).await;
+        assert_eq!(
+            result.unwrap_err(),
+            "session scope has conflicting bindings"
+        );
+    }
+
+    #[tokio::test]
+    async fn saved_session_rejects_changed_thread_or_state_on_reread() {
+        let initial = saved_fixture();
+        let mut changed_thread = initial.clone();
+        changed_thread.0["updated_at"] = json!("2026-12-08T00:00:01Z");
+        let mut changed_state = initial.clone();
+        changed_state.1["values"]["messages"][0]["content"] = json!("changed");
+        for changed in [changed_thread, changed_state] {
+            let (result, _, _) = compare_fixtures(initial.clone(), initial.clone(), changed).await;
+            assert_eq!(result.unwrap_err(), "saved session changed while reading");
+        }
+    }
 
     fn target() -> BTreeSet<String> {
         ["messages".to_owned()].into()
