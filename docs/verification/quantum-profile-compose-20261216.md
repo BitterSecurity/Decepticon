@@ -40,3 +40,19 @@ OAuth credential is still valid; #1404 tracks that live credential boundary.
   code head `b45039f2`; hosted evidence does not prove the live proxy route.
 - A provider-backed CLI/TUI run and full Quantum image build remain required
   before #1262 can close. The default Python service is unchanged.
+
+## Current proxy boundary
+
+[PR #1614](https://github.com/BitterSecurity/Decepticon/pull/1614) now generates
+the LiteLLM runtime route list from configured providers. Its exact-head
+hosted container returned authenticated `/v1/models` HTTP 200 with only
+`ollama_chat/qwen2.5:0.5b` when Ollama was the only configured provider. This
+Quantum change tests that same route set with the default priority and no
+provider credentials in the Quantum environment. The Quantum Compose override
+now forwards forced and desktop model names alongside the existing Quantum
+model value; a rendered Compose configuration confirmed all three values.
+Local focused Rust testing
+at this branch's current head was deferred before compilation by the shared
+build slot: Windows C: 2.0 GiB free, 5 GiB required. Hosted Rust verification
+and an actual combined Quantum-to-proxy request are still pending. A listed
+route signals proxy registration; it does not validate expiring upstream auth.

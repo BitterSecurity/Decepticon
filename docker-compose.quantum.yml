@@ -51,6 +51,8 @@ services:
         exec decepticon-quantum-server --host 0.0.0.0 --port 2024
     environment: !override
       DECEPTICON_QUANTUM_MODEL_BASE_URL: http://litellm:4000/v1
+      DECEPTICON_FORCED_MODEL: ${DECEPTICON_FORCED_MODEL:-}
+      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:-}
       DECEPTICON_QUANTUM_MODEL: ${DECEPTICON_QUANTUM_MODEL:-}
       DECEPTICON_QUANTUM_MODEL_KEY_FILE: /run/secrets/decepticon_litellm_key
       DECEPTICON_QUANTUM_MODEL_ROUTE_MODE: litellm

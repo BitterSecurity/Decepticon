@@ -625,6 +625,18 @@ mod tests {
     }
 
     #[test]
+    fn ollama_only_proxy_inventory_selects_local_model_without_cloud_credentials() {
+        let routes = BTreeSet::from(["ollama_chat/qwen2.5:0.5b".to_owned()]);
+        let selected = RoleModelCatalog::builtin()
+            .resolve_with_routes(&fixture(&[("OLLAMA_MODEL", "qwen2.5:0.5b")]), &routes)
+            .expect("Ollama-only proxy inventory selects local model");
+        for assignment in selected.values() {
+            assert_eq!(assignment.primary, "ollama_chat/qwen2.5:0.5b");
+            assert!(assignment.fallbacks.is_empty());
+        }
+    }
+
+    #[test]
     fn forced_models_must_be_advertised_by_proxy() {
         let routes = BTreeSet::from(["local/available".to_owned()]);
         for key in [

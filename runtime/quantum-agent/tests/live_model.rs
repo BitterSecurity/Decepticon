@@ -1,4 +1,4 @@
-use std::{env, fs, time::Duration};
+use std::{collections::BTreeSet, env, fs, time::Duration};
 
 use decepticon_quantum_runtime::model_inventory::fetch_proxy_routes;
 use decepticon_quantum_runtime::role_models::RoleModelCatalog;
@@ -25,6 +25,29 @@ fn has_content(message: &Value) -> bool {
             _ => false,
         }),
         _ => false,
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires a running LiteLLM proxy with only the test Ollama model registered"]
+async fn live_ollama_only_inventory_selects_local_model() {
+    let base_url = required("DECEPTICON_LIVE_MODEL_BASE_URL");
+    let key = required("DECEPTICON_LIVE_MODEL_KEY");
+    let model = required("OLLAMA_MODEL");
+    let expected = format!("ollama_chat/{model}");
+    let routes = fetch_proxy_routes(&base_url, &key)
+        .await
+        .expect("authenticated LiteLLM inventory");
+    assert_eq!(routes, BTreeSet::from([expected.clone()]));
+    let selected = RoleModelCatalog::builtin()
+        .resolve_with_routes(
+            &|name| (name == "OLLAMA_MODEL").then(|| model.clone()),
+            &routes,
+        )
+        .expect("Ollama-only proxy inventory selects roles");
+    for assignment in selected.values() {
+        assert_eq!(assignment.primary, expected);
+        assert!(assignment.fallbacks.is_empty());
     }
 }
 
