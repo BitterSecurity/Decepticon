@@ -25,7 +25,9 @@ control changed to **Expand sidebar**. Browser preview uses tab-local data;
 these checks do not exercise Tauri or the native Work service. Screenshots are
 `C:\Users\catow\Pictures\Screenshots\decepticon-pr1629-manul-saas-lake-work-1120-20261218.png`
 and `decepticon-pr1629-manul-saas-lake-details-1120-20261218.png` in the same
-directory. The TaskSpace and Vite server were closed.
+directory. Review copies are [the saved Work screen](screenshots/desktop-native-manul-lake-work-20261218.png)
+and [the details screen](screenshots/desktop-native-manul-lake-details-20261218.png).
+The TaskSpace and Vite server were closed.
 
 The Windows integration test starts one `work_server`, creates a saved
 Work through the first native host, then opens a second host for the same home.
@@ -49,8 +51,13 @@ an interactive Windows desktop check.
   run build`: deferred with exit 75 before build. Windows C: had 1.5 GiB free
   against the coordinator's 5 GiB gate; WSL had 758.7 GiB free.
 
-The native package workflow and Work host integration test have not run yet.
-No packaged UI result or installer is claimed here. The existing browser-only
+On earlier remote code head `e4afe967`, [Windows package run 50118227746](https://github.com/BitterSecurity/Decepticon/actions/runs/50118227746)
+built an NSIS preview and ran `work::tests::native_work_host_attaches_to_existing_service`:
+one test passed, zero failed. Its installer SHA-256 is
+`4574378ca0e09c9fc505f12cb39e226b0f7c64b4fc0095ad464af2d21085847a`.
+That run predates the lake styling and the explicit one-test assertion. The
+PR body records the final-head run. No installed UI result is claimed here.
+The existing browser-only
 shell measurements are in `desktop-work-shell-20261217.md`; they do not prove
 the native host. The current renderer saves messages but cannot yet produce an
 AI interview reply, approved RoE, sandbox admission, a run or live instrument
