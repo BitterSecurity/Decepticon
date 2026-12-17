@@ -55,7 +55,10 @@ the retained timeline. The inbox is not a complete query of incident history;
 
 Use `/blue bookmark <incident-id>` to save a retained incident,
 `/blue bookmarks` to reopen saved IDs, and `/blue unbookmark <incident-id>` to
-remove one. Bookmarks store only IDs in the local CLI state directory, scoped
+remove one. If another client changes the same bookmark list concurrently,
+retry the rejected command. Older versions can remain in private local state
+after removal.
+Bookmarks store only IDs in the local CLI state directory, scoped
 to the selected engagement and workspace. The details remain in the retained
 timeline, so an ID can still be bookmarked after its details are no longer
 available locally. Reviewing or bookmarking an incident does not start a model

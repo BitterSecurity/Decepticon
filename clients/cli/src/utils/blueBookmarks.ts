@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -7,8 +7,12 @@ import { runtimeWorkspace } from "./runtimeWorkspace.js";
 
 const MAX_BOOKMARKS = 100;
 const MAX_FILE_BYTES = 32_768;
+const SNAPSHOT_NAME = /^(\d{16})\.json$/;
+const STAGING_NAME = /^\.[\da-f-]{36}\.tmp$/;
 export const blueIncidentId = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:-]+$/);
-const bookmarkFile = z.strictObject({ version: z.literal(1), scope: z.string(), ids: z.array(blueIncidentId).max(MAX_BOOKMARKS) });
+const bookmarkFile = z.strictObject({
+  version: z.literal(1), revision: z.int().positive(), scope: z.string(), ids: z.array(blueIncidentId).max(MAX_BOOKMARKS),
+});
 
 interface BookmarkScope {
   readonly key: string;
@@ -22,7 +26,7 @@ export function blueBookmarkScope(): BookmarkScope | null {
   const blueWorkspace = process.env.DECEPTICON_BLUE_WORKSPACE?.trim();
   const key = createHash("sha256").update(JSON.stringify([engagement, workspace, blueWorkspace ? resolve(blueWorkspace) : null])).digest("hex");
   const base = process.env.DECEPTICON_STATE_DIR ?? process.env.DECEPTICON_HOME ?? join(homedir(), ".decepticon");
-  return { key, path: join(base, "blue-bookmarks", `${key}.json`) };
+  return { key, path: join(base, "blue-bookmarks", key) };
 }
 
 function ownerPrivate(stat: Stats): boolean {
@@ -30,20 +34,36 @@ function ownerPrivate(stat: Stats): boolean {
   return uid === undefined || (stat.uid === uid && (stat.mode & 0o077) === 0);
 }
 
-export function readBlueBookmarks(scope: BookmarkScope): Set<string> {
-  let fd: number | undefined;
+function privateDirectory(path: string): boolean {
+  const entry = lstatSync(path, { throwIfNoEntry: false });
+  if (!entry) return false;
+  if (!entry.isDirectory() || !ownerPrivate(entry)) throw new Error("Blue bookmark directory is not private.");
+  return true;
+}
+
+// A published snapshot can still have its staging name if the writer is
+// running or was interrupted. Reject other hard links, including outside
+// the scope, by accounting for both names inside this private directory.
+function hasStagingAlias(scope: BookmarkScope, opened: Stats): boolean {
+  return readdirSync(scope.path).some((name) => {
+    if (!STAGING_NAME.test(name)) return false;
+    const alias = lstatSync(join(scope.path, name), { throwIfNoEntry: false });
+    return alias?.isFile() && alias.dev === opened.dev && alias.ino === opened.ino;
+  });
+}
+
+function readSnapshotIds(scope: BookmarkScope, path: string, revision: number): Set<string> {
+  // Validate the descriptor before reading. Where O_NOFOLLOW is unavailable,
+  // also reject links by comparing the directory entry with the open file.
+  const noFollow = constants.O_NOFOLLOW ?? 0;
+  const fd = openSync(path, constants.O_RDONLY | noFollow | (constants.O_NONBLOCK ?? 0));
   try {
-    const folder = lstatSync(dirname(scope.path));
-    if (!folder.isDirectory() || !ownerPrivate(folder)) throw new Error();
-    // Open without following links where supported, then validate the actual
-    // open file. On platforms without O_NOFOLLOW, verify the directory entry
-    // still refers to that handle before reading anything.
-    const noFollow = constants.O_NOFOLLOW ?? 0;
-    fd = openSync(scope.path, constants.O_RDONLY | noFollow | (constants.O_NONBLOCK ?? 0));
     const opened = fstatSync(fd);
-    if (!opened.isFile() || opened.nlink !== 1 || !ownerPrivate(opened) || opened.size > MAX_FILE_BYTES) throw new Error();
+    if (!opened.isFile() || !ownerPrivate(opened) || opened.size > MAX_FILE_BYTES) throw new Error();
+    if (opened.nlink !== 1 &&
+        (opened.nlink !== 2 || (!hasStagingAlias(scope, opened) && fstatSync(fd).nlink !== 1))) throw new Error();
     if (noFollow === 0) {
-      const entry = lstatSync(scope.path);
+      const entry = lstatSync(path);
       if (!entry.isFile() || entry.dev !== opened.dev || entry.ino !== opened.ino) throw new Error();
     }
     const bytes = Buffer.allocUnsafe(opened.size + 1);
@@ -54,35 +74,78 @@ export function readBlueBookmarks(scope: BookmarkScope): Set<string> {
       length += count;
     }
     const after = fstatSync(fd);
-    if (length !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs || after.ctimeMs !== opened.ctimeMs) throw new Error();
+    if (length !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs ||
+        !ownerPrivate(after) ||
+        (after.ctimeMs !== opened.ctimeMs && !(opened.nlink === 2 && after.nlink === 1))) throw new Error();
     const stored = bookmarkFile.parse(JSON.parse(bytes.toString("utf8", 0, length)));
     const ids = new Set(stored.ids);
-    if (stored.scope !== scope.key || ids.size !== stored.ids.length) throw new Error();
+    if (stored.scope !== scope.key || stored.revision !== revision || ids.size !== stored.ids.length) throw new Error();
     return ids;
-  } catch (error) {
-    if (fd === undefined && error instanceof Error && "code" in error && error.code === "ENOENT" &&
-        lstatSync(scope.path, { throwIfNoEntry: false }) === undefined) return new Set();
-    throw new Error("Blue bookmark file is damaged, unsafe, or belongs to another workspace; it was not changed.");
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    closeSync(fd);
   }
+}
+
+function readSnapshot(scope: BookmarkScope): { revision: number; ids: Set<string> } {
+  try {
+    let revision = 0;
+    let latest: string | undefined;
+    if (privateDirectory(dirname(scope.path)) && privateDirectory(scope.path)) {
+      for (const name of readdirSync(scope.path)) {
+        const match = SNAPSHOT_NAME.exec(name);
+        if (!match) continue;
+        const candidate = Number(match[1]);
+        if (!Number.isSafeInteger(candidate) || candidate < 1) throw new Error();
+        if (candidate > revision) {
+          revision = candidate;
+          latest = name;
+        }
+      }
+    }
+    return { revision, ids: latest ? readSnapshotIds(scope, join(scope.path, latest), revision) : new Set() };
+  } catch {
+    throw new Error("Blue bookmark file is damaged, unsafe, or belongs to another workspace; it was not changed.");
+  }
+}
+
+export function readBlueBookmarks(scope: BookmarkScope): Set<string> {
+  return readSnapshot(scope).ids;
 }
 
 export function setBlueBookmark(scope: BookmarkScope, id: string, saved: boolean): void {
   if (!blueIncidentId.safeParse(id).success) throw new Error("Invalid Blue incident ID.");
-  const ids = readBlueBookmarks(scope);
+  const { revision, ids } = readSnapshot(scope);
   if (ids.has(id) === saved) return;
   if (saved && ids.size === MAX_BOOKMARKS) throw new Error(`Bookmark limit reached (${MAX_BOOKMARKS}); remove one first.`);
+  if (revision === Number.MAX_SAFE_INTEGER) throw new Error("Blue bookmark revision limit reached.");
   if (saved) ids.add(id);
   else ids.delete(id);
-  const temporary = `${scope.path}.${randomUUID()}.tmp`;
+
   const directory = dirname(scope.path);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const folder = lstatSync(directory);
-  if (!folder.isDirectory() || !ownerPrivate(folder)) throw new Error("Blue bookmark directory is not private.");
+  if (!privateDirectory(directory)) throw new Error("Blue bookmark directory is missing.");
+  mkdirSync(scope.path, { recursive: true, mode: 0o700 });
+  if (!privateDirectory(scope.path)) throw new Error("Blue bookmark directory is missing.");
+
+  const next = revision + 1;
+  const destination = join(scope.path, `${String(next).padStart(16, "0")}.json`);
+  const temporary = join(scope.path, `.${randomUUID()}.tmp`);
+  const contents = JSON.stringify({ version: 1, revision: next, scope: scope.key, ids: [...ids] });
+  const fd = openSync(temporary, "wx", 0o600);
   try {
-    writeFileSync(temporary, JSON.stringify({ version: 1, scope: scope.key, ids: [...ids] }), { mode: 0o600, flag: "wx" });
-    renameSync(temporary, scope.path);
+    writeFileSync(fd, contents);
+    // Every writer of the same revision claims the same next name. The link
+    // publishes a complete snapshot or fails without replacing any entry.
+    try {
+      linkSync(temporary, destination);
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+        throw new Error("Blue bookmark store changed; this update was not applied. Retry the command.");
+      }
+      throw error;
+    }
+  } finally {
+    try { unlinkSync(temporary); }
+    finally { closeSync(fd); }
   }
-  finally { rmSync(temporary, { force: true }); }
 }
