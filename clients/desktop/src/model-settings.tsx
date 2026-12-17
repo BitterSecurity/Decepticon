@@ -56,11 +56,13 @@ export function ModelSettings({ onClose }: { onClose: () => void }) {
 
   return <div className="model-shade" role="presentation"><section ref={dialog} className="model-panel" role="dialog" aria-modal="true" aria-label="Model connection settings">
     <header><div><span className="eyebrow">LOCAL MODEL</span><h2>Connect Decepticon</h2><p>Choose the model used for your scope conversation. Use HTTPS for remote servers. Sandbox setup comes after scope review.</p></div><button type="button" onClick={onClose} aria-label="Close model settings">×</button></header>
-    <form onSubmit={event => void submit(event)}><div className="model-fields">
+    <div className="model-notices">
+      {error && <p role="alert">{error}</p>}
       {browserPreview && <p role="status">Browser preview only. Nothing is saved here.</p>}
       {status?.restart_required && <p role="status">{saved ? "Settings saved for the next app launch. The current conversation service keeps its existing model connection until you restart Decepticon." : "The local conversation service is running. Changes saved here will apply after you restart Decepticon."}</p>}
       {saved && !status?.restart_required && <p role="status">Model settings saved. They apply when the local conversation service starts.</p>}
-      {error && <p role="alert">{error}</p>}
+    </div>
+    <form onSubmit={event => void submit(event)}><div className="model-fields">
       <label>Model server URL<input ref={firstInput} required type="url" maxLength={2048} value={profile.model_base_url} onChange={event => setProfile(value => ({ ...value, model_base_url: event.target.value }))} /></label>
       <label>Model ID<input required maxLength={256} value={profile.model_id} onChange={event => setProfile(value => ({ ...value, model_id: event.target.value }))} placeholder="Your model route" /></label>
       <label>API key<input type="password" autoComplete="new-password" maxLength={8192} value={key} required={!status?.key_present || status.source === "environment"} onChange={event => setKey(event.target.value)} placeholder={status?.source === "saved" && status.key_present ? "Saved locally · leave blank to keep" : "Enter API key to save on this device"} /></label>
