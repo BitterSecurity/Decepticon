@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./agent-avatar";
 import { coordinator } from "./avatars";
 import { WorkGlassUnderlay } from "./glass/underlay";
+import { nativeWindows, WindowCaption } from "./window-caption";
 import { browserPreview, createWork, firstMessage, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
@@ -199,7 +200,7 @@ export function App() {
   }
 
   return <div className="desktop-frame" data-atmosphere={atmosphere}>
-    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span>DECEPTICON</span><span className="toolbar-location">Engagements</span></div></header>
+    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span>DECEPTICON</span><span className="toolbar-location">Engagements</span></div>{nativeWindows && <><div className="window-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></>}</header>
     <aside className="desktop-rail" data-expanded={rail} aria-label="Work navigation">
       <button className="mark" aria-label="New Decepticon engagement" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span className="brand-mark">D</span>{rail && <strong>Decepticon</strong>}</button>
       <button className="rail-action" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New engagement"}</button>
