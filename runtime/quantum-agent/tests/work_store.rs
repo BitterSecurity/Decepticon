@@ -376,19 +376,19 @@ async fn v2_upgrade_opens_existing_work_with_an_empty_draft() {
     let empty = upgraded.draft(&work.id).await.unwrap().unwrap();
     assert!(empty.content.is_empty());
     assert_eq!(empty.request_id, None);
+    assert_eq!(empty.revision, 0);
     assert_eq!(
         upgraded.intake_timeline(&work.id, 0, 1).await.unwrap(),
         turns
     );
-    assert!(
-        upgraded
-            .save_draft(&work.id, "Unsent", Some("resume-v2"))
-            .await
-            .unwrap()
-    );
+    upgraded
+        .save_draft(&work.id, "Unsent", Some("resume-v2"), empty.revision)
+        .await
+        .unwrap();
     let saved = upgraded.draft(&work.id).await.unwrap().unwrap();
     assert_eq!(saved.content, "Unsent");
     assert_eq!(saved.request_id.as_deref(), Some("resume-v2"));
+    assert_eq!(saved.revision, 1);
 }
 
 #[tokio::test]
