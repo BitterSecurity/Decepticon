@@ -45,6 +45,8 @@ pub async fn fetch_proxy_routes(base_url: &str, key: &str) -> Result<BTreeSet<St
         .push("models");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| "LiteLLM model inventory client is unavailable".to_string())?;
     let mut response = client
@@ -76,7 +78,12 @@ pub async fn fetch_proxy_routes(base_url: &str, key: &str) -> Result<BTreeSet<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{io::ErrorKind, net::TcpListener, process::Command, time::Instant};
+    use std::{
+        io::{ErrorKind, Read},
+        net::TcpListener,
+        process::{Command, Stdio},
+        time::Instant,
+    };
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]
@@ -180,6 +187,8 @@ mod tests {
             .env("all_proxy", &proxy)
             .env("NO_PROXY", "")
             .env("no_proxy", "")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
             .spawn()
             .unwrap();
         let deadline = Instant::now() + Duration::from_secs(13);
@@ -195,6 +204,17 @@ mod tests {
             }
             if let Some(status) = child.try_wait().unwrap() {
                 assert!(status.success(), "isolated inventory probe failed");
+                let mut output = String::new();
+                child
+                    .stdout
+                    .take()
+                    .unwrap()
+                    .read_to_string(&mut output)
+                    .unwrap();
+                assert!(
+                    output.contains("running 1 test"),
+                    "isolated inventory probe did not run"
+                );
                 break;
             }
             if Instant::now() >= deadline {
