@@ -14,6 +14,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
+use crate::work_intake::IntakeEngine;
 use crate::work_store::{
     DraftSave, FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
@@ -27,6 +28,7 @@ const MAX_PAGE_SIZE: u32 = 100;
 struct ServiceState {
     store: WorkStore,
     token: [u8; 64],
+    intake: Option<IntakeEngine>,
 }
 
 #[derive(Deserialize)]
@@ -313,16 +315,18 @@ async fn submit_intake_turn(
     Path(id): Path<String>,
     Json(body): Json<SubmitIntakeTurnRequest>,
 ) -> ApiResult<Json<IntakeTurnView>> {
-    Ok(Json(
-        found(
-            state
-                .store
-                .submit_intake_turn(&parse_id(&id)?, &body.request_id, &body.content)
-                .await
-                .map_err(store_error)?,
-        )?
-        .into(),
-    ))
+    let work_id = parse_id(&id)?;
+    let turn = found(
+        state
+            .store
+            .submit_intake_turn(&work_id, &body.request_id, &body.content)
+            .await
+            .map_err(store_error)?,
+    )?;
+    if let Some(intake) = &state.intake {
+        intake.dispatch(work_id);
+    }
+    Ok(Json(turn.into()))
 }
 
 async fn intake_timeline(
@@ -348,36 +352,49 @@ async fn provision(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
 ) -> ApiResult<Json<WorkView>> {
-    Ok(Json(
-        found(
-            state
-                .store
-                .provision(&parse_id(&id)?)
-                .await
-                .map_err(store_error)?,
-        )?
-        .into(),
-    ))
+    let work_id = parse_id(&id)?;
+    let work = found(state.store.provision(&work_id).await.map_err(store_error)?)?;
+    if work.state == WorkState::Interviewing
+        && let Some(intake) = &state.intake
+    {
+        intake.dispatch(work_id);
+    }
+    Ok(Json(work.into()))
 }
 
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
-    let (routes, state) = routes(store, secret);
+    let (routes, state) = routes(store, secret, None);
     routes
         .layer(from_fn_with_state(state.clone(), authorize))
         .with_state(state)
 }
 
-pub(crate) fn local_router(store: WorkStore) -> Router {
-    let (routes, state) = routes(store, [0; 32]);
+pub fn router_with_intake(store: WorkStore, secret: [u8; 32], intake: IntakeEngine) -> Router {
+    let (routes, state) = routes(store, secret, Some(intake));
+    routes
+        .layer(from_fn_with_state(state.clone(), authorize))
+        .with_state(state)
+}
+
+pub(crate) fn local_router(store: WorkStore, intake: Option<IntakeEngine>) -> Router {
+    let (routes, state) = routes(store, [0; 32], intake);
     routes.with_state(state)
 }
 
-fn routes(store: WorkStore, secret: [u8; 32]) -> (Router<Arc<ServiceState>>, Arc<ServiceState>) {
+fn routes(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: Option<IntakeEngine>,
+) -> (Router<Arc<ServiceState>>, Arc<ServiceState>) {
     let mut token = [0; 64];
     data_encoding::HEXLOWER.encode_mut(&secret, &mut token);
-    let state = Arc::new(ServiceState { store, token });
+    let state = Arc::new(ServiceState {
+        store,
+        token,
+        intake,
+    });
     let routes = Router::new()
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))

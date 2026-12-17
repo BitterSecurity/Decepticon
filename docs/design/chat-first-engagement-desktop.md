@@ -37,11 +37,14 @@ required grant and its runtime is actually available.
 ## Choice: one work timeline, two purpose-bound conversations
 
 Use a dedicated **Decepticon intake coordinator** Quantum graph before approval
-and the Decepticon execution graph afterward. Each graph has its own thread and
-immutable purpose/workflow pin. A durable, engagement-owned event stream projects
-their messages and transition events as one chat. The handoff links the two
-threads and records the approved RoE digest; it never turns an intake message
-into authority. The UI can label a specialist's message without confusing that
+and the Decepticon execution graph afterward. Intake has a logical work-owned
+conversation pinned to its purpose and workflow revision. Its tool-free graph
+is invoked from the complete bounded `WorkStore` transcript, which is its sole
+durable conversation checkpoint. Execution has a separate Quantum saver thread
+and immutable workflow pin. A durable, engagement-owned event stream projects
+both conversations and transition events as one chat. The handoff links them
+and records the approved RoE digest; it never turns an intake message into
+authority. The UI can label a specialist's message without confusing that
 specialist thread with the work's main conversation.
 
 This fits today's static graph registry and the accepted
@@ -72,7 +75,7 @@ ID to simulate the transition.
 | Scope proposal | Intake coordinator or operator | Versioned candidate with exact preview bytes and digest; no execution authority. |
 | Approval receipt | Trusted operator channel | Binds work ID, candidate and exact RoE digests, operator action, time and local profile identity; the model cannot create it. |
 | `plan/roe.json` | Trusted service | Create-only approved machine RoE; agent tools cannot edit or replace it. |
-| Conversation IDs | Quantum | One intake thread and, after approval, one execution thread per selected workflow; both bound to the work. |
+| Conversation IDs | Rust work service and Quantum | One logical intake conversation pinned in the work index and, after approval, one Quantum execution thread per selected workflow; both bound to the work. |
 | Run IDs | Quantum | Attempts on those threads; distinct from work and message IDs. |
 | Sandbox binding | Rust runtime plus OpenShell | One admitted sandbox ID for the work, bound to canonical path, RoE and effective policy/image revision. |
 | Capability grant | Trusted operator channel | Revocable, work-scoped permission; cannot widen the RoE. |

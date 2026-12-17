@@ -290,6 +290,7 @@ pub use windows::endpoint as windows_endpoint;
 pub async fn serve_local(
     listener: LocalListener,
     store: crate::work_store::WorkStore,
+    intake: Option<crate::work_intake::IntakeEngine>,
 ) -> std::io::Result<()> {
-    axum::serve(listener, crate::work_service::local_router(store)).await
+    axum::serve(listener, crate::work_service::local_router(store, intake)).await
 }

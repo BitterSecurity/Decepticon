@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -16,25 +16,26 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         0 => {
             migrate_v0(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
+            migrate_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
+            migrate_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
         }
-        2 => verify_v2(&mut transaction).await?,
-        SCHEMA_VERSION => {
+        2 => {
             verify_v2(&mut transaction).await?;
-            verify_columns(
-                &mut transaction,
-                "work_drafts",
-                &["work_id", "content", "request_id", "revision"],
-            )
-            .await?;
+            migrate_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
         }
+        3 => {
+            verify_drafts_v3(&mut transaction).await?;
+            migrate_v4(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v4(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
-    }
-    if version < SCHEMA_VERSION {
-        migrate_v3(&mut transaction).await?;
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
@@ -60,6 +61,120 @@ async fn migrate_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
     sqlx::query("PRAGMA user_version = 3")
         .execute(&mut **transaction)
         .await?;
+    Ok(())
+}
+
+async fn verify_drafts_v3(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v2(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_drafts",
+        &["work_id", "content", "request_id", "revision"],
+    )
+    .await
+}
+
+async fn migrate_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query(
+        "CREATE TABLE intake_turns_v4 (\
+         sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, \
+         work_id TEXT NOT NULL REFERENCES works(id), client_request_id TEXT NOT NULL, \
+         user_content TEXT NOT NULL, assistant_content TEXT, \
+         state TEXT NOT NULL CHECK (state IN ('pending', 'running', 'uncertain', 'blocked', 'completed')), \
+         model_route TEXT, thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, \
+         UNIQUE(work_id, client_request_id))",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "INSERT INTO intake_turns_v4 SELECT sequence, id, work_id, client_request_id, \
+         user_content, assistant_content, state, NULL, thread_id, run_id, created_at, updated_at FROM intake_turns",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("DROP TABLE intake_turns")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("ALTER TABLE intake_turns_v4 RENAME TO intake_turns")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("CREATE INDEX intake_turns_work_idx ON intake_turns(work_id, sequence)")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query(
+        "CREATE TABLE intake_conversations (\
+         work_id TEXT PRIMARY KEY NOT NULL REFERENCES works(id), \
+         conversation_id TEXT NOT NULL UNIQUE, \
+         graph_id TEXT NOT NULL CHECK (graph_id = 'decepticon_intake'), \
+         workflow_revision TEXT NOT NULL, initial_model_route TEXT NOT NULL, created_at TEXT NOT NULL)",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("PRAGMA user_version = 4")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v1(transaction).await?;
+    verify_columns(
+        transaction,
+        "work_drafts",
+        &["work_id", "content", "request_id", "revision"],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "intake_turns",
+        &[
+            "sequence",
+            "id",
+            "work_id",
+            "client_request_id",
+            "user_content",
+            "assistant_content",
+            "state",
+            "model_route",
+            "thread_id",
+            "run_id",
+            "created_at",
+            "updated_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "intake_conversations",
+        &[
+            "work_id",
+            "conversation_id",
+            "graph_id",
+            "workflow_revision",
+            "initial_model_route",
+            "created_at",
+        ],
+    )
+    .await?;
+    let invalid_turns: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM intake_turns WHERE state NOT IN \
+         ('pending', 'running', 'uncertain', 'blocked', 'completed') \
+         OR (state = 'completed' AND assistant_content IS NULL) \
+         OR (state != 'completed' AND assistant_content IS NOT NULL)",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let invalid_conversations: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM intake_conversations WHERE graph_id != 'decepticon_intake' \
+         OR workflow_revision != 'intake-v1' OR initial_model_route = ''",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if invalid_turns != 0 || invalid_conversations != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid intake state or conversation binding".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -254,6 +369,7 @@ async fn verify_columns(
         "messages" => "PRAGMA table_info(messages)",
         "intake_turns" => "PRAGMA table_info(intake_turns)",
         "work_drafts" => "PRAGMA table_info(work_drafts)",
+        "intake_conversations" => "PRAGMA table_info(intake_conversations)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),

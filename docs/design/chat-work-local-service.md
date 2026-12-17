@@ -105,16 +105,18 @@ drafts independently of submitted turns: it never submits or clears them
 automatically.
 
 Only existing works use these routes. The unsaved **New work** composer and
-browser preview are outside this contract. The #1525 draft currently uses
-renderer storage; the contract above is the native adoption seam, not a claim
-that the existing package calls these endpoints. Bundle the updated
-`work_server` when adopting it. The database upgrades in place, preserving
-works and turns; older binaries cannot open the upgraded index.
+browser preview are outside this contract. The native Tauri package uses these endpoints through the same-user local
+transport. The database upgrades to schema v4 in place, preserving works,
+turns, and v3 work drafts; older binaries cannot open the upgraded index.
 
-This stage records pending turns. It does not call a model, claim a turn, or
-write a model reply. A later intake worker must make a durable claim before
-invocation and mark interrupted execution uncertain instead of replaying it
-automatically.
+When the owned `work_server` has a configured Decepticon model, provisioning
+or submitting a turn schedules the tool-free intake graph. The worker claims
+the turn before invocation, stores the assistant reply with `completed`, and
+marks interrupted claimed turns `uncertain` at startup. A model setup error
+leaves the turn pending. Uncertain or blocked turns stop automatic dispatch;
+the service never silently retries a possibly completed call. The graph reads
+the bounded saved work transcript and cannot approve RoE or create a sandbox.
+The native host still needs to present model setup and turn status clearly.
 
 This service does not set RoE, approve a target, start an agent, create an
 OpenShell sandbox, or grant tool execution. A later desktop host integration
