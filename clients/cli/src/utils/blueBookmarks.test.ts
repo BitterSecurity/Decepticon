@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { chmodSync, copyFileSync, linkSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -23,7 +23,7 @@ function firstSnapshot(directory: string): string {
   return join(directory, readdirSync(directory).sort()[0]);
 }
 
-it("saves only private IDs, persists across reopen, and removes without affecting other IDs", () => {
+it.skipIf(process.platform === "win32")("saves only private IDs, persists across reopen, and removes without affecting other IDs", () => {
   const scope = blueBookmarkScope()!;
   setBlueBookmark(scope, "incident-a", true);
   if (process.platform !== "win32") expect(statSync(firstSnapshot(scope.path)).mode & 0o777).toBe(0o600);
@@ -34,7 +34,7 @@ it("saves only private IDs, persists across reopen, and removes without affectin
   expect([...readBlueBookmarks(blueBookmarkScope()!)]).toEqual(["incident-b"]);
 });
 
-it("isolates same-name workspaces and refuses a valid bookmark file copied across them", () => {
+it.skipIf(process.platform === "win32")("isolates same-name workspaces and refuses a valid bookmark file copied across them", () => {
   const first = blueBookmarkScope()!;
   setBlueBookmark(first, "incident-a", true);
   vi.stubEnv("DECEPTICON_WORKSPACE_PATH", join(root, "workspace-b"));
@@ -67,7 +67,7 @@ it.skipIf(process.platform === "win32")("never reads linked or nonprivate bookma
   rmSync(snapshot);
   symlinkSync(join(root, "missing.json"), snapshot);
   expect(() => setBlueBookmark(scope, "incident-b", true)).toThrow("unsafe");
-  rmSync(snapshot);
+  unlinkSync(snapshot);
   linkSync(other, snapshot);
   expect(() => readBlueBookmarks(scope)).toThrow("unsafe");
   expect(() => setBlueBookmark(scope, "incident-b", true)).toThrow("it was not changed");
@@ -81,7 +81,7 @@ it.skipIf(process.platform === "win32")("never reads linked or nonprivate bookma
   expect(() => setBlueBookmark(scope, "incident-b", true)).toThrow("unsafe");
 });
 
-it.each(["{invalid json", JSON.stringify({ version: 1, revision: 1, scope: "unknown", ids: "incident-a" }), "x".repeat(33_000)])(
+it.skipIf(process.platform === "win32").each(["{invalid json", JSON.stringify({ version: 1, revision: 1, scope: "unknown", ids: "incident-a" }), "x".repeat(33_000)])(
   "does not silently reset a malformed bookmark file (%#)", (contents) => {
     const scope = blueBookmarkScope()!;
     setBlueBookmark(scope, "incident-a", true);
@@ -91,6 +91,47 @@ it.each(["{invalid json", JSON.stringify({ version: 1, revision: 1, scope: "unkn
     expect(() => setBlueBookmark(scope, "incident-a", false)).toThrow("it was not changed");
     expect(readFileSync(snapshot, "utf8")).toBe(contents);
   });
+
+function expectPrivacyRefusal(): void {
+  const scope = blueBookmarkScope()!;
+  expect(() => readBlueBookmarks(scope)).toThrow("private ownership cannot be verified");
+  expect(() => setBlueBookmark(scope, "incident-a", true)).toThrow("private ownership cannot be verified");
+  expect(() => setBlueBookmark(scope, "incident-a", false)).toThrow("private ownership cannot be verified");
+  expect(existsSync(scope.path)).toBe(false);
+
+  mkdirSync(scope.path, { recursive: true });
+  const existing = join(scope.path, "0000000000000001.json");
+  writeFileSync(existing, "existing private data");
+  expect(() => readBlueBookmarks(scope)).toThrow("private ownership cannot be verified");
+  expect(() => setBlueBookmark(scope, "incident-a", true)).toThrow("private ownership cannot be verified");
+  expect(() => setBlueBookmark(scope, "incident-a", false)).toThrow("private ownership cannot be verified");
+  expect(readFileSync(existing, "utf8")).toBe("existing private data");
+  expect(readdirSync(scope.path)).toEqual(["0000000000000001.json"]);
+}
+
+it("refuses persistent operations under the Windows policy", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(process, "platform")!;
+  try {
+    Object.defineProperty(process, "platform", { ...descriptor, value: "win32" });
+    expectPrivacyRefusal();
+  } finally {
+    Object.defineProperty(process, "platform", descriptor);
+  }
+});
+
+it.skipIf(process.platform !== "win32")("refuses persistent operations on native Windows", () => {
+  expectPrivacyRefusal();
+});
+
+it.skipIf(process.platform === "win32")("refuses persistent operations when the owner cannot be determined", () => {
+  vi.stubGlobal("process", new Proxy(process, {
+    get(target, key, receiver) {
+      return key === "getuid" ? undefined : Reflect.get(target, key, receiver);
+    },
+  }));
+  try { expectPrivacyRefusal(); }
+  finally { vi.unstubAllGlobals(); }
+});
 
 const pausedWriter = `
 import fs from "node:fs";
@@ -172,7 +213,7 @@ it.skipIf(process.platform === "win32")("does not replace a linked entry moved i
   }
 });
 
-it("reopens a published bookmark if the writer exits before removing its staging name", async () => {
+it.skipIf(process.platform === "win32")("reopens a published bookmark if the writer exits before removing its staging name", async () => {
   const scope = blueBookmarkScope()!;
   const writer = pausePublication("incident-a", "after");
   try {
@@ -189,7 +230,7 @@ it("reopens a published bookmark if the writer exits before removing its staging
   }
 });
 
-it("reports a concurrent distinct add as a conflict and preserves both adds after retry", async () => {
+it.skipIf(process.platform === "win32")("reports a concurrent distinct add as a conflict and preserves both adds after retry", async () => {
   const scope = blueBookmarkScope()!;
   setBlueBookmark(scope, "incident-original", true);
   const first = pausePublication("incident-a");

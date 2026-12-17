@@ -59,7 +59,12 @@ remove one. If another client changes the same bookmark list concurrently,
 retry the rejected command. Older versions can remain in private local state
 after removal.
 Bookmarks store only IDs in the local CLI state directory, scoped
-to the selected engagement and workspace. The details remain in the retained
+to the selected engagement and workspace. On Windows, bookmark listing,
+saving, and removal are unavailable: the CLI cannot verify Windows ownership
+and privacy from POSIX mode bits. Existing bookmark data is not read or changed.
+The same refusal applies on other platforms if the process owner cannot be
+determined. The incident inbox and timeline remain available without bookmarks.
+The details remain in the retained
 timeline, so an ID can still be bookmarked after its details are no longer
 available locally. Reviewing or bookmarking an incident does not start a model
 turn or change the sensor configuration.

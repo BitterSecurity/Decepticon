@@ -9,7 +9,7 @@ import { CommandPicker } from "../components/CommandPicker.js";
 import { useLocalCommands } from "../hooks/useLocalCommands.js";
 import type { BlueNotification, BlueReviewState } from "../hooks/useBlueNotifications.js";
 import blueCommand from "./blue.js";
-import { groupBlueTimeline } from "./blueInbox.js";
+import { groupBlueTimeline, reviewBlueInbox } from "./blueInbox.js";
 import { localCommands } from "./local.js";
 
 let stateDir: string;
@@ -67,7 +67,7 @@ function Fixture({ state }: { state: BlueReviewState }) {
 const blueState: BlueReviewState = { status: "connected", notifications: notices, unreadCount: 5, lastSequence: 5,
   collectorStatus: "healthy", aiStatus: "healthy", error: null, acknowledge: () => {} };
 
-it("drives the inbox picker, a grouped timeline, and a saved incident after reopening", async () => {
+it.skipIf(process.platform === "win32")("drives the inbox picker, a grouped timeline, and a saved incident after reopening", async () => {
   const fetchFixture = vi.fn(async () => new Response(JSON.stringify({ latest_seq: 0, collector_available: true })));
   vi.stubGlobal("fetch", fetchFixture);
   const first = render(<Fixture state={blueState} />);
@@ -97,6 +97,26 @@ it("drives the inbox picker, a grouped timeline, and a saved incident after reop
     await vi.waitFor(() => expect(reopened.lastFrame()).toContain("No retained timeline details"));
     expect(fetchFixture).toHaveBeenCalledOnce();
   } finally { reopened.unmount(); }
+});
+
+it("keeps the incident inbox available when Windows bookmarks are unavailable", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(process, "platform")!;
+  try {
+    Object.defineProperty(process, "platform", { ...descriptor, value: "win32" });
+    const messages: string[] = [];
+    const openPicker = vi.fn();
+    reviewBlueInbox("inbox incident-a", {
+      blue: blueState, addSystemEvent: (message) => messages.push(message), openPicker,
+    });
+    expect(messages.join("\n")).toContain("private ownership cannot be verified");
+    expect(messages.join("\n")).toContain("Review pending.");
+    expect(messages.join("\n")).not.toContain("/blue bookmark incident-a");
+    expect(() => reviewBlueInbox("bookmark incident-a", {
+      blue: blueState, addSystemEvent: (message) => messages.push(message), openPicker,
+    })).toThrow("private ownership cannot be verified");
+  } finally {
+    Object.defineProperty(process, "platform", descriptor);
+  }
 });
 
 it("bounds the /alerts timeline and reports disconnected and unknown collection separately from emptiness", async () => {

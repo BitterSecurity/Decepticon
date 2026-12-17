@@ -29,9 +29,14 @@ export function blueBookmarkScope(): BookmarkScope | null {
   return { key, path: join(base, "blue-bookmarks", key) };
 }
 
+function requireBookmarkPrivacy(): void {
+  if (process.platform === "win32" || typeof process.getuid !== "function") {
+    throw new Error("Blue bookmarks are unavailable: private ownership cannot be verified on this platform.");
+  }
+}
+
 function ownerPrivate(stat: Stats): boolean {
-  const uid = process.getuid?.();
-  return uid === undefined || (stat.uid === uid && (stat.mode & 0o077) === 0);
+  return typeof process.getuid === "function" && stat.uid === process.getuid() && (stat.mode & 0o077) === 0;
 }
 
 function privateDirectory(path: string): boolean {
@@ -109,10 +114,12 @@ function readSnapshot(scope: BookmarkScope): { revision: number; ids: Set<string
 }
 
 export function readBlueBookmarks(scope: BookmarkScope): Set<string> {
+  requireBookmarkPrivacy();
   return readSnapshot(scope).ids;
 }
 
 export function setBlueBookmark(scope: BookmarkScope, id: string, saved: boolean): void {
+  requireBookmarkPrivacy();
   if (!blueIncidentId.safeParse(id).success) throw new Error("Invalid Blue incident ID.");
   const { revision, ids } = readSnapshot(scope);
   if (ids.has(id) === saved) return;
