@@ -1,4 +1,4 @@
-//! Inventory legacy checkpoints or compare one saved conversation across two local APIs.
+//! Inventory legacy checkpoints or compare one saved conversation with a thread or run binding.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env;
@@ -319,19 +319,42 @@ fn optional_binding<'a>(object: &'a Value, key: &str) -> Result<Option<&'a str>,
         .transpose()
 }
 
-type SessionScope<'a> = (&'a str, &'a str, &'a str, Option<&'a str>);
+const UNSUPPORTED_SESSION: &str =
+    "unsupported saved session: missing thread binding or verifiable saved run";
 
-fn session_scope<'a>(thread: &'a Value, state: &Value) -> Result<SessionScope<'a>, &'static str> {
+#[derive(PartialEq, Eq)]
+struct SessionScope {
+    engagement: String,
+    workspace: String,
+    title: Option<String>,
+    assistant: String,
+    historical_run: Option<(Uuid, Uuid)>,
+}
+
+#[derive(PartialEq)]
+struct SessionSnapshot {
+    thread: Value,
+    state: Value,
+    scope: SessionScope,
+    run: Option<Value>,
+}
+
+fn session_scope(thread: &Value, state: &Value) -> Result<Option<SessionScope>, &'static str> {
     let metadata = &thread["metadata"];
     let engagement = optional_binding(metadata, "engagement_name")?;
     let workspace = optional_binding(metadata, "workspace_path")?;
     let assistant = optional_binding(metadata, "assistantId")?;
     let legacy_assistant = optional_binding(metadata, "decepticon_assistant")?;
+    // Before #1564 the CLI and MCP only passed scope when creating the run.
+    // A partial application binding must not fall back to the run.
+    if (engagement, workspace, assistant, legacy_assistant) == (None, None, None, None) {
+        return Ok(None);
+    }
     let title = optional_binding(metadata, "title")?;
     let (Some(engagement), Some(workspace), Some(assistant)) =
         (engagement, workspace, assistant.or(legacy_assistant))
     else {
-        return Err("session scope is incomplete");
+        return Err(UNSUPPORTED_SESSION);
     };
     for (key, expected) in [
         ("engagement_name", Some(engagement)),
@@ -348,7 +371,99 @@ fn session_scope<'a>(thread: &'a Value, state: &Value) -> Result<SessionScope<'a
             }
         }
     }
-    Ok((engagement, workspace, assistant, title))
+    Ok(Some(SessionScope {
+        engagement: engagement.to_owned(),
+        workspace: workspace.to_owned(),
+        title: title.map(str::to_owned),
+        assistant: assistant.to_owned(),
+        historical_run: None,
+    }))
+}
+
+fn saved_uuid(value: &Value) -> Option<Uuid> {
+    Uuid::parse_str(value.as_str()?)
+        .ok()
+        .filter(|id| !id.is_nil())
+}
+
+fn run_scope(thread: &Value, state: &Value, run: &Value, run_id: Uuid) -> Option<SessionScope> {
+    let thread_id = saved_uuid(&thread["thread_id"])?;
+    let thread_metadata = &thread["metadata"];
+    let state_metadata = &state["metadata"];
+    let values = &state["values"];
+    let graph = nonblank(&state_metadata["graph_id"])?;
+    let assistant = saved_uuid(&run["assistant_id"])?;
+    let engagement = nonblank(&values["engagement_name"])?;
+    let workspace = nonblank(&values["workspace_path"])?;
+    let title = optional_binding(thread_metadata, "title").ok()?;
+    let input = &run["kwargs"]["input"];
+    let config = &run["kwargs"]["config"];
+    let configurable = &config["configurable"];
+
+    // The latest checkpoint must identify the successful run on this exact thread.
+    if run["status"] != "success" || configurable["graph_id"] != graph {
+        return None;
+    }
+    let ids = [
+        ("thread_id", thread_id),
+        ("run_id", run_id),
+        ("assistant_id", assistant),
+    ];
+    for (key, expected) in ids {
+        if saved_uuid(&run[key])? != expected || saved_uuid(&state_metadata[key])? != expected {
+            return None;
+        }
+    }
+    for source in [input, configurable, state_metadata] {
+        if source["engagement_name"] != engagement || source["workspace_path"] != workspace {
+            return None;
+        }
+    }
+    // Reject other recorded bindings that disagree with the checkpoint or run.
+    for source in [
+        thread_metadata,
+        state_metadata,
+        values,
+        input,
+        configurable,
+        &run["metadata"],
+        &config["metadata"],
+    ] {
+        for (key, expected) in ids {
+            if let Some(value) = source.get(key)
+                && saved_uuid(value)? != expected
+            {
+                return None;
+            }
+        }
+        for (key, expected) in [
+            ("graph_id", Some(graph)),
+            ("engagement_name", Some(engagement)),
+            ("workspace_path", Some(workspace)),
+            ("title", title),
+        ] {
+            if let Some(actual) = optional_binding(source, key).ok()?
+                && Some(actual) != expected
+            {
+                return None;
+            }
+        }
+        for alias in ["assistantId", "decepticon_assistant"] {
+            if let Some(value) = source.get(alias)
+                && value.as_str() != Some(graph)
+                && saved_uuid(value) != Some(assistant)
+            {
+                return None;
+            }
+        }
+    }
+    Some(SessionScope {
+        engagement: engagement.to_owned(),
+        workspace: workspace.to_owned(),
+        title: title.map(str::to_owned),
+        assistant: graph.to_owned(),
+        historical_run: Some((assistant, run_id)),
+    })
 }
 
 fn message_role(value: &Value) -> Option<&'static str> {
@@ -461,7 +576,23 @@ async fn verify_saved_session(legacy: &str, target: &str, id: &str) -> Result<Va
         let thread = get_json(&client, Method::GET, base, &thread_path, None, label).await?;
         let state = get_json(&client, Method::GET, base, &state_path, None, label).await?;
         check_snapshot(&thread, &state, id).map_err(|cause| format!("{label}: {cause}"))?;
-        Ok::<_, String>((thread, state))
+        let (scope, run) = if let Some(scope) = session_scope(&thread, &state)? {
+            (scope, None)
+        } else {
+            let run_id = saved_uuid(&state["metadata"]["run_id"]).ok_or(UNSUPPORTED_SESSION)?;
+            let run_path = format!("{thread_path}/runs/{run_id}");
+            let run = get_json(&client, Method::GET, base, &run_path, None, label)
+                .await
+                .map_err(|error| format!("cannot verify saved run: {error}"))?;
+            let scope = run_scope(&thread, &state, &run, run_id).ok_or(UNSUPPORTED_SESSION)?;
+            (scope, Some(run))
+        };
+        Ok::<_, String>(SessionSnapshot {
+            thread,
+            state,
+            scope,
+            run,
+        })
     };
     let original = read(&legacy, "legacy session").await?;
     let upgraded = read(&target, "Quantum session").await?;
@@ -471,19 +602,12 @@ async fn verify_saved_session(legacy: &str, target: &str, id: &str) -> Result<Va
     {
         return Err("saved session changed while reading".into());
     }
-    compare_conversations(&original, &upgraded)
-}
-
-fn compare_conversations(
-    (legacy_thread, legacy_state): &(Value, Value),
-    (target_thread, target_state): &(Value, Value),
-) -> Result<Value, String> {
-    if session_scope(legacy_thread, legacy_state)? != session_scope(target_thread, target_state)? {
+    if original.scope != upgraded.scope {
         return Err("saved session scope mismatch".into());
     }
     // Preserve message order and metadata, including fields hidden by the transcript view.
-    let legacy_messages = &legacy_state["values"]["messages"];
-    let target_messages = &target_state["values"]["messages"];
+    let legacy_messages = &original.state["values"]["messages"];
+    let target_messages = &upgraded.state["values"]["messages"];
     if !legacy_messages
         .as_array()
         .is_some_and(|messages| readable_conversation(messages))
