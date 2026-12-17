@@ -14,8 +14,8 @@ style-only checks run locally in pre-commit instead of burning CI minutes.
 | `ci.yml` | PR + push to `main` | Build/test gate: lint, types, tests, web build, CLI/launcher smoke, Docker builds, workflow lint. The five required checks live here. |
 | `security.yml` | PR + push + weekly | Consolidated security: CodeQL, Semgrep, Trivy, TruffleHog, dependency review. All findings land in the Security tab as SARIF. |
 | `scorecard.yml` | Weekly + push | OpenSSF Scorecard — supply-chain posture. |
-| `release.yml` | tag `v*` | PyPI (OIDC trusted publishing), Go launcher binaries, multi-arch signed+SBOM container images. |
-| `release-recover.yml` | manual | Re-verify images and promote a partially-published release. |
+| `release.yml` | Tag `v*`, then manual dispatch on the tag | Build the draft candidate, then verify and publish the approved artifacts. |
+| `release-recover.yml` | Manual | Retry failed jobs from the original manual publication run. |
 
 ## `ci.yml` — the gate
 

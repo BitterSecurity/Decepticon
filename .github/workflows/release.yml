@@ -3,6 +3,20 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: "Successful candidate build run ID for the selected tag"
+        required: true
+        type: string
+      candidate_sha256:
+        description: "SHA-256 of the qualified release-candidate.txt"
+        required: true
+        type: string
+
+concurrency:
+  group: oss-release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write   # required for sbom-action to attach SBOMs to release assets
@@ -11,23 +25,12 @@ permissions:
   attestations: write
 
 jobs:
-  # Publish all three workspace wheels (decepticon-core, decepticon,
-  # decepticon-sdk) to PyPI via Trusted Publishing (OIDC). Lockstep
-  # release per spec §13.1 — all three share one version string and
-  # publish in one job so the dependency closure is consistent.
-  #
-  # PyPI side requires a Trusted Publisher config per project on
-  # pypi.org before the first successful publish:
-  #   - decepticon-core  -> repo BitterSecurity/Decepticon, workflow release.yml
-  #   - decepticon       -> same
-  #   - decepticon-sdk   -> same
-  # See: https://docs.pypi.org/trusted-publishers/
-  publish-pypi:
-    name: Publish three workspace wheels to PyPI
+  build-python:
+    name: Build candidate wheels and sdists
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    environment: pypi-release
     permissions:
-      id-token: write   # PyPI Trusted Publishing (OIDC) — no API token
+      contents: read
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -41,22 +44,7 @@ jobs:
           version: "0.13.14"
 
       - name: Stamp version from the tag across the workspace
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          # All four pyprojects share one version string per spec §13.1
-          # (lockstep release). Root umbrella stays at the sentinel since
-          # it doesn't ship as a wheel, but stamping it keeps uv build
-          # invariants happy.
-          sed -i 's/^version = "[^"]*"/version = "'"$version"'"/' \
-              pyproject.toml \
-              packages/decepticon-core/pyproject.toml \
-              packages/decepticon/pyproject.toml \
-              packages/decepticon-sdk/pyproject.toml
-          sed -i 's/"decepticon-core"/"decepticon-core=='"$version"'"/' \
-              packages/decepticon/pyproject.toml \
-              packages/decepticon-sdk/pyproject.toml
-          sed -i 's/"decepticon"/"decepticon=='"$version"'"/' \
-              packages/decepticon-sdk/pyproject.toml
+        run: bash scripts/stamp-python-release.sh
 
       - name: Build three workspace wheels + sdists
         run: |
@@ -67,24 +55,19 @@ jobs:
           #   dist/decepticon_sdk-<v>-py3-none-any.whl   + .tar.gz
           uv build --all-packages
 
-      - name: Publish to PyPI (all three wheels atomically)
-        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
+      - name: Store candidate Python distributions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          # Idempotent re-runs: if a version is already on PyPI (e.g. a
-          # partial-failure re-tag after Docker jobs needed to rebuild),
-          # skip the upload instead of failing the workflow. PyPI itself
-          # still forbids overwriting an existing version's files.
-          skip-existing: true
-          # ``dist/`` carries wheels + sdists for all three packages — the
-          # gh-action-pypi-publish step uploads every artifact found there
-          # in one transaction.
-          packages-dir: dist
+          name: python-dist
+          path: dist/*
+          if-no-files-found: error
 
   # Source-tree version fields (pyproject.toml, package.json) carry a "0.0.0"
   # sentinel — the real release version is stamped into images at Docker
   # build time via --build-arg VERSION=<tag>. No pre-tag sync step needed.
   launcher:
     name: Build Go launcher binaries
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:
@@ -140,6 +123,7 @@ jobs:
   # their Kali base + ~25-package apt layers are too slow under QEMU.
   docker:
     name: Build & push ${{ matrix.image }}
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: pypi-release
     strategy:
@@ -303,6 +287,7 @@ jobs:
   # docker-heavy-merge.
   docker-heavy:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
+    if: github.event_name == 'push'
     environment: pypi-release
     strategy:
       fail-fast: false
@@ -473,120 +458,85 @@ jobs:
           name: sbom-${{ matrix.image }}
           path: sbom-${{ matrix.image }}.cdx.json
 
-  # Atomic release gate. Waits until every Docker image AND the launcher
-  # binaries are pushed, verifies each :<version> manifest exists on GHCR,
-  # then promotes :<version> → channel tags (:stable for finals, :latest
-  # for all) and flips the GitHub release from draft → published. Until
-  # this job succeeds:
-  #   - GitHub `releases/latest` keeps returning the previous version, so
-  #     the launcher's stable channel never points at images mid-push.
-  #   - The channel tags are not moved, so a `${DECEPTICON_VERSION:-stable}`
-  #     fallback keeps resolving to the previous (working) release.
-  publish-release:
-    name: Verify images & publish release
-    needs: [launcher, docker, docker-heavy-merge]
+  stage-candidate:
+    name: Record candidate artifacts
+    needs: [build-python, launcher, docker, docker-heavy-merge]
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: python-dist
+          path: dist
 
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+      - name: Attach candidate records to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_RUN: ${{ github.run_id }}
+        run: bash scripts/release-candidate.sh stage
+
+  # The Trusted Publisher stays on release.yml. Dispatch on the exact tag
+  # only after qualifying the draft artifacts; never rebuild during publication.
+  publish-pypi:
+    name: Verify candidate & publish to PyPI
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: pypi-release
+    permissions:
+      actions: read
+      contents: write # GitHub only lists draft releases for callers with push access
+      id-token: write
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Require a successful build for the selected tag
+        run: bash scripts/release-candidate.sh verify-run
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: python-dist
+          path: dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.candidate_run }}
+
+      - name: Verify the qualified artifacts before publishing
+        run: bash scripts/release-candidate.sh verify
+
+      - name: Publish candidate distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
+        with:
+          skip-existing: true
+          packages-dir: dist
+
+  publish-release:
+    name: Verify distribution & publish release
+    needs: publish-pypi
+    concurrency:
+      group: oss-release-channel-promotion
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: pypi-release
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: docker/login-action@c94ce9fb468520275223c573574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
 
-      - name: Extract version from tag
-        id: version
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          if [[ "${version}" == *-* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Verify all version-tagged images exist on GHCR
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-          )
-          for img in "${images[@]}"; do
-            ref="ghcr.io/bittersecurity/${img}:${VERSION}"
-            echo "Verifying ${ref}"
-            docker buildx imagetools inspect "${ref}" >/dev/null
-          done
-
-      # Channel tags (Claude-Code-style soak model; see
-      # docs/update-channels.md). Both channels are FINAL-only:
-      #   :latest — newest FINAL release, moved here immediately on every
-      #             final release (this step).
-      #   :stable — newest FINAL release that has baked >= the soak window;
-      #             moved separately by the scheduled `promote-stable.yml`
-      #             workflow, NOT here.
-      # Pre-releases move neither tag (the channels never auto-select them).
-      - name: Promote :<version> → :latest (final releases only)
-        if: steps.version.outputs.prerelease != 'true'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-          )
-          for img in "${images[@]}"; do
-            src="ghcr.io/bittersecurity/${img}:${VERSION}"
-            dst="ghcr.io/bittersecurity/${img}:latest"
-            echo "Promoting ${src} → ${dst}"
-            docker buildx imagetools create --tag "${dst}" "${src}"
-          done
-
-      - name: Attach digest-pinned image manifest
+      - name: Verify PyPI and publish the approved candidate
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-          )
-          : > image-digests.txt
-          for img in "${images[@]}"; do
-            ref="ghcr.io/bittersecurity/${img}:${VERSION}"
-            digest="$(docker buildx imagetools inspect "${ref}" --format '{{.Manifest.Digest}}')"
-            [[ "${digest}" =~ ^sha256:[[:xdigit:]]{64}$ ]]
-            printf '%s@%s\n' "${ref}" "${digest}" >> image-digests.txt
-          done
-          gh release upload "v${VERSION}" image-digests.txt --clobber
-
-      - name: Publish GitHub release (undraft)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release edit "v${{ steps.version.outputs.version }}" \
-            --draft=false \
-            --prerelease=${{ steps.version.outputs.prerelease }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+        run: bash scripts/release-candidate.sh publish

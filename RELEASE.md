@@ -76,38 +76,47 @@ authorization to publish; follow the user's or maintainer's actual release scope
    changes, verify fresh startup and same-volume restart/upgrade, preserving saved
    engagement/conversation data. Blue/MCP/plugin changes need their affected real
    boundary covered; do not represent an unconfigured component as verified.
-5. **Candidate distribution.** Before approving the final publish job, download
-   that run's candidate launcher, verify its checksum/version, and repeat the
-   product smoke test with its versioned images. Record actual service health,
-   CLI connection and changed behavior. Local source builds and mocks complement
-   this check; they do not replace the distribution test. Retain terminal/log or
-   screenshot evidence without credentials, tokens or private target data.
-6. **Publication readiness.** Verify all three PyPI packages, launcher assets,
-   config and skill checksums, seven image versions/platforms, image digests and
-   image signing/SBOM job results. Review any attestation warning explicitly;
-   attach evidence of what succeeded and what did not. Do not bypass failed
-   gates. Drafts/tags alone are not a release.
+5. **Candidate distribution.** Download the candidate launcher from the draft,
+   verify its checksum/version, and repeat the product smoke test with the
+   versioned images and digests in that candidate. Record actual service health,
+   CLI connection and changed behavior. Source builds and mocks do not replace
+   this check. Keep evidence free of credentials, tokens and private target data.
+6. **Publication readiness.** Verify the candidate's three wheels and sdists,
+   launcher assets, config and skill checksums, seven image versions/platforms,
+   digests and image signing/SBOM results. Review attestation warnings explicitly.
+   Record the successful candidate run ID and the SHA-256 of the downloaded
+   `release-candidate.txt` with the qualification evidence. Drafts/tags alone
+   are not a release.
 
 ## 4. Publication and change history
 
 1. Do not hand-edit [CHAGELOG.md](CHAGELOG.md) in feature PRs. Run
    `python3 scripts/changelog/sync.py` in this release PR or a dedicated sync PR;
    it adds missing merged PRs under Unreleased and preserves prior history.
-2. Record the selected SHA and version rationale. Tag only after pre-tag gates:
+2. Record the selected SHA and version rationale. Tag only after the source gates
+   pass and a maintainer authorizes building a candidate:
    ```bash
    git tag -a vX.Y.Z <verified-main-sha> -F <reviewed-release-notes-file>
    git push origin refs/tags/vX.Y.Z
    ```
-   The tag starts [release.yml](.github/workflows/release.yml). Tagging is itself
-   the publish authorization — the `pypi-release` environment no longer requires
-   manual reviewer approval (retired 2026-10-28; the environment stays for PyPI
-   Trusted Publishing and its branch policy), so tag only after the pre-tag
-   gates above pass.
-3. Keep GitHub's release draft until candidate-artifact verification and all
-   publication gates succeed. Verify the PyPI job separately: the current
-   `publish-release` dependency list waits for Docker/launcher jobs, **not PyPI**.
-   Publishing wheels happens before GitHub undraft; distribution across PyPI,
-   GHCR and GitHub is not a cross-registry atomic transaction.
+   The tag starts the candidate build in [release.yml](.github/workflows/release.yml).
+   It builds the launcher, version-tagged images and a `python-dist` Actions
+   artifact. It leaves a draft with `image-digests.txt` and `release-candidate.txt`;
+   it does not publish to PyPI, move channels or undraft.
+3. Once the downloaded artifacts pass qualification, authorize publication by
+   dispatching that same workflow **on the immutable tag**, not `main`:
+   ```bash
+   gh workflow run release.yml --ref "v$VERSION" \
+     -f "candidate_run=$CANDIDATE_RUN" -f "candidate_sha256=$CANDIDATE_SHA256"
+   ```
+   Use the successful build run ID and the approved manifest SHA-256 from step 6
+   of the gates above. The dispatch verifies the tag/commit and artifact bytes,
+   checks any existing PyPI files against the candidate before uploading, and
+   verifies the full published file set before promoting final images and
+   undrafting. Final promotion is serialized across versions and rejects a
+   candidate older than a published final. Do not dispatch from an older tag
+   that lacks the candidate workflow. Publication across PyPI, GHCR and GitHub
+   is not atomic.
 4. Publish reviewed release notes: highlights, fixes, breaking/upgrade notes,
    known limitations, PR links and measured verification. Confirm actual public
    release metadata and downloadable assets. Never announce success from a tag
@@ -151,11 +160,12 @@ Do not shorten the seven-day floor to expedite a hotfix; users can opt into late
 - Failed pre-publication builds remain incomplete, not released. Investigate the
   failing job. Retry transient failures at the same tag/SHA; source changes go
   through a corrected PR and a new version, never a moved tag.
-- [release-recover.yml](.github/workflows/release-recover.yml) only verifies existing
-  images, optionally promotes latest and undrafts an existing release. It does
-  **not** build missing images or verify PyPI/checksums/digest assets. Manually
-  satisfy those checks and the same local product gates before using it. Never
-  promote a preview to latest, even though its input is manually selectable.
+- For a failed manual publication, rerun its failed jobs with the same inputs,
+  either from the original run or via
+  [release-recover.yml](.github/workflows/release-recover.yml). Recovery accepts
+  that failed publication run ID, not an arbitrary version, and cannot
+  independently move channel tags. If artifacts change, stop and qualify the
+  exact candidate again. Never overwrite a published distribution.
 - Moving multiple registry channel tags is sequential, not transactional. If
   promotion fails partway, retain the draft, verify every image and recover the
   intended channel set. A retry must not obscure an artifact mismatch.
@@ -172,11 +182,13 @@ Do not shorten the seven-day floor to expedite a hotfix; users can opt into late
 
 | Job | Output |
 | --- | --- |
-| `publish-pypi` | Three versioned wheels and sdists through Trusted Publishing. |
+| `build-python` | Three versioned candidate wheels and sdists in the `python-dist` artifact. |
 | `launcher` | Six platform binaries, draft release, binary/config/agent-skill checksums. |
 | `docker` | Multi-arch LiteLLM, LangGraph, CLI and Skillogy. |
 | `docker-heavy` / `docker-heavy-merge` | Native amd64/arm64 sandbox and c2-sliver; REA amd64. |
-| `publish-release` | Verify seven images, promote final `:latest`, attach `image-digests.txt`, undraft. |
+| `stage-candidate` | Attach the image-digest manifest and candidate record to the draft. |
+| `publish-pypi` | Verify the approved candidate and upload its prebuilt distributions through Trusted Publishing. |
+| `publish-release` | Match published PyPI digests and image manifests, promote final `:latest`, undraft. |
 | `promote-stable.yml` | Promote the newest age-eligible final to `:stable`, separately. |
 
 Images are signed with Cosign and have CycloneDX SBOM jobs. Consult workflow

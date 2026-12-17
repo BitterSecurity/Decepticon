@@ -1,7 +1,7 @@
 # Moves the GHCR :stable channel tag to the newest FINAL release that has
 # "baked" on the latest channel for at least the soak window (Claude-Code-
-# style soak model — see docs/update-channels.md). The on-tag release
-# workflow only moves :latest (immediately); :stable lags by the soak.
+# style soak model — see docs/update-channels.md). The release
+# publication workflow moves :latest after approval; :stable lags by the soak.
 #
 # Runs daily and on demand. Idempotent: re-pointing :stable to the same
 # version is a no-op cost-wise.
