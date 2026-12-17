@@ -69,7 +69,7 @@ jobs:
           print('Blue graph registered:', graphs['autobot'])
           PY
           curl -fsS -X POST -H 'Content-Type: application/json' \
-            -d '{}' http://127.0.0.1:2024/assistants/search \
+            -d '{"graph_id":"autobot","limit":1}' http://127.0.0.1:2024/assistants/search \
             > /tmp/decepticon-blue-assistants.json
           python - <<'PY'
           import json
