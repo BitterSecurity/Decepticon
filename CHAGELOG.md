@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(work\): persist independent composer drafts on current main ([PR #1633](https://github.com/BitterSecurity/Decepticon/pull/1633)).
 - fix\(havoc\): qualify private non-root teamserver startup ([PR #1630](https://github.com/BitterSecurity/Decepticon/pull/1630)).
 - feat\(desktop\): add native Work shell with protected service attach ([PR #1629](https://github.com/BitterSecurity/Decepticon/pull/1629)).
 - feat\(work\): add protected local attach on current main ([PR #1627](https://github.com/BitterSecurity/Decepticon/pull/1627)).
