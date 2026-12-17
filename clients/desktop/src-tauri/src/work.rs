@@ -27,7 +27,7 @@ pub(crate) struct WorkRuntime {
     review: Mutex<HashMap<String, ReviewContext>>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 struct ExpectedTurn {
     id: String,
     sequence: i64,
@@ -472,7 +472,13 @@ fn verified_candidate(
 }
 
 impl WorkRuntime {
-    async fn capture_review(&self, id: &str, stale: bool) -> Result<ReviewView, String> {
+    async fn capture_review(
+        &self,
+        id: &str,
+        stale: bool,
+        displayed_turn: Option<&ExpectedTurn>,
+    ) -> Result<ReviewView, String> {
+        self.review.lock().await.remove(id);
         let mut turns = Vec::new();
         let mut after = 0;
         loop {
@@ -493,6 +499,12 @@ impl WorkRuntime {
             turns.extend(page);
         }
         let turn = completed_context_turn(&turns);
+        if !stale && !displayed_matches_context(turn.as_ref(), displayed_turn) {
+            *self.pinned.lock().await = None;
+            return Err(
+                "RoE context changed. Refresh the conversation before reviewing scope.".into(),
+            );
+        }
         let candidate_wire: Option<RoeCandidateWire> = match self
             .request(Method::GET, &work_path(id, "/roe-candidates/latest")?, None)
             .await
@@ -535,12 +547,22 @@ fn completed_context_turn(turns: &[IntakeTurnView]) -> Option<ExpectedTurn> {
     })
 }
 
+fn displayed_matches_context(
+    context: Option<&ExpectedTurn>,
+    displayed: Option<&ExpectedTurn>,
+) -> bool {
+    context.is_none() || context == displayed
+}
+
 #[tauri::command]
 pub(crate) async fn work_roe_open(
     runtime: State<'_, WorkRuntime>,
     id: String,
+    displayed_turn: Option<ExpectedTurn>,
 ) -> Result<ReviewView, String> {
-    runtime.capture_review(&id, false).await
+    runtime
+        .capture_review(&id, false, displayed_turn.as_ref())
+        .await
 }
 
 #[tauri::command]
@@ -576,7 +598,7 @@ pub(crate) async fn work_roe_propose(
             Err(error) if error.starts_with("RoE context changed.") => {
                 *runtime.pinned.lock().await = None;
                 if let Some(review) = runtime.review.lock().await.get_mut(&id) { review.stale = true; }
-                let _ = runtime.capture_review(&id, true).await;
+                let _ = runtime.capture_review(&id, true, None).await;
                 return Err(error);
             }
             Err(error) => return Err(error),
@@ -794,5 +816,20 @@ mod roe_tests {
                 .map(|item| (item.id.as_str(), item.version)),
             Some(("candidate-2", 2))
         );
+    }
+
+    #[test]
+    fn initial_empty_and_older_transcripts_cannot_pin_completed_context() {
+        let latest = ExpectedTurn {
+            id: "turn-3".into(),
+            sequence: 3,
+        };
+        let older = ExpectedTurn {
+            id: "turn-2".into(),
+            sequence: 2,
+        };
+        assert!(!displayed_matches_context(Some(&latest), None));
+        assert!(!displayed_matches_context(Some(&latest), Some(&older)));
+        assert!(displayed_matches_context(Some(&latest), Some(&latest)));
     }
 }
