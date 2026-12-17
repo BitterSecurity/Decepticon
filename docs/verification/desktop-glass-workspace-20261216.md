@@ -14,6 +14,14 @@ This visual change sits on the proposed desktop Browser stack (`#1454`). It chan
 - Keyboard follow-up at a 1536 × 864 desktop viewport: Day + ArrowRight selected and focused Dusk and persisted `dusk`. File → Works focused Close works; Escape closed the drawer and returned focus to File. View → Findings left focus on View after switching; Help → Work details focused the details panel and Escape returned focus to Help. File → New work focused the new message field. Edit → Select all selected the three typed characters and left focus in the message field.
 
 The preview uses synthetic browser-only data. It does not measure a live model, OpenShell sandbox, Obscura capture, or packaged Tauri executable. The existing Rust and native checks for the underlying Browser stack are recorded in its own verification document.
-Manul's habitat photo has no clear provenance in the inspected repository history, so this branch uses an owned CSS day/dusk/night scene. The screen geometry and interactions are closer to Manul; the photo and native window caption remain visual parity gaps.
+The Manul repository records the source and Unsplash license for Petr Slováček's Hamnøy photograph. This branch now bundles an unchanged copy and its provenance beside the desktop source. Day, dusk, and night use that one photograph with separate color overlays, preserving the location during a phase change. No image request goes to Unsplash at runtime. The Manul character art was not copied; Decepticon's coordinator remains the avatar.
+
+## Photographic habitat follow-up, 2026-12-17
+
+- Source and copy SHA-256 matched: `c2d500104df2890de9629934ccab7aac70149bfb009984f3b580a3503f093b10`. The source is [Petr Slováček's free Unsplash photo](https://unsplash.com/photos/a-snowy-landscape-with-a-mountain-in-the-background-9Ma7ayGLJO8), used under the [Unsplash License](https://unsplash.com/license). The source metadata is retained in `clients/desktop/src/assets/backgrounds/hamnoy-blue-hour.provenance.json`.
+- `npm run typecheck --workspace=@decepticon/desktop` and `git diff --check` passed. No native package or production build ran because C: remained below the shared build slot's 5 GiB floor.
+- Ego Lite browser preview verified the local photo URL and all three phase selections. Final 907 × 700 screenshots: `C:\Users\catow\Pictures\Screenshots\decepticon-habitat-photo-day-final-20261217.png` and `decepticon-habitat-photo-night-907-final-20261217.png`. The night capture waited for the layer's computed opacity to reach 1. The Day panel background computed to `rgba(32, 39, 43, 0.58)`, which leaves the photo visible behind the white chat text. Forced-colors emulation computed the photo layer as `display: none`. A 1536 × 864 follow-up hit an Ego screenshot frame timeout, so final visual verification is limited to 907 × 700. The preview uses synthetic data and does not validate Tauri or OpenShell.
+
+The native window caption remains a visual parity gap.
 
 The repository's merged no-hand-edit changelog policy is followed: this UI branch does not edit `CHAGELOG.md` relative to its stacked Browser base.
