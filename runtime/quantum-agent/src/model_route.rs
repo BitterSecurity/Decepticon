@@ -1,5 +1,3 @@
-//! One trusted model route decision for the API and Work service.
-
 use std::collections::BTreeMap;
 
 use crate::{
