@@ -45,6 +45,22 @@ Blue-owned configuration; `--confirm` materializes it. The Python configuration
 adapter loads `autobot.bluecell.engagement_config` and reports an install hint
 when AutoBot is unavailable. Existing reviewed configuration is not overwritten.
 
+## Incident inbox
+
+In Blue mode, `/blue inbox` groups the retained notifications by incident and
+opens the latest updates in time order. The inbox distinguishes no retained
+updates from an unavailable monitor or observation gap. `/alerts` still opens
+the retained timeline. The inbox is not a complete query of incident history;
+`/blue incidents` lists the incidents stored by the monitor.
+
+Use `/blue bookmark <incident-id>` to save a retained incident,
+`/blue bookmarks` to reopen saved IDs, and `/blue unbookmark <incident-id>` to
+remove one. Bookmarks store only IDs in the local CLI state directory, scoped
+to the selected engagement and workspace. The details remain in the retained
+timeline, so an ID can still be bookmarked after its details are no longer
+available locally. Reviewing or bookmarking an incident does not start a model
+turn or change the sensor configuration.
+
 ## Evidence and limits
 
 The proxy sees traffic routed through its listener; target log sources only
