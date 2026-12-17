@@ -209,6 +209,15 @@ service, rotate credentials, or print secret values. Authentication presence doe
 not establish that a remote provider login remains valid. A failed required check
 returns a nonzero exit status; optional unavailable components do not.
 
+Run `decepticon doctor --share` to preview a support report, or add `--json`
+for its structured form. Neither saves nor uploads the report. Both omit
+probe messages, recovery commands, paths, endpoints, credentials, and
+engagement or session data. The report lists check outcomes and observable
+core container states, image IDs, OOM exits, and configured memory limits
+for the selected stack. Unknown values are not proof of health. Model
+configuration presence is separate from provider response, which is not
+tested. `--share` cannot be combined with `--deep` or `--engagement`.
+
 The `langgraph` check verifies host-side `GET /ok` and then
 `POST /assistants/search` for an exact `graph_id: decepticon` registration.
 Docker's internal healthcheck only verifies `/ok` inside its container. A healthy
