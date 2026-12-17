@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(ci\): block critical Trivy filesystem and config findings ([PR #1547](https://github.com/BitterSecurity/Decepticon/pull/1547)).
 - fix\(ci\): pin actionlint runner image ([PR #1549](https://github.com/BitterSecurity/Decepticon/pull/1549)).
 - fix\(ci\): detect all Docker image inputs and Compose variants ([PR #1544](https://github.com/BitterSecurity/Decepticon/pull/1544)).
 - fix\(opplan\): resolve quoted objective positions in both runtimes ([PR #1509](https://github.com/BitterSecurity/Decepticon/pull/1509)).
