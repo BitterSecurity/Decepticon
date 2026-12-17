@@ -53,5 +53,11 @@ button,textarea{font:inherit}button{cursor:pointer}
 .roe-candidate{border-top:1px solid #d7dfe8;margin-top:16px;padding-top:14px}
 .roe-candidate pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;padding:12px;border:1px solid #e1e6ed;border-radius:9px;background:#ffffffaf;color:#36485c;font-size:11px}
 .roe-preview-warning{color:#9d485a!important;margin:8px 0 0!important}
+.roe-context-review{margin-top:12px}
+.roe-context-review h3{margin:0 0 8px;color:#25394a;font-size:12px;font-weight:650}
+.roe-context-transcript{max-height:220px;overflow:auto;padding:10px 12px;border:1px solid #d7e0e9;border-radius:9px;background:#ffffffb8;white-space:pre-wrap;overflow-wrap:anywhere}
+.roe-context-transcript strong{color:#963c51;font-size:11px}
+.roe-context-transcript p{margin:4px 0 12px}
+.roe-context-transcript p:last-child{margin-bottom:0}
 @media(max-width:720px){.roe-form-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.roe-card{background:#f6f8fb;backdrop-filter:none}}

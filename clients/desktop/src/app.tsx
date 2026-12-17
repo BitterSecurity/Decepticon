@@ -36,6 +36,9 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [timelineAttempt, setTimelineAttempt] = useState(0);
+  const [timelineLoadedFor, setTimelineLoadedFor] = useState<string | null>(null);
+  const [timelineFailedFor, setTimelineFailedFor] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
@@ -90,6 +93,8 @@ export function App() {
   useEffect(() => {
     const generation = selection.current;
     pinned.current = true;
+    setTimelineLoadedFor(null);
+    setTimelineFailedFor(null);
     setFirst(null);
     setTurns([]);
     if (!selected) { requestAnimationFrame(() => composer.current?.focus()); return; }
@@ -97,8 +102,9 @@ export function App() {
       if (selection.current !== generation) return;
       setFirst(entry);
       setTurns(history);
-    }).catch(cause => { if (selection.current === generation) setError(message(cause)); });
-  }, [selected]);
+      setTimelineLoadedFor(selected);
+    }).catch(cause => { if (selection.current === generation) { setError(message(cause)); setTimelineFailedFor(selected); } });
+  }, [selected, timelineAttempt]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
@@ -163,6 +169,14 @@ export function App() {
     }
   }
 
+  async function refreshSelectedTimeline(id: string): Promise<IntakeTurn[]> {
+    const generation = selection.current;
+    const history = await timeline(id);
+    if (generation !== selection.current || selected !== id) throw new Error("Work changed while refreshing the conversation.");
+    setTurns(history);
+    return history;
+  }
+
   return <div className="desktop-frame">
     <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span>DECEPTICON</span><span className="toolbar-location">Local work</span></div></header>
     <aside className="desktop-rail" data-expanded={rail} aria-label="Work navigation">
@@ -182,7 +196,8 @@ export function App() {
             {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
             {turns.filter(turn => turn.request_id !== first?.request_id).map(turn => <div key={turn.id} className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div>{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</div>)}
             {active && <div className="pending-note"><span className="pending-dot" />{turns.at(-1)?.state === "uncertain" ? "Intake needs review before continuing." : "Messages saved. AI intake is not connected in this build."}</div>}
-            {active && (active.state === "interviewing" || active.state === "approval_pending" || active.state === "approved") && <RoeCard workId={active.id} turns={turns} onExpand={() => { pinned.current = false; }} onApproved={() => setWorks(previous => previous.map(work => work.id === active.id ? { ...work, state: "approved" } : work))} />}
+            {active && timelineFailedFor === active.id && <button type="button" className="roe-action" onClick={() => { setError(""); setTimelineAttempt(value => value + 1); }}>Retry conversation</button>}
+            {active && timelineLoadedFor === active.id && (active.state === "interviewing" || active.state === "approval_pending" || active.state === "approved") && <RoeCard workId={active.id} turns={turns} onRefreshTimeline={() => refreshSelectedTimeline(active.id)} onExpand={() => { pinned.current = false; }} onApproved={() => setWorks(previous => previous.map(work => work.id === active.id ? { ...work, state: "approved" } : work))} />}
           </div>
         </div>
         <div ref={dock} className="composer-dock"><form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}><WorkGlassUnderlay /><textarea ref={composer} aria-label="Message Decepticon" placeholder="Describe your authorized work…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-bottom"><span>Local work</span><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div></form>{error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}</div>

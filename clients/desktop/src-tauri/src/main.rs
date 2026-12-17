@@ -61,6 +61,7 @@ fn main() {
             work::work_intake_send,
             work::work_timeline,
             work::work_roe_propose,
+            work::work_roe_open,
             work::work_roe_latest,
             work::work_roe_receipt,
             work::work_roe_approve,

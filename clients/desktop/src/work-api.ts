@@ -97,6 +97,11 @@ export type RoePreview = {
   id: string; version: number; context_turn_sequence: number; sha256: string;
   policy_sha256: string; document: { [key: string]: unknown };
 };
+export type RoeReview = { ready: boolean; turn_id: string | null; turn_sequence: number | null; candidate: RoePreview | null };
+export async function openRoe(id: string, displayedTurn: IntakeTurn | undefined): Promise<RoeReview> {
+  if (!native()) return { ready: false, turn_id: null, turn_sequence: null, candidate: null };
+  return invoke("work_roe_open", { id, displayedTurn: displayedTurn ? { id: displayedTurn.id, sequence: displayedTurn.sequence } : null });
+}
 export type RoeReceipt = {
   candidate_id: string; sha256: string; policy_sha256: string; publication_state: string;
   context_turn_sequence: number; operator_action_id: string;
