@@ -181,6 +181,32 @@ async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
         .await
         .unwrap();
     assert_eq!(recovered, receipt);
+    let intent_url = format!("{url}/v1/works/{}/execution-intents", work.id.as_str());
+    let stale_start = json!({
+        "request_id": "start-1", "expected_candidate_id": candidate.id,
+        "expected_roe_sha256": candidate.sha256,
+        "expected_operator_action_id": receipt.operator_action_id,
+    });
+    assert_eq!(
+        Client::new()
+            .post(&intent_url)
+            .json(&stale_start)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        client()
+            .post(&intent_url)
+            .json(&stale_start)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
     server.abort();
 }
 

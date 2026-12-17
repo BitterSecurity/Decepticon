@@ -17,8 +17,8 @@ use subtle::ConstantTimeEq;
 
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
-    ExpectedCandidate, ExpectedTurn, FirstMessage, IntakeTurn, RoeApproval, RoeCandidate,
-    ScopeDraft, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage, IntakeTurn, RoeApproval,
+    RoeCandidate, ScopeDraft, Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -173,6 +173,15 @@ impl From<RoeCandidate> for RoeCandidateView {
 struct ApproveRoeRequest {
     candidate_id: String,
     displayed_sha: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClaimExecutionIntentRequest {
+    request_id: String,
+    expected_candidate_id: String,
+    expected_roe_sha256: String,
+    expected_operator_action_id: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -433,6 +442,27 @@ async fn get_roe_approval(
     ))
 }
 
+async fn claim_execution_intent(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<ClaimExecutionIntentRequest>,
+) -> ApiResult<Json<ExecutionIntent>> {
+    Ok(Json(
+        state
+            .store
+            .claim_execution_intent_at(
+                &parse_id(&id)?,
+                &body.request_id,
+                &body.expected_candidate_id,
+                &body.expected_roe_sha256,
+                &body.expected_operator_action_id,
+                chrono::Utc::now(),
+            )
+            .await
+            .map_err(store_error)?,
+    ))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
@@ -469,6 +499,10 @@ fn router_with_optional_intake(
         .route(
             "/v1/works/{id}/roe-approval",
             post(approve_roe).get(get_roe_approval),
+        )
+        .route(
+            "/v1/works/{id}/execution-intents",
+            post(claim_execution_intent),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(from_fn_with_state(state.clone(), authorize))
