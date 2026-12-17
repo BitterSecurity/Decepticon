@@ -3,8 +3,8 @@
 The checked-in ``config/litellm.yaml`` contains the default Decepticon routes.
 Operators can additionally set ``DECEPTICON_MODEL`` / per-role overrides to any
 LiteLLM model string (for example ``openrouter/anthropic/claude-3.7-sonnet`` or
-``ollama_chat/qwen3-coder:30b``).  This module appends only those requested routes
-at container startup so the proxy accepts the same model names the agents use.
+``ollama_chat/qwen3-coder:30b``). This module appends requested routes and filters
+unconfigured static routes so the proxy advertises only configured model names.
 
 For Ollama only the ``ollama_chat/`` provider is accepted — the legacy
 ``ollama/`` (``/api/generate``) lacks tool calling per LiteLLM's own
@@ -1192,8 +1192,69 @@ def merge_dynamic_models(
     return merged
 
 
+def _configured_runtime_routes(
+    routes: list[dict[str, Any]], env: Mapping[str, str]
+) -> list[dict[str, Any]]:
+    priority = {
+        method.strip().lower() for method in env.get("DECEPTICON_AUTH_PRIORITY", "").split(",")
+    }
+    bedrock_configured = (
+        "bedrock_api" in priority
+        or _configured_credential(env.get("AWS_PROFILE"))
+        or (
+            _configured_credential(env.get("AWS_ACCESS_KEY_ID"))
+            and _configured_credential(env.get("AWS_SECRET_ACCESS_KEY"))
+        )
+        or (
+            _configured_credential(env.get("AWS_ROLE_ARN"))
+            and _configured_credential(env.get("AWS_WEB_IDENTITY_TOKEN_FILE"))
+        )
+        or _configured_credential(env.get("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"))
+        or _configured_credential(env.get("AWS_CONTAINER_CREDENTIALS_FULL_URI"))
+    )
+    enabled = []
+    for route in routes:
+        name = route.get("model_name", "")
+        if name.startswith("auth/claude-") and not _is_truthy(
+            env.get("DECEPTICON_AUTH_CLAUDE_CODE", "")
+        ):
+            continue
+        if name.startswith("bedrock/") and not bedrock_configured:
+            continue
+        params = route.get("litellm_params", {})
+        required = (
+            value.removeprefix("os.environ/")
+            for value in params.values()
+            if isinstance(value, str) and value.startswith("os.environ/")
+        )
+        if all(_configured_credential(env.get(name)) for name in required):
+            enabled.append(route)
+    return enabled
+
+
+def _configured_fallbacks(settings: Any, names: set[str]) -> None:
+    if not isinstance(settings, MutableMapping):
+        return
+    fallbacks = settings.get("fallbacks")
+    if not isinstance(fallbacks, list):
+        return
+    retained = []
+    for fallback in fallbacks:
+        if not isinstance(fallback, Mapping):
+            raise ValueError("LiteLLM fallbacks must contain model mappings")
+        for source, targets in fallback.items():
+            if not isinstance(targets, list):
+                raise ValueError(f"LiteLLM fallbacks for {source} must be a list")
+            if source not in names:
+                continue
+            available = [target for target in targets if target in names]
+            if available:
+                retained.append({source: available})
+    settings["fallbacks"] = retained
+
+
 def write_dynamic_config(config_path: str | Path, output_path: str | Path) -> Path:
-    """Read a LiteLLM YAML config, append requested models, and write a copy."""
+    """Write a LiteLLM runtime config with configured routes and fallbacks."""
     source_path = Path(config_path)
     target_path = Path(output_path)
 
@@ -1214,6 +1275,10 @@ def write_dynamic_config(config_path: str | Path, output_path: str | Path) -> Pa
         )
 
     merged = merge_dynamic_models(config, os.environ)
+    merged["model_list"] = _configured_runtime_routes(merged["model_list"], os.environ)
+    names = {route["model_name"] for route in merged["model_list"]}
+    _configured_fallbacks(merged.get("router_settings"), names)
+    _configured_fallbacks(merged.get("litellm_settings"), names)
 
     target_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     os.chmod(target_path.parent, 0o700)

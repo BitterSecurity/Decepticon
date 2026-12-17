@@ -115,6 +115,8 @@ jobs:
             litellm:
               - 'containers/litellm.Dockerfile'
               - 'config/litellm.yaml'
+              - 'config/litellm_dynamic_config.py'
+              - 'config/litellm_startup.py'
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'
@@ -518,6 +520,41 @@ jobs:
           tags: decepticon-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
+      - name: LiteLLM authenticated Ollama-only inventory smoke
+        if: matrix.image == 'litellm'
+        run: |
+          docker run -d --name decepticon-litellm-inventory-ci \
+            -p 127.0.0.1:4000:4000 \
+            -v "$PWD/config/litellm.yaml:/app/config.yaml:ro" \
+            -e LITELLM_MASTER_KEY=sk-decepticon-inventory-ci \
+            -e OLLAMA_MODEL=qwen2.5:0.5b \
+            -e OLLAMA_API_BASE=http://host.docker.internal:11434 \
+            --entrypoint python decepticon-litellm:ci \
+            /app/litellm_startup.py --config /app/config.yaml --port 4000
+          trap 'docker logs decepticon-litellm-inventory-ci; docker rm -f decepticon-litellm-inventory-ci' EXIT
+          python - <<'PY'
+          import json
+          import time
+          import urllib.request
+
+          url = 'http://127.0.0.1:4000/v1/models'
+          expected = {'ollama_chat/qwen2.5:0.5b'}
+          for attempt in range(90):
+              try:
+                  request = urllib.request.Request(
+                      url,
+                      headers={'Authorization': 'Bearer sk-decepticon-inventory-ci'},
+                  )
+                  with urllib.request.urlopen(request, timeout=3) as response:
+                      names = {item['id'] for item in json.load(response)['data']}
+                  assert names == expected, f'{names!r} != {expected!r}'
+                  print(f'Authenticated proxy inventory: {sorted(names)}')
+                  break
+              except (OSError, TimeoutError):
+                  if attempt == 89:
+                      raise
+                  time.sleep(2)
+          PY
       # Informational scan. The hotfix scope (1.0.27) keeps this as a
       # SARIF-only artifact while we (a) curate a .trivyignore for the
       # ~20 Go-stdlib / Debian-advisory CRITICAL findings surfaced by
