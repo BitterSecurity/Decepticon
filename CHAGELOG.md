@@ -14,6 +14,9 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- chore\(maintenance\): report blocked reviews and release evidence daily ([PR #1588](https://github.com/BitterSecurity/Decepticon/pull/1588)).
+- fix\(release\): guard stable image promotion with reviewed incident holds ([PR #1586](https://github.com/BitterSecurity/Decepticon/pull/1586)).
+- chore\(changelog\): prepare one daily review batch and detect qualification drift ([PR #1587](https://github.com/BitterSecurity/Decepticon/pull/1587)).
 - feat\(blue\): add a local incident inbox and bookmarks ([PR #1581](https://github.com/BitterSecurity/Decepticon/pull/1581)).
 - chore\(community\): collect sanitized bug reports and flag triage and vouch requirements ([PR #1584](https://github.com/BitterSecurity/Decepticon/pull/1584)).
 - docs\(prs\): refresh open disposition queue ([PR #1583](https://github.com/BitterSecurity/Decepticon/pull/1583)).
