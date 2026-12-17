@@ -1,11 +1,5 @@
 # Open pull request disposition queue
 
-For live membership, use the [readiness summary](https://github.com/BitterSecurity/Decepticon/actions/workflows/readiness.yml)
-or `python3 scripts/maintenance/readiness.py`. Record owners with assignees and
-explicit dependencies on a `Depends on #123` line in the PR body. A missing
-open parent is a review signal, not permission to discard a branch. Record
-the replacement, retained behavior or explicit retirement before closure.
-
 Snapshot: 2026-12-17, `origin/main` at `930a876a`. GitHub reported 57 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
 
 The target architecture is recorded in [desktop stack integration](../design/desktop-stack-integration-20261217.md) and [work-owned OpenShell sandbox admission](../design/work-owned-openshell-sandbox.md). The proposed desktop train uses one Rust `WorkStore` and one owned local service. RoE approval is a separate operator action. A later execution intent can admit one verified OpenShell sandbox for an approved work. The legacy desktop and artifact branches need a behavior-by-behavior comparison against this contract before closure.
@@ -101,5 +95,11 @@ These PRs form a stacked branch train. Their base branches are not current `main
 Since the prior snapshot, [#1365](https://github.com/BitterSecurity/Decepticon/pull/1365) and [#1368](https://github.com/BitterSecurity/Decepticon/pull/1368) closed as obsolete desktop boundaries. [#1411](https://github.com/BitterSecurity/Decepticon/pull/1411) closed after exact-head comparison with its current-main replacement #1532. All three replacement paths remain draft or incomplete. #1351's unsafe Havoc promotion and recovery behavior was not merged. Docker base digest maintenance remains tracked in [#1552](https://github.com/BitterSecurity/Decepticon/issues/1552).
 
 ## Refresh rule
+
+For live membership, use the [readiness summary](https://github.com/BitterSecurity/Decepticon/actions/workflows/readiness.yml)
+or `python3 scripts/maintenance/readiness.py`. Record owners with assignees and
+explicit dependencies on a `Depends on #123` line in the PR body. A missing
+open parent is a review signal, not permission to discard a branch. Record
+the replacement, retained behavior or explicit retirement before closure.
 
 Use `gh pr list --repo BitterSecurity/Decepticon --state open --limit 100` to refresh membership. Use `gh pr list --repo BitterSecurity/Decepticon --state open --limit 100 --json number --jq length` to check the count. For a decision, inspect the exact head, base, changed files, current `main`, review comments, and the required live or native gate. A closed PR needs a recorded replacement or explicit reason. A merged PR needs the applicable local verification record. `CHAGELOG.md` is generated in a separate post-merge synchronization PR.
