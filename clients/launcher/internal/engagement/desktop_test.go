@@ -20,7 +20,7 @@ func TestDesktopDocumentsStayInsideLocalHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if choice.WorkspacePath != documents || choice.Target != "https://example.com" || choice.AssistantID != AssistantDecepticon {
+	if choice.WorkspacePath != documents || choice.Target != "https://example.com" || choice.AssistantID != AssistantSoundwave || choice.Mode != "plan" || choice.AuthorizationConfirmed {
 		t.Fatalf("incorrect desktop scope: %#v", choice)
 	}
 	for _, invalid := range []string{home, filepath.Dir(home), filepath.Join(home, "metadata"), filepath.Join(home, "a", "b", "c"), t.TempDir()} {

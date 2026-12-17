@@ -298,7 +298,7 @@ func TestPromptNewEngagement_RejectsEndOfInputBeforeName(t *testing.T) {
 	}
 }
 
-func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
+func TestChoiceForEngagement_SelectsModeFromMachineScope(t *testing.T) {
 	for _, state := range []string{"empty", "machine", "legacy", "human-only"} {
 		t.Run(state, func(t *testing.T) {
 			// Given a workspace whose roe.json carries the state's shape.
@@ -322,11 +322,13 @@ func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
 			}
 			// When the picker translates that engagement into launch context.
 			choice := choiceForEngagement(home, state)
-			// Then Red is selected independently from the scope shape.
-			if choice.AssistantID != AssistantDecepticon || choice.Mode != "red" {
-				t.Fatalf("expected Red, got %+v", choice)
+			ready := state == "machine" || state == "legacy"
+			assistant, mode := AssistantSoundwave, "plan"
+			if ready { assistant, mode = AssistantDecepticon, "red" }
+			if choice.AssistantID != assistant || choice.Mode != mode {
+				t.Fatalf("wrong entry mode for %s: %+v", state, choice)
 			}
-			if choice.AuthorizationConfirmed != (state != "empty") {
+			if choice.AuthorizationConfirmed != ready {
 				t.Fatalf("unexpected authorization declaration: %+v", choice)
 			}
 			if choice.WorkspacePath != filepath.Join(home, "workspace", state) {
