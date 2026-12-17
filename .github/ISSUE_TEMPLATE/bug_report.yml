@@ -1,11 +1,13 @@
 name: Bug Report
 description: Report a bug in Decepticon
-labels: ["bug"]
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug! Please fill out the sections below.
+        **This form is public.** For vulnerabilities use [private reporting](https://github.com/BitterSecurity/Decepticon/security/policy).
+        Do not paste raw logs, prompts, credentials, environment files, private paths, targets or session identifiers.
+        Replace sensitive details with synthetic examples, including in screenshots.
 
   - type: textarea
     id: description
@@ -39,32 +41,73 @@ body:
     id: actual
     attributes:
       label: Actual Behavior
-      description: What actually happened. Include error messages or logs if available.
+      description: What actually happened? Include only the sanitized error and the step that failed.
     validations:
       required: true
 
+  - type: input
+    id: version
+    attributes:
+      label: Installed version or source revision
+      description: Report the version number or commit, not a full command transcript.
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Release channel
+      options:
+        - latest
+        - stable
+        - Explicit version
+        - Source checkout
+        - Unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: upgrade
+    attributes:
+      label: When did this start?
+      options:
+        - Fresh installation
+        - After an upgrade
+        - Previously working without an upgrade
+        - Unknown
+    validations:
+      required: true
   - type: textarea
     id: environment
     attributes:
-      label: Environment
-      description: Version and platform information.
+      label: Platform and installation
       placeholder: |
-        - Decepticon version: (run `decepticon --version`)
-        - OS: (e.g., Ubuntu 24.04, macOS 15, Windows 11 + WSL2)
-        - Docker version: (run `docker --version`)
-        - Installation method: (curl installer / git clone)
+        OS and architecture (distinguish native Windows from WSL):
+        Installation method:
+        Container runtime and Compose versions, if applicable:
+        Previous working version, if known:
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: Relevant log output (run `decepticon logs` or `make logs`).
-      render: shell
+      label: Sanitized diagnostics
+      description: |
+        If your version offers `doctor --share`, preview it locally and copy only relevant, reviewed fields.
+        Otherwise summarize manually. Do not attach unfiltered output or configuration.
+      placeholder: |
+        Service health, exit code and OOM status:
+        Configured memory limit and available memory:
+        Image version, architecture and public image digest, if known:
 
   - type: textarea
     id: additional
     attributes:
       label: Additional Context
-      description: Any other context, screenshots, or configuration details.
+      description: Any other non-sensitive information that helps distinguish this report?
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public report
+      options:
+        - label: I reviewed the text and attachments for sensitive information.
+          required: true

@@ -1,3 +1,7 @@
+> First contribution? [Request a vouch](https://github.com/BitterSecurity/Decepticon/discussions/new?category=vouch-request)
+> in your own words and wait for maintainer approval **before submitting**, including drafts.
+> [Unvouched PRs close automatically](https://github.com/BitterSecurity/Decepticon/blob/main/CONTRIBUTING.md#first-time-contributors).
+
 ## Summary
 
 <!--
@@ -40,6 +44,9 @@ Per [QUALITY_BAR §Hard limits](../docs/QUALITY_BAR.md#hard-limits): ≤ 400 run
 <!-- Justify the size if you ticked the second box. -->
 
 ## End-to-end verification
+
+Remove credentials, private paths, targets, prompts and session identifiers
+from all evidence, including screenshots. Use synthetic examples.
 
 **Required.** One paragraph naming the exact commands you ran on your
 machine and the exact behavior you observed. "Tested locally," "all
