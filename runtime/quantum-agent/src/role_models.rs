@@ -1,6 +1,9 @@
 //! Role model selection from the recorded Python tier and credential catalog.
 
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 use serde::Deserialize;
 
@@ -150,10 +153,33 @@ impl RoleModelCatalog {
         &self,
         env: &impl Fn(&str) -> Option<String>,
     ) -> Result<BTreeMap<String, RoleModelAssignment>, String> {
+        self.resolve_inner(env, None)
+    }
+
+    /// Select only aliases advertised by the authenticated local proxy.
+    /// The Quantum container does not need provider credentials for this path.
+    pub fn resolve_with_routes(
+        &self,
+        env: &impl Fn(&str) -> Option<String>,
+        routes: &BTreeSet<String>,
+    ) -> Result<BTreeMap<String, RoleModelAssignment>, String> {
+        self.resolve_inner(env, Some(routes))
+    }
+
+    fn resolve_inner(
+        &self,
+        env: &impl Fn(&str) -> Option<String>,
+        routes: Option<&BTreeSet<String>>,
+    ) -> Result<BTreeMap<String, RoleModelAssignment>, String> {
         let forced = configured(env("DECEPTICON_FORCED_MODEL"))
             .or_else(|| configured(env("DECEPTICON_DESKTOP_MODEL")))
             .or_else(|| configured(env("DECEPTICON_QUANTUM_MODEL")));
         if let Some(model) = forced {
+            if routes.is_some_and(|available| !available.contains(&model)) {
+                return Err(format!(
+                    "forced model is not registered by LiteLLM: {model}"
+                ));
+            }
             return Ok(self
                 .catalog
                 .roles
@@ -187,7 +213,7 @@ impl RoleModelCatalog {
                     eprintln!("Ignoring unknown DECEPTICON_AUTH_PRIORITY method: {name}");
                     return false;
                 }
-                self.method_configured(name, env)
+                routes.is_some() || self.method_configured(name, env)
             })
             .collect::<Vec<_>>();
         let mut assignments = BTreeMap::new();
@@ -200,17 +226,28 @@ impl RoleModelCatalog {
             let mut chain = methods
                 .iter()
                 .filter_map(|name| self.model_for(name, tier, env))
+                .filter(|model| routes.is_none_or(|available| available.contains(model)))
                 .collect::<Vec<_>>();
             if let Some(model) = configured(env(&format!(
                 "DECEPTICON_MODEL_{}",
                 role.to_ascii_uppercase()
             ))) {
+                if routes.is_some_and(|available| !available.contains(&model)) {
+                    return Err(format!(
+                        "model override for role {role} is not registered by LiteLLM: {model}"
+                    ));
+                }
                 chain.retain(|item| item != &model);
                 chain.insert(0, model);
             }
             let Some(primary) = chain.first().cloned() else {
+                let remedy = if routes.is_some() {
+                    "register a matching LiteLLM route, adjust DECEPTICON_AUTH_PRIORITY, or set DECEPTICON_QUANTUM_MODEL"
+                } else {
+                    "set DECEPTICON_QUANTUM_MODEL or provide credentials through DECEPTICON_AUTH_PRIORITY"
+                };
                 return Err(format!(
-                    "no configured model for role {role} ({tier}); set DECEPTICON_QUANTUM_MODEL or provide credentials through DECEPTICON_AUTH_PRIORITY"
+                    "no configured model for role {role} ({tier}); {remedy}"
                 ));
             };
             assignments.insert(
@@ -368,6 +405,97 @@ mod tests {
                     "{} {role}",
                     case.name
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn proxy_inventory_selects_profile_without_provider_secrets() {
+        let routes = [
+            "anthropic/claude-opus-4-8",
+            "anthropic/claude-sonnet-5",
+            "anthropic/claude-haiku-4-5",
+            "openai/gpt-5.5",
+            "openai/gpt-5.4",
+            "openai/gpt-5-nano",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        let selected = RoleModelCatalog::builtin()
+            .resolve_with_routes(
+                &fixture(&[
+                    ("DECEPTICON_MODEL_PROFILE", "eco"),
+                    ("DECEPTICON_AUTH_PRIORITY", "anthropic_api,openai_api"),
+                ]),
+                &routes,
+            )
+            .expect("proxy aliases select roles");
+        assert_eq!(selected["decepticon"].primary, "anthropic/claude-opus-4-8");
+        assert_eq!(selected["recon"].primary, "anthropic/claude-haiku-4-5");
+        assert_eq!(selected["recon"].fallbacks, ["openai/gpt-5-nano"]);
+        assert!(
+            RoleModelCatalog::builtin()
+                .resolve_with_routes(&fixture(&[]), &BTreeSet::new())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn forced_models_must_be_advertised_by_proxy() {
+        let routes = BTreeSet::from(["local/available".to_owned()]);
+        for key in [
+            "DECEPTICON_FORCED_MODEL",
+            "DECEPTICON_DESKTOP_MODEL",
+            "DECEPTICON_QUANTUM_MODEL",
+        ] {
+            let unavailable_entries = [(key, "local/unavailable")];
+            let unavailable = fixture(&unavailable_entries);
+            assert!(
+                RoleModelCatalog::builtin()
+                    .resolve_with_routes(&unavailable, &routes)
+                    .is_err(),
+                "{key} must be advertised by LiteLLM"
+            );
+            let available_entries = [(key, "local/available")];
+            let available = fixture(&available_entries);
+            let selected = RoleModelCatalog::builtin()
+                .resolve_with_routes(&available, &routes)
+                .expect("advertised forced route");
+            assert_eq!(selected["decepticon"].primary, "local/available");
+            let direct = RoleModelCatalog::builtin()
+                .resolve(&unavailable)
+                .expect("direct provider may use an explicit model");
+            assert_eq!(direct["decepticon"].primary, "local/unavailable");
+        }
+    }
+
+    #[test]
+    fn recorded_python_profiles_match_proxy_routes_without_provider_keys() {
+        let cases: Vec<PythonCase> =
+            serde_json::from_str(include_str!("../fixtures/role_model_cases.json"))
+                .expect("Python role model fixtures");
+        for case in cases {
+            let routes = case
+                .roles
+                .values()
+                .flat_map(|role| {
+                    std::iter::once(role.primary.clone()).chain(role.fallbacks.iter().cloned())
+                })
+                .collect::<BTreeSet<_>>();
+            let env = |key: &str| match key {
+                "DECEPTICON_MODEL_PROFILE" | "DECEPTICON_AUTH_PRIORITY" => {
+                    case.env.get(key).cloned()
+                }
+                _ => None,
+            };
+            let assignments = RoleModelCatalog::builtin()
+                .resolve_with_routes(&env, &routes)
+                .unwrap_or_else(|error| panic!("{}: {error}", case.name));
+            for (role, expected) in case.roles {
+                let actual = &assignments[&role];
+                assert_eq!(actual.primary, expected.primary, "{} {role}", case.name);
+                assert_eq!(actual.fallbacks, expected.fallbacks, "{} {role}", case.name);
             }
         }
     }
