@@ -15,7 +15,9 @@ if [ ! -f "$profile" ]; then
         exit 1
     fi
     umask 077
-    cat > "$profile" <<PROFILE
+    profile_temp=$(mktemp /opt/havoc/profiles/.havoc.yaotl.XXXXXX)
+    trap 'rm -f "$profile_temp"' EXIT
+    cat > "$profile_temp" <<PROFILE
 Teamserver {
     Host = "0.0.0.0"
     Port = 40056
@@ -34,6 +36,9 @@ Operators {
 }
 PROFILE
     unset password
+    mv -n "$profile_temp" "$profile"
+    rm -f "$profile_temp"
+    trap - EXIT
     echo '[c2-havoc] Created private operator profile.'
 fi
 

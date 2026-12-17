@@ -9,7 +9,8 @@ teamserver listens, but the old runtime image contained none of them.
 The image now owns only `data` and `profiles` as the non-root `havoc` user.
 First start requires a readable password file at
 `/run/secrets/havoc_operator_password`, or an explicit
-`HAVOC_OPERATOR_PASSWORD_FILE`. The generated profile has mode `0600` and
+`HAVOC_OPERATOR_PASSWORD_FILE`. The generated profile is written through a
+private temporary file before it becomes authoritative. It has mode `0600` and
 contains one `decepticon` operator. Passwords must be 20–128 characters from
 `A–Z`, `a–z`, `0–9`, `.`, `_`, `@`, `#`, `%`, `+`, or `=`. The entrypoint does not
 print the password. An existing private profile can restart without the file.

@@ -21,7 +21,7 @@ services:
       - "decepticon.workload=c2-havoc"
       - "decepticon.dynamic=true"
     healthcheck:
-      test: ["CMD", "curl", "-fsk", "https://localhost:40056/"]
+      test: ["CMD", "curl", "-ksS", "--output", "/dev/null", "--connect-timeout", "3", "https://127.0.0.1:40056/"]
       interval: 15s
       timeout: 5s
       retries: 5

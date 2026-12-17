@@ -29,6 +29,11 @@ jobs:
           docker run --rm --network none --entrypoint /bin/sh decepticon-havoc:pin-ci \
             -c 'test "$(id -u)" -ne 0 && test -x /opt/havoc/teamserver'
       - name: Refuse first start without an operator password
+      - name: Check optional Compose stays cold and uses the tested health probe
+        run: |
+          docker compose -f docker-compose.havoc.yml --profile c2-havoc config --format json > /tmp/havoc-compose.json
+          python3 -c 'import json; s=json.load(open("/tmp/havoc-compose.json"))["services"]["c2-havoc"]; assert s["profiles"] == ["c2-havoc"]; assert not s.get("ports"); assert s["healthcheck"]["test"][:3] == ["CMD", "curl", "-ksS"]'
+      - name: Refuse first start without an operator password
         run: |
           if docker run --rm --network none decepticon-havoc:pin-ci > /tmp/havoc-no-secret.log 2>&1; then
             echo 'Havoc started without an operator password' >&2
