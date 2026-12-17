@@ -445,7 +445,7 @@ class TestLlamacppLocalChain:
         monkeypatch.setenv("LLAMACPP_MODEL", "model-llamacpp")
         monkeypatch.setenv("LMSTUDIO_API_BASE", "http://host.docker.internal:1234/v1")
         monkeypatch.setenv("LMSTUDIO_MODEL", "model-lmstudio")
-        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.example/v1")
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
         monkeypatch.setenv("CUSTOM_OPENAI_MODEL", "model-custom")
         creds = Credentials(
             methods=[
@@ -460,6 +460,26 @@ class TestLlamacppLocalChain:
             "lm_studio/model-lmstudio",
             "custom/model-custom",
         ]
+
+
+class TestCustomOpenAIChain:
+    def test_explicit_credentials_skip_key_without_endpoint_or_model(self, monkeypatch):
+        monkeypatch.delenv("CUSTOM_OPENAI_API_BASE", raising=False)
+        monkeypatch.delenv("CUSTOM_OPENAI_MODEL", raising=False)
+        monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "sk-local-valid-test-key")
+        credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
+
+        for tier in Tier:
+            assert resolve_chain(tier, credentials) == []
+
+    def test_explicit_credentials_reject_placeholder_key(self, monkeypatch):
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
+        monkeypatch.setenv("CUSTOM_OPENAI_MODEL", "model-custom")
+        monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "your-custom-openai-key-here")
+        credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
+
+        for tier in Tier:
+            assert resolve_chain(tier, credentials) == []
 
 
 # ── ModelAssignment ─────────────────────────────────────────────────────
