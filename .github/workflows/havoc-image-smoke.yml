@@ -28,7 +28,6 @@ jobs:
           grep -q 'server' /tmp/decepticon-havoc-help.txt
           docker run --rm --network none --entrypoint /bin/sh decepticon-havoc:pin-ci \
             -c 'test "$(id -u)" -ne 0 && test -x /opt/havoc/teamserver'
-      - name: Refuse first start without an operator password
       - name: Check optional Compose stays cold and uses the tested health probe
         run: |
           docker compose -f docker-compose.havoc.yml --profile c2-havoc config --format json > /tmp/havoc-compose.json
