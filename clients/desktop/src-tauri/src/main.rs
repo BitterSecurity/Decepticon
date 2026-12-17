@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod model_settings;
 mod work;
 
 use tauri::{Manager, path::BaseDirectory};
@@ -53,6 +54,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            model_settings::model_status,
+            model_settings::model_save,
             work::work_create,
             work::work_list,
             work::work_get,
