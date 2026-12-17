@@ -1,15 +1,11 @@
-"""Verify docker-compose.yml's langgraph command honors LANGGRAPH_STRICT_ASYNC.
-
-Renders the compose file via ``docker compose config`` with and without
-the env var and asserts the resulting langgraph command line includes
-or omits ``--allow-blocking`` as expected.
-"""
+"""Exercise the rendered LangGraph startup command with stubbed external tools."""
 
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,14 +28,12 @@ def _ensure_dotenv():
         env_file.unlink(missing_ok=True)
 
 
-def _langgraph_command(env_overrides: dict[str, str]) -> str:
-    """Render compose and return the langgraph service's command as a single string."""
+def _rendered_langgraph_command() -> list[str] | str:
+    """Render the command that Compose will pass to the LangGraph container."""
     if shutil.which("docker") is None:
         pytest.skip("docker CLI not available")
-    env = {**os.environ, **env_overrides}
     result = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE), "config"],
-        env=env,
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -55,38 +49,119 @@ def _langgraph_command(env_overrides: dict[str, str]) -> str:
     cmd = (rendered.get("services") or {}).get("langgraph", {}).get("command")
     if cmd is None:
         pytest.fail("langgraph service has no `command` after compose render")
-    return cmd if isinstance(cmd, str) else " ".join(cmd)
+    return cmd
 
 
-def test_default_command_includes_allow_blocking():
-    """Without LANGGRAPH_STRICT_ASYNC set, --allow-blocking should be in the command."""
-    cmd = _langgraph_command({})
-    assert "--allow-blocking" in cmd, (
-        f"expected --allow-blocking in default langgraph command; got:\n{cmd}"
+def test_default_command_includes_allow_blocking(tmp_path: Path):
+    result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False)
+    assert result.returncode == 0, result.stderr
+    assert "--allow-blocking" in marker.read_text()
+
+
+def test_strict_async_removes_allow_blocking(tmp_path: Path):
+    result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False, strict_async=True)
+    assert result.returncode == 0, result.stderr
+    assert "--allow-blocking" not in marker.read_text()
+
+
+def _run_langgraph_shell(
+    tmp_path: Path,
+    *,
+    blue_enabled: bool,
+    install_exit: int = 0,
+    registry_exit: int = 0,
+    config_exit: int = 0,
+    registry_json: str = '{"autobot":"x:y"}',
+    autobot_model: str = "ollama/qwen2.5:0.5b",
+    gateway_model: str = "",
+    strict_async: bool = False,
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    command = _rendered_langgraph_command()
+    assert isinstance(command, list) and command[:2] == ["sh", "-c"]
+    # Compose config preserves escaped dollars; the container receives one dollar.
+    command[2] = command[2].replace("$$", "$")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for name, body in {
+        "uv": '#!/bin/sh\nexit "$INSTALL_EXIT"\n',
+        "python": (
+            "#!/bin/sh\n"
+            'if [ "$1" = "-m" ] && [ "$2" = "decepticon.graph_registry" ]; then\n'
+            '  if [ "$REGISTRY_EXIT" != "0" ]; then exit "$REGISTRY_EXIT"; fi\n'
+            '  printf "%s" "$REGISTRY_JSON"\n'
+            'elif [ "$1" = "/app/scripts/render_langgraph_runtime_config.py" ]; then\n'
+            "  cat >/dev/null\n"
+            '  exit "$CONFIG_EXIT"\n'
+            "else\n"
+            '  exec "$REAL_PYTHON" "$@"\n'
+            "fi\n"
+        ),
+        "langgraph": '#!/bin/sh\nprintf "%s" "$*" > "$START_MARKER"\n',
+    }.items():
+        path = stubs / name
+        path.write_text(body)
+        path.chmod(0o755)
+    marker = tmp_path / "started"
+    env = {
+        **os.environ,
+        "PATH": f"{stubs}:{os.environ['PATH']}",
+        "DECEPTICON_ENABLE_BLUE": "1" if blue_enabled else "0",
+        "AUTOBOT_MODEL": autobot_model,
+        "DECEPTICON_BLUE_MODEL": gateway_model,
+        "LANGGRAPH_STRICT_ASYNC": "1" if strict_async else "",
+        "INSTALL_EXIT": str(install_exit),
+        "REGISTRY_EXIT": str(registry_exit),
+        "CONFIG_EXIT": str(config_exit),
+        "REGISTRY_JSON": registry_json,
+        "REAL_PYTHON": sys.executable,
+        "START_MARKER": str(marker),
+    }
+    result = subprocess.run(command, env=env, cwd=tmp_path, capture_output=True, text=True)
+    return result, marker
+
+
+def test_blue_requires_configured_model(tmp_path: Path):
+    result, marker = _run_langgraph_shell(tmp_path, blue_enabled=True, autobot_model="")
+    assert result.returncode != 0
+    assert "AUTOBOT_MODEL" in result.stderr
+    assert not marker.exists()
+
+
+def test_blue_accepts_shared_gateway_model(tmp_path: Path):
+    result, marker = _run_langgraph_shell(
+        tmp_path, blue_enabled=True, autobot_model="", gateway_model="ollama_chat/qwen2.5:0.5b"
     )
+    assert result.returncode == 0, result.stderr
+    assert marker.exists()
 
 
-def test_strict_async_removes_allow_blocking():
-    """With LANGGRAPH_STRICT_ASYNC=1, --allow-blocking must NOT be in the STRICT branch."""
-    cmd = _langgraph_command({"LANGGRAPH_STRICT_ASYNC": "1"})
-    # The command string itself is a shell snippet; we need to verify
-    # the *executed* path doesn't have --allow-blocking. The else-branch
-    # of the if statement (which is what runs when STRICT is set) has
-    # the bare `langgraph dev ...` invocation without --allow-blocking.
-    # The string still CONTAINS "--allow-blocking" as a literal in the
-    # if-branch — that's OK; what matters is the branch logic. Assert
-    # both branches are present and the structure is intact.
-    assert "LANGGRAPH_STRICT_ASYNC" in cmd, (
-        f"expected LANGGRAPH_STRICT_ASYNC check in command; got:\n{cmd}"
+@pytest.mark.parametrize(
+    ("blue_enabled", "install_exit", "registry_exit", "config_exit", "registry_json", "starts"),
+    [
+        (True, 7, 0, 0, '{"autobot":"x:y"}', False),
+        (True, 0, 8, 0, '{"autobot":"x:y"}', False),
+        (True, 0, 0, 0, "{}", False),
+        (True, 0, 0, 8, '{"autobot":"x:y"}', False),
+        (True, 0, 0, 0, '{"autobot":"x:y"}', True),
+        (False, 7, 8, 0, "{}", True),
+    ],
+)
+def test_blue_startup_requires_discovered_graph(
+    tmp_path: Path,
+    blue_enabled: bool,
+    install_exit: int,
+    registry_exit: int,
+    config_exit: int,
+    registry_json: str,
+    starts: bool,
+):
+    result, marker = _run_langgraph_shell(
+        tmp_path,
+        blue_enabled=blue_enabled,
+        install_exit=install_exit,
+        registry_exit=registry_exit,
+        config_exit=config_exit,
+        registry_json=registry_json,
     )
-    # The if/else structure means BOTH branches are in the rendered command
-    # string (it's a shell snippet). The branch SELECTION happens at runtime
-    # inside sh -c. To verify the opt-out actually works, this test ensures
-    # the conditional structure is present and STRICT branch lacks the flag.
-    # A more rigorous test would run the actual shell snippet; this is the
-    # closest we can verify at compose-render time.
-    # Split on the else clause and check the else-branch text:
-    else_branch = cmd.split("else")[1] if "else" in cmd else ""
-    assert "--allow-blocking" not in else_branch, (
-        f"--allow-blocking should not appear in the STRICT (else) branch; got else: {else_branch!r}"
-    )
+    assert (result.returncode == 0) is starts, result.stderr
+    assert marker.exists() is starts

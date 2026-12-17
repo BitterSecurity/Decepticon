@@ -106,6 +106,8 @@ jobs:
           filters: |
             langgraph:
               - 'containers/langgraph.Dockerfile'
+              - 'scripts/blue_autobot_graph.py'
+              - 'scripts/render_langgraph_runtime_config.py'
               - 'packages/decepticon/**'
               - 'packages/decepticon-core/**'
               - 'packages/decepticon-sdk/**'
