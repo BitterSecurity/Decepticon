@@ -279,7 +279,6 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
 fn audit_client_builder() -> reqwest::ClientBuilder {
     Client::builder()
         .timeout(Duration::from_secs(20))
-        // Only the two explicitly selected endpoints are authorized for this audit.
         .redirect(reqwest::redirect::Policy::none())
 }
 
@@ -596,7 +595,7 @@ async fn verify_saved_session(legacy: &str, target: &str, id: &str) -> Result<Va
     };
     let original = read(&legacy, "legacy session").await?;
     let upgraded = read(&target, "Quantum session").await?;
-    // Check both again after the two reads. Neither API promises an atomic snapshot.
+    // Detect changes between the first and second reads from either server.
     if read(&legacy, "legacy session").await? != original
         || read(&target, "Quantum session").await? != upgraded
     {
