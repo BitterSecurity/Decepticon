@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(ci\): detect all Docker image inputs and Compose variants ([PR #1544](https://github.com/BitterSecurity/Decepticon/pull/1544)).
 - fix\(opplan\): resolve quoted objective positions in both runtimes ([PR #1509](https://github.com/BitterSecurity/Decepticon/pull/1509)).
 - fix\(references\): scope cache invalidation to updated source ([PR #1501](https://github.com/BitterSecurity/Decepticon/pull/1501)).
 - docs: record disposition of 65 open PRs ([PR #1538](https://github.com/BitterSecurity/Decepticon/pull/1538)).
