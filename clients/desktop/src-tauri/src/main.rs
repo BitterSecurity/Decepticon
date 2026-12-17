@@ -11,6 +11,10 @@ fn main() {
     tauri::Builder::default()
         .manage(owned::OwnedRuntime::default())
         .setup(|app| {
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_decorations(false)?;
+            }
             let binary = app.path().resolve(
                 if cfg!(windows) {
                     "work_server.exe"

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { ArrowLeft, ArrowRight, Clock3, FolderKanban, Globe, MessageCircle, Moon, PanelLeft, PanelRight, Plus, ScanSearch, Settings, Sun, Sunset } from "lucide-react";
 import { AgentAvatar } from "./agent-avatar";
 import { LegacyPreview } from "./app";
 import { agents, coordinator } from "./avatars";
 import { RoeReviewCard } from "./roe-review-card";
+import { nativeDesktop } from "./quantum";
+import { WindowCaption } from "./window-caption";
+import { WorkViewNavigation } from "./work-view-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { ConnectionSettings } from "./connection-settings";
 import { readConnection, type ConnectionStatus } from "./connection-api";
@@ -10,6 +14,19 @@ import logo from "../../../assets/logo_banner.png";
 import { activityPreview, browserFrameDetail, browserPreview, createWork, evidenceDetail, findingDetail, getFirstMessage, getWork, intakeTimeline, latestRoe, listWorks, observeRun, runHistory, provisionWork, roeApproval, sendIntakeTurn, startRun, startRunStatus, instrumentSelection, setInstrumentSelection, workDemo, type InstrumentSelection, type BrowserFrameDetail, type EvidenceDetail, type FindingDetail, type FirstMessage, type IntakeTurn, type RoeApproval, type RoeCandidate, type RunEvent, type RunEventData, type RunHistoryEntry, type RunSnapshot, type RunStartStatus, type Work } from "./work-api";
 
 type ResultEvent = RunEvent & { data: Extract<RunEventData, { type: "finding" | "evidence" }> };
+type WorkView = "conversation" | "findings" | "browser";
+type Atmosphere = "local-time" | "day" | "dusk" | "night";
+function localPhase(date: Date): Exclude<Atmosphere, "local-time"> {
+  const minute = date.getHours() * 60 + date.getMinutes();
+  return minute < 360 || minute >= 1170 ? "night" : minute >= 1050 ? "dusk" : "day";
+}
+function savedAtmosphere(): Atmosphere {
+  try {
+    const value = localStorage.getItem("decepticon-desktop-atmosphere");
+    if (value === "day" || value === "dusk" || value === "night" || value === "local-time") return value;
+  } catch { /* In-memory preference remains usable. */ }
+  return "local-time";
+}
 function isResultEvent(event: RunEvent): event is ResultEvent {
   return event.data.type === "finding" || event.data.type === "evidence";
 }
@@ -177,6 +194,32 @@ async function readTimeline(id: string): Promise<IntakeTurn[]> {
 }
 
 export function App() {
+  const [worksOpen, setWorksOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [railExpanded, setRailExpanded] = useState(false);
+  const [atmosphere, setAtmosphere] = useState<Atmosphere>(savedAtmosphere);
+  const [clockPhase, setClockPhase] = useState(() => localPhase(new Date()));
+  const habitatPhase = atmosphere === "local-time" ? clockPhase : atmosphere;
+  const [menu, setMenu] = useState<"file" | "edit" | "view" | "help" | null>(null);
+  const menuTrigger = useRef<HTMLButtonElement | null>(null);
+  const editTarget = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  function finishMenu(focus: "trigger" | "works" | "details" | "composer" | "edit" | "settings" = "trigger") {
+    const trigger = menuTrigger.current;
+    setMenu(null);
+    window.requestAnimationFrame(() => {
+      const target = focus === "works" ? document.querySelector<HTMLButtonElement>(".work-drawer-close")
+        : focus === "details" ? document.querySelector<HTMLElement>("#work-details-panel")
+          : focus === "composer" ? document.querySelector<HTMLTextAreaElement>("#work-draft")
+            : focus === "edit" && editTarget.current?.isConnected ? editTarget.current
+              : focus === "settings" ? document.querySelector<HTMLButtonElement>(".connection-panel button[aria-label='Close connection settings']")
+                : trigger;
+      target?.focus();
+    });
+  }
+  const worksTrigger = useRef<HTMLButtonElement>(null);
+  const worksReturn = useRef<HTMLElement | null>(null);
+  const detailsTrigger = useRef<HTMLButtonElement>(null);
+  const detailsReturn = useRef<HTMLElement | null>(null);
   const [legacy, setLegacy] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [connectionChecked, setConnectionChecked] = useState(workDemo);
@@ -194,7 +237,42 @@ export function App() {
   const [runHistoryHasMore, setRunHistoryHasMore] = useState(false);
   const [viewedRun, setViewedRun] = useState<RunSnapshot | null>(null);
   const [runObserved, setRunObserved] = useState(false);
-  const [workView, setWorkView] = useState<"conversation" | "findings" | "browser">("conversation");
+  const [navigation, setNavigation] = useState<{ views: WorkView[]; index: number }>({ views: ["conversation"], index: 0 });
+  const workView = navigation.views[navigation.index];
+  const canGoBack = navigation.index > 0;
+  const canGoForward = navigation.index + 1 < navigation.views.length;
+  function setWorkView(view: WorkView) {
+    setNavigation(current => {
+      if (current.views[current.index] === view) return current;
+      const views = [...current.views.slice(Math.max(0, current.index - 48), current.index + 1), view];
+      return { views, index: views.length - 1 };
+    });
+  }
+  function navigateHistory(offset: -1 | 1) {
+    setNavigation(current => {
+      const index = current.index + offset;
+      return index >= 0 && index < current.views.length ? { ...current, index } : current;
+    });
+  }
+  useEffect(() => {
+    try { localStorage.setItem("decepticon-desktop-atmosphere", atmosphere); } catch { /* Keep the session choice. */ }
+    if (atmosphere !== "local-time") return;
+    const sync = () => setClockPhase(localPhase(new Date()));
+    sync();
+    const timer = window.setInterval(sync, 15_000);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", sync); document.removeEventListener("visibilitychange", sync); };
+  }, [atmosphere]);
+  useEffect(() => {
+    if (!menu) return;
+    const focus = window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".work-toolbar-menu button:not(:disabled)")?.focus());
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setMenu(null); menuTrigger.current?.focus(); } };
+    const outside = (event: PointerEvent) => { if (!(event.target instanceof Element && event.target.closest(".work-toolbar-glass"))) setMenu(null); };
+    window.addEventListener("keydown", close);
+    window.addEventListener("pointerdown", outside);
+    return () => { window.cancelAnimationFrame(focus); window.removeEventListener("keydown", close); window.removeEventListener("pointerdown", outside); };
+  }, [menu]);
   const [runError, setRunError] = useState("");
   const [runHasMore, setRunHasMore] = useState(false);
   const [runLoadingMore, setRunLoadingMore] = useState(false);
@@ -215,6 +293,25 @@ export function App() {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  useEffect(() => {
+    if (reviewOpen || (!worksOpen && !detailsOpen)) return;
+    const closeDrawer = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (worksOpen) closeWorksDrawer();
+        if (detailsOpen) closeDetailsDrawer();
+      }
+    };
+    window.addEventListener("keydown", closeDrawer);
+    return () => window.removeEventListener("keydown", closeDrawer);
+  }, [worksOpen, detailsOpen, reviewOpen]);
+  function closeWorksDrawer() {
+    setWorksOpen(false);
+    requestAnimationFrame(() => (worksReturn.current ?? worksTrigger.current)?.focus());
+  }
+  function closeDetailsDrawer() {
+    setDetailsOpen(false);
+    requestAnimationFrame(() => (detailsReturn.current ?? detailsTrigger.current)?.focus());
+  }
   const [reviewCandidate, setReviewCandidate] = useState<RoeCandidate | null>(null);
   const [reviewApproval, setReviewApproval] = useState<RoeApproval | null | undefined>(undefined);
   const reviewReturn = useRef<HTMLElement | null>(null);
@@ -495,6 +592,7 @@ export function App() {
   }
 
   function newWork() {
+    if (busy) return;
     try { clearPending(); }
     catch { setError("Could not reset the previous send. Retry after local storage is available."); return; }
     ++listGeneration.current;
@@ -704,14 +802,61 @@ export function App() {
   if (import.meta.env.DEV && legacy) return <><LegacyPreview /><button className="work-return" ref={returnButton} type="button" onClick={() => setLegacy(false)}>← Back to works</button></>;
 
   const shown = first?.content && first.content.length > 10_000 && !expanded ? `${first.content.slice(0, 10_000)}…` : first?.content;
-  return <div className={`work-shell ${reviewOpen ? "with-review" : ""}`}>
-    <nav className="work-rail" aria-label="Works">
+  return <div className={`work-shell ${reviewOpen ? "with-review" : ""} ${worksOpen ? "works-open" : ""} ${detailsOpen || reviewOpen ? "details-open" : ""} ${railExpanded ? "rail-expanded" : ""}`} data-habitat-phase={habitatPhase} onFocusCapture={event => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) editTarget.current = event.target; }}>
+    <div className="work-habitat-layer" aria-hidden="true"><div data-phase="day" /><div data-phase="dusk" /><div data-phase="night" /></div>
+    <header className="work-desktop-toolbar" aria-label="Workspace navigation">
+      <div className="work-toolbar-glass" role="group" aria-label="Workspace controls">
+        <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><ArrowLeft size={15} aria-hidden="true" /></button>
+        <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}><ArrowRight size={15} aria-hidden="true" /></button>
+        <button type="button" aria-label={railExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={railExpanded} onClick={() => setRailExpanded(value => !value)}><PanelLeft size={16} aria-hidden="true" /></button>
+        {(["file", "edit", "view", "help"] as const).map(name => <button key={name} type="button" aria-haspopup="menu" aria-expanded={menu === name} onClick={event => { menuTrigger.current = event.currentTarget; setMenu(current => current === name ? null : name); }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
+        {menu && <div className="work-toolbar-menu" role="menu" aria-label={`${menu} menu`} onKeyDown={event => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+          const current = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[(current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+        }}>
+          {menu === "file" && <><button role="menuitem" type="button" onClick={() => { worksReturn.current = menuTrigger.current; setWorksOpen(true); finishMenu("works"); }}>Works</button><button role="menuitem" type="button" disabled={busy} onClick={() => { newWork(); finishMenu("composer"); }}>New work</button></>}
+          {menu === "edit" && <><button role="menuitem" type="button" onClick={() => { if (editTarget.current?.isConnected) editTarget.current.focus(); document.execCommand("copy"); finishMenu(editTarget.current?.isConnected ? "edit" : "trigger"); }}>Copy</button><button role="menuitem" type="button" onClick={() => { if (editTarget.current?.isConnected) editTarget.current.focus(); document.execCommand("selectAll"); finishMenu(editTarget.current?.isConnected ? "edit" : "trigger"); }}>Select all</button></>}
+          {menu === "view" && <><button role="menuitem" type="button" disabled={!selected} onClick={() => { setWorkView("conversation"); finishMenu(); }}>Chat</button><button role="menuitem" type="button" disabled={!selected} onClick={() => { setWorkView("findings"); finishMenu(); }}>Findings</button><button role="menuitem" type="button" disabled={!selected} onClick={() => { setWorkView("browser"); finishMenu(); }}>Browser</button></>}
+          {menu === "help" && <><button role="menuitem" type="button" onClick={() => { detailsReturn.current = menuTrigger.current; setDetailsOpen(true); finishMenu("details"); }}>Work details</button>{!workDemo && <button role="menuitem" type="button" onClick={() => { setSettingsOpen(true); finishMenu("settings"); }}>Connections</button>}</>}
+        </div>}
+      </div>
+      <span className="work-toolbar-title" data-tauri-drag-region>Decepticon · {selected?.title ?? "New work"}</span>
+      {nativeDesktop() && navigator.userAgent.includes("Windows") && <>
+        <div className="work-titlebar-drag" data-tauri-drag-region aria-hidden="true" />
+        <WindowCaption onError={setError} />
+      </>}
+    </header>
+    <nav className="work-icon-rail" data-expanded={railExpanded} aria-label="Desktop navigation">
+      <AgentAvatar definition={coordinator} color="#e77968" size={46} label="Decepticon coordinator" still />
+      <button ref={worksTrigger} type="button" aria-label="Show works" aria-controls="work-list-panel" aria-expanded={worksOpen} onClick={event => { if (worksOpen) closeWorksDrawer(); else { worksReturn.current = event.currentTarget; setWorksOpen(true); } }}><span aria-hidden="true"><FolderKanban size={21} strokeWidth={1.7} /></span><span>Works</span></button>
+      <button type="button" aria-label="New work" disabled={busy} onClick={() => { newWork(); if (worksOpen) closeWorksDrawer(); }}><span aria-hidden="true"><Plus size={22} strokeWidth={1.7} /></span><span>New work</span></button>
+      <WorkViewNavigation current={selected ? workView : null}>
+        <button type="button" aria-label="Conversation" aria-current={selected && workView === "conversation" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("conversation")}><span aria-hidden="true"><MessageCircle size={21} strokeWidth={1.7} /></span><span>Chat</span></button>
+        <button type="button" aria-label="Findings" aria-current={selected && workView === "findings" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("findings")}><span aria-hidden="true"><ScanSearch size={21} strokeWidth={1.7} /></span><span>Findings</span></button>
+        <button type="button" aria-label="Browser captures" aria-current={selected && workView === "browser" ? "page" : undefined} disabled={!selected} onClick={() => setWorkView("browser")}><span aria-hidden="true"><Globe size={21} strokeWidth={1.7} /></span><span>Browser</span></button>
+      </WorkViewNavigation>
+      <span className="work-icon-rail-spacer" />
+      <div className="work-atmosphere" role="radiogroup" aria-label="Atmosphere">{(["local-time", "day", "dusk", "night"] as const).map((mode, index, stops) => <button key={mode} type="button" role="radio" aria-label={mode === "local-time" ? "Local time" : mode[0].toUpperCase() + mode.slice(1)} aria-checked={atmosphere === mode} tabIndex={atmosphere === mode ? 0 : -1} onClick={() => setAtmosphere(mode)} onKeyDown={event => {
+        const next = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index + 1) % stops.length : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index + stops.length - 1) % stops.length : event.key === "Home" ? 0 : event.key === "End" ? stops.length - 1 : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        setAtmosphere(stops[next]);
+        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+      }}><span aria-hidden="true">{mode === "local-time" ? <Clock3 size={17} strokeWidth={1.7} /> : mode === "day" ? <Sun size={17} strokeWidth={1.7} /> : mode === "dusk" ? <Sunset size={17} strokeWidth={1.7} /> : <Moon size={17} strokeWidth={1.7} />}</span><span>{mode === "local-time" ? "Local time" : mode}</span></button>)}</div>
+      <button ref={detailsTrigger} type="button" aria-label="Work details" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={event => { if (reviewOpen) closeReview(); else if (detailsOpen) closeDetailsDrawer(); else { detailsReturn.current = event.currentTarget; setDetailsOpen(true); } }}><span aria-hidden="true"><PanelRight size={20} strokeWidth={1.7} /></span><span>Details</span></button>
+      {!workDemo && <button type="button" aria-label="Connections" onClick={() => setSettingsOpen(true)}><span aria-hidden="true"><Settings size={20} strokeWidth={1.7} /></span><span>Connections</span></button>}
+    </nav>
+    <nav className="work-rail" id="work-list-panel" aria-label="Works" inert={!worksOpen}>
       <div className="work-brand"><img src={logo} alt="Decepticon" /><span>Local security workspace</span></div>
-      <button className="work-new" type="button" disabled={busy} onClick={newWork}><span aria-hidden="true">＋</span> New work</button>
+      <button className="work-drawer-close" type="button" aria-label="Close works" onClick={closeWorksDrawer}>×</button>
+      <button className="work-new" type="button" disabled={busy} onClick={() => { newWork(); closeWorksDrawer(); }}><span aria-hidden="true">＋</span> New work</button>
       <div className="work-list-heading"><span>Works</span><button type="button" onClick={() => void refresh()} disabled={loading || busy} aria-label="Refresh works">↻</button></div>
       <div className="work-list" aria-busy={loading}>
         {loading && works.length === 0 ? <p className="work-list-note">Loading local works…</p> : works.length === 0 ? <p className="work-list-note">Your works will appear here after the first message.</p> : works.map(work =>
-          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => void selectWork(work.id)}>
+          <button key={work.id} type="button" disabled={busy} className={`work-list-item ${selectedId === work.id ? "selected" : ""}`} aria-current={selectedId === work.id ? "page" : undefined} onClick={() => { void selectWork(work.id); closeWorksDrawer(); }}>
             <span className="work-list-title">{work.title}</span><span className="work-list-state"><i className={`work-state-dot ${work.state}`} />{statusText[work.state]}</span>
           </button>)}
         {hasMore && <button className="work-more" type="button" disabled={loadingMore || loading} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load older works"}</button>}
@@ -720,7 +865,8 @@ export function App() {
     </nav>
 
     <main className="work-main" id="work-main">
-      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
+      <WorkGlassUnderlay />
+      <header className="work-topbar"><div><span className="work-kicker">DECEPTICON / WORKS</span><strong>{selected?.title ?? "New work"}</strong></div>{selected && <nav className="work-view-nav" aria-label="Work views"><button type="button" aria-current={workView === "conversation" ? "page" : undefined} onClick={() => setWorkView("conversation")}>Conversation</button><button type="button" aria-current={workView === "findings" ? "page" : undefined} onClick={() => setWorkView("findings")}>Findings</button><button type="button" aria-current={workView === "browser" ? "page" : undefined} onClick={() => setWorkView("browser")}>Browser</button></nav>}<button className="work-details-toggle" type="button" aria-controls="work-details-panel" aria-expanded={detailsOpen || reviewOpen} onClick={event => { if (reviewOpen) closeReview(); else if (detailsOpen) closeDetailsDrawer(); else { detailsReturn.current = event.currentTarget; setDetailsOpen(true); } }}>{detailsOpen || reviewOpen ? "Hide details" : "Work details"}</button><span className="work-local-label">{workDemo ? "DEMO DATA" : "LOCAL WORK"}</span></header>
       {workDemo && <div className="work-demo-banner" role="status">Browser preview. {activityPreview ? "Specialist activity below is synthetic visual data. " : ""}Preview works live only in this tab and are not sent to the native service.</div>}
       {error && <div className="work-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}>Dismiss</button></div>}
       {selected ? (workView === "conversation" ? <section className="work-conversation" aria-label="Work conversation">
@@ -764,7 +910,7 @@ export function App() {
       {(!selected || workView === "conversation") && <div className="work-compose-zone"><form className="work-compose" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><WorkGlassUnderlay /><label htmlFor="work-draft" className="sr-only">{selected ? "Message for this work" : "First message for a new work"}</label><textarea ref={composer} id="work-draft" value={draft} disabled={busy || intakeLocked} onChange={event => changeDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={selected ? "Add scope details for this work…" : "Describe the target, purpose, and any boundaries you already know…"} rows={3} /><button type="submit" disabled={busy || intakeLocked || !draft.trim() || (selected !== null && selected.state !== "interviewing") || turns.some(turn => turn.state !== "completed")} aria-label={selected ? "Send message to Decepticon" : "Create work from first message"}>{busy ? "…" : "↗"}</button></form><p className="work-compose-hint">{selected ? reviewApproval === undefined ? "Approval status is being checked or is unavailable. Reopen this work to retry." : reviewApproval ? "Scope intake is locked after an approval attempt. Review the authorization panel before continuing." : "Decepticon asks about scope after model setup. RoE approval remains a separate action." : "Sending saves a local work. It does not start scanning or approve a target."}</p>{notice && <p className="work-success" role="status">{notice}</p>}</div>}
     </main>
 
-    <aside className={`work-details ${reviewOpen ? "review-open" : ""}`} aria-label="Work details">
+    <aside className={`work-details ${reviewOpen ? "review-open" : ""}`} id="work-details-panel" aria-label="Work details" tabIndex={-1} inert={!(detailsOpen || reviewOpen)}>
       <div className="work-details-head"><span className="work-kicker">CURRENT WORK</span><div className="work-details-title"><h2>{reviewOpen ? "Scope review" : selected ? "At a glance" : "Start with a message"}</h2>{reviewOpen && <button ref={reviewClose} type="button" aria-label="Close scope review" onClick={closeReview}>×</button>}</div><p>{reviewOpen ? "Compare the proposal with the conversation before any approval." : selected ? "Keep this work in view as its scope and activity develop." : "Each conversation begins with one local work."}</p></div>
       {selected && selected.state === "interviewing" && <section id="work-review-panel" className="work-review-panel" hidden={!reviewOpen} aria-label="Scope review panel"><RoeReviewCard key={selected.id} workId={selected.id} completedTurnId={completedTurnId} latestTurnSequence={latestTurnSequence} hasPendingTurn={turns.some(turn => turn.state !== "completed")} onCandidateChange={setReviewCandidate} onApprovalChange={setReviewApproval} previewOnly={workDemo} /></section>}
       <div hidden={reviewOpen} className="work-overview">
