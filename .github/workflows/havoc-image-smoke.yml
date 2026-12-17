@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   image-smoke:
-    name: Pinned Havoc image runs its CLI
+    name: Pinned Havoc image starts without host exposure
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,3 +28,40 @@ jobs:
           grep -q 'server' /tmp/decepticon-havoc-help.txt
           docker run --rm --network none --entrypoint /bin/sh decepticon-havoc:pin-ci \
             -c 'test "$(id -u)" -ne 0 && test -x /opt/havoc/teamserver'
+      - name: Refuse first start without an operator password
+        run: |
+          if docker run --rm --network none decepticon-havoc:pin-ci > /tmp/havoc-no-secret.log 2>&1; then
+            echo 'Havoc started without an operator password' >&2
+            exit 1
+          fi
+          grep -q 'Supply a readable HAVOC_OPERATOR_PASSWORD_FILE' /tmp/havoc-no-secret.log
+      - name: Start private teamserver with an ephemeral operator password
+        run: |
+          set -euo pipefail
+          secret_file="$RUNNER_TEMP/havoc-operator-password"
+          openssl rand -hex 24 > "$secret_file"
+          chmod 0444 "$secret_file"
+          trap 'docker rm -f havoc-runtime-smoke >/dev/null 2>&1 || true; rm -f "$secret_file"' EXIT
+          docker run -d --network none --name havoc-runtime-smoke \
+            --mount "type=bind,src=$secret_file,dst=/run/secrets/havoc_operator_password,readonly" \
+            decepticon-havoc:pin-ci > /dev/null
+          ready=0
+          for attempt in $(seq 1 30); do
+            if docker exec havoc-runtime-smoke curl -ksS --output /dev/null \
+              --connect-timeout 2 https://127.0.0.1:40056/; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs havoc-runtime-smoke | tail -60
+            exit 1
+          fi
+          docker exec havoc-runtime-smoke /bin/sh -c \
+            'test "$(id -u)" -ne 0 && test -s /opt/havoc/profiles/havoc.yaotl && test "$(stat -c %a /opt/havoc/profiles/havoc.yaotl)" = 600'
+          test "$(docker inspect havoc-runtime-smoke --format '{{len .HostConfig.PortBindings}}')" = 0
+          if docker logs havoc-runtime-smoke 2>&1 | grep -Fq "$(cat "$secret_file")"; then
+            echo 'Operator password appeared in logs' >&2
+            exit 1
+          fi
