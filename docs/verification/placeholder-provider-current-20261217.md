@@ -1,5 +1,52 @@
 # Placeholder provider configuration verification
 
+## Current-main verification after WorkStore fixes
+
+The PR code was rebased without conflict onto `origin/main` `a08c4ee7`,
+which includes the native Windows WorkStore owner and WAL initialization fixes.
+At code head `cc616195`, the local Python LLM suite passed 921 tests, the
+launcher `go test ./...` passed, CLI model availability passed 11 tests, CLI
+typecheck passed, and Rust format and `git diff --check` passed. A focused
+Rust role-model test was attempted through the shared coordinator and returned
+75 before compilation (C: 2.0 GiB free; 5 GiB required). Hosted checks at
+`cc616195` passed except Python's full test job: 6,557 passed and one failed.
+The failing test assumed no ambient cloud credential, while CI exposed one.
+With a synthetic `OPENAI_API_KEY`, the focused test reproduced that failure.
+The test now injects an empty inventory for its no-provider preflight case;
+the separate stock-template test retains coverage for placeholder exclusion.
+The synthetic-key rerun passed both focused tests. Before that test-only fix,
+the full local `make ci-test` run passed 6,560 tests and skipped 14. The hosted
+suite will be rerun at the next pushed head.
+
+A real local Ollama 0.11.10 server loaded the already installed
+`qwen2.5:0.5b` model. Its native generation endpoint answered `PONG` in
+5.72 seconds, including initial model load. With an isolated temporary HOME,
+`decepticon-cli auth doctor --no-env-file --json` exited 0, resolved only
+`ollama_local`, and confirmed that local method active. The Decepticon
+`LLMFactory` selected `ollama_chat/qwen2.5:0.5b`; a LiteLLM library call to
+the actual Ollama endpoint using that selected route returned `PONG` in
+1.53 seconds. No operator credentials or configuration files were used. The
+temporary Ollama server was stopped after the test.
+
+This measured route selection and a live provider response. It did not run
+the full LiteLLM proxy server or a LangGraph scan: the local proxy entrypoint
+could not start because its optional `backoff` dependency is absent from this
+worktree's Python environment. The normal execution route still does not call
+`auth doctor` endpoint preflight; route-aware execution admission remains a
+separate dependency.
+
+Independent review found a direct SDK path that the automatic inventory check
+did not cover. With a real custom endpoint and model but
+`CUSTOM_OPENAI_API_KEY=your-custom-openai-key-here`, explicit `Credentials`
+still produced a `custom/model-custom` chain. The focused regression failed
+before the core resolver included the custom key in its placeholder inputs,
+then passed. Review then found that treating the custom key as an opt-in signal
+also admitted a key-only route with no endpoint. A second regression failed
+before splitting placeholder veto inputs from opt-in key inputs, then passed.
+The full Python LLM suite passed 923 tests after both fixes; Ruff check and
+format passed for the two changed Python files. Existing base/model-only
+custom SDK behavior remains covered by the prior chain test.
+
 ## Execution boundary audit
 
 The placeholder predicate and model factory exclude template values from the

@@ -752,6 +752,7 @@ def _resolve_local_model(
     model_env: str,
     default_model: str,
     key_envs: tuple[str, ...] = (),
+    placeholder_only_envs: tuple[str, ...] = (),
 ) -> str | None:
     """Resolve a runtime-defined local provider's model id, or None.
 
@@ -761,12 +762,12 @@ def _resolve_local_model(
     - Any explicitly-set base/model/key that is still a placeholder
       disqualifies the provider (stock-template leftovers must never
       become a live chain entry, even next to a real-looking URL).
-    - At least one real signal (base, model, or key) is required.
+    - At least one real base/model or opt-in key signal is required.
     - A real base/key without a model keeps the historical default
       model; a real model without a base uses the provider default
       endpoint downstream.
     """
-    watched = (base_env, model_env, *key_envs)
+    watched = (base_env, model_env, *key_envs, *placeholder_only_envs)
     if _has_placeholder_env(*watched):
         return None
     base = _real_env_value(base_env)
@@ -839,6 +840,7 @@ def _resolve_custom_openai_model() -> str | None:
         base_env="CUSTOM_OPENAI_API_BASE",
         model_env="CUSTOM_OPENAI_MODEL",
         default_model=_CUSTOM_OPENAI_DEFAULT_MODEL,
+        placeholder_only_envs=("CUSTOM_OPENAI_API_KEY",),
     )
 
 
