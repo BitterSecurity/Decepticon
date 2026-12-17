@@ -31,7 +31,7 @@ remains the single owner of the private work state.
 | Owner | Durable authority | Consumer boundary |
 | --- | --- | --- |
 | Rust `WorkStore` under trusted host state | Work ID, ordered work timeline, proposal revisions, exact approved RoE bytes and receipt, one sandbox binding, run intent and observed terminal state | Only the private host service writes; model output is a proposal, never an approval. |
-| Quantum saver | Intake and execution checkpoints and committed tool results | Threads are pinned to work, workflow and purpose. A checkpoint does not grant scope or prove an external dispatch happened. |
+| Quantum saver | Execution checkpoints and committed tool results | Execution threads are pinned to work, workflow and purpose. The tool-free intake graph uses the bounded work-owned transcript as its sole durable checkpoint. Neither store grants scope or proves an external dispatch happened. |
 | OpenShell gateway | One admitted sandbox identity and namespace per work | Admission verifies live identity, effective policy, RoE digest and current time. Unknown or duplicate inventory blocks dispatch. |
 | Tauri Rust host | One owned `work_server` child, private authentication, native lifecycle and operator action channel | The renderer receives narrow typed commands and events, not the service secret or a direct gateway token. |
 | React renderer | Drafts, navigation, context panel and visual projections | An explicit operator action confirms the exact proposal digest; UI state cannot create authority or claim a run completed. |
