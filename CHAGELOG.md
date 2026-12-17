@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(prs\): refresh open disposition queue ([PR #1583](https://github.com/BitterSecurity/Decepticon/pull/1583)).
 - feat\(evidence\): export reviewed offline evidence packs ([PR #1579](https://github.com/BitterSecurity/Decepticon/pull/1579)).
 - feat\(backup\): inspect and report workspace-only recovery ([PR #1578](https://github.com/BitterSecurity/Decepticon/pull/1578)).
 - feat\(doctor\): preview shareable support diagnostics ([PR #1577](https://github.com/BitterSecurity/Decepticon/pull/1577)).
