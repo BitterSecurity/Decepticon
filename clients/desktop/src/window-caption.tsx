@@ -1,0 +1,34 @@
+import { useEffect, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
+export const nativeWindows = isTauri() && navigator.userAgent.includes("Windows");
+
+export function WindowCaption({ onError }: { onError: (message: string) => void }) {
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    const window = getCurrentWindow();
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    const sync = () => void window.isMaximized().then(value => {
+      if (active) setMaximized(value);
+    }).catch(() => onError("The window state could not be read."));
+    sync();
+    void window.onResized(sync).then(dispose => {
+      if (active) unlisten = dispose;
+      else dispose();
+    }).catch(() => onError("The window state could not be tracked."));
+    return () => { active = false; unlisten?.(); };
+  }, [onError]);
+
+  function run(action: "minimize" | "toggleMaximize" | "close") {
+    void getCurrentWindow()[action]().catch(() => onError("The window control did not respond."));
+  }
+
+  return <div className="window-caption" role="group" aria-label="Window controls">
+    <button type="button" aria-label="Minimize" title="Minimize" onClick={() => run("minimize")}>−</button>
+    <button type="button" aria-label={maximized ? "Restore" : "Maximize"} title={maximized ? "Restore" : "Maximize"} onClick={() => run("toggleMaximize")}>{maximized ? "❐" : "□"}</button>
+    <button type="button" aria-label="Close window" title="Close window" onClick={() => run("close")}>×</button>
+  </div>;
+}

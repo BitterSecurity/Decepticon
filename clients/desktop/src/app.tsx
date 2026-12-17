@@ -2,9 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./agent-avatar";
 import { coordinator } from "./avatars";
 import { WorkGlassUnderlay } from "./glass/underlay";
+import { nativeWindows, WindowCaption } from "./window-caption";
 import { browserPreview, createWork, firstMessage, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
+type WorkNavigation = { entries: (string | null)[]; index: number };
+type Atmosphere = "day" | "dusk" | "night";
+const ATMOSPHERE_KEY = "decepticon-desktop-atmosphere-v1";
+function readAtmosphere(): Atmosphere {
+  try { const value = localStorage.getItem(ATMOSPHERE_KEY); return value === "day" || value === "night" ? value : "dusk"; }
+  catch { return "dusk"; }
+}
 const DRAFT_KEY = "decepticon-desktop-work-drafts-v1";
 const SELECTED_KEY = "decepticon-desktop-selected-work-v1";
 function readDrafts(): Record<string, Draft> {
@@ -27,7 +35,7 @@ function stateLabel(work: Work) {
 
 export function App() {
   const [works, setWorks] = useState<Work[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [navigation, setNavigation] = useState<WorkNavigation>({ entries: [null], index: 0 });
   const [first, setFirst] = useState<FirstMessage | null>(null);
   const [turns, setTurns] = useState<IntakeTurn[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(readDrafts);
@@ -38,6 +46,11 @@ export function App() {
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
+  const [atmosphere, setAtmosphere] = useState<Atmosphere>(readAtmosphere);
+  function chooseAtmosphere(value: Atmosphere) {
+    setAtmosphere(value);
+    try { localStorage.setItem(ATMOSPHERE_KEY, value); } catch { /* current window retains appearance */ }
+  }
   const transcript = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -46,6 +59,7 @@ export function App() {
   const panelTrigger = useRef<HTMLButtonElement>(null);
   const panelClose = useRef<HTMLButtonElement>(null);
   const selection = useRef(0);
+  const selected = navigation.entries[navigation.index] ?? null;
   const active = works.find(work => work.id === selected) ?? null;
   const draftKey = selected ?? "new";
   const draft = drafts[draftKey] ?? { text: "" };
@@ -61,7 +75,17 @@ export function App() {
   function selectWork(id: string | null) {
     if (id === selected) return;
     selection.current += 1;
-    setSelected(id);
+    setNavigation(current => {
+      const entries = [...current.entries.slice(0, current.index + 1), id].slice(-50);
+      return { entries, index: entries.length - 1 };
+    });
+  }
+
+  function navigateWork(offset: -1 | 1) {
+    const index = navigation.index + offset;
+    if (index < 0 || index >= navigation.entries.length) return;
+    selection.current += 1;
+    setNavigation(current => ({ ...current, index }));
   }
 
   useEffect(() => {
@@ -71,7 +95,9 @@ export function App() {
       setWorks(items);
       let remembered: string | null = null;
       try { remembered = localStorage.getItem(SELECTED_KEY); } catch { /* use first work */ }
-      selectWork(remembered && items.some(item => item.id === remembered) ? remembered : items[0]?.id ?? null);
+      const restored = remembered && items.some(item => item.id === remembered) ? remembered : items[0]?.id ?? null;
+      if (restored !== selected) selection.current += 1;
+      setNavigation({ entries: [restored], index: 0 });
       setLoading(false);
       setLoadFailed(false);
     }).catch(cause => { if (alive) { setError(message(cause)); setLoading(false); setLoadFailed(true); } });
@@ -162,14 +188,14 @@ export function App() {
     }
   }
 
-  return <div className="desktop-frame">
-    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span>DECEPTICON</span><span className="toolbar-location">Local work</span></div></header>
+  return <div className="desktop-frame" data-atmosphere={atmosphere}>
+    <header className="window-strip" aria-label="Workspace navigation"><div className="toolbar-glass"><WorkGlassUnderlay /><button type="button" aria-label="Go back" title="Go back" disabled={navigation.index === 0} onClick={() => navigateWork(-1)}>←</button><button type="button" aria-label="Go forward" title="Go forward" disabled={navigation.index === navigation.entries.length - 1} onClick={() => navigateWork(1)}>→</button><button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} onClick={() => setRail(!rail)}>☰</button><span className="toolbar-brand">DECEPTICON</span><span className="toolbar-location">Local work</span></div>{nativeWindows && <><div className="window-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></>}</header>
     <aside className="desktop-rail" data-expanded={rail} aria-label="Work navigation">
       <button className="mark" aria-label="New Decepticon work" title="New work" onClick={() => { selectWork(null); setError(""); }}><span className="brand-mark">D</span>{rail && <strong>Decepticon</strong>}</button>
       <button className="rail-action" title="New work" onClick={() => { selectWork(null); setError(""); }}><span>＋</span>{rail && "New work"}</button>
       <div className="rail-rule" />
       {works.map(work => <button key={work.id} className="rail-work" aria-current={selected === work.id || undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" />{rail && <span>{work.title}</span>}</button>)}
-      <span className="rail-foot">{rail ? "Local only" : "◐"}</span>
+      <div className="rail-foot"><div className="atmosphere-picker" role="group" aria-label="Landscape atmosphere">{(["day", "dusk", "night"] as const).map(value => <button key={value} type="button" className="atmosphere-option" aria-label={`${value} atmosphere`} aria-pressed={atmosphere === value} title={`${value[0].toUpperCase()}${value.slice(1)}`} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} /><span className="atmosphere-name">{value}</span></button>)}</div>{rail && <span className="rail-foot-label">Local only</span>}</div>
     </aside>
     <main className="workspace-surface" data-panel={panel}>
       <WorkGlassUnderlay />
