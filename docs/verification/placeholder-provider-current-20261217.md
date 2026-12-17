@@ -2,8 +2,9 @@
 
 ## Latest main and full-suite rerun
 
-The branch was rebased without conflicts onto `origin/main` `97adc10b`,
-including the merged step-budget fix #1516. After isolating the no-provider
+The branch was rebased without conflicts onto `origin/main` `a37930b2`,
+including the merged step-budget fix #1516 and MCP test typing fix #1612.
+After isolating the no-provider
 test, `PYTEST_XDIST_AUTO_NUM_WORKERS=4 make ci-test` passed 6,562 tests and
 skipped 14. The same test also passed with a synthetic ambient OpenAI key;
 before the fix, it failed under that condition. `go test ./...` passed in the
@@ -11,9 +12,9 @@ launcher; CLI model availability passed 11 tests and CLI typecheck passed.
 The focused Rust role-model test again stopped before compilation with
 coordinator exit 75 (Windows C: 2.0 GiB free against a 5 GiB floor; WSL
 758.3 GiB free). Hosted Rust verification is required for this head.
-`make ci-lint` passed Ruff but stopped on the pre-existing MCP test typing
-error in `test_start_engagement_workspace.py:125`; PR #1612 corrects that
-baseline and passed its six focused tests plus the full lint gate locally.
+At this base, `make ci-lint` passed Ruff check, Ruff format, and basedpyright
+with zero errors. Before #1612 merged, it stopped on the pre-existing MCP
+test typing error in `test_start_engagement_workspace.py:125`.
 
 ## Current-main verification after WorkStore fixes
 
