@@ -17,11 +17,28 @@ secret bytes from stdin before listening. The host must close stdin after
 writing the secret and keep the resulting process and token private. Successful
 startup writes one bounded JSON line such as `{"port":49152}` to stdout after
 the store opens and the listener binds, then flushes it. Port 0 lets the
-service claim its own port without a reserve-and-release race. Every
+service claim its own port without a reserve-and-release race. Every loopback
 request supplies the lowercase hex secret as `x-decepticon-work-auth`; the
 service compares it in constant time. No secret enters an argument, URL,
 environment variable, response or log. The protocol is private to the host,
 not an agent tool or a browser-facing public API.
+
+On Linux and Windows, the same routes also listen on the OS-protected local
+attach endpoint. `work_server --attach-endpoint --home ABSOLUTE_PATH` prints a
+JSON endpoint without reading a secret or opening the work index. The Tauri
+host probes that endpoint before spawning a server. If another service wins
+the home lease during startup, it retries the protected endpoint for a bounded
+interval. It sends no bearer token over this transport; Unix peer UID checks
+or the Windows current-user pipe ACL provide its local admission boundary.
+Only a Tauri-owned child uses the loopback token. An attached connection never
+owns or terminates the existing server. Transport or malformed-response loss
+discards the connection without replaying a write; the next operator action
+reconnects, and request IDs preserve explicit retry semantics.
+On Linux and Windows, a server started by Tauri stays available after the
+window exits. Tauri requires a responsive protected attach endpoint before it
+returns from startup. If that endpoint is unavailable, it stops and reaps the
+new child rather than leaving a service that other clients cannot reach. A
+cancelled startup also terminates its child before the endpoint is ready.
 
 `POST /v1/works` accepts `{request_id, first_message}` and returns a
 `WorkView`. Repeating the same ID and bytes returns the same work; changing
@@ -44,7 +61,7 @@ ordered turn after `after_sequence` (default `0`), or an empty page. The
 existing first message is the first timeline turn, including for upgraded v0
 and v1 work indexes. One turn per page bounds escaped 1 MiB messages. The
 timeline is stored under trusted host state and survives service restarts.
-These routes require the same private service secret as every work route.
+The loopback routes require the same private service secret as every work route.
 
 This stage records pending turns. It does not call a model, claim a turn, or
 write a model reply. A later intake worker must make a durable claim before

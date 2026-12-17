@@ -12,7 +12,25 @@ use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
+    let mut args = std::env::args_os().skip(1).peekable();
+    #[cfg(any(target_os = "linux", windows))]
+    if args.next_if(|arg| arg == "--attach-endpoint").is_some() {
+        let home = match (args.next(), args.next(), args.next()) {
+            (Some(flag), Some(path), None) if flag == "--home" => PathBuf::from(path),
+            _ => return Err("usage: work_server --attach-endpoint --home ABSOLUTE_PATH".into()),
+        };
+        if !home.is_absolute() {
+            return Err("absolute home required".into());
+        }
+        #[cfg(target_os = "linux")]
+        let endpoint = decepticon_quantum_runtime::local_attach::linux_endpoint(&home)?
+            .to_string_lossy()
+            .into_owned();
+        #[cfg(windows)]
+        let endpoint = decepticon_quantum_runtime::local_attach::windows_endpoint(&home)?;
+        println!("{}", serde_json::json!({"endpoint": endpoint}));
+        return Ok(());
+    }
     let home = match (args.next(), args.next()) {
         (Some(flag), Some(path)) if flag == "--home" => PathBuf::from(path),
         _ => return Err("usage: work_server --home ABSOLUTE_PATH --port PORT".into()),
