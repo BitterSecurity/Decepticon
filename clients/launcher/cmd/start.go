@@ -377,10 +377,15 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err != nil {
 		return err
 	}
-	ui.Info("Mode: Red · Decepticon")
 	if !choice.AuthorizationConfirmed {
-		ui.Info("No engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm. Optional planning: /mode plan.")
+		ui.Info("Mode: Plan · Soundwave")
+		if choice.Target != "" {
+			ui.Info("This legacy RoE names a target but has no enforced machine scope. Plan can discuss it; create a new engagement with targets before Red. /scope import cannot replace the existing plan/roe.json.")
+		} else {
+			ui.Info("No engagement scope. Plan can help draft it; import an operator-reviewed plan/roe.json with /scope import <file> --confirm before switching to Red.")
+		}
 	} else {
+		ui.Info("Mode: Red · Decepticon")
 		ui.Info("Target scope loaded. Red enforces this scope; /mode plan is optional.")
 	}
 	// Export the bind path. composeEnv() forwards os.Environ(), so docker
@@ -561,7 +566,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		cliEnv["DECEPTICON_MODEL_OVERRIDE"] = modelFlag
 	}
 	applyResumeEnv(cliEnv, thread, continueThread)
-	if choice.Target != "" {
+	if choice.AuthorizationConfirmed && choice.Target != "" {
 		cliEnv["DECEPTICON_TARGET"] = choice.Target
 		cliEnv["DECEPTICON_TARGET_TYPE"] = "direct_scope"
 	}

@@ -324,7 +324,9 @@ func TestChoiceForEngagement_SelectsModeFromMachineScope(t *testing.T) {
 			choice := choiceForEngagement(home, state)
 			ready := state == "machine" || state == "legacy"
 			assistant, mode := AssistantSoundwave, "plan"
-			if ready { assistant, mode = AssistantDecepticon, "red" }
+			if ready {
+				assistant, mode = AssistantDecepticon, "red"
+			}
 			if choice.AssistantID != assistant || choice.Mode != mode {
 				t.Fatalf("wrong entry mode for %s: %+v", state, choice)
 			}

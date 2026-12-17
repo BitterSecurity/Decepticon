@@ -632,20 +632,28 @@ func ResolveExistingAt(home, slug, documentRoot string) (Choice, error) {
 		return Choice{}, fmt.Errorf("engagement %q is not a regular directory", slug)
 	}
 	summary := readScopeSummary(dir)
-	return Choice{AssistantID: AssistantDecepticon, Engagement: slug, WorkspacePath: dir, Mode: "red", Target: summary.Target, AuthorizationConfirmed: summary.Target != ""}, nil
+	return choiceFromScope(slug, dir, summary), nil
 }
 
 func choiceForEngagement(home, slug string) Choice {
 	workspace := filepath.Join(home, "workspace", slug)
-	summary := readScopeSummary(workspace)
-	return Choice{
-		AssistantID:            AssistantDecepticon,
+	return choiceFromScope(slug, workspace, readScopeSummary(workspace))
+}
+
+func choiceFromScope(slug, workspace string, summary scopeSummary) Choice {
+	choice := Choice{
+		AssistantID:            AssistantSoundwave,
 		Engagement:             slug,
 		WorkspacePath:          workspace,
-		Mode:                   "red",
+		Mode:                   "plan",
 		Target:                 summary.Target,
-		AuthorizationConfirmed: summary.Target != "",
+		AuthorizationConfirmed: summary.Enforced,
 	}
+	if summary.Enforced {
+		choice.AssistantID = AssistantDecepticon
+		choice.Mode = "red"
+	}
+	return choice
 }
 
 // promptNewEngagement collects the creation inputs, compiles them through the
