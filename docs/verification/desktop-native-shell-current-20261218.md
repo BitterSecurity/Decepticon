@@ -6,6 +6,16 @@ from draft #1525 plus the protected existing-service attach behavior from draft
 Windows named-pipe transports from #1627. The host now probes those endpoints
 before starting a service for the same `DECEPTICON_HOME`.
 
+The shell retains Manul's detached toolbar, expandable rail and single glass
+workspace. Its default rail shows engagement names. The background now uses
+SaaS's daybreak lake image, byte-for-byte equal to the SaaS source at
+`c81eca51a0298c884f41d74b487e9bcc25086dfd880b67dcfe572ae4d40f22fa`.
+The [asset attribution](../../clients/desktop/src/assets/backgrounds/ATTRIBUTION.md)
+records the photographer and stock-photo license. The composer no longer
+repeats a scope or local-work label. No run, approval or instrument control is
+implied by these visual changes. Rendered desktop QA on this visual head is
+still pending.
+
 The Windows integration test starts one `work_server`, creates a saved
 Work through the first native host, then opens a second host for the same home.
 It checks that the second host attaches and reads the same Work without owning
@@ -17,7 +27,8 @@ an interactive Windows desktop check.
 ## Checks so far
 
 - `npm --prefix clients/desktop run typecheck`: passed using the existing
-  locked workspace dependencies, without downloading another package tree.
+  locked workspace dependencies, without downloading another package tree,
+  after the visual changes.
 - `cargo +1.100 fmt --manifest-path clients/desktop/src-tauri/Cargo.toml --all
   -- --check`: passed after formatting the native test.
 - `cargo +1.100 metadata --manifest-path
