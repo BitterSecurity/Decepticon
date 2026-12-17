@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, linkSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -52,6 +52,14 @@ it.skipIf(process.platform === "win32")("never reads linked or nonprivate bookma
   writeFileSync(other, original, { mode: 0o600 });
   rmSync(scope.path);
   symlinkSync(other, scope.path);
+  expect(() => readBlueBookmarks(scope)).toThrow("unsafe");
+  expect(() => setBlueBookmark(scope, "incident-b", true)).toThrow("it was not changed");
+  expect(readFileSync(other, "utf8")).toBe(original);
+  rmSync(scope.path);
+  symlinkSync(join(root, "missing.json"), scope.path);
+  expect(() => setBlueBookmark(scope, "incident-b", true)).toThrow("unsafe");
+  rmSync(scope.path);
+  linkSync(other, scope.path);
   expect(() => readBlueBookmarks(scope)).toThrow("unsafe");
   expect(() => setBlueBookmark(scope, "incident-b", true)).toThrow("it was not changed");
   expect(readFileSync(other, "utf8")).toBe(original);

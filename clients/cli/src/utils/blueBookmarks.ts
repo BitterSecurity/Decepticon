@@ -35,25 +35,33 @@ export function readBlueBookmarks(scope: BookmarkScope): Set<string> {
   try {
     const folder = lstatSync(dirname(scope.path));
     if (!folder.isDirectory() || !ownerPrivate(folder)) throw new Error();
-    const entry = lstatSync(scope.path);
-    if (!entry.isFile() || entry.nlink !== 1 || !ownerPrivate(entry) || entry.size > MAX_FILE_BYTES) throw new Error();
-    fd = openSync(scope.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    // Open without following links where supported, then validate the actual
+    // open file. On platforms without O_NOFOLLOW, verify the directory entry
+    // still refers to that handle before reading anything.
+    const noFollow = constants.O_NOFOLLOW ?? 0;
+    fd = openSync(scope.path, constants.O_RDONLY | noFollow | (constants.O_NONBLOCK ?? 0));
     const opened = fstatSync(fd);
-    if (opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size !== entry.size || !ownerPrivate(opened)) throw new Error();
-    const bytes = Buffer.allocUnsafe(entry.size + 1);
+    if (!opened.isFile() || opened.nlink !== 1 || !ownerPrivate(opened) || opened.size > MAX_FILE_BYTES) throw new Error();
+    if (noFollow === 0) {
+      const entry = lstatSync(scope.path);
+      if (!entry.isFile() || entry.dev !== opened.dev || entry.ino !== opened.ino) throw new Error();
+    }
+    const bytes = Buffer.allocUnsafe(opened.size + 1);
     let length = 0;
     while (length < bytes.length) {
       const count = readSync(fd, bytes, length, bytes.length - length, null);
       if (count === 0) break;
       length += count;
     }
-    if (length !== entry.size) throw new Error();
+    const after = fstatSync(fd);
+    if (length !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs || after.ctimeMs !== opened.ctimeMs) throw new Error();
     const stored = bookmarkFile.parse(JSON.parse(bytes.toString("utf8", 0, length)));
     const ids = new Set(stored.ids);
     if (stored.scope !== scope.key || ids.size !== stored.ids.length) throw new Error();
     return ids;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return new Set();
+    if (fd === undefined && error instanceof Error && "code" in error && error.code === "ENOENT" &&
+        lstatSync(scope.path, { throwIfNoEntry: false }) === undefined) return new Set();
     throw new Error("Blue bookmark file is damaged, unsafe, or belongs to another workspace; it was not changed.");
   } finally {
     if (fd !== undefined) closeSync(fd);
