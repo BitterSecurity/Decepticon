@@ -3,89 +3,32 @@ name: Release Recovery
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Release version without the leading v, e.g. 1.0.20"
-        required: true
+      publish_run:
+        description: "Failed manual publication run ID"
         type: string
-      promote_latest:
-        description: "Promote this version to :latest. Use false for pre-releases."
-        required: false
-        default: true
-        type: boolean
+        required: true
 
-# Read-only by default; the write scopes live on the job that uses them. Single
-# job today, so behaviour is unchanged — the point is that a job added later
-# does not silently inherit `contents: write` + `packages: write`.
 permissions:
-  contents: read
+  actions: write
 
 jobs:
-  finalize:
-    name: Verify images & promote release
+  retry:
+    name: Retry only the failed publication jobs
     runs-on: ubuntu-latest
-    environment: pypi-release
-    permissions:
-      contents: write # gh release edit --draft=false / --prerelease
-      packages: write # retag GHCR images to :latest
     steps:
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
-
-      - name: Verify all version-tagged images exist on GHCR
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-          )
-          for img in "${images[@]}"; do
-            ref="ghcr.io/bittersecurity/${img}:${VERSION}"
-            echo "Verifying ${ref}"
-            docker buildx imagetools inspect "${ref}" >/dev/null
-          done
-
-      - name: Promote :<version> to :latest
-        if: inputs.promote_latest
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-          )
-          for img in "${images[@]}"; do
-            src="ghcr.io/bittersecurity/${img}:${VERSION}"
-            dst="ghcr.io/bittersecurity/${img}:latest"
-            echo "Promoting ${src} -> ${dst}"
-            docker buildx imagetools create --tag "${dst}" "${src}"
-          done
-
-      - name: Publish GitHub release
+      - name: Verify and rerun publication
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ inputs.version }}
+          PUBLISH_RUN: ${{ inputs.publish_run }}
         run: |
-          prerelease=false
-          if [[ "${VERSION}" == *-* ]]; then
-            prerelease=true
+          set -euo pipefail
+          if [[ ! "$PUBLISH_RUN" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Expected a numeric publication run ID.' >&2
+            exit 1
           fi
-          gh release edit "v${VERSION}" --draft=false --prerelease="${prerelease}"
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$PUBLISH_RUN"
+          gh api "$endpoint" | jq -e '
+            .path == ".github/workflows/release.yml" and .event == "workflow_dispatch"
+            and .status == "completed" and .conclusion == "failure"
+          ' >/dev/null
+          gh api --method POST "$endpoint/rerun-failed-jobs"

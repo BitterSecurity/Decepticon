@@ -75,8 +75,9 @@ the check; `--no-update` disables it for one launch. Explicit
   date filter needs `python3`; without it, it falls back to the newest
   final).
 - **Docker image tags**:
-  - `:latest` is moved to every **final** release immediately by the
-    release workflow's `publish-release` job.
+  - `:latest` is moved to a **final** release by `publish-release` after
+    candidate verification and publication approval. Pushing a tag does
+    not move channels.
   - `:stable` is moved to the newest soaked final by the **scheduled**
     `promote-stable.yml` workflow (daily), *not* on release.
   - Pre-releases move neither tag.
