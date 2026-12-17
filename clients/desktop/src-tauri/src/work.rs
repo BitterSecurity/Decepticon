@@ -34,6 +34,41 @@ struct OwnedChild {
     token: String,
 }
 
+struct StartupGuard(Option<Connection>);
+
+impl StartupGuard {
+    fn owned_mut(&mut self) -> &mut OwnedChild {
+        match self.0.as_mut().expect("startup child") {
+            Connection::Owned(owned) => owned,
+            Connection::Attached(_) => unreachable!("startup owns a child"),
+        }
+    }
+
+    fn connection(&self) -> &Connection {
+        self.0.as_ref().expect("startup child")
+    }
+
+    async fn stop(&mut self) {
+        let child = &mut self.owned_mut().child;
+        let _ = child.start_kill();
+        if child.wait().await.is_ok() {
+            self.0 = None;
+        }
+    }
+
+    fn finish(mut self) -> Connection {
+        self.0.take().expect("startup child")
+    }
+}
+
+impl Drop for StartupGuard {
+    fn drop(&mut self) {
+        if let Some(Connection::Owned(owned)) = self.0.as_mut() {
+            let _ = owned.child.start_kill();
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Startup {
     port: u16,
@@ -205,7 +240,7 @@ impl WorkRuntime {
         let _ = attached;
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|_| "Cannot create local work secret")?;
-        let mut child = Command::new(&self.binary)
+        let child = Command::new(&self.binary)
             .arg("--home")
             .arg(&self.home)
             .arg("--port")
@@ -216,7 +251,13 @@ impl WorkRuntime {
             .kill_on_drop(cfg!(not(any(target_os = "linux", windows))))
             .spawn()
             .map_err(|_| "Cannot start local work service")?;
+        let mut startup_guard = StartupGuard(Some(Connection::Owned(OwnedChild {
+            child,
+            port: 0,
+            token: data_encoding::HEXLOWER.encode(&secret),
+        })));
         let startup = async {
+            let child = &mut startup_guard.owned_mut().child;
             let mut input = child.stdin.take().ok_or("Missing work service input")?;
             input
                 .write_all(&secret)
@@ -244,20 +285,20 @@ impl WorkRuntime {
         let startup = match startup {
             Ok(startup) => startup,
             Err(error) => {
-                let _ = child.kill().await;
-                let _ = child.wait().await;
+                startup_guard.stop().await;
                 return Err(error.into());
             }
         };
-        let mut owned = Connection::Owned(OwnedChild {
-            child,
-            port: startup.port,
-            token: data_encoding::HEXLOWER.encode(&secret),
-        });
+        startup_guard.owned_mut().port = startup.port;
         let mut retries = 0;
         loop {
             match self
-                .request_with(&owned, Method::GET, "/v1/works?offset=0&limit=1", None)
+                .request_with(
+                    startup_guard.connection(),
+                    Method::GET,
+                    "/v1/works?offset=0&limit=1",
+                    None,
+                )
                 .await
             {
                 Ok(_) => break,
@@ -266,10 +307,7 @@ impl WorkRuntime {
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
                 Err(error) => {
-                    if let Connection::Owned(owned_child) = &mut owned {
-                        let _ = owned_child.child.kill().await;
-                        let _ = owned_child.child.wait().await;
-                    }
+                    startup_guard.stop().await;
                     return Err(error.message);
                 }
             }
@@ -286,14 +324,11 @@ impl WorkRuntime {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
             if !ready {
-                if let Connection::Owned(owned_child) = &mut owned {
-                    let _ = owned_child.child.kill().await;
-                    let _ = owned_child.child.wait().await;
-                }
+                startup_guard.stop().await;
                 return Err("Protected local Work endpoint unavailable".into());
             }
         }
-        Ok(owned)
+        Ok(startup_guard.finish())
     }
 
     async fn request_with(

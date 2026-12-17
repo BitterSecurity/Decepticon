@@ -37,7 +37,8 @@ reconnects, and request IDs preserve explicit retry semantics.
 On Linux and Windows, a server started by Tauri stays available after the
 window exits. Tauri requires a responsive protected attach endpoint before it
 returns from startup. If that endpoint is unavailable, it stops and reaps the
-new child rather than leaving a service that other clients cannot reach.
+new child rather than leaving a service that other clients cannot reach. A
+cancelled startup also terminates its child before the endpoint is ready.
 
 `POST /v1/works` accepts `{request_id, first_message}` and returns a
 `WorkView`. Repeating the same ID and bytes returns the same work; changing
