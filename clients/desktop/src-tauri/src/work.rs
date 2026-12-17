@@ -168,7 +168,7 @@ impl WorkRuntime {
                 return Ok(Connection::Attached(client.clone()));
             }
         }
-        match self.start_owned().await {
+        match self.start_owned(attached.as_ref()).await {
             Ok(owned) => Ok(owned),
             Err(error) => {
                 if let Some(client) = attached {
@@ -196,7 +196,13 @@ impl WorkRuntime {
         .is_some()
     }
 
-    async fn start_owned(&self) -> Result<Connection, String> {
+    async fn start_owned(&self, attached: Option<&Client>) -> Result<Connection, String> {
+        #[cfg(any(target_os = "linux", windows))]
+        if attached.is_none() {
+            return Err("Protected local Work endpoint unavailable".into());
+        }
+        #[cfg(not(any(target_os = "linux", windows)))]
+        let _ = attached;
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|_| "Cannot create local work secret")?;
         let mut child = Command::new(&self.binary)
@@ -207,31 +213,43 @@ impl WorkRuntime {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
-            .kill_on_drop(true)
+            .kill_on_drop(cfg!(not(any(target_os = "linux", windows))))
             .spawn()
             .map_err(|_| "Cannot start local work service")?;
-        let mut input = child.stdin.take().ok_or("Missing work service input")?;
-        input
-            .write_all(&secret)
-            .await
-            .map_err(|_| "Cannot send work service secret")?;
-        drop(input); // work_server requires EOF after exactly 32 secret bytes.
-        let output = child.stdout.take().ok_or("Missing work service output")?;
-        let mut reader = BufReader::new(output.take(129));
-        let mut line = String::new();
-        let size = timeout(STARTUP_TIMEOUT, reader.read_line(&mut line))
-            .await
-            .map_err(|_| "Local work service startup timed out")?
-            .map_err(|_| "Cannot read local work service startup")?;
-        if size == 0 || size > 128 {
-            return Err("Invalid local work service startup".into());
+        let startup = async {
+            let mut input = child.stdin.take().ok_or("Missing work service input")?;
+            input
+                .write_all(&secret)
+                .await
+                .map_err(|_| "Cannot send work service secret")?;
+            drop(input); // work_server requires EOF after exactly 32 secret bytes.
+            let output = child.stdout.take().ok_or("Missing work service output")?;
+            let mut reader = BufReader::new(output.take(129));
+            let mut line = String::new();
+            let size = timeout(STARTUP_TIMEOUT, reader.read_line(&mut line))
+                .await
+                .map_err(|_| "Local work service startup timed out")?
+                .map_err(|_| "Cannot read local work service startup")?;
+            if size == 0 || size > 128 {
+                return Err("Invalid local work service startup");
+            }
+            let startup: Startup =
+                serde_json::from_str(&line).map_err(|_| "Invalid local work service startup")?;
+            if startup.port == 0 {
+                return Err("Invalid local work service port");
+            }
+            Ok(startup)
         }
-        let startup: Startup =
-            serde_json::from_str(&line).map_err(|_| "Invalid local work service startup")?;
-        if startup.port == 0 {
-            return Err("Invalid local work service port".into());
-        }
-        let owned = Connection::Owned(OwnedChild {
+        .await;
+        let startup = match startup {
+            Ok(startup) => startup,
+            Err(error) => {
+                let _ = child.kill().await;
+                let _ = child.wait().await;
+                return Err(error.into());
+            }
+        };
+        let mut owned = Connection::Owned(OwnedChild {
             child,
             port: startup.port,
             token: data_encoding::HEXLOWER.encode(&secret),
@@ -242,14 +260,40 @@ impl WorkRuntime {
                 .request_with(&owned, Method::GET, "/v1/works?offset=0&limit=1", None)
                 .await
             {
-                Ok(_) => return Ok(owned),
+                Ok(_) => break,
                 Err(error) if error.reset_connection && retries < 9 => {
                     retries += 1;
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
-                Err(error) => return Err(error.message),
+                Err(error) => {
+                    if let Connection::Owned(owned_child) = &mut owned {
+                        let _ = owned_child.child.kill().await;
+                        let _ = owned_child.child.wait().await;
+                    }
+                    return Err(error.message);
+                }
             }
         }
+        #[cfg(any(target_os = "linux", windows))]
+        {
+            let client = attached.expect("checked protected endpoint");
+            let mut ready = false;
+            for _ in 0..20 {
+                if self.probe(&Connection::Attached(client.clone())).await {
+                    ready = true;
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            if !ready {
+                if let Connection::Owned(owned_child) = &mut owned {
+                    let _ = owned_child.child.kill().await;
+                    let _ = owned_child.child.wait().await;
+                }
+                return Err("Protected local Work endpoint unavailable".into());
+            }
+        }
+        Ok(owned)
     }
 
     async fn request_with(

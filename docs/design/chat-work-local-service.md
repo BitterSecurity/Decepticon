@@ -34,6 +34,10 @@ Only a Tauri-owned child uses the loopback token. An attached connection never
 owns or terminates the existing server. Transport or malformed-response loss
 discards the connection without replaying a write; the next operator action
 reconnects, and request IDs preserve explicit retry semantics.
+On Linux and Windows, a server started by Tauri stays available after the
+window exits. Tauri requires a responsive protected attach endpoint before it
+returns from startup. If that endpoint is unavailable, it stops and reaps the
+new child rather than leaving a service that other clients cannot reach.
 
 `POST /v1/works` accepts `{request_id, first_message}` and returns a
 `WorkView`. Repeating the same ID and bytes returns the same work; changing
