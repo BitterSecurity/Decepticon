@@ -5,12 +5,13 @@ const lines = (value: string) => value.split(/\r?\n/).map(item => item.trim()).f
 const notice = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
 const emptyDraft = () => ({ client: "", authorization: "", start: "", end: "", windowStart: "", windowEnd: "", kind: "external", targets: "", excluded: "", permitted: "", prohibited: "" });
 
-export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: string; turns: IntakeTurn[]; onApproved: () => void; onExpand: () => void }) {
+export function RoeCard({ workId, turns, onRefreshTimeline, onApproved, onExpand }: { workId: string; turns: IntakeTurn[]; onRefreshTimeline: () => Promise<IntakeTurn[]>; onApproved: () => void; onExpand: () => void }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [candidate, setCandidate] = useState<RoePreview | null>(null);
   const [receipt, setReceipt] = useState<RoeReceipt | null>(null);
   const [review, setReview] = useState<RoeReview | null>(null);
   const [stale, setStale] = useState(false);
+  const [contextVisible, setContextVisible] = useState(true);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState("");
@@ -29,7 +30,7 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
     const current = ++revision.current;
     if (currentWork.current !== workId) {
       currentWork.current = workId;
-      setDraft(emptyDraft()); setExpanded(false); setBusy(false); setStale(false); setReview(null);
+      setDraft(emptyDraft()); setExpanded(false); setBusy(false); setStale(false); setReview(null); setContextVisible(true);
     }
     setCandidate(null); setReceipt(null); setError(""); setBusy(false);
     void Promise.all([openRoe(workId), roeReceipt(workId)]).then(([context, approved]) => {
@@ -38,14 +39,25 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
     return () => { alive = false; };
   }, [workId]);
   useEffect(() => {
-    if (review?.turn_sequence != null && lastSequence > review.turn_sequence) setStale(true);
+    if (review && lastSequence > (review.turn_sequence ?? 0)) setStale(true);
   }, [lastSequence, review]);
   async function refreshReview() {
     const current = revision.current;
     setBusy(true); setError("");
     try {
+      if (!contextVisible) {
+        await onRefreshTimeline();
+        if (revision.current === current) setContextVisible(true);
+        return;
+      }
       const next = await openRoe(workId);
-      if (revision.current === current) { setReview(next); setCandidate(next.candidate); setStale(false); }
+      const displayed = turns.at(-1);
+      if (next.ready && (!displayed || displayed.id !== next.turn_id || displayed.sequence !== next.turn_sequence)) {
+        await onRefreshTimeline();
+        if (revision.current === current) setError("Conversation changed again. Review the new turn before saving.");
+        return;
+      }
+      if (revision.current === current) { setReview(next); setCandidate(next.candidate); setStale(!next.ready); }
     } catch (cause) { if (revision.current === current) setError(notice(cause)); }
     finally { if (revision.current === current) setBusy(false); }
   }
@@ -64,7 +76,17 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
       };
       const next = await proposeRoe(workId, scope);
       if (revision.current === current) setCandidate(next);
-    } catch (cause) { if (revision.current === current) { const message = notice(cause); setError(message); if (message.startsWith("RoE context changed.")) { setStale(true); setCandidate(null); } } }
+    } catch (cause) {
+      if (revision.current === current) {
+        const message = notice(cause);
+        setError(message);
+        if (message.startsWith("RoE context changed.")) {
+          setStale(true); setCandidate(null); setReview(null); setContextVisible(false);
+          try { await onRefreshTimeline(); if (revision.current === current) setContextVisible(true); }
+          catch (refreshError) { if (revision.current === current) setError(`${message} ${notice(refreshError)}`); }
+        }
+      }
+    }
     finally { if (revision.current === current) setBusy(false); }
   }
   async function approve() {
@@ -88,7 +110,7 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
     {expanded && <p>Use the conversation for context. Enter the authorized scope yourself before approval.</p>}
     {browserPreview && <p className="roe-preview-warning">Browser preview. Saving and approval require the native app.</p>}
     {stale && <p role="alert" className="roe-preview-warning">Conversation or scope changed. Your entries are kept. Review the updated context before saving.</p>}
-    {expanded && stale && <button type="button" className="roe-action" onClick={() => void refreshReview()} disabled={busy || browserPreview}>Review updated context</button>}
+    {expanded && stale && <button type="button" className="roe-action" onClick={() => void refreshReview()} disabled={busy || browserPreview}>{contextVisible ? "Use reviewed context" : "Refresh conversation"}</button>}
     {expanded && !stale && review && !review.ready && !browserPreview && <p className="roe-preview-warning">Wait for the conversation to finish before saving scope.</p>}
     {expanded && <fieldset className="roe-form-grid" disabled={busy}>
       <label>Client<input value={draft.client} onChange={event => set("client", event.target.value)} /></label>
@@ -104,7 +126,7 @@ export function RoeCard({ workId, turns, onApproved, onExpand }: { workId: strin
       <label>Prohibited actions<textarea value={draft.prohibited} onChange={event => set("prohibited", event.target.value)} /></label>
     </fieldset>}
     {expanded && <button type="button" className="roe-action" onClick={() => void save()} disabled={busy || stale || !review?.ready || browserPreview || !draft.client.trim() || !draft.authorization.trim() || !draft.targets.trim() || !draft.windowStart || !draft.windowEnd || !draft.start || !draft.end}>Save scope for review</button>}
-    {expanded && candidate && <div className="roe-candidate"><span className="eyebrow">CANDIDATE {candidate.version}</span><p>Review the saved scope and confirm its full digest in the native dialog.</p><pre>{JSON.stringify(candidate.document, null, 2)}</pre><code>{candidate.sha256}</code><button type="button" className="roe-action" onClick={() => void approve()} disabled={busy || browserPreview || candidate.context_turn_sequence !== lastSequence}>Approve in native dialog</button>{candidate.context_turn_sequence !== lastSequence && <p>Conversation changed. Save a new scope before approval.</p>}</div>}
+    {expanded && candidate && <div className="roe-candidate"><span className="eyebrow">CANDIDATE {candidate.version}</span><p>Review the saved scope and confirm its full digest in the native dialog.</p><pre>{JSON.stringify(candidate.document, null, 2)}</pre><code>{candidate.sha256}</code><button type="button" className="roe-action" onClick={() => void approve()} disabled={busy || stale || browserPreview || candidate.context_turn_sequence !== lastSequence}>Approve in native dialog</button>{candidate.context_turn_sequence !== lastSequence && <p>Conversation changed. Save a new scope before approval.</p>}</div>}
     {error && <p role="alert" className="error">{error}</p>}
   </section>;
 }

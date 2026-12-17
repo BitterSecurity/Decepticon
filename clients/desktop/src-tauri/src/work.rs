@@ -44,9 +44,19 @@ struct ReviewContext {
     stale: bool,
 }
 
+impl ReviewContext {
+    fn saved(&mut self, candidate: &PinnedCandidate) {
+        self.candidate = Some(ExpectedCandidate {
+            id: candidate.id.clone(),
+            version: candidate.version,
+        });
+    }
+}
+
 #[derive(Serialize)]
 pub(crate) struct ReviewView {
     ready: bool,
+    turn_id: Option<String>,
     turn_sequence: Option<i64>,
     candidate: Option<RoePreview>,
 }
@@ -508,6 +518,7 @@ impl WorkRuntime {
         self.review.lock().await.insert(id.to_owned(), context);
         Ok(ReviewView {
             ready: turn.is_some() && !stale,
+            turn_id: turn.as_ref().map(|turn| turn.id.clone()),
             turn_sequence: turn.map(|turn| turn.sequence),
             candidate: candidate.map(|(_, preview)| preview),
         })
@@ -565,14 +576,16 @@ pub(crate) async fn work_roe_propose(
             Err(error) if error.starts_with("RoE context changed.") => {
                 *runtime.pinned.lock().await = None;
                 if let Some(review) = runtime.review.lock().await.get_mut(&id) { review.stale = true; }
-                runtime.capture_review(&id, true).await?;
+                let _ = runtime.capture_review(&id, true).await;
                 return Err(error);
             }
             Err(error) => return Err(error),
         };
     let (candidate, preview) = verified_candidate(wire, &id)?;
+    if let Some(review) = runtime.review.lock().await.get_mut(&id) {
+        review.saved(&candidate);
+    }
     *runtime.pinned.lock().await = Some(candidate);
-    runtime.review.lock().await.remove(&id);
     Ok(preview)
 }
 
@@ -744,5 +757,42 @@ mod roe_tests {
         let selected =
             completed_context_turn(&[turn(1, "completed"), turn(2, "completed")]).unwrap();
         assert_eq!((selected.id.as_str(), selected.sequence), ("turn-2", 2));
+    }
+
+    #[test]
+    fn saved_candidate_becomes_next_expected_version() {
+        let mut review = ReviewContext {
+            turn: Some(ExpectedTurn {
+                id: "turn-2".into(),
+                sequence: 2,
+            }),
+            candidate: None,
+            stale: false,
+        };
+        let candidate = |version| PinnedCandidate {
+            work_id: "work-1".into(),
+            id: format!("candidate-{version}"),
+            version,
+            sequence: 2,
+            bytes: vec![],
+            sha256: String::new(),
+            policy_sha256: String::new(),
+        };
+        review.saved(&candidate(1));
+        assert_eq!(
+            review
+                .candidate
+                .as_ref()
+                .map(|item| (item.id.as_str(), item.version)),
+            Some(("candidate-1", 1))
+        );
+        review.saved(&candidate(2));
+        assert_eq!(
+            review
+                .candidate
+                .as_ref()
+                .map(|item| (item.id.as_str(), item.version)),
+            Some(("candidate-2", 2))
+        );
     }
 }
