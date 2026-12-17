@@ -14,6 +14,8 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(quantum\): resolve models from authenticated LiteLLM routes ([PR #1616](https://github.com/BitterSecurity/Decepticon/pull/1616)).
+- fix\(litellm\): advertise configured runtime routes only ([PR #1614](https://github.com/BitterSecurity/Decepticon/pull/1614)).
 - fix\(config\): reject placeholder provider settings across runtimes ([PR #1494](https://github.com/BitterSecurity/Decepticon/pull/1494)).
 - test\(mcp\): assert structured status content before reading findings ([PR #1612](https://github.com/BitterSecurity/Decepticon/pull/1612)).
 - fix\(step-budget\): preserve final answers before graph recursion cap ([PR #1516](https://github.com/BitterSecurity/Decepticon/pull/1516)).
