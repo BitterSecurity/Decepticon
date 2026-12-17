@@ -642,8 +642,8 @@ jobs:
 
   # Validate every GitHub Actions workflow + composite action. Cheap (~15s)
   # and catches expression/shell/schema errors before they ship — exactly the
-  # class of bug that historically blocked PRs here. Bundles shellcheck
-  # (pre-installed on the runner) for the embedded ``run:`` scripts.
+  # class of bug that historically blocked PRs here. The pinned image
+  # bundles shellcheck for the embedded ``run:`` scripts.
   actionlint:
     name: actionlint (workflows)
     runs-on: ubuntu-latest
@@ -652,8 +652,9 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Run actionlint
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
-          ./actionlint -color
+          docker run --rm --volume "$PWD:/work:ro" --workdir /work \
+            rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
+            -color
 
   # ── Single required status check ─────────────────────────────────
   # Branch protection should require ONLY this job. It aggregates every
