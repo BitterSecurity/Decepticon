@@ -57,6 +57,7 @@ jobs:
             sleep 2
           done
           test "$ready" -eq 1
+          printf 'Blue API ready after probe %s\n' "$attempt"
           docker exec -i decepticon-blue-runtime-ci python - <<'PY'
           import json
           import subprocess
