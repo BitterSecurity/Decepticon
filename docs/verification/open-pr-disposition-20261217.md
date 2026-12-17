@@ -1,6 +1,6 @@
 # Open pull request disposition queue
 
-Snapshot: 2026-12-17, `origin/main` at `a0d7352d`. GitHub reported 61 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
+Snapshot: 2026-12-17, `origin/main` at `8cfacc9f`. GitHub reported 63 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
 
 The target architecture is recorded in [desktop stack integration](../design/desktop-stack-integration-20261217.md) and [work-owned OpenShell sandbox admission](../design/work-owned-openshell-sandbox.md). The proposed desktop train uses one Rust `WorkStore` and one owned local service. RoE approval is a separate operator action. A later execution intent can admit one verified OpenShell sandbox for an approved work. The legacy desktop and artifact branches need a behavior-by-behavior comparison against this contract before closure.
 
@@ -8,6 +8,9 @@ The target architecture is recorded in [desktop stack integration](../design/des
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
+| [#1593](https://github.com/BitterSecurity/Decepticon/pull/1593) | Pin the authenticated LiteLLM model inventory request to its configured endpoint, stacked on #1532 | Run focused Rust tests at `ceb944ea` and a real local LiteLLM inventory request. The shared build slot stopped before compilation because C: had 2.6 GiB free, below its 5 GiB floor. |
+| [#1592](https://github.com/BitterSecurity/Decepticon/pull/1592) | Share the trusted model route between Quantum API startup and Work Intake, stacked on #1526, #1532 and #1523 | Run focused Rust tests at `40112261`, a real Work Intake response and native model-setting flow after prerequisites land. The shared build slot stopped before compilation at the same C: floor. |
+| [#1591](https://github.com/BitterSecurity/Decepticon/pull/1591) | Attach Tauri to an existing protected Work owner, stacked on #1576 and #1525 | Run focused Rust tests at `a1ba7075`, then measure native Windows same-home attach, service restart and owned-child exit after prerequisites land. The shared build slot stopped before compilation at the same C: floor. |
 | [#1580](https://github.com/BitterSecurity/Decepticon/pull/1580) | Save a separate unsent composer draft for each Work | The revision transaction and real-service stale-write checks passed source review. Repeat the focused local Rust test at `e981cd43` after C: reaches the shared build threshold; update the PR's verification record before merge. |
 | [#1576](https://github.com/BitterSecurity/Decepticon/pull/1576) | Protected local attach transport for one Work owner | Hosted Rust and image jobs passed. Verify local two-process attach, same-home launch race, stale endpoint replacement, and native Windows pipe ACL at `0c1a13ed`; then connect clients to the service. |
 | [#1567](https://github.com/BitterSecurity/Decepticon/pull/1567) | Manul-style native Work shell presentation, stacked on #1525 | Windows package and persisted Work reopen; browser preview and accessibility checks passed. |
@@ -15,7 +18,7 @@ The target architecture is recorded in [desktop stack integration](../design/des
 | [#1537](https://github.com/BitterSecurity/Decepticon/pull/1537) | Local model settings, stacked on #1536 | Native Windows repeat save, key ACL, package, and real provider flow. |
 | [#1536](https://github.com/BitterSecurity/Decepticon/pull/1536) | Desktop RoE context compare-and-swap, stacked on #1529 | Native approval flow with #1535 and a real saved timeline. |
 | [#1535](https://github.com/BitterSecurity/Decepticon/pull/1535) | Service-side stale turn and candidate rejection, stacked on #1528 | Integrate the desktop request and verify the native conflict flow. |
-| [#1532](https://github.com/BitterSecurity/Decepticon/pull/1532) | Current-main replacement for #1411 model route selection | Live LiteLLM startup and model route check; then use the same rule in chat intake. |
+| [#1532](https://github.com/BitterSecurity/Decepticon/pull/1532) | Current-main replacement for #1411 model route selection | Resolve the authenticated inventory transport in #1593, run a real LiteLLM startup and model route check, then use the same rule in Work Intake through #1592. |
 | [#1531](https://github.com/BitterSecurity/Decepticon/pull/1531) | Desktop AI reply observation, stacked on #1529 | Integrate #1530 and #1526 with a real model and packaged app. |
 | [#1530](https://github.com/BitterSecurity/Decepticon/pull/1530) | Authenticated intake readiness, stacked on #1526 | Local Rust service test and desktop integration. |
 | [#1529](https://github.com/BitterSecurity/Decepticon/pull/1529) | Desktop RoE review card, stacked on #1525 | Integrate #1528 and #1535; verify native approval and digest pinning. |
@@ -82,7 +85,6 @@ These PRs form a stacked branch train. Their base branches are not current `main
 
 | PR | Current role | Next gate |
 | --- | --- | --- |
-| [#1581](https://github.com/BitterSecurity/Decepticon/pull/1581) | Local Blue incident inbox and workspace bookmarks | Changes requested at `3c9877fe`: the full bookmark test fails after dangling-symlink cleanup on Node 24, and Windows file privacy is accepted without an owner or ACL check. Fix and rerun the affected tests on Linux and Windows. |
 | [#1571](https://github.com/BitterSecurity/Decepticon/pull/1571) | Route an unscoped launcher selection to Plan | The existing Python Plan graph cannot take a first turn without a materialized RoE under OpenShell. Keep draft until the launcher and TUI use the shared Rust Work intake service and a real first-turn, approval, and Red transition are measured. |
 | [#1444](https://github.com/BitterSecurity/Decepticon/pull/1444) | Saved-session audit CLI | Resolve requested review for pre-#1564 metadata-free sessions and test one real saved conversation across two servers. |
 | [#1420](https://github.com/BitterSecurity/Decepticon/pull/1420) | v2.2.2 hotfix review branch | Review-only; do not merge into current `main`. Resolve its release disposition separately. |
@@ -93,6 +95,8 @@ These PRs form a stacked branch train. Their base branches are not current `main
 | [#1387](https://github.com/BitterSecurity/Decepticon/pull/1387) | ScopeBench Lite adapter | Run one real pinned raw/scoped pair and record the score. |
 
 ## Resolved since the previous snapshot
+
+[#1581](https://github.com/BitterSecurity/Decepticon/pull/1581) merged after its revised bookmark privacy policy. Its author recorded affected Linux and Windows tests. It is no longer in the open queue. [#1590](https://github.com/BitterSecurity/Decepticon/pull/1590) synchronized the merged #1586–#1588 change history in the separate mechanical `CHAGELOG.md` flow.
 
 [#1577](https://github.com/BitterSecurity/Decepticon/pull/1577), [#1578](https://github.com/BitterSecurity/Decepticon/pull/1578), and [#1579](https://github.com/BitterSecurity/Decepticon/pull/1579) merged. [#1582](https://github.com/BitterSecurity/Decepticon/pull/1582) generated their `CHAGELOG.md` entries together with the entry for merged #1573. These changes are on the current `main`; do not reopen their PRs as pending work.
 
