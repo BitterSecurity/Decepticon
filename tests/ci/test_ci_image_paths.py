@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import shlex
 import unittest
 from pathlib import Path
 
@@ -14,6 +15,47 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 def matches(paths: list[str], changed: str) -> bool:
     return any(fnmatch.fnmatchcase(changed, pattern) for pattern in paths)
+
+
+def local_copy_sources(dockerfile: str) -> list[str]:
+    sources = []
+    for line in dockerfile.splitlines():
+        stripped = line.lstrip()
+        instruction = stripped.split(None, 1)[0].upper() if stripped else ""
+        if instruction not in {"COPY", "ADD"}:
+            continue
+        words = shlex.split(stripped, comments=True)
+        flags = [word for word in words[1:] if word.startswith("--")]
+        if any(flag.startswith("--from=") for flag in flags):
+            continue
+        operands = [word for word in words[1:] if not word.startswith("--")]
+        if len(operands) < 2 or any(word.startswith("[") for word in operands):
+            raise ValueError(f"unsupported Dockerfile copy: {line}")
+        for source in operands[:-1]:
+            if source.startswith(("http://", "https://")):
+                continue
+            if any(character in source for character in "$*?["):
+                raise ValueError(f"nonliteral Dockerfile copy: {line}")
+            sources.append(source)
+    return sources
+
+
+def copied_files(dockerfile: str) -> list[str]:
+    result = []
+    for source in local_copy_sources(dockerfile):
+        path = ROOT / source
+        if path.is_file():
+            result.append(source)
+        elif path.is_dir():
+            files = [
+                child.relative_to(ROOT).as_posix() for child in path.rglob("*") if child.is_file()
+            ]
+            if not files:
+                raise ValueError(f"empty Dockerfile copy source: {source}")
+            result.extend(files)
+        else:
+            raise ValueError(f"missing Dockerfile copy source: {source}")
+    return result
 
 
 class ImagePathTests(unittest.TestCase):
@@ -39,25 +81,22 @@ class ImagePathTests(unittest.TestCase):
                 self.assertTrue(matches(self.docker[path.stem], changed))
 
     def test_copied_sources_select_their_image(self) -> None:
-        copied = {
-            "skillogy": (
-                "packages/decepticon/decepticon/skillogy/server/app.py",
-                "packages/decepticon/decepticon/skill_audit/__init__.py",
-                "packages/decepticon/decepticon/skills/.graph/skills.cypher",
-            ),
-            "c2-havoc": ("containers/c2-havoc-entrypoint.sh",),
-            "quantum-agent": (
-                "runtime/quantum-agent/src/lib.rs",
-                "packages/decepticon/decepticon/skills/benchmark/SKILL.md",
-            ),
-            "rea": ("containers/rea_service.py",),
-            "public-web": ("runtime/sandbox-web/src/main.rs",),
-        }
-        for image, paths in copied.items():
+        for image in ("skillogy", "c2-havoc", "quantum-agent", "rea", "public-web"):
+            dockerfile = (ROOT / "containers" / f"{image}.Dockerfile").read_text()
+            paths = copied_files(dockerfile)
+            self.assertTrue(paths, image)
             for changed in paths:
                 with self.subTest(image=image, changed=changed):
-                    self.assertTrue((ROOT / changed).is_file())
                     self.assertTrue(matches(self.docker[image], changed))
+
+    def test_new_unmatched_copy_fails_source_coverage(self) -> None:
+        image = "skillogy"
+        dockerfile = (ROOT / "containers" / f"{image}.Dockerfile").read_text()
+        dockerfile += "\nCOPY packages/decepticon-core/decepticon_core/__init__.py /app/new.py\n"
+        uncovered = [
+            source for source in copied_files(dockerfile) if not matches(self.docker[image], source)
+        ]
+        self.assertEqual(uncovered, ["packages/decepticon-core/decepticon_core/__init__.py"])
 
     def test_python_and_compose_changes_select_their_lanes(self) -> None:
         for changed in ("scripts/changelog/sync.py", "config/litellm.yaml"):
