@@ -102,4 +102,10 @@ Since the prior snapshot, [#1365](https://github.com/BitterSecurity/Decepticon/p
 
 ## Refresh rule
 
+For live membership, use the [readiness summary](https://github.com/BitterSecurity/Decepticon/actions/workflows/readiness.yml)
+or `python3 scripts/maintenance/readiness.py`. Record owners with assignees and
+explicit dependencies on a `Depends on #123` line in the PR body. A missing
+open parent is a review signal, not permission to discard a branch. Record
+the replacement, retained behavior or explicit retirement before closure.
+
 Use `gh pr list --repo BitterSecurity/Decepticon --state open --limit 100` to refresh membership. Use `gh pr list --repo BitterSecurity/Decepticon --state open --limit 100 --json number --jq length` to check the count. For a decision, inspect the exact head, base, changed files, current `main`, review comments, and the required live or native gate. A closed PR needs a recorded replacement or explicit reason. A merged PR needs the applicable local verification record. `CHAGELOG.md` is generated in a separate post-merge synchronization PR.
