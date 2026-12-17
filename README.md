@@ -312,6 +312,10 @@ Configure via `decepticon onboard`. → **[Full model reference & fallback examp
 
 ## Contributing
 
+First PR? [Request a vouch](https://github.com/BitterSecurity/Decepticon/discussions/new?category=vouch-request)
+in your own words before investing time. [Wait for approval](CONTRIBUTING.md#first-time-contributors)
+before opening a PR, including a draft.
+
 ```bash
 git clone https://github.com/BitterSecurity/Decepticon.git
 cd Decepticon
