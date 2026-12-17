@@ -11,7 +11,7 @@ use decepticon_quantum_runtime::{
     work_service::{
         self, FirstMessageView, IntakeTurnView, RoeApprovalView, RoeCandidateView, WorkView,
     },
-    work_store::WorkStore,
+    work_store::{ExecutionIntent, WorkStore},
 };
 use reqwest::{Client, StatusCode};
 use serde_json::json;
@@ -181,6 +181,76 @@ async fn roe_http_requires_host_token_and_binds_preview_to_approval() {
         .await
         .unwrap();
     assert_eq!(recovered, receipt);
+    let intent_url = format!("{url}/v1/works/{}/execution-intents", work.id.as_str());
+    let stale_start = json!({
+        "request_id": "start-1", "expected_candidate_id": candidate.id,
+        "expected_roe_sha256": candidate.sha256,
+        "expected_operator_action_id": receipt.operator_action_id,
+    });
+    assert_eq!(
+        Client::new()
+            .post(&intent_url)
+            .json(&stale_start)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        client()
+            .post(&intent_url)
+            .json(&stale_start)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let start = json!({
+        "request_id": "start-1", "expected_candidate_id": newest.id,
+        "expected_roe_sha256": newest.sha256,
+        "expected_operator_action_id": receipt.operator_action_id,
+    });
+    let intent: ExecutionIntent = client()
+        .post(&intent_url)
+        .json(&start)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(intent.state, "pending");
+    assert_eq!(intent.candidate_id, newest.id);
+    let replay: ExecutionIntent = client()
+        .post(&intent_url)
+        .json(&start)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(replay, intent);
+    assert_eq!(
+        client()
+            .post(&intent_url)
+            .json(
+                &json!({"request_id": "start-2", "expected_candidate_id": newest.id,
+                "expected_roe_sha256": newest.sha256,
+                "expected_operator_action_id": receipt.operator_action_id})
+            )
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
     server.abort();
 }
 

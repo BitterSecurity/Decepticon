@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -18,23 +18,31 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         3 => {
             verify_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v4(&mut transaction).await?,
+        4 => {
+            verify_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
+        }
+        SCHEMA_VERSION => verify_v5(&mut transaction).await?,
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     let invalid = sqlx::query("PRAGMA foreign_key_check")
@@ -47,6 +55,43 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     }
     transaction.commit().await?;
     Ok(())
+}
+
+async fn migrate_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query("CREATE TABLE execution_intents (id TEXT PRIMARY KEY NOT NULL, \
+        work_id TEXT NOT NULL REFERENCES works(id), owner_nonce TEXT NOT NULL, request_id TEXT NOT NULL, \
+        generation INTEGER NOT NULL CHECK (generation > 0), \
+        candidate_id TEXT NOT NULL REFERENCES roe_candidates(id), \
+        operator_action_id TEXT NOT NULL, roe_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, \
+        state TEXT NOT NULL CHECK (state IN ('pending', 'admitting', 'running', 'needs_attention', 'completed', 'failed')), \
+        created_at TEXT NOT NULL, UNIQUE(work_id, request_id), UNIQUE(work_id, generation))")
+        .execute(&mut **transaction).await?;
+    sqlx::query("PRAGMA user_version = 5")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v4(transaction).await?;
+    verify_columns(
+        transaction,
+        "execution_intents",
+        &[
+            "id",
+            "work_id",
+            "owner_nonce",
+            "request_id",
+            "generation",
+            "candidate_id",
+            "operator_action_id",
+            "roe_sha256",
+            "policy_sha256",
+            "state",
+            "created_at",
+        ],
+    )
+    .await
 }
 
 async fn migrate_v4(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
@@ -414,6 +459,7 @@ async fn verify_columns(
         "intake_conversations" => "PRAGMA table_info(intake_conversations)",
         "roe_candidates" => "PRAGMA table_info(roe_candidates)",
         "roe_approvals" => "PRAGMA table_info(roe_approvals)",
+        "execution_intents" => "PRAGMA table_info(execution_intents)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),

@@ -18,6 +18,7 @@ use sqlx::{
 };
 use uuid::Uuid;
 
+mod execution_intent;
 mod migration;
 pub mod provisioning;
 mod roe;
@@ -26,6 +27,7 @@ mod transition;
 #[cfg(windows)]
 mod windows_security;
 
+pub use execution_intent::ExecutionIntent;
 pub use roe::{ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft};
 pub use server_lease::WorkServerLease;
 
