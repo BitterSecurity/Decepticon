@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs\(desktop\): define native workspace screen composition ([PR #1618](https://github.com/BitterSecurity/Decepticon/pull/1618)).
 - fix\(quantum\): resolve models from authenticated LiteLLM routes ([PR #1616](https://github.com/BitterSecurity/Decepticon/pull/1616)).
 - fix\(litellm\): advertise configured runtime routes only ([PR #1614](https://github.com/BitterSecurity/Decepticon/pull/1614)).
 - fix\(config\): reject placeholder provider settings across runtimes ([PR #1494](https://github.com/BitterSecurity/Decepticon/pull/1494)).
