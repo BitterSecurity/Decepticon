@@ -49,6 +49,22 @@ existing PyPI files remain immutable.
 
 ## 3. Required gates before publication
 
+Use the [read-only readiness report](.github/workflows/readiness.yml) or
+run `python3 scripts/maintenance/readiness.py` with an authenticated GitHub
+CLI. Review the latest successful run's summary and check its SHA. A green
+report job means the snapshot was collected, **not** that release gates passed.
+For each listed security correction, record affected releases, applicability
+to the candidate, fix or backport SHA, verification evidence, and the first
+published version containing it. Ancestry alone cannot prove any of these.
+Keep sensitive incident details in the private advisory.
+
+For a state migration, independently test historical and new sessions, the
+database and workspace files, an interrupted restore and rollback. Unknown
+ownership or unavailable history must be explicitly unsupported, not counted
+as recovered. For credential changes, verify least privilege, revocation,
+failed persistence and restart without logging sensitive data. Explicit
+provider refusals must stop processing without retries or fallback.
+
 The release owner records the candidate version, full SHA, included PRs, version
 rationale, upgrade notes and evidence. An authorization to merge is not itself an
 authorization to publish; follow the user's or maintainer's actual release scope.

@@ -1,5 +1,11 @@
 # Open pull request disposition queue
 
+For live membership, use the [readiness summary](https://github.com/BitterSecurity/Decepticon/actions/workflows/readiness.yml)
+or `python3 scripts/maintenance/readiness.py`. Record owners with assignees and
+explicit dependencies on a `Depends on #123` line in the PR body. A missing
+open parent is a review signal, not permission to discard a branch. Record
+the replacement, retained behavior or explicit retirement before closure.
+
 Snapshot: 2026-12-17, `origin/main` at `930a876a`. GitHub reported 57 open pull requests. This page records the next review or verification step for each PR. It does not approve a diff or treat a draft as mergeable. Refresh the GitHub state before acting on any row.
 
 The target architecture is recorded in [desktop stack integration](../design/desktop-stack-integration-20261217.md) and [work-owned OpenShell sandbox admission](../design/work-owned-openshell-sandbox.md). The proposed desktop train uses one Rust `WorkStore` and one owned local service. RoE approval is a separate operator action. A later execution intent can admit one verified OpenShell sandbox for an approved work. The legacy desktop and artifact branches need a behavior-by-behavior comparison against this contract before closure.
