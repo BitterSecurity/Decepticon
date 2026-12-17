@@ -1,11 +1,10 @@
 use std::{
     ffi::c_void,
-    fs::{File, OpenOptions},
+    fs::File,
     io,
     mem::{size_of, zeroed},
     os::windows::{
         ffi::OsStrExt,
-        fs::OpenOptionsExt,
         io::{AsRawHandle, FromRawHandle},
     },
     path::{Component, Path},
@@ -23,15 +22,17 @@ use windows_sys::Win32::{
             GetSecurityInfo, SE_FILE_OBJECT, SetSecurityInfo,
         },
         DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, GetSecurityDescriptorDacl,
-        GetTokenInformation, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSID,
-        SE_DACL_PROTECTED, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+        GetSecurityDescriptorOwner, GetTokenInformation, OWNER_SECURITY_INFORMATION,
+        PROTECTED_DACL_SECURITY_INFORMATION, PSID, SE_DACL_PROTECTED, SECURITY_ATTRIBUTES,
+        TOKEN_INFORMATION_CLASS, TOKEN_OWNER, TOKEN_QUERY, TOKEN_USER, TokenOwner, TokenUser,
     },
     Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, FILE_ATTRIBUTE_DIRECTORY,
-        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-        FILE_ID_INFO, FILE_READ_ATTRIBUTES, FILE_READ_DATA, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
-        OPEN_EXISTING, READ_CONTROL, WRITE_DAC,
+        BY_HANDLE_FILE_INFORMATION, CREATE_NEW, CreateDirectoryW, CreateFileW,
+        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO,
+        FILE_READ_ATTRIBUTES, FILE_READ_DATA, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        FILE_WRITE_DATA, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
+        OPEN_EXISTING, READ_CONTROL, WRITE_DAC, WRITE_OWNER,
     },
     System::Threading::{GetCurrentProcess, OpenProcessToken},
 };
@@ -197,14 +198,42 @@ pub(super) fn protect_path(path: &Path, directory: bool) -> Result<File> {
     let file = open_handle(path, directory, READ_ACCESS | WRITE_DAC)?;
     let descriptor = private_descriptor(directory)?;
     let desired = descriptor.dacl()?;
-    verify_owner(&file, path)?;
-    // SAFETY: desired points inside a live private security descriptor.
+    let current = user_sid()?;
+    let existing_owner = owner_sid(&file)?;
+    let needs_owner = if existing_owner == current {
+        false
+    } else if existing_owner == default_owner_sid()? {
+        true
+    } else {
+        return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
+    };
+    let owner_handle = if needs_owner {
+        Some(open_handle(
+            path,
+            directory,
+            READ_ACCESS | WRITE_DAC | WRITE_OWNER,
+        )?)
+    } else {
+        None
+    };
+    let target = owner_handle.as_ref().unwrap_or(&file);
+    // SAFETY: the descriptor keeps its owner and DACL pointers live through this call.
     let code = unsafe {
         SetSecurityInfo(
-            file.as_raw_handle(),
+            target.as_raw_handle(),
             SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-            null_mut(),
+            DACL_SECURITY_INFORMATION
+                | PROTECTED_DACL_SECURITY_INFORMATION
+                | if needs_owner {
+                    OWNER_SECURITY_INFORMATION
+                } else {
+                    0
+                },
+            if needs_owner {
+                descriptor.owner()?
+            } else {
+                null_mut()
+            },
             null_mut(),
             desired,
             null(),
@@ -213,6 +242,7 @@ pub(super) fn protect_path(path: &Path, directory: bool) -> Result<File> {
     if code != 0 {
         return Err(io::Error::from_raw_os_error(code as i32).into());
     }
+    verify_owner(&file, path)?;
     verify_private_acl(&file, path, &descriptor)?;
     Ok(file)
 }
@@ -230,22 +260,47 @@ pub(super) fn verify_private_path(path: &Path, directory: bool) -> Result<File> 
 }
 
 pub(super) fn ensure_file_held(path: &Path) -> Result<File> {
-    let _created = match OpenOptions::new()
-        .write(true)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .create_new(true)
-        .open(path)
-    {
-        Ok(file) => Some(file),
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => None,
-        Err(error) => return Err(error.into()),
+    let descriptor = private_descriptor(false)?;
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor.0,
+        bInheritHandle: 0,
+    };
+    let wide = wide_path(path);
+    // SAFETY: wide and descriptor remain valid through CreateFileW.
+    let created = unsafe {
+        CreateFileW(
+            wide.as_ptr(),
+            FILE_WRITE_DATA | READ_CONTROL | WRITE_DAC,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &attributes,
+            CREATE_NEW,
+            FILE_ATTRIBUTE_NORMAL,
+            null_mut(),
+        )
+    };
+    let _created = if created == INVALID_HANDLE_VALUE {
+        let error = io::Error::last_os_error();
+        if error.kind() != io::ErrorKind::AlreadyExists {
+            return Err(error.into());
+        }
+        None
+    } else {
+        // SAFETY: created is a unique valid handle; File takes ownership of it.
+        Some(unsafe { File::from_raw_handle(created) })
     };
     let guard = protect_path(path, false)?;
     Ok(guard)
 }
 
 fn verify_owner(file: &File, path: &Path) -> Result<()> {
-    let current = user_sid()?;
+    if owner_sid(file)? != user_sid()? {
+        return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
+    }
+    Ok(())
+}
+
+fn owner_sid(file: &File) -> Result<String> {
     let mut owner: PSID = null_mut();
     let mut allocated = null_mut();
     // SAFETY: output pointers are valid and allocated is released below.
@@ -265,10 +320,12 @@ fn verify_owner(file: &File, path: &Path) -> Result<()> {
         return Err(io::Error::from_raw_os_error(code as i32).into());
     }
     let _allocated = LocalSecurityDescriptor(allocated);
-    if owner.is_null() || sid_string(owner)? != current {
-        return Err(WorkStoreError::UnsafePath(path.to_path_buf()));
+    if owner.is_null() {
+        return Err(WorkStoreError::InvalidStoredState(
+            "missing owner SID".into(),
+        ));
     }
-    Ok(())
+    sid_string(owner)
 }
 
 fn verify_private_acl(file: &File, path: &Path, desired: &LocalSecurityDescriptor) -> Result<()> {
@@ -326,6 +383,20 @@ impl Drop for LocalSecurityDescriptor {
 }
 
 impl LocalSecurityDescriptor {
+    fn owner(&self) -> Result<PSID> {
+        let mut owner: PSID = null_mut();
+        let mut defaulted = 0;
+        // SAFETY: self points to a live security descriptor.
+        if unsafe { GetSecurityDescriptorOwner(self.0, &mut owner, &mut defaulted) } == 0
+            || owner.is_null()
+        {
+            return Err(WorkStoreError::InvalidStoredState(
+                "private owner unavailable".into(),
+            ));
+        }
+        Ok(owner)
+    }
+
     fn dacl(&self) -> Result<*mut ACL> {
         let mut present = 0;
         let mut dacl = null_mut();
@@ -346,7 +417,8 @@ impl LocalSecurityDescriptor {
 
 fn private_descriptor(directory: bool) -> Result<LocalSecurityDescriptor> {
     let flags = if directory { "OICI" } else { "" };
-    let sddl = format!("D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;{})", user_sid()?);
+    let user = user_sid()?;
+    let sddl = format!("O:{user}D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;{user})");
     let wide = sddl.encode_utf16().chain([0]).collect::<Vec<_>>();
     let mut pointer = null_mut();
     // SAFETY: the string is terminated and pointer receives an allocated descriptor.
@@ -365,6 +437,14 @@ fn private_descriptor(directory: bool) -> Result<LocalSecurityDescriptor> {
 }
 
 fn user_sid() -> Result<String> {
+    token_sid(TokenUser)
+}
+
+fn default_owner_sid() -> Result<String> {
+    token_sid(TokenOwner)
+}
+
+fn token_sid(class: TOKEN_INFORMATION_CLASS) -> Result<String> {
     let mut handle = null_mut();
     // SAFETY: the current process pseudo-handle is valid and output is writable.
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut handle) } == 0 {
@@ -372,19 +452,24 @@ fn user_sid() -> Result<String> {
     }
     let mut length = 0u32;
     // SAFETY: first call obtains the buffer length.
-    unsafe { GetTokenInformation(handle, TokenUser, null_mut(), 0, &mut length) };
-    if length < size_of::<TOKEN_USER>() as u32 || length > 4096 {
+    unsafe { GetTokenInformation(handle, class, null_mut(), 0, &mut length) };
+    let minimum = if class == TokenOwner {
+        size_of::<TOKEN_OWNER>()
+    } else {
+        size_of::<TOKEN_USER>()
+    } as u32;
+    if length < minimum || length > 4096 {
         unsafe { CloseHandle(handle) };
         return Err(WorkStoreError::InvalidStoredState(
-            "invalid token user length".into(),
+            "invalid token SID length".into(),
         ));
     }
     let mut buffer = vec![0usize; (length as usize).div_ceil(size_of::<usize>())];
-    // SAFETY: aligned buffer is large enough for TOKEN_USER and the SID it references.
+    // SAFETY: the aligned buffer holds the selected token structure and its SID.
     let ok = unsafe {
         GetTokenInformation(
             handle,
-            TokenUser,
+            class,
             buffer.as_mut_ptr() as *mut c_void,
             length,
             &mut length,
@@ -395,9 +480,15 @@ fn user_sid() -> Result<String> {
     if ok == 0 {
         return Err(error.into());
     }
-    let token = buffer.as_ptr() as *const TOKEN_USER;
-    // SAFETY: GetTokenInformation populated the aligned TOKEN_USER buffer.
-    sid_string(unsafe { (*token).User.Sid })
+    // SAFETY: GetTokenInformation populated the selected aligned token structure.
+    let sid = unsafe {
+        if class == TokenOwner {
+            (*(buffer.as_ptr() as *const TOKEN_OWNER)).Owner
+        } else {
+            (*(buffer.as_ptr() as *const TOKEN_USER)).User.Sid
+        }
+    };
+    sid_string(sid)
 }
 
 fn sid_string(sid: PSID) -> Result<String> {
