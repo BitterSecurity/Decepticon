@@ -948,6 +948,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn identical_historical_checkpoints_must_agree_with_the_saved_run() {
+        for (in_thread, pointer, value) in [
+            (true, "/metadata/assistant_id", json!(SESSION_ID)),
+            (false, "/metadata/assistant_id", json!(SESSION_ID)),
+            (false, "/metadata/workspace_path", json!("/different")),
+            (false, "/values/engagement_name", json!("different")),
+        ] {
+            let mut saved = historical_fixture(ASSISTANT_ID);
+            let record = if in_thread {
+                &mut saved.0
+            } else {
+                &mut saved.1
+            };
+            *record.pointer_mut(pointer).unwrap() = value;
+            let (result, _, _) = compare_fixtures(saved.clone(), saved.clone(), saved).await;
+            assert_eq!(
+                result.unwrap_err(),
+                UNBOUND,
+                "thread={in_thread}, {pointer}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn internal_messages_must_match_but_do_not_make_a_conversation_visible() {
         let mut saved = saved_fixture();
         saved.1["values"]["messages"] = json!([
