@@ -3,7 +3,6 @@
 #[cfg(target_os = "linux")]
 mod linux {
     use std::{
-        future::Future,
         io,
         os::unix::{
             ffi::OsStrExt,
@@ -134,18 +133,16 @@ mod linux {
         type Io = UnixStream;
         type Addr = SocketAddr;
 
-        fn accept(&mut self) -> impl Future<Output = (Self::Io, Self::Addr)> + Send {
-            async move {
-                loop {
-                    match self.listener.accept().await {
-                        Ok((stream, address)) => match stream.peer_cred() {
-                            Ok(peer) if peer.uid() == self.uid => return (stream, address),
-                            _ => continue,
-                        },
-                        Err(error) => {
-                            eprintln!("local work accept error: {error}");
-                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                        }
+        async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+            loop {
+                match self.listener.accept().await {
+                    Ok((stream, address)) => match stream.peer_cred() {
+                        Ok(peer) if peer.uid() == self.uid => return (stream, address),
+                        _ => continue,
+                    },
+                    Err(error) => {
+                        eprintln!("local work accept error: {error}");
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                     }
                 }
             }
@@ -166,7 +163,7 @@ pub use linux::endpoint as linux_endpoint;
 
 #[cfg(windows)]
 mod windows {
-    use std::{ffi::c_void, future::Future, io, mem::size_of, path::Path, ptr::null_mut};
+    use std::{ffi::c_void, io, mem::size_of, path::Path, ptr::null_mut};
 
     use axum::serve::Listener;
     use sha2::{Digest, Sha256};
@@ -252,29 +249,27 @@ mod windows {
         type Io = NamedPipeServer;
         type Addr = String;
 
-        fn accept(&mut self) -> impl Future<Output = (Self::Io, Self::Addr)> + Send {
-            async move {
-                loop {
-                    if self.waiting.is_none() {
-                        match create(&self.name, &self.sid, false) {
-                            Ok(next) => self.waiting = Some(next),
-                            Err(error) => {
-                                eprintln!("local work pipe create error: {error}");
-                                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                                continue;
-                            }
+        async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+            loop {
+                if self.waiting.is_none() {
+                    match create(&self.name, &self.sid, false) {
+                        Ok(next) => self.waiting = Some(next),
+                        Err(error) => {
+                            eprintln!("local work pipe create error: {error}");
+                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                            continue;
                         }
                     }
-                    let waiting = self.waiting.as_mut().expect("pipe instance created");
-                    if let Err(error) = waiting.connect().await {
-                        eprintln!("local work pipe accept error: {error}");
-                        self.waiting = None;
-                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                        continue;
-                    }
-                    let connected = self.waiting.take().expect("connected pipe");
-                    return (connected, self.name.clone());
                 }
+                let waiting = self.waiting.as_mut().expect("pipe instance created");
+                if let Err(error) = waiting.connect().await {
+                    eprintln!("local work pipe accept error: {error}");
+                    self.waiting = None;
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    continue;
+                }
+                let connected = self.waiting.take().expect("connected pipe");
+                return (connected, self.name.clone());
             }
         }
 
