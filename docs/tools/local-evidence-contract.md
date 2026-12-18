@@ -141,3 +141,34 @@ pack with a different internally consistent one. To check it against what was
 reviewed, obtain the reviewed ZIP digest from the sender through a trusted
 channel. Even a verified pack contains untrusted data; do not open artifacts as
 active content.
+
+### View one artifact offline
+
+Generate a private HTML preview from an existing pack:
+
+```sh
+python3 scripts/evidence_pack.py view ./share.zip ./preview.html findings/FIND-001.md \
+  --expect-sha256 "$REVIEWED_SHA256"
+```
+
+The viewer verifies the pack before producing a page with its index and one
+explicitly selected UTF-8 text artifact, up to 64 KiB. It does not render the
+artifact as markup, start a server, or load remote resources. The owner-only
+output is a new copy of the selected content: inspect it locally and share it
+only if you intend to share those bytes.
+
+### Pin a pack to a reviewed revision
+
+After reviewing the finding revision and pack, pass both reviewed SHA-256
+digests to `scripts/evidence_review.py create PACK REVISION RECEIPT
+--expect-pack-sha256 HASH --expect-revision-sha256 HASH`. The receipt stores
+digests, not paths or contents. Keep it somewhere trusted; it is not signed.
+`status RECEIPT PACK REVISION` verifies the pack and distinguishes an unchanged
+revision from changed or missing content. A changed revision requires a new
+review before reusing the old pack.
+
+A capture outside the reviewed pack may be registered at creation with
+`--disposable-capture FILE --expires YYYY-MM-DD`. Use
+`preview-expiry RECEIPT PACK CAPTURE --as-of YYYY-MM-DD` to see whether that
+exact capture is eligible for cleanup. The preview never removes anything or
+expires the reviewed pack.

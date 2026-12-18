@@ -93,6 +93,54 @@ class EvidencePackTests(unittest.TestCase):
         self.success(*self.export_args(digest, *paths))
         return digest
 
+    def test_view_is_inert_private_and_selects_one_member(self) -> None:
+        digest = self.export(REPORT, SANITIZED)
+        output = self.root / "view.html"
+        self.success("view", self.output, output, REPORT, "--expect-sha256", digest)
+        page = output.read_text()
+        self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+        self.assertIn("&lt;script&gt;unused&lt;/script&gt;", page)
+        self.assertNotIn("<script>", page)
+        self.assertNotIn("[removed by operator]", page)
+        self.assertIn("default-src 'none'", page)
+        self.assertIn(SANITIZED, page)
+        self.refused("view", self.output, output, REPORT)
+        self.assertEqual(output.read_text(), page)
+        self.refused(
+            "view",
+            self.output,
+            self.root / "wrong.html",
+            REPORT,
+            "--expect-sha256",
+            "0" * 64,
+            contains="expected SHA-256",
+        )
+        self.refused(
+            "view",
+            self.output,
+            self.root / "missing.html",
+            ORIGINAL,
+            contains="not in the verified pack",
+        )
+        corrupt = self.root / "corrupt.zip"
+        data = bytearray(self.output.read_bytes())
+        offset = data.index(ACTIVE_MARKDOWN)
+        data[offset] ^= 1
+        corrupt.write_bytes(data)
+        self.refused("view", corrupt, self.root / "corrupt.html", REPORT)
+        self.assertFalse((self.root / "corrupt.html").exists())
+
+    def test_view_refuses_binary_controls_and_oversize(self) -> None:
+        for data in (b"binary\x00data", b"\xff", b"control\x1b[31m", b"x" * (64 * 1024 + 1)):
+            with self.subTest(data=data[:20]):
+                self.put(SANITIZED, data)
+                digest = self.review(SANITIZED)["sha256"]
+                pack = self.root / f"pack-{digest}.zip"
+                self.success(*self.export_args(digest, SANITIZED, output=pack))
+                target = self.root / f"view-{digest}.html"
+                self.refused("view", pack, target, SANITIZED)
+                self.assertFalse(target.exists())
+
     def test_exact_pack_contains_only_reviewed_bytes_and_no_active_index(self) -> None:
         before = (self.source / SANITIZED).stat()
         preview = self.review(REPORT, SANITIZED, FINDING)
