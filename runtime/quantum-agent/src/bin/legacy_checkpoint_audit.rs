@@ -1253,6 +1253,72 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn inventory_checks_target_assistant_and_full_state_schema() {
+        let original =
+            json!({"properties": {"messages": {"type": "array"}, "draft": {"type": "string"}}});
+        let reordered =
+            json!({"properties": {"draft": {"type": "string"}, "messages": {"type": "array"}}});
+        let mut changed_type = original.clone();
+        changed_type["properties"]["messages"]["type"] = json!("object");
+        let mut changed_requirements = original.clone();
+        changed_requirements["required"] = json!(["messages"]);
+
+        for (assistant_id, final_schema, expected_error) in [
+            (ASSISTANT_ID, reordered, None),
+            (
+                RUN_ID,
+                original.clone(),
+                Some("Quantum assistant changed during audit"),
+            ),
+            (
+                ASSISTANT_ID,
+                changed_type,
+                Some("Quantum assistant schema changed during audit"),
+            ),
+            (
+                ASSISTANT_ID,
+                changed_requirements,
+                Some("Quantum assistant schema changed during audit"),
+            ),
+        ] {
+            let initial_schema = original.clone();
+            let calls = Arc::new(AtomicUsize::new(0));
+            let searches = Arc::clone(&calls);
+            let app = Router::new()
+                .route(
+                    "/assistants/search",
+                    post(move || async move {
+                        let id = if searches.fetch_add(1, Ordering::Relaxed) == 0 {
+                            ASSISTANT_ID
+                        } else {
+                            assistant_id
+                        };
+                        Json(json!([{"assistant_id": id, "graph_id": "decepticon"}]))
+                    }),
+                )
+                .route(
+                    "/assistants/{id}/schemas",
+                    get(move || async move {
+                        let schema = if calls.load(Ordering::Relaxed) == 1 {
+                            initial_schema
+                        } else {
+                            final_schema
+                        };
+                        Json(json!({"state_schema": schema}))
+                    }),
+                )
+                .route("/threads/search", post(|| async { Json(json!([])) }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address =
+                Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let result = audit(&audit_client().unwrap(), &address, &address).await;
+            server.abort();
+            assert_eq!(result.as_ref().err().map(String::as_str), expected_error);
+        }
+    }
+
+    #[tokio::test]
     async fn pages_all_threads_without_echoing_checkpoint_values() {
         async fn assistants() -> Json<Value> {
             Json(
