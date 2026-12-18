@@ -3,9 +3,10 @@
 
 Run on a local Linux engine: python tests/ci/verify_openshell_management_network.py
 --engine docker (or --engine podman). Preload docker.io/library/python:3.12-alpine first; this
-script never pulls images. It creates two internal networks and an inert tagged
-HTTP fixture; no engine socket, gateway, sandbox, credentials, or external
-targets are involved. The only host-published port is a random IPv4 loopback
+script never pulls images. It creates a management bridge and a separate
+internal bridge. The HTTP fixture is inert; no engine socket, gateway,
+sandbox, credentials, or external targets are involved. The only
+host-published port is a random IPv4 loopback
 port. Failure or unsupported networking is an error, never a skip.
 
 Passing establishes connectivity only for this fixture on this engine/host;
@@ -37,6 +38,9 @@ CLIENT = """import sys, urllib.error, urllib.request
 try:
  with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(sys.argv[1], timeout=3) as response:
   data = response.read().decode()
+except urllib.error.HTTPError as exc:
+ print("UNEXPECTED_HTTP_RESPONSE: " + str(exc), file=sys.stderr)
+ sys.exit(3)
 except urllib.error.URLError as exc:
  print("CONNECT_DENIED: " + str(exc), file=sys.stderr)
  sys.exit(2)
@@ -65,12 +69,14 @@ def main() -> int:
     status = 0
     try:
         run(engine, "image", "inspect", IMAGE)
-        for network in (management, isolated):
+        # Docker does not publish ports from an internal-only bridge. The
+        # proposed gateway uses a normal management bridge.
+        for network, flags in ((management, ()), (isolated, ("--internal",))):
             run(
                 engine,
                 "network",
                 "create",
-                "--internal",
+                *flags,
                 "--label",
                 "purpose=openshell-management-qualification",
                 network,
