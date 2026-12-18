@@ -39,6 +39,7 @@ from decepticon.tools.research.dedupe import kg_dedupe_findings
 from decepticon.tools.research.diff_scope import DIFF_SCOPE_TOOLS
 from decepticon.tools.research.exploit_intel import EXPLOIT_INTEL_TOOLS
 from decepticon.tools.research.health import backend_health
+from decepticon.tools.research.noise import NOISE_TOOLS
 from decepticon.tools.research.osint import OSINT_TOOLS
 from decepticon.tools.research.patch import PATCH_TOOLS
 from decepticon.tools.research.sarif import ingest_sarif_file
@@ -2654,6 +2655,7 @@ RESEARCH_TOOLS = [
     *EXPLOIT_INTEL_TOOLS,
     *COVERAGE_TOOLS,
     *THREAT_MODEL_TOOLS,
+    *NOISE_TOOLS,
     *NOTES_TOOLS,
     *TODO_TOOLS,
     *DIFF_SCOPE_TOOLS,
