@@ -53,6 +53,7 @@ jobs:
           persist-credentials: false
       - name: Compare live bytes with independently reviewed pins
         env:
+          GH_TOKEN: ${{ github.token }}
           REVIEWED_RELEASE_TAG: ${{ inputs.release_tag || vars.REVIEWED_RELEASE_TAG }}
           REVIEWED_INSTALL_SHA256: ${{ inputs.install_sha256 || vars.REVIEWED_INSTALL_SHA256 }}
           REVIEWED_INSTALL_PS1_SHA256: ${{ inputs.install_ps1_sha256 || vars.REVIEWED_INSTALL_PS1_SHA256 }}

@@ -23,6 +23,8 @@ def fetch(url):
             "Accept": "application/vnd.github+json",
         },
     )
+    if url == LATEST and (token := os.environ.get("GH_TOKEN")):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=30) as response:
         if response.geturl().split(":", 1)[0] != "https":
             raise ValueError("insecure redirect")

@@ -3,7 +3,9 @@ import importlib.util
 import json
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -135,6 +137,27 @@ class PublicIntegrityTest(unittest.TestCase):
         self.data[public.URLS["powershell"]] = b"different"
         with self.assertRaisesRegex(ValueError, "powershell installer"):
             self.check()
+
+    def test_metadata_token_never_goes_to_installer_or_redirect(self):
+        fixture_token = "synthetic-metadata-token"
+        with (
+            patch.dict(public.os.environ, {"GH_TOKEN": fixture_token}),
+            patch.object(public.urllib.request, "urlopen") as open_url,
+        ):
+            response = open_url.return_value.__enter__.return_value
+            response.geturl.return_value = public.LATEST
+            response.read.return_value = b"{}"
+            public.fetch(public.LATEST)
+            request = open_url.call_args.args[0]
+            self.assertEqual(request.get_header("Authorization"), f"Bearer {fixture_token}")
+            redirected = urllib.request.HTTPRedirectHandler().redirect_request(
+                request, None, 302, "", {}, public.URLS["shell"]
+            )
+            self.assertIsNone(redirected.get_header("Authorization"))
+            for url in public.URLS.values():
+                response.geturl.return_value = url
+                public.fetch(url)
+                self.assertIsNone(open_url.call_args.args[0].get_header("Authorization"))
 
     def test_mismatched_release(self):
         self.data[public.LATEST] = json.dumps(
