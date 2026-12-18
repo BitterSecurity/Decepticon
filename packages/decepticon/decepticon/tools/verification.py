@@ -7,6 +7,7 @@ import json
 from langchain_core.tools import tool
 
 from decepticon.tools.bash.bash import get_sandbox
+from decepticon.tools.reporting.retest import RETEST_TOOLS
 from decepticon.tools.research.poc import parse_cvss_vector, sandbox_runner, validate_poc
 
 
@@ -86,4 +87,4 @@ async def validate_workspace_finding(
     return json.dumps(result.to_dict(), sort_keys=True)
 
 
-WORKSPACE_VERIFICATION_TOOLS = [validate_workspace_finding]
+WORKSPACE_VERIFICATION_TOOLS = [validate_workspace_finding, *RETEST_TOOLS]
