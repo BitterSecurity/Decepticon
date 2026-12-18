@@ -635,6 +635,21 @@ mod tests {
             Some(Connection::Attached(_))
         ));
 
+        let readiness: IntakeStatusView = second
+            .request(Method::GET, "/v1/intake-status", None)
+            .await
+            .unwrap();
+        assert!(!readiness.configured);
+        let message: FirstMessageView = second
+            .request(
+                Method::GET,
+                &work_path(&created.id, "/first-message").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(message.content, "Authorized desktop integration test");
+
         if let Some(Connection::Owned(owned)) = first.connection.lock().await.as_mut() {
             owned.child.start_kill().unwrap();
             owned.child.wait().await.unwrap();
