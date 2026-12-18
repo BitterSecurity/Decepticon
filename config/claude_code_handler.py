@@ -94,7 +94,7 @@ def _normalize_credentials(raw: dict[str, Any]) -> dict[str, Any] | None:
 def _load_credentials_from_disk(path: Path) -> dict[str, Any] | None:
     """FileBackedCache loader — probes the primary path first, then legacy.
 
-    The cache is keyed on ``CREDENTIALS_PATH`` mtime+size. When that file
+    The cache is keyed on the visible file identity. When the primary file
     is absent we fall through to ``LEGACY_CREDENTIALS_PATH`` so emulators
     that still write the legacy format keep working — but the cache key
     will be ``None`` (no stat tuple), which means each call re-reads the
@@ -143,6 +143,7 @@ def _load_tokens() -> dict[str, Any] | None:
 
 def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
     """Synchronously refresh an expired token via the platform OAuth endpoint."""
+    previous = read_json_file(CREDENTIALS_PATH)
     data = oauth_refresh_request(
         TOKEN_URL,
         {
@@ -169,18 +170,39 @@ def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
             llm_provider="auth",
         )
 
+    now = time.time()
     new_tokens = {
         "accessToken": access_token,
         "refreshToken": data.get("refresh_token") or tokens["refreshToken"],
-        "expiresAt": int(time.time() + (data.get("expires_in") or 3600)),
+        "expiresAt": int(now + (data.get("expires_in") or 3600)),
         "scopes": (data.get("scope") or "").split(),
-        "updatedAt": int(time.time() * 1000),
+        "updatedAt": int(now * 1000),
     }
 
-    # Persist atomically. The store handles read-only mounts internally;
-    # the cache replace keeps the in-process token current for the rest
-    # of the container session even when the on-disk write fails.
-    write_json_atomic(CREDENTIALS_PATH, new_tokens)
+    # Keep non-OAuth fields and the nested credential shape used by the host CLI.
+    # Do not knowingly replace a changed login. This comparison is not a
+    # cross-process lock and cannot see a replacement hidden by a bind mount.
+    document = read_json_file(CREDENTIALS_PATH)
+    if document != previous:
+        _credentials_cache.invalidate()
+        if document is not None and (current := _normalize_credentials(document)) is not None:
+            return current
+        raise litellm.AuthenticationError(
+            message="Claude Code credentials changed during refresh. Run 'claude /login' and retry.",
+            model="auth",
+            llm_provider="auth",
+        )
+    if document is None:
+        document = new_tokens
+    elif (
+        isinstance(nested := document.get("claudeAiOauth"), dict)
+        and _normalize_credentials(document) is nested
+    ):
+        new_tokens["expiresAt"] *= 1000
+        document["claudeAiOauth"] = {**nested, **new_tokens}
+    else:
+        document.update(new_tokens)
+    write_json_atomic(CREDENTIALS_PATH, document)
     _credentials_cache.replace(new_tokens)
     return new_tokens
 
