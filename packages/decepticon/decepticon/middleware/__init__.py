@@ -14,6 +14,7 @@ from decepticon.middleware.event_logging import EventLogMiddleware
 from decepticon.middleware.filesystem import FilesystemMiddleware
 from decepticon.middleware.hitl import (
     DEFAULT_HIGH_IMPACT_POLICY,
+    MINIMAL_HIGH_IMPACT_POLICY,
     ApprovalDecision,
     ApprovalPolicyRule,
     ApprovalRequest,
@@ -47,6 +48,7 @@ __all__ = [
     "ApprovalTransport",
     "BudgetEnforcementMiddleware",
     "DEFAULT_HIGH_IMPACT_POLICY",
+    "MINIMAL_HIGH_IMPACT_POLICY",
     "EngagementContextMiddleware",
     "EventLogMiddleware",
     "FileBackedApprovalTransport",

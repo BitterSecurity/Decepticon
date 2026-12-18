@@ -132,6 +132,51 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--targets-file",
+        type=Path,
+        default=None,
+        help="File with one target per line (# comments allowed); merged with --target.",
+    )
+    p.add_argument(
+        "--ports",
+        default=None,
+        help="Port spec for the scan tools (e.g. '80,443' or '1-1024'); recorded in the scope payload.",
+    )
+    p.add_argument(
+        "--mass",
+        action="store_true",
+        help=(
+            "Mass-scan mode: the orchestrator is instructed to sweep the targets "
+            "with mass_scan (bounded expansion) instead of host-by-host probing."
+        ),
+    )
+    p.add_argument(
+        "--max-hosts",
+        type=int,
+        default=None,
+        help="Mass-scan expansion cap (default 256); oversized sweeps refuse loudly.",
+    )
+    p.add_argument(
+        "--profile",
+        default=None,
+        choices=["standard", "strict", "unrestricted"],
+        help=(
+            "Scan guardrail profile: standard (default), strict (pins the session), "
+            "or unrestricted (scan operator-supplied targets not in the RoE; "
+            "cloud metadata and explicit out_of_scope still refuse)."
+        ),
+    )
+    p.add_argument(
+        "--allow-sensitive-tlds",
+        action="store_true",
+        help="Deliberately scope .gov/.mil/.edu/.int targets (written into the RoE).",
+    )
+    p.add_argument(
+        "--allow-cloud-metadata",
+        action="store_true",
+        help="Deliberately scope cloud-metadata endpoints, e.g. IMDS (written into the RoE).",
+    )
+    p.add_argument(
         "--timeout",
         type=int,
         default=None,
@@ -205,6 +250,43 @@ def _instruction_text(args: argparse.Namespace) -> str:
     return "\n\n".join(pieces)
 
 
+def _load_targets_file(path: Path) -> list[str]:
+    """Read ``--targets-file``: one target per line; ``#`` comments and blanks skipped."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise RuntimeError(f"failed to read --targets-file {path}: {exc}") from exc
+    return [line.strip() for line in lines if line.strip() and not line.strip().startswith("#")]
+
+
+def _scan_directive(args: argparse.Namespace) -> str:
+    """Machine directive appended to the instruction when scan tuning is supplied.
+
+    The orchestrator receives the operator's scan posture as an explicit
+    directive so the scan tools are called with the same knobs
+    (``profile`` / ``ports`` / mass mode / cap) instead of defaults.
+    """
+    lines: list[str] = []
+    if args.profile and args.profile != "standard":
+        lines.append(
+            "Scan posture: the operator set the scan guardrail profile to "
+            f"'{args.profile}'. Call scan tools with profile=\"{args.profile}\"; "
+            "do not escalate the profile on your own."
+        )
+    if args.mass:
+        cap = f", expansion cap max_hosts={args.max_hosts}" if args.max_hosts else ""
+        lines.append(
+            "Mass-scan mode: expand the targets and sweep them with mass_scan"
+            + cap
+            + ". Report per-host refusals with their RoE reason codes."
+        )
+    elif args.max_hosts:
+        lines.append(f"Mass-scan cap: max_hosts={args.max_hosts}.")
+    if args.ports:
+        lines.append(f"Ports: scan exactly the ports spec '{args.ports}'.")
+    return "\n".join(lines)
+
+
 def _dispatch_scan_via_sdk(
     *,
     langgraph_url: str,
@@ -216,6 +298,7 @@ def _dispatch_scan_via_sdk(
     scan_mode: str,
     timeout_seconds: int,
     non_interactive: bool,
+    scope_extras: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Drive a one-shot scan through the LangGraph SDK; return a result envelope.
 
@@ -238,6 +321,7 @@ def _dispatch_scan_via_sdk(
         "diff_files": [],
         "scan_mode": scan_mode,
         "instruction": instruction,
+        **(scope_extras or {}),
     }
     state_input = {
         "messages": [
@@ -305,7 +389,14 @@ def main(argv: list[str] | None = None) -> int:
         stream=sys.stderr,
     )
 
-    if err := _validate_targets(args.target):
+    try:
+        file_targets = _load_targets_file(args.targets_file) if args.targets_file else []
+    except RuntimeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_CONFIG
+    targets = [*args.target, *file_targets]
+
+    if err := _validate_targets(targets):
         print(f"error: {err}", file=sys.stderr)
         return EXIT_CONFIG
 
@@ -314,6 +405,8 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_CONFIG
+    if directive := _scan_directive(args):
+        instruction = f"{instruction}\n\n{directive}" if instruction else directive
 
     engagement_name = _resolve_engagement_name(args.engagement_name)
 
@@ -324,8 +417,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         workspace_path = provision_engagement(
             engagement_name,
-            args.target,
+            targets,
             out_of_scope=list(args.out_of_scope) or None,
+            allow_sensitive_tlds=args.allow_sensitive_tlds,
+            allow_cloud_metadata=args.allow_cloud_metadata,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -358,17 +453,28 @@ def main(argv: list[str] | None = None) -> int:
     mode_cfg = _MODE_DEFAULTS[args.scan_mode]
     timeout = args.timeout or mode_cfg["timeout"]
 
+    scope_extras: dict[str, Any] = {}
+    if args.profile:
+        scope_extras["profile"] = args.profile
+    if args.ports:
+        scope_extras["ports"] = args.ports
+    if args.mass:
+        scope_extras["mass"] = True
+    if args.max_hosts:
+        scope_extras["max_hosts"] = args.max_hosts
+
     try:
         result = _dispatch_scan_via_sdk(
             langgraph_url=args.langgraph_url,
             assistant=args.assistant,
             engagement_name=engagement_name,
             workspace_path=workspace_path,
-            targets=args.target,
+            targets=targets,
             instruction=instruction,
             scan_mode=args.scan_mode,
             timeout_seconds=timeout,
             non_interactive=args.non_interactive,
+            scope_extras=scope_extras,
         )
         log.info("scan complete: %s", result)
     except RuntimeError as exc:

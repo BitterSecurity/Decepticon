@@ -5,6 +5,8 @@ import { KEYBOARD_HELP } from "../components/keyboardHelp.js";
 /** Display grouping for /help. Commands not listed fall under "Other". */
 const CATEGORIES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["Session", ["clear", "resume", "sessions", "queue", "export", "file"]],
+  ["Scanning", ["scan", "sweep", "profile"]],
+  ["Automation", ["schedule"]],
   ["Model & agents", ["model", "agent"]],
   ["Mode & scope", ["mode", "scope"]],
   ["Blue monitoring", ["blue", "alerts", "status"]],
@@ -16,7 +18,10 @@ const CATEGORIES: ReadonlyArray<readonly [string, readonly string[]]> = [
 /** Worked examples for commands whose usage is not obvious from the hint. */
 const EXAMPLES: ReadonlyArray<readonly [string, string]> = [
   ["/mode", "/mode red approve"],
-  ["/scope", "/scope import <file> --confirm"],
+  ["/scope", "/scope add app.example.com, 10.0.0.0/24"],
+  ["/scan", "/scan app.example.com, 10.0.0.0/24 --ports 1-1024"],
+  ["/sweep", "/sweep 10.0.0.0/24 --max-hosts 512"],
+  ["/profile", "/profile unrestricted"],
   ["/resume", "/resume"],
   ["/export", "/export markdown ./findings.md"],
   ["/blue", "/blue up 127.0.0.1:3000"],

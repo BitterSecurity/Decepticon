@@ -321,6 +321,9 @@ def build_engagement_roe(
     engagement_name: str,
     targets: Iterable[str],
     out_of_scope: Iterable[str] = (),
+    *,
+    allow_sensitive_tlds: bool = False,
+    allow_cloud_metadata: bool = False,
 ) -> dict[str, Any]:
     """Build an always-enforced, machine-enforceable RoE from creation data.
 
@@ -335,18 +338,32 @@ def build_engagement_roe(
     audit/warn mode. Raises ``ValueError`` when no usable in-scope target can
     be derived, so an engagement with no scope fails closed instead of running
     unscoped.
+
+    ``allow_sensitive_tlds`` / ``allow_cloud_metadata`` are operator opt-ins
+    surfaced at creation (``decepticon-cli scan --allow-sensitive-tlds`` /
+    ``--allow-cloud-metadata``): when True the generated block carries the
+    matching key so a deliberately scoped sensitive-TLD host or cloud-metadata
+    endpoint is allowed by every enforcement point (target evaluator and the
+    OpenShell policy compiler) instead of refusing as a default-deny class.
+    Unset (the default) leaves the emitted document byte-identical to the
+    previous format.
     """
     in_scope = _dedupe_targets(targets)
     if not in_scope:
         raise ValueError("engagement RoE requires at least one in-scope target")
     # A wildcard authorizes its matching labels only. An apex is included
     # solely when the operator provided that host as a separate scope target.
+    enforcement: dict[str, Any] = {
+        "in_scope": in_scope,
+        "out_of_scope": _dedupe_targets(out_of_scope),
+    }
+    if allow_sensitive_tlds:
+        enforcement["allow_sensitive_tlds"] = True
+    if allow_cloud_metadata:
+        enforcement["allow_cloud_metadata"] = True
     return {
         "engagement_name": engagement_name,
-        "machine_enforcement": {
-            "in_scope": in_scope,
-            "out_of_scope": _dedupe_targets(out_of_scope),
-        },
+        "machine_enforcement": enforcement,
     }
 
 

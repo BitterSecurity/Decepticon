@@ -209,6 +209,33 @@ SERVICE_PORTS: dict[str, list[int]] = {
 }
 
 
+def parse_port_spec(spec: str) -> list[int]:
+    """Parse a port spec (``"80,443"``, ``"1-1024"``, ``"22 80 443"``) to a
+    sorted, deduped, in-range port list.
+
+    Accepts the same shapes the fallback nmap parser accepts, plus comma +
+    whitespace mixes and ranges. Invalid tokens are skipped with a warning;
+    a spec of only invalid tokens returns ``[]``.
+    """
+    ports: set[int] = set()
+    for token in spec.replace(",", " ").split():
+        if "-" in token:
+            left, _, right = token.partition("-")
+            if not (left.isdigit() and right.isdigit()):
+                continue
+            start, end = int(left), int(right)
+            if start > end or not (1 <= start <= 65535) or not (1 <= end <= 65535):
+                continue
+            if end - start + 1 > 65_535:
+                continue
+            ports.update(range(start, end + 1))
+        elif token.isdigit():
+            port = int(token)
+            if 1 <= port <= 65535:
+                ports.add(port)
+    return sorted(ports)
+
+
 async def port_scan(
     target: str,
     ports: list[int] | None = None,

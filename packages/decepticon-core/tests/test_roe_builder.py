@@ -132,3 +132,43 @@ def test_golden_vectors(case: dict) -> None:
     roe = build_engagement_roe("eng", case["targets"], case["out_of_scope"])
     assert roe["machine_enforcement"]["in_scope"] == case["in_scope"]
     assert roe["machine_enforcement"]["out_of_scope"] == case["out"]
+
+
+def test_allow_flags_absent_by_default() -> None:
+    """Byte-compatible with the pre-flag output: no opt-in keys appear."""
+    roe = build_engagement_roe("eng", ["elice.io"])
+    assert "allow_sensitive_tlds" not in roe["machine_enforcement"]
+    assert "allow_cloud_metadata" not in roe["machine_enforcement"]
+
+
+def test_allow_sensitive_tlds_written_and_enforced() -> None:
+    roe = build_engagement_roe("eng", ["host.gov"], allow_sensitive_tlds=True)
+    block = roe["machine_enforcement"]
+    assert block["allow_sensitive_tlds"] is True
+    rules = MachineEnforcement.from_dict(block)
+    assert evaluate_target("host.gov", rules).allow is True
+    assert evaluate_target("other.gov", rules).reason_code == "NOT_IN_SCOPE"
+    # The opt-in disables the TLD guardrail for the engagement; ordinary
+    # scope still decides every verdict (no TLD-wide allow).
+    assert evaluate_target("other.mil", rules).reason_code == "NOT_IN_SCOPE"
+
+
+def test_allow_cloud_metadata_written_and_enforced() -> None:
+    roe = build_engagement_roe(
+        "eng", ["169.254.169.254", "app.example.com"], allow_cloud_metadata=True
+    )
+    block = roe["machine_enforcement"]
+    assert block["allow_cloud_metadata"] is True
+    rules = MachineEnforcement.from_dict(block)
+    assert evaluate_target("169.254.169.254", rules).allow is True
+    assert evaluate_target("app.example.com", rules).allow is True
+    # Unrelated metadata endpoints stay denied by plain scope.
+    assert evaluate_target("metadata.google.internal", rules).allow is False
+
+
+def test_allow_flags_do_not_relax_other_guardrails() -> None:
+    roe = build_engagement_roe(
+        "eng", ["app.example.com"], allow_sensitive_tlds=True, allow_cloud_metadata=True
+    )
+    rules = MachineEnforcement.from_dict(roe["machine_enforcement"])
+    assert evaluate_target("other.example.com", rules).reason_code == "NOT_IN_SCOPE"

@@ -27,6 +27,8 @@ def provision_engagement(
     targets: list[str],
     out_of_scope: list[str] | None = None,
     *,
+    allow_sensitive_tlds: bool = False,
+    allow_cloud_metadata: bool = False,
     fetch: Fetcher | None = None,
 ) -> str:
     """The one creation path: resolve the workspace, write the RoE there, return its path.
@@ -40,7 +42,13 @@ def provision_engagement(
     """
     workspace_path = resolve_workspace_path(engagement_name)
     materialize_engagement_roe(
-        engagement_name, targets, out_of_scope, workspace_path=workspace_path, fetch=fetch
+        engagement_name,
+        targets,
+        out_of_scope,
+        workspace_path=workspace_path,
+        allow_sensitive_tlds=allow_sensitive_tlds,
+        allow_cloud_metadata=allow_cloud_metadata,
+        fetch=fetch,
     )
     return workspace_path
 
@@ -51,6 +59,8 @@ def materialize_engagement_roe(
     out_of_scope: list[str] | None = None,
     *,
     workspace_path: str,
+    allow_sensitive_tlds: bool = False,
+    allow_cloud_metadata: bool = False,
     fetch: Fetcher | None = None,
 ) -> None:
     """Generate the engagement's enforced ``plan/roe.json`` from creation data.
@@ -74,7 +84,13 @@ def materialize_engagement_roe(
     """
     fragments = split_scope_targets(targets)
     network = expand_targets(fragments, fetch=fetch)
-    roe = build_engagement_roe(engagement_name, network, out_of_scope or [])
+    roe = build_engagement_roe(
+        engagement_name,
+        network,
+        out_of_scope or [],
+        allow_sensitive_tlds=allow_sensitive_tlds,
+        allow_cloud_metadata=allow_cloud_metadata,
+    )
     plan = Path(workspace_path) / "plan"
     plan.mkdir(parents=True, exist_ok=True)
     destination = plan / "roe.json"
@@ -83,13 +99,17 @@ def materialize_engagement_roe(
     if destination.exists():
         return  # never overwrite an existing (possibly reviewed) authorization
     payload = json.dumps(roe, indent=2, ensure_ascii=False).encode("utf-8")
-    with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
-        staged_path = Path(staged.name)
-        try:
+    staged_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
+            staged_path = Path(staged.name)
             staged.write(payload)
             staged.flush()
             os.fsync(staged.fileno())
-            os.replace(staged_path, destination)
-        except BaseException:
+        # Replace only after the handle is closed: Windows refuses to move a
+        # file another handle still has open (WinError 32).
+        os.replace(staged_path, destination)
+    except BaseException:
+        if staged_path is not None:
             staged_path.unlink(missing_ok=True)
-            raise
+        raise

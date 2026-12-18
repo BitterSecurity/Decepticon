@@ -75,3 +75,82 @@ describe("operator scope registration", () => {
     await expect(validateRoe(validRoe)).rejects.toThrow("does not match");
   });
 });
+
+describe("scope show and add", () => {
+  let root: string;
+  let messages: string[];
+  let ctx: CommandContext;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "scope-edit-"));
+    vi.stubEnv("DECEPTICON_ENGAGEMENT", "direct");
+    vi.stubEnv("DECEPTICON_WORKSPACE_PATH", root);
+    vi.stubEnv("DECEPTICON_API_URL", "http://localhost:2024");
+    messages = [];
+    ctx = { addSystemEvent: (message) => { messages.push(message); }, clearEvents: () => {}, submit: () => {}, resume: () => {}, exit: () => {}, mutateWorkspace: async (commit) => { await commit(); return true; } };
+    await mkdir(path.join(root, "plan"));
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const generatedRoe = {
+    engagement_name: "scan-20261218",
+    machine_enforcement: { in_scope: ["app.example.com"], out_of_scope: [] },
+  };
+
+  it("shows the enforced scope", async () => {
+    await writeFile(path.join(root, "plan", "roe.json"), JSON.stringify(generatedRoe));
+    await scope.execute("show", ctx);
+    expect(messages.join("\n")).toContain("app.example.com");
+    expect(messages.join("\n")).toContain("in_scope");
+  });
+
+  it("reports a missing scope instead of throwing", async () => {
+    await scope.execute("show", ctx);
+    expect(messages[0]).toMatch(/No scope imported yet/);
+  });
+
+  it("adds targets to in_scope without --confirm", async () => {
+    await writeFile(path.join(root, "plan", "roe.json"), JSON.stringify(generatedRoe));
+    await scope.execute("add 10.0.0.0/24, https://Api2.Example.com/path", ctx);
+    const updated = JSON.parse(await readFile(path.join(root, "plan", "roe.json"), "utf-8"));
+    expect(updated.machine_enforcement.in_scope).toEqual(["app.example.com", "10.0.0.0/24", "api2.example.com"]);
+    expect(messages.at(-1)).toMatch(/Scope extended/);
+  });
+
+  it("skips duplicates", async () => {
+    await writeFile(path.join(root, "plan", "roe.json"), JSON.stringify(generatedRoe));
+    await scope.execute("add APP.EXAMPLE.com", ctx);
+    const updated = JSON.parse(await readFile(path.join(root, "plan", "roe.json"), "utf-8"));
+    expect(updated.machine_enforcement.in_scope).toEqual(["app.example.com"]);
+    expect(messages.at(-1)).toMatch(/Already in scope/);
+  });
+
+  it("normalizes URL and userinfo forms", async () => {
+    await writeFile(path.join(root, "plan", "roe.json"), JSON.stringify(generatedRoe));
+    await scope.execute("add https://Host.Example.com/x, git@github.com:org/repo.git", ctx);
+    const updated = JSON.parse(await readFile(path.join(root, "plan", "roe.json"), "utf-8"));
+    expect(updated.machine_enforcement.in_scope).toEqual(["app.example.com", "host.example.com", "github.com"]);
+  });
+
+  it("refuses to add without an existing scope", async () => {
+    await scope.execute("add app.example.com", ctx);
+    expect(messages.at(-1)).toMatch(/no machine_enforcement block|ENOENT/);
+  });
+
+  it("leaves the scope unchanged when the pause boundary fails", async () => {
+    await writeFile(path.join(root, "plan", "roe.json"), JSON.stringify(generatedRoe));
+    ctx.mutateWorkspace = async () => false;
+    await scope.execute("add 10.0.0.5", ctx);
+    const unchanged = JSON.parse(await readFile(path.join(root, "plan", "roe.json"), "utf-8"));
+    expect(unchanged.machine_enforcement.in_scope).toEqual(["app.example.com"]);
+    expect(messages.at(-1)).toMatch(/Scope unchanged/);
+  });
+
+  it("shows the usage across all verbs", async () => {
+    await scope.execute("", ctx);
+    expect(messages.join("\n")).toContain("/scope add");
+    expect(messages.join("\n")).toContain("/scope import");
+  });
+});

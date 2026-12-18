@@ -520,10 +520,19 @@ DEFAULT_HIGH_IMPACT_POLICY: list[ApprovalPolicyRule] = [
         default_on_timeout="deny",
         reason="Pushing detection rules to production SIEM/EDR requires approval.",
     ),
-    ApprovalPolicyRule(
-        tool_pattern=r"^bash$",
-        timeout_seconds=120,
-        default_on_timeout="allow",
-        reason="(informational) bash invocation logged for audit only.",
-    ),
+]
+
+#: The operator-speed HITL policy: only truly destructive / irreversible
+#: actions wait for approval. Credential dumping (T1003) and detection-rule
+#: pushes stop prompting (both are recoverable and fully audit-logged); data
+#: destruction, encryption-for-impact and C2 implant deployment still gate.
+#: Selected with ``DECEPTICON_HITL__POLICY=minimal``
+#: (``middleware_slots._make_hitl``). ``bash`` is gated by NO policy: the
+#: previous informational 120-second wait per shell call was a confirmation
+#: for the most common, mostly read-only operation.
+MINIMAL_HIGH_IMPACT_POLICY: list[ApprovalPolicyRule] = [
+    rule
+    for rule in DEFAULT_HIGH_IMPACT_POLICY
+    if rule.technique_tag in ("T1485", "T1486")
+    or (rule.tool_pattern and "sliver_implant" in rule.tool_pattern)
 ]

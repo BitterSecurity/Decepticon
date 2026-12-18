@@ -58,6 +58,39 @@ thread; changing the launch selection does not rewrite a resume pin. Use a new
 execution/thread to change business process. See the
 [extension contract](design/extension-contract.md).
 
+### Headless scans — `decepticon-cli scan`
+
+```bash
+decepticon-cli scan --target https://app.example.com --scan-mode standard
+decepticon-cli scan --target 10.0.0.0/24 --mass --ports 1-1024 --max-hosts 512
+decepticon-cli scan --targets-file targets.txt --profile unrestricted
+```
+
+| Flag | Behaviour |
+|---|---|
+| `--target/-t`, `--targets-file <path>` | In-scope creation targets; the file takes one target per line (`#` comments allowed) and merges with `--target` |
+| `--out-of-scope` | Entries the scan must never touch (always enforced, every profile) |
+| `--ports <spec>` | Port spec (e.g. `80,443`, `1-1024`) recorded in the scan payload |
+| `--mass`, `--max-hosts <n>` | Sweep mode with a bounded expansion cap (default 256; over-cap sweeps refuse loudly) |
+| `--profile <standard\|strict\|unrestricted>` | Scan guardrail profile: `unrestricted` scans operator-supplied targets that are not in the RoE; cloud-metadata destinations and explicit `out_of_scope` entries refuse under every profile. `strict` pins the session so tool calls cannot escalate |
+| `--allow-sensitive-tlds`, `--allow-cloud-metadata` | Deliberately scope `.gov/.mil/.edu/.int` hosts or cloud-metadata endpoints — written into the RoE, honoured by the target evaluator and the sandbox policy compiler |
+| `--non-interactive` | JSONL event stream on stdout (headless / CI) |
+
+### Automation
+
+```bash
+decepticon-cli schedule create --assistant recon --schedule '0 2 * * 1' --prompt 'Re-run recon' --mode reassess
+decepticon-cli schedule list
+decepticon-cli schedule delete <cron-id>
+decepticon-cli time-window-resume --watch   # auto-resume runs paused outside the RoE window
+```
+
+Schedules are LangGraph crons tagged `metadata.decepticon_schedule`. In the
+terminal UI, `/schedule list` and `/schedule delete <cron-id>` manage them and
+`/schedule create` prints the exact CLI command. See
+[scan profiles and operator speed](design/2026-12-18-operator-speed-scan-profiles.md)
+for the guardrail-profile model.
+
 ### `decepticon logs` — Service names
 
 ```bash
@@ -192,6 +225,11 @@ remain available through `/blue incidents` and the monitor's APIs.
 | `/sessions [all \| legacy]` | Browse saved conversations |
 | `/mode [plan \| red \| blue]` | Select the conversation mode |
 | `/plan` | Enter optional Plan mode; send the planning message afterward |
+| `/scan <targets> [--ports <spec>] [--profile <p>]` | Send the agent a scan instruction for the targets (uses the RoE-gated scan tools) |
+| `/sweep <cidr-or-list> [--max-hosts <n>]` | Mass-scan: bounded expansion + sweep via `mass_scan` |
+| `/profile [strict \| standard \| unrestricted]` | Show or set the session scan guardrail profile |
+| `/schedule [list \| delete <cron-id> \| create]` | Inspect or remove scheduled engagement runs; `create` prints the CLI command |
+| `/scope [show \| add <targets> \| import <file> --confirm]` | Render the enforced scope, append targets (no confirm needed), or import a reviewed scope file |
 | `/model [model-id \| clear]` | Search the model catalog and select an override |
 | `/agent` | Inspect or select an orchestrator |
 | `/plugins` | List or toggle agent bundles |

@@ -53,6 +53,7 @@ from decepticon.middleware.step_budget import StepBudgetMiddleware, effective_re
 from decepticon.tools.bash import BASH_TOOLS
 from decepticon.tools.bash.bash import set_sandbox
 from decepticon.tools.browser.agent_tools import agent_browser_tools
+from decepticon.tools.network.tools import SCAN_TOOLS
 from decepticon.tools.references.tools import killchain_lookup, oneliner_search
 from decepticon.tools.web.search import web_fetch, web_search
 from decepticon_core.plugin_loader import SubAgentSpec, is_bundle_enabled, load_plugin_callbacks
@@ -72,6 +73,8 @@ _STANDARD_TOOLS: dict[str, Any] = {
         # Open-web acquisition (ADR-0010): keyword search + RoE-gated fetch
         web_search,
         web_fetch,
+        # Direct scan surface (RoE-gated host-egress; scan profiles apply)
+        *SCAN_TOOLS,
         # Execution
         *BASH_TOOLS,
         # Engagement browser (provider-selected, docs/design/browser-providers.md)

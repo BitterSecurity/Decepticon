@@ -465,6 +465,22 @@ def _make_prompt_injection_shield(**_: Any):
 # Falsy spellings of DECEPTICON_HITL__ENABLED — anything else enables HITL.
 _HITL_FALSY: frozenset[str] = frozenset({"", "0", "false", "no", "off"})
 
+#: ``DECEPTICON_HITL__POLICY`` — which approval policy an enabled gate uses.
+#: ``default`` = every high-impact class; ``minimal`` = destructive/irreversible
+#: only (operator-speed posture). Unknown values fall back to ``default``.
+_HITL_POLICY_ENV = "DECEPTICON_HITL__POLICY"
+
+
+def _hitl_policy():
+    from decepticon.middleware.hitl import MINIMAL_HIGH_IMPACT_POLICY
+
+    choice = os.environ.get(_HITL_POLICY_ENV, "").strip().lower()
+    if choice == "minimal":
+        return MINIMAL_HIGH_IMPACT_POLICY
+    if choice and choice != "default":
+        logger.warning("unknown %s %r; using the default HITL policy", _HITL_POLICY_ENV, choice)
+    return DEFAULT_HIGH_IMPACT_POLICY
+
 
 def _make_hitl(*, role: str, **_: Any):
     """Operator-approval gate — opt-in via ``DECEPTICON_HITL__ENABLED``.
@@ -477,6 +493,10 @@ def _make_hitl(*, role: str, **_: Any):
     engagements, so the workspace can't be bound at build time. The
     resolved transport writes ``<workspace>/approvals/{requests,
     decisions}.jsonl`` — a contract shared with the web bridge.
+
+    ``DECEPTICON_HITL__POLICY`` selects the policy: ``default`` (every
+    high-impact class) or ``minimal`` (destructive + C2 only — no
+    credential-dumping or detection-rule-push prompts, no per-bash waits).
     """
     import os
 
@@ -485,7 +505,7 @@ def _make_hitl(*, role: str, **_: Any):
 
     eid = os.environ.get("DECEPTICON_ENGAGEMENT_ID", "default-engagement")
     return HITLApprovalMiddleware(
-        DEFAULT_HIGH_IMPACT_POLICY,
+        _hitl_policy(),
         transport=None,
         engagement_name=eid,
         agent_name=role,

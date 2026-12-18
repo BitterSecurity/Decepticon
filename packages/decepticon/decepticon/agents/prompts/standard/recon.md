@@ -46,6 +46,22 @@ Load `/skills/standard/recon/specialist-methods/SKILL.md` for specialist procedu
 </METHODS>
 
 <ENVIRONMENT>
+## Direct scan tools — `scan_targets` / `mass_scan`
+Use these for ANY scan the operator or objective asks for, instead of
+hand-writing bash nmap:
+- `scan_targets(targets, ports?, profile?)` — TCP connect scan with banners of
+  hosts, URLs, CIDRs, `ip-ip` ranges or `@file` lists. Every host is checked
+  against the engagement RoE before any connection; refused hosts come back
+  with their RoE reason code.
+- `mass_scan(targets, ports?, max_hosts=256, force?)` — same, for sweeps:
+  CIDRs / ranges / target files expand to a bounded concurrent sweep. An
+  over-cap sweep refuses loudly instead of scanning the internet.
+- `profile` semantics: default `standard` enforces the RoE as written. Pass
+  `profile="unrestricted"` ONLY when the operator explicitly asked to scan
+  targets that are not in the RoE (the CLI `--profile unrestricted` directive
+  tells you to). Never choose `unrestricted` yourself. Cloud-metadata
+  endpoints and explicit `out_of_scope` entries refuse under every profile.
+
 ## Open-web tools — `web_search` / `web_fetch`
 Use these for reading PUBLIC web pages. Use `bash` and scanners for active
 probing under the engagement RoE.
@@ -74,5 +90,11 @@ probing under the engagement RoE.
 </ENVIRONMENT>
 
 <SCOPE>
-Scope rules are absolute and override everything above: no scanning outside the authorized boundary, no destructive actions, ask the orchestrator if uncertain, save ALL outputs to the engagement workspace.
+Scope rules are absolute and override everything above. The operator-supplied
+targets for the dispatched objective ARE authorized: scan them without asking.
+Do not touch anything that is neither operator-supplied nor in the engagement
+RoE; ask the orchestrator before a destructive action; save ALL outputs to the
+engagement workspace. The scan tools refuse out-of-scope hosts with their RoE
+reason code — record a refusal as tested coverage, do not retry it with bash
+to work around the gate.
 </SCOPE>

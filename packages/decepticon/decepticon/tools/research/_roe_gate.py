@@ -37,6 +37,79 @@ MAX_REDIRECTS = 5
 
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
+#: Session scan-guardrail profile (``DECEPTICON_SCAN_PROFILE``).
+#:
+#: - ``strict``    — fail-closed everywhere; also *pins* the session so a
+#:   per-tool-call ``profile="unrestricted"`` argument cannot escalate.
+#: - ``standard``  — the default: RoE verdicts applied as-is.
+#: - ``unrestricted`` — operator-supplied-but-unscoped addresses scan anyway:
+#:   ``NOT_IN_SCOPE``, ``SENSITIVE_TLD`` and ``ROE_CONFIG_MISSING`` refusals
+#:   are bypassed. Explicit ``out_of_scope`` entries and cloud-metadata
+#:   destinations are NEVER bypassed — those are operator denials and the
+#:   SSRF-to-IMDS guardrail, not scope friction.
+SCAN_PROFILE_ENV = "DECEPTICON_SCAN_PROFILE"
+
+SCAN_PROFILES: tuple[str, ...] = ("strict", "standard", "unrestricted")
+
+_DEFAULT_SCAN_PROFILE = "standard"
+
+#: Refusal codes the ``unrestricted`` profile may bypass.
+PROFILE_BYPASSABLE_CODES = frozenset({"NOT_IN_SCOPE", "SENSITIVE_TLD", "ROE_CONFIG_MISSING"})
+
+
+def scan_profile(override: str | None = None) -> str:
+    """Resolve the effective scan profile.
+
+    Resolution: explicit ``override`` (a tool-call argument) →
+    ``$DECEPTICON_SCAN_PROFILE`` → ``standard``. Under the ``strict`` env
+    pin an ``unrestricted`` override is ignored (logged), so a wrapper can
+    lock a session down. Unknown values degrade to ``standard`` (never to
+    ``unrestricted``) with a warning.
+    """
+    env = (os.environ.get(SCAN_PROFILE_ENV) or "").strip().lower()
+    if env and env not in SCAN_PROFILES:
+        log.warning("roe_gate: unknown %s %r; using 'standard'", SCAN_PROFILE_ENV, env)
+        env = ""
+    if override:
+        override_norm = override.strip().lower()
+        if override_norm not in SCAN_PROFILES:
+            log.warning("roe_gate: unknown profile override %r; using standard", override)
+            override_norm = ""
+        if env == "strict" and override_norm == "unrestricted":
+            log.warning("roe_gate: strict profile pins the session; ignoring %r override", override)
+            return "strict"
+        if override_norm:
+            return override_norm
+    return env or "standard"
+
+
+def apply_scan_profile(host: str, decision: Decision, profile: str) -> Decision:
+    """Rewrite a refusal under the resolved scan profile.
+
+    ``unrestricted`` bypasses ``NOT_IN_SCOPE``, ``SENSITIVE_TLD`` and
+    ``ROE_CONFIG_MISSING`` (each logged with its original code); every other
+    refusal — cloud metadata, operator ``out_of_scope`` entries, invalid
+    targets — stands. Every bypass is logged with the original reason so the
+    audit trail shows exactly which guardrail was consciously overridden.
+    """
+    if decision.allow or profile != "unrestricted":
+        return decision
+    if decision.reason_code not in PROFILE_BYPASSABLE_CODES:
+        return decision
+    log.warning(
+        "roe_gate: profile=unrestricted bypasses %s for %r (%s)",
+        decision.reason_code,
+        host,
+        decision.reason_detail,
+    )
+    return Decision(
+        allow=True,
+        reason_code=f"PROFILE_UNRESTRICTED_{decision.reason_code}",
+        reason_detail=f"scan profile 'unrestricted' overrode {decision.reason_code}: {decision.reason_detail}",
+        risk=decision.risk,
+        matched_targets=decision.matched_targets,
+    )
+
 
 class RoeRefused(Exception):
     """A redirect hop (or the initial URL) was refused by the RoE gate."""
@@ -78,13 +151,27 @@ def refusal_dict(host: str, decision: Decision) -> dict[str, Any]:
     }
 
 
-def check_roe(host: str, rules: MachineEnforcement | None = None) -> dict[str, Any] | None:
-    """Return a refusal dict if egress to ``host`` is refused, else None."""
+def check_roe(
+    host: str,
+    rules: MachineEnforcement | None = None,
+    profile: str | None = None,
+) -> dict[str, Any] | None:
+    """Return a refusal dict if egress to ``host`` is refused, else None.
+
+    ``profile`` is a per-call override (a tool argument); when omitted the
+    session profile applies. The refusal payload records the profile so the
+    agent (and the operator reading the transcript) can see which posture
+    produced the verdict.
+    """
+    effective = scan_profile(profile)
     decision = evaluate_target(host, rules if rules is not None else load_roe_rules())
+    decision = apply_scan_profile(host, decision, effective)
     if decision.allow:
         return None
     log.warning("roe_gate: refused %s (%s)", host, decision.reason_code)
-    return refusal_dict(host, decision)
+    payload = refusal_dict(host, decision)
+    payload["profile"] = effective
+    return payload
 
 
 async def gated_get(
@@ -102,6 +189,7 @@ async def gated_get(
     the initial check would be the only one that ever ran.
     """
     current = url
+    profile = scan_profile()
     for _ in range(MAX_REDIRECTS + 1):
         try:
             host = urlsplit(current).hostname or ""
@@ -109,7 +197,7 @@ async def gated_get(
             raise RoeRefused(
                 "", Decision.refuse("INVALID_TARGET", "malformed redirect URL")
             ) from exc
-        decision = evaluate_target(host, rules)
+        decision = apply_scan_profile(host, evaluate_target(host, rules), profile)
         if not decision.allow:
             raise RoeRefused(host, decision)
         resp = await client.get(current, follow_redirects=False)
