@@ -37,7 +37,7 @@ The target architecture is recorded in [desktop stack integration](../design/des
 | [#1516](https://github.com/BitterSecurity/Decepticon/pull/1516) | Current-main replacement for #1377 step budget | Exact-head local all-target Rust verification; live model behavior remains unmeasured. |
 | [#1503](https://github.com/BitterSecurity/Decepticon/pull/1503) | Current-main replacement for #1350 exposure hardening | Live OpenShell, BloodHound, and Podman exposure check. |
 | [#1494](https://github.com/BitterSecurity/Decepticon/pull/1494) | Current-main replacement for #1413 placeholder provider handling | Focused local Rust test and actual provider startup; normal scan preflight remains separate. |
-| [#1493](https://github.com/BitterSecurity/Decepticon/pull/1493) | Current-main replacement for #1455 Rust backup | Local Rust and Python v1 interoperability with a stopped workspace. |
+| [#1493](https://github.com/BitterSecurity/Decepticon/pull/1493) | Merged opt-in Rust workspace backup | [Exact-head Linux qualification](https://github.com/BitterSecurity/Decepticon/pull/1493#issuecomment-7834601606) passed on native scratch storage. This does not cover databases, checkpoints, or live Work. |
 | [#1492](https://github.com/BitterSecurity/Decepticon/pull/1492) | Current-main replacement for #1417 graph factory | Focused local Rust test and graph construction check. |
 
 ## Legacy desktop execution and presentation train
@@ -103,6 +103,20 @@ These PRs form a stacked branch train. Their base branches are not current `main
 [#1501](https://github.com/BitterSecurity/Decepticon/pull/1501) and [#1509](https://github.com/BitterSecurity/Decepticon/pull/1509) merged. The superseded drafts [#1350](https://github.com/BitterSecurity/Decepticon/pull/1350), [#1351](https://github.com/BitterSecurity/Decepticon/pull/1351), [#1377](https://github.com/BitterSecurity/Decepticon/pull/1377), [#1381](https://github.com/BitterSecurity/Decepticon/pull/1381), [#1413](https://github.com/BitterSecurity/Decepticon/pull/1413), [#1417](https://github.com/BitterSecurity/Decepticon/pull/1417), and [#1455](https://github.com/BitterSecurity/Decepticon/pull/1455) closed without merging. Their closure comments identify the retained work and replacements.
 
 Since the prior snapshot, [#1365](https://github.com/BitterSecurity/Decepticon/pull/1365) and [#1368](https://github.com/BitterSecurity/Decepticon/pull/1368) closed as obsolete desktop boundaries. [#1411](https://github.com/BitterSecurity/Decepticon/pull/1411) closed after exact-head comparison with its current-main replacement #1532. All three replacement paths remain draft or incomplete. #1351's unsafe Havoc promotion and recovery behavior was not merged. Docker base digest maintenance remains tracked in [#1552](https://github.com/BitterSecurity/Decepticon/issues/1552).
+
+## Current-main replacement review
+
+This is a disposition check, not a merge or retirement decision for a stacked
+branch. Compare the individual behavior at the actual head before closing a PR.
+
+| Open work | What merged | What is not covered |
+| --- | --- | --- |
+| #1567 and #1464, desktop shell | #1629 provides native protected attach; #1635 adds the lake shell and #1637 its Windows caption. | Reopen the installed native app and compare retained Work and accessibility behavior. A shell merge is not a replacement for separately saved views. |
+| #1530 and #1531, intake status and saved replies | #1641 adds durable tool-free intake through native attach. [#1656](https://github.com/BitterSecurity/Decepticon/pull/1656) carries the exact #1651 shadow head into normal draft review. | Packaged desktop readiness, delayed reply, and failed observation recovery are not established by the service merge. |
+| #1537, local model settings | #1643 shares the trusted route resolver and #1641 calls it. | This is not the native settings form, credential persistence, or a verified provider flow from that form. |
+| #1571, unscoped launcher entry | #1627 and #1641 provide local attach and tool-free intake. | The launcher-to-Work handoff is not implemented by those merges. Do not merge the old path into a graph that requires scope. |
+| #1527–#1529, #1535, #1536 and #1540, approval boundary | #1641 explicitly does not approve or publish RoE. | Keep independent approval, revision conflict, and cross-user denial checks with their respective branches. |
+| #1434, #1440 and the artifact storage train | #1579 is an explicitly reviewed offline pack; it is not an authoritative Work view. | Exact revision inspection, restart durability and the single-writer contract tracked by #1436 and #1396 are not replaced. |
 
 ## Refresh rule
 

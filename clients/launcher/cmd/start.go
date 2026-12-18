@@ -269,24 +269,16 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		probeOllamaIfSelected(env)
 	}
 
-	// 2.3. Ensure config files exist (docker-compose.yml, litellm.yaml, workspace)
+	// Release launches recover missing files from the exact installed tag.
 	home := config.DecepticonHome()
-	composePath := filepath.Join(home, "docker-compose.yml")
-	if _, err := os.Stat(composePath); os.IsNotExist(err) {
-		// Use installed version tag; fall back to branch for dev builds
-		ref := "v" + version
-		if version == "dev" || version == "" {
-			ref = config.Get(env, "DECEPTICON_BRANCH", "main")
+	if version == "dev" || version == "" {
+		if _, err := os.Stat(filepath.Join(home, "docker-compose.yml")); os.IsNotExist(err) {
+			if err := updater.SyncConfigFiles(config.Get(env, "DECEPTICON_BRANCH", "main"), nil); err != nil {
+				return fmt.Errorf("sync development config: %w", err)
+			}
 		}
-		ui.Info("Downloading configuration files...")
-		// release == nil here: this branch only triggers when compose
-		// files are missing on launch (e.g. user wiped ~/.decepticon), so
-		// we lack the prefetched Release object that ApplyUpdate carries.
-		// SyncConfigFiles falls back to unverified download with a
-		// warning — the install.sh path is the verified-by-default entry.
-		if err := updater.SyncConfigFiles(ref, nil); err != nil {
-			return fmt.Errorf("sync config: %w", err)
-		}
+	} else if err := updater.RecoverReleaseConfig(cmd.Context(), version); err != nil {
+		return fmt.Errorf("restore release config: %w", err)
 	}
 
 	// Ensure workspace directory exists

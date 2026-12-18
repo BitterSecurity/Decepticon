@@ -252,10 +252,15 @@ Run `decepticon doctor --share` to preview a support report, or add `--json`
 for its structured form. Neither saves nor uploads the report. Both omit
 probe messages, recovery commands, paths, endpoints, credentials, and
 engagement or session data. The report lists check outcomes and observable
-core container states, image IDs, OOM exits, and configured memory limits
-for the selected stack. Unknown values are not proof of health. Model
-configuration presence is separate from provider response, which is not
-tested. `--share` cannot be combined with `--deep` or `--engagement`.
+core container states, image identifiers, architecture, OOM exits, and configured
+memory limits for the selected stack. The report includes the SHA-256 fingerprints
+of the local Compose and LiteLLM configuration files, and flags official image
+version tags that differ from the launcher. A fingerprint identifies local bytes;
+it is not a signature or proof that the file matches a release. The sandbox mount
+status does not disclose its source or check which engagement owns it. A rejected
+attach distinguishes a missing mount from a mount that does not match the selected
+engagement. Model configuration presence is separate from provider response, which
+is not tested. `--share` cannot be combined with `--deep` or `--engagement`.
 
 The `langgraph` check verifies host-side `GET /ok` and then
 `POST /assistants/search` for an exact `graph_id: decepticon` registration.

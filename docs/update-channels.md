@@ -99,3 +99,8 @@ the check; `--no-update` disables it for one launch. Explicit
 - Switching from `latest` to `stable` will not downgrade an
   already-installed newer version (updates are forward-only); stable simply
   stops advancing until the soaked stable catches up.
+- If a release installation loses its Compose or LiteLLM configuration, startup
+  tries to restore only the missing files from the installed launcher's exact
+  tag. It requires that release's configuration checksums and does not replace
+  surviving files or pull configuration from the update channel. A development
+  build still uses the configured source branch.
