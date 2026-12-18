@@ -31,6 +31,7 @@ def main():
     parser.add_argument("--expected-uid", type=int, required=True)
     parser.add_argument("--expected-arch", choices=("amd64", "arm64"), required=True)
     parser.add_argument("--credential-layout", choices=("legacy", "managed"), default="legacy")
+    parser.add_argument("--config", type=Path, default=ROOT / "config/litellm.yaml")
     args = parser.parse_args()
     if (
         not args.image.startswith("sha256:")
@@ -46,6 +47,10 @@ def main():
         claude, codex = "/run/decepticon/claude.credentials.json", "/run/decepticon/codex.auth.json"
     else:
         claude, codex = "/root/.claude/.credentials.json", "/root/.codex/auth.json"
+    mount_mode = ":ro" if args.credential_layout == "managed" else ""
+    config = args.config.resolve(strict=True)
+    if not config.is_file():
+        parser.error("config must be a regular file")
     arch = output("image", "inspect", args.image, "--format", "{{.Architecture}}")
     if arch != args.expected_arch:
         raise AssertionError(f"image architecture {arch} != expected {args.expected_arch}")
@@ -66,7 +71,6 @@ def main():
             path = base / file
             path.write_text('{"token":"synthetic-original"}\n')
             path.chmod(0o600)
-        config = ROOT / "config/litellm.yaml"
         try:
             # Establish synthetic owner/mode without requiring host root privileges.
             setup = "import os,sys; p='/fixtures'; u=int(sys.argv[1]); [(os.chown(p+'/'+x,u,-1)) for x in ('claude/.credentials.json','codex/auth.json','atomic','atomic/auth.json')]; os.chmod(p+'/private',0o755); os.chown(p+'/private/auth.json',0,-1)"
@@ -131,9 +135,9 @@ def main():
                 "-v",
                 f"{config}:/app/config.yaml:ro",
                 "-v",
-                f"{base}/claude/.credentials.json:{claude}",
+                f"{base}/claude/.credentials.json:{claude}{mount_mode}",
                 "-v",
-                f"{base}/codex/auth.json:{codex}",
+                f"{base}/codex/auth.json:{codex}{mount_mode}",
                 "-v",
                 f"{base}/atomic:/qualification/atomic",
                 "-v",

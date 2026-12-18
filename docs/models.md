@@ -381,5 +381,7 @@ For full setup instructions including token extraction, see [Setup Guide](setup-
 The [LiteLLM UID qualification workflow](../.github/workflows/litellm-uid-qualification.yml)
 checks the effective process UID, disposable PostgreSQL and Prisma startup,
 and synthetic file permissions and replacement behavior on Linux amd64 and
-arm64. It does not contact OAuth providers, verify refresh or restart behavior,
-or change the runtime UID of the shipped image.
+arm64. For a reviewed non-root candidate, dispatch it with an immutable
+image digest or an exact source commit; a source build is not published.
+It does not contact OAuth providers, verify refresh or restart behavior, or
+change the runtime UID of the shipped image.
