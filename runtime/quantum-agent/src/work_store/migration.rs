@@ -34,9 +34,12 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             verify_drafts_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
         }
-        SCHEMA_VERSION => verify_v4(&mut transaction).await?,
+        SCHEMA_VERSION => {}
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
+    // Reject rows the current reader cannot reopen before committing a
+    // migration. The legacy constraints do not imply all v4 invariants.
+    verify_v4(&mut transaction).await?;
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await?;

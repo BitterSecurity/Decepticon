@@ -357,6 +357,14 @@ snapshot guarantee, so a thread deleted or inserted while the audit runs can
 still be missed; stop runs and avoid thread changes during the inventory.
 Keep the Python checkpoint volume and host workspaces intact for rollback.
 
+The separate desktop WorkStore SQLite index checks the upgraded schema and
+saved intake records before committing a migration. If those checks fail,
+startup refuses the inconsistent index without committing the schema change.
+The `v3_` cases in `tests/work_store.rs` exercise that failure and reopen a
+separate offline SQLite snapshot to check saved chat and unsent draft recovery.
+This does not roll back to a previous executable, restore workspace files,
+or establish compatibility for Python/PostgreSQL checkpoint state.
+
 ## Read-only Rust local session metadata
 
 The opt-in `quantum_local` binary can read one scoped page from the existing
