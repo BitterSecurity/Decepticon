@@ -1207,6 +1207,50 @@ def test_verifier_task_serializes_with_workspace_tools(tmp_path: Path) -> None:
     assert "Serialize verifier" in result.text
 
 
+def test_guard_rejections_carry_machine_readable_reason(tmp_path: Path) -> None:
+    middleware = SearchRuntimeMiddleware(FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    calls = [
+        {"id": "first", "name": "commit_opplan", "args": {}},
+        {"id": "second", "name": "review_search", "args": {}},
+    ]
+    session = SearchSession(
+        thread_id="guard-reason", run_id="run", started_at="2026-12-15T00:00:00Z"
+    )
+    state = {
+        "messages": [AIMessage(content="", tool_calls=calls)],
+        "search_state": session.model_dump_json(),
+    }
+    blocked = middleware._guard(SimpleNamespace(tool_call=calls[0], state=state))
+    assert isinstance(blocked, ToolMessage)
+    assert blocked.status == "error"
+    assert blocked.text.startswith("[SEARCH_GUARD:serialize_mutation] ")
+    assert blocked.additional_kwargs["search_guard"] == {"reason": "serialize_mutation"}
+
+    task_call = {"id": "task", "name": "task", "args": {"subagent_type": "recon"}}
+    review_state = {
+        "messages": [AIMessage(content="", tool_calls=[task_call])],
+        "search_state": session.model_dump_json(),
+        "search_task_events": {"run:task-one": "returned"},
+    }
+    review_blocked = middleware._guard(SimpleNamespace(tool_call=task_call, state=review_state))
+    assert isinstance(review_blocked, ToolMessage)
+    assert review_blocked.text.startswith("[SEARCH_GUARD:review_required] ")
+
+    verifier_calls = [
+        {"id": "verifier", "name": "task", "args": {"subagent_type": "finding_verifier"}},
+        {"id": "other", "name": "task", "args": {"subagent_type": "recon"}},
+    ]
+    verifier_state = {
+        "messages": [AIMessage(content="", tool_calls=verifier_calls)],
+        "search_state": session.model_dump_json(),
+    }
+    verifier_blocked = middleware._guard(
+        SimpleNamespace(tool_call=verifier_calls[0], state=verifier_state)
+    )
+    assert isinstance(verifier_blocked, ToolMessage)
+    assert verifier_blocked.text.startswith("[SEARCH_GUARD:serialize_verifier] ")
+
+
 def test_registered_orchestrator_extension_gets_search_contract(tmp_path: Path) -> None:
     backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
     RoleRegistry.register(
