@@ -116,21 +116,27 @@ export function App() {
   }, [selected, loading]);
 
   useEffect(() => {
-    const generation = selection.current;
     pinned.current = true;
     setFirst(null);
     setTurns([]);
     setStatus(null);
     setObservationError("");
+  }, [selected]);
+
+  useEffect(() => {
+    const generation = selection.current;
+    let cancelled = false;
+    const current = () => !cancelled && selection.current === generation;
     if (!selected) { requestAnimationFrame(() => composer.current?.focus()); return; }
     void Promise.all([firstMessage(selected), timeline(selected)]).then(([entry, history]) => {
-      if (selection.current !== generation) return;
+      if (!current()) return;
       setFirst(entry);
       setTurns(previous => mergeTurns(previous.filter(turn => turn.work_id === selected), history));
-    }).catch(cause => { if (selection.current === generation) setObservationError(message(cause)); });
+    }).catch(cause => { if (current()) setObservationError(message(cause)); });
     void intakeStatus().then(readiness => {
-      if (selection.current === generation) setStatus(readiness);
-    }).catch(cause => { if (selection.current === generation) setObservationError(message(cause)); });
+      if (current()) setStatus(readiness);
+    }).catch(cause => { if (current()) setObservationError(message(cause)); });
+    return () => { cancelled = true; };
   }, [selected, refreshAttempt]);
 
   useEffect(() => {
@@ -153,7 +159,7 @@ export function App() {
     };
     timer = setTimeout(refresh, 1500);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [selected, first, turns, observationError, refreshAttempt]);
+  }, [selected, first, turns, status?.configured, observationError, refreshAttempt]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
