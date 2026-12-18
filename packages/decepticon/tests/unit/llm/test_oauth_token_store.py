@@ -212,6 +212,23 @@ def test_file_backed_cache_reloads_when_mtime_changes(tmp_path: Path) -> None:
     assert calls[0] == 2
 
 
+def test_file_backed_cache_observes_replacement_with_same_size_and_mtime(tmp_path: Path) -> None:
+    path = tmp_path / "tokens.json"
+    path.write_text('{"v":1}')
+    loader, calls = _loader_counter()
+    cache = FileBackedCache(path, loader)
+    assert cache.get() == {"v": 1}
+
+    source = path.stat()
+    replacement = tmp_path / "replacement.json"
+    replacement.write_text('{"v":2}')
+    os.utime(replacement, ns=(source.st_atime_ns, source.st_mtime_ns))
+    os.replace(replacement, path)
+
+    assert cache.get() == {"v": 2}
+    assert calls[0] == 2
+
+
 def test_file_backed_cache_returns_loader_result_when_file_missing(tmp_path: Path) -> None:
     path = tmp_path / "tokens.json"
     loader, calls = _loader_counter()

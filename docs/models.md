@@ -355,6 +355,10 @@ Codex CLI credentials (`~/.codex/auth.json`). Re-logging in on the host does
 not guarantee that a running container sees an atomically replaced file.
 A replacement by the proxy may also fail on an individual file mount, so
 a refreshed token held in memory is not proof of persistence after restart.
+When the Claude credentials file is writable, refresh preserves its nested
+credential format and unrelated settings. A replacement or removal visible
+during refresh is not overwritten with the refresh result. This does not
+establish coordination with concurrent host writes or change bind mounts.
 
 | Subscription | AuthMethod | Models | Handler |
 |---|---|---|---|
