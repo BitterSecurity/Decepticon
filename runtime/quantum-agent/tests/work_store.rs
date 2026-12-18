@@ -1,6 +1,6 @@
-use decepticon_quantum_runtime::work_store::{WorkId, WorkState, WorkStore, WorkStoreError};
+use decepticon_quantum_runtime::work_store::{Work, WorkId, WorkState, WorkStore, WorkStoreError};
 use sqlx::{Connection, SqliteConnection, SqlitePool, sqlite::SqliteConnectOptions};
-use std::fs;
+use std::{fs, path::Path};
 
 #[tokio::test]
 async fn first_message_is_atomic_and_idempotent_across_reopen() {
@@ -682,10 +682,8 @@ async fn v4_open_rejects_corrupt_intake_state_and_conversation_binding() {
     ));
 }
 
-#[tokio::test]
-async fn v3_draft_upgrade_preserves_unsent_text_and_pending_intake() {
-    let home = tempfile::tempdir().unwrap();
-    let store = WorkStore::open(home.path()).await.unwrap();
+async fn seed_v3_store(home: &Path) -> Work {
+    let store = WorkStore::open(home).await.unwrap();
     let work = store
         .create_from_first_message("first-v3", "Assess example.com")
         .await
@@ -695,7 +693,7 @@ async fn v3_draft_upgrade_preserves_unsent_text_and_pending_intake() {
         .await
         .unwrap();
     drop(store);
-    let database = home.path().join("state/engagements/index.sqlite");
+    let database = home.join("state/engagements/index.sqlite");
     let mut connection =
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
@@ -725,6 +723,30 @@ async fn v3_draft_upgrade_preserves_unsent_text_and_pending_intake() {
         .await
         .unwrap();
     connection.close().await.unwrap();
+    work
+}
+
+#[tokio::test]
+async fn v3_draft_upgrade_and_offline_restore_preserve_saved_work() {
+    let home = tempfile::tempdir().unwrap();
+    let work = seed_v3_store(home.path()).await;
+    let restored_home = tempfile::tempdir().unwrap();
+    let restored_parent = restored_home.path().join("state/engagements");
+    fs::create_dir_all(&restored_parent).unwrap();
+    let backup = restored_parent.join("index.sqlite");
+    let mut source = SqliteConnection::connect_with(
+        &SqliteConnectOptions::new()
+            .filename(home.path().join("state/engagements/index.sqlite"))
+            .read_only(true),
+    )
+    .await
+    .unwrap();
+    sqlx::query("VACUUM INTO ?")
+        .bind(backup.to_str().unwrap())
+        .execute(&mut source)
+        .await
+        .unwrap();
+    source.close().await.unwrap();
 
     let upgraded = WorkStore::open(home.path()).await.unwrap();
     let draft = upgraded.draft(&work.id).await.unwrap().unwrap();
@@ -760,4 +782,104 @@ async fn v3_draft_upgrade_preserves_unsent_text_and_pending_intake() {
             .as_deref(),
         Some("What is excluded?")
     );
+
+    // Read the separate backup without the new binary rewriting its schema.
+    let mut offline = SqliteConnection::connect_with(
+        &SqliteConnectOptions::new()
+            .filename(&backup)
+            .read_only(true),
+    )
+    .await
+    .unwrap();
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&mut offline)
+        .await
+        .unwrap();
+    assert_eq!(version, 3);
+    let old_turn: (String, Option<String>) =
+        sqlx::query_as("SELECT state, assistant_content FROM intake_turns WHERE work_id = ?")
+            .bind(work.id.as_str())
+            .fetch_one(&mut offline)
+            .await
+            .unwrap();
+    assert_eq!(old_turn, ("pending".into(), None));
+    offline.close().await.unwrap();
+
+    let restored = WorkStore::open(restored_home.path()).await.unwrap();
+    assert_eq!(
+        restored.first_message(&work.id).await.unwrap(),
+        upgraded.first_message(&work.id).await.unwrap()
+    );
+    assert_eq!(
+        restored.draft(&work.id).await.unwrap().unwrap().content,
+        draft.content
+    );
+    let turns = restored
+        .intake_timeline(&work.id, 0, 1)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(turns[0].state, "pending");
+    assert_eq!(turns[0].assistant_content, None);
+}
+
+#[tokio::test]
+async fn v3_upgrade_rolls_back_when_legacy_turn_cannot_be_reopened() {
+    for (state, reply) in [("completed", None), ("pending", Some("Unexpected reply"))] {
+        let home = tempfile::tempdir().unwrap();
+        let work = seed_v3_store(home.path()).await;
+        let database = home.path().join("state/engagements/index.sqlite");
+        let mut connection =
+            SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
+                .await
+                .unwrap();
+        sqlx::query("UPDATE intake_turns SET state = ?, assistant_content = ? WHERE work_id = ?")
+            .bind(state)
+            .bind(reply)
+            .bind(work.id.as_str())
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        connection.close().await.unwrap();
+
+        assert!(matches!(
+            WorkStore::open(home.path()).await,
+            Err(WorkStoreError::InvalidStoredState(_))
+        ));
+        let mut previous = SqliteConnection::connect_with(
+            &SqliteConnectOptions::new()
+                .filename(&database)
+                .read_only(true),
+        )
+        .await
+        .unwrap();
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&mut previous)
+            .await
+            .unwrap();
+        assert_eq!(version, 3);
+        let new_tables: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_schema WHERE name = 'intake_conversations'",
+        )
+        .fetch_one(&mut previous)
+        .await
+        .unwrap();
+        assert_eq!(new_tables, 0);
+        let stored: (String, Option<String>, String) = sqlx::query_as(
+            "SELECT t.state, t.assistant_content, d.content FROM intake_turns AS t \
+             JOIN work_drafts AS d USING (work_id) WHERE t.work_id = ?",
+        )
+        .bind(work.id.as_str())
+        .fetch_one(&mut previous)
+        .await
+        .unwrap();
+        assert_eq!(
+            stored,
+            (
+                state.into(),
+                reply.map(str::to_owned),
+                "Exclude staging".into()
+            )
+        );
+    }
 }
