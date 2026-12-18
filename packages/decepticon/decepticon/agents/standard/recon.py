@@ -54,6 +54,7 @@ from decepticon.tools.bash import BASH_TOOLS
 from decepticon.tools.bash.bash import set_sandbox
 from decepticon.tools.browser.agent_tools import agent_browser_tools
 from decepticon.tools.references.tools import killchain_lookup, oneliner_search
+from decepticon.tools.research.noise import NOISE_TOOLS
 from decepticon.tools.web.search import web_fetch, web_search
 from decepticon_core.plugin_loader import SubAgentSpec, is_bundle_enabled, load_plugin_callbacks
 
@@ -74,6 +75,7 @@ _STANDARD_TOOLS: dict[str, Any] = {
         web_fetch,
         # Execution
         *BASH_TOOLS,
+        *NOISE_TOOLS,
         # Engagement browser (provider-selected, docs/design/browser-providers.md)
         *agent_browser_tools(),
     ]
