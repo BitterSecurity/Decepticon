@@ -102,8 +102,12 @@ Workflow middleware pins the selected execution contract. Live persistent-plan
 and CLI/TUI resume behavior remain v3 gates.
 The `search` module ports the Python search session and receipt checkpoint
 records, task-event merge rules, plan review, and objective readiness. The
-coordinator does not yet register the SearchRuntime middleware or artifact
-tools. These records do not make Python checkpoints resumable in Rust.
+coordinator registers `SearchCheckpointMiddleware` and the checkpoint-owned
+`inspect_artifacts`, `create_artifact`, `edit_artifact`, `commit_artifact`, and
+`publish_artifacts` tools for an eligible search session. Mutation updates the
+protected registry and leaves `materialized` false. `publish_artifacts` fails
+closed until an admitted OpenShell workspace publisher exists. These records
+do not make Python checkpoints resumable in Rust.
 
 `ModelOverrideMiddleware` is mounted in the model-override slot. It accepts
 the global `model_override` state/context value or a role entry in
