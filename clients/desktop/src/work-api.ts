@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 export type Work = { id: string; title: string; state: "provisioning" | "interviewing" | "needs_attention"; created_at: string };
 export type FirstMessage = { id: string; work_id: string; request_id: string; content: string; created_at: string };
 export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: string; created_at: string };
+export type IntakeStatus = { configured: boolean };
 
 type Record = { work: Work; first: FirstMessage; turns: IntakeTurn[] };
 const KEY = "decepticon-desktop-preview-v1";
@@ -86,4 +87,12 @@ export async function timeline(id: string): Promise<IntakeTurn[]> {
     turns.push(page[0]);
     after = page[0].sequence;
   }
+}
+export async function intakeStatus(): Promise<IntakeStatus> {
+  if (native()) return invoke("work_intake_status");
+  return { configured: false };
+}
+export async function intakeTurn(id: string, sequence: number): Promise<IntakeTurn | null> {
+  if (native()) return invoke("work_intake_turn", { id, sequence });
+  return records().find(item => item.work.id === id)?.turns.find(turn => turn.sequence === sequence) ?? null;
 }

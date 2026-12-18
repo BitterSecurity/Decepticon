@@ -317,6 +317,17 @@ mod tests {
             })
             .build()
             .unwrap();
+        let status: crate::work_service::IntakeStatusView = client
+            .get(format!("{url}/v1/intake-status"))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(status.configured);
         let work: Value = client
             .post(format!("{url}/v1/works"))
             .json(&json!({"request_id":"first", "first_message":"Assess example.com"}))

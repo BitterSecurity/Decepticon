@@ -129,6 +129,11 @@ pub(crate) struct IntakeTurnView {
     created_at: String,
 }
 
+#[derive(Serialize, Deserialize)]
+pub(crate) struct IntakeStatusView {
+    configured: bool,
+}
+
 impl WorkRuntime {
     pub(crate) fn new(binary: PathBuf, home: PathBuf) -> Self {
         Self {
@@ -558,6 +563,40 @@ pub(crate) async fn work_timeline(
         .await
 }
 
+#[tauri::command]
+pub(crate) async fn work_intake_status(
+    runtime: State<'_, WorkRuntime>,
+) -> Result<IntakeStatusView, String> {
+    runtime
+        .request(Method::GET, "/v1/intake-status", None)
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_intake_turn(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+    sequence: i64,
+) -> Result<Option<IntakeTurnView>, String> {
+    if sequence < 1 {
+        return Err("Invalid turn sequence".into());
+    }
+    let page: Vec<IntakeTurnView> = runtime
+        .request(
+            Method::GET,
+            &work_path(
+                &id,
+                &format!("/intake-turns?after_sequence={}", sequence - 1),
+            )?,
+            None,
+        )
+        .await?;
+    Ok(page
+        .into_iter()
+        .next()
+        .filter(|turn| turn.sequence == sequence))
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
@@ -595,6 +634,21 @@ mod tests {
             second.connection.lock().await.as_ref(),
             Some(Connection::Attached(_))
         ));
+
+        let readiness: IntakeStatusView = second
+            .request(Method::GET, "/v1/intake-status", None)
+            .await
+            .unwrap();
+        assert!(!readiness.configured);
+        let message: FirstMessageView = second
+            .request(
+                Method::GET,
+                &work_path(&created.id, "/first-message").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(message.content, "Authorized desktop integration test");
 
         if let Some(Connection::Owned(owned)) = first.connection.lock().await.as_mut() {
             owned.child.start_kill().unwrap();

@@ -8,7 +8,9 @@ use std::{
 };
 
 use decepticon_quantum_runtime::{
-    work_service::{self, FirstMessageView, IntakeTurnView, WorkDraftView, WorkView},
+    work_service::{
+        self, FirstMessageView, IntakeStatusView, IntakeTurnView, WorkDraftView, WorkView,
+    },
     work_store::WorkStore,
 };
 use reqwest::{Client, StatusCode};
@@ -98,6 +100,27 @@ async fn private_intake_turn_protocol_replays_one_bounded_page() {
     let home = tempfile::tempdir().unwrap();
     let (url, server) = serve(home.path()).await;
     let client = client();
+    let status_url = format!("{url}/v1/intake-status");
+    assert_eq!(
+        Client::new()
+            .get(&status_url)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let status: IntakeStatusView = client
+        .get(&status_url)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(status, IntakeStatusView { configured: false });
     let work: WorkView = client
         .post(format!("{url}/v1/works"))
         .json(&json!({"request_id":"create", "first_message":"Assess example.com"}))
