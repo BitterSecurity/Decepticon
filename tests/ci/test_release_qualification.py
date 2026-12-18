@@ -17,6 +17,7 @@ def load(name):
 
 identity = load("candidate_identity")
 public = load("check_public_installers")
+proxy = load("qualify_proxy")
 
 
 def digest(data):
@@ -91,6 +92,26 @@ class CandidateIdentityTest(unittest.TestCase):
         self.write_rendered()
         with self.assertRaisesRegex(ValueError, "unexpected default"):
             self.verify()
+
+
+class ProxyQualificationTest(unittest.TestCase):
+    def test_rejects_mutable_or_malformed_image_references(self):
+        checksum = "a" * 64
+        for value in (
+            "decepticon-litellm:qualification",
+            "ghcr.io/bittersecurity/decepticon-litellm:latest",
+            "ghcr.io/bittersecurity/another-image@sha256:" + checksum,
+            "sha256:" + checksum[:-1],
+        ):
+            with self.subTest(image=value):
+                self.assertFalse(proxy.immutable_image(value))
+
+    def test_accepts_local_and_registry_immutable_identities(self):
+        checksum = "a" * 64
+        self.assertTrue(proxy.immutable_image("sha256:" + checksum))
+        self.assertTrue(
+            proxy.immutable_image("ghcr.io/bittersecurity/decepticon-litellm@sha256:" + checksum)
+        )
 
 
 class PublicIntegrityTest(unittest.TestCase):

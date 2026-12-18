@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -35,10 +36,17 @@ with opener.open(req, timeout=5) as response: print(response.read().decode())
 """
 
 
+def immutable_image(value):
+    return (
+        re.fullmatch(r"(?:ghcr\.io/[a-z0-9_-]+/decepticon-litellm@)?sha256:[0-9a-f]{64}", value)
+        is not None
+    )
+
+
 def main():
+    if len(sys.argv) != 2 or not immutable_image(sys.argv[1]):
+        raise SystemExit("expected a local image ID or an immutable LiteLLM registry digest")
     image = sys.argv[1]
-    if "@sha256:" not in image:
-        raise ValueError("candidate digest reference required")
     suffix = str(os.getpid())
     network = f"decepticon-qualification-{suffix}"
     fixture = f"{network}-fixture"

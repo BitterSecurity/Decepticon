@@ -103,8 +103,11 @@ authorization to publish; follow the user's or maintainer's actual release scope
    downloaded Linux launcher digest and reported version, checks config against
    the manifest, compares rendered default-service image tags to
    the candidate inventory, and checks one response from the pinned LiteLLM
-   image with an isolated fixture. That is not a launcher install, a live
-   provider response, or a substitute for the downloaded-product smoke test.
+   image with an isolated fixture. The same fixture in
+   [Release proxy qualification](.github/workflows/release-proxy-qualification.yml)
+   can run before tagging with a locally built image. Neither is a launcher
+   install, a live provider response, or a substitute for the downloaded-product
+   smoke test.
    Review attestation warnings explicitly.
    Record the successful candidate run ID and the SHA-256 of the downloaded
    `release-candidate.txt` with the qualification evidence. Drafts/tags alone
@@ -160,7 +163,9 @@ authorization to publish; follow the user's or maintainer's actual release scope
    final issue/PR dispositions. After a landing installer deployment, run
    [Public installer integrity](.github/workflows/installer-integrity.yml) with
    the two SHA-256 values from the reviewed, pinned installer source and the
-   expected latest final tag. Set the matching `REVIEWED_INSTALL_SHA256`,
+   expected latest final tag. Cross-repository callers must pin both the
+   reusable workflow and its `source_sha` input to the reviewed source commit.
+   Set the matching `REVIEWED_INSTALL_SHA256`,
    `REVIEWED_INSTALL_PS1_SHA256` and `REVIEWED_RELEASE_TAG` repository variables
    for scheduled checks. Do not trust a hash computed from the live response
    as its own reference. This is a byte and release metadata check; it never
