@@ -208,6 +208,14 @@ async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, St
     Ok(properties.keys().cloned().collect())
 }
 
+fn inventory_identity_matches(id: Uuid, current: &Value, state: &Value) -> bool {
+    let matches =
+        |value: &Value| value.as_str().and_then(|text| Uuid::parse_str(text).ok()) == Some(id);
+    matches(&current["thread_id"])
+        && state.get("thread_id").is_none_or(&matches)
+        && state.pointer("/checkpoint/thread_id").is_none_or(&matches)
+}
+
 async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSummary, String> {
     let supported_keys = target_keys(client, target).await?;
     let mut seen = HashSet::new();
@@ -231,12 +239,12 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
                 .get("thread_id")
                 .and_then(Value::as_str)
                 .ok_or("legacy thread has no ID")?;
-            Uuid::parse_str(id).map_err(|_| "legacy thread has an invalid ID")?;
+            let parsed_id = Uuid::parse_str(id).map_err(|_| "legacy thread has an invalid ID")?;
             let updated_at = thread
                 .get("updated_at")
                 .and_then(Value::as_str)
                 .ok_or("legacy thread has no update timestamp")?;
-            if !seen.insert(id.to_owned()) {
+            if !seen.insert(parsed_id) {
                 return Err("legacy thread search changed during pagination".into());
             }
             let state = get_json(
@@ -257,7 +265,8 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
                 "legacy thread recheck",
             )
             .await?;
-            if current.get("status") != thread.get("status")
+            if !inventory_identity_matches(parsed_id, &current, &state)
+                || current.get("status") != thread.get("status")
                 || current.get("updated_at").and_then(Value::as_str) != Some(updated_at)
             {
                 return Err("legacy thread changed during audit".into());
@@ -1160,6 +1169,27 @@ mod tests {
     }
 
     #[test]
+    fn inventory_rejects_foreign_or_malformed_recheck_and_checkpoint_identities() {
+        let id = Uuid::parse_str(SESSION_ID).unwrap();
+        let current = json!({"thread_id": SESSION_ID.to_uppercase()});
+        let state = json!({"thread_id": SESSION_ID, "checkpoint": {"thread_id": SESSION_ID}});
+        assert!(inventory_identity_matches(id, &current, &state));
+        assert!(inventory_identity_matches(id, &current, &json!({})));
+
+        let mut foreign = current.clone();
+        foreign["thread_id"] = json!(RUN_ID);
+        assert!(!inventory_identity_matches(id, &foreign, &state));
+        assert!(!inventory_identity_matches(id, &json!({}), &state));
+        for pointer in ["/thread_id", "/checkpoint/thread_id"] {
+            for value in [json!(RUN_ID), Value::Null, json!("invalid")] {
+                let mut wrong = state.clone();
+                *wrong.pointer_mut(pointer).unwrap() = value;
+                assert!(!inventory_identity_matches(id, &current, &wrong));
+            }
+        }
+    }
+
+    #[test]
     fn pagination_requires_full_pages_and_rejects_overflow() {
         assert_eq!(next_offset(0, &[]).unwrap(), None);
         assert_eq!(
@@ -1168,6 +1198,58 @@ mod tests {
         );
         assert!(next_offset(usize::MAX, &vec![Value::Null; PAGE_SIZE]).is_err());
         assert!(next_offset(0, &vec![Value::Null; PAGE_SIZE + 1]).is_err());
+    }
+
+    #[tokio::test]
+    async fn inventory_rejects_foreign_state_and_equivalent_duplicate_ids() {
+        async fn assistants() -> Json<Value> {
+            Json(json!([{"assistant_id": ASSISTANT_ID, "graph_id": "decepticon"}]))
+        }
+        async fn schema() -> Json<Value> {
+            Json(json!({"state_schema":{"properties":{"messages":{}}}}))
+        }
+        for duplicate in [false, true] {
+            let app = Router::new()
+                .route("/assistants/search", post(assistants))
+                .route("/assistants/{id}/schemas", get(schema))
+                .route("/threads/search", post(move || async move {
+                    let row = json!({"thread_id": SESSION_ID, "status":"idle",
+                                     "updated_at":"2026-12-08T00:00:00Z"});
+                    let mut rows = vec![row.clone()];
+                    if duplicate {
+                        let mut other = row;
+                        other["thread_id"] = json!(SESSION_ID.to_uppercase());
+                        rows.push(other);
+                    }
+                    Json(json!(rows))
+                }))
+                .route("/threads/{id}", get(|| async {
+                    Json(json!({"thread_id": SESSION_ID, "status":"idle",
+                                "updated_at":"2026-12-08T00:00:00Z"}))
+                }))
+                .route("/threads/{id}/state", get(move || async move {
+                    Json(json!({"checkpoint":{"thread_id": if duplicate { SESSION_ID } else { RUN_ID },
+                                               "checkpoint_id":"c1"},
+                                "next":[], "tasks":[], "interrupts":[], "values":{"messages":[]}}))
+                }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address =
+                Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let error = audit(&Client::new(), &address, &address)
+                .await
+                .err()
+                .unwrap();
+            server.abort();
+            assert_eq!(
+                error,
+                if duplicate {
+                    "legacy thread search changed during pagination"
+                } else {
+                    "legacy thread changed during audit"
+                }
+            );
+        }
     }
 
     #[tokio::test]
