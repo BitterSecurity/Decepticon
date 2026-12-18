@@ -99,7 +99,16 @@ authorization to publish; follow the user's or maintainer's actual release scope
    this check. Keep evidence free of credentials, tokens and private target data.
 6. **Publication readiness.** Verify the candidate's three wheels and sdists,
    launcher assets, config and skill checksums, seven image versions/platforms,
-   digests and image signing/SBOM results. Review attestation warnings explicitly.
+   digests and image signing/SBOM results. The candidate job verifies the
+   downloaded Linux launcher digest and reported version, checks config against
+   the manifest, compares rendered default-service image tags to
+   the candidate inventory, and checks one response from the pinned LiteLLM
+   image with an isolated fixture. The same fixture in
+   [Release proxy qualification](.github/workflows/release-proxy-qualification.yml)
+   can run before tagging with a locally built image. Neither is a launcher
+   install, a live provider response, or a substitute for the downloaded-product
+   smoke test.
+   Review attestation warnings explicitly.
    Record the successful candidate run ID and the SHA-256 of the downloaded
    `release-candidate.txt` with the qualification evidence. Drafts/tags alone
    are not a release.
@@ -151,8 +160,18 @@ authorization to publish; follow the user's or maintainer's actual release scope
    real date; keep that post-tag documentation change under Unreleased and do not
    move the immutable tag to include it. No runtime version bump is needed.
 6. Confirm the public version/assets, full workflow result, update command and
-   final issue/PR dispositions. Clean only owned test resources and private auth
-   copies; preserve evidence. Report any remaining limitation accurately.
+   final issue/PR dispositions. After a landing installer deployment, run
+   [Public installer integrity](.github/workflows/installer-integrity.yml) with
+   the two SHA-256 values from the reviewed, pinned installer source and the
+   expected latest final tag. Cross-repository callers must pin both the
+   reusable workflow and its `source_sha` input to the reviewed source commit.
+   Set the matching `REVIEWED_INSTALL_SHA256`,
+   `REVIEWED_INSTALL_PS1_SHA256` and `REVIEWED_RELEASE_TAG` repository variables
+   for scheduled checks. Do not trust a hash computed from the live response
+   as its own reference. This is a byte and release metadata check; it never
+   executes either public installer. Clean only owned test resources and
+   private auth copies; preserve evidence. Report any remaining limitation
+   accurately.
 
 ## 5. Channels and upgrade compatibility
 

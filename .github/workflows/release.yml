@@ -477,6 +477,11 @@ jobs:
           CANDIDATE_RUN: ${{ github.run_id }}
         run: bash scripts/release-candidate.sh stage
 
+      - name: Qualify downloaded candidate configuration and default images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/maintenance/qualify-candidate.sh
+
   # The Trusted Publisher stays on release.yml. Dispatch on the exact tag
   # only after qualifying the draft artifacts; never rebuild during publication.
   publish-pypi:
@@ -508,6 +513,9 @@ jobs:
 
       - name: Verify the qualified artifacts before publishing
         run: bash scripts/release-candidate.sh verify
+
+      - name: Qualify downloaded candidate configuration and default images
+        run: bash scripts/maintenance/qualify-candidate.sh
 
       - name: Publish candidate distributions to PyPI
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1

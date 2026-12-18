@@ -46,10 +46,10 @@ func validateDesktopSandboxMounts(data []byte, expected string) error {
 			if mountSourceMatchesWorkspace(mount.Source, expected) {
 				return nil
 			}
-			return fmt.Errorf("the OSS sandbox is attached to another engagement; stop it before opening this one in Desktop")
+			return fmt.Errorf("workspace_mount_mismatch: the existing OSS sandbox mount does not match the selected engagement; inspect the selected stack before attaching")
 		}
 	}
-	return fmt.Errorf("the existing OSS sandbox has no engagement workspace mount")
+	return fmt.Errorf("workspace_mount_missing: the existing OSS sandbox has no /workspace mount")
 }
 
 func checkDesktopSandboxMount(stackName, expected string) error {

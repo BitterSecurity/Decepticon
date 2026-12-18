@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import secrets
 import stat
 import struct
 import sys
+import unicodedata
 import zipfile
 from collections.abc import Buffer, Callable, Iterable, Iterator
 from contextlib import AbstractContextManager, ExitStack, contextmanager
@@ -279,34 +281,101 @@ def _check_zip_bounds(file: BinaryIO) -> None:
         raise PackError("not a supported evidence ZIP directory")
 
 
+def _verify_file(file: BinaryIO, expected: str | None) -> tuple[str, list[Artifact]]:
+    _check_zip_bounds(file)
+    file.seek(0)
+    actual = hashlib.file_digest(file, "sha256").hexdigest()
+    if expected is not None and expected != actual:
+        raise PackError("pack does not match the expected SHA-256")
+    with zipfile.ZipFile(file) as archive:
+        members = archive.infolist()
+        if (
+            len(members) < 3
+            or [item.filename for item in members[-2:]] != [_INDEX, _MANIFEST]
+            or any(not item.filename.startswith(_ARTIFACTS) for item in members[:-2])
+            or any(
+                item.compress_type != zipfile.ZIP_STORED
+                or item.flag_bits != 0x08  # This format uses streaming ZIP data descriptors.
+                or item.compress_size != item.file_size
+                for item in members
+            )
+        ):
+            raise PackError("invalid evidence ZIP member layout")
+        paths = _selection(item.filename[len(_ARTIFACTS) :] for item in members[:-2])
+        # Rebuild the canonical bytes without extracting anything. A changed payload,
+        # index, manifest, duplicate, or other ZIP metadata cannot match.
+        rebuilt = _write_pack(paths, lambda name: archive.open(_ARTIFACTS + name))
+        if rebuilt[0] != actual:
+            raise PackError("pack contents, SHA-256 manifest or ZIP metadata were modified")
+        return rebuilt
+
+
 def _verify(base: int, path: Path, expected: str | None) -> tuple[str, list[Artifact]]:
     with _regular_file(base, "/".join(path.parts[1:])) as file:
-        _check_zip_bounds(file)
-        file.seek(0)
-        actual = hashlib.file_digest(file, "sha256").hexdigest()
-        if expected is not None and expected != actual:
-            raise PackError("pack does not match the expected SHA-256")
+        return _verify_file(file, expected)
+
+
+def _view(
+    base: int, pack: Path, destination: Path, selected: str, expected: str | None
+) -> tuple[str, list[Artifact]]:
+    # Verify and preview through the same open descriptor; never extract archive paths.
+    with _regular_file(base, "/".join(pack.parts[1:])) as file:
+        digest, items = _verify_file(file, expected)
+        item = next((item for item in items if item.path == selected), None)
+        if item is None:
+            raise PackError("selected member is not in the verified pack")
+        if item.bytes > 64 * 1024:
+            raise PackError("selected member exceeds the 64 KiB viewer limit")
         with zipfile.ZipFile(file) as archive:
-            members = archive.infolist()
-            if (
-                len(members) < 3
-                or [item.filename for item in members[-2:]] != [_INDEX, _MANIFEST]
-                or any(not item.filename.startswith(_ARTIFACTS) for item in members[:-2])
-                or any(
-                    item.compress_type != zipfile.ZIP_STORED
-                    or item.flag_bits != 0x08  # This format uses streaming ZIP data descriptors.
-                    or item.compress_size != item.file_size
-                    for item in members
+            data = archive.read(_ARTIFACTS + selected)
+        try:
+            text = data.decode("utf-8", errors="strict")
+        except UnicodeDecodeError as error:
+            raise PackError("selected member is not UTF-8 text") from error
+        if any(
+            unicodedata.category(char).startswith("C") and char not in "\n\r\t" for char in text
+        ):
+            raise PackError("selected member contains binary or control characters")
+
+        rows = "".join(
+            f"<tr><td>{html.escape(entry.path)}</td><td>{entry.bytes}</td>"
+            f"<td>{entry.sha256}</td></tr>"
+            for entry in items
+        )
+        page = (
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+            "base-uri 'none'; form-action 'none'\">"
+            "<title>Offline evidence viewer</title></head><body>"
+            "<h1>Offline evidence viewer</h1><p>Private, untrusted evidence. "
+            "This file contains a copy of the selected text.</p>"
+            f"<p>Pack SHA-256: <code>{digest}</code></p>"
+            "<h2>Verified index</h2><table><thead><tr><th>Member</th>"
+            "<th>Bytes</th><th>SHA-256</th></tr></thead><tbody>"
+            f"{rows}</tbody></table><h2>Selected member: {html.escape(selected)}</h2>"
+            f"<pre>{html.escape(text)}</pre></body></html>"
+        ).encode("utf-8")
+    with _directory(base, destination.parts[1:-1]) as parent:
+        name = f".evidence-pack-{secrets.token_hex(16)}.tmp"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        with _open_fd(name, flags, parent=parent) as fd:
+            try:
+                os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb", closefd=False) as output:
+                    output.write(page)
+                    output.flush()
+                    os.fsync(fd)
+                os.link(
+                    name,
+                    destination.name,
+                    src_dir_fd=parent,
+                    dst_dir_fd=parent,
+                    follow_symlinks=False,
                 )
-            ):
-                raise PackError("invalid evidence ZIP member layout")
-            paths = _selection(item.filename[len(_ARTIFACTS) :] for item in members[:-2])
-            # Rebuild the canonical bytes without extracting anything. A changed payload,
-            # index, manifest, duplicate, or other ZIP metadata cannot match.
-            rebuilt = _write_pack(paths, lambda name: archive.open(_ARTIFACTS + name))
-            if rebuilt[0] != actual:
-                raise PackError("pack contents, SHA-256 manifest or ZIP metadata were modified")
-            return rebuilt
+            finally:
+                os.unlink(name, dir_fd=parent)
+        os.fsync(parent)
+    return digest, items
 
 
 def _digest_arg(value: str) -> str:
@@ -339,11 +408,26 @@ def main() -> int:
         )
     verify.add_argument("pack", help="local ZIP path")
     verify.add_argument("--expect-sha256", type=_digest_arg, help="trusted digest from the sender")
+    view = commands.add_parser(
+        "view", help="write a private offline HTML preview of one verified member"
+    )
+    view.add_argument("pack", help="local ZIP path")
+    view.add_argument("output", help="new private HTML path")
+    view.add_argument("member", help="exact workspace-relative member path")
+    view.add_argument("--expect-sha256", type=_digest_arg, help="trusted digest from the sender")
     args = parser.parse_args()
     try:
         with _open_fd("/", _DIR_FLAGS) as base:
             if args.action == "verify":
                 digest, items = _verify(base, _absolute(args.pack), args.expect_sha256)
+            elif args.action == "view":
+                digest, items = _view(
+                    base,
+                    _absolute(args.pack),
+                    _absolute(args.output),
+                    args.member,
+                    args.expect_sha256,
+                )
             else:
                 paths = _selection(args.paths)
                 with _directory(base, _absolute(args.workspace).parts[1:]) as root:
