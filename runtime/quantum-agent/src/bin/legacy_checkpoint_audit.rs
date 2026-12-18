@@ -168,7 +168,7 @@ async fn get_json(
     serde_json::from_slice(&bytes).map_err(|_| format!("{label} API returned invalid JSON"))
 }
 
-async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, String> {
+async fn target_state_schema(client: &Client, base: &Url) -> Result<(Uuid, Value), String> {
     let assistants = get_json(
         client,
         Method::POST,
@@ -191,8 +191,8 @@ async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, St
         .get("assistant_id")
         .and_then(Value::as_str)
         .ok_or("Quantum assistant has no ID")?;
-    Uuid::parse_str(id).map_err(|_| "Quantum assistant has an invalid ID")?;
-    let schema = get_json(
+    let assistant_id = Uuid::parse_str(id).map_err(|_| "Quantum assistant has an invalid ID")?;
+    let mut schema = get_json(
         client,
         Method::GET,
         base,
@@ -201,11 +201,12 @@ async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, St
         "Quantum assistant schema",
     )
     .await?;
-    let properties = schema
-        .pointer("/state_schema/properties")
-        .and_then(Value::as_object)
-        .ok_or("Quantum assistant has no state schema properties")?;
-    Ok(properties.keys().cloned().collect())
+    let state_schema = schema
+        .as_object_mut()
+        .and_then(|schema| schema.remove("state_schema"))
+        .filter(Value::is_object)
+        .ok_or("Quantum assistant has no state schema object")?;
+    Ok((assistant_id, state_schema))
 }
 
 fn inventory_identity_matches(id: Uuid, current: &Value, state: &Value) -> bool {
@@ -217,7 +218,14 @@ fn inventory_identity_matches(id: Uuid, current: &Value, state: &Value) -> bool 
 }
 
 async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSummary, String> {
-    let supported_keys = target_keys(client, target).await?;
+    let (assistant_id, state_schema) = target_state_schema(client, target).await?;
+    let supported_keys = state_schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .ok_or("Quantum assistant has no state schema properties")?
+        .keys()
+        .cloned()
+        .collect();
     let mut seen = HashSet::new();
     let mut summary = AuditSummary::default();
     let mut offset = 0;
@@ -276,7 +284,12 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
         match next_offset(offset, page)? {
             Some(next) => offset = next,
             None => {
-                if target_keys(client, target).await? != supported_keys {
+                let (current_assistant_id, current_state_schema) =
+                    target_state_schema(client, target).await?;
+                if current_assistant_id != assistant_id {
+                    return Err("Quantum assistant changed during audit".into());
+                }
+                if current_state_schema != state_schema {
                     return Err("Quantum assistant schema changed during audit".into());
                 }
                 return Ok(summary);
@@ -1312,9 +1325,11 @@ mod tests {
             let address =
                 Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
             let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-            let result = audit(&audit_client().unwrap(), &address, &address).await;
+            let audit_error = audit(&audit_client().unwrap(), &address, &address)
+                .await
+                .err();
             server.abort();
-            assert_eq!(result.as_ref().err().map(String::as_str), expected_error);
+            assert_eq!(audit_error.as_deref(), expected_error);
         }
     }
 

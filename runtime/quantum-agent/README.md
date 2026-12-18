@@ -352,8 +352,9 @@ addresses, or thread IDs. It does not modify either service or decode `.pckl`
 files. The report's `migration_supported` field remains `false`: an idle
 thread with matching key names is still not proven safe to resume in Rust.
 An API error, changed thread, mismatched requested and returned thread ID,
-changed target schema, or duplicate thread UUID ends the audit without a
-partial report. Pagination has no
+or duplicate thread UUID ends the audit without a partial report. The audit
+also rechecks the Quantum assistant ID and full state schema before reporting,
+including changes that retain the same state key names. Pagination has no
 snapshot guarantee, so a thread deleted or inserted while the audit runs can
 still be missed; stop runs and avoid thread changes during the inventory.
 Keep the Python checkpoint volume and host workspaces intact for rollback.
