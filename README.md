@@ -17,7 +17,7 @@
 
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
-> **What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. The Rust runtime is an opt-in source preview. The new native desktop app and upcoming self-hosted web workspace are not part of the current OSS installer.
+> **What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. The Rust runtime is an opt-in source preview. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
@@ -94,15 +94,21 @@
 
 ---
 
-## Coming soon: Self-hosted web workspace
+## Roadmap
 
-The desktop app is taking longer than I thought. In the meantime, I figured I’d release the web app we used to charge for as a free, self-hosted Docker image.
+Product priority, in order. A later item does not ship ahead of an earlier one. Status is the public source state, not a release date.
 
-The web workspace brings the terminal, browser, Ghidra, and BloodHound together in one place. You can watch the agents use them live, right from your browser.
+1. **Port Decepticon to Rust.** In progress. The installable release is still the Python CLI and Compose stack. The Rust runtime is an opt-in source preview.
+2. **Migrate the agent runtime to Quantum Agent.** The same cutover as the Rust port, not a second rewrite. Tracked as the [v3.0.0 parity gate](https://github.com/BitterSecurity/Decepticon/issues/1254). Default Compose still uses Python LangGraph.
+3. **Release the desktop app.** The Tauri work shell in `clients/desktop` attaches to the Rust `work_server`. It is not in the installer. The current OSS runtime does not yet answer intake turns or authorize a run from that shell.
+4. **Release the mobile app.** Not started in the public tree. There is no `clients/mobile` directory and no mobile repository.
+5. **Integrate Decepticon and AutoBot.** A non-human, AI-native security system. The mechanism is continuous offensive and defensive interaction, not a one-shot report. [AutoBot](https://github.com/BitterSecurity/AutoBot) is a separate pre-release project. The Rust Quantum server does not yet register `autobot` ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 
-**[Try the interactive preview](https://decepticon.red/#workspace-preview)**
+The interactive preview below is a site preview. It is not the OSS installer, and it is not a release ahead of the desktop app.
 
-### WEB DEMO
+**[Open the site preview](https://decepticon.red/#workspace-preview)**
+
+### Site preview
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0" width="800" controls></video>
@@ -242,7 +248,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
 
 **Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox on a dedicated operational network (`sandbox-net`), separate from the management plane (`decepticon-net`). LangGraph drives the sandbox via the Docker socket. → **[Architecture](docs/architecture.md)**
 
-**Offense serves defense.** The planned [Offensive Vaccine](docs/offensive-vaccine.md) loop will turn findings into defense improvements through an attack → defend → verify cycle.
+**Offense serves defense.** The planned [Offensive Vaccine](docs/offensive-vaccine.md) loop turns findings into defense improvements through an attack → defend → verify cycle. The Decepticon and AutoBot system that closes that loop is priority 5, after the Rust port, the Quantum Agent runtime, the desktop app, and the mobile app.
 
 ---
 
