@@ -407,12 +407,14 @@ class HITLApprovalMiddleware(AgentMiddleware):
             action = decision.action
             note = decision.operator_note
 
-        tool_call_id = getattr(request, "tool_call_id", "") or ""
+        tool_call_id = request.tool_call["id"]
         tool_name = getattr(getattr(request, "tool", None), "name", "") if request else ""
         if action == "allow":
             return handler(request)
         if action == "redirect" and decision and decision.redirect_args is not None:
-            redirected = request.override(tool_call_args=decision.redirect_args)
+            redirected = request.override(
+                tool_call={**request.tool_call, "args": decision.redirect_args}
+            )
             return handler(redirected)
         denial_text = f"HITL gate denied tool call ``{tool_name}``" + (f": {note}" if note else "")
         return ToolMessage(
@@ -439,12 +441,14 @@ class HITLApprovalMiddleware(AgentMiddleware):
             action = decision.action
             note = decision.operator_note
 
-        tool_call_id = getattr(request, "tool_call_id", "") or ""
+        tool_call_id = request.tool_call["id"]
         tool_name = getattr(getattr(request, "tool", None), "name", "") if request else ""
         if action == "allow":
             return await handler(request)
         if action == "redirect" and decision and decision.redirect_args is not None:
-            redirected = request.override(tool_call_args=decision.redirect_args)
+            redirected = request.override(
+                tool_call={**request.tool_call, "args": decision.redirect_args}
+            )
             return await handler(redirected)
         denial_text = f"HITL gate denied tool call ``{tool_name}``" + (f": {note}" if note else "")
         return ToolMessage(
@@ -458,7 +462,7 @@ class HITLApprovalMiddleware(AgentMiddleware):
     def wrap_tool_call(self, request, handler) -> ToolMessage | Command:
         tool = getattr(request, "tool", None)
         tool_name = getattr(tool, "name", "") if tool else ""
-        tool_args = getattr(request, "tool_call_args", {}) or {}
+        tool_args = request.tool_call["args"]
         rule = self._match_rule(tool_name, self._technique_tag(request))
         if rule is None:
             return handler(request)
@@ -472,7 +476,7 @@ class HITLApprovalMiddleware(AgentMiddleware):
     async def awrap_tool_call(self, request, handler) -> ToolMessage | Command:
         tool = getattr(request, "tool", None)
         tool_name = getattr(tool, "name", "") if tool else ""
-        tool_args = getattr(request, "tool_call_args", {}) or {}
+        tool_args = request.tool_call["args"]
         rule = self._match_rule(tool_name, self._technique_tag(request))
         if rule is None:
             return await handler(request)
