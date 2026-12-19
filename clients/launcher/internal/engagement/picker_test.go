@@ -298,8 +298,8 @@ func TestPromptNewEngagement_RejectsEndOfInputBeforeName(t *testing.T) {
 	}
 }
 
-func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
-	for _, state := range []string{"empty", "machine", "legacy", "human-only"} {
+func TestChoiceForEngagement_SelectsModeFromMachineScope(t *testing.T) {
+	for _, state := range []string{"empty", "machine", "legacy", "human-only", "malformed"} {
 		t.Run(state, func(t *testing.T) {
 			// Given a workspace whose roe.json carries the state's shape.
 			home := t.TempDir()
@@ -315,6 +315,8 @@ func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
 					doc = `{"in_scope":[{"target":"https://legacy.example.com"}],"authorization_reference":"contract","machine_enforcement":{"mode":"enforce","in_scope":[{"target":"https://legacy.example.com","type":"auto"}]}}`
 				case "human-only":
 					doc = `{"in_scope":[{"target":"https://human.example.com"}],"authorization_reference":"contract"}`
+				case "malformed":
+					doc = `{`
 				}
 				if err := os.WriteFile(roePath, []byte(doc), 0o600); err != nil {
 					t.Fatal(err)
@@ -322,11 +324,15 @@ func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
 			}
 			// When the picker translates that engagement into launch context.
 			choice := choiceForEngagement(home, state)
-			// Then Red is selected independently from the scope shape.
-			if choice.AssistantID != AssistantDecepticon || choice.Mode != "red" {
-				t.Fatalf("expected Red, got %+v", choice)
+			ready := state == "machine" || state == "legacy"
+			assistant, mode := AssistantSoundwave, "plan"
+			if ready {
+				assistant, mode = AssistantDecepticon, "red"
 			}
-			if choice.AuthorizationConfirmed != (state != "empty") {
+			if choice.AssistantID != assistant || choice.Mode != mode {
+				t.Fatalf("wrong entry mode for %s: %+v", state, choice)
+			}
+			if choice.AuthorizationConfirmed != ready {
 				t.Fatalf("unexpected authorization declaration: %+v", choice)
 			}
 			if choice.WorkspacePath != filepath.Join(home, "workspace", state) {
@@ -350,7 +356,7 @@ func TestPickerItem_Description_ShowsScopeSummary(t *testing.T) {
 		t.Fatalf("unexpected locked description: %q", got)
 	}
 	progress := pickerItem{slug: "bravo", inProgress: true}
-	if got := progress.Description(); got == "" || got == "Authorized Red scope available" {
+	if got := progress.Description(); got != "Plan first · no enforced scope; /scope import requires an unused roe.json path" {
 		t.Fatalf("unexpected in-progress description: %q", got)
 	}
 }

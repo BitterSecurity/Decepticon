@@ -176,6 +176,10 @@ interface UseAgentReturn {
 
 const INITIAL_ASSISTANT_ID =
   process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
+const SCOPE_HANDOFF =
+  "Review the candidate RoE and authorization. " +
+  "If no enforced plan/roe.json exists, import an operator-reviewed file with /scope import <file> --confirm only when that path is empty; otherwise create a new engagement. " +
+  "Plan remains active until you select /mode red.";
 const SESSION_RESTORE_ERROR_PREFIX = "Session restore failed: ";
 let _nextEventId = 0;
 
@@ -537,8 +541,7 @@ export function useAgent({
           case "planning_draft_ready": {
             addEvent({
               type: "system",
-              content:
-                "Planning draft ready for review. Plan remains active; use /mode red after reviewing the documents.",
+              content: `Planning draft ready for review. ${SCOPE_HANDOFF}`,
             });
             break;
           }
@@ -546,8 +549,7 @@ export function useAgent({
           case "engagement_ready": {
             addEvent({
               type: "system",
-              content:
-                "Planning complete. Review the scope, then use /mode red to start Red explicitly.",
+              content: `Planning complete. ${SCOPE_HANDOFF}`,
             });
             break;
           }
