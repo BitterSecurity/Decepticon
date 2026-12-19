@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
+from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import ToolMessage
 
 from decepticon.middleware.hitl import (
@@ -26,25 +27,42 @@ class _Tool:
         self.name = name
 
 
-class _Req:
-    def __init__(self, tool_name: str, args: dict, state: dict | None = None):
-        self.tool = _Tool(tool_name)
-        self.tool_call_args = args
-        self.tool_call_id = "tc_1"
-        self.state = state or {}
-
-    def override(self, **kwargs):
-        for k, v in kwargs.items():
-            setattr(self, k, v)
-        return self
+def _Req(tool_name: str, args: dict, state: dict | None = None) -> ToolCallRequest:
+    # The request type the agent loop really passes, so a field the middleware
+    # reads but the framework does not provide fails here instead of in a run.
+    return ToolCallRequest(
+        tool_call={"name": tool_name, "args": args, "id": "tc_1", "type": "tool_call"},
+        tool=_Tool(tool_name),
+        state=state or {},
+        runtime=None,
+    )
 
 
 def _allow_handler(request):
     return ToolMessage(
         content="executed",
-        tool_call_id=request.tool_call_id,
+        tool_call_id=request.tool_call["id"],
         name=request.tool.name,
     )
+
+
+class _DecidingTransport(InProcessApprovalTransport):
+    """Answers each request at submit time with one fixed operator decision."""
+
+    def __init__(self, action: str, redirect_args: dict | None = None) -> None:
+        super().__init__()
+        self._action = action
+        self._redirect_args = redirect_args
+
+    def submit(self, request: ApprovalRequest) -> None:
+        super().submit(request)
+        self.provide_decision(
+            ApprovalDecision(
+                request_id=request.request_id,
+                action=self._action,
+                redirect_args=self._redirect_args,
+            )
+        )
 
 
 def test_redact_strips_known_secret_keys():
@@ -287,6 +305,30 @@ def test_middleware_redacts_secrets_in_request_payload():
     assert args["password"] == "***REDACTED***"
 
 
+def test_denial_answers_the_gated_tool_call():
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=2.0)],
+        transport=_DecidingTransport("deny"),
+    )
+    result = mw.wrap_tool_call(_Req("dangerous", {}), _allow_handler)
+    assert result.tool_call_id == "tc_1"
+
+
+def test_redirect_runs_the_tool_with_operator_args():
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=2.0)],
+        transport=_DecidingTransport("redirect", {"target": "10.0.0.2"}),
+    )
+    executed_args: list[dict] = []
+
+    def _recording_handler(request):
+        executed_args.append(request.tool_call["args"])
+        return _allow_handler(request)
+
+    mw.wrap_tool_call(_Req("dangerous", {"target": "10.0.0.1"}), _recording_handler)
+    assert executed_args == [{"target": "10.0.0.2"}]
+
+
 @pytest.mark.asyncio
 async def test_middleware_async_path_blocks_and_allows():
     t = InProcessApprovalTransport()
@@ -297,7 +339,7 @@ async def test_middleware_async_path_blocks_and_allows():
     request = _Req("dangerous", {})
 
     async def _async_handler(req):
-        return ToolMessage(content="async-ok", tool_call_id=req.tool_call_id, name=req.tool.name)
+        return ToolMessage(content="async-ok", tool_call_id=req.tool_call["id"], name=req.tool.name)
 
     def _approve():
         time.sleep(0.05)
@@ -306,6 +348,51 @@ async def test_middleware_async_path_blocks_and_allows():
     threading.Thread(target=_approve, daemon=True).start()
     result = await mw.awrap_tool_call(request, _async_handler)
     assert result.content == "async-ok"
+
+
+async def _async_allow_handler(request):
+    return _allow_handler(request)
+
+
+@pytest.mark.asyncio
+async def test_async_request_payload_carries_redacted_call_args():
+    transport = _DecidingTransport("allow")
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=2.0)],
+        transport=transport,
+    )
+    request = _Req("dangerous", {"username": "u", "password": "very-secret"})
+    await mw.awrap_tool_call(request, _async_allow_handler)
+    assert transport.pending()[0].tool_args_redacted == {
+        "username": "u",
+        "password": "***REDACTED***",
+    }
+
+
+@pytest.mark.asyncio
+async def test_async_denial_answers_the_gated_tool_call():
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=2.0)],
+        transport=_DecidingTransport("deny"),
+    )
+    result = await mw.awrap_tool_call(_Req("dangerous", {}), _async_allow_handler)
+    assert result.tool_call_id == "tc_1"
+
+
+@pytest.mark.asyncio
+async def test_async_redirect_runs_the_tool_with_operator_args():
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=2.0)],
+        transport=_DecidingTransport("redirect", {"target": "10.0.0.2"}),
+    )
+    executed_args: list[dict] = []
+
+    async def _recording_handler(request):
+        executed_args.append(request.tool_call["args"])
+        return _allow_handler(request)
+
+    await mw.awrap_tool_call(_Req("dangerous", {"target": "10.0.0.1"}), _recording_handler)
+    assert executed_args == [{"target": "10.0.0.2"}]
 
 
 def test_default_high_impact_policy_includes_t1003_and_c2_deploy():
@@ -350,7 +437,7 @@ async def test_awrap_does_not_block_event_loop():
     request = _Req("dangerous", {})
 
     async def _async_handler(req):
-        return ToolMessage(content="async-ok", tool_call_id=req.tool_call_id, name=req.tool.name)
+        return ToolMessage(content="async-ok", tool_call_id=req.tool_call["id"], name=req.tool.name)
 
     ticks = 0
 
