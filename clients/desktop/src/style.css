@@ -267,6 +267,8 @@ button:focus-visible, textarea:focus-visible, .transcript:focus-visible {
   .desktop-frame[data-atmosphere=day] { --rail-surface: #f4f8f0; --workspace-surface: #f7faf4; --composer-surface: #fbfcf6; }
 }
 @media (forced-colors: active) {
+  .desktop-rail[data-expanded=false] .atmosphere-icon { display: none; }
+  .desktop-rail[data-expanded=false] .atmosphere-name { display: inline; }
   .desktop-frame, .desktop-frame[data-atmosphere=day] { color: CanvasText; background: Canvas; }
   .desktop-rail, .workspace-surface, .composer, .detail-panel, .window-strip { border-color: CanvasText; background: Canvas; color: CanvasText; }
   .desktop-rail .atmosphere-option[aria-pressed=true], .rail-work[aria-current=true] { outline: 2px solid Highlight; outline-offset: -2px; }
