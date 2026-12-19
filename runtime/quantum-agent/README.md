@@ -364,8 +364,9 @@ saved intake records before committing a migration. If those checks fail,
 startup refuses the inconsistent index without committing the schema change.
 The `v3_` cases in `tests/work_store.rs` exercise that failure and reopen a
 separate offline SQLite snapshot to check saved chat and unsent draft recovery.
-This does not roll back to a previous executable, restore workspace files,
-or establish compatibility for Python/PostgreSQL checkpoint state.
+The [Linux rollback rehearsal](../../docs/verification/work-store-sqlite-rollback-20261218.md)
+also reopened a restored schema v3 snapshot with the previous executable and
+verified what happened to writes made after the snapshot.
 
 ## Read-only Rust local session metadata
 
