@@ -44,7 +44,7 @@ OSS install targets and what we test against:
 | **Linux amd64** (Ubuntu, Debian, Fedora, Kali) | `linux/amd64` | Native. |
 | **Linux arm64** (Raspberry Pi 5, Ampere, AWS Graviton, Asahi) | `linux/arm64` | Native — same multi-arch images as Apple Silicon. |
 | **WSL2** (Windows + Ubuntu/Kali on WSL2) | `linux/amd64` | Use Docker Desktop with the WSL2 backend, or install Docker natively inside the WSL distro. See [WSL2 notes](#wsl2-notes) below. |
-| **Windows amd64** (Windows 10/11, native) | `windows/amd64` | Native. Install via `irm https://decepticon.red/install.ps1 \| iex` in PowerShell. Requires Docker Desktop. |
+| **Windows amd64** (Windows 10/11, native) | `windows/amd64` | Native. Requires Docker Desktop. See [Windows security warnings and artifact verification](#windows-security-warnings-inspect-before-running). |
 | **Windows arm64** (Surface Pro X, ARM laptops) | `windows/arm64` | Native. Same PowerShell installer. |
 
 Native Windows is supported alongside WSL2 — choose whichever fits your toolchain. The Go launcher detects the OS during `decepticon onboard` and adapts its remediation hints (Docker Desktop install URL, daemon-not-running fix, missing Compose v2).
