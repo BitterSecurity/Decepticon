@@ -22,6 +22,18 @@ use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
 pub struct SearchCheckpointMiddleware;
 
+mod artifact_tools;
+
+pub(crate) use artifact_tools::artifact_mutation_tools;
+
+pub(crate) const ARTIFACT_TOOLS: [&str; 5] = [
+    "inspect_artifacts",
+    "create_artifact",
+    "edit_artifact",
+    "commit_artifact",
+    "publish_artifacts",
+];
+
 const PROTECTED: [&str; 7] = [
     "artifact_registry",
     "search_state",
@@ -88,7 +100,7 @@ fn search_model_guidance(session: &SearchSession, state: &Map<String, Value>) ->
     format!(
         "<artifact-search-v2>\n\
 The protected search checkpoint is available. Greetings, explanations and read-only status questions are conversational turns. Answer them without starting target-facing work or claiming assessment completion.\n\
-The only artifact search tool currently available here is inspect_artifacts. It is read-only. Artifact writing, publication, search review and terminal receipt tools are not available in this Rust runtime. Use only tools actually offered by the runtime and respect the OpenShell execution policy for target actions. Document existence or a final answer alone does not prove goal completion.\n\
+Checkpoint-owned tools are create_artifact, edit_artifact, commit_artifact, inspect_artifacts, and publish_artifacts. create, edit, and commit update the protected registry only. They do not write files. publish_artifacts cannot publish files in this runtime. Do not retry it and do not recreate the document. materialized remains false. Document existence or a final answer alone does not prove goal completion.\n\
 Current session status: {status}; current turn: {turn}; plan revision: {}.\n\
 </artifact-search-v2>",
         session.plan_revision
@@ -149,7 +161,7 @@ fn inspect_artifacts(state: &Value, document_uuid: Option<&str>) -> Result<Strin
 pub(crate) fn inspect_artifacts_tool() -> ToolRef {
     tool_fn(
         "inspect_artifacts",
-        "Read the protected artifact registry: UUID, label, path, draft, committed revisions, hashes and links. Optionally select one document UUID. This is read-only; artifact creation, editing, commit and publication are unavailable in this runtime.",
+        "Read the protected artifact registry: UUID, label, path, draft, committed revisions, hashes and links. Optionally select one document UUID. This tool does not write the registry or publish files.",
         json!({"type":"object","properties":{"document_uuid":{"type":"string"}}}),
         |args, runtime| async move {
             let result = if !runtime.state.as_object().is_some_and(|state| {
@@ -411,7 +423,7 @@ impl Middleware for SearchCheckpointMiddleware {
         } else {
             request
                 .tools
-                .retain(|tool| tool.name() != "inspect_artifacts");
+                .retain(|tool| !ARTIFACT_TOOLS.contains(&tool.name()));
         }
         next.run(request)
     }
@@ -420,16 +432,17 @@ impl Middleware for SearchCheckpointMiddleware {
         Some(Arc::new(
             |request: ToolCallRequest, execute: ToolExecute| {
                 Box::pin(async move {
-                    if request.tool_call.name == "inspect_artifacts"
+                    if ARTIFACT_TOOLS.contains(&request.tool_call.name.as_str())
                         && !request.state.as_object().is_some_and(|state| {
                             inspection_enabled(state, request.runtime.ctx.context())
                         })
                     {
                         return Ok(ToolOutput::Message(
                             quantum_agent_harness::agents::messages::tool_message(
-                                json!(
-                                    "inspect_artifacts unavailable outside an eligible search session"
-                                ),
+                                json!(format!(
+                                    "{} unavailable outside an eligible search session",
+                                    request.tool_call.name
+                                )),
                                 &request.runtime.tool_call_id,
                                 None,
                                 "error",
