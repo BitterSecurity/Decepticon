@@ -311,6 +311,23 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err != nil {
 		return err
 	}
+	litellmUser := os.Getenv("DECEPTICON_LITELLM_USER")
+	if litellmUser == "" {
+		litellmUser = config.Get(env, "DECEPTICON_LITELLM_USER", "")
+	}
+	litellmUser, err = opsinternal.LiteLLMRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), litellmUser)
+	if err != nil {
+		return err
+	}
+	if config.Get(env, "DECEPTICON_LITELLM_USER", "") != litellmUser {
+		if err := config.SetEnvKey(config.EnvPath(), "DECEPTICON_LITELLM_USER", litellmUser); err != nil {
+			return fmt.Errorf("persist LiteLLM runtime user: %w", err)
+		}
+		env["DECEPTICON_LITELLM_USER"] = litellmUser
+	}
+	if err := os.Setenv("DECEPTICON_LITELLM_USER", litellmUser); err != nil {
+		return err
+	}
 	userHome, homeErr := os.UserHomeDir()
 	if homeErr != nil {
 		// A failed home-dir resolution must not fall through to a relative
@@ -328,9 +345,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 		}
 
-		// Same pattern for the Codex CLI credential store at ~/.codex/auth.json.
-		// The new auth/ ChatGPT handler reads (and writes) this file directly so
-		// a host-side `codex login` flows into the container without a rebuild.
+		// The Codex handler reads the selected host CLI file at mount creation.
+		// A single-file bind mount cannot atomically persist container refreshes,
+		// and an atomic host replacement leaves the mount pinned to the old file.
 		codexAuthPath := filepath.Join(userHome, ".codex", "auth.json")
 		if _, statErr := os.Stat(codexAuthPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "chatgpt") {
 			_ = os.Setenv("CODEX_AUTH_VOLUME", codexAuthPath)

@@ -145,9 +145,13 @@ func (c *Compose) repairMissingNetwork(id string, networks map[string]composeNet
 func (c *Compose) networkRecoveryOutput(bin string, args []string) ([]byte, []byte, error) {
 	stdout, stderr := diagnosticTail{limit: 4 << 20}, diagnosticTail{limit: 64 << 10}
 	cmd := exec.Command(bin, args...)
-	cmd.Env = c.composeEnv()
+	var err error
+	cmd.Env, err = c.composeEnv()
+	if err != nil {
+		return nil, nil, err
+	}
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	if stdout.truncated || stderr.truncated {
 		return nil, nil, errNetworkDiagnostics
 	}

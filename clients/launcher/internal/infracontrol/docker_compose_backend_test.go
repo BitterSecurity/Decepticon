@@ -28,7 +28,11 @@ func TestPodmanBackendUsesSelectedBinaryAndComposePrefix(t *testing.T) {
 		EnvFile:     filepath.Join(dir, ".env"),
 		Runtime:     containerruntime.Runtime{Name: "podman", Bin: bin, ComposeArgs: []string{"compose"}},
 	}
-	out, err := b.command(context.Background(), append(b.baseArgs(), "config", "--services")...).Output()
+	cmd, err := b.command(context.Background(), append(b.baseArgs(), "config", "--services")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,12 +60,20 @@ func TestPodmanComposeWrapperUsesEngineForDirectCommands(t *testing.T) {
 	}
 	b := &DockerComposeBackend{Runtime: containerruntime.Runtime{Name: "podman", Bin: compose, EngineBin: engine}}
 	for _, verb := range []string{"ps", "stop", "rm", "inspect"} {
-		out, err := b.engineCommand(context.Background(), verb).Output()
+		cmd, err := b.engineCommand(context.Background(), verb)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := cmd.Output()
 		if err != nil || strings.TrimSpace(string(out)) != "engine "+verb {
 			t.Fatalf("%s dispatched to %q: %v", verb, out, err)
 		}
 	}
-	out, err := b.command(context.Background(), "version").Output()
+	cmd, err := b.command(context.Background(), "version")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.Output()
 	if err != nil || strings.TrimSpace(string(out)) != "compose version" {
 		t.Fatalf("Compose dispatched to %q: %v", out, err)
 	}
