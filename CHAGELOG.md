@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(cli\): keep restored question closed after resume ([PR #1702](https://github.com/BitterSecurity/Decepticon/pull/1702)).
 - fix\(opplan\): bind admitted OpenShell runs ([PR #1700](https://github.com/BitterSecurity/Decepticon/pull/1700)).
 - feat\(backup\): add Rust offline inspect parity ([PR #1698](https://github.com/BitterSecurity/Decepticon/pull/1698)).
 - docs\(desktop\): restore Manul as base visual reference ([PR #1696](https://github.com/BitterSecurity/Decepticon/pull/1696)).
