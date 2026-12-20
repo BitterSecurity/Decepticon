@@ -16,11 +16,15 @@ class NestedPublicApi:
         self,
         *,
         engine_container_id: str,
+        port: int = 2024,
         docker: DockerCommand | None = None,
     ) -> None:
         if not re.fullmatch(r"[0-9a-f]{64}", engine_container_id):
             raise ProductApiError("nested engine container id is invalid")
+        if not 1024 <= port <= 65535:
+            raise ProductApiError("nested engine product port is invalid")
         self.engine_container_id = engine_container_id
+        self.port = port
         self.docker = docker or LocalDockerCommand()
 
     def request(
@@ -47,7 +51,7 @@ class NestedPublicApi:
                     "--post-data=" + json.dumps(payload, separators=(",", ":"), sort_keys=True),
                 ]
             )
-        command.append(f"http://127.0.0.1:2024{path}")
+        command.append(f"http://127.0.0.1:{self.port}{path}")
         try:
             output = self.docker.run(command)
             return json.loads(output)

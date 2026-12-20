@@ -173,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     baseline.add_argument("--warmups", type=int, choices=[1], default=1)
     baseline.add_argument("--trials", type=int, choices=[5], default=5)
     baseline.add_argument("--launcher", type=Path, required=True)
+    baseline.add_argument("--image-bundle", type=Path)
     baseline.add_argument("--source-root", type=Path, default=Path.cwd())
     baseline.add_argument(
         "--allow-dirty",
@@ -210,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         driver = ProductTrialDriver(
             source_root=args.source_root,
             launcher=args.launcher,
+            image_bundle=args.image_bundle,
             diagnostic=args.allow_dirty,
         )
         if args.allow_dirty:

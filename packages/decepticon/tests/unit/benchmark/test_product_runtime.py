@@ -38,6 +38,7 @@ from benchmark.product_runtime.engine import (
     DIND_IMAGE,
     DIND_IMAGE_DIGEST,
     NestedDockerEngine,
+    NestedEngineError,
     NestedEngineIdentity,
 )
 from benchmark.product_runtime.evidence import (
@@ -58,8 +59,6 @@ from benchmark.product_runtime.evidence import (
 )
 from benchmark.product_runtime.lifecycle import (
     EngineResource,
-    HostProcessIdentity,
-    IsolatedDaemonLifecycle,
     StackIdentity,
     StackLifecycle,
     StackLifecycleError,
@@ -487,10 +486,26 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
         def __init__(self) -> None:
             self.commands: list[list[str]] = []
             self.container_id = "a" * 64
+            self.volume_name = ""
 
         def run(self, command: list[str]) -> str:
             self.commands.append(command)
+            if command[1:3] == ["ps", "-aq"]:
+                return self.container_id
+            if command[1:3] == ["volume", "create"]:
+                self.volume_name = command[-1]
+                return self.volume_name
+            if command[1:3] == ["volume", "ls"]:
+                return self.volume_name
+            if command[1:3] == ["volume", "inspect"]:
+                return self.volume_name + " stage0-test"
+            if command[1:3] == ["volume", "rm"]:
+                return self.volume_name
             if command[1] == "run":
+                if "--detach" not in command:
+                    if command[command.index("--entrypoint") + 1] == "base64":
+                        return "c3RhZ2UwLXYxCg=="
+                    return ""
                 return self.container_id
             if command[1] == "inspect":
                 return f"{self.container_id} true stage0-test 172.17.0.1"
@@ -511,15 +526,123 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
     assert identity.host_gateway == "172.17.0.1"
     assert identity.data_root == tmp_path / "engine-data"
     assert identity.openshell_root == tmp_path / "openshell"
-    run = docker.commands[0]
+    assert identity.task_volume.startswith("decepticon-stage0-root-")
+    assert identity.launcher_path == tmp_path / "stage0-launcher"
+    run = next(command for command in docker.commands if "--detach" in command)
     assert f"{DIND_IMAGE}@{DIND_IMAGE_DIGEST}" in run
     assert "type=bind,src=" + str(tmp_path / "engine-data") + ",dst=/var/lib/docker" in run
     assert "type=bind,src=" + str(tmp_path / "openshell") + ",dst=/var/lib/openshell" in run
-    assert "type=bind,src=" + str(tmp_path) + ",dst=" + str(tmp_path) in run
+    assert "type=volume,src=" + identity.task_volume + ",dst=" + str(tmp_path) in run
     assert "--host=unix:///var/run/docker.sock" in run
 
+    (tmp_path / "decepticon-home").mkdir()
+    launcher = tmp_path / "launcher"
+    launcher.write_text("static launcher")
+    launcher.chmod(0o500)
+    engine.sync_task_root(identity, tmp_path, launcher)
+    nested_command = engine.launcher_command(
+        identity,
+        ["--version"],
+        {"DECEPTICON_HOME": str(tmp_path / "decepticon-home")},
+        interactive=True,
+    )
+    assert nested_command[:4] == ["docker", "exec", "--interactive", "--tty"]
+    assert nested_command[-2:] == [str(identity.launcher_path), "--version"]
+    assert engine.read_task_text(identity, Path("artifact.txt")) == "stage0-v1\n"
+
     engine.stop(identity)
-    assert docker.commands[-1] == ["docker", "rm", "--force", "a" * 64]
+    assert ["docker", "rm", "--force", "a" * 64] in docker.commands
+    assert docker.commands[-1] == [
+        "docker",
+        "volume",
+        "rm",
+        identity.task_volume,
+    ]
+
+
+def test_nested_engine_start_failure_removes_exact_task_volume(tmp_path: Path) -> None:
+    class Docker:
+        def __init__(self) -> None:
+            self.commands: list[list[str]] = []
+            self.volume_name = ""
+
+        def run(self, command: list[str]) -> str:
+            self.commands.append(command)
+            if command[1:3] == ["volume", "create"]:
+                self.volume_name = command[-1]
+                return self.volume_name
+            if command[1] == "run":
+                raise NestedEngineError("docker run failed")
+            if command[1:3] == ["volume", "ls"]:
+                return self.volume_name
+            if command[1:3] == ["volume", "inspect"]:
+                return self.volume_name + " stage0-test"
+            if command[1:3] == ["volume", "rm"]:
+                return self.volume_name
+            raise AssertionError(f"unexpected command: {command}")
+
+    docker = Docker()
+    engine = NestedDockerEngine(docker=docker)
+
+    with pytest.raises(NestedEngineError, match="docker run failed"):
+        engine.start(tmp_path, run_id="stage0-test")
+
+    assert docker.commands[-1] == ["docker", "volume", "rm", docker.volume_name]
+
+
+def test_nested_engine_stop_cleans_exact_stopped_container_and_volume(
+    tmp_path: Path,
+) -> None:
+    container_id = "a" * 64
+    volume_name = "decepticon-stage0-root-" + "b" * 12
+
+    class Docker:
+        def __init__(self) -> None:
+            self.commands: list[list[str]] = []
+            self.container_exists = True
+            self.volume_exists = True
+
+        def run(self, command: list[str]) -> str:
+            self.commands.append(command)
+            if command[1:3] == ["ps", "-aq"]:
+                return container_id if self.container_exists else ""
+            if command[1] == "inspect":
+                return f"{container_id} false stage0-test"
+            if command[1:3] == ["rm", "--force"]:
+                self.container_exists = False
+                return container_id
+            if command[1:3] == ["volume", "inspect"]:
+                return f"{volume_name} stage0-test"
+            if command[1:3] == ["volume", "ls"]:
+                return volume_name if self.volume_exists else ""
+            if command[1:3] == ["volume", "rm"]:
+                self.volume_exists = False
+                return volume_name
+            raise AssertionError(f"unexpected command: {command}")
+
+    identity = NestedEngineIdentity(
+        run_id="stage0-test",
+        container_id=container_id,
+        container_name="decepticon-stage0-engine-" + "c" * 12,
+        endpoint=f"unix://{tmp_path}/socket/docker.sock",
+        host_gateway="172.17.0.1",
+        data_root=tmp_path / "engine-data",
+        openshell_root=tmp_path / "openshell",
+        task_volume=volume_name,
+        launcher_path=tmp_path / "stage0-launcher",
+        docker_version="29.1.5",
+        image=DIND_IMAGE,
+        image_digest=DIND_IMAGE_DIGEST,
+    )
+    docker = Docker()
+
+    engine = NestedDockerEngine(docker=docker)
+    engine.stop(identity)
+    engine.stop(identity)
+
+    assert ["docker", "rm", "--force", container_id] in docker.commands
+    assert docker.commands.count(["docker", "rm", "--force", container_id]) == 1
+    assert docker.commands.count(["docker", "volume", "rm", volume_name]) == 1
 
 
 def test_nested_public_api_uses_engine_host_namespace_and_validates_interrupt() -> None:
@@ -564,7 +687,7 @@ def test_nested_public_api_uses_engine_host_namespace_and_validates_interrupt() 
             raise AssertionError(f"unexpected command: {command}")
 
     docker = Docker()
-    api = NestedPublicApi(docker=docker, engine_container_id="a" * 64)
+    api = NestedPublicApi(docker=docker, engine_container_id="a" * 64, port=23456)
     thread = api.find_thread(engagement="engagement", assistant="soundwave")
     state = api.require_interrupt(
         thread_id=thread["thread_id"],
@@ -573,6 +696,7 @@ def test_nested_public_api_uses_engine_host_namespace_and_validates_interrupt() 
 
     assert state["checkpoint"]["checkpoint_id"] == "checkpoint-1"
     assert docker.commands[0][0:4] == ["docker", "exec", "a" * 64, "wget"]
+    assert docker.commands[0][-1].startswith("http://127.0.0.1:23456/")
     with pytest.raises(ProductApiError, match="tool call"):
         api.require_interrupt(thread_id="thread-plan", tool_call_id="wrong")
 
@@ -1397,12 +1521,28 @@ def test_persistent_pty_session_reads_sends_and_closes_without_killing(tmp_path:
     assert "GOT:hello" in transcript.read_text()
 
 
+def test_persistent_pty_session_sets_desktop_terminal_geometry() -> None:
+    session = PtySession(
+        ["/bin/sh", "-c", "stty size; printf READY; read answer"],
+        env=dict(os.environ),
+    )
+    try:
+        output = session.read_until("READY", timeout=2)
+        session.send("done\n")
+        session.wait(timeout=2)
+    finally:
+        session.close()
+
+    assert "40 140" in output
+
+
 def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
     tmp_path: Path,
 ) -> None:
     class NestedEngine:
         def __init__(self) -> None:
             self.stopped = False
+            self.synced = False
 
         def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
             return NestedEngineIdentity(
@@ -1413,10 +1553,38 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
                 host_gateway="172.17.0.1",
                 data_root=task_root / "engine-data",
                 openshell_root=task_root / "openshell",
+                task_volume="decepticon-stage0-root-" + "e" * 12,
+                launcher_path=task_root / "stage0-launcher",
                 docker_version="29.1.5",
                 image=DIND_IMAGE,
                 image_digest=DIND_IMAGE_DIGEST,
             )
+
+        def sync_task_root(
+            self,
+            identity: NestedEngineIdentity,
+            task_root: Path,
+            launcher: Path,
+        ) -> None:
+            assert identity.task_volume == "decepticon-stage0-root-" + "e" * 12
+            assert task_root.name == "trial"
+            self.launcher = launcher
+            self.synced = True
+
+        def launcher_command(
+            self,
+            identity: NestedEngineIdentity,
+            arguments: list[str],
+            environment: dict[str, str],
+            *,
+            interactive: bool,
+        ) -> list[str]:
+            del identity, environment, interactive
+            return [str(self.launcher), *arguments]
+
+        def read_task_text(self, identity: NestedEngineIdentity, path: Path) -> str:
+            del identity, path
+            return "stage0-v1\n"
 
         def stop(self, identity: NestedEngineIdentity) -> None:
             assert identity.container_id == "e" * 64
@@ -1448,6 +1616,10 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
                 return "2.30"
             if command[-2:] == ["config", "--services"]:
                 return "\n".join(EXPECTED_SERVICES) + "\n"
+            if command[-1:] == ["build"]:
+                return ""
+            if "load" in command and "--input" in command:
+                return "Loaded image bundle"
             raise AssertionError(f"unexpected command: {command}")
 
         def which(self, executable: str) -> str | None:
@@ -1467,12 +1639,15 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
     launcher.chmod(0o700)
     engine = FakeStackEngine()
     nested_engine = NestedEngine()
+    image_bundle = tmp_path / "images.tar"
+    image_bundle.write_bytes(b"stage0 image bundle")
     driver = ProductTrialDriver(
         source_root=ROOT,
         launcher=launcher,
         system=System(),
         stack_engine=engine,
         nested_engine=nested_engine,
+        image_bundle=image_bundle,
     )
     preflight = driver.preflight()
     assert preflight.source_dirty is False
@@ -1502,18 +1677,27 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
     assert not (isolated_home / "config").is_symlink()
     assert not (isolated_home / "containers").is_symlink()
     assert not ((isolated_home / "config/litellm.yaml").stat().st_mode & 0o222)
+    assert (isolated_home / ".starred").is_file()
+    assert (isolated_home / "containers/postgres-init").stat().st_mode & 0o055 == 0o055
+    assert (isolated_home / "containers/postgres-init/02-bloodhound-db.sh").stat().st_mode & (
+        0o044
+    ) == 0o044
     env_text = (isolated_home / ".env").read_text()
     assert "stage0-local-replay-key" in env_text
+    assert "DO_NOT_TRACK=1" in env_text
+    assert f"DECEPTICON_HOME={isolated_home}" in env_text
     assert "POSTGRES_PASSWORD=decepticon" not in env_text
     invocation_lines = invocations.read_text().splitlines()
     assert any(line.startswith("serve --engagement stage0-target-") for line in invocation_lines)
     assert any(line.startswith("attach stage0-target-") for line in invocation_lines)
     assert engine.down_calls == 1
+    assert nested_engine.synced is True
     assert nested_engine.stopped is True
     lifecycle = json.loads((task_root / "diagnostic/lifecycle.json").read_text())
     assert lifecycle["cleanup_complete"] is True
-    assert lifecycle["daemon_cleanup_complete"] is True
-    assert lifecycle["daemon_owned_process"] is None
+    assert lifecycle["engine_cleanup_complete"] is True
+    assert "daemon_cleanup_complete" not in lifecycle
+    assert "daemon_owned_process" not in lifecycle
     assert lifecycle["shared_start_mode"] == "clients/launcher/cmd/start.go:runStartMode"
     assert "product workload failed" in lifecycle["blocker"]
 
@@ -1663,110 +1847,6 @@ def test_stack_identity_rejects_broad_or_escaping_targets(tmp_path: Path) -> Non
         )
 
 
-class FakeProcessControl:
-    def __init__(self) -> None:
-        self.processes: dict[int, HostProcessIdentity] = {}
-        self.terminated: list[HostProcessIdentity] = []
-
-    def snapshot(self, pid: int) -> HostProcessIdentity | None:
-        return self.processes.get(pid)
-
-    def terminate_exact(self, identity: HostProcessIdentity) -> None:
-        assert self.processes.get(identity.pid) == identity
-        self.terminated.append(identity)
-        del self.processes[identity.pid]
-
-
-def test_isolated_daemon_cleanup_terminates_only_exact_owned_process(
-    tmp_path: Path,
-) -> None:
-    identity = stack_identity(tmp_path)
-    launcher = tmp_path / "decepticon"
-    launcher.write_text("launcher")
-    launcher.chmod(0o700)
-    control = FakeProcessControl()
-    lifecycle = IsolatedDaemonLifecycle(identity, launcher, control)
-    lifecycle.arm()
-
-    owned = HostProcessIdentity(
-        pid=4242,
-        start_ticks=123456,
-        executable=launcher.resolve(),
-        environment={
-            "DECEPTICON_HOME": str(identity.home),
-            "DECEPTICON_STACK_NAME": identity.stack_name,
-            "DECEPTICON_COMPOSE_PROJECT": identity.project,
-            "DECEPTICON_STAGE0_RUN_ID": identity.run_id,
-        },
-    )
-    decoy = HostProcessIdentity(
-        pid=4243,
-        start_ticks=123457,
-        executable=launcher.resolve(),
-        environment={"DECEPTICON_STAGE0_RUN_ID": "stage0-deadbeefdeadbeef"},
-    )
-    control.processes = {owned.pid: owned, decoy.pid: decoy}
-    lifecycle.pid_path.parent.mkdir(mode=0o700)
-    lifecycle.pid_path.write_text(f"{owned.pid}\n")
-    lifecycle.socket_path.touch()
-
-    lifecycle.cleanup()
-    lifecycle.cleanup()
-
-    assert control.terminated == [owned]
-    assert control.snapshot(decoy.pid) == decoy
-    assert not lifecycle.pid_path.exists()
-    assert not lifecycle.socket_path.exists()
-    assert lifecycle.owned_process == owned
-
-
-def test_isolated_daemon_cleanup_rejects_ambiguous_identity_without_killing(
-    tmp_path: Path,
-) -> None:
-    identity = stack_identity(tmp_path)
-    launcher = tmp_path / "decepticon"
-    launcher.write_text("launcher")
-    launcher.chmod(0o700)
-    control = FakeProcessControl()
-    lifecycle = IsolatedDaemonLifecycle(identity, launcher, control)
-    lifecycle.arm()
-    decoy = HostProcessIdentity(
-        pid=4343,
-        start_ticks=654321,
-        executable=launcher.resolve(),
-        environment={
-            "DECEPTICON_HOME": str(identity.home),
-            "DECEPTICON_STACK_NAME": identity.stack_name,
-            "DECEPTICON_COMPOSE_PROJECT": identity.project,
-            "DECEPTICON_STAGE0_RUN_ID": "stage0-deadbeefdeadbeef",
-        },
-    )
-    control.processes[decoy.pid] = decoy
-    lifecycle.pid_path.parent.mkdir(mode=0o700)
-    lifecycle.pid_path.write_text(f"{decoy.pid}\n")
-
-    with pytest.raises(StackLifecycleError, match="ambiguous daemon ownership"):
-        lifecycle.cleanup()
-
-    assert control.terminated == []
-    assert control.snapshot(decoy.pid) == decoy
-
-
-def test_isolated_daemon_must_be_armed_before_start_and_refuses_existing_paths(
-    tmp_path: Path,
-) -> None:
-    identity = stack_identity(tmp_path)
-    launcher = tmp_path / "decepticon"
-    launcher.write_text("launcher")
-    launcher.chmod(0o700)
-    lifecycle = IsolatedDaemonLifecycle(identity, launcher, FakeProcessControl())
-    lifecycle.pid_path.parent.mkdir(mode=0o700)
-    lifecycle.socket_path.touch()
-
-    with pytest.raises(StackLifecycleError, match="already exists"):
-        lifecycle.arm()
-
-
 def test_launcher_pty_timeout_preserves_partial_diagnostic(tmp_path: Path) -> None:
     launcher = tmp_path / "launcher"
     launcher.write_text("#!/bin/sh\nprintf 'before-timeout\\n'\nsleep 5\n")
@@ -1775,8 +1855,7 @@ def test_launcher_pty_timeout_preserves_partial_diagnostic(tmp_path: Path) -> No
 
     with pytest.raises(BaselineDriverError, match="timed out"):
         _launcher_pty_command(
-            launcher,
-            ["attach"],
+            [str(launcher), "attach"],
             {"PATH": os.environ["PATH"]},
             timeout=0.05,
             diagnostic=diagnostic,

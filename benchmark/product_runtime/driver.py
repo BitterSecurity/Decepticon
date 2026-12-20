@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -8,7 +9,9 @@ import pty
 import select
 import shutil
 import signal
+import struct
 import subprocess
+import termios
 import threading
 import time
 import uuid
@@ -27,8 +30,6 @@ from benchmark.product_runtime.engine import (
     NestedEngineIdentity,
 )
 from benchmark.product_runtime.lifecycle import (
-    HostProcessControl,
-    IsolatedDaemonLifecycle,
     LocalDockerStackEngine,
     StackEngine,
     StackIdentity,
@@ -414,6 +415,7 @@ class PtySession:
         diagnostic: Path | None = None,
     ) -> None:
         master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 140, 0, 0))
         self._master = master
         self._diagnostic = diagnostic
         self._output = bytearray()
@@ -507,15 +509,14 @@ class PtySession:
 
 
 def _launcher_pty_command(
-    launcher: Path,
-    arguments: list[str],
+    command: list[str],
     env: dict[str, str],
     *,
     timeout: float = 20,
     diagnostic: Path | None = None,
 ) -> str:
     session = PtySession(
-        [str(launcher), *arguments],
+        command,
         env=env,
         diagnostic=diagnostic,
     )
@@ -524,12 +525,10 @@ def _launcher_pty_command(
             decoded = session.wait(timeout=timeout)
         except TimeoutError as exc:
             raise BaselineDriverError(
-                f"launcher PTY command timed out: {arguments[0]}; diagnostics preserved"
+                "launcher PTY command timed out; diagnostics preserved"
             ) from exc
         if session.returncode != 0:
-            raise BaselineDriverError(
-                f"launcher PTY command exited {session.returncode}: {arguments[0]}"
-            )
+            raise BaselineDriverError(f"launcher PTY command exited {session.returncode}")
         return decoded
     finally:
         session.close()
@@ -538,7 +537,7 @@ def _launcher_pty_command(
 class ProductTrialDriver:
     """Real, fail-closed host adapter for the Stage-0 product workload.
 
-    The landed slice qualifies source/host inputs, owns an isolated daemon and
+    The landed slice qualifies source/host inputs, owns a nested engine and
     Compose stack by immutable identity, then drives real serve/attach commands.
     It intentionally fails closed before a receipt until public product oracles
     and complete metric capture are implemented.
@@ -552,7 +551,7 @@ class ProductTrialDriver:
         system: ProductSystem | None = None,
         stack_engine: StackEngine | None = None,
         nested_engine: NestedEngineControl | None = None,
-        process_control: HostProcessControl | None = None,
+        image_bundle: Path | None = None,
         diagnostic: bool = False,
     ) -> None:
         self.source_root = source_root.resolve(strict=True)
@@ -560,7 +559,7 @@ class ProductTrialDriver:
         self.system = system or LocalProductSystem()
         self.stack_engine = stack_engine
         self.nested_engine = nested_engine or NestedDockerEngine()
-        self.process_control = process_control
+        self.image_bundle = image_bundle.resolve(strict=True) if image_bundle else None
         self.diagnostic = diagnostic
         self._preflight: DriverPreflight | None = None
 
@@ -597,22 +596,49 @@ class ProductTrialDriver:
         )
         return self._preflight
 
-    def _prepare_install(self, request: TrialRequest, replay: StrictReplayServer) -> Path:
+    def _prepare_install(
+        self,
+        request: TrialRequest,
+        replay: StrictReplayServer,
+    ) -> Path:
         home = request.task_root / "decepticon-home"
         home.mkdir(mode=0o700)
         compose_file = home / "docker-compose.yml"
         env_example = home / ".env.example"
         shutil.copy2(self.source_root / "docker-compose.yml", compose_file)
         shutil.copy2(self.source_root / ".env.example", env_example)
-        for directory in ("config", "containers"):
+        for filename in (
+            ".dockerignore",
+            "README.md",
+            "langgraph.json",
+            "package-lock.json",
+            "package.json",
+            "pyproject.toml",
+            "uv.lock",
+        ):
+            target = home / filename
+            shutil.copy2(self.source_root / filename, target)
+            os.chmod(target, 0o400)
+        for directory in (
+            "clients",
+            "config",
+            "containers",
+            "examples",
+            "packages",
+            "runtime",
+            "scripts",
+        ):
             target = home / directory
             shutil.copytree(self.source_root / directory, target, symlinks=False)
             for path in sorted(target.rglob("*"), reverse=True):
-                os.chmod(path, 0o500 if path.is_dir() else 0o400)
-            os.chmod(target, 0o500)
-        os.chmod(compose_file, 0o400)
-        os.chmod(env_example, 0o400)
+                os.chmod(path, 0o555 if path.is_dir() else 0o444)
+            os.chmod(target, 0o555)
+        os.chmod(compose_file, 0o444)
+        os.chmod(env_example, 0o444)
         (home / "workspace").mkdir(mode=0o700)
+        star_prompt_sentinel = home / ".starred"
+        star_prompt_sentinel.touch(mode=0o400)
+        os.chmod(star_prompt_sentinel, 0o400)
         env_text = "\n".join(
             [
                 "DECEPTICON_AUTH_PRIORITY=custom_openai_api",
@@ -621,6 +647,8 @@ class ProductTrialDriver:
                 "CUSTOM_OPENAI_MODEL=stage0",
                 "DECEPTICON_MODEL_OVERRIDE=custom/stage0",
                 "DECEPTICON_TELEMETRY=off",
+                "DO_NOT_TRACK=1",
+                f"DECEPTICON_HOME={home}",
                 "LITELLM_MASTER_KEY=sk-stage0-master-0000000000000000",
                 "LITELLM_SALT_KEY=sk-stage0-salt-000000000000000000",
                 "POSTGRES_PASSWORD=stage0-postgres",
@@ -662,12 +690,10 @@ class ProductTrialDriver:
         self,
         request: TrialRequest,
         identity: StackIdentity,
-        nested_identity: NestedEngineIdentity,
     ) -> dict[str, str]:
         host_home = request.task_root / "host-home"
         host_home.mkdir(mode=0o700, exist_ok=True)
         return {
-            **os.environ,
             "HOME": str(host_home),
             "DECEPTICON_HOME": str(identity.home),
             "DECEPTICON_STACK_NAME": identity.stack_name,
@@ -675,40 +701,65 @@ class ProductTrialDriver:
             "DECEPTICON_STAGE0_RUN_ID": identity.run_id,
             "DECEPTICON_VERSION": "dev",
             "AUTO_UPDATE": "false",
-            "DOCKER_HOST": nested_identity.endpoint,
+            "DO_NOT_TRACK": "1",
         }
 
     def _serve(
         self,
         identity: StackIdentity,
+        nested_identity: NestedEngineIdentity,
         child_env: dict[str, str],
+        compose_env: dict[str, str],
         diagnostic: Path,
     ) -> None:
-        command = [
-            str(self.launcher),
-            "serve",
-            "--engagement",
-            identity.engagement,
-            "--no-update",
-        ]
+        command = self.nested_engine.launcher_command(
+            nested_identity,
+            ["serve", "--engagement", identity.engagement, "--no-update"],
+            child_env,
+            interactive=False,
+        )
+        stdout_path = diagnostic / "serve.stdout.log"
+        stderr_path = diagnostic / "serve.stderr.log"
         try:
-            completed = subprocess.run(
-                command,
-                env=child_env,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=900,
-            )
+            with (
+                stdout_path.open("w", encoding="utf-8") as stdout_handle,
+                stderr_path.open("w", encoding="utf-8") as stderr_handle,
+            ):
+                completed = subprocess.run(
+                    command,
+                    env=dict(os.environ),
+                    stdin=subprocess.DEVNULL,
+                    text=True,
+                    stdout=stdout_handle,
+                    stderr=stderr_handle,
+                    timeout=900,
+                )
         except subprocess.TimeoutExpired as exc:
             (diagnostic / "serve-timeout.log").write_text(
-                f"stdout:\n{exc.stdout or ''}\nstderr:\n{exc.stderr or ''}\n",
+                "launcher serve reached the exact 900-second bound; "
+                "partial streams are in serve.stdout.log and serve.stderr.log.\n",
                 encoding="utf-8",
             )
             raise BaselineDriverError("launcher serve timed out after 900 seconds") from exc
-        (diagnostic / "serve.stdout.log").write_text(completed.stdout, encoding="utf-8")
-        (diagnostic / "serve.stderr.log").write_text(completed.stderr, encoding="utf-8")
         if completed.returncode != 0:
+            docker = shutil.which("docker") or "docker"
+            compose = [docker, "compose", "-p", identity.project]
+            for compose_file in identity.compose_files:
+                compose.extend(["-f", str(compose_file)])
+            compose.extend(["--env-file", str(identity.env_file)])
+            logs = subprocess.run(
+                [*compose, "logs", "--no-color", "--timestamps"],
+                cwd=identity.home,
+                env=compose_env,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=60,
+            )
+            (diagnostic / "compose.logs.txt").write_text(
+                logs.stdout + "\n[stderr]\n" + logs.stderr,
+                encoding="utf-8",
+            )
             raise BaselineDriverError(
                 f"launcher serve exited {completed.returncode}; diagnostics preserved"
             )
@@ -732,15 +783,19 @@ class ProductTrialDriver:
     ) -> dict[str, Any]:
         api = NestedPublicApi(engine_container_id=nested_identity.container_id)
         attach = PtySession(
-            [
-                str(self.launcher),
-                "attach",
-                identity.engagement,
-                "--no-update",
-                "--no-alt-screen",
-                "--no-mouse",
-            ],
-            env=child_env,
+            self.nested_engine.launcher_command(
+                nested_identity,
+                [
+                    "attach",
+                    identity.engagement,
+                    "--no-update",
+                    "--no-alt-screen",
+                    "--no-mouse",
+                ],
+                child_env,
+                interactive=True,
+            ),
+            env=dict(os.environ),
             diagnostic=diagnostic / "attach.log",
         )
         try:
@@ -751,10 +806,12 @@ class ProductTrialDriver:
             red_evidence = api.require_final(
                 thread=red_thread, final_text=scenario.expected.final_text
             )
-            artifact = identity.home / "workspace" / identity.engagement / "stage0-artifact.txt"
+            artifact_path = (
+                Path("decepticon-home/workspace") / identity.engagement / "stage0-artifact.txt"
+            )
             if (
-                not artifact.is_file()
-                or artifact.read_text(encoding="utf-8") != scenario.expected.artifact_text
+                self.nested_engine.read_task_text(nested_identity, artifact_path)
+                != scenario.expected.artifact_text
             ):
                 raise BaselineDriverError("deterministic sandbox artifact is missing or changed")
 
@@ -773,16 +830,20 @@ class ProductTrialDriver:
             attach.close()
 
         resume = PtySession(
-            [
-                str(self.launcher),
-                "attach",
-                identity.engagement,
-                f"--resume={plan_thread_id}",
-                "--no-update",
-                "--no-alt-screen",
-                "--no-mouse",
-            ],
-            env=child_env,
+            self.nested_engine.launcher_command(
+                nested_identity,
+                [
+                    "attach",
+                    identity.engagement,
+                    f"--resume={plan_thread_id}",
+                    "--no-update",
+                    "--no-alt-screen",
+                    "--no-mouse",
+                ],
+                child_env,
+                interactive=True,
+            ),
+            env=dict(os.environ),
             diagnostic=diagnostic / "resume.log",
         )
         try:
@@ -809,7 +870,7 @@ class ProductTrialDriver:
             "interrupt": interrupted,
             "plan_state": plan_evidence["state"],
             "plan_history": plan_evidence["history"],
-            "artifact": str(artifact),
+            "artifact": f"engine-volume://{nested_identity.task_volume}/{artifact_path}",
             "replay_requests": replay.requests,
         }
 
@@ -839,7 +900,18 @@ class ProductTrialDriver:
                 env_file=home / ".env",
                 expected_services=tuple(request.implementation.required_services),
             )
-            child_env = self._launcher_environment(request, identity, nested_identity)
+            self._prepare_engagement(identity)
+            child_env = self._launcher_environment(request, identity)
+            self.nested_engine.sync_task_root(
+                nested_identity,
+                request.task_root,
+                self.launcher,
+            )
+            compose_env = {
+                **os.environ,
+                **child_env,
+                "DOCKER_HOST": nested_identity.endpoint,
+            }
             command = [
                 docker,
                 "compose",
@@ -858,7 +930,7 @@ class ProductTrialDriver:
             ]
             services = tuple(
                 line
-                for line in self.system.run(command, cwd=home, env=child_env).splitlines()
+                for line in self.system.run(command, cwd=home, env=compose_env).splitlines()
                 if line
             )
             expected_services = set(request.implementation.required_services)
@@ -867,8 +939,30 @@ class ProductTrialDriver:
                     "rendered Compose closure differs from the frozen 11-service boundary: "
                     f"expected {sorted(expected_services)}, got {sorted(services)}"
                 )
-            self._prepare_engagement(identity)
-            help_output = _launcher_pty_command(self.launcher, ["--help"], child_env)
+            if self.image_bundle is None:
+                self.system.run([*command[:-2], "build"], cwd=home, env=compose_env)
+            else:
+                self.system.run(
+                    [
+                        docker,
+                        "--host",
+                        nested_identity.endpoint,
+                        "load",
+                        "--input",
+                        str(self.image_bundle),
+                    ],
+                    cwd=home,
+                    env=compose_env,
+                )
+            help_output = _launcher_pty_command(
+                self.nested_engine.launcher_command(
+                    nested_identity,
+                    ["--help"],
+                    child_env,
+                    interactive=True,
+                ),
+                dict(os.environ),
+            )
             (diagnostic / "launcher-help.log").write_text(help_output, encoding="utf-8")
             preflight_path = diagnostic / "preflight.json"
             preflight_path.write_text(
@@ -891,37 +985,38 @@ class ProductTrialDriver:
                 docker, endpoint=nested_identity.endpoint
             )
             lifecycle = StackLifecycle(identity, stack_engine)
-            daemon = IsolatedDaemonLifecycle(identity, self.launcher, self.process_control)
             cleanup_complete = False
             blocker: str | None = None
             try:
                 lifecycle.arm()
-                daemon.arm()
 
                 def startup() -> None:
+                    self._serve(
+                        identity,
+                        nested_identity,
+                        child_env,
+                        compose_env,
+                        diagnostic,
+                    )
                     try:
-                        self._serve(identity, child_env, diagnostic)
-                        try:
-                            oracles = self._run_cli_workload(
-                                identity=identity,
-                                nested_identity=nested_identity,
-                                child_env=child_env,
-                                scenario=request.scenario,
-                                replay=replay,
-                                diagnostic=diagnostic,
-                            )
-                        except (RuntimeError, TimeoutError) as exc:
-                            raise BaselineDriverError(f"product workload failed: {exc}") from exc
-                        (diagnostic / "oracles.json").write_text(
-                            json.dumps(oracles, indent=2, sort_keys=True) + "\n",
-                            encoding="utf-8",
+                        oracles = self._run_cli_workload(
+                            identity=identity,
+                            nested_identity=nested_identity,
+                            child_env=child_env,
+                            scenario=request.scenario,
+                            replay=replay,
+                            diagnostic=diagnostic,
                         )
-                        raise BaselineDriverError(
-                            "PRODUCT_METRICS_NOT_IMPLEMENTED: product behavior passed; "
-                            "ownership and phase metrics are the next TDD unit"
-                        )
-                    finally:
-                        daemon.cleanup()
+                    except (RuntimeError, TimeoutError) as exc:
+                        raise BaselineDriverError(f"product workload failed: {exc}") from exc
+                    (diagnostic / "oracles.json").write_text(
+                        json.dumps(oracles, indent=2, sort_keys=True) + "\n",
+                        encoding="utf-8",
+                    )
+                    raise BaselineDriverError(
+                        "PRODUCT_METRICS_NOT_IMPLEMENTED: product behavior passed; "
+                        "ownership and phase metrics are the next TDD unit"
+                    )
 
                 lifecycle.execute(startup)
                 cleanup_complete = True
@@ -941,13 +1036,8 @@ class ProductTrialDriver:
                         {
                             "identity": identity.model_dump(mode="json"),
                             "cleanup_complete": cleanup_complete,
+                            "engine_cleanup_complete": False,
                             "blocker": blocker,
-                            "daemon_cleanup_complete": daemon.cleaned,
-                            "daemon_owned_process": (
-                                daemon.owned_process.model_dump(mode="json")
-                                if daemon.owned_process is not None
-                                else None
-                            ),
                             "owned_resources": [
                                 resource.model_dump(mode="json")
                                 for resource in lifecycle.owned_resources
@@ -961,8 +1051,22 @@ class ProductTrialDriver:
                     encoding="utf-8",
                 )
         finally:
-            replay.close()
-            self.nested_engine.stop(nested_identity)
+            try:
+                replay.close()
+            finally:
+                engine_cleanup_complete = False
+                try:
+                    self.nested_engine.stop(nested_identity)
+                    engine_cleanup_complete = True
+                finally:
+                    lifecycle_path = diagnostic / "lifecycle.json"
+                    if lifecycle_path.is_file():
+                        lifecycle_payload = json.loads(lifecycle_path.read_text(encoding="utf-8"))
+                        lifecycle_payload["engine_cleanup_complete"] = engine_cleanup_complete
+                        lifecycle_path.write_text(
+                            json.dumps(lifecycle_payload, indent=2, sort_keys=True) + "\n",
+                            encoding="utf-8",
+                        )
         raise BaselineDriverError("product lifecycle returned without an attempt record")
 
     def evidence(self) -> DriverEvidence:

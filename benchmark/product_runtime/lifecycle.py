@@ -1,11 +1,8 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import signal
 import subprocess
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, Protocol
@@ -59,183 +56,12 @@ class EngineResource(LifecycleModel):
     labels: dict[str, str]
 
 
-class HostProcessIdentity(LifecycleModel):
-    pid: int = Field(gt=1)
-    start_ticks: int = Field(gt=0)
-    executable: Path
-    environment: dict[str, str]
-
-    @field_validator("executable")
-    @classmethod
-    def absolute_executable(cls, value: Path) -> Path:
-        if not value.is_absolute():
-            raise ValueError("process executable must be absolute")
-        return value
-
-
 class StackEngine(Protocol):
     def discover(self, identity: StackIdentity) -> list[EngineResource]: ...
 
     def compose_down(self, identity: StackIdentity) -> None: ...
 
     def remove_exact(self, resource: EngineResource) -> None: ...
-
-
-class HostProcessControl(Protocol):
-    def snapshot(self, pid: int) -> HostProcessIdentity | None: ...
-
-    def terminate_exact(self, identity: HostProcessIdentity) -> None: ...
-
-
-class LocalHostProcessControl:
-    _ENVIRONMENT_KEYS = (
-        "DECEPTICON_HOME",
-        "DECEPTICON_STACK_NAME",
-        "DECEPTICON_COMPOSE_PROJECT",
-        "DECEPTICON_STAGE0_RUN_ID",
-    )
-
-    def snapshot(self, pid: int) -> HostProcessIdentity | None:
-        process = Path("/proc") / str(pid)
-        try:
-            stat = (process / "stat").read_text(encoding="utf-8")
-            closing_parenthesis = stat.rfind(")")
-            if closing_parenthesis < 0:
-                raise StackLifecycleError(f"invalid /proc stat for pid {pid}")
-            fields_after_name = stat[closing_parenthesis + 2 :].split()
-            start_ticks = int(fields_after_name[19])
-            executable = (process / "exe").resolve(strict=True)
-            entries = (process / "environ").read_bytes().split(b"\0")
-        except FileNotFoundError:
-            return None
-        except (IndexError, OSError, UnicodeDecodeError, ValueError) as exc:
-            raise StackLifecycleError(
-                f"cannot establish immutable process identity for pid {pid}: {exc}"
-            ) from exc
-        environment: dict[str, str] = {}
-        for entry in entries:
-            if b"=" not in entry:
-                continue
-            encoded_key, encoded_value = entry.split(b"=", 1)
-            key = encoded_key.decode(errors="strict")
-            if key in self._ENVIRONMENT_KEYS:
-                environment[key] = encoded_value.decode(errors="strict")
-        return HostProcessIdentity(
-            pid=pid,
-            start_ticks=start_ticks,
-            executable=executable,
-            environment=environment,
-        )
-
-    def terminate_exact(self, identity: HostProcessIdentity) -> None:
-        if self.snapshot(identity.pid) != identity:
-            raise StackLifecycleError("daemon process identity changed before termination")
-        try:
-            os.kill(identity.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            return
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
-            if self.snapshot(identity.pid) != identity:
-                return
-            time.sleep(0.05)
-        if self.snapshot(identity.pid) != identity:
-            return
-        os.kill(identity.pid, signal.SIGKILL)
-        deadline = time.monotonic() + 2
-        while time.monotonic() < deadline:
-            if self.snapshot(identity.pid) != identity:
-                return
-            time.sleep(0.05)
-        raise StackLifecycleError("exact daemon process survived SIGKILL")
-
-
-class IsolatedDaemonLifecycle:
-    """Own the launcher-spawn daemon only through immutable process identity."""
-
-    def __init__(
-        self,
-        identity: StackIdentity,
-        launcher: Path,
-        control: HostProcessControl | None = None,
-    ) -> None:
-        self.identity = identity
-        self.launcher = launcher.resolve(strict=True)
-        self.control = control or LocalHostProcessControl()
-        self._armed = False
-        self._cleaned = False
-        self.owned_process: HostProcessIdentity | None = None
-
-    @property
-    def run_dir(self) -> Path:
-        return self.identity.home / "run"
-
-    @property
-    def pid_path(self) -> Path:
-        return self.run_dir / f"opscontrol.{self.identity.stack_name}.pid"
-
-    @property
-    def socket_path(self) -> Path:
-        return self.run_dir / f"ops.{self.identity.stack_name}.sock"
-
-    @property
-    def cleaned(self) -> bool:
-        return self._cleaned
-
-    def arm(self) -> None:
-        if self._armed:
-            return
-        if self.run_dir.is_symlink() or self.pid_path.exists() or self.socket_path.exists():
-            raise StackLifecycleError("isolated daemon pid/socket already exists; refusing startup")
-        self._armed = True
-
-    def _owns(self, process: HostProcessIdentity) -> bool:
-        expected_environment = {
-            "DECEPTICON_HOME": str(self.identity.home),
-            "DECEPTICON_STACK_NAME": self.identity.stack_name,
-            "DECEPTICON_COMPOSE_PROJECT": self.identity.project,
-            "DECEPTICON_STAGE0_RUN_ID": self.identity.run_id,
-        }
-        return (
-            process.executable.resolve(strict=False) == self.launcher
-            and process.environment == expected_environment
-        )
-
-    def cleanup(self) -> None:
-        if self._cleaned:
-            return
-        if not self._armed:
-            raise StackLifecycleError("daemon cleanup must be armed before startup")
-        if self.run_dir.is_symlink():
-            raise StackLifecycleError("isolated daemon run directory became a symlink")
-        if not self.pid_path.exists():
-            if self.socket_path.exists():
-                raise StackLifecycleError(
-                    "ambiguous daemon ownership: socket exists without pid identity"
-                )
-            self._cleaned = True
-            return
-        try:
-            raw_pid = self.pid_path.read_text(encoding="utf-8").strip()
-            if not raw_pid.isdecimal():
-                raise ValueError("pid is not decimal")
-            pid = int(raw_pid)
-        except (OSError, ValueError) as exc:
-            raise StackLifecycleError(
-                f"ambiguous daemon ownership: invalid pid file: {exc}"
-            ) from exc
-        process = self.control.snapshot(pid)
-        if process is None or not self._owns(process):
-            raise StackLifecycleError(
-                "ambiguous daemon ownership: immutable process identity did not match"
-            )
-        self.control.terminate_exact(process)
-        if self.control.snapshot(pid) == process:
-            raise StackLifecycleError("daemon remained alive after exact termination")
-        self.pid_path.unlink(missing_ok=True)
-        self.socket_path.unlink(missing_ok=True)
-        self.owned_process = process
-        self._cleaned = True
 
 
 def _claim_resource(
