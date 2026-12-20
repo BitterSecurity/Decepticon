@@ -27,6 +27,7 @@ from benchmark.product_runtime.contracts import (
     validate_source_anchors,
 )
 from benchmark.product_runtime.driver import (
+    RED_WORKLOAD_PROMPT,
     ProductTrialDriver,
     PtySession,
     ReplayStep,
@@ -219,6 +220,7 @@ def test_shipped_contracts_cover_current_default_owners() -> None:
     assert scenario.trials.baseline == 5
     assert scenario.trials.host_noise_replacements == 1
     assert scenario.trials.pairs == 10
+    assert scenario.expected.final_text not in RED_WORKLOAD_PROMPT
 
 
 def test_contracts_reject_unknown_fields() -> None:
@@ -1210,9 +1212,10 @@ def test_baseline_orchestrator_drives_six_isolated_attempts_and_finalizes(
             self.requests: list[TrialRequest] = []
 
         def preflight(self) -> DriverPreflight:
+            grounding = load_implementation(IMPLEMENTATION).source_commit
             return DriverPreflight(
-                grounding_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
-                actual_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+                grounding_commit=grounding,
+                actual_commit=grounding,
                 source_dirty=False,
                 source_delta_paths=(),
             )
@@ -1267,9 +1270,10 @@ def test_baseline_orchestrator_replaces_host_noise_once_in_the_same_slot(
             self.requests: list[TrialRequest] = []
 
         def preflight(self) -> DriverPreflight:
+            grounding = load_implementation(IMPLEMENTATION).source_commit
             return DriverPreflight(
-                grounding_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
-                actual_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+                grounding_commit=grounding,
+                actual_commit=grounding,
                 source_dirty=False,
                 source_delta_paths=(),
             )
