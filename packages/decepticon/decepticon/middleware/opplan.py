@@ -299,6 +299,7 @@ _STATUS_MARKERS = {
 }
 
 _TERMINAL_STATUSES = RESOLVED_OBJECTIVE_STATUSES
+_RUN_SANDBOX_TOOL_NAMES = OPPLAN_TOOL_NAMES | {"task"}
 
 
 def _format_opplan_status(
@@ -705,7 +706,7 @@ class OPPLANMiddleware(AgentMiddleware):
 
     @override
     def wrap_tool_call(self, request, handler):
-        if request.tool_call["name"] not in OPPLAN_TOOL_NAMES:
+        if request.tool_call["name"] not in _RUN_SANDBOX_TOOL_NAMES:
             return handler(request)
         token = self._bind_run_sandbox(request.runtime)
         try:
@@ -716,7 +717,7 @@ class OPPLANMiddleware(AgentMiddleware):
 
     @override
     async def awrap_tool_call(self, request, handler):
-        if request.tool_call["name"] not in OPPLAN_TOOL_NAMES:
+        if request.tool_call["name"] not in _RUN_SANDBOX_TOOL_NAMES:
             return await handler(request)
         token = self._bind_run_sandbox(request.runtime)
         try:

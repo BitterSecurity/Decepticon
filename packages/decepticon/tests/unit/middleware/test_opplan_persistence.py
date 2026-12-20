@@ -554,9 +554,9 @@ def test_middleware_binds_task_evidence_to_workspace_bound_run(
     assert middleware.wrap_tool_call(request, handler) is None
     assert asyncio.run(middleware.awrap_tool_call(request, ahandler)) is None
     assert resolved == [config, config]
-    assert _evidence_error(
-        captured, "/workspace", ["/workspace/plan/mission.md"]
-    ).startswith("Cannot read evidence")
+    missing = _evidence_error(captured, "/workspace", ["/workspace/plan/mission.md"])
+    assert missing is not None
+    assert missing.startswith("Cannot read evidence")
 
 
 def test_middleware_upgrades_saved_unversioned_plan_without_renaming_ids(tmp_path: Path) -> None:
