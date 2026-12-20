@@ -769,6 +769,9 @@ class PtySession:
         diagnostic: Path | None = None,
     ) -> None:
         master, slave = pty.openpty()
+        attributes = termios.tcgetattr(slave)
+        attributes[3] &= ~termios.ECHO
+        termios.tcsetattr(slave, termios.TCSANOW, attributes)
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 140, 0, 0))
         self._master = master
         self._diagnostic = diagnostic

@@ -1898,7 +1898,8 @@ def test_persistent_pty_submit_waits_for_application_render_not_terminal_echo() 
             sys.executable,
             "-c",
             "import os, select, termios, time; "
-            "attrs = termios.tcgetattr(0); attrs[3] &= ~termios.ICANON; "
+            "attrs = termios.tcgetattr(0); attrs[0] &= ~termios.ICRNL; "
+            "attrs[3] &= ~termios.ICANON; "
             "attrs[6][termios.VMIN] = 1; attrs[6][termios.VTIME] = 0; "
             "termios.tcsetattr(0, termios.TCSANOW, attrs); "
             "print('READY', flush=True); time.sleep(0.2); first = os.read(0, 2); "
