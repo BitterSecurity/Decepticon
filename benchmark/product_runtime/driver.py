@@ -484,6 +484,9 @@ class PtySession:
         payload = value.encode() if isinstance(value, str) else value
         os.write(self._master, payload)
 
+    def submit(self, value: str) -> None:
+        self.send(value + "\r")
+
     def wait(self, *, timeout: float) -> str:
         deadline = time.monotonic() + timeout
         while self.process.poll() is None:
@@ -769,7 +772,7 @@ class ProductTrialDriver:
     def _quit_cli(session: PtySession) -> str:
         session.send(b"\x1b")
         session.read_until("Enter send", timeout=10)
-        session.send("/quit\n")
+        session.submit("/quit")
         return session.wait(timeout=30)
 
     def _run_cli_workload(
@@ -801,7 +804,7 @@ class ProductTrialDriver:
         )
         try:
             attach.read_until("Enter send", timeout=120)
-            attach.send(RED_WORKLOAD_PROMPT + "\n")
+            attach.submit(RED_WORKLOAD_PROMPT)
             attach.read_until(scenario.expected.final_text, timeout=300)
             red_thread = api.find_thread(engagement=identity.engagement, assistant="decepticon")
             red_evidence = api.require_final(
@@ -816,9 +819,9 @@ class ProductTrialDriver:
             ):
                 raise BaselineDriverError("deterministic sandbox artifact is missing or changed")
 
-            attach.send("/mode plan\n")
+            attach.submit("/mode plan")
             attach.read_until("Mode: plan. The next message goes to soundwave.", timeout=30)
-            attach.send(PLAN_WORKLOAD_PROMPT + "\n")
+            attach.submit(PLAN_WORKLOAD_PROMPT)
             attach.read_until("Continue the Stage-0 validation?", timeout=300)
             plan_thread = api.find_thread(engagement=identity.engagement, assistant="soundwave")
             plan_thread_id = str(plan_thread["thread_id"])
