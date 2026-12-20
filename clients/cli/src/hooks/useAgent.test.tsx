@@ -508,6 +508,32 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.events.map(event => event.content)).toEqual(["previous request", "previous answer"]);
   });
 
+  it("does not reinstate a restored question when its tool body replays on answer", async () => {
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-plan");
+    const client = mockState.client;
+    if (!client) throw new TypeError("Missing fixture");
+    client.threads.getState
+      .mockResolvedValueOnce({
+        values: { messages: [] },
+        tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: "saved-question", question: "Continue?" } }] }],
+      })
+      .mockResolvedValueOnce({ values: { messages: [] } });
+    client.runs.stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "ask_user_question", id: "saved-question", question: "Continue?" } },
+      { event: "values", data: { messages: [{ type: "ai", content: "Completed" }] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.activeQuestion?.sourceId).toBe("saved-question");
+
+    act(() => result.current.answerQuestion("Continue"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+
+    expect(result.current.activeQuestion).toBeNull();
+    expect(result.current.runState).toBe("idle");
+    expect(result.current.events.some(event => event.content === "Completed")).toBe(true);
+  });
+
   it("restores an intake conversation and continues without Red approval or execution config", async () => {
     vi.stubEnv("DECEPTICON_THREAD_ID", "saved-intake");
     const store = await import("../utils/threadStore.js");
