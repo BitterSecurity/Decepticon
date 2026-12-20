@@ -128,8 +128,6 @@ def run_baseline(
     implementation = load_implementation(implementation_path)
     scenario = load_scenario(scenario_path)
 
-    # Capability checks precede filesystem mutation. A live driver must prove that
-    # its PTY/replay, ownership inventory, and metric sources are available here.
     preflight = driver.preflight()
     if preflight.source_dirty:
         raise BaselineDriverError("qualifying baseline capture requires a clean source tree")
@@ -143,31 +141,28 @@ def run_baseline(
     ]
     attempts: list[AttemptRecord] = []
     for attempt_id, warmup, trial_index in specs:
-        current_id = attempt_id
-        replacement_of: str | None = None
-        for capture_index in range(scenario.trials.host_noise_replacements + 1):
-            task_root = prepare_task_root(root / current_id, forbidden_roots=boundaries)
-            request = TrialRequest(
-                attempt_id=current_id,
-                warmup=warmup,
-                trial_index=trial_index,
-                task_root=task_root,
-                implementation=implementation,
-                scenario=scenario,
+        task_root = prepare_task_root(root / attempt_id, forbidden_roots=boundaries)
+        request = TrialRequest(
+            attempt_id=attempt_id,
+            warmup=warmup,
+            trial_index=trial_index,
+            task_root=task_root,
+            implementation=implementation,
+            scenario=scenario,
+        )
+        record = driver.capture(request)
+        _validate_capture(request, record)
+        diagnostic = task_root / "diagnostic"
+        diagnostic.mkdir(mode=0o700, exist_ok=True)
+        (diagnostic / "attempt.json").write_text(
+            record.model_dump_json(indent=2) + "\n", encoding="utf-8"
+        )
+        attempts.append(record)
+        if record.failure is not None:
+            raise BaselineDriverError(
+                f"{record.attempt_id} failed with {record.failure.code}; "
+                f"retained at {diagnostic / 'attempt.json'}"
             )
-            record = driver.capture(request)
-            _validate_capture(request, record)
-            if record.replacement_of != replacement_of:
-                raise BaselineDriverError("driver returned invalid replacement lineage")
-            attempts.append(record)
-            if (
-                record.failure is None
-                or record.failure.code != "HOST_NOISE"
-                or capture_index == scenario.trials.host_noise_replacements
-            ):
-                break
-            replacement_of = current_id
-            current_id = f"{attempt_id}-replacement-{capture_index + 1}"
 
     evidence = driver.evidence()
     required_images = {

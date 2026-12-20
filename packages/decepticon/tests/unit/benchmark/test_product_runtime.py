@@ -266,7 +266,7 @@ def test_contract_images_resolve_to_unique_rendered_compose_references() -> None
         "quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12",
         "decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev",
     }
-    with pytest.raises(BaselineDriverError, match="no unique rendered"):
+    with pytest.raises(BaselineDriverError, match="exact rendered reference"):
         resolve_contract_images(
             {"decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev"},
             [
@@ -626,9 +626,7 @@ def test_cgroup_probe_binds_exact_outer_container_identity(tmp_path: Path) -> No
     owner_control = cgroup_root / owner_path.removeprefix("/")
     process_control = cgroup_root / process_path.removeprefix("/")
     process_control.mkdir(parents=True)
-    (owner_control / "cpu.stat").write_text(
-        "usage_usec 123\nuser_usec 100\nsystem_usec 23\n"
-    )
+    (owner_control / "cpu.stat").write_text("usage_usec 123\nuser_usec 100\nsystem_usec 23\n")
     (owner_control / "memory.current").write_text("4096\n")
     (process_control / "cpu.stat").write_text("usage_usec 7\n")
     (process_control / "memory.current").write_text("64\n")
@@ -2446,7 +2444,7 @@ def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) ->
 def test_product_driver_stops_outer_engine_when_stack_identity_is_rejected(
     tmp_path: Path,
 ) -> None:
-    class NestedEngine:
+    class NestedEngine(NestedDockerEngine):
         stopped = False
 
         def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:

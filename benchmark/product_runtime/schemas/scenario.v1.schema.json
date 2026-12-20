@@ -80,7 +80,7 @@
           "type": "integer"
         },
         "host_noise_replacements": {
-          "const": 1,
+          "const": 0,
           "title": "Host Noise Replacements",
           "type": "integer"
         },

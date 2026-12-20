@@ -56,6 +56,16 @@ class InstallItem(ContractModel):
     kind: Literal["launcher", "configuration", "service", "image"]
     id: str
     required: bool = True
+    runtime_reference: str | None = None
+
+    @model_validator(mode="after")
+    def exact_image_reference(self) -> InstallItem:
+        if self.kind == "image":
+            if self.runtime_reference is None or not self.runtime_reference.strip():
+                raise ValueError("image install item requires an exact runtime reference")
+        elif self.runtime_reference is not None:
+            raise ValueError("only image install items may define a runtime reference")
+        return self
 
 
 class ExcludedOwner(ContractModel):
@@ -137,7 +147,7 @@ class ScenarioTimings(ContractModel):
 class TrialPolicy(ContractModel):
     warmups: Literal[1]
     baseline: Literal[5]
-    host_noise_replacements: Literal[1]
+    host_noise_replacements: Literal[0]
     pairs: Literal[10]
     pair_order: Literal["alternating"]
 

@@ -19,7 +19,7 @@
   "trials": {
     "warmups": 1,
     "baseline": 5,
-    "host_noise_replacements": 1,
+    "host_noise_replacements": 0,
     "pairs": 10,
     "pair_order": "alternating"
   },

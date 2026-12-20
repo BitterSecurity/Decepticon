@@ -1,6 +1,6 @@
 # Product-runtime Stage 0 baseline
 
-Status: complete diagnostic passed; qualifying warm-up plus five trials pending
+Status: product behavior passed; corrected resource diagnostic and qualifying trials pending
 Grounding revision: `97d9caf508166ade41fe53314c0047daeec2c522`
 
 This Stage 0 harness freezes the Python/LangGraph product boundary, workload,
@@ -70,9 +70,10 @@ dedicated engine data, OpenShell and task-volume roots.
 
 Eligible attempts contain a fresh ownership inventory, closed correctness
 evidence, and every scenario phase in order. Comparisons use phase-qualified
-metrics, recorded idle noise bounds, and one retained host-noise replacement at
-most. A product failure invalidates the run instead of allowing later favorable
-trials to hide it.
+metrics and recorded idle noise bounds. The harness does not replace a failed
+attempt because it has no frozen, independently measured classifier that can
+separate host noise from product contention. Every failed attempt is retained
+and aborts the run instead of allowing later favorable trials to hide it.
 
 The driver keeps the TypeScript CLI PTY open, performs a deterministic red
 bash turn, switches to the separate plan/Soundwave thread, proves a durable
@@ -84,22 +85,26 @@ anti-coalescing gate. The replay endpoint emits streaming OpenAI-compatible
 tool-call chunks and matches declared stable request fields without allowing a
 live fallback.
 
-Diagnostic 39 completed the real 11-service product path and produced one
-eligible in-memory attempt: all 15 replay requests, all 11 correctness checks,
-all 29 metrics in seven ordered phases, MCP, resumer and both cleanup owners
-passed. The compact non-qualifying receipt is retained outside the repository at
+Diagnostic 39 completed the real 11-service product path, all 15 replay
+requests, all 11 correctness checks, MCP, resumer and both cleanup owners.
+Independent review then proved that its resource probe selected the outer
+container's `init` leaf instead of the owning `docker-<id>.scope`. Nested
+container siblings were therefore outside the measured subtree. Its 29 metric
+values and eligible flag are superseded and must not be used as a baseline.
+The compact non-qualifying receipt is retained outside the repository at
 `artifacts/stage0-diagnostics/boundary-39-metrics-passed/attempt.json`, SHA-256
 `03945da180a7582e6d26cc821372dc599e11f8a3194635326931d7eaf9f47f47`.
-It proves the final boundary but is not the qualifying baseline because it used
-diagnostic mode and contains only one warm-up-shaped attempt. The parent task
-must still record:
+It proves the product behavior boundary only. A live DIND topology probe after
+the review selected the exact scope ancestor and observed higher CPU and memory
+at that root than at the `init` leaf. The corrected harness must still repeat
+the complete diagnostic and the parent task must record:
 
 - exact launcher and image identities;
 - one retained warm-up and five eligible fresh trials;
 - canonical local artifact path and compact receipt hashes;
 - affected launcher tests and production-image build results;
 - a separate exact-head independent reproduction;
-- any failed/replacement attempt with reason, evidence reference, and lineage.
+- every failed attempt with reason, evidence reference, and cleanup state.
 
 Until those items exist, no baseline distribution or Rust/Quantum reduction
 claim is valid and the PR is not measurement-complete or merge-ready.

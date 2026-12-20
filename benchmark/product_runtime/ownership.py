@@ -130,7 +130,9 @@ def validate_live_identity(
         raise OwnershipError(f"process identity is unavailable: {owner.owner_id}") from exc
     if start_ticks != owner.pid_start_ticks:
         raise OwnershipError(f"PID identity changed: {owner.owner_id}")
-    if cgroup_path != cgroup.cgroup_path:
+    expected = PurePosixPath(cgroup.cgroup_path)
+    actual = PurePosixPath(cgroup_path)
+    if actual != expected and expected not in actual.parents:
         raise OwnershipError(f"cgroup identity changed: {owner.owner_id}")
 
 
@@ -152,13 +154,21 @@ def capture_cgroup_ownership(
         cgroup_path = _unified_cgroup((process_root / "cgroup").read_text(encoding="utf-8"))
     except OSError as exc:
         raise OwnershipError("container init identity is unavailable") from exc
-    if container_id not in cgroup_path:
-        raise OwnershipError("container cgroup does not contain the exact container identity")
+    expected_scope = f"docker-{container_id}.scope"
+    process_path = PurePosixPath(cgroup_path)
+    scope_matches = [
+        candidate
+        for candidate in (process_path, *process_path.parents)
+        if candidate.name == expected_scope
+    ]
+    if len(scope_matches) != 1:
+        raise OwnershipError("container cgroup has no unique exact scope ancestor")
+    owner_path = str(scope_matches[0])
     cgroup = CgroupOwner(
         owner_id="outer-engine",
         role="product",
         included=True,
-        cgroup_path=cgroup_path,
+        cgroup_path=owner_path,
         container_id=container_id,
     )
     process = ProcessOwner(

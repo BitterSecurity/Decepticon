@@ -38,6 +38,8 @@ from benchmark.product_runtime.evidence import (
     AttemptRecord,
     CorrectnessEvidence,
     EnvironmentProvenance,
+    FailureCode,
+    FailureRecord,
     ResolvedImage,
 )
 from benchmark.product_runtime.lifecycle import (
@@ -46,8 +48,14 @@ from benchmark.product_runtime.lifecycle import (
     StackEngine,
     StackIdentity,
     StackLifecycle,
+    StackLifecycleError,
 )
-from benchmark.product_runtime.measurement import CgroupProbe, PhaseMeasurementSession
+from benchmark.product_runtime.measurement import (
+    CgroupProbe,
+    MeasurementError,
+    PhaseMeasurementSession,
+)
+from benchmark.product_runtime.ownership import OwnershipError
 from benchmark.product_runtime.runner import (
     BaselineDriverError,
     DriverEvidence,
@@ -67,30 +75,18 @@ def canonical_request_sha256(request: dict[str, Any]) -> str:
 
 
 def resolve_contract_images(
-    contract_references: list[str], rendered_references: list[str]
+    contract_references: dict[str, str], rendered_references: list[str]
 ) -> dict[str, str]:
-    def aliases(reference: str) -> set[str]:
-        without_digest = reference.split("@", 1)[0]
-        final = without_digest.rsplit("/", 1)[-1]
-        without_tag = without_digest.rsplit(":", 1)[0] if ":" in final else without_digest
-        return {
-            reference,
-            without_digest,
-            without_tag,
-            without_digest.rsplit("/", 1)[-1],
-            without_tag.rsplit("/", 1)[-1],
-        }
-
     actual = sorted(set(rendered_references))
     if not contract_references or not actual:
         raise BaselineDriverError("image closure cannot be empty")
     resolved: dict[str, str] = {}
-    for contract_reference in contract_references:
-        expected = aliases(contract_reference)
-        candidates = [reference for reference in actual if expected & aliases(reference)]
+    for contract_reference, runtime_reference in contract_references.items():
+        candidates = [reference for reference in actual if reference == runtime_reference]
         if len(candidates) != 1:
             raise BaselineDriverError(
-                f"contract image has no unique rendered reference: {contract_reference}"
+                "contract image has no unique exact rendered reference: "
+                f"{contract_reference} -> {runtime_reference}"
             )
         resolved[contract_reference] = candidates[0]
     if len(set(resolved.values())) != len(resolved):
@@ -1132,13 +1128,7 @@ def probe_resumer_service(
 
 
 class ProductTrialDriver:
-    """Real, fail-closed host adapter for the Stage-0 product workload.
-
-    The landed slice qualifies source/host inputs, owns a nested engine and
-    Compose stack by immutable identity, then drives real serve/attach commands.
-    It intentionally fails closed before a receipt until public product oracles
-    and complete metric capture are implemented.
-    """
+    """Fail-closed host adapter for the complete Stage-0 product workload."""
 
     def __init__(
         self,
@@ -1250,11 +1240,13 @@ class ProductTrialDriver:
             or self._platform is None
         ):
             raise BaselineDriverError("environment capture requires a complete preflight")
-        image_references = [
-            item.id
-            for item in request.implementation.install_set
-            if item.kind == "image" and item.required
-        ]
+        image_references: dict[str, str] = {}
+        for item in request.implementation.install_set:
+            if item.kind != "image" or not item.required:
+                continue
+            if item.runtime_reference is None:
+                raise BaselineDriverError("required image has no runtime reference")
+            image_references[item.id] = item.runtime_reference
         resolved_references = resolve_contract_images(image_references, rendered_images)
         image_digests = self.nested_engine.image_digests(
             identity, list(resolved_references.values())
@@ -1556,7 +1548,10 @@ class ProductTrialDriver:
     def _quit_cli(session: PtySession) -> str:
         session.send_then_read_until(b"\x1b", "Enter send", timeout=10)
         session.submit("/quit", paint_timeout=1, require_paint=False)
-        return session.wait(timeout=30)
+        output = session.wait(timeout=30)
+        if session.returncode != 0:
+            raise BaselineDriverError(f"CLI quit exited with status {session.returncode}")
+        return output
 
     def _run_operational_smoke(
         self,
@@ -1706,59 +1701,142 @@ class ProductTrialDriver:
             "replay_requests": replay.requests,
         }
 
-    def capture(self, request: TrialRequest):
+    @staticmethod
+    def _failure_code(error: Exception) -> FailureCode:
+        message = str(error).lower()
+        if type(error).__name__ == "ValidationError":
+            return "PRECONDITION"
+        if isinstance(error, MeasurementError):
+            return "MEASUREMENT_INCOMPLETE"
+        if isinstance(error, OwnershipError):
+            return "OWNERSHIP_INCOMPLETE"
+        if isinstance(error, StackLifecycleError) and "cleanup" in message:
+            return "CLEANUP_INCOMPLETE"
+        if "replay" in message:
+            return "REPLAY_MISMATCH"
+        if "artifact" in message or "data integrity" in message:
+            return "DATA_INTEGRITY"
+        if "product workload failed" in message:
+            return "PRODUCT_BEHAVIOR"
+        return "PRODUCT_STARTUP"
+
+    def _failure_attempt(self, request: TrialRequest, error: Exception) -> AttemptRecord:
+        lifecycle_path = request.task_root / "diagnostic/lifecycle.json"
+        lifecycle = (
+            json.loads(lifecycle_path.read_text(encoding="utf-8"))
+            if lifecycle_path.is_file()
+            else {}
+        )
+        stack_clean = lifecycle.get("cleanup_complete") is True
+        engine_clean = lifecycle.get("engine_cleanup_complete") is True
+        cleanup_state = "incomplete"
+        if engine_clean:
+            cleanup_state = "preserved"
+        if stack_clean and engine_clean:
+            cleanup_state = "complete"
+        code = self._failure_code(error)
+        if cleanup_state != "complete":
+            code = "CLEANUP_INCOMPLETE"
+        return AttemptRecord(
+            attempt_id=request.attempt_id,
+            implementation=request.implementation.id,
+            warmup=request.warmup,
+            trial_index=request.trial_index,
+            eligible=False,
+            phases=[],
+            failure=FailureRecord(
+                code=code,
+                phase="capture",
+                retryable=False,
+                message=f"{type(error).__name__}: {error}",
+                evidence_ref="diagnostic/lifecycle.json",
+                cleanup_state=cleanup_state,
+            ),
+        )
+
+    def capture(self, request: TrialRequest) -> AttemptRecord:
+        try:
+            return self._capture(request)
+        except Exception as error:
+            return self._failure_attempt(request, error)
+
+    def _capture(self, request: TrialRequest) -> AttemptRecord:
         if self._preflight is None:
             raise BaselineDriverError("driver preflight must run before capture")
         diagnostic = request.task_root / "diagnostic"
         diagnostic.mkdir(mode=0o700)
         nested_identity = self.nested_engine.start(request.task_root, run_id=request.attempt_id)
-        token = uuid.uuid4().hex
-        home_path = request.task_root / "decepticon-home"
-        identity = StackIdentity(
-            run_id=f"stage0-{token[:16]}",
-            stack_name=f"stage0-{token[:8]}",
-            project=f"decepticon-stage0-{token[:8]}",
-            engagement=f"stage0-target-{token[:8]}",
-            home=home_path,
-            compose_files=(home_path / "docker-compose.yml",),
-            env_file=home_path / ".env",
-            expected_services=tuple(request.implementation.required_services),
-        )
-        stack_engine = self.stack_engine or LocalDockerStackEngine(
-            self.system.which("docker") or "docker", endpoint=nested_identity.endpoint
-        )
-        lifecycle = StackLifecycle(identity, stack_engine)
-
-        projection_receipt: WorkspaceProjectionReceipt | None = None
-
-        def project_inputs() -> None:
-            nonlocal projection_receipt
-            langgraph_id = select_langgraph_container(identity, stack_engine.discover(identity))
-            plan = identity.home / "workspace" / identity.engagement / "plan"
-            files = {
-                f"/workspace/plan/{name}": (plan / name).read_bytes()
-                for name in ("mission.md", "opplan.json")
-            }
-            outcome = self.nested_engine.project_workspace_inputs(
-                nested_identity, langgraph_id, files
+        try:
+            token = uuid.uuid4().hex
+            home_path = request.task_root / "decepticon-home"
+            identity = StackIdentity(
+                run_id=f"stage0-{token[:16]}",
+                stack_name=f"stage0-{token[:8]}",
+                project=f"decepticon-stage0-{token[:8]}",
+                engagement=f"stage0-target-{token[:8]}",
+                home=home_path,
+                compose_files=(home_path / "docker-compose.yml",),
+                env_file=home_path / ".env",
+                expected_services=tuple(request.implementation.required_services),
             )
-            (diagnostic / "workspace-projection.json").write_text(
-                outcome.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            stack_engine = self.stack_engine or LocalDockerStackEngine(
+                self.system.which("docker") or "docker", endpoint=nested_identity.endpoint
             )
-            projection_receipt = register_projection(lifecycle, outcome, langgraph_id, files)
+            lifecycle = StackLifecycle(identity, stack_engine)
 
-        replay = StrictReplayServer(
-            stage0_replay_steps(request.scenario),
-            host=nested_identity.host_gateway,
-            diagnostic=request.task_root / "diagnostic" / "replay-requests.jsonl",
-            before_first_response=project_inputs,
-        )
-        measurement: PhaseMeasurementSession | None = None
-        phase_records = None
-        oracles: dict[str, Any] | None = None
-        rendered_images: list[str] = []
-        cleanup_complete = False
-        engine_cleanup_complete = False
+            projection_receipt: WorkspaceProjectionReceipt | None = None
+
+            def project_inputs() -> None:
+                nonlocal projection_receipt
+                langgraph_id = select_langgraph_container(identity, stack_engine.discover(identity))
+                plan = identity.home / "workspace" / identity.engagement / "plan"
+                files = {
+                    f"/workspace/plan/{name}": (plan / name).read_bytes()
+                    for name in ("mission.md", "opplan.json")
+                }
+                outcome = self.nested_engine.project_workspace_inputs(
+                    nested_identity, langgraph_id, files
+                )
+                (diagnostic / "workspace-projection.json").write_text(
+                    outcome.model_dump_json(indent=2) + "\n", encoding="utf-8"
+                )
+                projection_receipt = register_projection(lifecycle, outcome, langgraph_id, files)
+
+            replay = StrictReplayServer(
+                stage0_replay_steps(request.scenario),
+                host=nested_identity.host_gateway,
+                diagnostic=request.task_root / "diagnostic" / "replay-requests.jsonl",
+                before_first_response=project_inputs,
+            )
+            measurement: PhaseMeasurementSession | None = None
+            phase_records = None
+            oracles: dict[str, Any] | None = None
+            rendered_images: list[str] = []
+            cleanup_complete = False
+            engine_cleanup_complete = False
+        except BaseException as error:
+            engine_cleanup_complete = False
+            try:
+                self.nested_engine.stop(nested_identity)
+                engine_cleanup_complete = True
+            finally:
+                (diagnostic / "lifecycle.json").write_text(
+                    json.dumps(
+                        {
+                            "identity": None,
+                            "cleanup_complete": True,
+                            "engine_cleanup_complete": engine_cleanup_complete,
+                            "blocker": f"{type(error).__name__}: {error}",
+                            "owned_resources": [],
+                            "shared_start_mode": "clients/launcher/cmd/start.go:runStartMode",
+                        },
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            raise
         try:
             measurement = self._measurement(nested_identity, request.scenario)
             replay.start()
@@ -1872,6 +1950,12 @@ class ProductTrialDriver:
                                 compose_env,
                                 diagnostic,
                             )
+                        preflight_payload = json.loads(preflight_path.read_text(encoding="utf-8"))
+                        preflight_payload["product_started"] = True
+                        preflight_path.write_text(
+                            json.dumps(preflight_payload, indent=2, sort_keys=True) + "\n",
+                            encoding="utf-8",
+                        )
                         self.sleep(request.scenario.timings.stabilize_seconds)
                         with measurement.phase("idle"):
                             self.sleep(request.scenario.timings.idle_seconds)

@@ -85,6 +85,18 @@
           "default": true,
           "title": "Required",
           "type": "boolean"
+        },
+        "runtime_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runtime Reference"
         }
       },
       "required": [
