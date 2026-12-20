@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- test\(backup\): verify all four V1 restore combinations ([PR #1690](https://github.com/BitterSecurity/Decepticon/pull/1690)).
 - feat\(quantum\): record artifact mutations in the coordinator checkpoint ([PR #1676](https://github.com/BitterSecurity/Decepticon/pull/1676)).
 - fix\(launcher\): reject authorization claims without enforced scope ([PR #1686](https://github.com/BitterSecurity/Decepticon/pull/1686)).
 - fix\(desktop\): show compact theme labels in forced colors ([PR #1685](https://github.com/BitterSecurity/Decepticon/pull/1685)).
