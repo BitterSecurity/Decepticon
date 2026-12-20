@@ -100,6 +100,22 @@ def _matches_replay(step: ReplayStep, request: dict[str, Any], digest: str) -> b
     )
 
 
+def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
+    messages = request.get("messages")
+    content_kinds = []
+    if isinstance(messages, list):
+        content_kinds = [
+            type(message.get("content")).__name__
+            for message in messages
+            if isinstance(message, dict) and "content" in message
+        ]
+    return {
+        "content_kinds": content_kinds,
+        "tool_names": sorted(_tool_names(request)),
+        "user_text": _user_text(request),
+    }
+
+
 RED_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Call the bash tool exactly once with command "
     "printf 'stage0-v1\\n' > stage0-artifact.txt, then report the completion marker "
@@ -193,14 +209,40 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
 
 
 class StrictReplayServer:
-    def __init__(self, steps: list[ReplayStep], *, host: str = "127.0.0.1") -> None:
+    def __init__(
+        self,
+        steps: list[ReplayStep],
+        *,
+        host: str = "127.0.0.1",
+        diagnostic: Path | None = None,
+    ) -> None:
         self._steps = tuple(steps)
         self._host = host
         self._cursor = 0
         self._lock = threading.Lock()
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
+        self._diagnostic = diagnostic
         self.requests: list[dict[str, Any]] = []
+
+    def _record_request(
+        self,
+        *,
+        digest: str,
+        request: dict[str, Any],
+        matched: bool,
+    ) -> dict[str, Any]:
+        summary = _request_summary(request)
+        if self._diagnostic is not None:
+            record = {
+                **summary,
+                "matched": matched,
+                "request_sha256": digest,
+                "step": self._cursor,
+            }
+            with self._diagnostic.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(record, sort_keys=True) + "\n")
+        return summary
 
     @property
     def consumed_steps(self) -> int:
@@ -298,15 +340,27 @@ class StrictReplayServer:
                 with fixture._lock:
                     fixture.requests.append({"request_sha256": digest, "request": request})
                     if fixture._cursor >= len(fixture._steps):
+                        fixture._record_request(
+                            digest=digest,
+                            request=request,
+                            matched=False,
+                        )
                         self._send(409, {"error": {"message": "replay_exhausted"}})
                         return
                     step = fixture._steps[fixture._cursor]
-                    if not _matches_replay(step, request, digest):
+                    matched = _matches_replay(step, request, digest)
+                    observed = fixture._record_request(
+                        digest=digest,
+                        request=request,
+                        matched=matched,
+                    )
+                    if not matched:
                         self._send(
                             409,
                             {
                                 "error": {
                                     "message": "replay_request_mismatch",
+                                    "observed": observed,
                                     "observed_sha256": digest,
                                 }
                             },
@@ -888,7 +942,9 @@ class ProductTrialDriver:
         diagnostic.mkdir(mode=0o700)
         nested_identity = self.nested_engine.start(request.task_root, run_id=request.attempt_id)
         replay = StrictReplayServer(
-            stage0_replay_steps(request.scenario), host=nested_identity.host_gateway
+            stage0_replay_steps(request.scenario),
+            host=nested_identity.host_gateway,
+            diagnostic=request.task_root / "diagnostic" / "replay-requests.jsonl",
         )
         try:
             replay.start()
