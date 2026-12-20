@@ -1,0 +1,1602 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from benchmark.product_runtime.cli import (
+    DoctorError,
+    SourceRevision,
+    doctor,
+    validate_source_revision,
+)
+from benchmark.product_runtime.cli import main as cli_main
+from benchmark.product_runtime.contracts import (
+    ImplementationContract,
+    ScenarioContract,
+    load_implementation,
+    load_scenario,
+    validate_source_anchors,
+)
+from benchmark.product_runtime.driver import (
+    ProductTrialDriver,
+    ReplayStep,
+    StrictReplayServer,
+    _launcher_pty_command,
+    canonical_request_sha256,
+)
+from benchmark.product_runtime.engine import (
+    DIND_IMAGE,
+    DIND_IMAGE_DIGEST,
+    NestedDockerEngine,
+    NestedEngineIdentity,
+)
+from benchmark.product_runtime.evidence import (
+    ArtifactKind,
+    ArtifactRecord,
+    AttemptRecord,
+    CorrectnessEvidence,
+    EnvironmentProvenance,
+    EvidenceError,
+    FailureRecord,
+    FileBackupSubcheck,
+    PhaseMetricRecord,
+    ResolvedImage,
+    RunManifest,
+    finalize_run,
+    summarize_baseline,
+    verify_run,
+)
+from benchmark.product_runtime.lifecycle import (
+    EngineResource,
+    HostProcessIdentity,
+    IsolatedDaemonLifecycle,
+    StackIdentity,
+    StackLifecycle,
+    StackLifecycleError,
+)
+from benchmark.product_runtime.metrics import (
+    ComparisonError,
+    MetricValue,
+    NoiseBound,
+    PairObservation,
+    PhaseName,
+    ResourceSample,
+    allocated_bytes,
+    counter_delta,
+    elapsed_delta,
+    evaluate_comparison,
+    peak_rss,
+)
+from benchmark.product_runtime.ownership import (
+    CgroupOwner,
+    OwnerIdentity,
+    OwnershipError,
+    OwnershipInventory,
+    validate_live_identity,
+    validate_ownership,
+)
+from benchmark.product_runtime.runner import (
+    BaselineDriverError,
+    DriverEvidence,
+    DriverPreflight,
+    TrialRequest,
+    UnsafeTaskRootError,
+    prepare_task_root,
+    run_baseline,
+)
+from benchmark.product_runtime.schema import schema_documents
+
+ROOT = Path(__file__).resolve().parents[5]
+IMPLEMENTATION = ROOT / "benchmark/product_runtime/implementations/python-langgraph.v1.json"
+SCENARIO = ROOT / "benchmark/product_runtime/scenarios/stage0-v1.json"
+EXPECTED_SERVICES = (
+    "postgres",
+    "litellm",
+    "neo4j",
+    "sandbox",
+    "langgraph",
+    "cli",
+    "openshell-gateway-init",
+    "openshell-public-web-image",
+    "openshell-gateway",
+    "skillogy",
+    "time-window-resumer",
+)
+EXPECTED_IMAGES = (
+    "postgres:17-alpine",
+    "decepticon-litellm",
+    "neo4j:5.26.28-community",
+    "decepticon-sandbox",
+    "decepticon-langgraph",
+    "decepticon-cli",
+    "quay.io/ai-openshell/gateway",
+    "decepticon-public-web:local",
+    "decepticon-skillogy",
+)
+
+ARTIFACT_PAYLOADS = {
+    "artifacts/ownership.json": b"[]\n",
+    "artifacts/samples.jsonl": b'{"rss_bytes": 100}\n',
+    "artifacts/events.jsonl": b'{"event": "complete"}\n',
+    "artifacts/logs/driver.log": b"complete\n",
+    "artifacts/environment.json": b'{"cgroup": "v2"}\n',
+}
+
+
+def artifact_records() -> list[ArtifactRecord]:
+    kinds: dict[str, ArtifactKind] = {
+        "artifacts/ownership.json": "ownership",
+        "artifacts/samples.jsonl": "samples",
+        "artifacts/events.jsonl": "events",
+        "artifacts/logs/driver.log": "log",
+        "artifacts/environment.json": "environment",
+    }
+    return [
+        ArtifactRecord(
+            path=path,
+            kind=kinds[path],
+            sha256=hashlib.sha256(payload).hexdigest(),
+            size_bytes=len(payload),
+        )
+        for path, payload in ARTIFACT_PAYLOADS.items()
+    ]
+
+
+def environment_provenance() -> EnvironmentProvenance:
+    return EnvironmentProvenance(
+        os_name="Linux",
+        kernel_release="test",
+        architecture="x86_64",
+        docker_server="test",
+        docker_compose="test",
+        cgroup_version="v2",
+        launcher_path="/tmp/decepticon",
+        launcher_sha256="c" * 64,
+        engine_mode="dedicated_per_attempt",
+        engine_data_root="/tmp/stage0-engines",
+        docker_endpoint="unix:///tmp/stage0-engines/docker.sock",
+        resolved_images=[
+            ResolvedImage(reference=reference, digest=f"sha256:{index:064x}")
+            for index, reference in enumerate(EXPECTED_IMAGES, start=1)
+        ],
+    )
+
+
+def ownership_provenance() -> OwnershipInventory:
+    return OwnershipInventory(
+        cgroups=[
+            CgroupOwner(
+                owner_id="langgraph-cgroup",
+                role="product",
+                included=True,
+                cgroup_path="/stage0/langgraph",
+            )
+        ],
+        processes=[
+            OwnerIdentity(
+                owner_id="langgraph",
+                role="product",
+                included=True,
+                cgroup_id="langgraph-cgroup",
+                pid=101,
+                pid_start_ticks=500,
+            )
+        ],
+    )
+
+
+def test_shipped_contracts_cover_current_default_owners() -> None:
+    implementation = load_implementation(IMPLEMENTATION)
+    scenario = load_scenario(SCENARIO)
+
+    assert implementation.source_commit == "a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b"
+    assert {path.id: path.role for path in implementation.paths} == {
+        "cli-start": "agent_execution",
+        "cli-attach": "control_adapter",
+        "service-serve": "control_adapter",
+        "mcp-stdio": "control_adapter",
+        "langgraph-api": "state_owner",
+        "time-window-resumer": "support_service",
+        "desktop-work-shell": "preview_work_shell",
+        "quantum-preview": "preview_work_shell",
+    }
+    assert implementation.required_services == list(EXPECTED_SERVICES)
+    assert {item.id for item in implementation.install_set if item.kind == "service"} == set(
+        EXPECTED_SERVICES
+    )
+    assert scenario.timings.stabilize_seconds == 30
+    assert scenario.timings.idle_seconds == 60
+    assert scenario.trials.warmups == 1
+    assert scenario.trials.baseline == 5
+    assert scenario.trials.host_noise_replacements == 1
+    assert scenario.trials.pairs == 10
+
+
+def test_contracts_reject_unknown_fields() -> None:
+    implementation = json.loads(IMPLEMENTATION.read_text())
+    implementation["optimistic"] = True
+    with pytest.raises(ValidationError, match="optimistic"):
+        ImplementationContract.model_validate(implementation)
+
+    scenario = json.loads(SCENARIO.read_text())
+    scenario["timings"]["quietly_skip_idle"] = True
+    with pytest.raises(ValidationError, match="quietly_skip_idle"):
+        ScenarioContract.model_validate(scenario)
+
+
+def test_contracts_reject_incomplete_product_boundary_or_workload() -> None:
+    implementation = json.loads(IMPLEMENTATION.read_text())
+    implementation["paths"] = [
+        path for path in implementation["paths"] if path["id"] != "time-window-resumer"
+    ]
+    with pytest.raises(ValidationError, match="supported product paths"):
+        ImplementationContract.model_validate(implementation)
+
+    scenario = json.loads(SCENARIO.read_text())
+    scenario["phases"].remove("interrupt_resume")
+    with pytest.raises(ValidationError, match="ordered phase list"):
+        ScenarioContract.model_validate(scenario)
+
+
+def test_every_implementation_requires_the_supported_product_boundary() -> None:
+    implementation = json.loads(IMPLEMENTATION.read_text())
+    implementation.update(
+        {
+            "id": "rust-quantum",
+            "execution_owner": {
+                "kind": "rust-quantum",
+                "expected_executable": "decepticon-quantum-server",
+            },
+            "paths": [],
+            "required_services": [],
+            "install_set": [],
+        }
+    )
+
+    with pytest.raises(ValidationError, match="supported product paths"):
+        ImplementationContract.model_validate(implementation)
+
+
+def test_source_anchors_resolve_on_grounding_revision() -> None:
+    implementation = load_implementation(IMPLEMENTATION)
+
+    validated = validate_source_anchors(implementation, ROOT)
+
+    assert validated == len(implementation.source_anchors)
+
+
+def test_prepare_task_root_accepts_only_new_isolated_absolute_directory(tmp_path: Path) -> None:
+    output = tmp_path / "new-run"
+
+    prepared = prepare_task_root(output, forbidden_roots=[ROOT, Path.home()])
+
+    assert prepared == output.resolve()
+    assert prepared.is_dir()
+    assert prepared.stat().st_mode & 0o777 == 0o700
+
+    with pytest.raises(UnsafeTaskRootError):
+        prepare_task_root(output, forbidden_roots=[ROOT, Path.home()])
+    with pytest.raises(UnsafeTaskRootError):
+        prepare_task_root(Path("relative"), forbidden_roots=[ROOT, Path.home()])
+
+
+def test_prepare_task_root_rejects_forbidden_descendant_and_symlink(tmp_path: Path) -> None:
+    forbidden = tmp_path / "engagement"
+    forbidden.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(forbidden, target_is_directory=True)
+
+    with pytest.raises(UnsafeTaskRootError):
+        prepare_task_root(forbidden / "measurement", forbidden_roots=[forbidden])
+    with pytest.raises(UnsafeTaskRootError):
+        prepare_task_root(link / "measurement", forbidden_roots=[ROOT, Path.home()])
+
+
+def test_ownership_uses_exact_identity_and_excludes_decoys() -> None:
+    ownership = OwnershipInventory(
+        cgroups=[
+            CgroupOwner(
+                owner_id="langgraph-cgroup",
+                role="product",
+                included=True,
+                cgroup_path="/decepticon/trial/langgraph",
+                container_id="a" * 64,
+            ),
+            CgroupOwner(
+                owner_id="decoy-cgroup",
+                role="controlled_external",
+                included=False,
+                cgroup_path="/unrelated/decepticon",
+            ),
+        ],
+        processes=[
+            OwnerIdentity(
+                owner_id="langgraph-main",
+                role="product",
+                included=True,
+                cgroup_id="langgraph-cgroup",
+                pid=101,
+                pid_start_ticks=500,
+            ),
+            OwnerIdentity(
+                owner_id="langgraph-worker",
+                role="product",
+                included=True,
+                cgroup_id="langgraph-cgroup",
+                pid=103,
+                pid_start_ticks=502,
+            ),
+            OwnerIdentity(
+                owner_id="decoy-process",
+                role="controlled_external",
+                included=False,
+                cgroup_id="decoy-cgroup",
+                pid=102,
+                pid_start_ticks=501,
+            ),
+        ],
+    )
+
+    validated = validate_ownership(ownership)
+
+    assert [owner.owner_id for owner in validated.processes if owner.included] == [
+        "langgraph-main",
+        "langgraph-worker",
+    ]
+
+
+def test_ownership_rejects_duplicate_and_overlapping_included_cgroups() -> None:
+    duplicate = CgroupOwner(
+        owner_id="same",
+        role="product",
+        included=True,
+        cgroup_path="/decepticon/a",
+    )
+    with pytest.raises(ValidationError, match="owner_id"):
+        OwnershipInventory(cgroups=[duplicate, duplicate], processes=[])
+
+    child = duplicate.model_copy(update={"owner_id": "child", "cgroup_path": "/decepticon/a/child"})
+    with pytest.raises(ValidationError, match="overlap"):
+        OwnershipInventory(cgroups=[duplicate, child], processes=[])
+
+    other = child.model_copy(update={"owner_id": "other", "cgroup_path": "/decepticon/b"})
+    reused = [
+        OwnerIdentity(
+            owner_id="first",
+            role="product",
+            included=True,
+            cgroup_id="same",
+            pid=101,
+            pid_start_ticks=500,
+        ),
+        OwnerIdentity(
+            owner_id="second",
+            role="product",
+            included=True,
+            cgroup_id="other",
+            pid=101,
+            pid_start_ticks=500,
+        ),
+    ]
+    with pytest.raises(ValidationError, match="process identity"):
+        OwnershipInventory(cgroups=[duplicate, other], processes=reused)
+
+
+def test_live_identity_rejects_pid_reuse_and_cgroup_drift(tmp_path: Path) -> None:
+    proc = tmp_path / "proc"
+    process = proc / "101"
+    process.mkdir(parents=True)
+    stat_fields = ["S", *(["0"] * 18), "500"]
+    (process / "stat").write_text(f"101 (decepticon worker) {' '.join(stat_fields)}\n")
+    (process / "cgroup").write_text("0::/decepticon/trial/langgraph\n")
+    cgroup = CgroupOwner(
+        owner_id="langgraph-cgroup",
+        role="product",
+        included=True,
+        cgroup_path="/decepticon/trial/langgraph",
+    )
+    owner = OwnerIdentity(
+        owner_id="langgraph",
+        role="product",
+        included=True,
+        cgroup_id="langgraph-cgroup",
+        pid=101,
+        pid_start_ticks=500,
+    )
+
+    validate_live_identity(owner, cgroup, proc_root=proc)
+
+    stat_fields[-1] = "501"
+    (process / "stat").write_text(f"101 (decepticon worker) {' '.join(stat_fields)}\n")
+    with pytest.raises(OwnershipError, match="PID identity"):
+        validate_live_identity(owner, cgroup, proc_root=proc)
+
+
+def test_counter_delta_is_explicitly_invalid_on_missing_or_reset_counter() -> None:
+    assert counter_delta(100, 145, unit="usec").model_dump() == {
+        "status": "valid",
+        "unit": "usec",
+        "value": 45,
+        "reason_code": None,
+    }
+    missing = counter_delta(None, 145, unit="usec")
+    reset = counter_delta(145, 100, unit="usec")
+
+    assert missing.status == "invalid"
+    assert missing.value is None
+    assert missing.reason_code == "missing_counter"
+    assert reset.status == "invalid"
+    assert reset.value is None
+    assert reset.reason_code == "counter_reset"
+
+
+def test_elapsed_delta_is_explicitly_invalid_on_missing_or_reversed_boundary() -> None:
+    assert elapsed_delta(10, 25).model_dump() == {
+        "status": "valid",
+        "unit": "ns",
+        "value": 15,
+        "reason_code": None,
+    }
+    assert elapsed_delta(None, 25).reason_code == "missing_boundary"
+    assert elapsed_delta(25, 10).reason_code == "non_monotonic_boundary"
+
+
+def test_peak_rss_rejects_sample_gap_and_missing_owner() -> None:
+    samples = [
+        ResourceSample(ts_monotonic_ns=0, rss_bytes={"langgraph": 100, "cli": 20}),
+        ResourceSample(ts_monotonic_ns=100_000_000, rss_bytes={"langgraph": 120, "cli": 25}),
+    ]
+    peak = peak_rss(samples, expected_owners={"langgraph", "cli"}, maximum_gap_ns=200_000_000)
+    assert peak.status == "valid"
+    assert peak.value == 145
+
+    gap = peak_rss(samples, expected_owners={"langgraph", "cli"}, maximum_gap_ns=50_000_000)
+    missing = peak_rss(
+        [ResourceSample(ts_monotonic_ns=0, rss_bytes={"langgraph": 100})],
+        expected_owners={"langgraph", "cli"},
+        maximum_gap_ns=200_000_000,
+    )
+    assert gap.reason_code == "sample_gap"
+    assert missing.reason_code == "missing_owner"
+
+
+def test_allocated_bytes_deduplicates_hard_links(tmp_path: Path) -> None:
+    source = tmp_path / "payload"
+    source.write_bytes(b"x" * 4096)
+    linked = tmp_path / "linked"
+    linked.hardlink_to(source)
+
+    measured = allocated_bytes([tmp_path])
+
+    assert measured.status == "valid"
+    assert measured.value == source.stat().st_blocks * 512
+
+
+def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) -> None:
+    class Docker:
+        def __init__(self) -> None:
+            self.commands: list[list[str]] = []
+            self.container_id = "a" * 64
+
+        def run(self, command: list[str]) -> str:
+            self.commands.append(command)
+            if command[1] == "run":
+                return self.container_id
+            if command[1] == "inspect":
+                return f"{self.container_id} true stage0-test"
+            if command[1] == "exec":
+                return ""
+            if command[1:4] == ["--host", f"unix://{tmp_path}/socket/docker.sock", "info"]:
+                return "29.1.3"
+            if command[1:3] == ["rm", "--force"]:
+                return self.container_id
+            raise AssertionError(f"unexpected command: {command}")
+
+    docker = Docker()
+    engine = NestedDockerEngine(docker=docker)
+    identity = engine.start(tmp_path, run_id="stage0-test")
+
+    assert identity.container_id == "a" * 64
+    assert identity.endpoint == f"unix://{tmp_path}/socket/docker.sock"
+    assert identity.data_root == tmp_path / "engine-data"
+    assert identity.openshell_root == tmp_path / "openshell"
+    run = docker.commands[0]
+    assert f"{DIND_IMAGE}@{DIND_IMAGE_DIGEST}" in run
+    assert "type=bind,src=" + str(tmp_path / "engine-data") + ",dst=/var/lib/docker" in run
+    assert "type=bind,src=" + str(tmp_path / "openshell") + ",dst=/var/lib/openshell" in run
+    assert "type=bind,src=" + str(tmp_path) + ",dst=" + str(tmp_path) in run
+    assert "--host=unix:///var/run/docker.sock" in run
+
+    engine.stop(identity)
+    assert docker.commands[-1] == ["docker", "rm", "--force", "a" * 64]
+
+
+def valid_metric(value: int, unit: str = "bytes") -> MetricValue:
+    return MetricValue(status="valid", unit=unit, value=value, reason_code=None)
+
+
+def phase_metric_records(offset: int = 0) -> list[PhaseMetricRecord]:
+    return [
+        PhaseMetricRecord(
+            phase="startup",
+            metrics={
+                "cpu_usec": valid_metric(50 + offset, "usec"),
+                "peak_rss_bytes": valid_metric(500 + offset),
+                "runtime_disk_bytes": valid_metric(1000 + offset),
+                "installed_bytes": valid_metric(2500 + offset),
+                "elapsed_ns": valid_metric(1500 + offset, "ns"),
+            },
+        ),
+        PhaseMetricRecord(
+            phase="idle",
+            metrics={
+                "idle_cpu_usec": valid_metric(10 + offset, "usec"),
+                "idle_rss_bytes": valid_metric(500 + offset),
+                "runtime_disk_bytes": valid_metric(1000 + offset),
+                "elapsed_ns": valid_metric(1000 + offset, "ns"),
+            },
+        ),
+        *[
+            PhaseMetricRecord(
+                phase=phase,
+                metrics={
+                    "cpu_usec": valid_metric(100 + offset, "usec"),
+                    "peak_rss_bytes": valid_metric(1000 + offset),
+                    "runtime_disk_bytes": valid_metric(2000 + offset),
+                    "elapsed_ns": valid_metric(3000 + offset, "ns"),
+                },
+            )
+            for phase in (
+                "existing_data_read",
+                "representative_task",
+                "interrupt_resume",
+                "mcp_resumer_smoke",
+                "shutdown",
+            )
+        ],
+    ]
+
+
+def attempt(
+    attempt_id: str,
+    *,
+    warmup: bool,
+    trial_index: int | None,
+    eligible: bool = True,
+    failure: FailureRecord | None = None,
+    replacement_of: str | None = None,
+    offset: int = 0,
+) -> AttemptRecord:
+    return AttemptRecord(
+        attempt_id=attempt_id,
+        implementation="python-langgraph",
+        warmup=warmup,
+        trial_index=trial_index,
+        eligible=eligible,
+        replacement_of=replacement_of,
+        failure=failure,
+        ownership=ownership_provenance() if eligible else None,
+        phases=phase_metric_records(offset),
+        correctness=CorrectnessEvidence(
+            history=True,
+            tool_call=True,
+            artifact=True,
+            interrupt=True,
+            reattach=True,
+            resume=True,
+            mcp=True,
+            resumer=True,
+            shutdown=True,
+            ownership=True,
+            data_integrity=True,
+        ),
+    )
+
+
+def baseline_manifest(attempts: list[AttemptRecord]) -> RunManifest:
+    return RunManifest(
+        run_id="stage0-test",
+        grounding_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+        source_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+        source_dirty=False,
+        source_delta_paths=[],
+        implementation_id="python-langgraph",
+        scenario_id="stage0-v1",
+        implementation_sha256="a" * 64,
+        scenario_sha256="b" * 64,
+        environment=environment_provenance(),
+        artifacts=artifact_records(),
+        attempts=attempts,
+        file_backup=FileBackupSubcheck(status="pass", satisfies_whole_product=False),
+        whole_product_complete=False,
+    )
+
+
+def test_baseline_summary_requires_one_warmup_and_five_eligible_trials() -> None:
+    attempts = [attempt("warmup-1", warmup=True, trial_index=None)] + [
+        attempt(f"trial-{index}", warmup=False, trial_index=index, offset=index)
+        for index in range(1, 6)
+    ]
+
+    summary = summarize_baseline(baseline_manifest(attempts))
+
+    assert summary["claim_scope"] == "python_langgraph_baseline_only"
+    assert summary["warmup_count"] == 1
+    assert summary["eligible_trial_ids"] == [f"trial-{index}" for index in range(1, 6)]
+    task_cpu = summary["metrics"]["representative_task.cpu_usec"]
+    assert task_cpu["values"] == [101, 102, 103, 104, 105]
+    assert task_cpu["median"] == 103
+    assert summary["whole_product_complete"] is False
+    assert summary["file_backup_satisfies_whole_product"] is False
+
+    with pytest.raises(EvidenceError, match="five eligible"):
+        summarize_baseline(baseline_manifest(attempts[:-1]))
+
+    missing_phase = attempts[-1].model_copy(update={"phases": attempts[-1].phases[:-1]})
+    with pytest.raises(ValidationError, match="every phase"):
+        AttemptRecord.model_validate(missing_phase.model_dump())
+
+
+def test_eligible_attempt_rejects_placeholder_correctness() -> None:
+    payload = attempt(
+        "trial-1",
+        warmup=False,
+        trial_index=1,
+    ).model_dump(mode="json")
+    payload["correctness"] = {"placeholder": True}
+
+    with pytest.raises(ValidationError, match="correctness"):
+        AttemptRecord.model_validate(payload)
+
+
+def test_product_failure_cannot_be_hidden_by_five_later_successes() -> None:
+    product_failure = AttemptRecord(
+        attempt_id="trial-1-product-failure",
+        implementation="python-langgraph",
+        warmup=False,
+        trial_index=1,
+        eligible=False,
+        failure=FailureRecord(
+            code="PRODUCT_BEHAVIOR",
+            phase="representative_task",
+            retryable=False,
+            message="tool result did not match",
+            evidence_ref="artifacts/events.jsonl",
+            cleanup_state="complete",
+        ),
+        phases=[],
+        correctness=None,
+    )
+    attempts = [attempt("warmup-1", warmup=True, trial_index=None), product_failure]
+    attempts.extend(
+        attempt(f"trial-{index}", warmup=False, trial_index=index, offset=index)
+        for index in range(1, 6)
+    )
+
+    with pytest.raises(EvidenceError, match="product failure"):
+        summarize_baseline(baseline_manifest(attempts))
+
+
+def test_only_host_noise_can_be_replaced_and_lineage_is_preserved() -> None:
+    host_noise = FailureRecord(
+        code="HOST_NOISE",
+        phase="idle",
+        retryable=True,
+        message="unrelated CPU burst",
+        evidence_ref="events.jsonl#12",
+        cleanup_state="preserved",
+    )
+    failed = attempt(
+        "trial-noisy",
+        warmup=False,
+        trial_index=1,
+        eligible=False,
+        failure=host_noise,
+    )
+    replacements = [
+        attempt("trial-1", warmup=False, trial_index=1, replacement_of="trial-noisy"),
+        *[attempt(f"trial-{index}", warmup=False, trial_index=index) for index in range(2, 6)],
+    ]
+    manifest = baseline_manifest(
+        [attempt("warmup-1", warmup=True, trial_index=None), failed, *replacements]
+    )
+    assert summarize_baseline(manifest)["failed_attempt_ids"] == ["trial-noisy"]
+
+    product_failure = host_noise.model_copy(update={"code": "PRODUCT_BEHAVIOR", "retryable": False})
+    invalid = failed.model_copy(update={"failure": product_failure})
+    with pytest.raises(EvidenceError, match="product failure"):
+        summarize_baseline(
+            baseline_manifest(
+                [attempt("warmup-1", warmup=True, trial_index=None), invalid, *replacements]
+            )
+        )
+
+
+def test_evidence_is_write_once_and_digest_verification_detects_tamper(tmp_path: Path) -> None:
+    manifest = baseline_manifest(
+        [attempt("warmup-1", warmup=True, trial_index=None)]
+        + [attempt(f"trial-{index}", warmup=False, trial_index=index) for index in range(1, 6)]
+    )
+
+    run_dir = finalize_run(tmp_path, manifest, artifact_payloads=ARTIFACT_PAYLOADS)
+
+    verified = verify_run(run_dir)
+    assert verified.run_id == manifest.run_id
+    with pytest.raises(EvidenceError, match="already exists"):
+        finalize_run(tmp_path, manifest, artifact_payloads=ARTIFACT_PAYLOADS)
+
+    hashes = (run_dir / "sha256sums.txt").read_text()
+    (run_dir / "sha256sums.txt").write_text("")
+    with pytest.raises(EvidenceError, match="inventory"):
+        verify_run(run_dir)
+    (run_dir / "sha256sums.txt").write_text(hashes)
+
+    (run_dir / "manifest.json").write_text("{}\n")
+    with pytest.raises(EvidenceError, match="digest"):
+        verify_run(run_dir)
+
+
+def test_verify_rejects_missing_extra_symlink_and_tampered_raw_artifacts(
+    tmp_path: Path,
+) -> None:
+    attempts = [attempt("warmup-1", warmup=True, trial_index=None)] + [
+        attempt(f"trial-{index}", warmup=False, trial_index=index) for index in range(1, 6)
+    ]
+
+    def capture(run_id: str) -> Path:
+        manifest = baseline_manifest(attempts).model_copy(update={"run_id": run_id})
+        parent = tmp_path / run_id
+        parent.mkdir()
+        return finalize_run(parent, manifest, artifact_payloads=ARTIFACT_PAYLOADS)
+
+    missing = capture("missing")
+    (missing / "artifacts/events.jsonl").unlink()
+    with pytest.raises(EvidenceError, match="missing"):
+        verify_run(missing)
+
+    extra = capture("extra")
+    (extra / "artifacts/extra.log").write_text("not inventoried\n")
+    with pytest.raises(EvidenceError, match="extra"):
+        verify_run(extra)
+
+    linked = capture("linked")
+    (linked / "artifacts/link.log").symlink_to("logs/driver.log")
+    with pytest.raises(EvidenceError, match="symlink"):
+        verify_run(linked)
+
+    tampered = capture("tampered")
+    (tampered / "artifacts/samples.jsonl").write_text("changed\n")
+    with pytest.raises(EvidenceError, match="digest"):
+        verify_run(tampered)
+
+    with pytest.raises(ValidationError):
+        ArtifactRecord(
+            path="../escape.log",
+            kind="log",
+            sha256="d" * 64,
+            size_bytes=0,
+        )
+
+
+def test_comparison_requires_ten_alternating_pairs_and_frozen_thresholds() -> None:
+    def side(*, installed: int, task_cpu: int, task_rss: int) -> dict[PhaseName, dict[str, int]]:
+        return {
+            "startup": {
+                "cpu_usec": 50,
+                "peak_rss_bytes": 500,
+                "runtime_disk_bytes": 1000,
+                "installed_bytes": installed,
+                "elapsed_ns": 1500,
+            },
+            "idle": {
+                "idle_cpu_usec": 10,
+                "idle_rss_bytes": 100,
+                "runtime_disk_bytes": 1000,
+                "elapsed_ns": 1000,
+            },
+            "existing_data_read": {
+                "cpu_usec": 20,
+                "peak_rss_bytes": 200,
+                "runtime_disk_bytes": 1000,
+                "elapsed_ns": 1000,
+            },
+            "representative_task": {
+                "cpu_usec": task_cpu,
+                "peak_rss_bytes": task_rss,
+                "runtime_disk_bytes": 2000,
+                "elapsed_ns": 3000,
+            },
+            "interrupt_resume": {
+                "cpu_usec": 20,
+                "peak_rss_bytes": 200,
+                "runtime_disk_bytes": 2000,
+                "elapsed_ns": 1000,
+            },
+            "mcp_resumer_smoke": {
+                "cpu_usec": 20,
+                "peak_rss_bytes": 200,
+                "runtime_disk_bytes": 2000,
+                "elapsed_ns": 1000,
+            },
+            "shutdown": {
+                "cpu_usec": 20,
+                "peak_rss_bytes": 200,
+                "runtime_disk_bytes": 2000,
+                "elapsed_ns": 1000,
+            },
+        }
+
+    pairs = [
+        PairObservation(
+            pair_index=index,
+            order="A,B" if index % 2 else "B,A",
+            baseline=side(installed=2000, task_cpu=100, task_rss=1000),
+            candidate=side(installed=1800, task_cpu=90, task_rss=900),
+            idle_noise_bounds={
+                "idle_cpu_usec": NoiseBound(absolute=1, percent=5.0),
+                "idle_rss_bytes": NoiseBound(absolute=5, percent=5.0),
+            },
+        )
+        for index in range(1, 11)
+    ]
+
+    verdict = evaluate_comparison(pairs)
+
+    assert verdict["status"] == "pass"
+    assert verdict["metrics"]["representative_task.cpu_usec"]["improved_pairs"] == 10
+    assert verdict["metrics"]["representative_task.cpu_usec"]["median_percent"] == -10.0
+
+    with pytest.raises(ComparisonError):
+        evaluate_comparison(pairs[:-1])
+    wrong_order = pairs.copy()
+    wrong_order[1] = wrong_order[1].model_copy(update={"order": "A,B"})
+    with pytest.raises(ComparisonError):
+        evaluate_comparison(wrong_order)
+
+    unstable_disk = [
+        pair.model_copy(
+            update={
+                "candidate": {
+                    **pair.candidate,
+                    "startup": {
+                        **pair.candidate["startup"],
+                        "installed_bytes": 1800 if pair.pair_index <= 6 else 2200,
+                    },
+                }
+            }
+        )
+        for pair in pairs
+    ]
+    assert evaluate_comparison(unstable_disk)["status"] == "inconclusive"
+
+    idle_regression = [
+        pair.model_copy(
+            update={
+                "candidate": {
+                    **pair.candidate,
+                    "idle": {**pair.candidate["idle"], "idle_rss_bytes": 106},
+                }
+            }
+        )
+        for pair in pairs
+    ]
+    assert evaluate_comparison(idle_regression)["status"] == "fail"
+
+    shutdown_regression = [
+        pair.model_copy(
+            update={
+                "candidate": {
+                    **pair.candidate,
+                    "shutdown": {**pair.candidate["shutdown"], "elapsed_ns": 1060},
+                }
+            }
+        )
+        for pair in pairs
+    ]
+    assert evaluate_comparison(shutdown_regression)["status"] == "fail"
+
+    zero_idle = [
+        pair.model_copy(
+            update={
+                "baseline": {
+                    **pair.baseline,
+                    "idle": {**pair.baseline["idle"], "idle_cpu_usec": 0},
+                },
+                "candidate": {
+                    **pair.candidate,
+                    "idle": {**pair.candidate["idle"], "idle_cpu_usec": 1},
+                },
+            }
+        )
+        for pair in pairs
+    ]
+    zero_verdict = evaluate_comparison(zero_idle)
+    assert zero_verdict["status"] == "pass"
+    assert zero_verdict["metrics"]["idle.idle_cpu_usec"]["noise_bound_source"] == (
+        "measured_absolute"
+    )
+
+
+def test_committed_json_schemas_match_closed_runtime_models() -> None:
+    schema_root = ROOT / "benchmark/product_runtime/schemas"
+    for name, document in schema_documents().items():
+        assert json.loads((schema_root / name).read_text()) == document
+        assert document["additionalProperties"] is False
+
+
+def test_cli_verify_and_summarize_use_verified_write_once_evidence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    manifest = baseline_manifest(
+        [attempt("warmup-1", warmup=True, trial_index=None)]
+        + [attempt(f"trial-{index}", warmup=False, trial_index=index) for index in range(1, 6)]
+    )
+    run_dir = finalize_run(tmp_path, manifest, artifact_payloads=ARTIFACT_PAYLOADS)
+    receipt = tmp_path / "receipt.json"
+
+    assert cli_main(["verify", "--run", str(run_dir)]) == 0
+    verify_output = json.loads(capsys.readouterr().out)
+    assert verify_output == {"run_id": "stage0-test", "status": "verified"}
+
+    assert cli_main(["summarize", "--run", str(run_dir), "--output", str(receipt)]) == 0
+    assert json.loads(receipt.read_text())["eligible_trial_ids"] == [
+        "trial-1",
+        "trial-2",
+        "trial-3",
+        "trial-4",
+        "trial-5",
+    ]
+    with pytest.raises(FileExistsError):
+        cli_main(["summarize", "--run", str(run_dir), "--output", str(receipt)])
+
+
+def test_doctor_rejects_a_source_revision_other_than_the_grounding_commit(
+    tmp_path: Path,
+) -> None:
+    altered = json.loads(IMPLEMENTATION.read_text())
+    altered["source_commit"] = "0" * 40
+    implementation = tmp_path / "implementation.json"
+    implementation.write_text(json.dumps(altered))
+    launcher = tmp_path / "decepticon"
+    launcher.write_text("#!/bin/sh\nexit 0\n")
+    launcher.chmod(0o700)
+
+    with pytest.raises(DoctorError, match="source commit"):
+        doctor(
+            implementation,
+            SCENARIO,
+            ROOT,
+            launcher=launcher,
+            allow_dirty=True,
+        )
+
+
+def test_source_revision_accepts_instrumentation_head_but_rejects_product_delta(
+    tmp_path: Path,
+) -> None:
+    repository = tmp_path / "repository"
+    repository.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repository, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "stage0@example.invalid"],
+        cwd=repository,
+        check=True,
+    )
+    subprocess.run(["git", "config", "user.name", "Stage Zero"], cwd=repository, check=True)
+    (repository / "README.md").write_text("base\n")
+    subprocess.run(["git", "add", "README.md"], cwd=repository, check=True)
+    subprocess.run(["git", "commit", "-qm", "base"], cwd=repository, check=True)
+    grounding = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repository,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    ).stdout.strip()
+
+    instrumentation = repository / "benchmark/product_runtime/driver.py"
+    instrumentation.parent.mkdir(parents=True)
+    instrumentation.write_text("# harness\n")
+    subprocess.run(["git", "add", "."], cwd=repository, check=True)
+    subprocess.run(["git", "commit", "-qm", "harness"], cwd=repository, check=True)
+
+    revision = validate_source_revision(repository, grounding)
+    assert revision.grounding_commit == grounding
+    assert revision.actual_commit != grounding
+    assert revision.changed_paths == ("benchmark/product_runtime/driver.py",)
+
+    (repository / "production.py").write_text("# product change\n")
+    subprocess.run(["git", "add", "."], cwd=repository, check=True)
+    subprocess.run(["git", "commit", "-qm", "product"], cwd=repository, check=True)
+    with pytest.raises(DoctorError, match="non-instrumentation"):
+        validate_source_revision(repository, grounding)
+
+
+def test_baseline_orchestrator_drives_six_isolated_attempts_and_finalizes(
+    tmp_path: Path,
+) -> None:
+    class Driver:
+        def __init__(self) -> None:
+            self.requests: list[TrialRequest] = []
+
+        def preflight(self) -> DriverPreflight:
+            return DriverPreflight(
+                grounding_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+                actual_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+                source_dirty=False,
+                source_delta_paths=(),
+            )
+
+        def capture(self, request: TrialRequest) -> AttemptRecord:
+            self.requests.append(request)
+            assert request.task_root.is_dir()
+            assert request.task_root.stat().st_mode & 0o777 == 0o700
+            return attempt(
+                request.attempt_id,
+                warmup=request.warmup,
+                trial_index=request.trial_index,
+                offset=len(self.requests),
+            )
+
+        def evidence(self) -> DriverEvidence:
+            return DriverEvidence(
+                environment=environment_provenance(),
+                artifact_payloads=ARTIFACT_PAYLOADS,
+                artifact_kinds={record.path: record.kind for record in artifact_records()},
+            )
+
+    driver = Driver()
+    output = tmp_path / "capture"
+
+    run_dir = run_baseline(
+        implementation_path=IMPLEMENTATION,
+        scenario_path=SCENARIO,
+        output_root=output,
+        run_id="stage0-orchestrated",
+        forbidden_roots=[ROOT, Path.home()],
+        driver=driver,
+    )
+
+    assert verify_run(run_dir).run_id == "stage0-orchestrated"
+    assert [request.attempt_id for request in driver.requests] == [
+        "warmup-1",
+        "trial-1",
+        "trial-2",
+        "trial-3",
+        "trial-4",
+        "trial-5",
+    ]
+    assert len({request.task_root for request in driver.requests}) == 6
+
+
+def test_baseline_orchestrator_replaces_host_noise_once_in_the_same_slot(
+    tmp_path: Path,
+) -> None:
+    class Driver:
+        def __init__(self) -> None:
+            self.requests: list[TrialRequest] = []
+
+        def preflight(self) -> DriverPreflight:
+            return DriverPreflight(
+                grounding_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+                actual_commit="a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+                source_dirty=False,
+                source_delta_paths=(),
+            )
+
+        def capture(self, request: TrialRequest) -> AttemptRecord:
+            self.requests.append(request)
+            if request.attempt_id == "trial-1":
+                return attempt(
+                    request.attempt_id,
+                    warmup=False,
+                    trial_index=1,
+                    eligible=False,
+                    failure=FailureRecord(
+                        code="HOST_NOISE",
+                        phase="idle",
+                        retryable=True,
+                        message="unrelated host load exceeded the frozen bound",
+                        evidence_ref="artifacts/events.jsonl#host-noise",
+                        cleanup_state="preserved",
+                    ),
+                )
+            return attempt(
+                request.attempt_id,
+                warmup=request.warmup,
+                trial_index=request.trial_index,
+                replacement_of="trial-1" if "replacement" in request.attempt_id else None,
+            )
+
+        def evidence(self) -> DriverEvidence:
+            return DriverEvidence(
+                environment=environment_provenance(),
+                artifact_payloads=ARTIFACT_PAYLOADS,
+                artifact_kinds={record.path: record.kind for record in artifact_records()},
+            )
+
+    driver = Driver()
+    run_dir = run_baseline(
+        implementation_path=IMPLEMENTATION,
+        scenario_path=SCENARIO,
+        output_root=tmp_path / "capture",
+        run_id="stage0-host-noise",
+        forbidden_roots=[ROOT, Path.home()],
+        driver=driver,
+    )
+
+    manifest = verify_run(run_dir)
+    assert [request.attempt_id for request in driver.requests] == [
+        "warmup-1",
+        "trial-1",
+        "trial-1-replacement-1",
+        "trial-2",
+        "trial-3",
+        "trial-4",
+        "trial-5",
+    ]
+    assert manifest.attempts[2].replacement_of == "trial-1"
+
+
+def test_baseline_orchestrator_fails_closed_before_creating_output(
+    tmp_path: Path,
+) -> None:
+    class Driver:
+        def preflight(self) -> DriverPreflight:
+            raise BaselineDriverError("ownership source unavailable")
+
+        def capture(self, request: TrialRequest) -> AttemptRecord:
+            raise AssertionError(f"capture must not run: {request.attempt_id}")
+
+        def evidence(self) -> DriverEvidence:
+            raise AssertionError("evidence must not run")
+
+    output = tmp_path / "capture"
+    with pytest.raises(BaselineDriverError, match="ownership source"):
+        run_baseline(
+            implementation_path=IMPLEMENTATION,
+            scenario_path=SCENARIO,
+            output_root=output,
+            run_id="stage0-unavailable",
+            forbidden_roots=[ROOT, Path.home()],
+            driver=Driver(),
+        )
+    assert not output.exists()
+
+
+def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback() -> None:
+    expected = {"model": "stage0", "messages": [{"role": "user", "content": "fixed"}]}
+    response = {
+        "id": "stage0-1",
+        "object": "chat.completion",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "stop",
+                "message": {"role": "assistant", "content": "STAGE0-COMPLETE"},
+            }
+        ],
+    }
+    server = StrictReplayServer(
+        [ReplayStep(request_sha256=canonical_request_sha256(expected), response=response)]
+    )
+    server.start()
+    try:
+        wrong = urllib.request.Request(
+            server.base_url + "/chat/completions",
+            data=json.dumps({**expected, "model": "other"}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as rejected:
+            urllib.request.urlopen(wrong, timeout=5)
+        assert rejected.value.code == 409
+        assert server.consumed_steps == 0
+
+        exact = urllib.request.Request(
+            server.base_url + "/chat/completions",
+            data=json.dumps(expected).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(exact, timeout=5) as accepted:
+            assert json.load(accepted) == response
+        assert server.consumed_steps == 1
+        server.assert_consumed()
+    finally:
+        server.close()
+
+
+def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
+    tmp_path: Path,
+) -> None:
+    class NestedEngine:
+        def __init__(self) -> None:
+            self.stopped = False
+
+        def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
+            return NestedEngineIdentity(
+                run_id=run_id,
+                container_id="e" * 64,
+                container_name="decepticon-stage0-engine-" + "e" * 12,
+                endpoint=f"unix://{task_root}/socket/docker.sock",
+                data_root=task_root / "engine-data",
+                openshell_root=task_root / "openshell",
+                docker_version="29.1.5",
+                image=DIND_IMAGE,
+                image_digest=DIND_IMAGE_DIGEST,
+            )
+
+        def stop(self, identity: NestedEngineIdentity) -> None:
+            assert identity.container_id == "e" * 64
+            self.stopped = True
+
+    class System:
+        def source_revision(self, source_root: Path, grounding: str) -> SourceRevision:
+            del source_root
+            return SourceRevision(
+                grounding_commit=grounding,
+                actual_commit=grounding,
+                changed_paths=(),
+            )
+
+        def source_dirty(self, source_root: Path) -> bool:
+            return False
+
+        def run(
+            self,
+            command: list[str],
+            *,
+            cwd: Path,
+            env: dict[str, str] | None = None,
+        ) -> str:
+            del cwd, env
+            if command[1:3] == ["version", "--format"]:
+                return "27.0"
+            if command[1:4] == ["compose", "version", "--short"]:
+                return "2.30"
+            if command[-2:] == ["config", "--services"]:
+                return "\n".join(EXPECTED_SERVICES) + "\n"
+            raise AssertionError(f"unexpected command: {command}")
+
+        def which(self, executable: str) -> str | None:
+            return "/usr/bin/" + executable
+
+        def cgroup_controllers(self) -> tuple[str, ...]:
+            return ("cpu", "memory", "pids")
+
+        def platform(self) -> tuple[str, str, str]:
+            return ("Linux", "test-kernel", "x86_64")
+
+    invocations = tmp_path / "launcher-invocations.log"
+    launcher = tmp_path / "decepticon"
+    launcher.write_text(
+        f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{invocations}'\nprintf 'launcher-help\\n'\n"
+    )
+    launcher.chmod(0o700)
+    engine = FakeStackEngine()
+    nested_engine = NestedEngine()
+    driver = ProductTrialDriver(
+        source_root=ROOT,
+        launcher=launcher,
+        system=System(),
+        stack_engine=engine,
+        nested_engine=nested_engine,
+    )
+    preflight = driver.preflight()
+    assert preflight.source_dirty is False
+
+    task_root = tmp_path / "trial"
+    task_root.mkdir(mode=0o700)
+    request = TrialRequest(
+        attempt_id="warmup-1",
+        warmup=True,
+        trial_index=None,
+        task_root=task_root,
+        implementation=load_implementation(IMPLEMENTATION),
+        scenario=load_scenario(SCENARIO),
+    )
+    with pytest.raises(BaselineDriverError, match="PRODUCT_ORACLES_NOT_IMPLEMENTED"):
+        driver.capture(request)
+
+    diagnostic = json.loads((task_root / "diagnostic/preflight.json").read_text())
+    assert diagnostic["rendered_services"] == sorted(EXPECTED_SERVICES)
+    assert "launcher-help" in (task_root / "diagnostic/launcher-help.log").read_text()
+    isolated_home = task_root / "decepticon-home"
+    assert (isolated_home / "workspace").is_dir()
+    assert not (isolated_home / "workspace").is_symlink()
+    assert (isolated_home / ".env.example").is_file()
+    assert (isolated_home / "config/litellm.yaml").is_file()
+    assert (isolated_home / "containers/langgraph.Dockerfile").is_file()
+    assert not (isolated_home / "config").is_symlink()
+    assert not (isolated_home / "containers").is_symlink()
+    assert not ((isolated_home / "config/litellm.yaml").stat().st_mode & 0o222)
+    env_text = (isolated_home / ".env").read_text()
+    assert "stage0-local-replay-key" in env_text
+    assert "POSTGRES_PASSWORD=decepticon" not in env_text
+    invocation_lines = invocations.read_text().splitlines()
+    assert any(line.startswith("serve --engagement stage0-target-") for line in invocation_lines)
+    assert any(line.startswith("attach stage0-target-") for line in invocation_lines)
+    assert engine.down_calls == 1
+    assert nested_engine.stopped is True
+    lifecycle = json.loads((task_root / "diagnostic/lifecycle.json").read_text())
+    assert lifecycle["cleanup_complete"] is True
+    assert lifecycle["daemon_cleanup_complete"] is True
+    assert lifecycle["daemon_owned_process"] is None
+    assert lifecycle["shared_start_mode"] == "clients/launcher/cmd/start.go:runStartMode"
+    assert "PRODUCT_ORACLES_NOT_IMPLEMENTED" in lifecycle["blocker"]
+
+
+def stack_identity(tmp_path: Path) -> StackIdentity:
+    home = tmp_path / "home"
+    home.mkdir()
+    compose = home / "docker-compose.yml"
+    env_file = home / ".env"
+    compose.write_text("services: {}\n")
+    env_file.write_text("SENTINEL=stage0\n")
+    return StackIdentity(
+        run_id="stage0-0123456789abcdef",
+        stack_name="stage0-01234567",
+        project="decepticon-stage0-01234567",
+        engagement="stage0-target-01234567",
+        home=home,
+        compose_files=(compose,),
+        env_file=env_file,
+        expected_services=EXPECTED_SERVICES,
+    )
+
+
+class FakeStackEngine:
+    def __init__(self) -> None:
+        self.resources: list[EngineResource] = []
+        self.down_calls = 0
+        self.removed: list[tuple[str, str]] = []
+        self.down_error: Exception | None = None
+
+    def discover(self, identity: StackIdentity) -> list[EngineResource]:
+        del identity
+        return list(self.resources)
+
+    def compose_down(self, identity: StackIdentity) -> None:
+        del identity
+        self.down_calls += 1
+        if self.down_error is not None:
+            raise self.down_error
+
+    def remove_exact(self, resource: EngineResource) -> None:
+        self.removed.append((resource.kind, resource.immutable_id))
+
+
+def owned_container(identity: StackIdentity, service: str, resource_id: str) -> EngineResource:
+    return EngineResource(
+        kind="container",
+        immutable_id=resource_id,
+        labels={
+            "com.docker.compose.project": identity.project,
+            "com.docker.compose.service": service,
+        },
+    )
+
+
+def test_stack_lifecycle_cleans_partial_start_and_preserves_decoys(tmp_path: Path) -> None:
+    identity = stack_identity(tmp_path)
+    engine = FakeStackEngine()
+    lifecycle = StackLifecycle(identity, engine)
+    lifecycle.arm()
+
+    def partial_start() -> None:
+        engine.resources = [
+            owned_container(identity, "postgres", "a" * 64),
+            EngineResource(
+                kind="container",
+                immutable_id="b" * 64,
+                labels={
+                    "com.docker.compose.project": "decepticon-stage0-decoy",
+                    "com.docker.compose.service": "postgres",
+                },
+            ),
+        ]
+        raise RuntimeError("startup failed")
+
+    with pytest.raises(RuntimeError, match="startup failed"):
+        lifecycle.execute(partial_start)
+
+    assert engine.down_calls == 1
+    assert engine.removed == [("container", "a" * 64)]
+    lifecycle.cleanup()
+    assert engine.down_calls == 1
+    assert engine.removed == [("container", "a" * 64)]
+
+
+def test_stack_lifecycle_claims_sandbox_by_gateway_id_and_full_binding(
+    tmp_path: Path,
+) -> None:
+    identity = stack_identity(tmp_path)
+    engine = FakeStackEngine()
+    lifecycle = StackLifecycle(identity, engine)
+    lifecycle.arm()
+    binding = "a" * 52
+    sandbox_id = "sandbox-immutable-id"
+    engine.resources = [
+        EngineResource(
+            kind="sandbox",
+            immutable_id=sandbox_id,
+            labels={"decepticon-binding": binding},
+        )
+    ]
+    lifecycle.register_sandbox(sandbox_id=sandbox_id, binding=binding)
+
+    with pytest.raises(RuntimeError, match="after sandbox"):
+        lifecycle.execute(lambda: (_ for _ in ()).throw(RuntimeError("after sandbox")))
+
+    assert engine.removed == [("sandbox", sandbox_id)]
+
+
+def test_stack_lifecycle_rejects_ambiguous_owned_labels(tmp_path: Path) -> None:
+    identity = stack_identity(tmp_path)
+    engine = FakeStackEngine()
+    lifecycle = StackLifecycle(identity, engine)
+    lifecycle.arm()
+
+    def ambiguous_start() -> None:
+        engine.resources = [owned_container(identity, "not-a-rendered-service", "c" * 64)]
+
+    with pytest.raises(StackLifecycleError, match="ambiguous"):
+        lifecycle.execute(ambiguous_start)
+    assert engine.down_calls == 1
+    assert engine.removed == []
+
+
+def test_stack_lifecycle_surfaces_cleanup_command_failure(tmp_path: Path) -> None:
+    identity = stack_identity(tmp_path)
+    engine = FakeStackEngine()
+    engine.down_error = RuntimeError("compose down failed")
+    lifecycle = StackLifecycle(identity, engine)
+    lifecycle.arm()
+
+    with pytest.raises(StackLifecycleError, match="compose down failed"):
+        lifecycle.execute(lambda: None)
+    assert engine.down_calls == 1
+
+
+def test_stack_identity_rejects_broad_or_escaping_targets(tmp_path: Path) -> None:
+    identity = stack_identity(tmp_path)
+    with pytest.raises(ValidationError):
+        StackIdentity.model_validate({**identity.model_dump(), "project": "decepticon"})
+    with pytest.raises(ValidationError):
+        StackIdentity.model_validate(
+            {
+                **identity.model_dump(),
+                "compose_files": [str(tmp_path / "outside.yml")],
+            }
+        )
+
+
+class FakeProcessControl:
+    def __init__(self) -> None:
+        self.processes: dict[int, HostProcessIdentity] = {}
+        self.terminated: list[HostProcessIdentity] = []
+
+    def snapshot(self, pid: int) -> HostProcessIdentity | None:
+        return self.processes.get(pid)
+
+    def terminate_exact(self, identity: HostProcessIdentity) -> None:
+        assert self.processes.get(identity.pid) == identity
+        self.terminated.append(identity)
+        del self.processes[identity.pid]
+
+
+def test_isolated_daemon_cleanup_terminates_only_exact_owned_process(
+    tmp_path: Path,
+) -> None:
+    identity = stack_identity(tmp_path)
+    launcher = tmp_path / "decepticon"
+    launcher.write_text("launcher")
+    launcher.chmod(0o700)
+    control = FakeProcessControl()
+    lifecycle = IsolatedDaemonLifecycle(identity, launcher, control)
+    lifecycle.arm()
+
+    owned = HostProcessIdentity(
+        pid=4242,
+        start_ticks=123456,
+        executable=launcher.resolve(),
+        environment={
+            "DECEPTICON_HOME": str(identity.home),
+            "DECEPTICON_STACK_NAME": identity.stack_name,
+            "DECEPTICON_COMPOSE_PROJECT": identity.project,
+            "DECEPTICON_STAGE0_RUN_ID": identity.run_id,
+        },
+    )
+    decoy = HostProcessIdentity(
+        pid=4243,
+        start_ticks=123457,
+        executable=launcher.resolve(),
+        environment={"DECEPTICON_STAGE0_RUN_ID": "stage0-deadbeefdeadbeef"},
+    )
+    control.processes = {owned.pid: owned, decoy.pid: decoy}
+    lifecycle.pid_path.parent.mkdir(mode=0o700)
+    lifecycle.pid_path.write_text(f"{owned.pid}\n")
+    lifecycle.socket_path.touch()
+
+    lifecycle.cleanup()
+    lifecycle.cleanup()
+
+    assert control.terminated == [owned]
+    assert control.snapshot(decoy.pid) == decoy
+    assert not lifecycle.pid_path.exists()
+    assert not lifecycle.socket_path.exists()
+    assert lifecycle.owned_process == owned
+
+
+def test_isolated_daemon_cleanup_rejects_ambiguous_identity_without_killing(
+    tmp_path: Path,
+) -> None:
+    identity = stack_identity(tmp_path)
+    launcher = tmp_path / "decepticon"
+    launcher.write_text("launcher")
+    launcher.chmod(0o700)
+    control = FakeProcessControl()
+    lifecycle = IsolatedDaemonLifecycle(identity, launcher, control)
+    lifecycle.arm()
+    decoy = HostProcessIdentity(
+        pid=4343,
+        start_ticks=654321,
+        executable=launcher.resolve(),
+        environment={
+            "DECEPTICON_HOME": str(identity.home),
+            "DECEPTICON_STACK_NAME": identity.stack_name,
+            "DECEPTICON_COMPOSE_PROJECT": identity.project,
+            "DECEPTICON_STAGE0_RUN_ID": "stage0-deadbeefdeadbeef",
+        },
+    )
+    control.processes[decoy.pid] = decoy
+    lifecycle.pid_path.parent.mkdir(mode=0o700)
+    lifecycle.pid_path.write_text(f"{decoy.pid}\n")
+
+    with pytest.raises(StackLifecycleError, match="ambiguous daemon ownership"):
+        lifecycle.cleanup()
+
+    assert control.terminated == []
+    assert control.snapshot(decoy.pid) == decoy
+
+
+def test_isolated_daemon_must_be_armed_before_start_and_refuses_existing_paths(
+    tmp_path: Path,
+) -> None:
+    identity = stack_identity(tmp_path)
+    launcher = tmp_path / "decepticon"
+    launcher.write_text("launcher")
+    launcher.chmod(0o700)
+    lifecycle = IsolatedDaemonLifecycle(identity, launcher, FakeProcessControl())
+    lifecycle.pid_path.parent.mkdir(mode=0o700)
+    lifecycle.socket_path.touch()
+
+    with pytest.raises(StackLifecycleError, match="already exists"):
+        lifecycle.arm()
+
+
+def test_launcher_pty_timeout_preserves_partial_diagnostic(tmp_path: Path) -> None:
+    launcher = tmp_path / "launcher"
+    launcher.write_text("#!/bin/sh\nprintf 'before-timeout\\n'\nsleep 5\n")
+    launcher.chmod(0o700)
+    diagnostic = tmp_path / "attach.log"
+
+    with pytest.raises(BaselineDriverError, match="timed out"):
+        _launcher_pty_command(
+            launcher,
+            ["attach"],
+            {"PATH": os.environ["PATH"]},
+            timeout=0.05,
+            diagnostic=diagnostic,
+        )
+
+    assert "before-timeout" in diagnostic.read_text()
