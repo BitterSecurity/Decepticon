@@ -1286,6 +1286,7 @@ export function useAgent({
           subagent: threadAssistantRef.current,
           sourceId: current.sourceId,
         });
+        if (current.sourceId) askedQuestionIds.current.add(current.sourceId);
         activeQuestionRef.current = null;
         setActiveQuestion(null);
 
