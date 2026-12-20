@@ -769,6 +769,49 @@ def test_nested_public_api_uses_engine_host_namespace_and_validates_interrupt() 
         api.require_interrupt(thread_id="thread-plan", tool_call_id="wrong")
 
 
+def test_nested_public_api_waits_for_interrupt_checkpoint_after_custom_event() -> None:
+    class Docker:
+        def __init__(self) -> None:
+            self.state_reads = 0
+
+        def run(self, command: list[str]) -> str:
+            assert command[-1].endswith("/threads/thread-plan/state?subgraphs=false")
+            self.state_reads += 1
+            if self.state_reads == 1:
+                return json.dumps({"status": "running", "checkpoint": {}, "tasks": []})
+            return json.dumps(
+                {
+                    "status": "interrupted",
+                    "checkpoint": {"checkpoint_id": "checkpoint-2"},
+                    "tasks": [
+                        {
+                            "interrupts": [
+                                {
+                                    "value": {
+                                        "type": "ask_user_question",
+                                        "id": "call-stage0-plan-question",
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                }
+            )
+
+    docker = Docker()
+    state = NestedPublicApi(
+        docker=docker,
+        engine_container_id="a" * 64,
+        port=23456,
+    ).require_interrupt(
+        thread_id="thread-plan",
+        tool_call_id="call-stage0-plan-question",
+    )
+
+    assert state["checkpoint"]["checkpoint_id"] == "checkpoint-2"
+    assert docker.state_reads == 2
+
+
 def valid_metric(value: int, unit: str = "bytes") -> MetricValue:
     return MetricValue(status="valid", unit=unit, value=value, reason_code=None)
 
