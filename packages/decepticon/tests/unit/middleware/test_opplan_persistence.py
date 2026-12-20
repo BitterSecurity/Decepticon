@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from decepticon.tools.opplan import (
     OPPLAN_VIRTUAL_PATH,
     _assign_objective_ids,
     _build_opplan_payload,
+    _evidence_error,
     _format_opplan_for_agent,
     _persist_opplan_to_backend,
 )
@@ -513,6 +515,48 @@ def test_middleware_hydrates_workspace_bound_run_without_sandbox_url(
     assert hydrated["threat_profile"] == "stage0"
     assert [row["id"] for row in hydrated["objectives"]] == ["OBJ-001"]
     assert resolved == [config]
+
+
+def test_middleware_binds_task_evidence_to_workspace_bound_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured = _backend(tmp_path / "captured")
+    admitted_root = tmp_path / "admitted"
+    admitted = _backend(admitted_root)
+    evidence = admitted_root / "workspace" / "plan" / "mission.md"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_text("approved mission\n")
+    config = {
+        "configurable": {
+            "thread_id": "stage0-thread",
+            "workspace_path": "/workspace",
+        }
+    }
+    resolved: list[dict[str, Any]] = []
+
+    def resolve(run_config: dict[str, Any]):
+        resolved.append(run_config)
+        return admitted
+
+    monkeypatch.setattr("decepticon.backends.build_sandbox_backend", resolve)
+    middleware = OPPLANMiddleware(backend=captured)
+    request = SimpleNamespace(
+        tool_call={"name": "task"},
+        runtime=SimpleNamespace(config=config),
+    )
+
+    def handler(_request):
+        return _evidence_error(captured, "/workspace", ["/workspace/plan/mission.md"])
+
+    async def ahandler(_request):
+        return _evidence_error(captured, "/workspace", ["/workspace/plan/mission.md"])
+
+    assert middleware.wrap_tool_call(request, handler) is None
+    assert asyncio.run(middleware.awrap_tool_call(request, ahandler)) is None
+    assert resolved == [config, config]
+    assert _evidence_error(
+        captured, "/workspace", ["/workspace/plan/mission.md"]
+    ).startswith("Cannot read evidence")
 
 
 def test_middleware_upgrades_saved_unversioned_plan_without_renaming_ids(tmp_path: Path) -> None:
