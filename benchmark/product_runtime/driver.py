@@ -840,6 +840,11 @@ class PtySession:
         payload = value.encode() if isinstance(value, str) else value
         os.write(self._master, payload)
 
+    def send_then_read_until(self, value: str | bytes, marker: str, *, timeout: float) -> str:
+        self._marker_cursor = len(self._output)
+        self.send(value)
+        return self.read_until(marker, timeout=timeout)
+
     def submit(self, value: str) -> None:
         self.send(value)
         self.read_until(value[-32:], timeout=10)
@@ -1179,8 +1184,7 @@ class ProductTrialDriver:
 
     @staticmethod
     def _quit_cli(session: PtySession) -> str:
-        session.send(b"\x1b")
-        session.read_until("Enter send", timeout=10)
+        session.send_then_read_until(b"\x1b", "Enter send", timeout=10)
         session.submit("/quit")
         return session.wait(timeout=30)
 
