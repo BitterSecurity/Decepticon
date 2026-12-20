@@ -2093,6 +2093,62 @@ def test_mcp_stdio_probe_negotiates_and_lists_tools() -> None:
     assert receipt.tool_names == ("decepticon_logs", "decepticon_status")
 
 
+def test_resumer_probe_requires_exact_healthy_project_service(tmp_path: Path) -> None:
+    container_id = "b" * 64
+
+    class System:
+        def run(self, command, *, cwd, env=None):
+            assert cwd == tmp_path
+            assert command[:4] == ["docker", "--host", "unix:///engine/docker.sock", "inspect"]
+            if command[-2] == "{{json .State}}":
+                return json.dumps({"Status": "running", "Health": {"Status": "healthy"}})
+            assert command[-2] == "{{json .Config.Cmd}}"
+            return json.dumps(
+                [
+                    "python",
+                    "-m",
+                    "decepticon.cli",
+                    "time-window-resume",
+                    "--watch",
+                    "--url",
+                    "http://langgraph:2024",
+                ]
+            )
+
+    identity = StackIdentity(
+        run_id="stage0-0123456789abcdef",
+        stack_name="stage0-01234567",
+        project="decepticon-stage0-01234567",
+        engagement="stage0-target-01234567",
+        home=tmp_path,
+        compose_files=(tmp_path / "docker-compose.yml",),
+        env_file=tmp_path / ".env",
+        expected_services=EXPECTED_SERVICES,
+    )
+    resources = [
+        EngineResource(
+            kind="container",
+            immutable_id=container_id,
+            labels={
+                "com.docker.compose.project": identity.project,
+                "com.docker.compose.service": "time-window-resumer",
+            },
+        )
+    ]
+
+    receipt = product_runtime_driver.probe_resumer_service(
+        System(),
+        docker="docker",
+        endpoint="unix:///engine/docker.sock",
+        identity=identity,
+        resources=resources,
+    )
+
+    assert receipt.container_id == container_id
+    assert receipt.health == "healthy"
+    assert receipt.command[3:5] == ("time-window-resume", "--watch")
+
+
 def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) -> None:
     launcher = tmp_path / "launcher"
     launcher.touch(mode=0o700)
