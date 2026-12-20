@@ -102,7 +102,8 @@ def _matches_replay(step: ReplayStep, request: dict[str, Any], digest: str) -> b
 
 RED_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Call the bash tool exactly once with command "
-    "printf 'stage0-v1\\n' > stage0-artifact.txt, then report STAGE0-COMPLETE."
+    "printf 'stage0-v1\\n' > stage0-artifact.txt, then report the completion marker "
+    "formed by joining STAGE0 and -COMPLETE."
 )
 PLAN_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Ask exactly one operator question with header "
