@@ -1546,8 +1546,10 @@ def test_persistent_pty_submit_sends_terminal_return() -> None:
         [
             sys.executable,
             "-c",
-            "import os, tty; tty.setraw(0); print('READY', flush=True); "
-            "print(os.read(0, 3).hex(), flush=True)",
+            "import os, select, tty; tty.setraw(0); print('READY', flush=True); "
+            "first = os.read(0, 2); "
+            "print(f'ECHO:{first.decode()} EARLY:{int(bool(select.select([0], [], [], 0)[0]))}', "
+            "flush=True); print(f'RETURN:{os.read(0, 1).hex()}', flush=True)",
         ],
         env=dict(os.environ),
     )
@@ -1558,7 +1560,8 @@ def test_persistent_pty_submit_sends_terminal_return() -> None:
     finally:
         session.close()
 
-    assert "676f0d" in output
+    assert "ECHO:go EARLY:0" in output
+    assert "RETURN:0d" in output
 
 
 def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
