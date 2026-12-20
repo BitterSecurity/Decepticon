@@ -485,7 +485,9 @@ class PtySession:
         os.write(self._master, payload)
 
     def submit(self, value: str) -> None:
-        self.send(value + "\r")
+        self.send(value)
+        self.read_until(value[-32:], timeout=10)
+        self.send(b"\r")
 
     def wait(self, *, timeout: float) -> str:
         deadline = time.monotonic() + timeout
