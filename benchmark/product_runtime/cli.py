@@ -24,6 +24,7 @@ from benchmark.product_runtime.contracts import (
 from benchmark.product_runtime.evidence import summarize_baseline, verify_run
 from benchmark.product_runtime.runner import (
     BaselineDriverError,
+    TerminationRequested,
     TrialRequest,
     prepare_task_root,
     retain_attempt,
@@ -36,10 +37,6 @@ class DoctorError(RuntimeError):
 
 
 class LiveTrialDriverUnavailable(RuntimeError):
-    pass
-
-
-class TerminationRequested(BaselineDriverError):
     pass
 
 

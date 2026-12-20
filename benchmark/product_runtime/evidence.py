@@ -25,6 +25,7 @@ class EvidenceModel(BaseModel):
 FailureCode = Literal[
     "PRECONDITION",
     "HOST_NOISE",
+    "TERMINATED",
     "PRODUCT_STARTUP",
     "PRODUCT_BEHAVIOR",
     "REPLAY_MISMATCH",

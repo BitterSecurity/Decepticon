@@ -22,7 +22,6 @@ from benchmark.product_runtime.api import NestedPublicApi, ProductApiError
 from benchmark.product_runtime.cli import (
     DoctorError,
     SourceRevision,
-    TerminationRequested,
     doctor,
     graceful_sigterm,
     validate_source_revision,
@@ -115,6 +114,7 @@ from benchmark.product_runtime.runner import (
     BaselineDriverError,
     DriverEvidence,
     DriverPreflight,
+    TerminationRequested,
     TrialRequest,
     UnsafeTaskRootError,
     prepare_task_root,
@@ -1681,6 +1681,15 @@ def test_cli_sigterm_becomes_one_graceful_cleanup_request() -> None:
 
     assert cleanup_ran is True
     assert signal.getsignal(signal.SIGTERM) is previous
+
+
+def test_sigterm_failure_is_not_misreported_as_product_startup() -> None:
+    failure = TerminationRequested("termination requested by SIGTERM")
+
+    assert ProductTrialDriver._failure_code(failure) == "TERMINATED"
+    evidence_schema = schema_documents()["evidence.v1.schema.json"]
+    failure_codes = evidence_schema["$defs"]["FailureRecord"]["properties"]["code"]["enum"]
+    assert "TERMINATED" in failure_codes
 
 
 def test_doctor_rejects_a_source_revision_other_than_the_grounding_commit(

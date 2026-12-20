@@ -335,6 +335,7 @@
           "enum": [
             "PRECONDITION",
             "HOST_NOISE",
+            "TERMINATED",
             "PRODUCT_STARTUP",
             "PRODUCT_BEHAVIOR",
             "REPLAY_MISMATCH",

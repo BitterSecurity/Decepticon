@@ -59,9 +59,10 @@ the source tree or a shared Docker root.
 The baseline command converts the first `SIGTERM` into a normal termination
 request while an attempt is active. That gives the same stack and outer-engine
 `finally` scopes time to finish and retain a failed attempt instead of abandoning
-owned resources. The handler restores the process default after that first
-request, so a second `SIGTERM` remains an explicit forced stop rather than an
-unbounded cleanup wait.
+owned resources. Retained evidence classifies this boundary as `TERMINATED`, not
+as product startup or behavior failure. The handler restores the process default
+after that first request, so a second `SIGTERM` remains an explicit forced stop
+rather than an unbounded cleanup wait.
 
 Two ownership shapes were evaluated. Summing inner containers was rejected
 because it can double-count nested cgroups while omitting the launcher, inner

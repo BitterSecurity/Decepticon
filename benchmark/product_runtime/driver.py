@@ -61,6 +61,7 @@ from benchmark.product_runtime.runner import (
     BaselineDriverError,
     DriverEvidence,
     DriverPreflight,
+    TerminationRequested,
     TrialRequest,
 )
 
@@ -1714,6 +1715,8 @@ class ProductTrialDriver:
     @staticmethod
     def _failure_code(error: Exception) -> FailureCode:
         message = str(error).lower()
+        if isinstance(error, TerminationRequested):
+            return "TERMINATED"
         if type(error).__name__ == "ValidationError":
             return "PRECONDITION"
         if isinstance(error, MeasurementError):

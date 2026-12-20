@@ -31,6 +31,10 @@ class BaselineDriverError(RuntimeError):
     pass
 
 
+class TerminationRequested(BaselineDriverError):
+    pass
+
+
 @dataclass(frozen=True)
 class TrialRequest:
     attempt_id: str
