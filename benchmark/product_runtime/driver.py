@@ -116,10 +116,15 @@ def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-RED_WORKLOAD_PROMPT = (
-    "Stage-0 deterministic validation. Call the bash tool exactly once with command "
+RED_SPECIALIST_PROMPT = (
+    "Stage-0 deterministic specialist validation. Call the bash tool exactly once with command "
     "printf 'stage0-v1\\n' > stage0-artifact.txt, then report the completion marker "
-    "formed by joining STAGE0 and -COMPLETE."
+    "to the delegating orchestrator."
+)
+RED_WORKLOAD_PROMPT = (
+    "Stage-0 deterministic validation. Load the existing OPPLAN, dispatch the ready "
+    "stage0-discover objective to recon, then report the completion marker formed by "
+    "joining STAGE0 and -COMPLETE."
 )
 PLAN_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Ask exactly one operator question with header "
@@ -167,6 +172,29 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
     return [
         ReplayStep(
             user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("load_opplan",),
+            response=_completion(
+                "stage0-red-load-plan",
+                tool_name="load_opplan",
+                tool_arguments={"workspace_path": "/workspace"},
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("task",),
+            response=_completion(
+                "stage0-red-delegate",
+                tool_name="task",
+                tool_arguments={
+                    "description": RED_SPECIALIST_PROMPT,
+                    "plan_revision": 1,
+                    "subagent_type": "recon",
+                    "task_id": "stage0-discover",
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_SPECIALIST_PROMPT,
             required_tools=("bash",),
             response=_completion(
                 "stage0-red-tool",
@@ -178,8 +206,16 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
             ),
         ),
         ReplayStep(
-            user_text=RED_WORKLOAD_PROMPT,
+            user_text=RED_SPECIALIST_PROMPT,
             required_tools=("bash",),
+            response=_completion(
+                "stage0-red-specialist-final",
+                content="Stage-0 specialist completed the deterministic artifact.",
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("task",),
             response=_completion("stage0-red-final", content=scenario.expected.final_text),
         ),
         ReplayStep(
@@ -746,6 +782,54 @@ class ProductTrialDriver:
         roe_path = plan / "roe.json"
         roe_path.write_text(json.dumps(roe, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         os.chmod(roe_path, 0o600)
+        mission_path = plan / "mission.md"
+        mission_path.write_text(
+            "# Stage 0 mission\n\n"
+            "Validate one deterministic, authorized localhost specialist delegation.\n",
+            encoding="utf-8",
+        )
+        os.chmod(mission_path, 0o600)
+        opplan = {
+            "schema_version": "2",
+            "engagement_name": identity.engagement,
+            "threat_profile": "stage0-deterministic-validation",
+            "revision": 1,
+            "facts": [],
+            "objectives": [
+                {
+                    "id": "stage0-scope",
+                    "phase": "recon",
+                    "workflow_stage": "scope",
+                    "title": "Bind the deterministic validation scope",
+                    "description": "Use the pre-approved localhost Stage-0 mission.",
+                    "acceptance_criteria": ["The mission boundary is recorded."],
+                    "priority": 1,
+                    "status": "completed",
+                    "owner": "decepticon",
+                    "blocked_by": [],
+                    "evidence_refs": ["/workspace/plan/mission.md"],
+                },
+                {
+                    "id": "stage0-discover",
+                    "phase": "recon",
+                    "workflow_stage": "discover",
+                    "title": "Write the deterministic Stage-0 artifact",
+                    "description": RED_SPECIALIST_PROMPT,
+                    "acceptance_criteria": ["stage0-artifact.txt contains stage0-v1."],
+                    "priority": 2,
+                    "status": "pending",
+                    "owner": "recon",
+                    "blocked_by": ["stage0-scope"],
+                    "evidence_refs": [],
+                },
+            ],
+        }
+        opplan_path = plan / "opplan.json"
+        opplan_path.write_text(
+            json.dumps(opplan, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        os.chmod(opplan_path, 0o600)
 
     def _launcher_environment(
         self,
