@@ -828,6 +828,30 @@ def test_memory_peak_helper_bounds_closed_stdout(tmp_path: Path) -> None:
     assert time.monotonic() - started < 0.5
 
 
+def test_memory_peak_helper_requires_confirmed_cleanup(tmp_path: Path) -> None:
+    docker = tmp_path / "docker"
+    docker.write_text(
+        "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "  run) printf 'ready\\n'; read -r command; printf '123\\n' ;;\n"
+        "  rm) exit 42 ;;\n"
+        "  ps) printf 'orphan-helper\\n' ;;\n"
+        "esac\n"
+    )
+    docker.chmod(0o500)
+    probe = DockerMemoryPeakProbe(
+        docker=str(docker),
+        owner_container_id="a" * 64,
+        cgroup_path="/system.slice/docker-" + "a" * 64 + ".scope",
+        helper_image="docker:29.1-dind@sha256:" + "b" * 64,
+    )
+    window = probe.begin()
+
+    assert window.finish() == 123
+    with pytest.raises(MeasurementError, match="cleanup was not confirmed"):
+        window.close()
+
+
 def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) -> None:
     class Docker:
         def __init__(self) -> None:
