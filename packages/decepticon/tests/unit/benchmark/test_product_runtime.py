@@ -1449,6 +1449,40 @@ def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback(
         server.close()
 
 
+def test_strict_replay_projects_before_first_response_and_retries_after_failure() -> None:
+    payload = {"messages": [{"role": "user", "content": "fixed"}]}
+    response = {"id": "first", "choices": [{"message": {"content": "ready"}}]}
+    calls: list[str] = []
+
+    def project() -> None:
+        calls.append("project")
+        if len(calls) == 1:
+            raise RuntimeError("projection failed")
+
+    server = StrictReplayServer(
+        [ReplayStep(user_text="fixed", response=response)],
+        before_first_response=project,
+    )
+    server.start()
+    try:
+        request = urllib.request.Request(
+            server.base_url + "/chat/completions",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as failed:
+            urllib.request.urlopen(request, timeout=5)
+        assert failed.value.code == 503
+        assert server.consumed_steps == 0
+        with urllib.request.urlopen(request, timeout=5) as accepted:
+            assert json.load(accepted) == response
+        assert server.consumed_steps == 1
+        assert calls == ["project", "project"]
+    finally:
+        server.close()
+
+
 def test_strict_replay_emits_openai_sse_for_streaming_tool_calls() -> None:
     expected = {
         "model": "stage0",
