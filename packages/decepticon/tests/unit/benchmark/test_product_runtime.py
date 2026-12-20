@@ -2710,6 +2710,88 @@ def test_product_driver_records_engine_cleanup_before_install_preflight(
     assert lifecycle["engine_cleanup_complete"] is True
 
 
+def test_product_driver_stops_engine_when_initial_lifecycle_write_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class NestedEngine(NestedDockerEngine):
+        stopped = False
+
+        def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
+            return NestedEngineIdentity(
+                run_id=run_id,
+                container_id="b" * 64,
+                container_name="decepticon-stage0-engine-" + "b" * 12,
+                endpoint=f"unix://{task_root}/socket/docker.sock",
+                host_gateway="172.17.0.1",
+                data_root=task_root / "engine-data",
+                openshell_root=task_root / "openshell",
+                task_volume="decepticon-stage0-root-" + "b" * 12,
+                launcher_path=task_root / "stage0-launcher",
+                docker_version="29.1.5",
+                image=DIND_IMAGE,
+                image_digest=DIND_IMAGE_DIGEST,
+            )
+
+        def stop(self, identity: NestedEngineIdentity) -> None:
+            assert identity.container_id == "b" * 64
+            self.stopped = True
+
+    original_write_text = Path.write_text
+    failed = False
+
+    def fail_first_lifecycle_write(
+        path: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        nonlocal failed
+        if path.name == "lifecycle.json" and not failed:
+            failed = True
+            raise OSError("diagnostic disk write failed")
+        return original_write_text(
+            path,
+            data,
+            encoding=encoding,
+            errors=errors,
+            newline=newline,
+        )
+
+    monkeypatch.setattr(Path, "write_text", fail_first_lifecycle_write)
+    nested_engine = NestedEngine()
+    driver = ProductTrialDriver(
+        source_root=ROOT,
+        launcher=Path("/bin/true"),
+        nested_engine=nested_engine,
+    )
+    grounding = load_implementation(IMPLEMENTATION).source_commit
+    driver._preflight = DriverPreflight(
+        grounding_commit=grounding,
+        actual_commit=grounding,
+        source_dirty=False,
+        source_delta_paths=(),
+    )
+    task_root = tmp_path / "trial"
+    task_root.mkdir(mode=0o700)
+
+    record = driver.capture(
+        TrialRequest(
+            attempt_id="warmup-1",
+            warmup=True,
+            trial_index=None,
+            task_root=task_root,
+            implementation=load_implementation(IMPLEMENTATION),
+            scenario=load_scenario(SCENARIO),
+        )
+    )
+
+    assert nested_engine.stopped is True
+    assert record.failure is not None
+    assert record.failure.code == "CLEANUP_INCOMPLETE"
+    assert (task_root / record.failure.evidence_ref).is_file()
+
+
 def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     tmp_path: Path,
 ) -> None:
