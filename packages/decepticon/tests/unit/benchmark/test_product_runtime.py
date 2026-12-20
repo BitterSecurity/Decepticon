@@ -2641,6 +2641,70 @@ def test_product_driver_retains_lifecycle_when_outer_engine_start_fails(
     assert lifecycle["engine_cleanup_complete"] is False
 
 
+def test_product_driver_records_engine_cleanup_before_install_preflight(
+    tmp_path: Path,
+) -> None:
+    class NestedEngine(NestedDockerEngine):
+        stopped = False
+
+        def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
+            return NestedEngineIdentity(
+                run_id=run_id,
+                container_id="c" * 64,
+                container_name="decepticon-stage0-engine-" + "c" * 12,
+                endpoint=f"unix://{task_root}/socket/docker.sock",
+                host_gateway="172.17.0.1",
+                data_root=task_root / "engine-data",
+                openshell_root=task_root / "openshell",
+                task_volume="decepticon-stage0-root-" + "c" * 12,
+                launcher_path=task_root / "stage0-launcher",
+                docker_version="29.1.5",
+                image=DIND_IMAGE,
+                image_digest=DIND_IMAGE_DIGEST,
+            )
+
+        def stop(self, identity: NestedEngineIdentity) -> None:
+            assert identity.container_id == "c" * 64
+            self.stopped = True
+
+    nested_engine = NestedEngine()
+    driver = ProductTrialDriver(
+        source_root=ROOT,
+        launcher=Path("/bin/true"),
+        nested_engine=nested_engine,
+        measurement_factory=lambda identity, scenario: (_ for _ in ()).throw(
+            MeasurementError("measurement setup failed")
+        ),
+    )
+    grounding = load_implementation(IMPLEMENTATION).source_commit
+    driver._preflight = DriverPreflight(
+        grounding_commit=grounding,
+        actual_commit=grounding,
+        source_dirty=False,
+        source_delta_paths=(),
+    )
+    task_root = tmp_path / "trial"
+    task_root.mkdir(mode=0o700)
+
+    record = driver.capture(
+        TrialRequest(
+            attempt_id="warmup-1",
+            warmup=True,
+            trial_index=None,
+            task_root=task_root,
+            implementation=load_implementation(IMPLEMENTATION),
+            scenario=load_scenario(SCENARIO),
+        )
+    )
+
+    assert nested_engine.stopped is True
+    assert record.failure is not None
+    assert record.failure.code == "MEASUREMENT_INCOMPLETE"
+    lifecycle = json.loads((task_root / "diagnostic/lifecycle.json").read_text())
+    assert lifecycle["identity"]["run_id"].startswith("stage0-")
+    assert lifecycle["engine_cleanup_complete"] is True
+
+
 def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     tmp_path: Path,
 ) -> None:
