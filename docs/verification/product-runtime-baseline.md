@@ -1,6 +1,6 @@
 # Product-runtime Stage 0 baseline
 
-Status: fail-closed behavior driver implemented; live product receipt not yet captured
+Status: complete diagnostic passed; qualifying warm-up plus five trials pending
 Grounding revision: `97d9caf508166ade41fe53314c0047daeec2c522`
 
 This Stage 0 harness freezes the Python/LangGraph product boundary, workload,
@@ -36,10 +36,9 @@ all SHA-256 values, environment/ownership provenance, exact five-trial policy,
 and deterministic summary. Missing, extra, traversing, symlinked, or changed
 evidence fails verification.
 
-## Measurement receipt placeholder
+## Measurement boundary and current evidence
 
-No product measurement has been run or fabricated in this change. The concrete
-driver uses a pinned, trial-local nested Docker engine plus a local no-fallback
+The concrete driver uses a pinned, trial-local nested Docker engine plus a local no-fallback
 replay endpoint and a fresh dogfood-shaped home containing read-only copies of
 the complete Compose/config/container assets. It derives and freezes the rendered
 11-service `cli`/`openshell` closure. The nested engine gives each attempt a
@@ -53,10 +52,21 @@ immutable ID, then removes the exact labeled outer engine container and task
 volume. A stopped outer container is still cleaned, and repeating cleanup
 converges without deleting an unrelated resource. Partial PTY output and
 lifecycle inventory are retained, and full cleanup is recorded only after the
-outer engine is gone. The nested-container-to-host replay route was exercised
-with a real inner container and returned the frozen model fixture through the
-engine gateway. This path still fails closed before an eligible `AttemptRecord`,
-so its output is not a qualifying receipt.
+outer engine is gone. Root-owned data-root contents are removed through an exact
+validated bind mount after the outer container stops; the harness never targets
+the source tree or a shared Docker root.
+
+Two ownership shapes were evaluated. Summing inner containers was rejected
+because it can double-count nested cgroups while omitting the launcher, inner
+daemon and short-lived control processes. The selected shape includes one exact
+outer DIND cgroup. Every product process and nested container is below that one
+owner, while the host driver, replay fixture and shared host Docker daemon stay
+outside it. The owner is bound by full container ID, host PID plus start ticks,
+and the live unified cgroup path. Two readers offset by 50 ms cross-sample CPU
+and charged resident memory at no more than the scenario's 100 ms interval; a
+single stalled read therefore does not create a blind interval. Any gap above
+200 ms remains invalid. Allocated disk counts deduplicated file blocks from the
+dedicated engine data, OpenShell and task-volume roots.
 
 Eligible attempts contain a fresh ownership inventory, closed correctness
 evidence, and every scenario phase in order. Comparisons use phase-qualified
@@ -64,16 +74,25 @@ metrics, recorded idle noise bounds, and one retained host-noise replacement at
 most. A product failure invalidates the run instead of allowing later favorable
 trials to hide it.
 
-The driver now keeps the TypeScript CLI PTY open, performs a deterministic red
+The driver keeps the TypeScript CLI PTY open, performs a deterministic red
 bash turn, switches to the separate plan/Soundwave thread, proves a durable
 question interrupt through the public API, quits without discarding it,
 reattaches the exact thread, resumes the selected answer, and requires final
-state/history sentinels. The replay endpoint emits streaming OpenAI-compatible
+state/history sentinels. `/quit` completion is the real CLI process exit, not a
+cosmetic terminal-paint echo; normal submissions retain the rendered-input
+anti-coalescing gate. The replay endpoint emits streaming OpenAI-compatible
 tool-call chunks and matches declared stable request fields without allowing a
-live fallback. These paths still need live product execution. The next TDD units
-must add MCP stdio, resumer no-op proof, dynamic OpenShell sandbox exact-ID
-discovery/removal, cgroup-v2 CPU, complete <=100 ms RSS sampling, allocated-byte
-roots, and monotonic boundaries. The parent task must then record:
+live fallback.
+
+Diagnostic 39 completed the real 11-service product path and produced one
+eligible in-memory attempt: all 15 replay requests, all 11 correctness checks,
+all 29 metrics in seven ordered phases, MCP, resumer and both cleanup owners
+passed. The compact non-qualifying receipt is retained outside the repository at
+`artifacts/stage0-diagnostics/boundary-39-metrics-passed/attempt.json`, SHA-256
+`03945da180a7582e6d26cc821372dc599e11f8a3194635326931d7eaf9f47f47`.
+It proves the final boundary but is not the qualifying baseline because it used
+diagnostic mode and contains only one warm-up-shaped attempt. The parent task
+must still record:
 
 - exact launcher and image identities;
 - one retained warm-up and five eligible fresh trials;
@@ -82,5 +101,5 @@ roots, and monotonic boundaries. The parent task must then record:
 - a separate exact-head independent reproduction;
 - any failed/replacement attempt with reason, evidence reference, and lineage.
 
-Until those items exist, the harness is useful for contract validation only and
-the PR is not measurement-complete or merge-ready.
+Until those items exist, no baseline distribution or Rust/Quantum reduction
+claim is valid and the PR is not measurement-complete or merge-ready.
