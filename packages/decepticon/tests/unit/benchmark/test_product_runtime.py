@@ -37,6 +37,7 @@ from benchmark.product_runtime.driver import (
     _launcher_pty_command,
     canonical_request_sha256,
     stage0_replay_steps,
+    select_langgraph_container,
 )
 from benchmark.product_runtime.engine import (
     DIND_IMAGE,
@@ -44,6 +45,7 @@ from benchmark.product_runtime.engine import (
     NestedDockerEngine,
     NestedEngineError,
     NestedEngineIdentity,
+    WorkspaceProjectionReceipt,
 )
 from benchmark.product_runtime.evidence import (
     ArtifactKind,
@@ -1481,6 +1483,78 @@ def test_strict_replay_projects_before_first_response_and_retries_after_failure(
         assert calls == ["project", "project"]
     finally:
         server.close()
+
+
+def test_projection_selects_one_exact_project_langgraph_container() -> None:
+    identity = StackIdentity(
+        run_id="stage0-test", stack_name="stage0-test", project="project-one",
+        engagement="target-one", home=Path("/tmp/test-home"),
+        compose_files=(Path("/tmp/test-home/docker-compose.yml"),),
+        env_file=Path("/tmp/test-home/.env"), expected_services=EXPECTED_SERVICES,
+    )
+    correct = EngineResource(kind="container", immutable_id="a" * 64, labels={
+        "com.docker.compose.project": "project-one", "com.docker.compose.service": "langgraph",
+    })
+    foreign = EngineResource(kind="container", immutable_id="b" * 64, labels={
+        "com.docker.compose.project": "other", "com.docker.compose.service": "langgraph",
+    })
+    assert select_langgraph_container(identity, [foreign, correct]) == "a" * 64
+    with pytest.raises(BaselineDriverError, match="exactly one"):
+        select_langgraph_container(identity, [correct, correct])
+    with pytest.raises(BaselineDriverError, match="exactly one"):
+        select_langgraph_container(identity, [foreign])
+
+
+def test_projection_receipt_rejects_wrong_path_or_hash() -> None:
+    receipt = {
+        "langgraph_container_id": "a" * 64, "sandbox_id": "b" * 64,
+        "binding_digest": "c" * 52, "runtime_generation": "generation-one",
+        "effective_policy_hash": "d" * 64, "approval_hash": "e" * 64,
+        "files": [
+            {"path": "/workspace/plan/mission.md", "source_sha256": "f" * 64, "readback_sha256": "f" * 64},
+            {"path": "/workspace/plan/opplan.json", "source_sha256": "0" * 64, "readback_sha256": "0" * 64},
+        ],
+    }
+    assert WorkspaceProjectionReceipt.model_validate(receipt).sandbox_id == "b" * 64
+    wrong = json.loads(json.dumps(receipt))
+    wrong["files"][0]["path"] = "/workspace/plan/roe.json"
+    with pytest.raises(ValidationError):
+        WorkspaceProjectionReceipt.model_validate(wrong)
+    wrong = json.loads(json.dumps(receipt))
+    wrong["files"][0]["readback_sha256"] = "1" * 64
+    with pytest.raises(ValidationError):
+        WorkspaceProjectionReceipt.model_validate(wrong)
+
+
+def test_nested_projection_uses_exact_container_and_admitted_backend(tmp_path: Path) -> None:
+    class Docker:
+        def run(self, command: list[str]) -> str:
+            assert command[:5] == ["docker", "--host", "unix:///tmp/stage0.sock", "exec", "a" * 64]
+            script = command[6]
+            assert "resolve_local_binding" in script
+            assert "upload_files" in script and "download_files" in script
+            return json.dumps({
+                "langgraph_container_id": "a" * 64, "sandbox_id": "b" * 64,
+                "binding_digest": "c" * 52, "runtime_generation": "generation-one",
+                "effective_policy_hash": "d" * 64, "approval_hash": "e" * 64,
+                "files": [
+                    {"path": "/workspace/plan/mission.md", "source_sha256": hashlib.sha256(b"mission").hexdigest(), "readback_sha256": hashlib.sha256(b"mission").hexdigest()},
+                    {"path": "/workspace/plan/opplan.json", "source_sha256": hashlib.sha256(b"{}").hexdigest(), "readback_sha256": hashlib.sha256(b"{}").hexdigest()},
+                ],
+            })
+    identity = NestedEngineIdentity(
+        run_id="stage0-test", container_id="e" * 64,
+        container_name="decepticon-stage0-engine-" + "e" * 12,
+        endpoint="unix:///tmp/stage0.sock", host_gateway="172.17.0.1",
+        data_root=tmp_path / "data", openshell_root=tmp_path / "openshell",
+        task_volume="decepticon-stage0-root-" + "e" * 12,
+        launcher_path=tmp_path / "launcher", docker_version="29.1.5",
+        image=DIND_IMAGE, image_digest=DIND_IMAGE_DIGEST,
+    )
+    receipt = NestedDockerEngine(docker=Docker()).project_workspace_inputs(
+        identity, "a" * 64, {"/workspace/plan/mission.md": b"mission", "/workspace/plan/opplan.json": b"{}"},
+    )
+    assert receipt.langgraph_container_id == "a" * 64
 
 
 def test_strict_replay_emits_openai_sse_for_streaming_tool_calls() -> None:
