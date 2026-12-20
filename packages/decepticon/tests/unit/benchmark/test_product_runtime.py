@@ -2037,6 +2037,28 @@ def test_persistent_pty_submit_waits_for_application_render_not_terminal_echo() 
     assert "RETURN:0d" in output
 
 
+def test_persistent_pty_send_then_read_ignores_buffered_marker() -> None:
+    session = PtySession(
+        [
+            sys.executable,
+            "-c",
+            "import os, tty; tty.setraw(0); "
+            "print('QUESTION Enter send', flush=True); "
+            "assert os.read(0, 1) == b'\\x1b'; "
+            "print('FRESH Enter send', flush=True)",
+        ],
+        env=dict(os.environ),
+    )
+    try:
+        session.read_until("QUESTION", timeout=2)
+        output = session.send_then_read_until(b"\x1b", "Enter send", timeout=2)
+        session.wait(timeout=2)
+    finally:
+        session.close()
+
+    assert "FRESH Enter send" in output
+
+
 def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) -> None:
     launcher = tmp_path / "launcher"
     launcher.touch(mode=0o700)
