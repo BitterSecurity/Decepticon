@@ -4,6 +4,7 @@ import select
 import subprocess
 import threading
 import time
+import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -74,8 +75,17 @@ exec dd if=/proc/self/fd/3 bs=64 count=1 status=none
 
 
 class DockerMemoryPeakWindow:
-    def __init__(self, process: subprocess.Popen[str], *, timeout: float) -> None:
+    def __init__(
+        self,
+        process: subprocess.Popen[str],
+        *,
+        docker: str,
+        container_name: str,
+        timeout: float,
+    ) -> None:
         self._process = process
+        self._docker = docker
+        self._container_name = container_name
         self._timeout = timeout
 
     def _readline(self) -> str:
@@ -88,7 +98,10 @@ class DockerMemoryPeakWindow:
         line = stdout.readline()
         if not line:
             stderr = self._process.stderr
-            detail = stderr.read().strip() if stderr is not None else ""
+            return_code = self._process.poll()
+            detail = "helper closed stdout while still running"
+            if return_code is not None and stderr is not None:
+                detail = stderr.read().strip()
             raise MeasurementError(f"memory peak helper exited early: {detail}")
         return line.strip()
 
@@ -138,6 +151,12 @@ class DockerMemoryPeakWindow:
         for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
             if stream is not None:
                 stream.close()
+        subprocess.run(
+            [self._docker, "rm", "--force", self._container_name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
 
 
 class DockerMemoryPeakProbe:
@@ -145,36 +164,61 @@ class DockerMemoryPeakProbe:
         self,
         *,
         docker: str,
-        container_id: str,
+        owner_container_id: str,
         cgroup_path: str,
+        helper_image: str,
         timeout: float = 5,
     ) -> None:
-        if not docker or not container_id or not cgroup_path.startswith("/"):
+        if (
+            not docker
+            or not owner_container_id
+            or not cgroup_path.startswith("/")
+            or not helper_image
+        ):
             raise MeasurementError("memory peak helper identity is invalid")
-        self._command = [
-            docker,
-            "exec",
+        self._docker = docker
+        self._owner_container_id = owner_container_id
+        self._cgroup_path = cgroup_path
+        self._helper_image = helper_image
+        self._timeout = timeout
+
+    def begin(self) -> DockerMemoryPeakWindow:
+        container_name = (
+            f"decepticon-stage0-peak-{self._owner_container_id[:12]}-{uuid.uuid4().hex[:8]}"
+        )
+        command = [
+            self._docker,
+            "run",
+            "--rm",
+            "--privileged",
+            "--cgroupns=host",
             "--interactive",
-            container_id,
+            "--name",
+            container_name,
+            "--label",
+            f"decepticon.stage0.measurement={self._owner_container_id}",
+            self._helper_image,
             "sh",
             "-eu",
             "-c",
             _MEMORY_PEAK_SCRIPT,
             "stage0-memory-peak",
-            f"/sys/fs/cgroup/{cgroup_path.removeprefix('/')}/memory.peak",
+            f"/sys/fs/cgroup/{self._cgroup_path.removeprefix('/')}/memory.peak",
         ]
-        self._timeout = timeout
-
-    def begin(self) -> DockerMemoryPeakWindow:
         process = subprocess.Popen(
-            self._command,
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             bufsize=1,
         )
-        window = DockerMemoryPeakWindow(process, timeout=self._timeout)
+        window = DockerMemoryPeakWindow(
+            process,
+            docker=self._docker,
+            container_name=container_name,
+            timeout=self._timeout,
+        )
         try:
             window.ready()
         except BaseException:

@@ -66,10 +66,11 @@ and the live unified cgroup path. CPU remains a cgroup counter delta. Polling
 samples from two readers offset by 50 ms remain in the raw evidence, but they do
 not infer the phase memory peak. Each phase resets and reads the kernel-owned
 [`memory.peak`](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory-interface-files)
-through one file descriptor from a helper inside the measured outer scope. A
-helper reset, read, exit, or identity failure invalidates the attempt. Allocated
-disk counts deduplicated file blocks from the dedicated engine data, OpenShell
-and task-volume roots.
+through one file descriptor from a pinned, controlled-external helper outside
+the product scope. The helper starts before each phase, exits afterward, and is
+removed by exact name. A helper reset, read, exit, cleanup, or identity failure
+invalidates the attempt. Allocated disk counts deduplicated file blocks from
+the dedicated engine data, OpenShell and task-volume roots.
 
 Eligible attempts contain a fresh ownership inventory, closed correctness
 evidence, and every scenario phase in order. Comparisons use phase-qualified

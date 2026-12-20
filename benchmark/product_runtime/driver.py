@@ -1217,8 +1217,9 @@ class ProductTrialDriver:
             probe=probe,
             peak_probe=DockerMemoryPeakProbe(
                 docker=docker,
-                container_id=identity.container_id,
+                owner_container_id=identity.container_id,
                 cgroup_path=owner.cgroup_path,
+                helper_image=f"{identity.image}@{identity.image_digest}",
             ),
             disk_bytes=lambda: self.nested_engine.allocated_bytes(identity),
             sample_interval_ms=scenario.timings.sample_interval_ms,
