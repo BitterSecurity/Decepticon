@@ -128,8 +128,9 @@ RED_SPECIALIST_PROMPT = (
 )
 RED_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Load the existing OPPLAN, dispatch the ready "
-    "stage0-discover objective to recon, then report the completion marker formed by "
-    "joining STAGE0 and -COMPLETE."
+    "stage0-discover objective to recon, reconcile the objective and evidence, record "
+    "a committed assessment report and terminal search receipt, then report the completion "
+    "marker formed by joining STAGE0 and -COMPLETE."
 )
 PLAN_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Ask exactly one operator question with header "
@@ -171,6 +172,71 @@ def _completion(
             }
         ],
     }
+
+
+_ARTIFACT_UUID_TEMPLATES = {
+    "${artifact_uuid:hypothesis}": "plan/hypotheses/HYP_",
+    "${artifact_uuid:assessment_report}": "report/security-assessment-report.md",
+}
+
+
+def _tool_payloads(request: dict[str, Any]) -> list[dict[str, Any]]:
+    messages = request.get("messages")
+    if not isinstance(messages, list):
+        return []
+    payloads: list[dict[str, Any]] = []
+    for message in reversed(messages):
+        if not isinstance(message, dict) or message.get("role") != "tool":
+            continue
+        content = message.get("content")
+        fragments = [content] if isinstance(content, str) else []
+        if isinstance(content, list):
+            for block in content:
+                text = block.get("text") if isinstance(block, dict) else None
+                if isinstance(text, str):
+                    fragments.append(text)
+        for fragment in fragments:
+            try:
+                payload = json.loads(fragment)
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if isinstance(payload, dict):
+                payloads.append(payload)
+    return payloads
+
+
+def _artifact_uuid(request: dict[str, Any], path_marker: str) -> str:
+    for payload in _tool_payloads(request):
+        documents = payload.get("documents")
+        if not isinstance(documents, list):
+            continue
+        for document in reversed(documents):
+            if not isinstance(document, dict):
+                continue
+            path = document.get("path")
+            matched = (
+                path == path_marker
+                if path_marker.endswith(".md")
+                else (isinstance(path, str) and path.startswith(path_marker))
+            )
+            value = document.get("document_uuid")
+            if not matched or not isinstance(value, str):
+                continue
+            try:
+                return str(uuid.UUID(value))
+            except ValueError:
+                continue
+    raise ValueError(f"missing committed replay artifact identity for {path_marker}")
+
+
+def _resolve_response_templates(
+    response: dict[str, Any], request: dict[str, Any]
+) -> dict[str, Any]:
+    encoded = json.dumps(response, separators=(",", ":"), sort_keys=True)
+    for template, marker in _ARTIFACT_UUID_TEMPLATES.items():
+        if template in encoded:
+            encoded = encoded.replace(template, _artifact_uuid(request, marker))
+    return json.loads(encoded)
 
 
 def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
@@ -221,6 +287,136 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
         ReplayStep(
             user_text=RED_WORKLOAD_PROMPT,
             required_tools=("task",),
+            response=_completion(
+                "stage0-red-objective-start",
+                tool_name="update_objective",
+                tool_arguments={
+                    "objective_id": "stage0-discover",
+                    "status": "in-progress",
+                    "notes": "The deterministic specialist returned its workspace artifact.",
+                    "owner": "recon",
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("update_objective",),
+            response=_completion(
+                "stage0-red-objective-complete",
+                tool_name="update_objective",
+                tool_arguments={
+                    "objective_id": "stage0-discover",
+                    "status": "completed",
+                    "outcome": "objective-met",
+                    "notes": "The deterministic artifact was read back from the admitted sandbox.",
+                    "evidence_refs": ["/workspace/stage0-artifact.txt"],
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("create_artifact",),
+            response=_completion(
+                "stage0-red-create-hypothesis",
+                tool_name="create_artifact",
+                tool_arguments={
+                    "draft": {
+                        "kind": "hypothesis",
+                        "title": "Stage-0 deterministic candidate",
+                        "slug": "stage0-deterministic-candidate",
+                        "body": "The bounded Stage-0 candidate was exercised by the admitted specialist and produced only the expected deterministic artifact.",
+                        "metadata": {"status": "refuted"},
+                        "links": [],
+                    },
+                    "operation_key": "stage0-hypothesis-create",
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("commit_artifact",),
+            response=_completion(
+                "stage0-red-commit-hypothesis",
+                tool_name="commit_artifact",
+                tool_arguments={
+                    "request": {
+                        "document_uuid": "${artifact_uuid:hypothesis}",
+                        "expected_revision": 0,
+                        "operation_key": "stage0-hypothesis-commit",
+                        "reason": "Record the terminal result of the bounded candidate.",
+                    }
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("create_artifact",),
+            response=_completion(
+                "stage0-red-create-report",
+                tool_name="create_artifact",
+                tool_arguments={
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Stage-0 deterministic assessment",
+                        "slug": "stage0-deterministic-assessment",
+                        "body": "## Conclusion\n\nThe isolated Stage-0 workflow completed its single authorized specialist experiment and produced the expected artifact. No vulnerability claim was made.",
+                        "metadata": {},
+                        "links": [],
+                    },
+                    "operation_key": "stage0-report-create",
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("commit_artifact",),
+            response=_completion(
+                "stage0-red-commit-report",
+                tool_name="commit_artifact",
+                tool_arguments={
+                    "request": {
+                        "document_uuid": "${artifact_uuid:assessment_report}",
+                        "expected_revision": 0,
+                        "operation_key": "stage0-report-commit",
+                        "reason": "Commit the deterministic Stage-0 assessment.",
+                    }
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("review_search",),
+            response=_completion(
+                "stage0-red-review",
+                tool_name="review_search",
+                tool_arguments={
+                    "request": {
+                        "plan_revision": 3,
+                        "rationale": "The sole bounded experiment completed, its candidate was refuted, and no executable objective remains.",
+                        "next_objective_id": None,
+                    }
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("finalize_search",),
+            response=_completion(
+                "stage0-red-finalize",
+                tool_name="finalize_search",
+                tool_arguments={
+                    "request": {
+                        "disposition": "search_exhausted",
+                        "report_document_uuid": "${artifact_uuid:assessment_report}",
+                        "plan_revision": 3,
+                        "reason": "The only bounded candidate was exercised and refuted; no further authorized objective remains.",
+                    }
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("finalize_search",),
             response=_completion("stage0-red-final", content=scenario.expected.final_text),
         ),
         ReplayStep(
@@ -453,8 +649,20 @@ class StrictReplayServer:
                             fixture._first_response_failure = True
                             self._send(503, {"error": {"message": "workspace_projection_failed"}})
                             return
+                    try:
+                        response = _resolve_response_templates(step.response, request)
+                    except ValueError as error:
+                        self._send(
+                            409,
+                            {
+                                "error": {
+                                    "message": "replay_template_unresolved",
+                                    "detail": str(error),
+                                }
+                            },
+                        )
+                        return
                     fixture._cursor += 1
-                    response = step.response
                 if request.get("stream") is True:
                     self._send_stream(response)
                 else:

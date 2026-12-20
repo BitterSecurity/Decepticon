@@ -1756,6 +1756,61 @@ def test_strict_replay_matches_only_declared_stable_request_fields() -> None:
         server.close()
 
 
+def test_strict_replay_resolves_runtime_artifact_uuid_and_fails_closed() -> None:
+    step = stage0_replay_steps(load_scenario(SCENARIO))[7]
+    server = StrictReplayServer([step])
+    server.start()
+    try:
+
+        def request(document_uuid: str) -> urllib.request.Request:
+            payload = {
+                "model": "stage0",
+                "messages": [
+                    {"role": "user", "content": RED_WORKLOAD_PROMPT},
+                    {
+                        "role": "tool",
+                        "content": json.dumps(
+                            {
+                                "materialized": True,
+                                "documents": [
+                                    {
+                                        "document_uuid": document_uuid,
+                                        "path": "plan/hypotheses/HYP_01_stage0.md",
+                                    }
+                                ],
+                            }
+                        ),
+                    },
+                ],
+                "tools": [{"type": "function", "function": {"name": "commit_artifact"}}],
+            }
+            return urllib.request.Request(
+                server.base_url + "/chat/completions",
+                data=json.dumps(payload).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+
+        with pytest.raises(urllib.error.HTTPError) as rejected:
+            urllib.request.urlopen(request("not-a-uuid"), timeout=5)
+        assert rejected.value.code == 409
+        assert json.loads(rejected.value.read())["error"]["message"] == (
+            "replay_template_unresolved"
+        )
+        assert server.consumed_steps == 0
+
+        document_uuid = "12345678-1234-5678-9234-567812345678"
+        with urllib.request.urlopen(request(document_uuid), timeout=5) as accepted:
+            response = json.load(accepted)
+        arguments = json.loads(
+            response["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
+        )
+        assert arguments["request"]["document_uuid"] == document_uuid
+        server.assert_consumed()
+    finally:
+        server.close()
+
+
 def test_persistent_pty_session_reads_sends_and_closes_without_killing(tmp_path: Path) -> None:
     transcript = tmp_path / "pty.log"
     session = PtySession(
