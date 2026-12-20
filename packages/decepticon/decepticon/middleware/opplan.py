@@ -299,6 +299,7 @@ _STATUS_MARKERS = {
 }
 
 _TERMINAL_STATUSES = RESOLVED_OBJECTIVE_STATUSES
+_RUN_SANDBOX_TOOL_NAMES = OPPLAN_TOOL_NAMES | {"task"}
 
 
 def _format_opplan_status(
@@ -586,7 +587,10 @@ class OPPLANMiddleware(AgentMiddleware):
 
     def _bind_run_sandbox(self, runtime):
         config = getattr(runtime, "config", None)
-        if not config or not (config.get("configurable") or {}).get("sandbox_url"):
+        if not config:
+            return None
+        configurable = config.get("configurable") or {}
+        if not (configurable.get("sandbox_url") or configurable.get("workspace_path")):
             return None
         from decepticon.backends import build_sandbox_backend, make_agent_backend
 
@@ -702,7 +706,7 @@ class OPPLANMiddleware(AgentMiddleware):
 
     @override
     def wrap_tool_call(self, request, handler):
-        if request.tool_call["name"] not in OPPLAN_TOOL_NAMES:
+        if request.tool_call["name"] not in _RUN_SANDBOX_TOOL_NAMES:
             return handler(request)
         token = self._bind_run_sandbox(request.runtime)
         try:
@@ -713,7 +717,7 @@ class OPPLANMiddleware(AgentMiddleware):
 
     @override
     async def awrap_tool_call(self, request, handler):
-        if request.tool_call["name"] not in OPPLAN_TOOL_NAMES:
+        if request.tool_call["name"] not in _RUN_SANDBOX_TOOL_NAMES:
             return await handler(request)
         token = self._bind_run_sandbox(request.runtime)
         try:
