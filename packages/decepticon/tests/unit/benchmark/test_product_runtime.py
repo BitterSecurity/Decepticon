@@ -2258,6 +2258,29 @@ def test_persistent_pty_send_then_read_ignores_buffered_marker() -> None:
     assert "FRESH Enter send" in output
 
 
+def test_persistent_pty_can_submit_quit_without_rendered_echo(tmp_path: Path) -> None:
+    transcript = tmp_path / "quit.log"
+    program = (
+        "import os, tty; tty.setraw(0); print('READY', flush=True); data=b''\n"
+        "while not data.endswith(b'\\r'): data += os.read(0, 1)\n"
+        "raise SystemExit(0 if data == b'/quit\\r' else 9)\n"
+    )
+    session = PtySession(
+        [sys.executable, "-c", program],
+        env=dict(os.environ),
+        diagnostic=transcript,
+    )
+    try:
+        session.read_until("READY", timeout=2)
+        painted = session.submit("/quit", paint_timeout=0.05, require_paint=False)
+        session.wait(timeout=2)
+    finally:
+        session.close()
+
+    assert painted is False
+    assert session.returncode == 0
+
+
 def test_mcp_stdio_probe_negotiates_and_lists_tools() -> None:
     server = (
         "import json, sys; "

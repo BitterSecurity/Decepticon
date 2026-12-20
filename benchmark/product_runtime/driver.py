@@ -1004,10 +1004,23 @@ class PtySession:
         self.send(value)
         return self.read_until(marker, timeout=timeout)
 
-    def submit(self, value: str) -> None:
+    def submit(
+        self,
+        value: str,
+        *,
+        paint_timeout: float = 10,
+        require_paint: bool = True,
+    ) -> bool:
         self.send(value)
-        self.read_until(value[-32:], timeout=10)
+        try:
+            self.read_until(value[-32:], timeout=paint_timeout)
+            painted = True
+        except TimeoutError:
+            if require_paint:
+                raise
+            painted = False
         self.send(b"\r")
+        return painted
 
     def wait(self, *, timeout: float) -> str:
         deadline = time.monotonic() + timeout
@@ -1542,7 +1555,7 @@ class ProductTrialDriver:
     @staticmethod
     def _quit_cli(session: PtySession) -> str:
         session.send_then_read_until(b"\x1b", "Enter send", timeout=10)
-        session.submit("/quit")
+        session.submit("/quit", paint_timeout=1, require_paint=False)
         return session.wait(timeout=30)
 
     def _run_operational_smoke(
