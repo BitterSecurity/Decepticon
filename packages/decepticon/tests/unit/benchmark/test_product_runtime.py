@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -21,7 +22,9 @@ from benchmark.product_runtime.api import NestedPublicApi, ProductApiError
 from benchmark.product_runtime.cli import (
     DoctorError,
     SourceRevision,
+    TerminationRequested,
     doctor,
+    graceful_sigterm,
     validate_source_revision,
 )
 from benchmark.product_runtime.cli import main as cli_main
@@ -1663,6 +1666,21 @@ def test_cli_diagnostic_retains_failure_and_returns_nonzero(
     retained = AttemptRecord.model_validate_json((output / "diagnostic/attempt.json").read_text())
     assert retained.failure is not None
     assert retained.failure.code == "PRODUCT_BEHAVIOR"
+
+
+def test_cli_sigterm_becomes_one_graceful_cleanup_request() -> None:
+    previous = signal.getsignal(signal.SIGTERM)
+    cleanup_ran = False
+
+    with pytest.raises(TerminationRequested, match="SIGTERM"):
+        with graceful_sigterm():
+            try:
+                signal.raise_signal(signal.SIGTERM)
+            finally:
+                cleanup_ran = True
+
+    assert cleanup_ran is True
+    assert signal.getsignal(signal.SIGTERM) is previous
 
 
 def test_doctor_rejects_a_source_revision_other_than_the_grounding_commit(

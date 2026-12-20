@@ -56,6 +56,13 @@ outer engine is gone. Root-owned data-root contents are removed through an exact
 validated bind mount after the outer container stops; the harness never targets
 the source tree or a shared Docker root.
 
+The baseline command converts the first `SIGTERM` into a normal termination
+request while an attempt is active. That gives the same stack and outer-engine
+`finally` scopes time to finish and retain a failed attempt instead of abandoning
+owned resources. The handler restores the process default after that first
+request, so a second `SIGTERM` remains an explicit forced stop rather than an
+unbounded cleanup wait.
+
 Two ownership shapes were evaluated. Summing inner containers was rejected
 because it can double-count nested cgroups while omitting the launcher, inner
 daemon and short-lived control processes. The selected shape includes one exact

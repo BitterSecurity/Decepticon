@@ -5,12 +5,16 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from types import FrameType
+from typing import Iterator
 
 from benchmark.product_runtime.contracts import (
     load_implementation,
@@ -33,6 +37,26 @@ class DoctorError(RuntimeError):
 
 class LiveTrialDriverUnavailable(RuntimeError):
     pass
+
+
+class TerminationRequested(BaselineDriverError):
+    pass
+
+
+@contextmanager
+def graceful_sigterm() -> Iterator[None]:
+    previous = signal.getsignal(signal.SIGTERM)
+
+    def request_cleanup(signum: int, frame: FrameType | None) -> None:
+        del frame
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        raise TerminationRequested(f"termination requested by {signal.Signals(signum).name}")
+
+    signal.signal(signal.SIGTERM, request_cleanup)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 @dataclass(frozen=True)
@@ -191,6 +215,57 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_baseline(args: argparse.Namespace) -> int:
+    from benchmark.product_runtime.driver import ProductTrialDriver
+
+    run_id = "stage0-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+    driver = ProductTrialDriver(
+        source_root=args.source_root,
+        launcher=args.launcher,
+        image_bundle=args.image_bundle,
+        diagnostic=args.allow_dirty,
+    )
+    if args.allow_dirty:
+        driver.preflight()
+        task_root = prepare_task_root(
+            args.output,
+            forbidden_roots=[args.source_root, Path.home()],
+        )
+        request = TrialRequest(
+            attempt_id="diagnostic-1",
+            warmup=True,
+            trial_index=None,
+            task_root=task_root,
+            implementation=load_implementation(args.implementation),
+            scenario=load_scenario(args.scenario),
+        )
+        record = driver.capture(request)
+        retain_attempt(task_root, record)
+        status = "diagnostic_failed" if record.failure is not None else "diagnostic_passed"
+        print(
+            json.dumps(
+                {
+                    "attempt": record.model_dump(mode="json"),
+                    "output": str(task_root),
+                    "receipt_written": False,
+                    "status": status,
+                },
+                sort_keys=True,
+            )
+        )
+        return 1 if record.failure is not None else 0
+    run_dir = run_baseline(
+        implementation_path=args.implementation,
+        scenario_path=args.scenario,
+        output_root=args.output,
+        run_id=run_id,
+        forbidden_roots=[args.source_root, Path.home()],
+        driver=driver,
+    )
+    print(json.dumps({"run": str(run_dir), "status": "verified"}, sort_keys=True))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "doctor":
@@ -204,56 +279,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, sort_keys=True))
         return 0
     if args.command == "baseline":
-        from benchmark.product_runtime.driver import ProductTrialDriver
-
-        run_id = (
-            "stage0-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
-        )
-        driver = ProductTrialDriver(
-            source_root=args.source_root,
-            launcher=args.launcher,
-            image_bundle=args.image_bundle,
-            diagnostic=args.allow_dirty,
-        )
-        if args.allow_dirty:
-            driver.preflight()
-            task_root = prepare_task_root(
-                args.output,
-                forbidden_roots=[args.source_root, Path.home()],
-            )
-            request = TrialRequest(
-                attempt_id="diagnostic-1",
-                warmup=True,
-                trial_index=None,
-                task_root=task_root,
-                implementation=load_implementation(args.implementation),
-                scenario=load_scenario(args.scenario),
-            )
-            record = driver.capture(request)
-            retain_attempt(task_root, record)
-            status = "diagnostic_failed" if record.failure is not None else "diagnostic_passed"
-            print(
-                json.dumps(
-                    {
-                        "attempt": record.model_dump(mode="json"),
-                        "output": str(task_root),
-                        "receipt_written": False,
-                        "status": status,
-                    },
-                    sort_keys=True,
-                )
-            )
-            return 1 if record.failure is not None else 0
-        run_dir = run_baseline(
-            implementation_path=args.implementation,
-            scenario_path=args.scenario,
-            output_root=args.output,
-            run_id=run_id,
-            forbidden_roots=[args.source_root, Path.home()],
-            driver=driver,
-        )
-        print(json.dumps({"run": str(run_dir), "status": "verified"}, sort_keys=True))
-        return 0
+        with graceful_sigterm():
+            return _run_baseline(args)
     if args.command == "verify":
         manifest = verify_run(args.run)
         print(json.dumps({"run_id": manifest.run_id, "status": "verified"}, sort_keys=True))
