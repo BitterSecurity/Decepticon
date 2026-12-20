@@ -2668,13 +2668,18 @@ def test_product_driver_records_engine_cleanup_before_install_preflight(
             self.stopped = True
 
     nested_engine = NestedEngine()
+
+    def fail_measurement(
+        identity: NestedEngineIdentity, scenario: ScenarioContract
+    ) -> PhaseMeasurementSession:
+        del identity, scenario
+        raise MeasurementError("measurement setup failed")
+
     driver = ProductTrialDriver(
         source_root=ROOT,
         launcher=Path("/bin/true"),
         nested_engine=nested_engine,
-        measurement_factory=lambda identity, scenario: (_ for _ in ()).throw(
-            MeasurementError("measurement setup failed")
-        ),
+        measurement_factory=fail_measurement,
     )
     grounding = load_implementation(IMPLEMENTATION).source_commit
     driver._preflight = DriverPreflight(

@@ -1845,6 +1845,22 @@ class ProductTrialDriver:
                     encoding="utf-8",
                 )
             raise
+        (diagnostic / "lifecycle.json").write_text(
+            json.dumps(
+                {
+                    "identity": identity.model_dump(mode="json"),
+                    "cleanup_complete": True,
+                    "engine_cleanup_complete": False,
+                    "blocker": None,
+                    "owned_resources": [],
+                    "shared_start_mode": "clients/launcher/cmd/start.go:runStartMode",
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         try:
             measurement = self._measurement(nested_identity, request.scenario)
             replay.start()
@@ -1945,6 +1961,14 @@ class ProductTrialDriver:
             blocker: str | None = None
             try:
                 lifecycle.arm()
+                lifecycle_payload = json.loads(
+                    (diagnostic / "lifecycle.json").read_text(encoding="utf-8")
+                )
+                lifecycle_payload["cleanup_complete"] = False
+                (diagnostic / "lifecycle.json").write_text(
+                    json.dumps(lifecycle_payload, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
 
                 def startup() -> None:
                     nonlocal oracles
