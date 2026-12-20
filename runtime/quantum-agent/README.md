@@ -355,8 +355,10 @@ their counts. It never prints checkpoint values, messages, metadata, API
 addresses, or thread IDs. It does not modify either service or decode `.pckl`
 files. The report's `migration_supported` field remains `false`: an idle
 thread with matching key names is still not proven safe to resume in Rust.
-An API error, changed thread, changed target schema, or duplicate thread ID
-across pages ends the audit without a partial report. Pagination has no
+An API error, changed thread, mismatched requested and returned thread ID,
+or duplicate thread UUID ends the audit without a partial report. The audit
+also rechecks the Quantum assistant ID and full state schema before reporting,
+including changes that retain the same state key names. Pagination has no
 snapshot guarantee, so a thread deleted or inserted while the audit runs can
 still be missed; stop runs and avoid thread changes during the inventory.
 Keep the Python checkpoint volume and host workspaces intact for rollback.
@@ -366,8 +368,9 @@ saved intake records before committing a migration. If those checks fail,
 startup refuses the inconsistent index without committing the schema change.
 The `v3_` cases in `tests/work_store.rs` exercise that failure and reopen a
 separate offline SQLite snapshot to check saved chat and unsent draft recovery.
-This does not roll back to a previous executable, restore workspace files,
-or establish compatibility for Python/PostgreSQL checkpoint state.
+The [Linux rollback rehearsal](../../docs/verification/work-store-sqlite-rollback-20261218.md)
+also reopened a restored schema v3 snapshot with the previous executable and
+verified what happened to writes made after the snapshot.
 
 ## Read-only Rust local session metadata
 

@@ -47,3 +47,40 @@ func TestDesktopSandboxMustUseSameEngagement(t *testing.T) {
 		t.Fatal("created a missing engagement")
 	}
 }
+
+func TestLauncherAuthorizationRejectsMissingOrUnenforcedScope(t *testing.T) {
+	for _, fixture := range []struct {
+		name string
+		roe  string
+	}{
+		{name: "missing"},
+		{name: "malformed", roe: `{"in_scope":[`},
+		{name: "human-only", roe: `{"in_scope":[{"target":"https://example.invalid"}]}`},
+		{name: "unusable-machine", roe: `{"in_scope":[{"target":"https://example.invalid"}],"machine_enforcement":{"in_scope":[null,""]}}`},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			home := t.TempDir()
+			slug := "test-engagement"
+			workspace := filepath.Join(home, "workspace", slug)
+			if err := os.MkdirAll(filepath.Join(workspace, "plan"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if fixture.roe != "" {
+				if err := os.WriteFile(filepath.Join(workspace, "plan", "roe.json"), []byte(fixture.roe), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if choiceForEngagement(home, slug).AuthorizationConfirmed {
+				t.Fatal("picker attested authorization without an enforced machine scope")
+			}
+			choice, err := ResolveExistingAt(home, slug, workspace)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if choice.AuthorizationConfirmed {
+				t.Fatal("desktop resolution attested authorization without an enforced machine scope")
+			}
+		})
+	}
+}

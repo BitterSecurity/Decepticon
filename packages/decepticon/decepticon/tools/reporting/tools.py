@@ -22,6 +22,7 @@ from decepticon.tools.reporting.bugcrowd import render_bugcrowd_csv
 from decepticon.tools.reporting.executive import render_executive_summary
 from decepticon.tools.reporting.hackerone import render_hackerone_markdown
 from decepticon.tools.reporting.kg_adapter import load_engagement_graph
+from decepticon.tools.reporting.retest import RETEST_TOOLS
 from decepticon.tools.reporting.timeline import extract_timeline
 from decepticon_core.types.kg import KnowledgeGraph
 from decepticon_core.utils.engagement_scope import get_active_engagement
@@ -108,4 +109,5 @@ REPORTING_TOOLS = [
     report_executive,
     report_timeline,
     report_sarif,
+    *RETEST_TOOLS,
 ]

@@ -168,7 +168,7 @@ async fn get_json(
     serde_json::from_slice(&bytes).map_err(|_| format!("{label} API returned invalid JSON"))
 }
 
-async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, String> {
+async fn target_state_schema(client: &Client, base: &Url) -> Result<(Uuid, Value), String> {
     let assistants = get_json(
         client,
         Method::POST,
@@ -191,8 +191,8 @@ async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, St
         .get("assistant_id")
         .and_then(Value::as_str)
         .ok_or("Quantum assistant has no ID")?;
-    Uuid::parse_str(id).map_err(|_| "Quantum assistant has an invalid ID")?;
-    let schema = get_json(
+    let assistant_id = Uuid::parse_str(id).map_err(|_| "Quantum assistant has an invalid ID")?;
+    let mut schema = get_json(
         client,
         Method::GET,
         base,
@@ -201,15 +201,31 @@ async fn target_keys(client: &Client, base: &Url) -> Result<BTreeSet<String>, St
         "Quantum assistant schema",
     )
     .await?;
-    let properties = schema
-        .pointer("/state_schema/properties")
-        .and_then(Value::as_object)
-        .ok_or("Quantum assistant has no state schema properties")?;
-    Ok(properties.keys().cloned().collect())
+    let state_schema = schema
+        .as_object_mut()
+        .and_then(|schema| schema.remove("state_schema"))
+        .filter(Value::is_object)
+        .ok_or("Quantum assistant has no state schema object")?;
+    Ok((assistant_id, state_schema))
+}
+
+fn inventory_identity_matches(id: Uuid, current: &Value, state: &Value) -> bool {
+    let matches =
+        |value: &Value| value.as_str().and_then(|text| Uuid::parse_str(text).ok()) == Some(id);
+    matches(&current["thread_id"])
+        && state.get("thread_id").is_none_or(&matches)
+        && state.pointer("/checkpoint/thread_id").is_none_or(&matches)
 }
 
 async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSummary, String> {
-    let supported_keys = target_keys(client, target).await?;
+    let (assistant_id, state_schema) = target_state_schema(client, target).await?;
+    let supported_keys = state_schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .ok_or("Quantum assistant has no state schema properties")?
+        .keys()
+        .cloned()
+        .collect();
     let mut seen = HashSet::new();
     let mut summary = AuditSummary::default();
     let mut offset = 0;
@@ -231,12 +247,12 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
                 .get("thread_id")
                 .and_then(Value::as_str)
                 .ok_or("legacy thread has no ID")?;
-            Uuid::parse_str(id).map_err(|_| "legacy thread has an invalid ID")?;
+            let parsed_id = Uuid::parse_str(id).map_err(|_| "legacy thread has an invalid ID")?;
             let updated_at = thread
                 .get("updated_at")
                 .and_then(Value::as_str)
                 .ok_or("legacy thread has no update timestamp")?;
-            if !seen.insert(id.to_owned()) {
+            if !seen.insert(parsed_id) {
                 return Err("legacy thread search changed during pagination".into());
             }
             let state = get_json(
@@ -257,7 +273,8 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
                 "legacy thread recheck",
             )
             .await?;
-            if current.get("status") != thread.get("status")
+            if !inventory_identity_matches(parsed_id, &current, &state)
+                || current.get("status") != thread.get("status")
                 || current.get("updated_at").and_then(Value::as_str) != Some(updated_at)
             {
                 return Err("legacy thread changed during audit".into());
@@ -267,7 +284,12 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
         match next_offset(offset, page)? {
             Some(next) => offset = next,
             None => {
-                if target_keys(client, target).await? != supported_keys {
+                let (current_assistant_id, current_state_schema) =
+                    target_state_schema(client, target).await?;
+                if current_assistant_id != assistant_id {
+                    return Err("Quantum assistant changed during audit".into());
+                }
+                if current_state_schema != state_schema {
                     return Err("Quantum assistant schema changed during audit".into());
                 }
                 return Ok(summary);
@@ -1160,6 +1182,27 @@ mod tests {
     }
 
     #[test]
+    fn inventory_rejects_foreign_or_malformed_recheck_and_checkpoint_identities() {
+        let id = Uuid::parse_str(SESSION_ID).unwrap();
+        let current = json!({"thread_id": SESSION_ID.to_uppercase()});
+        let state = json!({"thread_id": SESSION_ID, "checkpoint": {"thread_id": SESSION_ID}});
+        assert!(inventory_identity_matches(id, &current, &state));
+        assert!(inventory_identity_matches(id, &current, &json!({})));
+
+        let mut foreign = current.clone();
+        foreign["thread_id"] = json!(RUN_ID);
+        assert!(!inventory_identity_matches(id, &foreign, &state));
+        assert!(!inventory_identity_matches(id, &json!({}), &state));
+        for pointer in ["/thread_id", "/checkpoint/thread_id"] {
+            for value in [json!(RUN_ID), Value::Null, json!("invalid")] {
+                let mut wrong = state.clone();
+                *wrong.pointer_mut(pointer).unwrap() = value;
+                assert!(!inventory_identity_matches(id, &current, &wrong));
+            }
+        }
+    }
+
+    #[test]
     fn pagination_requires_full_pages_and_rejects_overflow() {
         assert_eq!(next_offset(0, &[]).unwrap(), None);
         assert_eq!(
@@ -1168,6 +1211,126 @@ mod tests {
         );
         assert!(next_offset(usize::MAX, &vec![Value::Null; PAGE_SIZE]).is_err());
         assert!(next_offset(0, &vec![Value::Null; PAGE_SIZE + 1]).is_err());
+    }
+
+    #[tokio::test]
+    async fn inventory_rejects_foreign_state_and_equivalent_duplicate_ids() {
+        async fn assistants() -> Json<Value> {
+            Json(json!([{"assistant_id": ASSISTANT_ID, "graph_id": "decepticon"}]))
+        }
+        async fn schema() -> Json<Value> {
+            Json(json!({"state_schema":{"properties":{"messages":{}}}}))
+        }
+        for duplicate in [false, true] {
+            let app = Router::new()
+                .route("/assistants/search", post(assistants))
+                .route("/assistants/{id}/schemas", get(schema))
+                .route("/threads/search", post(move || async move {
+                    let row = json!({"thread_id": SESSION_ID, "status":"idle",
+                                     "updated_at":"2026-12-08T00:00:00Z"});
+                    let mut rows = vec![row.clone()];
+                    if duplicate {
+                        let mut other = row;
+                        other["thread_id"] = json!(SESSION_ID.to_uppercase());
+                        rows.push(other);
+                    }
+                    Json(json!(rows))
+                }))
+                .route("/threads/{id}", get(|| async {
+                    Json(json!({"thread_id": SESSION_ID, "status":"idle",
+                                "updated_at":"2026-12-08T00:00:00Z"}))
+                }))
+                .route("/threads/{id}/state", get(move || async move {
+                    Json(json!({"checkpoint":{"thread_id": if duplicate { SESSION_ID } else { RUN_ID },
+                                               "checkpoint_id":"c1"},
+                                "next":[], "tasks":[], "interrupts":[], "values":{"messages":[]}}))
+                }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address =
+                Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let error = audit(&Client::new(), &address, &address)
+                .await
+                .err()
+                .unwrap();
+            server.abort();
+            assert_eq!(
+                error,
+                if duplicate {
+                    "legacy thread search changed during pagination"
+                } else {
+                    "legacy thread changed during audit"
+                }
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn inventory_checks_target_assistant_and_full_state_schema() {
+        let original =
+            json!({"properties": {"messages": {"type": "array"}, "draft": {"type": "string"}}});
+        let reordered =
+            json!({"properties": {"draft": {"type": "string"}, "messages": {"type": "array"}}});
+        let mut changed_type = original.clone();
+        changed_type["properties"]["messages"]["type"] = json!("object");
+        let mut changed_requirements = original.clone();
+        changed_requirements["required"] = json!(["messages"]);
+
+        for (assistant_id, final_schema, expected_error) in [
+            (ASSISTANT_ID, reordered, None),
+            (
+                RUN_ID,
+                original.clone(),
+                Some("Quantum assistant changed during audit"),
+            ),
+            (
+                ASSISTANT_ID,
+                changed_type,
+                Some("Quantum assistant schema changed during audit"),
+            ),
+            (
+                ASSISTANT_ID,
+                changed_requirements,
+                Some("Quantum assistant schema changed during audit"),
+            ),
+        ] {
+            let initial_schema = original.clone();
+            let calls = Arc::new(AtomicUsize::new(0));
+            let searches = Arc::clone(&calls);
+            let app = Router::new()
+                .route(
+                    "/assistants/search",
+                    post(move || async move {
+                        let id = if searches.fetch_add(1, Ordering::Relaxed) == 0 {
+                            ASSISTANT_ID
+                        } else {
+                            assistant_id
+                        };
+                        Json(json!([{"assistant_id": id, "graph_id": "decepticon"}]))
+                    }),
+                )
+                .route(
+                    "/assistants/{id}/schemas",
+                    get(move || async move {
+                        let schema = if calls.load(Ordering::Relaxed) == 1 {
+                            initial_schema
+                        } else {
+                            final_schema
+                        };
+                        Json(json!({"state_schema": schema}))
+                    }),
+                )
+                .route("/threads/search", post(|| async { Json(json!([])) }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address =
+                Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let audit_error = audit(&audit_client().unwrap(), &address, &address)
+                .await
+                .err();
+            server.abort();
+            assert_eq!(audit_error.as_deref(), expected_error);
+        }
     }
 
     #[tokio::test]

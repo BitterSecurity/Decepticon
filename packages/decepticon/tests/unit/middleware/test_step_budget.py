@@ -87,6 +87,26 @@ def test_silent_well_under_budget():
     assert notes == []
 
 
+def test_remaining_supersteps_warn_before_hard_stop():
+    middleware = StepBudgetMiddleware(total_steps=100)
+    request = FakeRequest(_messages(5))
+    request.state["remaining_steps"] = 50
+    warned = middleware.wrap_model_call(request, lambda r: r)
+    assert warned.tools == request.tools
+    notes = [
+        m
+        for m in warned.messages
+        if isinstance(m, SystemMessage) and "supersteps remain" in m.content
+    ]
+    assert len(notes) == 1 and "50 graph supersteps remain" in notes[0].content
+
+    request.state["remaining_steps"] = 30
+    stopped = middleware.wrap_model_call(request, lambda r: r)
+    assert stopped.tools == []
+    assert stopped.tool_choice == "none"
+    assert "HARD STOP" in stopped.messages[-1].content
+
+
 def test_invalid_total_rejected():
     with pytest.raises(ValueError):
         StepBudgetMiddleware(total_steps=0)

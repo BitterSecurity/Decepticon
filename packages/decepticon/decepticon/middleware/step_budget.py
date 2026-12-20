@@ -169,6 +169,15 @@ class StepBudgetMiddleware(AgentMiddleware):
                     "findings and uncertainty collected so far.",
                     True,
                 )
+            usable = max(1, recursion_limit - runway)
+            warn_at = runway + usable * (1.0 - self._warn_at)
+            if remaining <= warn_at:
+                return (
+                    f"[step budget] {remaining} graph supersteps remain of {recursion_limit} — "
+                    "approaching the hard stop. Conclude the current line of work and move "
+                    "to delivering your result.",
+                    False,
+                )
         if steps >= self._total * self._warn_at:
             return (
                 f"[step budget] {steps} of {self._total} steps used — approaching the "
