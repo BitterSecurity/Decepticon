@@ -154,6 +154,8 @@ class RustBackupTests(unittest.TestCase):
         for restore, validate, bundle, name in (
             (self.rust, PYTHON, python_bundle, "rust-restored"),
             (PYTHON, self.rust, rust_bundle, "python-restored"),
+            (PYTHON, self.rust, python_bundle, "python-self-restored"),
+            (self.rust, PYTHON, rust_bundle, "rust-self-restored"),
         ):
             self.cli(restore, "restore", bundle, name)
             restored = self.root / name
