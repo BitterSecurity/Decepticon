@@ -1,7 +1,7 @@
 {
   "schema": "decepticon.product-runtime-implementation/v1",
   "id": "python-langgraph",
-  "source_commit": "a99a6d9c667db493ae3c2cf4aebb638e6a3bbe2b",
+  "source_commit": "8d1a0b6b5b353a765105964dc95dbe2a47fc9678",
   "compose_files": ["docker-compose.yml"],
   "profiles": ["cli", "openshell"],
   "api": {"service": "langgraph", "port": 2024, "graph_id": "decepticon"},
