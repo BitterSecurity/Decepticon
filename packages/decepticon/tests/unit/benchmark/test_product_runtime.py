@@ -927,6 +927,14 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
     launcher.write_text("static launcher")
     launcher.chmod(0o500)
     engine.sync_task_root(identity, tmp_path, launcher)
+    sync = next(
+        command
+        for command in docker.commands
+        if "/destination/decepticon-home" in " ".join(command)
+    )
+    sync_script = sync[-1]
+    assert "find /destination/decepticon-home/$name -type d -exec chmod 0555" in sync_script
+    assert "find /destination/decepticon-home/$name -type f -exec chmod 0444" in sync_script
     nested_command = engine.launcher_command(
         identity,
         ["--version"],
@@ -3133,12 +3141,13 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     assert (isolated_home / "containers/langgraph.Dockerfile").is_file()
     assert not (isolated_home / "config").is_symlink()
     assert not (isolated_home / "containers").is_symlink()
-    assert not ((isolated_home / "config/litellm.yaml").stat().st_mode & 0o222)
+    assert (isolated_home / "config").stat().st_mode & 0o777 == 0o500
+    assert (isolated_home / "config/litellm.yaml").stat().st_mode & 0o777 == 0o400
     assert (isolated_home / ".starred").is_file()
-    assert (isolated_home / "containers/postgres-init").stat().st_mode & 0o055 == 0o055
-    assert (isolated_home / "containers/postgres-init/02-bloodhound-db.sh").stat().st_mode & (
-        0o044
-    ) == 0o044
+    assert (isolated_home / "containers/postgres-init").stat().st_mode & 0o777 == 0o500
+    assert (
+        isolated_home / "containers/postgres-init/02-bloodhound-db.sh"
+    ).stat().st_mode & 0o777 == 0o400
     env_text = (isolated_home / ".env").read_text()
     assert "stage0-local-replay-key" in env_text
     assert "DO_NOT_TRACK=1" in env_text
