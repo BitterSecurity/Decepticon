@@ -211,7 +211,7 @@ def test_shipped_contracts_cover_current_default_owners() -> None:
     implementation = load_implementation(IMPLEMENTATION)
     scenario = load_scenario(SCENARIO)
 
-    assert implementation.source_commit == "a1b53389ede2262af38228e1bef9511f26f6db89"
+    assert implementation.source_commit == "97d9caf508166ade41fe53314c0047daeec2c522"
     assert {path.id: path.role for path in implementation.paths} == {
         "cli-start": "agent_execution",
         "cli-attach": "control_adapter",

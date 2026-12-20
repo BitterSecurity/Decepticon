@@ -1,7 +1,7 @@
 # Product-runtime Stage 0 baseline
 
 Status: fail-closed behavior driver implemented; live product receipt not yet captured
-Grounding revision: `a1b53389ede2262af38228e1bef9511f26f6db89`
+Grounding revision: `97d9caf508166ade41fe53314c0047daeec2c522`
 
 This Stage 0 harness freezes the Python/LangGraph product boundary, workload,
 ownership rules, metric arithmetic, trial policy, and write-once evidence format.
