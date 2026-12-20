@@ -4,8 +4,8 @@
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::process::ExitCode {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    let result = match offline::parse_args() {
-        Ok(Some((action, source, target))) => offline::run(action, source, target).await,
+    let command = match offline::parse_args() {
+        Ok(Some(command)) => command,
         Ok(None) => {
             println!(
                 "{}\n\nPreserve the files of a stopped workspace offline.\n\n  -h, --help  Show this help\n  --          Treat remaining arguments as operands",
@@ -18,12 +18,23 @@ async fn main() -> std::process::ExitCode {
             return 2.into();
         }
     };
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let inspect = matches!(&command, offline::Command::Inspect(_));
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let result = offline::run(command).await;
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let result: std::io::Result<()> = Err(std::io::Error::other("requires Linux or macOS"));
 
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            if inspect && error.kind() != std::io::ErrorKind::Interrupted {
+                eprintln!(
+                    "workspace_backup: could not verify backup; check its path, permissions, and integrity"
+                );
+                return std::process::ExitCode::FAILURE;
+            }
             eprintln!("workspace_backup: {error}");
             if error.kind() == std::io::ErrorKind::Interrupted {
                 130.into()
@@ -76,6 +87,19 @@ mod offline {
 
     type Identity = (i128, u64);
     type Entries = BTreeMap<Vec<u32>, String>;
+
+    #[derive(Default, PartialEq, Eq)]
+    struct Counts {
+        regular_files: u64,
+        directories: u64,
+        total_bytes: u64,
+    }
+
+    #[derive(PartialEq, Eq)]
+    struct Inventory {
+        manifest: String,
+        counts: Counts,
+    }
 
     fn absolute(path: &OsStr) -> io::Result<PathBuf> {
         let bytes = path.as_bytes();
@@ -278,6 +302,7 @@ mod offline {
         path: Vec<u32>,
         before: &Stat,
         entries: &mut Entries,
+        counts: &mut Counts,
         depth: usize,
     ) -> io::Result<()> {
         if depth > MAX_DEPTH || mode(before).intersects(Mode::SUID | Mode::SGID) {
@@ -310,12 +335,24 @@ mod offline {
                         key,
                         &info,
                         entries,
+                        counts,
                         depth + 1,
                     )?;
                 }
                 FileType::RegularFile if info.st_nlink == 1 => {
                     let sha = digest(source, target, &name, &info)?;
                     entries.insert(key, record(&info, "file", Some(sha)));
+                    counts.regular_files = counts
+                        .regular_files
+                        .checked_add(1)
+                        .ok_or_else(|| io::Error::other("too many regular files in workspace"))?;
+                    counts.total_bytes = counts
+                        .total_bytes
+                        .checked_add(
+                            u64::try_from(info.st_size)
+                                .map_err(|_| io::Error::other("negative regular file size"))?,
+                        )
+                        .ok_or_else(|| io::Error::other("workspace byte count overflow"))?;
                 }
                 _ => {
                     return Err(io::Error::other(format!(
@@ -329,17 +366,23 @@ mod offline {
             preserve(target, before)?;
         }
         entries.insert(path, record(before, "directory", None));
+        counts.directories = counts
+            .directories
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("too many directories in workspace"))?;
         Ok(())
     }
 
-    fn inventory(source: &OwnedFd, target: Option<&OwnedFd>) -> io::Result<String> {
+    fn inventory(source: &OwnedFd, target: Option<&OwnedFd>) -> io::Result<Inventory> {
         let mut entries = Entries::new();
+        let mut counts = Counts::default();
         walk(
             source,
             target,
             vec![u32::from(b'.')],
             &fs::fstat(source)?,
             &mut entries,
+            &mut counts,
             0,
         )?;
         let mut manifest = String::from(r#"{"entries": {"#);
@@ -352,10 +395,10 @@ mod offline {
             manifest.push_str(&entry);
         }
         manifest.push_str("}, \"version\": 1}\n");
-        Ok(manifest)
+        Ok(Inventory { manifest, counts })
     }
 
-    fn bundle_inventory(bundle: &OwnedFd, target: Option<&OwnedFd>) -> io::Result<String> {
+    fn bundle_inventory(bundle: &OwnedFd, target: Option<&OwnedFd>) -> io::Result<Inventory> {
         let before = fs::fstat(bundle)?;
         let mut children = names(bundle)?;
         children.sort_unstable();
@@ -378,9 +421,9 @@ mod offline {
         let file = read_file(bundle, OsStr::new(MANIFEST), &info)?;
         let mut bytes = Vec::new();
         (&file)
-            .take(manifest.len() as u64 + 1)
+            .take(manifest.manifest.len() as u64 + 1)
             .read_to_end(&mut bytes)?;
-        if bytes != manifest.as_bytes() {
+        if bytes != manifest.manifest.as_bytes() {
             return Err(io::Error::other(
                 "backup workspace does not match its manifest",
             ));
@@ -408,7 +451,7 @@ mod offline {
         }
         if !restore {
             let mut file = create_file(result, MANIFEST)?;
-            file.write_all(manifest.as_bytes())?;
+            file.write_all(manifest.manifest.as_bytes())?;
             fs::fsync(file)?;
         }
         let mode = mode(&fs::fstat(result)?);
@@ -511,11 +554,19 @@ mod offline {
         })
     }
 
-    pub const USAGE: &str = "usage: workspace_backup [-h] {backup,validate,restore} SOURCE TARGET";
+    pub const USAGE: &str =
+        "usage: workspace_backup [-h] {backup,inspect,validate,restore} SOURCE [TARGET]";
 
-    type Operands = (&'static str, OsString, OsString);
+    pub enum Command {
+        Inspect(OsString),
+        Transfer {
+            action: &'static str,
+            source: OsString,
+            target: OsString,
+        },
+    }
 
-    pub fn parse_args() -> Result<Option<Operands>, String> {
+    pub fn parse_args() -> Result<Option<Command>, String> {
         let mut operands = Vec::new();
         let mut options = true;
         for arg in std::env::args_os().skip(1) {
@@ -534,16 +585,34 @@ mod offline {
             }
             operands.push(arg);
         }
-        let [action, source, target]: [OsString; 3] = operands
-            .try_into()
-            .map_err(|_| "expected ACTION SOURCE TARGET".to_owned())?;
-        let action = match action.as_bytes() {
-            b"backup" => "backup",
-            b"validate" => "validate",
-            b"restore" => "restore",
-            _ => return Err(format!("invalid action {action:?}")),
+        let Some(action) = operands.first() else {
+            return Err("expected ACTION SOURCE [TARGET]".to_owned());
         };
-        Ok(Some((action, source, target)))
+        match action.as_bytes() {
+            b"inspect" => {
+                let [_, source]: [OsString; 2] = operands
+                    .try_into()
+                    .map_err(|_| "inspect takes only a backup path".to_owned())?;
+                Ok(Some(Command::Inspect(source)))
+            }
+            b"backup" | b"validate" | b"restore" => {
+                let [action, source, target]: [OsString; 3] = operands
+                    .try_into()
+                    .map_err(|_| "expected ACTION SOURCE TARGET".to_owned())?;
+                let action = match action.as_bytes() {
+                    b"backup" => "backup",
+                    b"validate" => "validate",
+                    b"restore" => "restore",
+                    _ => unreachable!(),
+                };
+                Ok(Some(Command::Transfer {
+                    action,
+                    source,
+                    target,
+                }))
+            }
+            _ => Err(format!("invalid action {action:?}")),
+        }
     }
 
     fn path_repr(path: &Path) -> String {
@@ -592,11 +661,11 @@ mod offline {
         repr
     }
 
-    pub async fn run(action: &'static str, source: OsString, target: OsString) -> io::Result<()> {
+    pub async fn run(command: Command) -> io::Result<()> {
         use tokio::signal::unix::{SignalKind, signal};
 
         let mut interrupts = signal(SignalKind::interrupt())?;
-        let mut worker = tokio::task::spawn_blocking(move || execute(action, &source, &target));
+        let mut worker = tokio::task::spawn_blocking(move || execute(command));
         let result = tokio::select! {
             result = &mut worker => result,
             _ = interrupts.recv() => {
@@ -607,34 +676,64 @@ mod offline {
         result.map_err(io::Error::other)?
     }
 
-    fn execute(action: &str, source: &OsStr, target: &OsStr) -> io::Result<()> {
-        let source = absolute(source)?;
-        let target = absolute(target)?;
-        let (input, input_ancestors) = open_path(&source)?;
-        match action {
-            "backup" | "restore" => transfer(
-                &input,
-                &target,
-                action == "restore",
-                sync_directory,
-                sync_parent,
-            )?,
-            _ => {
-                let (bundle, bundle_ancestors) = open_path(&target)?;
-                if input_ancestors.contains(&identity(&fs::fstat(&bundle)?))
-                    || bundle_ancestors.contains(&identity(&fs::fstat(&input)?))
-                {
-                    return Err(io::Error::other("original and backup directories overlap"));
+    fn execute(command: Command) -> io::Result<()> {
+        match command {
+            Command::Inspect(source) => {
+                let source = absolute(&source)?;
+                let (bundle, _) = open_path(&source)?;
+                let verified = bundle_inventory(&bundle, None)?;
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "coverage": {
+                            "excluded": ["session_checkpoints", "database_snapshots", "live_state", "ownership", "acls", "extended_attributes"],
+                            "included": ["regular_files", "directories", "permission_bits", "modification_times"]
+                        },
+                        "directories": verified.counts.directories,
+                        "manifest_version": 1,
+                        "regular_files": verified.counts.regular_files,
+                        "status": "verified",
+                        "total_bytes": verified.counts.total_bytes
+                    })
+                );
+                Ok(())
+            }
+            Command::Transfer {
+                action,
+                source,
+                target,
+            } => {
+                let source = absolute(&source)?;
+                let target = absolute(&target)?;
+                let (input, input_ancestors) = open_path(&source)?;
+                match action {
+                    "backup" | "restore" => transfer(
+                        &input,
+                        &target,
+                        action == "restore",
+                        sync_directory,
+                        sync_parent,
+                    )?,
+                    _ => {
+                        let (bundle, bundle_ancestors) = open_path(&target)?;
+                        if input_ancestors.contains(&identity(&fs::fstat(&bundle)?))
+                            || bundle_ancestors.contains(&identity(&fs::fstat(&input)?))
+                        {
+                            return Err(io::Error::other(
+                                "original and backup directories overlap",
+                            ));
+                        }
+                        if bundle_inventory(&bundle, None)? != inventory(&input, None)? {
+                            return Err(io::Error::other(
+                                "original workspace differs from the backup",
+                            ));
+                        }
+                    }
                 }
-                if bundle_inventory(&bundle, None)? != inventory(&input, None)? {
-                    return Err(io::Error::other(
-                        "original workspace differs from the backup",
-                    ));
-                }
+                println!("{action} complete: {}", path_repr(&target));
+                Ok(())
             }
         }
-        println!("{action} complete: {}", path_repr(&target));
-        Ok(())
     }
 
     #[cfg(test)]
