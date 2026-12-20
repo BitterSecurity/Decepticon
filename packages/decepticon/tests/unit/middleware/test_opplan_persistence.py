@@ -477,6 +477,44 @@ def test_middleware_seeds_and_hydrates_one_versioned_plan(tmp_path: Path) -> Non
     assert hydrated == first
 
 
+def test_middleware_hydrates_workspace_bound_run_without_sandbox_url(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured = _backend(tmp_path / "captured")
+    admitted = _backend(tmp_path / "admitted")
+    _persist_opplan_to_backend(
+        admitted,
+        "/workspace",
+        [_obj_dict("OBJ-001")],
+        engagement_name="demo",
+        threat_profile="stage0",
+        revision=1,
+    )
+    config = {
+        "configurable": {
+            "thread_id": "stage0-thread",
+            "workspace_path": "/workspace",
+        }
+    }
+    resolved: list[dict[str, Any]] = []
+
+    def resolve(run_config: dict[str, Any]):
+        resolved.append(run_config)
+        return admitted
+
+    monkeypatch.setattr("decepticon.backends.build_sandbox_backend", resolve)
+
+    hydrated = OPPLANMiddleware(backend=captured).before_agent(
+        {"workspace_path": "/workspace"}, SimpleNamespace(config=config)
+    )
+
+    assert hydrated is not None
+    assert hydrated["engagement_name"] == "demo"
+    assert hydrated["threat_profile"] == "stage0"
+    assert [row["id"] for row in hydrated["objectives"]] == ["OBJ-001"]
+    assert resolved == [config]
+
+
 def test_middleware_upgrades_saved_unversioned_plan_without_renaming_ids(tmp_path: Path) -> None:
     backend = _backend(tmp_path)
     _persist_opplan_to_backend(backend, "/workspace", [_obj_dict("OBJ-001")], "demo", "")
