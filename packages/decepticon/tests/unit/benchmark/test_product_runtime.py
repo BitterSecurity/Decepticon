@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from decepticon.middleware.policy_compiler import compile_openshell_policy
+from decepticon_core.types.roe import MachineEnforcement
 from benchmark.product_runtime.api import NestedPublicApi, ProductApiError
 from benchmark.product_runtime.cli import (
     DoctorError,
@@ -1562,6 +1564,31 @@ def test_persistent_pty_submit_sends_terminal_return() -> None:
 
     assert "ECHO:go EARLY:0" in output
     assert "RETURN:0d" in output
+
+
+def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) -> None:
+    launcher = tmp_path / "launcher"
+    launcher.touch(mode=0o700)
+    home = tmp_path / "home"
+    identity = StackIdentity(
+        run_id="stage0-0123456789abcdef",
+        stack_name="stage0-01234567",
+        project="decepticon-stage0-01234567",
+        engagement="stage0-target-01234567",
+        home=home,
+        compose_files=(home / "docker-compose.yml",),
+        env_file=home / ".env",
+        expected_services=("cli",),
+    )
+    driver = ProductTrialDriver(source_root=ROOT, launcher=launcher)
+
+    driver._prepare_engagement(identity)
+
+    roe = json.loads((home / "workspace" / identity.engagement / "plan/roe.json").read_text())
+    compiled = compile_openshell_policy(
+        MachineEnforcement.from_dict(roe["machine_enforcement"])
+    )
+    assert compiled.errors == ()
 
 
 def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
