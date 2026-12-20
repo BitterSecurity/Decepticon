@@ -31,7 +31,7 @@ class BaselineDriverError(RuntimeError):
     pass
 
 
-class TerminationRequested(BaselineDriverError):
+class TerminationRequested(Exception):
     pass
 
 

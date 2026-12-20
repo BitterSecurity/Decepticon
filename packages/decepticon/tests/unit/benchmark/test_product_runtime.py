@@ -1686,6 +1686,7 @@ def test_cli_sigterm_becomes_one_graceful_cleanup_request() -> None:
 def test_sigterm_failure_is_not_misreported_as_product_startup() -> None:
     failure = TerminationRequested("termination requested by SIGTERM")
 
+    assert not isinstance(failure, RuntimeError)
     assert ProductTrialDriver._failure_code(failure) == "TERMINATED"
     evidence_schema = schema_documents()["evidence.v1.schema.json"]
     failure_codes = evidence_schema["$defs"]["FailureRecord"]["properties"]["code"]["enum"]

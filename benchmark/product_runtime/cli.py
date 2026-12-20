@@ -300,6 +300,7 @@ def entrypoint() -> None:
         DoctorError,
         BaselineDriverError,
         LiveTrialDriverUnavailable,
+        TerminationRequested,
         OSError,
         ValueError,
         subprocess.SubprocessError,
