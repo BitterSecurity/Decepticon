@@ -58,6 +58,18 @@ class WorkspaceProjectionReceipt(ProjectionBinding):
         return self
 
 
+class WorkspaceReadback(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    sandbox_id: str = Field(min_length=1, max_length=128)
+    binding_digest: str = Field(pattern=r"^[a-z2-7]{52}$")
+    runtime_generation: str = Field(min_length=1)
+    effective_policy_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    approval_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    path: Literal["/workspace/stage0-artifact.txt", "/workspace/recon/SUMMARY.md"]
+    content_base64: str = Field(min_length=1, max_length=8192)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class FailedAfterAdmission(ProjectionBinding):
     status: Literal["failed_after_admission"]
     reason_code: Literal["admitted_transfer_failed"]
@@ -106,6 +118,33 @@ except Exception:
     print(json.dumps({**identity, 'status': 'failed_after_admission', 'reason_code': 'admitted_transfer_failed'}, sort_keys=True))
 else:
     print(json.dumps({**identity, 'status': 'projected', 'files': records}, sort_keys=True))
+"""
+
+_WORKSPACE_READ_SCRIPT = """
+import base64, hashlib, json, sys
+from decepticon.backends.openshell_local import resolve_local_binding
+from decepticon.middleware.policy_compiler import sandbox_binding_digest
+expected = json.loads(base64.b64decode(sys.argv[1]))
+path = sys.argv[2]
+if path not in {'/workspace/stage0-artifact.txt', '/workspace/recon/SUMMARY.md'}:
+    raise ValueError('unexpected Stage-0 readback path')
+backend = resolve_local_binding({'configurable': {'workspace_path': '/workspace'}})
+admission = backend.current_admission()
+actual = {
+    'sandbox_id': admission.sandbox_id,
+    'binding_digest': sandbox_binding_digest('/workspace', admission.effective_policy_hash, approval_hash=admission.approval_hash),
+    'runtime_generation': admission.runtime_generation,
+    'effective_policy_hash': admission.effective_policy_hash,
+    'approval_hash': admission.approval_hash,
+}
+if actual != expected:
+    raise RuntimeError('admitted workspace binding changed')
+backend.check_admission()
+downloaded = backend.download_files([path])
+if len(downloaded) != 1 or downloaded[0].path != path or downloaded[0].error or downloaded[0].content is None:
+    raise RuntimeError('readback incomplete')
+content = downloaded[0].content
+print(json.dumps({**actual, 'path': path, 'content_base64': base64.b64encode(content).decode('ascii'), 'sha256': hashlib.sha256(content).hexdigest()}, sort_keys=True))
 """
 
 
@@ -181,6 +220,13 @@ class NestedEngineControl(Protocol):
 
     def read_task_text(self, identity: NestedEngineIdentity, path: Path) -> str: ...
 
+    def read_workspace_text(
+        self,
+        identity: NestedEngineIdentity,
+        projection: WorkspaceProjectionReceipt,
+        path: str,
+    ) -> str: ...
+
     def project_workspace_inputs(
         self, identity: NestedEngineIdentity, langgraph_id: str, files: dict[str, bytes]
     ) -> ProjectionOutcome: ...
@@ -232,6 +278,52 @@ class NestedDockerEngine:
         ):
             raise NestedEngineError("admitted projection receipt does not match source inputs")
         return receipt
+
+    def read_workspace_text(
+        self,
+        identity: NestedEngineIdentity,
+        projection: WorkspaceProjectionReceipt,
+        path: str,
+    ) -> str:
+        if path not in {"/workspace/stage0-artifact.txt", "/workspace/recon/SUMMARY.md"}:
+            raise NestedEngineError("workspace readback path is outside the Stage-0 contract")
+        expected = {
+            "sandbox_id": projection.sandbox_id,
+            "binding_digest": projection.binding_digest,
+            "runtime_generation": projection.runtime_generation,
+            "effective_policy_hash": projection.effective_policy_hash,
+            "approval_hash": projection.approval_hash,
+        }
+        encoded = base64.b64encode(json.dumps(expected, sort_keys=True).encode()).decode("ascii")
+        raw = self.docker.run(
+            [
+                "docker",
+                "--host",
+                identity.endpoint,
+                "exec",
+                projection.langgraph_container_id,
+                "/app/.venv/bin/python",
+                "-c",
+                _WORKSPACE_READ_SCRIPT,
+                encoded,
+                path,
+            ]
+        )
+        try:
+            readback = WorkspaceReadback.model_validate_json(raw)
+            content = base64.b64decode(readback.content_base64, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise NestedEngineError("admitted workspace returned an invalid readback") from exc
+        if readback.path != path or any(
+            getattr(readback, field) != value for field, value in expected.items()
+        ):
+            raise NestedEngineError("admitted workspace readback changed binding")
+        if hashlib.sha256(content).hexdigest() != readback.sha256:
+            raise NestedEngineError("admitted workspace readback hash differs from content")
+        try:
+            return content.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise NestedEngineError("admitted workspace readback is not UTF-8") from exc
 
     @staticmethod
     def _safe_root(task_root: Path) -> Path:

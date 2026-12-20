@@ -48,6 +48,7 @@ from benchmark.product_runtime.engine import (
     NestedDockerEngine,
     NestedEngineError,
     NestedEngineIdentity,
+    ProjectionFile,
     WorkspaceProjectionReceipt,
 )
 from benchmark.product_runtime.evidence import (
@@ -1726,16 +1727,16 @@ def test_nested_workspace_read_reuses_the_projected_admission(tmp_path: Path) ->
         effective_policy_hash="d" * 64,
         approval_hash="e" * 64,
         files=[
-            {
-                "path": "/workspace/plan/mission.md",
-                "source_sha256": hashlib.sha256(b"mission").hexdigest(),
-                "readback_sha256": hashlib.sha256(b"mission").hexdigest(),
-            },
-            {
-                "path": "/workspace/plan/opplan.json",
-                "source_sha256": hashlib.sha256(b"{}").hexdigest(),
-                "readback_sha256": hashlib.sha256(b"{}").hexdigest(),
-            },
+            ProjectionFile(
+                path="/workspace/plan/mission.md",
+                source_sha256=hashlib.sha256(b"mission").hexdigest(),
+                readback_sha256=hashlib.sha256(b"mission").hexdigest(),
+            ),
+            ProjectionFile(
+                path="/workspace/plan/opplan.json",
+                source_sha256=hashlib.sha256(b"{}").hexdigest(),
+                readback_sha256=hashlib.sha256(b"{}").hexdigest(),
+            ),
         ],
     )
 
@@ -2074,6 +2075,15 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
 
         def read_task_text(self, identity: NestedEngineIdentity, path: Path) -> str:
             del identity, path
+            return "stage0-v1\n"
+
+        def read_workspace_text(
+            self,
+            identity: NestedEngineIdentity,
+            projection: WorkspaceProjectionReceipt,
+            path: str,
+        ) -> str:
+            del identity, projection, path
             return "stage0-v1\n"
 
         def project_workspace_inputs(

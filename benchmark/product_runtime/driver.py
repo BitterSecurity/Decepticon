@@ -1219,15 +1219,6 @@ class ProductTrialDriver:
             red_evidence = api.require_final(
                 thread=red_thread, final_text=scenario.expected.final_text
             )
-            artifact_path = (
-                Path("decepticon-home/workspace") / identity.engagement / "stage0-artifact.txt"
-            )
-            if (
-                self.nested_engine.read_task_text(nested_identity, artifact_path)
-                != scenario.expected.artifact_text
-            ):
-                raise BaselineDriverError("deterministic sandbox artifact is missing or changed")
-
             attach.submit("/mode plan")
             attach.read_until("Mode: plan. The next message goes to soundwave.", timeout=30)
             attach.submit(PLAN_WORKLOAD_PROMPT)
@@ -1283,7 +1274,6 @@ class ProductTrialDriver:
             "interrupt": interrupted,
             "plan_state": plan_evidence["state"],
             "plan_history": plan_evidence["history"],
-            "artifact": f"engine-volume://{nested_identity.task_volume}/{artifact_path}",
             "replay_requests": replay.requests,
         }
 
@@ -1310,7 +1300,10 @@ class ProductTrialDriver:
         )
         lifecycle = StackLifecycle(identity, stack_engine)
 
+        projection_receipt: WorkspaceProjectionReceipt | None = None
+
         def project_inputs() -> None:
+            nonlocal projection_receipt
             langgraph_id = select_langgraph_container(identity, stack_engine.discover(identity))
             plan = identity.home / "workspace" / identity.engagement / "plan"
             files = {
@@ -1323,7 +1316,7 @@ class ProductTrialDriver:
             (diagnostic / "workspace-projection.json").write_text(
                 outcome.model_dump_json(indent=2) + "\n", encoding="utf-8"
             )
-            register_projection(lifecycle, outcome, langgraph_id, files)
+            projection_receipt = register_projection(lifecycle, outcome, langgraph_id, files)
 
         replay = StrictReplayServer(
             stage0_replay_steps(request.scenario),
@@ -1442,6 +1435,23 @@ class ProductTrialDriver:
                             replay=replay,
                             diagnostic=diagnostic,
                         )
+                        if projection_receipt is None:
+                            raise BaselineDriverError("workspace projection receipt is missing")
+                        artifact_path = "/workspace/stage0-artifact.txt"
+                        artifact_text = self.nested_engine.read_workspace_text(
+                            nested_identity,
+                            projection_receipt,
+                            artifact_path,
+                        )
+                        if artifact_text != request.scenario.expected.artifact_text:
+                            raise BaselineDriverError(
+                                "deterministic sandbox artifact is missing or changed"
+                            )
+                        oracles["artifact"] = {
+                            "path": artifact_path,
+                            "sandbox_id": projection_receipt.sandbox_id,
+                            "sha256": hashlib.sha256(artifact_text.encode()).hexdigest(),
+                        }
                     except (RuntimeError, TimeoutError) as exc:
                         raise BaselineDriverError(f"product workload failed: {exc}") from exc
                     (diagnostic / "oracles.json").write_text(
