@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import jsonschema
 import pytest
 from pydantic import ValidationError
 
@@ -1456,6 +1457,26 @@ def test_committed_json_schemas_match_closed_runtime_models() -> None:
     for name, document in schema_documents().items():
         assert json.loads((schema_root / name).read_text()) == document
         assert document["additionalProperties"] is False
+
+
+def test_implementation_schema_enforces_exact_image_reference_shape() -> None:
+    schema = schema_documents()["implementation.v1.schema.json"]["$defs"]["InstallItem"]
+
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            {"kind": "image", "id": "decepticon-cli", "required": True},
+            schema,
+        )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            {
+                "kind": "service",
+                "id": "cli",
+                "required": True,
+                "runtime_reference": "evil.example/cli:latest",
+            },
+            schema,
+        )
 
 
 def test_cli_verify_and_summarize_use_verified_write_once_evidence(
