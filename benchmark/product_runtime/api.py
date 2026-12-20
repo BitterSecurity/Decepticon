@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 from benchmark.product_runtime.engine import DockerCommand, LocalDockerCommand
@@ -98,16 +99,30 @@ class NestedPublicApi:
             raise ProductApiError("thread state response is not an object")
         return response
 
-    def require_interrupt(self, *, thread_id: str, tool_call_id: str) -> dict[str, Any]:
-        state = self.state(thread_id)
-        checkpoint = state.get("checkpoint")
-        if (
-            state.get("status") != "interrupted"
-            or not isinstance(checkpoint, dict)
-            or not isinstance(checkpoint.get("checkpoint_id"), str)
-            or not checkpoint["checkpoint_id"]
-        ):
-            raise ProductApiError("thread lacks a durable interrupted checkpoint")
+    def require_interrupt(
+        self,
+        *,
+        thread_id: str,
+        tool_call_id: str,
+        timeout_seconds: float = 10,
+        poll_interval: float = 0.1,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            state = self.state(thread_id)
+            checkpoint = state.get("checkpoint")
+            durable = (
+                state.get("status") == "interrupted"
+                and isinstance(checkpoint, dict)
+                and isinstance(checkpoint.get("checkpoint_id"), str)
+                and bool(checkpoint["checkpoint_id"])
+            )
+            if durable:
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ProductApiError("thread lacks a durable interrupted checkpoint")
+            time.sleep(min(poll_interval, remaining))
         matches: list[dict[str, Any]] = []
         tasks = state.get("tasks")
         if isinstance(tasks, list):
