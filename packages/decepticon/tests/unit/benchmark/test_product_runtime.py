@@ -240,7 +240,23 @@ def test_stage0_replay_uses_the_orchestrator_delegation_boundary() -> None:
         for choice in [step.response["choices"][0]]
     ]
 
-    assert calls[:5] == ["load_opplan", "task", "bash", None, None]
+    assert calls == [
+        "load_opplan",
+        "task",
+        "bash",
+        None,
+        "update_objective",
+        "update_objective",
+        "create_artifact",
+        "commit_artifact",
+        "create_artifact",
+        "commit_artifact",
+        "review_search",
+        "finalize_search",
+        None,
+        "ask_user_question",
+        None,
+    ]
     delegation = json.loads(
         steps[1].response["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
     )
