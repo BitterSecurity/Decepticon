@@ -1892,6 +1892,33 @@ def test_persistent_pty_submit_sends_terminal_return() -> None:
     assert "RETURN:0d" in output
 
 
+def test_persistent_pty_submit_waits_for_application_render_not_terminal_echo() -> None:
+    session = PtySession(
+        [
+            sys.executable,
+            "-c",
+            "import os, select, termios, time; "
+            "attrs = termios.tcgetattr(0); attrs[3] &= ~termios.ICANON; "
+            "attrs[6][termios.VMIN] = 1; attrs[6][termios.VTIME] = 0; "
+            "termios.tcsetattr(0, termios.TCSANOW, attrs); "
+            "print('READY', flush=True); time.sleep(0.2); first = os.read(0, 2); "
+            "print(f'RENDERED:{first.decode()} '"
+            "f'EARLY:{int(bool(select.select([0], [], [], 0)[0]))}', flush=True); "
+            "print(f'RETURN:{os.read(0, 1).hex()}', flush=True)",
+        ],
+        env=dict(os.environ),
+    )
+    try:
+        session.read_until("READY", timeout=2)
+        session.submit("go")
+        output = session.wait(timeout=2)
+    finally:
+        session.close()
+
+    assert "RENDERED:go EARLY:0" in output
+    assert "RETURN:0d" in output
+
+
 def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) -> None:
     launcher = tmp_path / "launcher"
     launcher.touch(mode=0o700)
