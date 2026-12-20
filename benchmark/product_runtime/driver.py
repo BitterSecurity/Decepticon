@@ -113,6 +113,14 @@ class ResumerServiceReceipt:
     command: tuple[str, ...]
 
 
+@dataclass
+class _CaptureCleanup:
+    identity: StackIdentity | None = None
+    cleanup_complete: bool = False
+    engine_cleanup_complete: bool = False
+    owned_resources: tuple[EngineResource, ...] = ()
+
+
 def probe_mcp_stdio(command: list[str], *, env: dict[str, str], timeout: float) -> McpStdioReceipt:
     if timeout <= 0:
         raise ValueError("MCP probe timeout must be positive")
@@ -1711,32 +1719,34 @@ class ProductTrialDriver:
             return "PRODUCT_BEHAVIOR"
         return "PRODUCT_STARTUP"
 
-    def _failure_attempt(self, request: TrialRequest, error: Exception) -> AttemptRecord:
+    def _failure_attempt(
+        self, request: TrialRequest, error: Exception, cleanup: _CaptureCleanup
+    ) -> AttemptRecord:
         lifecycle_path = request.task_root / "diagnostic/lifecycle.json"
-        if not lifecycle_path.is_file():
-            lifecycle_path.write_text(
-                json.dumps(
-                    {
-                        "identity": None,
-                        "cleanup_complete": False,
-                        "engine_cleanup_complete": False,
-                        "blocker": f"{type(error).__name__}: {error}",
-                        "owned_resources": [],
-                        "shared_start_mode": "clients/launcher/cmd/start.go:runStartMode",
-                    },
-                    indent=2,
-                    sort_keys=True,
-                )
-                + "\n",
-                encoding="utf-8",
+        lifecycle_path.write_text(
+            json.dumps(
+                {
+                    "identity": (
+                        cleanup.identity.model_dump(mode="json")
+                        if cleanup.identity is not None
+                        else None
+                    ),
+                    "cleanup_complete": cleanup.cleanup_complete,
+                    "engine_cleanup_complete": cleanup.engine_cleanup_complete,
+                    "blocker": f"{type(error).__name__}: {error}",
+                    "owned_resources": [
+                        resource.model_dump(mode="json") for resource in cleanup.owned_resources
+                    ],
+                    "shared_start_mode": "clients/launcher/cmd/start.go:runStartMode",
+                },
+                indent=2,
+                sort_keys=True,
             )
-        lifecycle = (
-            json.loads(lifecycle_path.read_text(encoding="utf-8"))
-            if lifecycle_path.is_file()
-            else {}
+            + "\n",
+            encoding="utf-8",
         )
-        stack_clean = lifecycle.get("cleanup_complete") is True
-        engine_clean = lifecycle.get("engine_cleanup_complete") is True
+        stack_clean = cleanup.cleanup_complete
+        engine_clean = cleanup.engine_cleanup_complete
         cleanup_state = "incomplete"
         if engine_clean:
             cleanup_state = "preserved"
@@ -1763,17 +1773,19 @@ class ProductTrialDriver:
         )
 
     def capture(self, request: TrialRequest) -> AttemptRecord:
+        cleanup = _CaptureCleanup()
         try:
-            return self._capture(request)
+            return self._capture(request, cleanup)
         except Exception as error:
-            return self._failure_attempt(request, error)
+            return self._failure_attempt(request, error, cleanup)
 
-    def _capture(self, request: TrialRequest) -> AttemptRecord:
+    def _capture(self, request: TrialRequest, cleanup: _CaptureCleanup) -> AttemptRecord:
         if self._preflight is None:
             raise BaselineDriverError("driver preflight must run before capture")
         diagnostic = request.task_root / "diagnostic"
         diagnostic.mkdir(mode=0o700)
         nested_identity = self.nested_engine.start(request.task_root, run_id=request.attempt_id)
+        cleanup.cleanup_complete = True
         try:
             token = uuid.uuid4().hex
             home_path = request.task_root / "decepticon-home"
@@ -1787,6 +1799,7 @@ class ProductTrialDriver:
                 env_file=home_path / ".env",
                 expected_services=tuple(request.implementation.required_services),
             )
+            cleanup.identity = identity
             stack_engine = self.stack_engine or LocalDockerStackEngine(
                 self.system.which("docker") or "docker", endpoint=nested_identity.endpoint
             )
@@ -1827,6 +1840,7 @@ class ProductTrialDriver:
             try:
                 self.nested_engine.stop(nested_identity)
                 engine_cleanup_complete = True
+                cleanup.engine_cleanup_complete = True
             finally:
                 (diagnostic / "lifecycle.json").write_text(
                     json.dumps(
@@ -2064,6 +2078,8 @@ class ProductTrialDriver:
                 raise
             finally:
                 cleanup_complete = cleanup_complete or lifecycle.cleaned
+                cleanup.cleanup_complete = cleanup_complete
+                cleanup.owned_resources = tuple(lifecycle.owned_resources)
                 preflight_payload = json.loads(preflight_path.read_text(encoding="utf-8"))
                 preflight_payload["blocker"] = blocker
                 preflight_path.write_text(
@@ -2106,6 +2122,7 @@ class ProductTrialDriver:
                             environment_error = exc
                     self.nested_engine.stop(nested_identity)
                     engine_cleanup_complete = True
+                    cleanup.engine_cleanup_complete = True
                 finally:
                     lifecycle_path = diagnostic / "lifecycle.json"
                     if lifecycle_path.is_file():
