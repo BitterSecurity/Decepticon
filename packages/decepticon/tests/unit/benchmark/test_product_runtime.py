@@ -758,6 +758,54 @@ def test_phase_measurement_cross_sampling_covers_one_stalled_reader() -> None:
     assert max(gaps) <= 200_000_000
 
 
+def test_phase_measurement_uses_kernel_peak_across_sampling_gap() -> None:
+    class Probe:
+        ownership = ownership_provenance()
+
+        def __init__(self) -> None:
+            self.index = 0
+
+        def snapshot(self) -> CgroupSnapshot:
+            self.index += 1
+            return CgroupSnapshot(
+                ts_monotonic_ns=self.index * 300_000_000,
+                cpu_usec=self.index,
+                memory_bytes=1024,
+            )
+
+    class PeakWindow:
+        def finish(self) -> int:
+            return 8192
+
+        def close(self) -> None:
+            pass
+
+    class PeakProbe:
+        def begin(self) -> PeakWindow:
+            return PeakWindow()
+
+    session = PhaseMeasurementSession(
+        probe=Probe(),
+        peak_probe=PeakProbe(),
+        disk_bytes=lambda: 1,
+        sample_interval_ms=100,
+        maximum_sample_gap_ms=200,
+    )
+    session.capture_installed_bytes()
+    for phase in PHASE_METRICS:
+        with session.phase(phase):
+            pass
+
+    records = session.finish()
+
+    assert records[0].metrics["peak_rss_bytes"].model_dump() == {
+        "status": "valid",
+        "unit": "bytes",
+        "value": 8192,
+        "reason_code": None,
+    }
+
+
 def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) -> None:
     class Docker:
         def __init__(self) -> None:
@@ -818,6 +866,7 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
     assert identity.launcher_path == tmp_path / "stage0-launcher"
     run = next(command for command in docker.commands if "--detach" in command)
     assert f"{DIND_IMAGE}@{DIND_IMAGE_DIGEST}" in run
+    assert "--cgroupns=host" in run
     assert "type=bind,src=" + str(tmp_path / "engine-data") + ",dst=/var/lib/docker" in run
     assert "type=bind,src=" + str(tmp_path / "openshell") + ",dst=/var/lib/openshell" in run
     assert "type=volume,src=" + identity.task_volume + ",dst=" + str(tmp_path) in run
