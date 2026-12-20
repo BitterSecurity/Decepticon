@@ -6,6 +6,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -648,6 +650,45 @@ def test_phase_measurement_session_rejects_out_of_order_or_missing_phase() -> No
             pass
     with pytest.raises(MeasurementError, match="missing phases"):
         session.finish()
+
+
+def test_phase_measurement_cross_sampling_covers_one_stalled_reader() -> None:
+    class Probe:
+        ownership = ownership_provenance()
+
+        def __init__(self) -> None:
+            self.blocked = False
+            self.lock = threading.Lock()
+
+        def snapshot(self) -> CgroupSnapshot:
+            with self.lock:
+                should_block = not self.blocked and threading.current_thread().name.endswith(
+                    "sampler-1"
+                )
+                if should_block:
+                    self.blocked = True
+            if should_block:
+                time.sleep(0.3)
+            now = time.monotonic_ns()
+            return CgroupSnapshot(
+                ts_monotonic_ns=now,
+                cpu_usec=now // 1000,
+                memory_bytes=1024,
+            )
+
+    session = PhaseMeasurementSession(
+        probe=Probe(),
+        disk_bytes=lambda: 1,
+        sample_interval_ms=100,
+        maximum_sample_gap_ms=200,
+    )
+    session.capture_installed_bytes()
+    with session.phase("startup"):
+        time.sleep(0.35)
+
+    timestamps = [sample.sample.ts_monotonic_ns for sample in session.samples]
+    gaps = [current - previous for previous, current in zip(timestamps, timestamps[1:])]
+    assert max(gaps) <= 200_000_000
 
 
 def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) -> None:

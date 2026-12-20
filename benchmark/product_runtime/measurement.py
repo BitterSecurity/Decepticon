@@ -208,31 +208,36 @@ class PhaseMeasurementSession:
         self._active_phase = phase
         start = self.probe.snapshot()
         phase_samples = [start]
-        self._samples.append(TaggedSample(phase=phase, sample=start))
         self._events.append(
             {"phase": phase, "event": "begin", "ts_monotonic_ns": start.ts_monotonic_ns}
         )
         stop = threading.Event()
         sample_error: list[BaseException] = []
 
-        def sample_until_stopped() -> None:
-            deadline = time.monotonic() + self._interval_seconds
+        def sample_until_stopped(initial_offset: float) -> None:
+            deadline = time.monotonic() + initial_offset
             while not stop.wait(max(0.0, deadline - time.monotonic())):
                 try:
                     sample = self.probe.snapshot()
                     phase_samples.append(sample)
-                    self._samples.append(TaggedSample(phase=phase, sample=sample))
                     deadline += self._interval_seconds
                 except BaseException as exc:
                     sample_error.append(exc)
                     stop.set()
 
-        sampler = threading.Thread(
-            target=sample_until_stopped,
-            name=f"stage0-{phase}-sampler",
-            daemon=True,
-        )
-        sampler.start()
+        samplers = [
+            threading.Thread(
+                target=sample_until_stopped,
+                args=(offset,),
+                name=f"stage0-{phase}-sampler-{index}",
+                daemon=True,
+            )
+            for index, offset in enumerate(
+                (self._interval_seconds / 2, self._interval_seconds), start=1
+            )
+        ]
+        for sampler in samplers:
+            sampler.start()
         body_error: BaseException | None = None
         try:
             yield
@@ -241,9 +246,10 @@ class PhaseMeasurementSession:
             raise
         finally:
             stop.set()
-            sampler.join(timeout=max(1.0, self._interval_seconds * 4))
+            for sampler in samplers:
+                sampler.join(timeout=max(1.0, self._interval_seconds * 4))
             self._active_phase = None
-            if sampler.is_alive() and body_error is None:
+            if any(sampler.is_alive() for sampler in samplers) and body_error is None:
                 raise MeasurementError(f"{phase} sampler did not stop")
             if sample_error and body_error is None:
                 raise MeasurementError(
@@ -252,7 +258,10 @@ class PhaseMeasurementSession:
             if body_error is None:
                 end = self.probe.snapshot()
                 phase_samples.append(end)
-                self._samples.append(TaggedSample(phase=phase, sample=end))
+                phase_samples.sort(key=lambda sample: sample.ts_monotonic_ns)
+                self._samples.extend(
+                    TaggedSample(phase=phase, sample=sample) for sample in phase_samples
+                )
                 disk_bytes = self._disk_bytes()
                 if disk_bytes < 0:
                     raise MeasurementError("runtime disk bytes cannot be negative")
