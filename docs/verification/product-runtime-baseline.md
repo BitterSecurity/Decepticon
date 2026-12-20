@@ -1,6 +1,6 @@
 # Product-runtime Stage 0 baseline
 
-Status: corrected resource diagnostic passed; qualifying warm-up plus five trials pending
+Status: qualifying Python/LangGraph warm-up plus five trials passed
 Grounding revision: `97d9caf508166ade41fe53314c0047daeec2c522`
 
 This Stage 0 harness freezes the Python/LangGraph product boundary, workload,
@@ -125,17 +125,39 @@ sampler-derived peak was correctly rejected as `MEASUREMENT_INCOMPLETE`. Both
 cleanup owners completed. A focused DIND probe measured the individual proc and
 cgroup reads below 12 ms, while a live cgroup-v2 probe proved that same-FD
 `memory.peak` reset and read captures a 64 MiB tmpfs workload. The kernel peak
-boundary above replaces the invalid inference; a new qualifying run is still
-required.
+boundary above replaced the invalid inference and required a new qualifying run.
+
+Diagnostic 43 at source head `1cdcf79c` then completed the corrected boundary:
+all 15 replay requests, 11 correctness gates, seven phases, 29 valid metrics,
+MCP, resumer and both cleanup owners passed. Exact post-run queries returned no
+product engine, task volume or controlled-external peak helper. Its compact
+non-qualifying evidence is retained at
+`artifacts/stage0-diagnostics/boundary-43-kernel-peak-passed/` with attempt
+SHA-256
+`8d2bacdcb8c7cbcf1a381af14b8910bc7c44b37735d01b4394a3c67fb741f0e6`.
+
+The clean-source qualifying run `stage0-20261220T213702Z-2df992f0` used the
+same exact head and artifacts. Its one warm-up and five measured trials all
+passed without replacement. Every attempt has the complete phase, metric,
+correctness and dual-cleanup evidence. The copied canonical run passes `verify`;
+its manifest SHA-256 is
+`3d6aa6dfcfed513ca7bc070ee4c8b6399542075e36d62bd6089eb6e397ac38b7` and the
+write-once receipt SHA-256 is
+`9a931dfd8e6ada8062d0b93c121b695bc7a3eea0cd3bf5e3694fbb1bf135aaf6`.
+Measured-trial medians include 139.888 s startup elapsed, 458.250 CPU-s startup,
+7.772 GiB installed size, 7.857 GiB startup kernel peak, 24.407 s and 31.701
+CPU-s for the representative task, 7.871 GiB representative-task kernel peak,
+8.737 GiB representative-task allocated disk, and 24.537 s shutdown. Canonical
+evidence is retained at
+`artifacts/stage0-baselines/python-langgraph-1cdcf79c/`.
 
 The parent task must still record:
 
-- exact launcher and image identities;
-- one retained warm-up and five eligible fresh trials;
-- canonical local artifact path and compact receipt hashes;
 - affected launcher tests and production-image build results;
 - a separate exact-head independent reproduction;
 - every failed attempt with reason, evidence reference, and cleanup state.
 
-Until those items exist, no baseline distribution or Rust/Quantum reduction
-claim is valid and the PR is not measurement-complete or merge-ready.
+This completes the Python/LangGraph distribution only. It is not a Rust/Quantum
+reduction claim and does not satisfy the whole-product goal. Candidate capture,
+paired comparison, installed upgrade behavior, legacy removal and final
+remote-main product validation remain mandatory.
