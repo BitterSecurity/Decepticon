@@ -231,8 +231,13 @@ class BudgetEnforcementMiddleware(AgentMiddleware):
         soft_warn_at_pct: float | None = None,
         poll_seconds: float | None = None,
         spend_provider: Any = None,
+        role: str | None = None,
     ) -> None:
         super().__init__()
+        # The agent this stack was assembled for. The runtime object carries
+        # no agent name, so without it every agent lands in one shared
+        # per-agent spend scope.
+        self._role = role
         self._engagement_cap = (
             engagement_cap_usd
             if engagement_cap_usd is not None
@@ -308,9 +313,9 @@ class BudgetEnforcementMiddleware(AgentMiddleware):
             or os.environ.get("DECEPTICON_ENGAGEMENT_ID", "")
             or "default-engagement"
         )
-        agent_name = ""
+        agent_name = self._role or ""
         runtime = getattr(request, "runtime", None)
-        if runtime is not None:
+        if not agent_name and runtime is not None:
             agent_name = getattr(runtime, "agent_name", "") or ""
         agent_name = agent_name or "default-agent"
         return engagement, agent_name

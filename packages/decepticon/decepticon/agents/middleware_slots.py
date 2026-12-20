@@ -450,8 +450,10 @@ def _make_event_log(*, role: str = "", **_: Any):
     return EventLogMiddleware(role=role)
 
 
-def _make_budget(**_: Any):
-    return BudgetEnforcementMiddleware()
+def _make_budget(*, role: str = "", **_: Any):
+    # The role is the per-agent spend scope, for the same reason the event
+    # log needs it: the runtime object has no ``agent_name``.
+    return BudgetEnforcementMiddleware(role=role)
 
 
 def _make_prompt_injection_shield(**_: Any):
