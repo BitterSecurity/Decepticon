@@ -121,10 +121,12 @@ def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+RED_SPECIALIST_COMMAND = (
+    "mkdir -p recon && printf 'stage0-v1\\n' | tee stage0-artifact.txt recon/SUMMARY.md >/dev/null"
+)
 RED_SPECIALIST_PROMPT = (
     "Stage-0 deterministic specialist validation. Call the bash tool exactly once with command "
-    "printf 'stage0-v1\\n' > stage0-artifact.txt, then report the completion marker "
-    "to the delegating orchestrator."
+    f"{RED_SPECIALIST_COMMAND}, then report the completion marker to the delegating orchestrator."
 )
 RED_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Load the existing OPPLAN, dispatch the ready "
@@ -270,8 +272,8 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
                 "stage0-red-tool",
                 tool_name="bash",
                 tool_arguments={
-                    "command": "printf 'stage0-v1\\n' > stage0-artifact.txt",
-                    "description": "Write the deterministic Stage-0 artifact",
+                    "command": RED_SPECIALIST_COMMAND,
+                    "description": "Write the deterministic Stage-0 and workflow artifacts",
                 },
             ),
         ),
@@ -308,7 +310,10 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
                     "status": "completed",
                     "outcome": "objective-met",
                     "notes": "The deterministic artifact was read back from the admitted sandbox.",
-                    "evidence_refs": ["/workspace/stage0-artifact.txt"],
+                    "evidence_refs": [
+                        "/workspace/stage0-artifact.txt",
+                        "/workspace/recon/SUMMARY.md",
+                    ],
                 },
             ),
         ),
@@ -1073,7 +1078,9 @@ class ProductTrialDriver:
                     "workflow_stage": "discover",
                     "title": "Write the deterministic Stage-0 artifact",
                     "description": RED_SPECIALIST_PROMPT,
-                    "acceptance_criteria": ["stage0-artifact.txt contains stage0-v1."],
+                    "acceptance_criteria": [
+                        "stage0-artifact.txt and recon/SUMMARY.md contain stage0-v1."
+                    ],
                     "priority": 2,
                     "status": "pending",
                     "owner": "recon",
