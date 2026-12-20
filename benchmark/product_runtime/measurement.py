@@ -164,6 +164,7 @@ class PhaseMeasurementSession:
         self._events: list[dict[str, int | str]] = []
         self._installed_bytes: int | None = None
         self._active_phase: PhaseName | None = None
+        self._maximum_observed_gaps: dict[PhaseName, int] = {}
 
     @property
     def samples(self) -> tuple[TaggedSample, ...]:
@@ -179,8 +180,8 @@ class PhaseMeasurementSession:
         return phases[len(self._records)] if len(self._records) < len(phases) else None
 
     def capture_installed_bytes(self) -> None:
-        if self._active_phase != "startup" or self._installed_bytes is not None:
-            raise MeasurementError("installed bytes must be captured once during startup")
+        if self._active_phase is not None or self._records or self._installed_bytes is not None:
+            raise MeasurementError("installed bytes must be captured once before startup")
         value = self._disk_bytes()
         if value < 0:
             raise MeasurementError("installed bytes cannot be negative")
@@ -215,11 +216,13 @@ class PhaseMeasurementSession:
         sample_error: list[BaseException] = []
 
         def sample_until_stopped() -> None:
-            while not stop.wait(self._interval_seconds):
+            deadline = time.monotonic() + self._interval_seconds
+            while not stop.wait(max(0.0, deadline - time.monotonic())):
                 try:
                     sample = self.probe.snapshot()
                     phase_samples.append(sample)
                     self._samples.append(TaggedSample(phase=phase, sample=sample))
+                    deadline += self._interval_seconds
                 except BaseException as exc:
                     sample_error.append(exc)
                     stop.set()
@@ -282,6 +285,13 @@ class PhaseMeasurementSession:
             )
             for sample in samples
         ]
+        self._maximum_observed_gaps[phase] = max(
+            (
+                current.ts_monotonic_ns - previous.ts_monotonic_ns
+                for previous, current in zip(samples, samples[1:], strict=False)
+            ),
+            default=0,
+        )
         memory = peak_rss(
             resource_samples,
             expected_owners={self._owner_id},
@@ -326,7 +336,15 @@ class PhaseMeasurementSession:
             missing = list(PHASE_METRICS)[len(phases) :]
             raise MeasurementError(f"missing phases: {', '.join(missing)}")
         invalid = [
-            f"{record.phase}.{name}:{metric.reason_code}"
+            (
+                f"{record.phase}.{name}:{metric.reason_code}"
+                + (
+                    f"(max_gap_ns={self._maximum_observed_gaps[record.phase]},"
+                    f"allowed_ns={self._maximum_gap_ns})"
+                    if metric.reason_code == "sample_gap"
+                    else ""
+                )
+            )
             for record in self._records
             for name, metric in record.metrics.items()
             if metric.status != "valid"

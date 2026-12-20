@@ -614,10 +614,10 @@ def test_phase_measurement_session_emits_complete_valid_ordered_metrics() -> Non
         sample_interval_ms=100,
         maximum_sample_gap_ms=200,
     )
+    session.capture_installed_bytes()
     for phase in PHASE_METRICS:
         with session.phase(phase):
-            if phase == "startup":
-                session.capture_installed_bytes()
+            pass
 
     records = session.finish()
 

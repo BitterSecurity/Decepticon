@@ -1803,8 +1803,8 @@ class ProductTrialDriver:
                 def startup() -> None:
                     nonlocal oracles
                     try:
+                        measurement.capture_installed_bytes()
                         with measurement.phase("startup"):
-                            measurement.capture_installed_bytes()
                             self._serve(
                                 identity,
                                 nested_identity,
@@ -1864,7 +1864,25 @@ class ProductTrialDriver:
                     ),
                 )
                 cleanup_complete = True
-                phase_records = measurement.finish()
+                try:
+                    phase_records = measurement.finish()
+                except BaseException:
+                    (diagnostic / "measurement.json").write_text(
+                        json.dumps(
+                            {
+                                "ownership": measurement.ownership.model_dump(mode="json"),
+                                "samples": [
+                                    sample.model_dump(mode="json") for sample in measurement.samples
+                                ],
+                                "events": list(measurement.events),
+                            },
+                            indent=2,
+                            sort_keys=True,
+                        )
+                        + "\n",
+                        encoding="utf-8",
+                    )
+                    raise
             except BaseException as exc:
                 blocker = f"{type(exc).__name__}: {exc}"
                 raise
