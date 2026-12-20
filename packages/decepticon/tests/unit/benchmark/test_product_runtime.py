@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+import benchmark.product_runtime.driver as product_runtime_driver
 from benchmark.product_runtime.api import NestedPublicApi, ProductApiError
 from benchmark.product_runtime.cli import (
     DoctorError,
@@ -616,6 +617,16 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
     )
     assert nested_command[:4] == ["docker", "exec", "--interactive", "--tty"]
     assert nested_command[-2:] == [str(identity.launcher_path), "--version"]
+    stdio_command = engine.launcher_command(
+        identity,
+        ["mcp", "serve"],
+        {"DECEPTICON_HOME": str(tmp_path / "decepticon-home")},
+        interactive=False,
+        stdin=True,
+    )
+    assert stdio_command[:3] == ["docker", "exec", "--interactive"]
+    assert "--tty" not in stdio_command
+    assert stdio_command[-3:] == [str(identity.launcher_path), "mcp", "serve"]
     assert engine.read_task_text(identity, Path("artifact.txt")) == "stage0-v1\n"
 
     engine.stop(identity)
@@ -2057,6 +2068,29 @@ def test_persistent_pty_send_then_read_ignores_buffered_marker() -> None:
         session.close()
 
     assert "FRESH Enter send" in output
+
+
+def test_mcp_stdio_probe_negotiates_and_lists_tools() -> None:
+    server = (
+        "import json, sys; "
+        "first=json.loads(sys.stdin.readline()); "
+        "print(json.dumps({'jsonrpc':'2.0','id':first['id'],'result':"
+        "{'protocolVersion':'2025-06-18','capabilities':{},"
+        "'serverInfo':{'name':'decepticon','version':'test'}}}), flush=True); "
+        "json.loads(sys.stdin.readline()); second=json.loads(sys.stdin.readline()); "
+        "print(json.dumps({'jsonrpc':'2.0','id':second['id'],'result':"
+        "{'tools':[{'name':'decepticon_status'},{'name':'decepticon_logs'}]}}), flush=True)"
+    )
+
+    receipt = product_runtime_driver.probe_mcp_stdio(
+        [sys.executable, "-c", server],
+        env=dict(os.environ),
+        timeout=2,
+    )
+
+    assert receipt.protocol_version == "2025-06-18"
+    assert receipt.server_name == "decepticon"
+    assert receipt.tool_names == ("decepticon_logs", "decepticon_status")
 
 
 def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) -> None:
