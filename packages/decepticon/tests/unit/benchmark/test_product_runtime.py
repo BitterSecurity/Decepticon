@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -1673,6 +1674,79 @@ def test_nested_projection_uses_exact_container_and_admitted_backend(tmp_path: P
         {"/workspace/plan/mission.md": b"mission", "/workspace/plan/opplan.json": b"{}"},
     )
     assert receipt.langgraph_container_id == "a" * 64
+
+
+def test_nested_workspace_read_reuses_the_projected_admission(tmp_path: Path) -> None:
+    content = b"stage0-v1\n"
+
+    class Docker:
+        def run(self, command: list[str]) -> str:
+            assert command[:5] == [
+                "docker",
+                "--host",
+                "unix:///tmp/stage0.sock",
+                "exec",
+                "a" * 64,
+            ]
+            assert "resolve_local_binding" in command[7]
+            assert "download_files" in command[7]
+            return json.dumps(
+                {
+                    "sandbox_id": "b" * 64,
+                    "binding_digest": "c" * 52,
+                    "runtime_generation": "generation-one",
+                    "effective_policy_hash": "d" * 64,
+                    "approval_hash": "e" * 64,
+                    "path": "/workspace/stage0-artifact.txt",
+                    "content_base64": base64.b64encode(content).decode(),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                }
+            )
+
+    identity = NestedEngineIdentity(
+        run_id="stage0-test",
+        container_id="e" * 64,
+        container_name="decepticon-stage0-engine-" + "e" * 12,
+        endpoint="unix:///tmp/stage0.sock",
+        host_gateway="172.17.0.1",
+        data_root=tmp_path / "data",
+        openshell_root=tmp_path / "openshell",
+        task_volume="decepticon-stage0-root-" + "e" * 12,
+        launcher_path=tmp_path / "launcher",
+        docker_version="29.1.5",
+        image=DIND_IMAGE,
+        image_digest=DIND_IMAGE_DIGEST,
+    )
+    projection = WorkspaceProjectionReceipt(
+        status="projected",
+        langgraph_container_id="a" * 64,
+        sandbox_id="b" * 64,
+        binding_digest="c" * 52,
+        runtime_generation="generation-one",
+        effective_policy_hash="d" * 64,
+        approval_hash="e" * 64,
+        files=[
+            {
+                "path": "/workspace/plan/mission.md",
+                "source_sha256": hashlib.sha256(b"mission").hexdigest(),
+                "readback_sha256": hashlib.sha256(b"mission").hexdigest(),
+            },
+            {
+                "path": "/workspace/plan/opplan.json",
+                "source_sha256": hashlib.sha256(b"{}").hexdigest(),
+                "readback_sha256": hashlib.sha256(b"{}").hexdigest(),
+            },
+        ],
+    )
+
+    assert (
+        NestedDockerEngine(docker=Docker()).read_workspace_text(
+            identity,
+            projection,
+            "/workspace/stage0-artifact.txt",
+        )
+        == "stage0-v1\n"
+    )
 
 
 def test_strict_replay_emits_openai_sse_for_streaming_tool_calls() -> None:
