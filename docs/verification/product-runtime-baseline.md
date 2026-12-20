@@ -1,6 +1,6 @@
 # Product-runtime Stage 0 baseline
 
-Status: product behavior passed; corrected resource diagnostic and qualifying trials pending
+Status: corrected resource diagnostic passed; qualifying warm-up plus five trials pending
 Grounding revision: `97d9caf508166ade41fe53314c0047daeec2c522`
 
 This Stage 0 harness freezes the Python/LangGraph product boundary, workload,
@@ -96,8 +96,16 @@ The compact non-qualifying receipt is retained outside the repository at
 `03945da180a7582e6d26cc821372dc599e11f8a3194635326931d7eaf9f47f47`.
 It proves the product behavior boundary only. A live DIND topology probe after
 the review selected the exact scope ancestor and observed higher CPU and memory
-at that root than at the `init` leaf. The corrected harness must still repeat
-the complete diagnostic and the parent task must record:
+at that root than at the `init` leaf.
+
+Diagnostic 41 repeated the complete path at source head `6cfc5642`. It selected
+the exact `/system.slice/docker-<id>.scope` owner, recorded `product_started=true`,
+passed all 15 replay steps, 11 correctness gates, 29 phase metrics, MCP, resumer,
+and both cleanup owners. Its compact evidence is retained outside the repository
+at `artifacts/stage0-diagnostics/boundary-41-root-scope-passed/`. The attempt
+hash is `a2df515943ca1cc2a794835b9b02d251a69dde3f0319d7ba6f339ebadb0e0181`.
+This remains one diagnostic attempt and does not satisfy the qualifying trial
+distribution. The parent task must still record:
 
 - exact launcher and image identities;
 - one retained warm-up and five eligible fresh trials;
