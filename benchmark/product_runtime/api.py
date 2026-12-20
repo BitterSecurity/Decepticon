@@ -112,34 +112,32 @@ class NestedPublicApi:
             state = self.state(thread_id)
             checkpoint = state.get("checkpoint")
             durable = (
-                state.get("status") == "interrupted"
-                and isinstance(checkpoint, dict)
+                isinstance(checkpoint, dict)
                 and isinstance(checkpoint.get("checkpoint_id"), str)
                 and bool(checkpoint["checkpoint_id"])
             )
-            if durable:
-                break
+            matches: list[dict[str, Any]] = []
+            questions = 0
+            tasks = state.get("tasks")
+            if isinstance(tasks, list):
+                for task in tasks:
+                    if not isinstance(task, dict) or not isinstance(task.get("interrupts"), list):
+                        continue
+                    for interrupt in task["interrupts"]:
+                        value = interrupt.get("value") if isinstance(interrupt, dict) else None
+                        if not isinstance(value, dict) or value.get("type") != "ask_user_question":
+                            continue
+                        questions += 1
+                        if value.get("id") == tool_call_id:
+                            matches.append(value)
+            if durable and len(matches) == 1:
+                return state
+            if durable and questions:
+                raise ProductApiError("expected durable interrupt for exact tool call")
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ProductApiError("thread lacks a durable interrupted checkpoint")
             time.sleep(min(poll_interval, remaining))
-        matches: list[dict[str, Any]] = []
-        tasks = state.get("tasks")
-        if isinstance(tasks, list):
-            for task in tasks:
-                if not isinstance(task, dict) or not isinstance(task.get("interrupts"), list):
-                    continue
-                for interrupt in task["interrupts"]:
-                    value = interrupt.get("value") if isinstance(interrupt, dict) else None
-                    if (
-                        isinstance(value, dict)
-                        and value.get("type") == "ask_user_question"
-                        and value.get("id") == tool_call_id
-                    ):
-                        matches.append(value)
-        if len(matches) != 1:
-            raise ProductApiError("expected durable interrupt for exact tool call")
-        return state
 
     def history(self, thread_id: str) -> list[dict[str, Any]]:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", thread_id):
