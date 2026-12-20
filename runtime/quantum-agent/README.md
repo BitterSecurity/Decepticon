@@ -106,7 +106,9 @@ coordinator registers `SearchCheckpointMiddleware` and the checkpoint-owned
 `inspect_artifacts`, `create_artifact`, `edit_artifact`, `commit_artifact`, and
 `publish_artifacts` tools for an eligible search session. Mutation updates the
 protected registry and leaves `materialized` false. `publish_artifacts` fails
-closed until an admitted OpenShell workspace publisher exists. These records
+closed until an admitted OpenShell workspace publisher exists. The middleware
+rejects a model turn that combines mutations or combines a mutation with
+`task()`. An unmaterialized registry blocks later task dispatch. These records
 do not make Python checkpoints resumable in Rust.
 
 `ModelOverrideMiddleware` is mounted in the model-override slot. It accepts

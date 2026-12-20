@@ -33,6 +33,22 @@ pub(crate) const ARTIFACT_TOOLS: [&str; 5] = [
     "commit_artifact",
     "publish_artifacts",
 ];
+const ARTIFACT_MUTATIONS: [&str; 3] = ["create_artifact", "edit_artifact", "commit_artifact"];
+
+const SERIALIZED_MUTATIONS: [&str; 12] = [
+    "create_artifact",
+    "edit_artifact",
+    "commit_artifact",
+    "publish_artifacts",
+    "review_search",
+    "finalize_search",
+    "commit_opplan",
+    "update_objective",
+    "record_plan_fact",
+    "revoke_plan_fact",
+    "load_opplan",
+    "bind_workflow_task",
+];
 
 const PROTECTED: [&str; 7] = [
     "artifact_registry",
@@ -218,6 +234,82 @@ fn search_work_in_turn(messages_in_state: &[Value]) -> bool {
         }
     }
     false
+}
+
+fn latest_tool_calls(state: &Value) -> Vec<messages::ToolCall> {
+    state
+        .get("messages")
+        .and_then(Value::as_array)
+        .and_then(|messages_in_state| {
+            messages_in_state
+                .iter()
+                .rev()
+                .find(|message| messages::msg_type(message) == "ai")
+        })
+        .map(messages::tool_calls)
+        .unwrap_or_default()
+}
+
+fn guard_error(id: &str, reason: &str, detail: &str) -> ToolOutput {
+    let mut message = quantum_agent_harness::agents::messages::tool_message(
+        json!(format!("[SEARCH_GUARD:{reason}] {detail}")),
+        id,
+        None,
+        "error",
+    );
+    message["additional_kwargs"] = json!({"search_guard":{"reason":reason}});
+    ToolOutput::Message(message)
+}
+
+fn search_tool_guard(request: &ToolCallRequest) -> Option<ToolOutput> {
+    if !request
+        .state
+        .as_object()
+        .is_some_and(|state| inspection_enabled(state, request.runtime.ctx.context()))
+    {
+        return None;
+    }
+    if ARTIFACT_MUTATIONS.contains(&request.tool_call.name.as_str())
+        && request.tool_call.args.get("actor").is_some()
+    {
+        return Some(guard_error(
+            &request.runtime.tool_call_id,
+            "server_owned_actor",
+            artifact_tools::SERVER_OWNED_ACTOR,
+        ));
+    }
+    let calls = latest_tool_calls(&request.state);
+    let mutation_count = calls
+        .iter()
+        .filter(|call| SERIALIZED_MUTATIONS.contains(&call.name.as_str()))
+        .count();
+    if mutation_count > 0 && (mutation_count > 1 || calls.iter().any(|call| call.name == "task")) {
+        return Some(guard_error(
+            &request.runtime.tool_call_id,
+            "serialize_mutation",
+            "Serialize document/search mutations separately from task dispatch.",
+        ));
+    }
+    if request.tool_call.name == "task" {
+        match inspection_registry(&request.state) {
+            Ok(registry) if !registry.artifacts.is_empty() && !registry.materialized => {
+                return Some(guard_error(
+                    &request.runtime.tool_call_id,
+                    "publication_pending",
+                    "Document publication is unavailable in this runtime; task dispatch is blocked.",
+                ));
+            }
+            Err(_) => {
+                return Some(guard_error(
+                    &request.runtime.tool_call_id,
+                    "invalid_artifact_registry",
+                    "The protected artifact registry is invalid; task dispatch is blocked.",
+                ));
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn eligible_workflow(
@@ -432,6 +524,9 @@ impl Middleware for SearchCheckpointMiddleware {
         Some(Arc::new(
             |request: ToolCallRequest, execute: ToolExecute| {
                 Box::pin(async move {
+                    if let Some(error) = search_tool_guard(&request) {
+                        return Ok(error);
+                    }
                     if ARTIFACT_TOOLS.contains(&request.tool_call.name.as_str())
                         && !request.state.as_object().is_some_and(|state| {
                             inspection_enabled(state, request.runtime.ctx.context())

@@ -1,8 +1,3 @@
-//! Coordinator artifact mutations. The checkpoint registry is the only writer.
-//! Publication into an admitted OpenShell workspace is not available here, so a
-//! successful registry update still returns the Python publication-pending error
-//! and leaves `materialized` false. Retrying must not mint a new document.
-
 use quantum_agent_harness::prelude::{CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent::types::Command;
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
@@ -15,8 +10,9 @@ use crate::artifact::{
     commit, create, update_draft,
 };
 
-pub(crate) const CHECKPOINT_SAVED: &str = "Checkpoint updated. Files were not written: admitted OpenShell workspace is not available. Do not recreate the document.";
-pub(crate) const PUBLICATION_UNAVAILABLE: &str = "Publication unavailable: admitted OpenShell workspace is not available. No document was created.";
+const CHECKPOINT_SAVED: &str = "Checkpoint updated. Files were not written: admitted OpenShell workspace is not available. Do not recreate the document. Do not retry this mutation.";
+const PUBLICATION_UNAVAILABLE: &str = "Publication unavailable: admitted OpenShell workspace is not available. No document was created. Do not retry this call.";
+pub(super) const SERVER_OWNED_ACTOR: &str = "The actor is server-owned and must not be supplied. Do not retry this call with an actor field.";
 
 fn server_actor() -> ActorContext {
     ActorContext {
@@ -68,7 +64,16 @@ fn mutation_error(error: ArtifactError) -> String {
     error.to_string()
 }
 
+fn reject_model_actor(args: &Map<String, Value>) -> Result<(), String> {
+    if args.contains_key("actor") {
+        Err(SERVER_OWNED_ACTOR.into())
+    } else {
+        Ok(())
+    }
+}
+
 fn apply_create(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegistry, String> {
+    reject_model_actor(args)?;
     let registry = inspection_registry(state)?;
     let parsed: CreateArgs = serde_json::from_value(Value::Object(args.clone()))
         .map_err(|error| format!("Invalid create_artifact arguments: {error}"))?;
@@ -76,6 +81,7 @@ fn apply_create(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegi
 }
 
 fn apply_edit(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegistry, String> {
+    reject_model_actor(args)?;
     let registry = inspection_registry(state)?;
     let update: DraftUpdate = serde_json::from_value(Value::Object(args.clone()))
         .map_err(|error| format!("Invalid edit_artifact arguments: {error}"))?;
@@ -83,6 +89,7 @@ fn apply_edit(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegist
 }
 
 fn apply_commit(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegistry, String> {
+    reject_model_actor(args)?;
     let registry = inspection_registry(state)?;
     let request: CommitRequest = serde_json::from_value(Value::Object(args.clone()))
         .map_err(|error| format!("Invalid commit_artifact arguments: {error}"))?;
@@ -248,6 +255,6 @@ mod tests {
             }
         });
         let error = apply_create(&state, args.as_object().unwrap()).unwrap_err();
-        assert!(error.contains("unknown field"));
+        assert_eq!(error, SERVER_OWNED_ACTOR);
     }
 }
