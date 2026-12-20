@@ -284,6 +284,14 @@ def test_contract_images_resolve_to_unique_rendered_compose_references() -> None
             {"postgres:17-alpine": "postgres:17-alpine"},
             ["evil.example/postgres:17-alpine"],
         )
+    with pytest.raises(BaselineDriverError, match="rendered image closure differs"):
+        resolve_contract_images(
+            {"quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12"},
+            [
+                "quay.io/ai-openshell/gateway:0.1.12",
+                "evil.example/sidecar:latest",
+            ],
+        )
 
 
 def test_install_image_requires_exact_runtime_reference() -> None:
@@ -1476,6 +1484,72 @@ def test_cli_verify_and_summarize_use_verified_write_once_evidence(
         cli_main(["summarize", "--run", str(run_dir), "--output", str(receipt)])
 
 
+def test_cli_diagnostic_retains_failure_and_returns_nonzero(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Driver:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def preflight(self) -> DriverPreflight:
+            grounding = load_implementation(IMPLEMENTATION).source_commit
+            return DriverPreflight(
+                grounding_commit=grounding,
+                actual_commit=grounding,
+                source_dirty=True,
+                source_delta_paths=("benchmark/product_runtime/driver.py",),
+            )
+
+        def capture(self, request: TrialRequest) -> AttemptRecord:
+            return AttemptRecord(
+                attempt_id=request.attempt_id,
+                implementation=request.implementation.id,
+                warmup=request.warmup,
+                trial_index=request.trial_index,
+                eligible=False,
+                phases=[],
+                failure=FailureRecord(
+                    code="PRODUCT_BEHAVIOR",
+                    phase="representative_task",
+                    retryable=False,
+                    message="product result changed",
+                    evidence_ref="diagnostic/lifecycle.json",
+                    cleanup_state="complete",
+                ),
+            )
+
+    monkeypatch.setattr(product_runtime_driver, "ProductTrialDriver", Driver)
+    output = tmp_path / "diagnostic"
+
+    exit_code = cli_main(
+        [
+            "baseline",
+            "--implementation",
+            str(IMPLEMENTATION),
+            "--scenario",
+            str(SCENARIO),
+            "--source-root",
+            str(ROOT),
+            "--launcher",
+            "/bin/true",
+            "--allow-dirty",
+            "--output",
+            str(output),
+        ]
+    )
+
+    report = json.loads(capsys.readouterr().out)
+    assert exit_code == 1
+    assert report["status"] == "diagnostic_failed"
+    retained = AttemptRecord.model_validate_json(
+        (output / "diagnostic/attempt.json").read_text()
+    )
+    assert retained.failure is not None
+    assert retained.failure.code == "PRODUCT_BEHAVIOR"
+
+
 def test_doctor_rejects_a_source_revision_other_than_the_grounding_commit(
     tmp_path: Path,
 ) -> None:
@@ -2504,6 +2578,48 @@ def test_product_driver_stops_outer_engine_when_stack_identity_is_rejected(
     assert record.failure.cleanup_state == "complete"
     lifecycle = json.loads((task_root / "diagnostic/lifecycle.json").read_text())
     assert lifecycle["engine_cleanup_complete"] is True
+
+
+def test_product_driver_retains_lifecycle_when_outer_engine_start_fails(
+    tmp_path: Path,
+) -> None:
+    class NestedEngine(NestedDockerEngine):
+        def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
+            del task_root, run_id
+            raise NestedEngineError("outer engine admission failed")
+
+    driver = ProductTrialDriver(
+        source_root=ROOT,
+        launcher=Path("/bin/true"),
+        nested_engine=NestedEngine(),
+    )
+    grounding = load_implementation(IMPLEMENTATION).source_commit
+    driver._preflight = DriverPreflight(
+        grounding_commit=grounding,
+        actual_commit=grounding,
+        source_dirty=False,
+        source_delta_paths=(),
+    )
+    task_root = tmp_path / "trial"
+    task_root.mkdir(mode=0o700)
+
+    record = driver.capture(
+        TrialRequest(
+            attempt_id="warmup-1",
+            warmup=True,
+            trial_index=None,
+            task_root=task_root,
+            implementation=load_implementation(IMPLEMENTATION),
+            scenario=load_scenario(SCENARIO),
+        )
+    )
+
+    assert record.failure is not None
+    assert record.failure.code == "CLEANUP_INCOMPLETE"
+    evidence = task_root / record.failure.evidence_ref
+    assert evidence.is_file()
+    lifecycle = json.loads(evidence.read_text())
+    assert lifecycle["engine_cleanup_complete"] is False
 
 
 def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
