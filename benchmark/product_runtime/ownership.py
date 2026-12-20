@@ -132,3 +132,41 @@ def validate_live_identity(
         raise OwnershipError(f"PID identity changed: {owner.owner_id}")
     if cgroup_path != cgroup.cgroup_path:
         raise OwnershipError(f"cgroup identity changed: {owner.owner_id}")
+
+
+def capture_cgroup_ownership(
+    *,
+    container_id: str,
+    pid: int,
+    proc_root: Path = Path("/proc"),
+) -> OwnershipInventory:
+    if len(container_id) != 64 or any(
+        character not in "0123456789abcdef" for character in container_id
+    ):
+        raise OwnershipError("container identity must be a full lowercase SHA256 id")
+    if pid <= 0:
+        raise OwnershipError("container init PID must be positive")
+    process_root = proc_root / str(pid)
+    try:
+        start_ticks = _process_start_ticks((process_root / "stat").read_text(encoding="utf-8"))
+        cgroup_path = _unified_cgroup((process_root / "cgroup").read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise OwnershipError("container init identity is unavailable") from exc
+    if container_id not in cgroup_path:
+        raise OwnershipError("container cgroup does not contain the exact container identity")
+    cgroup = CgroupOwner(
+        owner_id="outer-engine",
+        role="product",
+        included=True,
+        cgroup_path=cgroup_path,
+        container_id=container_id,
+    )
+    process = ProcessOwner(
+        owner_id="outer-engine-init",
+        role="product",
+        included=True,
+        cgroup_id=cgroup.owner_id,
+        pid=pid,
+        pid_start_ticks=start_ticks,
+    )
+    return OwnershipInventory(cgroups=[cgroup], processes=[process])

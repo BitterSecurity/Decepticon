@@ -16,6 +16,7 @@ import termios
 import threading
 import time
 import uuid
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +34,12 @@ from benchmark.product_runtime.engine import (
     ProjectionOutcome,
     WorkspaceProjectionReceipt,
 )
+from benchmark.product_runtime.evidence import (
+    AttemptRecord,
+    CorrectnessEvidence,
+    EnvironmentProvenance,
+    ResolvedImage,
+)
 from benchmark.product_runtime.lifecycle import (
     EngineResource,
     LocalDockerStackEngine,
@@ -40,6 +47,7 @@ from benchmark.product_runtime.lifecycle import (
     StackIdentity,
     StackLifecycle,
 )
+from benchmark.product_runtime.measurement import CgroupProbe, PhaseMeasurementSession
 from benchmark.product_runtime.runner import (
     BaselineDriverError,
     DriverEvidence,
@@ -1097,6 +1105,11 @@ class ProductTrialDriver:
         nested_engine: NestedEngineControl | None = None,
         image_bundle: Path | None = None,
         diagnostic: bool = False,
+        measurement_factory: Callable[
+            [NestedEngineIdentity, ScenarioContract], PhaseMeasurementSession
+        ]
+        | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.source_root = source_root.resolve(strict=True)
         self.launcher = launcher.resolve(strict=True)
@@ -1105,7 +1118,17 @@ class ProductTrialDriver:
         self.nested_engine = nested_engine or NestedDockerEngine()
         self.image_bundle = image_bundle.resolve(strict=True) if image_bundle else None
         self.diagnostic = diagnostic
+        self.measurement_factory = measurement_factory
+        self.sleep = sleep
         self._preflight: DriverPreflight | None = None
+        self._docker_server: str | None = None
+        self._docker_compose: str | None = None
+        self._platform: tuple[str, str, str] | None = None
+        self._environment: EnvironmentProvenance | None = None
+        self._ownership: dict[str, object] = {}
+        self._samples: list[dict[str, object]] = []
+        self._events: list[dict[str, object]] = []
+        self._attempt_logs: list[dict[str, object]] = []
 
     def preflight(self) -> DriverPreflight:
         if not self.launcher.is_file() or not os.access(self.launcher, os.X_OK):
@@ -1126,12 +1149,14 @@ class ProductTrialDriver:
         systemd_run = self.system.which("systemd-run")
         if docker is None or systemd_run is None:
             raise BaselineDriverError("docker and systemd-run are required")
-        self.system.run(
+        self._docker_server = self.system.run(
             [docker, "version", "--format", "{{.Server.Version}}"],
             cwd=self.source_root,
         )
-        self.system.run([docker, "compose", "version", "--short"], cwd=self.source_root)
-        self.system.platform()
+        self._docker_compose = self.system.run(
+            [docker, "compose", "version", "--short"], cwd=self.source_root
+        )
+        self._platform = self.system.platform()
         self._preflight = DriverPreflight(
             grounding_commit=revision.grounding_commit,
             actual_commit=revision.actual_commit,
@@ -1139,6 +1164,122 @@ class ProductTrialDriver:
             source_delta_paths=revision.changed_paths,
         )
         return self._preflight
+
+    def _measurement(
+        self,
+        identity: NestedEngineIdentity,
+        scenario: ScenarioContract,
+    ) -> PhaseMeasurementSession:
+        if self.measurement_factory is not None:
+            return self.measurement_factory(identity, scenario)
+        pid = self.nested_engine.host_pid(identity)
+        probe = CgroupProbe.discover(container_id=identity.container_id, pid=pid)
+        return PhaseMeasurementSession(
+            probe=probe,
+            disk_bytes=lambda: self.nested_engine.allocated_bytes(identity),
+            sample_interval_ms=scenario.timings.sample_interval_ms,
+            maximum_sample_gap_ms=scenario.timings.maximum_sample_gap_ms,
+        )
+
+    @staticmethod
+    def _json_bytes(value: object) -> bytes:
+        return (json.dumps(value, indent=2, sort_keys=True) + "\n").encode()
+
+    @staticmethod
+    def _json_lines(rows: list[dict[str, object]]) -> bytes:
+        return b"".join(
+            (json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n").encode() for row in rows
+        )
+
+    def _capture_environment(
+        self,
+        *,
+        request: TrialRequest,
+        identity: NestedEngineIdentity,
+    ) -> None:
+        if (
+            self._preflight is None
+            or self._docker_server is None
+            or self._docker_compose is None
+            or self._platform is None
+        ):
+            raise BaselineDriverError("environment capture requires a complete preflight")
+        image_references = [
+            item.id
+            for item in request.implementation.install_set
+            if item.kind == "image" and item.required
+        ]
+        image_digests = self.nested_engine.image_digests(identity, image_references)
+        os_name, kernel_release, architecture = self._platform
+        environment = EnvironmentProvenance(
+            os_name=os_name,
+            kernel_release=kernel_release,
+            architecture=architecture,
+            docker_server=self._docker_server,
+            docker_compose=self._docker_compose,
+            cgroup_version="v2",
+            launcher_path=str(self.launcher),
+            launcher_sha256=hashlib.sha256(self.launcher.read_bytes()).hexdigest(),
+            engine_mode="dedicated_per_attempt",
+            engine_data_root=str(identity.data_root),
+            docker_endpoint=identity.endpoint,
+            resolved_images=[
+                ResolvedImage(reference=reference, digest=image_digests[reference])
+                for reference in image_references
+            ],
+        )
+        if self._environment is None:
+            self._environment = environment
+            return
+        stable_fields = (
+            "os_name",
+            "kernel_release",
+            "architecture",
+            "docker_server",
+            "docker_compose",
+            "cgroup_version",
+            "launcher_path",
+            "launcher_sha256",
+            "engine_mode",
+            "resolved_images",
+        )
+        if any(
+            getattr(self._environment, field) != getattr(environment, field)
+            for field in stable_fields
+        ):
+            raise BaselineDriverError("environment identity changed between attempts")
+
+    def _retain_attempt_evidence(
+        self,
+        *,
+        request: TrialRequest,
+        measurement: PhaseMeasurementSession,
+        oracles: dict[str, Any],
+    ) -> None:
+        self._ownership[request.attempt_id] = measurement.ownership.model_dump(mode="json")
+        self._samples.extend(
+            {
+                "attempt_id": request.attempt_id,
+                **sample.model_dump(mode="json"),
+            }
+            for sample in measurement.samples
+        )
+        self._events.extend(
+            {"attempt_id": request.attempt_id, **event} for event in measurement.events
+        )
+        self._attempt_logs.append(
+            {
+                "attempt_id": request.attempt_id,
+                "eligible": True,
+                "red_thread_id": oracles["red_thread_id"],
+                "plan_thread_id": oracles["plan_thread_id"],
+                "replay_request_count": len(oracles["replay_requests"]),
+                "mcp_server": oracles["mcp_resumer"]["mcp"]["server_name"],
+                "resumer_health": oracles["mcp_resumer"]["resumer"]["health"],
+                "cleanup_complete": True,
+                "engine_cleanup_complete": True,
+            }
+        )
 
     def _prepare_install(
         self,
@@ -1416,78 +1557,91 @@ class ProductTrialDriver:
         scenario: ScenarioContract,
         replay: StrictReplayServer,
         diagnostic: Path,
+        measurement: PhaseMeasurementSession,
     ) -> dict[str, Any]:
         api = NestedPublicApi(engine_container_id=nested_identity.container_id)
-        attach = PtySession(
-            self.nested_engine.launcher_command(
-                nested_identity,
-                [
-                    "attach",
-                    identity.engagement,
-                    "--no-update",
-                    "--no-alt-screen",
-                    "--no-mouse",
-                ],
-                child_env,
-                interactive=True,
-            ),
-            env=dict(os.environ),
-            diagnostic=diagnostic / "attach.log",
-        )
+        attach: PtySession | None = None
         try:
-            attach.read_until("Enter send", timeout=120)
-            attach.submit(RED_WORKLOAD_PROMPT)
-            attach.read_until(scenario.expected.final_text, timeout=300)
-            red_thread = api.find_thread(engagement=identity.engagement, assistant="decepticon")
-            red_evidence = api.require_final(
-                thread=red_thread, final_text=scenario.expected.final_text
-            )
-            attach.submit("/mode plan")
-            attach.read_until("Mode: plan. The next message goes to soundwave.", timeout=30)
-            attach.submit(PLAN_WORKLOAD_PROMPT)
-            attach.read_until("Continue the Stage-0 validation?", timeout=300)
-            plan_thread = api.find_thread(engagement=identity.engagement, assistant="soundwave")
-            plan_thread_id = str(plan_thread["thread_id"])
-            interrupted = api.require_interrupt(
-                thread_id=plan_thread_id,
-                tool_call_id="call-stage0-plan-question",
-            )
-            self._quit_cli(attach)
-        finally:
-            attach.close()
+            with measurement.phase("existing_data_read"):
+                attach = PtySession(
+                    self.nested_engine.launcher_command(
+                        nested_identity,
+                        [
+                            "attach",
+                            identity.engagement,
+                            "--no-update",
+                            "--no-alt-screen",
+                            "--no-mouse",
+                        ],
+                        child_env,
+                        interactive=True,
+                    ),
+                    env=dict(os.environ),
+                    diagnostic=diagnostic / "attach.log",
+                )
+                attach.read_until("Enter send", timeout=120)
+            with measurement.phase("representative_task"):
+                attach.submit(RED_WORKLOAD_PROMPT)
+                attach.read_until(scenario.expected.final_text, timeout=300)
+                red_thread = api.find_thread(engagement=identity.engagement, assistant="decepticon")
+                red_evidence = api.require_final(
+                    thread=red_thread, final_text=scenario.expected.final_text
+                )
+        except BaseException:
+            if attach is not None:
+                attach.close()
+            raise
+        if attach is None:
+            raise BaselineDriverError("CLI attach session was not created")
 
-        resume = PtySession(
-            self.nested_engine.launcher_command(
-                nested_identity,
-                [
-                    "attach",
-                    identity.engagement,
-                    f"--resume={plan_thread_id}",
-                    "--no-update",
-                    "--no-alt-screen",
-                    "--no-mouse",
-                ],
-                child_env,
-                interactive=True,
-            ),
-            env=dict(os.environ),
-            diagnostic=diagnostic / "resume.log",
-        )
-        try:
-            resume.read_until("Continue the Stage-0 validation?", timeout=120)
-            resume.send("1")
-            resume.read_until(scenario.expected.final_text, timeout=300)
-            self._quit_cli(resume)
-        finally:
-            resume.close()
+        with measurement.phase("interrupt_resume"):
+            try:
+                attach.submit("/mode plan")
+                attach.read_until("Mode: plan. The next message goes to soundwave.", timeout=30)
+                attach.submit(PLAN_WORKLOAD_PROMPT)
+                attach.read_until("Continue the Stage-0 validation?", timeout=300)
+                plan_thread = api.find_thread(engagement=identity.engagement, assistant="soundwave")
+                plan_thread_id = str(plan_thread["thread_id"])
+                interrupted = api.require_interrupt(
+                    thread_id=plan_thread_id,
+                    tool_call_id="call-stage0-plan-question",
+                )
+                self._quit_cli(attach)
+            finally:
+                attach.close()
 
-        completed_plan_thread = api.find_thread(
-            engagement=identity.engagement, assistant="soundwave"
-        )
-        plan_evidence = api.require_final(
-            thread=completed_plan_thread,
-            final_text=scenario.expected.final_text,
-        )
+            resume = PtySession(
+                self.nested_engine.launcher_command(
+                    nested_identity,
+                    [
+                        "attach",
+                        identity.engagement,
+                        f"--resume={plan_thread_id}",
+                        "--no-update",
+                        "--no-alt-screen",
+                        "--no-mouse",
+                    ],
+                    child_env,
+                    interactive=True,
+                ),
+                env=dict(os.environ),
+                diagnostic=diagnostic / "resume.log",
+            )
+            try:
+                resume.read_until("Continue the Stage-0 validation?", timeout=120)
+                resume.send("1")
+                resume.read_until(scenario.expected.final_text, timeout=300)
+                self._quit_cli(resume)
+            finally:
+                resume.close()
+
+            completed_plan_thread = api.find_thread(
+                engagement=identity.engagement, assistant="soundwave"
+            )
+            plan_evidence = api.require_final(
+                thread=completed_plan_thread,
+                final_text=scenario.expected.final_text,
+            )
         replay.assert_consumed()
         return {
             "red_thread_id": red_thread["thread_id"],
@@ -1547,7 +1701,13 @@ class ProductTrialDriver:
             diagnostic=request.task_root / "diagnostic" / "replay-requests.jsonl",
             before_first_response=project_inputs,
         )
+        measurement: PhaseMeasurementSession | None = None
+        phase_records = None
+        oracles: dict[str, Any] | None = None
+        cleanup_complete = False
+        engine_cleanup_complete = False
         try:
+            measurement = self._measurement(nested_identity, request.scenario)
             replay.start()
             home = self._prepare_install(request, replay)
             docker = self.system.which("docker")
@@ -1636,20 +1796,25 @@ class ProductTrialDriver:
                 + "\n",
                 encoding="utf-8",
             )
-            cleanup_complete = False
             blocker: str | None = None
             try:
                 lifecycle.arm()
 
                 def startup() -> None:
-                    self._serve(
-                        identity,
-                        nested_identity,
-                        child_env,
-                        compose_env,
-                        diagnostic,
-                    )
+                    nonlocal oracles
                     try:
+                        with measurement.phase("startup"):
+                            measurement.capture_installed_bytes()
+                            self._serve(
+                                identity,
+                                nested_identity,
+                                child_env,
+                                compose_env,
+                                diagnostic,
+                            )
+                        self.sleep(request.scenario.timings.stabilize_seconds)
+                        with measurement.phase("idle"):
+                            self.sleep(request.scenario.timings.idle_seconds)
                         oracles = self._run_cli_workload(
                             identity=identity,
                             nested_identity=nested_identity,
@@ -1657,6 +1822,7 @@ class ProductTrialDriver:
                             scenario=request.scenario,
                             replay=replay,
                             diagnostic=diagnostic,
+                            measurement=measurement,
                         )
                         if projection_receipt is None:
                             raise BaselineDriverError("workspace projection receipt is missing")
@@ -1675,25 +1841,30 @@ class ProductTrialDriver:
                             "sandbox_id": projection_receipt.sandbox_id,
                             "sha256": hashlib.sha256(artifact_text.encode()).hexdigest(),
                         }
-                        oracles["mcp_resumer"] = self._run_operational_smoke(
-                            identity=identity,
-                            nested_identity=nested_identity,
-                            child_env=child_env,
-                            stack_engine=stack_engine,
-                        )
+                        with measurement.phase("mcp_resumer_smoke"):
+                            oracles["mcp_resumer"] = self._run_operational_smoke(
+                                identity=identity,
+                                nested_identity=nested_identity,
+                                child_env=child_env,
+                                stack_engine=stack_engine,
+                            )
                     except (RuntimeError, TimeoutError) as exc:
                         raise BaselineDriverError(f"product workload failed: {exc}") from exc
                     (diagnostic / "oracles.json").write_text(
                         json.dumps(oracles, indent=2, sort_keys=True) + "\n",
                         encoding="utf-8",
                     )
-                    raise BaselineDriverError(
-                        "PRODUCT_METRICS_NOT_IMPLEMENTED: product behavior passed; "
-                        "ownership and phase metrics are the next TDD unit"
-                    )
 
-                lifecycle.execute(startup)
+                lifecycle.execute(
+                    startup,
+                    cleanup_scope=lambda: (
+                        measurement.phase("shutdown")
+                        if measurement.next_phase == "shutdown"
+                        else nullcontext()
+                    ),
+                )
                 cleanup_complete = True
+                phase_records = measurement.finish()
             except BaseException as exc:
                 blocker = f"{type(exc).__name__}: {exc}"
                 raise
@@ -1728,8 +1899,16 @@ class ProductTrialDriver:
             try:
                 replay.close()
             finally:
-                engine_cleanup_complete = False
+                environment_error: BaseException | None = None
                 try:
+                    if phase_records is not None:
+                        try:
+                            self._capture_environment(
+                                request=request,
+                                identity=nested_identity,
+                            )
+                        except BaseException as exc:
+                            environment_error = exc
                     self.nested_engine.stop(nested_identity)
                     engine_cleanup_complete = True
                 finally:
@@ -1741,7 +1920,66 @@ class ProductTrialDriver:
                             json.dumps(lifecycle_payload, indent=2, sort_keys=True) + "\n",
                             encoding="utf-8",
                         )
-        raise BaselineDriverError("product lifecycle returned without an attempt record")
+                if environment_error is not None:
+                    raise environment_error
+        if (
+            measurement is None
+            or phase_records is None
+            or oracles is None
+            or not cleanup_complete
+            or not engine_cleanup_complete
+        ):
+            raise BaselineDriverError("product lifecycle returned without complete evidence")
+        correctness = CorrectnessEvidence(
+            history=True,
+            tool_call=True,
+            artifact=True,
+            interrupt=True,
+            reattach=True,
+            resume=True,
+            mcp=True,
+            resumer=True,
+            shutdown=True,
+            ownership=True,
+            data_integrity=True,
+        )
+        record = AttemptRecord(
+            attempt_id=request.attempt_id,
+            implementation=request.implementation.id,
+            warmup=request.warmup,
+            trial_index=request.trial_index,
+            eligible=True,
+            phases=phase_records,
+            ownership=measurement.ownership,
+            correctness=correctness,
+        )
+        self._retain_attempt_evidence(
+            request=request,
+            measurement=measurement,
+            oracles=oracles,
+        )
+        return record
 
     def evidence(self) -> DriverEvidence:
-        raise BaselineDriverError("no qualifying evidence exists before live scenario support")
+        if self._environment is None or not self._ownership or not self._attempt_logs:
+            raise BaselineDriverError("no qualifying product evidence has been captured")
+        payloads = {
+            "artifacts/ownership.json": self._json_bytes(self._ownership),
+            "artifacts/samples.jsonl": self._json_lines(self._samples),
+            "artifacts/events.jsonl": self._json_lines(self._events),
+            "artifacts/logs/driver.log": self._json_lines(self._attempt_logs),
+            "artifacts/environment.json": self._json_bytes(
+                self._environment.model_dump(mode="json")
+            ),
+        }
+        return DriverEvidence(
+            environment=self._environment,
+            artifact_payloads=payloads,
+            artifact_kinds={
+                "artifacts/ownership.json": "ownership",
+                "artifacts/samples.jsonl": "samples",
+                "artifacts/events.jsonl": "events",
+                "artifacts/logs/driver.log": "log",
+                "artifacts/environment.json": "environment",
+            },
+        )

@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -130,7 +132,12 @@ class StackLifecycle:
             raise StackLifecycleError("sandbox id was registered with a different binding")
         self._sandbox_bindings[sandbox_id] = binding
 
-    def execute(self, startup: Callable[[], None]) -> None:
+    def execute(
+        self,
+        startup: Callable[[], None],
+        *,
+        cleanup_scope: Callable[[], AbstractContextManager[None]] | None = None,
+    ) -> None:
         if not self._armed:
             raise StackLifecycleError("cleanup ownership must be armed before startup")
         startup_error: BaseException | None = None
@@ -138,13 +145,57 @@ class StackLifecycle:
             startup()
         except BaseException as exc:
             startup_error = exc
-        try:
-            self.cleanup()
-        except BaseException as cleanup_error:
-            message = f"stack cleanup failed: {cleanup_error}"
-            if startup_error is not None:
-                message += f" (after startup failure: {startup_error})"
-            raise StackLifecycleError(message) from cleanup_error
+        if cleanup_scope is None:
+            try:
+                self.cleanup()
+            except BaseException as cleanup_error:
+                message = f"stack cleanup failed: {cleanup_error}"
+                if startup_error is not None:
+                    message += f" (after startup failure: {startup_error})"
+                raise StackLifecycleError(message) from cleanup_error
+        else:
+            scope = cleanup_scope()
+            try:
+                scope.__enter__()
+            except BaseException as measurement_error:
+                try:
+                    self.cleanup()
+                except BaseException as cleanup_error:
+                    message = (
+                        f"stack cleanup failed: {cleanup_error} "
+                        f"(cleanup measurement also failed: {measurement_error})"
+                    )
+                    if startup_error is not None:
+                        message += f" (after startup failure: {startup_error})"
+                    raise StackLifecycleError(message) from cleanup_error
+                message = f"cleanup measurement failed: {measurement_error}"
+                if startup_error is not None:
+                    message += f" (after startup failure: {startup_error})"
+                raise StackLifecycleError(message) from measurement_error
+            try:
+                self.cleanup()
+            except BaseException as cleanup_error:
+                exception = sys.exc_info()
+                try:
+                    suppressed = scope.__exit__(*exception)
+                except BaseException as measurement_error:
+                    raise StackLifecycleError(
+                        f"stack cleanup failed: {cleanup_error}; "
+                        f"cleanup measurement also failed: {measurement_error}"
+                    ) from cleanup_error
+                if not suppressed:
+                    message = f"stack cleanup failed: {cleanup_error}"
+                    if startup_error is not None:
+                        message += f" (after startup failure: {startup_error})"
+                    raise StackLifecycleError(message) from cleanup_error
+            else:
+                try:
+                    scope.__exit__(None, None, None)
+                except BaseException as measurement_error:
+                    message = f"cleanup measurement failed: {measurement_error}"
+                    if startup_error is not None:
+                        message += f" (after startup failure: {startup_error})"
+                    raise StackLifecycleError(message) from measurement_error
         if startup_error is not None:
             raise startup_error
 

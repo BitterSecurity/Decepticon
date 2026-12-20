@@ -1,0 +1,336 @@
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from benchmark.product_runtime.evidence import PhaseMetricRecord
+from benchmark.product_runtime.metrics import (
+    PHASE_METRICS,
+    MetricValue,
+    PhaseName,
+    ResourceSample,
+    counter_delta,
+    elapsed_delta,
+    peak_rss,
+)
+from benchmark.product_runtime.ownership import (
+    OwnershipInventory,
+    capture_cgroup_ownership,
+    validate_live_identity,
+)
+
+
+class MeasurementError(RuntimeError):
+    pass
+
+
+class CgroupSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ts_monotonic_ns: int = Field(ge=0)
+    cpu_usec: int = Field(ge=0)
+    memory_bytes: int = Field(ge=0)
+
+
+class TaggedSample(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    phase: PhaseName
+    sample: CgroupSnapshot
+
+
+class MeasurementProbe(Protocol):
+    ownership: OwnershipInventory
+
+    def snapshot(self) -> CgroupSnapshot: ...
+
+
+class CgroupProbe:
+    def __init__(
+        self,
+        *,
+        ownership: OwnershipInventory,
+        proc_root: Path,
+        cgroup_root: Path,
+    ) -> None:
+        included_cgroups = [owner for owner in ownership.cgroups if owner.included]
+        included_processes = [owner for owner in ownership.processes if owner.included]
+        if len(included_cgroups) != 1 or len(included_processes) != 1:
+            raise MeasurementError("outer measurement requires exactly one included owner")
+        self.ownership = ownership
+        self._owner = included_cgroups[0]
+        self._process = included_processes[0]
+        self._proc_root = proc_root
+        self._control_root = cgroup_root / self._owner.cgroup_path.removeprefix("/")
+        if not self._control_root.is_dir():
+            raise MeasurementError("outer cgroup control path is unavailable")
+
+    @classmethod
+    def discover(
+        cls,
+        *,
+        container_id: str,
+        pid: int,
+        proc_root: Path = Path("/proc"),
+        cgroup_root: Path = Path("/sys/fs/cgroup"),
+    ) -> CgroupProbe:
+        try:
+            ownership = capture_cgroup_ownership(
+                container_id=container_id,
+                pid=pid,
+                proc_root=proc_root,
+            )
+            return cls(
+                ownership=ownership,
+                proc_root=proc_root,
+                cgroup_root=cgroup_root,
+            )
+        except (OSError, ValueError) as exc:
+            raise MeasurementError(f"outer cgroup discovery failed: {exc}") from exc
+
+    @staticmethod
+    def _cpu_usage(text: str) -> int:
+        values = [
+            fields[1]
+            for line in text.splitlines()
+            if len(fields := line.split()) == 2 and fields[0] == "usage_usec"
+        ]
+        if len(values) != 1:
+            raise MeasurementError("cgroup cpu.stat has no unique usage_usec")
+        try:
+            value = int(values[0])
+        except ValueError as exc:
+            raise MeasurementError("cgroup usage_usec is not an integer") from exc
+        if value < 0:
+            raise MeasurementError("cgroup usage_usec is negative")
+        return value
+
+    def snapshot(self) -> CgroupSnapshot:
+        try:
+            validate_live_identity(self._process, self._owner, proc_root=self._proc_root)
+            cpu_usec = self._cpu_usage(
+                (self._control_root / "cpu.stat").read_text(encoding="utf-8")
+            )
+            memory_bytes = int(
+                (self._control_root / "memory.current").read_text(encoding="utf-8").strip()
+            )
+        except (OSError, ValueError) as exc:
+            raise MeasurementError(
+                f"outer cgroup identity changed or became unreadable: {exc}"
+            ) from exc
+        if memory_bytes < 0:
+            raise MeasurementError("cgroup memory.current is negative")
+        return CgroupSnapshot(
+            ts_monotonic_ns=time.monotonic_ns(),
+            cpu_usec=cpu_usec,
+            memory_bytes=memory_bytes,
+        )
+
+
+def _valid(unit: str, value: int) -> MetricValue:
+    return MetricValue(status="valid", unit=unit, value=value, reason_code=None)
+
+
+class PhaseMeasurementSession:
+    def __init__(
+        self,
+        *,
+        probe: MeasurementProbe,
+        disk_bytes: Callable[[], int],
+        sample_interval_ms: int,
+        maximum_sample_gap_ms: int,
+    ) -> None:
+        if sample_interval_ms <= 0 or sample_interval_ms > 100:
+            raise MeasurementError("sample interval must be within 1..100 ms")
+        if maximum_sample_gap_ms < sample_interval_ms:
+            raise MeasurementError("maximum sample gap must cover the sample interval")
+        included = [owner.owner_id for owner in probe.ownership.cgroups if owner.included]
+        if len(included) != 1:
+            raise MeasurementError("measurement requires one included cgroup")
+        self.probe = probe
+        self.ownership = probe.ownership
+        self._owner_id = included[0]
+        self._disk_bytes = disk_bytes
+        self._interval_seconds = sample_interval_ms / 1000
+        self._maximum_gap_ns = maximum_sample_gap_ms * 1_000_000
+        self._records: list[PhaseMetricRecord] = []
+        self._samples: list[TaggedSample] = []
+        self._events: list[dict[str, int | str]] = []
+        self._installed_bytes: int | None = None
+        self._active_phase: PhaseName | None = None
+
+    @property
+    def samples(self) -> tuple[TaggedSample, ...]:
+        return tuple(self._samples)
+
+    @property
+    def events(self) -> tuple[dict[str, int | str], ...]:
+        return tuple(self._events)
+
+    @property
+    def next_phase(self) -> PhaseName | None:
+        phases = list(PHASE_METRICS)
+        return phases[len(self._records)] if len(self._records) < len(phases) else None
+
+    def capture_installed_bytes(self) -> None:
+        if self._active_phase != "startup" or self._installed_bytes is not None:
+            raise MeasurementError("installed bytes must be captured once during startup")
+        value = self._disk_bytes()
+        if value < 0:
+            raise MeasurementError("installed bytes cannot be negative")
+        self._installed_bytes = value
+        self._events.append(
+            {
+                "phase": "startup",
+                "event": "installed_bytes",
+                "ts_monotonic_ns": time.monotonic_ns(),
+                "value": value,
+            }
+        )
+
+    @contextmanager
+    def phase(self, phase: PhaseName) -> Iterator[None]:
+        if self._active_phase is not None:
+            raise MeasurementError("measurement phases cannot overlap")
+        expected = self.next_phase
+        if expected is None:
+            raise MeasurementError("all measurement phases are already complete")
+        if phase != expected:
+            raise MeasurementError(f"expected {expected} phase, got {phase}")
+
+        self._active_phase = phase
+        start = self.probe.snapshot()
+        phase_samples = [start]
+        self._samples.append(TaggedSample(phase=phase, sample=start))
+        self._events.append(
+            {"phase": phase, "event": "begin", "ts_monotonic_ns": start.ts_monotonic_ns}
+        )
+        stop = threading.Event()
+        sample_error: list[BaseException] = []
+
+        def sample_until_stopped() -> None:
+            while not stop.wait(self._interval_seconds):
+                try:
+                    sample = self.probe.snapshot()
+                    phase_samples.append(sample)
+                    self._samples.append(TaggedSample(phase=phase, sample=sample))
+                except BaseException as exc:
+                    sample_error.append(exc)
+                    stop.set()
+
+        sampler = threading.Thread(
+            target=sample_until_stopped,
+            name=f"stage0-{phase}-sampler",
+            daemon=True,
+        )
+        sampler.start()
+        body_error: BaseException | None = None
+        try:
+            yield
+        except BaseException as exc:
+            body_error = exc
+            raise
+        finally:
+            stop.set()
+            sampler.join(timeout=max(1.0, self._interval_seconds * 4))
+            self._active_phase = None
+            if sampler.is_alive() and body_error is None:
+                raise MeasurementError(f"{phase} sampler did not stop")
+            if sample_error and body_error is None:
+                raise MeasurementError(
+                    f"{phase} sampling failed: {sample_error[0]}"
+                ) from sample_error[0]
+            if body_error is None:
+                end = self.probe.snapshot()
+                phase_samples.append(end)
+                self._samples.append(TaggedSample(phase=phase, sample=end))
+                disk_bytes = self._disk_bytes()
+                if disk_bytes < 0:
+                    raise MeasurementError("runtime disk bytes cannot be negative")
+                self._events.append(
+                    {"phase": phase, "event": "end", "ts_monotonic_ns": end.ts_monotonic_ns}
+                )
+                self._records.append(
+                    self._phase_record(
+                        phase=phase,
+                        start=start,
+                        end=end,
+                        samples=phase_samples,
+                        disk_bytes=disk_bytes,
+                    )
+                )
+
+    def _phase_record(
+        self,
+        *,
+        phase: PhaseName,
+        start: CgroupSnapshot,
+        end: CgroupSnapshot,
+        samples: list[CgroupSnapshot],
+        disk_bytes: int,
+    ) -> PhaseMetricRecord:
+        resource_samples = [
+            ResourceSample(
+                ts_monotonic_ns=sample.ts_monotonic_ns,
+                rss_bytes={self._owner_id: sample.memory_bytes},
+            )
+            for sample in samples
+        ]
+        memory = peak_rss(
+            resource_samples,
+            expected_owners={self._owner_id},
+            maximum_gap_ns=self._maximum_gap_ns,
+        )
+        cpu = counter_delta(start.cpu_usec, end.cpu_usec, unit="usec")
+        elapsed = elapsed_delta(start.ts_monotonic_ns, end.ts_monotonic_ns)
+        metrics: dict[str, MetricValue]
+        if phase == "idle":
+            metrics = {
+                "idle_cpu_usec": cpu,
+                "idle_rss_bytes": memory,
+                "runtime_disk_bytes": _valid("bytes", disk_bytes),
+                "elapsed_ns": elapsed,
+            }
+        else:
+            metrics = {
+                "cpu_usec": cpu,
+                "peak_rss_bytes": memory,
+                "runtime_disk_bytes": _valid("bytes", disk_bytes),
+                "elapsed_ns": elapsed,
+            }
+            if phase == "startup":
+                installed = self._installed_bytes
+                metrics["installed_bytes"] = (
+                    _valid("bytes", installed)
+                    if installed is not None
+                    else MetricValue(
+                        status="invalid",
+                        unit="bytes",
+                        value=None,
+                        reason_code="missing_installed_bytes",
+                    )
+                )
+        return PhaseMetricRecord(phase=phase, metrics=metrics)
+
+    def finish(self) -> list[PhaseMetricRecord]:
+        if self._active_phase is not None:
+            raise MeasurementError("cannot finish during an active phase")
+        phases = [record.phase for record in self._records]
+        if phases != list(PHASE_METRICS):
+            missing = list(PHASE_METRICS)[len(phases) :]
+            raise MeasurementError(f"missing phases: {', '.join(missing)}")
+        invalid = [
+            f"{record.phase}.{name}:{metric.reason_code}"
+            for record in self._records
+            for name, metric in record.metrics.items()
+            if metric.status != "valid"
+        ]
+        if invalid:
+            raise MeasurementError("invalid phase metrics: " + ", ".join(invalid))
+        return list(self._records)

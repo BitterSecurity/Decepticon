@@ -81,10 +81,10 @@ from benchmark.product_runtime.measurement import (
     PhaseMeasurementSession,
 )
 from benchmark.product_runtime.metrics import (
+    PHASE_METRICS,
     ComparisonError,
     MetricValue,
     NoiseBound,
-    PHASE_METRICS,
     PairObservation,
     PhaseName,
     ResourceSample,
@@ -622,11 +622,7 @@ def test_phase_measurement_session_emits_complete_valid_ordered_metrics() -> Non
     records = session.finish()
 
     assert [record.phase for record in records] == list(PHASE_METRICS)
-    assert all(
-        metric.status == "valid"
-        for record in records
-        for metric in record.metrics.values()
-    )
+    assert all(metric.status == "valid" for record in records for metric in record.metrics.values())
     assert records[0].metrics["installed_bytes"].value == 100
     assert records[0].metrics["runtime_disk_bytes"].value == 200
     assert records[1].metrics["idle_cpu_usec"].value == 7
@@ -678,14 +674,25 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
                 if "--detach" not in command:
                     if command[command.index("--entrypoint") + 1] == "base64":
                         return "c3RhZ2UwLXYxCg=="
+                    if "find /measure/engine-data" in command[-1]:
+                        return "1 2 8\n1 2 8\n1 3 4\n"
                     return ""
                 return self.container_id
             if command[1] == "inspect":
+                if ".State.Pid" in command[-2]:
+                    return f"{self.container_id} true 101 stage0-test"
                 return f"{self.container_id} true stage0-test 172.17.0.1"
             if command[1] == "exec":
                 return ""
             if command[1:4] == ["--host", f"unix://{tmp_path}/socket/docker.sock", "info"]:
                 return "29.1.3"
+            if command[1:5] == [
+                "--host",
+                f"unix://{tmp_path}/socket/docker.sock",
+                "image",
+                "inspect",
+            ]:
+                return "sha256:" + "c" * 64
             if command[1:3] == ["rm", "--force"]:
                 return self.container_id
             raise AssertionError(f"unexpected command: {command}")
@@ -732,6 +739,11 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
     assert "--tty" not in stdio_command
     assert stdio_command[-3:] == [str(identity.launcher_path), "mcp", "serve"]
     assert engine.read_task_text(identity, Path("artifact.txt")) == "stage0-v1\n"
+    assert engine.host_pid(identity) == 101
+    assert engine.allocated_bytes(identity) == 6144
+    assert engine.image_digests(identity, ["decepticon-cli"]) == {
+        "decepticon-cli": "sha256:" + "c" * 64
+    }
 
     engine.stop(identity)
     assert ["docker", "rm", "--force", "a" * 64] in docker.commands
@@ -2331,9 +2343,24 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
             environment: dict[str, str],
             *,
             interactive: bool,
+            stdin: bool = False,
         ) -> list[str]:
-            del identity, environment, interactive
+            del identity, environment, interactive, stdin
             return [str(self.launcher), *arguments]
+
+        def host_pid(self, identity: NestedEngineIdentity) -> int:
+            del identity
+            return 101
+
+        def allocated_bytes(self, identity: NestedEngineIdentity) -> int:
+            del identity
+            return 4096
+
+        def image_digests(
+            self, identity: NestedEngineIdentity, references: list[str]
+        ) -> dict[str, str]:
+            del identity
+            return {reference: "sha256:" + "a" * 64 for reference in references}
 
         def read_task_text(self, identity: NestedEngineIdentity, path: Path) -> str:
             del identity, path
@@ -2412,6 +2439,21 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
     nested_engine = NestedEngine()
     image_bundle = tmp_path / "images.tar"
     image_bundle.write_bytes(b"stage0 image bundle")
+
+    class MeasurementProbe:
+        ownership = ownership_provenance()
+
+        def __init__(self) -> None:
+            self.index = 0
+
+        def snapshot(self) -> CgroupSnapshot:
+            self.index += 1
+            return CgroupSnapshot(
+                ts_monotonic_ns=self.index * 10_000_000,
+                cpu_usec=self.index,
+                memory_bytes=1024,
+            )
+
     driver = ProductTrialDriver(
         source_root=ROOT,
         launcher=launcher,
@@ -2419,6 +2461,13 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
         stack_engine=engine,
         nested_engine=nested_engine,
         image_bundle=image_bundle,
+        measurement_factory=lambda identity, scenario: PhaseMeasurementSession(
+            probe=MeasurementProbe(),
+            disk_bytes=lambda: 4096,
+            sample_interval_ms=scenario.timings.sample_interval_ms,
+            maximum_sample_gap_ms=scenario.timings.maximum_sample_gap_ms,
+        ),
+        sleep=lambda seconds: None,
     )
     preflight = driver.preflight()
     assert preflight.source_dirty is False
@@ -2604,6 +2653,28 @@ def test_stack_lifecycle_surfaces_cleanup_command_failure(tmp_path: Path) -> Non
     with pytest.raises(StackLifecycleError, match="compose down failed"):
         lifecycle.execute(lambda: None)
     assert engine.down_calls == 1
+
+
+def test_stack_lifecycle_still_cleans_when_cleanup_measurement_cannot_start(
+    tmp_path: Path,
+) -> None:
+    identity = stack_identity(tmp_path)
+    engine = FakeStackEngine()
+    lifecycle = StackLifecycle(identity, engine)
+    lifecycle.arm()
+
+    class BrokenScope:
+        def __enter__(self) -> None:
+            raise RuntimeError("measurement owner disappeared")
+
+        def __exit__(self, exc_type, exc, traceback) -> None:
+            del exc_type, exc, traceback
+
+    with pytest.raises(StackLifecycleError, match="cleanup measurement"):
+        lifecycle.execute(lambda: None, cleanup_scope=BrokenScope)
+
+    assert engine.down_calls == 1
+    assert lifecycle.cleaned is True
 
 
 def test_stack_identity_rejects_broad_or_escaping_targets(tmp_path: Path) -> None:

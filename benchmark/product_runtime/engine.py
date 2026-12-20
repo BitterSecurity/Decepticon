@@ -232,6 +232,14 @@ class NestedEngineControl(Protocol):
         self, identity: NestedEngineIdentity, langgraph_id: str, files: dict[str, bytes]
     ) -> ProjectionOutcome: ...
 
+    def host_pid(self, identity: NestedEngineIdentity) -> int: ...
+
+    def allocated_bytes(self, identity: NestedEngineIdentity) -> int: ...
+
+    def image_digests(
+        self, identity: NestedEngineIdentity, references: list[str]
+    ) -> dict[str, str]: ...
+
     def stop(self, identity: NestedEngineIdentity) -> None: ...
 
 
@@ -645,10 +653,141 @@ class NestedDockerEngine:
         except (ValueError, UnicodeDecodeError) as exc:
             raise NestedEngineError("nested engine task file is not valid UTF-8 evidence") from exc
 
+    def host_pid(self, identity: NestedEngineIdentity) -> int:
+        output = self.docker.run(
+            [
+                "docker",
+                "inspect",
+                "--format",
+                '{{.Id}} {{.State.Running}} {{.State.Pid}} {{index .Config.Labels "decepticon.stage0.engine"}}',
+                identity.container_id,
+            ]
+        ).split()
+        if len(output) != 4 or output[0] != identity.container_id or output[1] != "true":
+            raise NestedEngineError("nested engine process identity is unavailable")
+        if output[3] != identity.run_id:
+            raise NestedEngineError("nested engine process label changed")
+        try:
+            pid = int(output[2])
+        except ValueError as exc:
+            raise NestedEngineError("nested engine process PID is malformed") from exc
+        if pid <= 0:
+            raise NestedEngineError("nested engine process PID is not live")
+        return pid
+
+    def allocated_bytes(self, identity: NestedEngineIdentity) -> int:
+        roots = (
+            (identity.data_root, "/measure/engine-data"),
+            (identity.openshell_root, "/measure/openshell"),
+        )
+        command = ["docker", "run", "--rm", "--entrypoint", "sh"]
+        for source, target in roots:
+            command.extend(["--mount", f"type=bind,src={source},dst={target},readonly"])
+        command.extend(
+            [
+                "--mount",
+                f"type=volume,src={identity.task_volume},dst=/measure/task,readonly",
+                f"{DIND_IMAGE}@{DIND_IMAGE_DIGEST}",
+                "-c",
+                "find /measure/engine-data /measure/openshell /measure/task "
+                "-xdev -type f -exec stat -c '%d %i %b' {} +",
+            ]
+        )
+        output = self.docker.run(command)
+        seen: set[tuple[int, int]] = set()
+        blocks = 0
+        for line in output.splitlines():
+            fields = line.split()
+            if len(fields) != 3:
+                raise NestedEngineError("allocated-byte inventory is malformed")
+            try:
+                device, inode, file_blocks = (int(value) for value in fields)
+            except ValueError as exc:
+                raise NestedEngineError("allocated-byte inventory is not numeric") from exc
+            if min(device, inode, file_blocks) < 0:
+                raise NestedEngineError("allocated-byte inventory contains a negative value")
+            identity_key = (device, inode)
+            if identity_key in seen:
+                continue
+            seen.add(identity_key)
+            blocks += file_blocks
+        return blocks * 512
+
+    def image_digests(
+        self, identity: NestedEngineIdentity, references: list[str]
+    ) -> dict[str, str]:
+        if not references or len(references) != len(set(references)):
+            raise NestedEngineError("image identity request must be nonempty and unique")
+        resolved: dict[str, str] = {}
+        for reference in references:
+            digest = self.docker.run(
+                [
+                    "docker",
+                    "--host",
+                    identity.endpoint,
+                    "image",
+                    "inspect",
+                    "--format",
+                    "{{.Id}}",
+                    reference,
+                ]
+            )
+            if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                raise NestedEngineError(f"nested image identity is malformed: {reference}")
+            resolved[reference] = digest
+        return resolved
+
+    def _clear_bind_roots(self, identity: NestedEngineIdentity) -> None:
+        if not identity.endpoint.startswith("unix://"):
+            raise NestedEngineError("nested engine endpoint is not a Unix socket")
+        task_root = identity.data_root.parent.resolve(strict=False)
+        socket_root = Path(identity.endpoint.removeprefix("unix://")).parent
+        roots = (identity.data_root, identity.openshell_root, socket_root)
+        present = [root.exists() or root.is_symlink() for root in roots]
+        if not any(present):
+            return
+        if not all(present):
+            raise NestedEngineError("nested engine bind-root inventory is partial")
+        for root in roots:
+            if (
+                root.is_symlink()
+                or not root.is_dir()
+                or root.parent.resolve(strict=True) != task_root
+            ):
+                raise NestedEngineError("nested engine bind root changed before cleanup")
+        command = ["docker", "run", "--rm", "--entrypoint", "sh"]
+        for root, target in zip(
+            roots,
+            ("/cleanup/engine-data", "/cleanup/openshell", "/cleanup/socket"),
+            strict=True,
+        ):
+            command.extend(["--mount", f"type=bind,src={root},dst={target}"])
+        command.extend(
+            [
+                f"{DIND_IMAGE}@{DIND_IMAGE_DIGEST}",
+                "-c",
+                "set -eu; for root in /cleanup/engine-data /cleanup/openshell "
+                '/cleanup/socket; do rm -rf -- "$root"/* "$root"/.[!.]* '
+                '"$root"/..?*; done',
+            ]
+        )
+        self.docker.run(command)
+        for root in roots:
+            try:
+                root.rmdir()
+            except OSError as exc:
+                raise NestedEngineError(
+                    f"nested engine bind root was not emptied: {root.name}"
+                ) from exc
+
     def stop(self, identity: NestedEngineIdentity) -> None:
         errors: list[BaseException] = []
         try:
             self._remove_container(identity.container_id, identity.run_id)
+        except BaseException as exc:
+            errors.append(exc)
+        try:
+            self._clear_bind_roots(identity)
         except BaseException as exc:
             errors.append(exc)
         try:
