@@ -33,23 +33,21 @@ private assets.
 
 ## Layout decision
 
-**SaaS product screen composition is the visual source of truth (chosen
-2026-12-20).** The user superseded the earlier Manul-first decision: the
-Decepticon desktop should look and behave like the Decepticon SaaS workspace.
-The SaaS desktop Local screen already composes the shared product presentation
-owners used by Web: `AppShellRail`, `EngagementRail`, `RunWorkspaceLayout`,
-`RunChatLane`, `RunPromptComposer` and `RunWorkbenchShell`. Its desktop-specific
-adapter uses `RunWorkbenchView`. Match their rail, chat width, header, floating
-composer, backdrop, materials and contextual
-workbench in the OSS desktop. Use Manul only for native window interaction
-patterns that the SaaS product screen does not define.
+**Manul is the base desktop screen and interaction reference (chosen
+2026-12-20).** The user's latest decision supersedes the SaaS-first choice in
+#1694. Match Manul's native title bar, compact rail, single glass workspace,
+chat column, floating composer, contextual panel, focus behavior and keyboard
+interactions as closely as the Decepticon product allows. Use Decepticon SaaS
+for Decepticon-specific views, including work progress, findings and available
+instruments. The lake backdrop and glass avatars carry Decepticon's identity;
+do not copy Manul's companion art or brand.
 
-This is visual and interaction parity, not a request to embed a hosted Web page
-or copy its cloud adapters. The public OSS implementation must not publish
-private SaaS source or assets without an explicit rights check. Its existing
-local state and native host remain the source of displayed data. The current
-OSS Manul-style shell and the Manul-first visual drafts are superseded as
-visual targets; review their independent behavior or fixes before closing them.
+The local Rust service and Tauri host supply displayed state. Do not embed a
+hosted SaaS page or bring its cloud adapters into the local app. The public OSS
+implementation must not publish private SaaS source or assets without an
+explicit rights check. The Manul source and lake photographs require the same
+release check. Review the existing Manul-first drafts for reusable work, then
+verify their rendered behavior against Manul before treating them as complete.
 
 At the desktop target width of 1120 px, the compact rail and an optional
 context panel must leave the chat readable. The composer width follows the
@@ -122,13 +120,13 @@ The same work/run types remain usable by CLI, TUI and MCP.
 
 | Slice | Observable completion gate |
 | --- | --- |
-| 1. Shell and chat | Match the SaaS desktop Local rail, run header, chat lane, composer, backdrop and workbench composition in the OSS desktop while preserving its current saved-work behavior. At 1120 × 780, compare rendered SaaS and OSS screens in both themes, then verify two saved works, draft switching, panel resize and dismissal, keyboard focus, reload, reduced motion and solid-surface fallback. Record any visual difference and do not claim parity from source inspection alone. |
+| 1. Shell and chat | Match Manul's rendered desktop shell, rail, chat, composer and panel interactions in the OSS desktop. Add the Decepticon lake backdrop and agent identity. At 1120 × 780, compare rendered Manul and OSS screens in both themes. Verify two saved works, draft switching, panel resize and dismissal, keyboard focus, reload, reduced motion and solid-surface fallback. Record visual differences; source inspection alone does not establish parity. |
 | 2. Interview and RoE | Show actual coordinator questions and exact candidate review from the Rust service. Edit after review, reject stale approval, approve, restart and reopen the receipt. No UI-only approval path. |
 | 3. Run and evidence | Bind one admitted OpenShell sandbox per approved work. Observe the same run in desktop and CLI/TUI, then open a committed finding and evidence without losing chat position. Verify two-work isolation and recovery after a lost event stream. |
 | 4. Instruments | Show real work-bound terminal results and browser captures first. Test view-only, stale generation rejection and stopped-runtime labels. Add Ghidra and BloodHound only after their drivers and same-sandbox service checks pass. |
 | 5. Native package | Build and open the Windows Tauri package, close and reopen it, repeat the affected flow and record the artifact path and actual result. A Vite browser preview or mock service is not this gate. |
 
-Existing Manul-first drafts remain unqualified for this new visual target until
-their changes are compared against the SaaS composition and the native package
-is verified. The old desktop stack is a source of behavior to reconstruct, not
-a merge train to accept wholesale.
+Existing desktop drafts remain unqualified until their screens and interactions
+are compared against Manul, their Decepticon-specific views are checked against
+SaaS, and the native package is verified. Review each draft's behavior before
+deciding whether to merge or close it.
