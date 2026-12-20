@@ -1361,7 +1361,9 @@ def test_baseline_orchestrator_fails_closed_before_creating_output(
     assert not output.exists()
 
 
-def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback() -> None:
+def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback(
+    tmp_path: Path,
+) -> None:
     expected = {"model": "stage0", "messages": [{"role": "user", "content": "fixed"}]}
     response = {
         "id": "stage0-1",
@@ -1374,8 +1376,10 @@ def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback() 
             }
         ],
     }
+    diagnostic = tmp_path / "replay-requests.jsonl"
     server = StrictReplayServer(
-        [ReplayStep(request_sha256=canonical_request_sha256(expected), response=response)]
+        [ReplayStep(request_sha256=canonical_request_sha256(expected), response=response)],
+        diagnostic=diagnostic,
     )
     server.start()
     try:
@@ -1389,6 +1393,23 @@ def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback() 
             urllib.request.urlopen(wrong, timeout=5)
         assert rejected.value.code == 409
         assert server.consumed_steps == 0
+        mismatch = json.loads(rejected.value.read())["error"]
+        assert mismatch["observed"] == {
+            "content_kinds": ["str"],
+            "tool_names": [],
+            "user_text": "fixed",
+        }
+        records = [json.loads(line) for line in diagnostic.read_text().splitlines()]
+        assert records == [
+            {
+                "content_kinds": ["str"],
+                "matched": False,
+                "request_sha256": mismatch["observed_sha256"],
+                "step": 0,
+                "tool_names": [],
+                "user_text": "fixed",
+            }
+        ]
 
         exact = urllib.request.Request(
             server.base_url + "/chat/completions",
