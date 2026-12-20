@@ -268,6 +268,29 @@ def test_stage0_replay_uses_the_orchestrator_delegation_boundary() -> None:
     }
 
 
+def test_stage0_replay_satisfies_the_default_discover_workflow_artifact() -> None:
+    steps = stage0_replay_steps(load_scenario(SCENARIO))
+    bash_call = json.loads(
+        steps[2].response["choices"][0]["message"]["tool_calls"][0]["function"][
+            "arguments"
+        ]
+    )
+    completion_call = json.loads(
+        steps[5].response["choices"][0]["message"]["tool_calls"][0]["function"][
+            "arguments"
+        ]
+    )
+
+    assert bash_call["command"] == (
+        "mkdir -p recon && printf 'stage0-v1\\n' | tee "
+        "stage0-artifact.txt recon/SUMMARY.md >/dev/null"
+    )
+    assert completion_call["evidence_refs"] == [
+        "/workspace/stage0-artifact.txt",
+        "/workspace/recon/SUMMARY.md",
+    ]
+
+
 def test_contracts_reject_unknown_fields() -> None:
     implementation = json.loads(IMPLEMENTATION.read_text())
     implementation["optimistic"] = True
