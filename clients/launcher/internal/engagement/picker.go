@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -246,6 +247,40 @@ func validateSlug(home, slug string) error {
 		}
 	}
 	return nil
+}
+
+// staleInputFrame is set when a form just quit by releasing the terminal
+// without restoring it: huh v2 renders "keyboard enhancements off" as part of
+// the view, and a form that finishes gracefully renders its final frame before
+// that flag is cleared, so the release is never rendered. The next program's
+// input reader would read it and mistake it for ESC, cancelling the program.
+//
+// The next form therefore opens with one frame that paints the release. A form
+// that also exits the launcher paints that frame after printing its exit, so
+// awaiting processes still see the escape stream it left behind.
+var staleInputFrame atomic.Bool
+
+// runForm runs a huh form and records whether it leaves a stale input frame.
+// exitsFlow marks the forms whose exit also exits the launcher.
+func runForm(form *huh.Form, exitsFlow bool) error {
+	if staleInputFrame.Swap(false) {
+		form.WithViewHook(func(v tea.View) tea.View {
+			v.AltScreen = true
+			return v
+		})
+		form.WithProgramOptions(tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
+			key, ok := msg.(tea.KeyPressMsg)
+			if ok && (key.String() == "esc" || key.String() == "ctrl+c") {
+				staleInputFrame.Store(true)
+			}
+			return msg
+		}))
+	}
+	err := form.Run()
+	if exitsFlow || (!staleInputFrame.Load() && err != nil) {
+		staleInputFrame.Store(true)
+	}
+	return err
 }
 
 // ─── Bubble Tea picker ────────────────────────────────────────────────────
@@ -686,7 +721,7 @@ func promptScopeSuggestions(recommendations []string) (accepted []string, additi
 				Value(&additional),
 		).Title("Scope suggestions"),
 	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
-	if err := form.Run(); err != nil {
+	if err := runForm(form, false); err != nil {
 		return nil, "", fmt.Errorf("scope suggestions cancelled: %w", err)
 	}
 	if selected == nil {
@@ -732,7 +767,7 @@ func promptNewEngagement(home string, inv *inventory.Store) (string, scopeLists,
 				}),
 		).Title("New engagement"),
 	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
-	if err := form.Run(); err != nil {
+	if err := runForm(form, true); err != nil {
 		return "", scopeLists{}, scopeOptions{}, fmt.Errorf("engagement setup cancelled: %w", err)
 	}
 	if err := validateSlug(home, slug); err != nil {
@@ -820,19 +855,25 @@ func collectScope(slug, targets, outOfScope, verb string, seed scopeOptions, inv
 		title = "Save scope changes?"
 	}
 	var confirmed bool
+	// Field keys must be set before Run: huh reads them when each field is
+	// focused, and a key-less confirm binds the *other* form's answer (the
+	// scope-options key is 3): same key on two fields submits the review
+	// instead of answering it.
+	createKey := confirmKey("create", 10)
 	preview := huh.NewForm(
 		huh.NewGroup(
 			huh.NewNote().
 				Title("Review the generated scope").
 				Description(renderScopePreview(slug, lists, opts)),
 			huh.NewConfirm().
+				Key(createKey).
 				Title(title).
 				Affirmative(verb).
 				Negative("Cancel").
 				Value(&confirmed),
 		),
 	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
-	if err := preview.Run(); err != nil {
+	if err := runForm(preview, false); err != nil {
 		return scopeLists{}, scopeOptions{}, fmt.Errorf("scope review cancelled: %w", err)
 	}
 	if !confirmed {
@@ -845,6 +886,15 @@ func collectScope(slug, targets, outOfScope, verb string, seed scopeOptions, inv
 // window length, extra forbidden destinations, and the cloud-metadata /
 // sensitive-TLD allow toggles. Seeded with the current values on edit. A
 // cancelled/EOF form keeps the seed (safe defaults on create).
+// confirmKey returns the key for an explicit confirm; the first confirm of a
+// form is the default field, so it keeps the empty key.
+func confirmKey(name string, n int) string {
+	if n == 1 {
+		return ""
+	}
+	return fmt.Sprintf("confirm-%s-%d", name, n)
+}
+
 func promptScopeOptions(seed scopeOptions) (scopeOptions, error) {
 	windowStr := strconv.Itoa(seed.windowDays())
 	forbidden := strings.Join(seed.ForbiddenDestinations, ", ")
@@ -872,15 +922,17 @@ func promptScopeOptions(seed scopeOptions) (scopeOptions, error) {
 					_, _, err := dedupeScopeTargets(splitScopeTargets([]string{s}))
 					return err
 				}),
-			huh.NewConfirm().Title("Allow cloud-metadata endpoints?").
+			huh.NewConfirm().Key(confirmKey("cloud-metadata", 1)).
+				Title("Allow cloud-metadata endpoints?").
 				Description("169.254.169.254 and friends. Default: blocked (recommended).").
 				Affirmative("Allow").Negative("Block").Value(&allowCloud),
-			huh.NewConfirm().Title("Allow sensitive TLDs (.gov/.mil/.edu/.int)?").
+			huh.NewConfirm().Key(confirmKey("sensitive-tlds", 2)).
+				Title("Allow sensitive TLDs (.gov/.mil/.edu/.int)?").
 				Description("Default: blocked (recommended).").
 				Affirmative("Allow").Negative("Block").Value(&allowTLD),
 		).Title("Scope options (optional)"),
 	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
-	if err := form.Run(); err != nil {
+	if err := runForm(form, false); err != nil {
 		// EOF/cancel → keep the seed (defaults on create).
 		return seed, nil
 	}

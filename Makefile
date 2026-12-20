@@ -124,10 +124,16 @@ dogfood: launcher
 	DECEPTICON_VERSION=dev DECEPTICON_HOME=$(DOGFOOD_HOME) ./$(LAUNCHER_BIN)
 
 ## Build the Go launcher binary (version=dev, gates auto-update + config sync).
+## macOS: re-sign after the build. go/ld signs every output with the generic
+## identity "a.out", so macOS forgets the Documents-folder grant on each
+## rebuild and re-prompts on every launch. An explicit ad-hoc signature gives
+## the binary its own stable identity that the grant sticks to (hashed with
+## the build, so it also survives any edit).
 launcher:
 	cd clients/launcher && go build \
 		-ldflags '-X github.com/BitterSecurity/Decepticon/clients/launcher/cmd.version=dev' \
 		-o bin/decepticon
+	@if [ "$$(uname)" = Darwin ]; then codesign -s - --force clients/launcher/bin/decepticon; fi
 
 ## Compose-only smoke (no launcher, no onboard wizard) — fastest possible
 ## release-shape check. Replicates only the launcher's compose Up step:
