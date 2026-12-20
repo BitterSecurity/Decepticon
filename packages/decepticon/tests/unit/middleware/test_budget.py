@@ -251,6 +251,21 @@ def test_per_agent_cap_is_checked_separately():
     assert exc_info.value.scope == "agent"
 
 
+def test_per_agent_cap_ignores_spend_recorded_for_another_role():
+    spends = {"agent:test:recon": 50.0}
+    mw = BudgetEnforcementMiddleware(
+        per_agent_cap_usd=10.0,
+        role="exploit",
+        spend_provider=lambda scope_key: spends.get(scope_key, 0.0),
+    )
+
+    class _Req:
+        state = {"engagement_name": "test"}
+        runtime = None
+
+    mw._enforce(_Req())
+
+
 def test_provider_exception_is_swallowed():
     def _bad_provider(_k):
         raise RuntimeError("postgres down")

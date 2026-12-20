@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from deepagents.backends.protocol import BackendProtocol
 from langchain_core.messages import ToolMessage
+from langgraph.runtime import Runtime
 
 from decepticon.agents import build as build_module
 from decepticon.agents.middleware_slots import SAFETY_CRITICAL_SLOTS, MiddlewareSlot
@@ -614,6 +615,16 @@ def test_exploit_stack_shield_does_not_double_inject_policy(monkeypatch):
     stack = _build_exploit_stack()
     shield = next(m for m in stack if isinstance(m, PromptInjectionShieldMiddleware))
     assert shield._append_policy is False
+
+
+def test_exploit_stack_budget_tracks_per_agent_spend_under_the_role(monkeypatch):
+    """langgraph's ``Runtime`` carries no agent name, so the per-agent spend
+    scope has to come from the role the stack was assembled for."""
+    monkeypatch.delenv("DECEPTICON_HITL__ENABLED", raising=False)
+    stack = _build_exploit_stack()
+    budget = next(m for m in stack if isinstance(m, BudgetEnforcementMiddleware))
+    request = SimpleNamespace(state={"engagement_name": "eng-test"}, runtime=Runtime())
+    assert budget._scope_keys(request) == ("eng-test", "exploit")
 
 
 @pytest.mark.parametrize("flag", ["1", "true", "yes", "on"])
