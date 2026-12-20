@@ -74,10 +74,17 @@ from benchmark.product_runtime.lifecycle import (
     StackLifecycle,
     StackLifecycleError,
 )
+from benchmark.product_runtime.measurement import (
+    CgroupProbe,
+    CgroupSnapshot,
+    MeasurementError,
+    PhaseMeasurementSession,
+)
 from benchmark.product_runtime.metrics import (
     ComparisonError,
     MetricValue,
     NoiseBound,
+    PHASE_METRICS,
     PairObservation,
     PhaseName,
     ResourceSample,
@@ -548,6 +555,103 @@ def test_allocated_bytes_deduplicates_hard_links(tmp_path: Path) -> None:
 
     assert measured.status == "valid"
     assert measured.value == source.stat().st_blocks * 512
+
+
+def test_cgroup_probe_binds_exact_outer_container_identity(tmp_path: Path) -> None:
+    proc_root = tmp_path / "proc"
+    cgroup_root = tmp_path / "cgroup"
+    process = proc_root / "101"
+    process.mkdir(parents=True)
+    container_id = "a" * 64
+    cgroup_path = f"/system.slice/docker-{container_id}.scope"
+    stat_fields = ["S", *(["0"] * 18), "500"]
+    (process / "stat").write_text(f"101 (dockerd child) {' '.join(stat_fields)}\n")
+    (process / "cgroup").write_text(f"0::{cgroup_path}\n")
+    control = cgroup_root / cgroup_path.removeprefix("/")
+    control.mkdir(parents=True)
+    (control / "cpu.stat").write_text("usage_usec 123\nuser_usec 100\nsystem_usec 23\n")
+    (control / "memory.current").write_text("4096\n")
+
+    probe = CgroupProbe.discover(
+        container_id=container_id,
+        pid=101,
+        proc_root=proc_root,
+        cgroup_root=cgroup_root,
+    )
+
+    assert probe.ownership.cgroups[0].container_id == container_id
+    assert probe.ownership.processes[0].pid_start_ticks == 500
+    snapshot = probe.snapshot()
+    assert snapshot == CgroupSnapshot(
+        ts_monotonic_ns=snapshot.ts_monotonic_ns,
+        cpu_usec=123,
+        memory_bytes=4096,
+    )
+
+    (process / "cgroup").write_text("0::/system.slice/docker-decoy.scope\n")
+    with pytest.raises(MeasurementError, match="identity changed"):
+        probe.snapshot()
+
+
+def test_phase_measurement_session_emits_complete_valid_ordered_metrics() -> None:
+    class Probe:
+        def __init__(self) -> None:
+            self.index = 0
+            self.ownership = ownership_provenance()
+
+        def snapshot(self) -> CgroupSnapshot:
+            self.index += 1
+            return CgroupSnapshot(
+                ts_monotonic_ns=self.index * 10_000_000,
+                cpu_usec=self.index * 7,
+                memory_bytes=1000 + self.index,
+            )
+
+    disk_values = iter([100, 200, 210, 220, 230, 240, 250, 260])
+    session = PhaseMeasurementSession(
+        probe=Probe(),
+        disk_bytes=lambda: next(disk_values),
+        sample_interval_ms=100,
+        maximum_sample_gap_ms=200,
+    )
+    for phase in PHASE_METRICS:
+        with session.phase(phase):
+            if phase == "startup":
+                session.capture_installed_bytes()
+
+    records = session.finish()
+
+    assert [record.phase for record in records] == list(PHASE_METRICS)
+    assert all(
+        metric.status == "valid"
+        for record in records
+        for metric in record.metrics.values()
+    )
+    assert records[0].metrics["installed_bytes"].value == 100
+    assert records[0].metrics["runtime_disk_bytes"].value == 200
+    assert records[1].metrics["idle_cpu_usec"].value == 7
+    assert records[1].metrics["idle_rss_bytes"].value == 1004
+
+
+def test_phase_measurement_session_rejects_out_of_order_or_missing_phase() -> None:
+    class Probe:
+        ownership = ownership_provenance()
+
+        def snapshot(self) -> CgroupSnapshot:
+            return CgroupSnapshot(ts_monotonic_ns=1, cpu_usec=1, memory_bytes=1)
+
+    session = PhaseMeasurementSession(
+        probe=Probe(),
+        disk_bytes=lambda: 1,
+        sample_interval_ms=100,
+        maximum_sample_gap_ms=200,
+    )
+
+    with pytest.raises(MeasurementError, match="expected startup"):
+        with session.phase("idle"):
+            pass
+    with pytest.raises(MeasurementError, match="missing phases"):
+        session.finish()
 
 
 def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) -> None:
