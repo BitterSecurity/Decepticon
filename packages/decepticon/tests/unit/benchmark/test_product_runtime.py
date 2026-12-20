@@ -832,7 +832,7 @@ def test_memory_peak_helper_requires_confirmed_cleanup(tmp_path: Path) -> None:
     docker = tmp_path / "docker"
     docker.write_text(
         "#!/bin/sh\n"
-        "case \"$1\" in\n"
+        'case "$1" in\n'
         "  run) printf 'ready\\n'; read -r command; printf '123\\n' ;;\n"
         "  rm) exit 42 ;;\n"
         "  ps) printf 'orphan-helper\\n' ;;\n"

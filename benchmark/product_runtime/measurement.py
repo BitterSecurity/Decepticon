@@ -151,12 +151,32 @@ class DockerMemoryPeakWindow:
         for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
             if stream is not None:
                 stream.close()
-        subprocess.run(
-            [self._docker, "rm", "--force", self._container_name],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
+        try:
+            subprocess.run(
+                [self._docker, "rm", "--force", self._container_name],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=self._timeout,
+                check=False,
+            )
+            absence = subprocess.run(
+                [
+                    self._docker,
+                    "ps",
+                    "--all",
+                    "--quiet",
+                    "--filter",
+                    f"name=^/{self._container_name}$",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=self._timeout,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise MeasurementError("memory peak helper cleanup check failed") from exc
+        if absence.returncode != 0 or absence.stdout.strip():
+            raise MeasurementError("memory peak helper cleanup was not confirmed")
 
 
 class DockerMemoryPeakProbe:
