@@ -2079,7 +2079,8 @@ def test_mcp_stdio_probe_negotiates_and_lists_tools() -> None:
         "'serverInfo':{'name':'decepticon','version':'test'}}}), flush=True); "
         "json.loads(sys.stdin.readline()); second=json.loads(sys.stdin.readline()); "
         "print(json.dumps({'jsonrpc':'2.0','id':second['id'],'result':"
-        "{'tools':[{'name':'decepticon_status'},{'name':'decepticon_logs'}]}}), flush=True)"
+        "{'tools':[{'name':'decepticon_list_engagements'},"
+        "{'name':'decepticon_engagement_status'}]}}), flush=True)"
     )
 
     receipt = product_runtime_driver.probe_mcp_stdio(
@@ -2090,7 +2091,10 @@ def test_mcp_stdio_probe_negotiates_and_lists_tools() -> None:
 
     assert receipt.protocol_version == "2025-06-18"
     assert receipt.server_name == "decepticon"
-    assert receipt.tool_names == ("decepticon_logs", "decepticon_status")
+    assert receipt.tool_names == (
+        "decepticon_engagement_status",
+        "decepticon_list_engagements",
+    )
 
 
 def test_resumer_probe_requires_exact_healthy_project_service(tmp_path: Path) -> None:

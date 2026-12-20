@@ -165,6 +165,10 @@ def probe_mcp_stdio(command: list[str], *, env: dict[str, str], timeout: float) 
             or not server_name
             or not names
             or len(names) != len(set(names))
+            or not {
+                "decepticon_engagement_status",
+                "decepticon_list_engagements",
+            }.issubset(names)
         ):
             raise BaselineDriverError("MCP negotiated identity or tool inventory is invalid")
         return McpStdioReceipt(
@@ -1361,6 +1365,48 @@ class ProductTrialDriver:
         session.submit("/quit")
         return session.wait(timeout=30)
 
+    def _run_operational_smoke(
+        self,
+        *,
+        identity: StackIdentity,
+        nested_identity: NestedEngineIdentity,
+        child_env: dict[str, str],
+        stack_engine: StackEngine,
+    ) -> dict[str, Any]:
+        mcp = probe_mcp_stdio(
+            self.nested_engine.launcher_command(
+                nested_identity,
+                ["mcp", "serve"],
+                child_env,
+                interactive=False,
+                stdin=True,
+            ),
+            env=dict(os.environ),
+            timeout=30,
+        )
+        docker = self.system.which("docker")
+        if docker is None:
+            raise BaselineDriverError("docker disappeared before resumer probe")
+        resumer = probe_resumer_service(
+            self.system,
+            docker=docker,
+            endpoint=nested_identity.endpoint,
+            identity=identity,
+            resources=stack_engine.discover(identity),
+        )
+        return {
+            "mcp": {
+                "protocol_version": mcp.protocol_version,
+                "server_name": mcp.server_name,
+                "tool_names": list(mcp.tool_names),
+            },
+            "resumer": {
+                "container_id": resumer.container_id,
+                "health": resumer.health,
+                "command": list(resumer.command),
+            },
+        }
+
     def _run_cli_workload(
         self,
         *,
@@ -1629,6 +1675,12 @@ class ProductTrialDriver:
                             "sandbox_id": projection_receipt.sandbox_id,
                             "sha256": hashlib.sha256(artifact_text.encode()).hexdigest(),
                         }
+                        oracles["mcp_resumer"] = self._run_operational_smoke(
+                            identity=identity,
+                            nested_identity=nested_identity,
+                            child_env=child_env,
+                            stack_engine=stack_engine,
+                        )
                     except (RuntimeError, TimeoutError) as exc:
                         raise BaselineDriverError(f"product workload failed: {exc}") from exc
                     (diagnostic / "oracles.json").write_text(
