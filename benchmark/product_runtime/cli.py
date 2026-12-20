@@ -228,10 +228,19 @@ def main(argv: list[str] | None = None) -> int:
                 implementation=load_implementation(args.implementation),
                 scenario=load_scenario(args.scenario),
             )
-            driver.capture(request)
-            raise BaselineDriverError(
-                "diagnostic driver returned unexpectedly; no receipt was written"
+            record = driver.capture(request)
+            print(
+                json.dumps(
+                    {
+                        "attempt": record.model_dump(mode="json"),
+                        "output": str(task_root),
+                        "receipt_written": False,
+                        "status": "diagnostic_passed",
+                    },
+                    sort_keys=True,
+                )
             )
+            return 0
         run_dir = run_baseline(
             implementation_path=args.implementation,
             scenario_path=args.scenario,
