@@ -70,6 +70,114 @@ class ReplayStep:
             raise ValueError("replay step requires exactly one request matcher")
 
 
+@dataclass(frozen=True)
+class McpStdioReceipt:
+    protocol_version: str
+    server_name: str
+    tool_names: tuple[str, ...]
+
+
+def probe_mcp_stdio(command: list[str], *, env: dict[str, str], timeout: float) -> McpStdioReceipt:
+    if timeout <= 0:
+        raise ValueError("MCP probe timeout must be positive")
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+        env=env,
+    )
+    stdin = process.stdin
+    stdout = process.stdout
+    if stdin is None or stdout is None:
+        process.kill()
+        raise BaselineDriverError("MCP probe pipes are unavailable")
+
+    def send(payload: dict[str, Any]) -> None:
+        stdin.write(json.dumps(payload, separators=(",", ":"), sort_keys=True) + "\n")
+        stdin.flush()
+
+    def receive(request_id: int) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise BaselineDriverError(f"MCP response timed out: {request_id}")
+            readable, _, _ = select.select([stdout], [], [], remaining)
+            if not readable:
+                continue
+            line = stdout.readline()
+            if not line:
+                raise BaselineDriverError(f"MCP server exited before response: {request_id}")
+            try:
+                payload = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise BaselineDriverError("MCP stdout contained non-JSON data") from exc
+            if not isinstance(payload, dict) or payload.get("id") != request_id:
+                continue
+            if "error" in payload or not isinstance(payload.get("result"), dict):
+                raise BaselineDriverError(f"MCP request failed: {request_id}")
+            return payload["result"]
+
+    try:
+        send(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "decepticon-stage0", "version": "1"},
+                },
+            }
+        )
+        initialized = receive(1)
+        send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        send({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        listed = receive(2)
+        server = initialized.get("serverInfo")
+        tools = listed.get("tools")
+        if not isinstance(server, dict) or not isinstance(tools, list):
+            raise BaselineDriverError("MCP initialization or tool inventory is incomplete")
+        protocol = initialized.get("protocolVersion")
+        server_name = server.get("name")
+        names = tuple(
+            sorted(
+                tool["name"]
+                for tool in tools
+                if isinstance(tool, dict) and isinstance(tool.get("name"), str)
+            )
+        )
+        if (
+            not isinstance(protocol, str)
+            or not protocol
+            or not isinstance(server_name, str)
+            or not server_name
+            or not names
+            or len(names) != len(set(names))
+        ):
+            raise BaselineDriverError("MCP negotiated identity or tool inventory is invalid")
+        return McpStdioReceipt(
+            protocol_version=protocol,
+            server_name=server_name,
+            tool_names=names,
+        )
+    finally:
+        stdin.close()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
 def _user_text(request: dict[str, Any]) -> str | None:
     messages = request.get("messages")
     if not isinstance(messages, list):

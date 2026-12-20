@@ -216,6 +216,7 @@ class NestedEngineControl(Protocol):
         environment: dict[str, str],
         *,
         interactive: bool,
+        stdin: bool = False,
     ) -> list[str]: ...
 
     def read_task_text(self, identity: NestedEngineIdentity, path: Path) -> str: ...
@@ -606,10 +607,15 @@ class NestedDockerEngine:
         environment: dict[str, str],
         *,
         interactive: bool,
+        stdin: bool = False,
     ) -> list[str]:
+        if interactive and stdin:
+            raise NestedEngineError("nested launcher cannot combine PTY and stdio modes")
         command = ["docker", "exec"]
         if interactive:
             command.extend(["--interactive", "--tty"])
+        elif stdin:
+            command.append("--interactive")
         for key, value in sorted(environment.items()):
             if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) or "\x00" in value:
                 raise NestedEngineError("nested launcher environment is invalid")
