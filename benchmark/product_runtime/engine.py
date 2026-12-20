@@ -3,14 +3,15 @@ from __future__ import annotations
 import base64
 import hashlib
 import ipaddress
+import json
 import os
 import re
 import subprocess
 import time
 from pathlib import Path
-from typing import Protocol
+from typing import Annotated, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
 DIND_IMAGE = "docker.io/library/docker:29.1-dind"
 DIND_IMAGE_DIGEST = "sha256:3a33fc81fa4d38360f490f5b900e9846f725db45bb1d9b1fe02d849bd42a5cf2"
@@ -18,6 +19,94 @@ DIND_IMAGE_DIGEST = "sha256:3a33fc81fa4d38360f490f5b900e9846f725db45bb1d9b1fe02d
 
 class NestedEngineError(RuntimeError):
     pass
+
+
+class ProjectionFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    path: str
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    readback_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def exact_copy(self) -> ProjectionFile:
+        if self.source_sha256 != self.readback_sha256:
+            raise ValueError("projected input readback differs from source")
+        return self
+
+
+class ProjectionBinding(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    langgraph_container_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    sandbox_id: str = Field(min_length=1, max_length=128)
+    binding_digest: str = Field(pattern=r"^[a-z2-7]{52}$")
+    runtime_generation: str = Field(min_length=1)
+    effective_policy_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    approval_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class WorkspaceProjectionReceipt(ProjectionBinding):
+    status: Literal["projected"]
+    files: list[ProjectionFile]
+
+    @model_validator(mode="after")
+    def exact_paths(self) -> WorkspaceProjectionReceipt:
+        if {item.path for item in self.files} != {
+            "/workspace/plan/mission.md",
+            "/workspace/plan/opplan.json",
+        } or len(self.files) != 2:
+            raise ValueError("projection must contain exactly the two Stage-0 inputs")
+        return self
+
+
+class FailedAfterAdmission(ProjectionBinding):
+    status: Literal["failed_after_admission"]
+    reason_code: Literal["admitted_transfer_failed"]
+
+
+ProjectionOutcome = Annotated[
+    WorkspaceProjectionReceipt | FailedAfterAdmission, Field(discriminator="status")
+]
+_PROJECTION_OUTCOME = TypeAdapter(ProjectionOutcome)
+
+
+_PROJECTION_SCRIPT = """
+import base64, hashlib, json, sys
+from decepticon.backends.openshell_local import resolve_local_binding
+from decepticon.middleware.policy_compiler import sandbox_binding_digest
+payload = json.loads(base64.b64decode(sys.argv[1]))
+paths = ['/workspace/plan/mission.md', '/workspace/plan/opplan.json']
+if sorted(payload) != sorted(paths):
+    raise ValueError('unexpected Stage-0 projection paths')
+files = [(path, base64.b64decode(payload[path], validate=True)) for path in paths]
+backend = resolve_local_binding({'configurable': {'workspace_path': '/workspace'}})
+admission = backend.current_admission()
+identity = {
+    'langgraph_container_id': sys.argv[2], 'sandbox_id': admission.sandbox_id,
+    'binding_digest': sandbox_binding_digest('/workspace', admission.effective_policy_hash, approval_hash=admission.approval_hash),
+    'runtime_generation': admission.runtime_generation,
+    'effective_policy_hash': admission.effective_policy_hash,
+    'approval_hash': admission.approval_hash,
+}
+try:
+    backend.check_admission()
+    uploaded = backend.upload_files(files)
+    if len(uploaded) != len(files) or any(item.path != path or item.error for item, (path, _) in zip(uploaded, files)):
+        raise RuntimeError('upload incomplete')
+    downloaded = backend.download_files(paths)
+    if len(downloaded) != len(files) or any(item.path != path or item.error or item.content is None for item, (path, _) in zip(downloaded, files)):
+        raise RuntimeError('readback incomplete')
+    records = []
+    for (path, source), item in zip(files, downloaded):
+        source_hash = hashlib.sha256(source).hexdigest()
+        readback_hash = hashlib.sha256(item.content).hexdigest()
+        if source_hash != readback_hash:
+            raise RuntimeError('readback mismatch')
+        records.append({'path': path, 'source_sha256': source_hash, 'readback_sha256': readback_hash})
+except Exception:
+    print(json.dumps({**identity, 'status': 'failed_after_admission', 'reason_code': 'admitted_transfer_failed'}, sort_keys=True))
+else:
+    print(json.dumps({**identity, 'status': 'projected', 'files': records}, sort_keys=True))
+"""
 
 
 class DockerCommand(Protocol):
@@ -92,12 +181,57 @@ class NestedEngineControl(Protocol):
 
     def read_task_text(self, identity: NestedEngineIdentity, path: Path) -> str: ...
 
+    def project_workspace_inputs(
+        self, identity: NestedEngineIdentity, langgraph_id: str, files: dict[str, bytes]
+    ) -> ProjectionOutcome: ...
+
     def stop(self, identity: NestedEngineIdentity) -> None: ...
 
 
 class NestedDockerEngine:
     def __init__(self, *, docker: DockerCommand | None = None) -> None:
         self.docker = docker or LocalDockerCommand()
+
+    def project_workspace_inputs(
+        self, identity: NestedEngineIdentity, langgraph_id: str, files: dict[str, bytes]
+    ) -> ProjectionOutcome:
+        if not re.fullmatch(r"[0-9a-f]{64}", langgraph_id) or set(files) != {
+            "/workspace/plan/mission.md",
+            "/workspace/plan/opplan.json",
+        }:
+            raise NestedEngineError("projection identity or file paths are invalid")
+        payload = base64.b64encode(
+            json.dumps(
+                {path: base64.b64encode(data).decode("ascii") for path, data in files.items()},
+                sort_keys=True,
+            ).encode()
+        ).decode("ascii")
+        raw = self.docker.run(
+            [
+                "docker",
+                "--host",
+                identity.endpoint,
+                "exec",
+                langgraph_id,
+                "/app/.venv/bin/python",
+                "-c",
+                _PROJECTION_SCRIPT,
+                payload,
+                langgraph_id,
+            ]
+        )
+        try:
+            receipt = _PROJECTION_OUTCOME.validate_json(raw)
+        except ValueError as exc:
+            raise NestedEngineError("admitted projection returned an invalid receipt") from exc
+        if receipt.langgraph_container_id != langgraph_id:
+            raise NestedEngineError("admitted projection receipt has the wrong container")
+        if isinstance(receipt, WorkspaceProjectionReceipt) and any(
+            item.source_sha256 != hashlib.sha256(files[item.path]).hexdigest()
+            for item in receipt.files
+        ):
+            raise NestedEngineError("admitted projection receipt does not match source inputs")
+        return receipt
 
     @staticmethod
     def _safe_root(task_root: Path) -> Path:

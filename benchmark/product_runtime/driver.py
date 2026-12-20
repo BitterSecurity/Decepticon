@@ -6,6 +6,7 @@ import json
 import os
 import platform as platform_module
 import pty
+import re
 import select
 import shutil
 import signal
@@ -19,17 +20,21 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from benchmark.product_runtime.api import NestedPublicApi
 from benchmark.product_runtime.cli import SourceRevision, validate_source_revision
 from benchmark.product_runtime.contracts import ScenarioContract
 from benchmark.product_runtime.engine import (
+    FailedAfterAdmission,
     NestedDockerEngine,
     NestedEngineControl,
     NestedEngineIdentity,
+    ProjectionOutcome,
+    WorkspaceProjectionReceipt,
 )
 from benchmark.product_runtime.lifecycle import (
+    EngineResource,
     LocalDockerStackEngine,
     StackEngine,
     StackIdentity,
@@ -244,6 +249,39 @@ def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
     ]
 
 
+def select_langgraph_container(identity: StackIdentity, resources: list[EngineResource]) -> str:
+    matches = [
+        resource.immutable_id
+        for resource in resources
+        if resource.kind == "container"
+        and resource.labels.get("com.docker.compose.project") == identity.project
+        and resource.labels.get("com.docker.compose.service") == "langgraph"
+    ]
+    if len(matches) != 1 or not re.fullmatch(r"[0-9a-f]{64}", matches[0]):
+        raise BaselineDriverError(
+            "projection requires exactly one current-project langgraph container"
+        )
+    return matches[0]
+
+
+def register_projection(
+    lifecycle: StackLifecycle,
+    outcome: ProjectionOutcome,
+    langgraph_id: str,
+    files: dict[str, bytes],
+) -> WorkspaceProjectionReceipt:
+    if outcome.langgraph_container_id != langgraph_id:
+        raise BaselineDriverError("workspace projection used the wrong container")
+    lifecycle.register_sandbox(sandbox_id=outcome.sandbox_id, binding=outcome.binding_digest)
+    if isinstance(outcome, FailedAfterAdmission):
+        raise BaselineDriverError("admitted workspace projection failed")
+    if any(
+        item.source_sha256 != hashlib.sha256(files[item.path]).hexdigest() for item in outcome.files
+    ):
+        raise BaselineDriverError("workspace projection receipt does not match source")
+    return outcome
+
+
 class StrictReplayServer:
     def __init__(
         self,
@@ -251,6 +289,7 @@ class StrictReplayServer:
         *,
         host: str = "127.0.0.1",
         diagnostic: Path | None = None,
+        before_first_response: Callable[[], None] | None = None,
     ) -> None:
         self._steps = tuple(steps)
         self._host = host
@@ -259,6 +298,8 @@ class StrictReplayServer:
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
         self._diagnostic = diagnostic
+        self._before_first_response = before_first_response
+        self._first_response_failure = False
         self.requests: list[dict[str, Any]] = []
 
     def _record_request(
@@ -402,6 +443,16 @@ class StrictReplayServer:
                             },
                         )
                         return
+                    if fixture._cursor == 0 and fixture._before_first_response is not None:
+                        if fixture._first_response_failure:
+                            self._send(503, {"error": {"message": "workspace_projection_failed"}})
+                            return
+                        try:
+                            fixture._before_first_response()
+                        except Exception:
+                            fixture._first_response_failure = True
+                            self._send(503, {"error": {"message": "workspace_projection_failed"}})
+                            return
                     fixture._cursor += 1
                     response = step.response
                 if request.get("stream") is True:
@@ -1025,10 +1076,43 @@ class ProductTrialDriver:
         diagnostic = request.task_root / "diagnostic"
         diagnostic.mkdir(mode=0o700)
         nested_identity = self.nested_engine.start(request.task_root, run_id=request.attempt_id)
+        token = uuid.uuid4().hex
+        home_path = request.task_root / "decepticon-home"
+        identity = StackIdentity(
+            run_id=f"stage0-{token[:16]}",
+            stack_name=f"stage0-{token[:8]}",
+            project=f"decepticon-stage0-{token[:8]}",
+            engagement=f"stage0-target-{token[:8]}",
+            home=home_path,
+            compose_files=(home_path / "docker-compose.yml",),
+            env_file=home_path / ".env",
+            expected_services=tuple(request.implementation.required_services),
+        )
+        stack_engine = self.stack_engine or LocalDockerStackEngine(
+            self.system.which("docker") or "docker", endpoint=nested_identity.endpoint
+        )
+        lifecycle = StackLifecycle(identity, stack_engine)
+
+        def project_inputs() -> None:
+            langgraph_id = select_langgraph_container(identity, stack_engine.discover(identity))
+            plan = identity.home / "workspace" / identity.engagement / "plan"
+            files = {
+                f"/workspace/plan/{name}": (plan / name).read_bytes()
+                for name in ("mission.md", "opplan.json")
+            }
+            outcome = self.nested_engine.project_workspace_inputs(
+                nested_identity, langgraph_id, files
+            )
+            (diagnostic / "workspace-projection.json").write_text(
+                outcome.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            )
+            register_projection(lifecycle, outcome, langgraph_id, files)
+
         replay = StrictReplayServer(
             stage0_replay_steps(request.scenario),
             host=nested_identity.host_gateway,
             diagnostic=request.task_root / "diagnostic" / "replay-requests.jsonl",
+            before_first_response=project_inputs,
         )
         try:
             replay.start()
@@ -1036,17 +1120,8 @@ class ProductTrialDriver:
             docker = self.system.which("docker")
             if docker is None:
                 raise BaselineDriverError("docker disappeared after preflight")
-            token = uuid.uuid4().hex
-            identity = StackIdentity(
-                run_id=f"stage0-{token[:16]}",
-                stack_name=f"stage0-{token[:8]}",
-                project=f"decepticon-stage0-{token[:8]}",
-                engagement=f"stage0-target-{token[:8]}",
-                home=home,
-                compose_files=(home / "docker-compose.yml",),
-                env_file=home / ".env",
-                expected_services=tuple(request.implementation.required_services),
-            )
+            if home != home_path:
+                raise BaselineDriverError("isolated install path changed")
             self._prepare_engagement(identity)
             child_env = self._launcher_environment(request, identity)
             self.nested_engine.sync_task_root(
@@ -1128,10 +1203,6 @@ class ProductTrialDriver:
                 + "\n",
                 encoding="utf-8",
             )
-            stack_engine = self.stack_engine or LocalDockerStackEngine(
-                docker, endpoint=nested_identity.endpoint
-            )
-            lifecycle = StackLifecycle(identity, stack_engine)
             cleanup_complete = False
             blocker: str | None = None
             try:
