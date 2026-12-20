@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -1538,6 +1539,26 @@ def test_persistent_pty_session_sets_desktop_terminal_geometry() -> None:
         session.close()
 
     assert "40 140" in output
+
+
+def test_persistent_pty_submit_sends_terminal_return() -> None:
+    session = PtySession(
+        [
+            sys.executable,
+            "-c",
+            "import os, tty; tty.setraw(0); print('READY', flush=True); "
+            "print(os.read(0, 3).hex(), flush=True)",
+        ],
+        env=dict(os.environ),
+    )
+    try:
+        session.read_until("READY", timeout=2)
+        session.submit("go")
+        output = session.wait(timeout=2)
+    finally:
+        session.close()
+
+    assert "676f0d" in output
 
 
 def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
