@@ -2710,7 +2710,7 @@ def test_product_driver_records_engine_cleanup_before_install_preflight(
     assert lifecycle["engine_cleanup_complete"] is True
 
 
-def test_product_driver_stops_engine_when_initial_lifecycle_write_fails(
+def test_product_driver_records_cleanup_when_initial_lifecycle_write_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class NestedEngine(NestedDockerEngine):
@@ -2788,8 +2788,11 @@ def test_product_driver_stops_engine_when_initial_lifecycle_write_fails(
 
     assert nested_engine.stopped is True
     assert record.failure is not None
-    assert record.failure.code == "CLEANUP_INCOMPLETE"
-    assert (task_root / record.failure.evidence_ref).is_file()
+    assert record.failure.code == "PRODUCT_STARTUP"
+    assert record.failure.cleanup_state == "complete"
+    lifecycle = json.loads((task_root / record.failure.evidence_ref).read_text())
+    assert lifecycle["cleanup_complete"] is True
+    assert lifecycle["engine_cleanup_complete"] is True
 
 
 def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
