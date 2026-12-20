@@ -586,7 +586,10 @@ class OPPLANMiddleware(AgentMiddleware):
 
     def _bind_run_sandbox(self, runtime):
         config = getattr(runtime, "config", None)
-        if not config or not (config.get("configurable") or {}).get("sandbox_url"):
+        if not config:
+            return None
+        configurable = config.get("configurable") or {}
+        if not (configurable.get("sandbox_url") or configurable.get("workspace_path")):
             return None
         from decepticon.backends import build_sandbox_backend, make_agent_backend
 
