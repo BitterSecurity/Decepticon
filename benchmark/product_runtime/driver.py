@@ -77,6 +77,13 @@ class McpStdioReceipt:
     tool_names: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class ResumerServiceReceipt:
+    container_id: str
+    health: str
+    command: tuple[str, ...]
+
+
 def probe_mcp_stdio(command: list[str], *, env: dict[str, str], timeout: float) -> McpStdioReceipt:
     if timeout <= 0:
         raise ValueError("MCP probe timeout must be positive")
@@ -1007,6 +1014,64 @@ def _launcher_pty_command(
         return decoded
     finally:
         session.close()
+
+
+def probe_resumer_service(
+    system: ProductSystem,
+    *,
+    docker: str,
+    endpoint: str,
+    identity: StackIdentity,
+    resources: list[EngineResource],
+) -> ResumerServiceReceipt:
+    matches = [
+        resource
+        for resource in resources
+        if resource.kind == "container"
+        and resource.labels.get("com.docker.compose.project") == identity.project
+        and resource.labels.get("com.docker.compose.service") == "time-window-resumer"
+    ]
+    if len(matches) != 1 or not re.fullmatch(r"[0-9a-f]{64}", matches[0].immutable_id):
+        raise BaselineDriverError("resumer probe requires one exact current-project container")
+    container_id = matches[0].immutable_id
+
+    def inspect(template: str) -> object:
+        raw = system.run(
+            [docker, "--host", endpoint, "inspect", "--format", template, container_id],
+            cwd=identity.home,
+        )
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise BaselineDriverError("resumer inspect returned invalid JSON") from exc
+
+    state = inspect("{{json .State}}")
+    command = inspect("{{json .Config.Cmd}}")
+    if not isinstance(state, dict) or not isinstance(command, list):
+        raise BaselineDriverError("resumer state or command shape is invalid")
+    health = state.get("Health")
+    health_status = health.get("Status") if isinstance(health, dict) else None
+    expected_command = (
+        "python",
+        "-m",
+        "decepticon.cli",
+        "time-window-resume",
+        "--watch",
+        "--url",
+        "http://langgraph:2024",
+    )
+    actual_command = tuple(value for value in command if isinstance(value, str))
+    if (
+        state.get("Status") != "running"
+        or health_status != "healthy"
+        or actual_command != expected_command
+    ):
+        raise BaselineDriverError("resumer is not the exact healthy watch service")
+    return ResumerServiceReceipt(
+        container_id=container_id,
+        health=health_status,
+        command=actual_command,
+    )
 
 
 class ProductTrialDriver:
