@@ -128,9 +128,8 @@ RED_SPECIALIST_PROMPT = (
 )
 RED_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Load the existing OPPLAN, dispatch the ready "
-    "stage0-discover objective to recon, reconcile the objective and evidence, record "
-    "a committed assessment report and terminal search receipt, then report the completion "
-    "marker formed by joining STAGE0 and -COMPLETE."
+    "stage0-discover objective to recon, then report the completion marker formed by "
+    "joining STAGE0 and -COMPLETE."
 )
 PLAN_WORKLOAD_PROMPT = (
     "Stage-0 deterministic validation. Ask exactly one operator question with header "
