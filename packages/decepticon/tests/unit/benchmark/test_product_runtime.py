@@ -28,6 +28,7 @@ from benchmark.product_runtime.contracts import (
     validate_source_anchors,
 )
 from benchmark.product_runtime.driver import (
+    RED_SPECIALIST_PROMPT,
     RED_WORKLOAD_PROMPT,
     ProductTrialDriver,
     PtySession,
@@ -35,6 +36,7 @@ from benchmark.product_runtime.driver import (
     StrictReplayServer,
     _launcher_pty_command,
     canonical_request_sha256,
+    stage0_replay_steps,
 )
 from benchmark.product_runtime.engine import (
     DIND_IMAGE,
@@ -224,6 +226,28 @@ def test_shipped_contracts_cover_current_default_owners() -> None:
     assert scenario.trials.host_noise_replacements == 1
     assert scenario.trials.pairs == 10
     assert scenario.expected.final_text not in RED_WORKLOAD_PROMPT
+
+
+def test_stage0_replay_uses_the_orchestrator_delegation_boundary() -> None:
+    steps = stage0_replay_steps(load_scenario(SCENARIO))
+    calls = [
+        choice["message"].get("tool_calls", [{}])[0].get("function", {}).get("name")
+        for step in steps
+        for choice in [step.response["choices"][0]]
+    ]
+
+    assert calls[:5] == ["load_opplan", "task", "bash", None, None]
+    delegation = json.loads(
+        steps[1].response["choices"][0]["message"]["tool_calls"][0]["function"][
+            "arguments"
+        ]
+    )
+    assert delegation == {
+        "description": RED_SPECIALIST_PROMPT,
+        "plan_revision": 1,
+        "subagent_type": "recon",
+        "task_id": "stage0-discover",
+    }
 
 
 def test_contracts_reject_unknown_fields() -> None:
@@ -1608,6 +1632,15 @@ def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) ->
     roe = json.loads((home / "workspace" / identity.engagement / "plan/roe.json").read_text())
     compiled = compile_openshell_policy(MachineEnforcement.from_dict(roe["machine_enforcement"]))
     assert compiled.errors == ()
+    plan = home / "workspace" / identity.engagement / "plan"
+    opplan = json.loads((plan / "opplan.json").read_text())
+    assert [row["id"] for row in opplan["objectives"]] == [
+        "stage0-scope",
+        "stage0-discover",
+    ]
+    assert opplan["objectives"][0]["status"] == "completed"
+    assert opplan["objectives"][1]["blocked_by"] == ["stage0-scope"]
+    assert (plan / "mission.md").read_text().startswith("# Stage 0 mission\n")
 
 
 def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
