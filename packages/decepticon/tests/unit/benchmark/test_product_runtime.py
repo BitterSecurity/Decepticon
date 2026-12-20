@@ -1739,6 +1739,7 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
     assert "stage0-local-replay-key" in env_text
     assert "DO_NOT_TRACK=1" in env_text
     assert f"DECEPTICON_HOME={isolated_home}" in env_text
+    assert "DECEPTICON_OPENSHELL_IMAGE=ghcr.io/bittersecurity/decepticon-sandbox:dev" in env_text
     assert "POSTGRES_PASSWORD=decepticon" not in env_text
     invocation_lines = invocations.read_text().splitlines()
     assert any(line.startswith("serve --engagement stage0-target-") for line in invocation_lines)
