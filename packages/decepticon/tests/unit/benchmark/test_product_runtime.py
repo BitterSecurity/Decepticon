@@ -267,7 +267,7 @@ def test_contract_images_resolve_to_unique_rendered_compose_references() -> None
         "quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12",
         "decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev",
     }
-    with pytest.raises(BaselineDriverError, match="exact rendered reference"):
+    with pytest.raises(BaselineDriverError, match="rendered image closure differs"):
         resolve_contract_images(
             {"decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev"},
             [
@@ -275,12 +275,12 @@ def test_contract_images_resolve_to_unique_rendered_compose_references() -> None
                 "second.example/decepticon-langgraph:dev",
             ],
         )
-    with pytest.raises(BaselineDriverError, match="exact rendered reference"):
+    with pytest.raises(BaselineDriverError, match="rendered image closure differs"):
         resolve_contract_images(
             {"quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12"},
             ["evil.example/gateway:latest"],
         )
-    with pytest.raises(BaselineDriverError, match="exact rendered reference"):
+    with pytest.raises(BaselineDriverError, match="rendered image closure differs"):
         resolve_contract_images(
             {"postgres:17-alpine": "postgres:17-alpine"},
             ["evil.example/postgres:17-alpine"],
@@ -1564,9 +1564,7 @@ def test_cli_diagnostic_retains_failure_and_returns_nonzero(
     report = json.loads(capsys.readouterr().out)
     assert exit_code == 1
     assert report["status"] == "diagnostic_failed"
-    retained = AttemptRecord.model_validate_json(
-        (output / "diagnostic/attempt.json").read_text()
-    )
+    retained = AttemptRecord.model_validate_json((output / "diagnostic/attempt.json").read_text())
     assert retained.failure is not None
     assert retained.failure.code == "PRODUCT_BEHAVIOR"
 

@@ -80,18 +80,11 @@ def resolve_contract_images(
     actual = sorted(set(rendered_references))
     if not contract_references or not actual:
         raise BaselineDriverError("image closure cannot be empty")
-    resolved: dict[str, str] = {}
-    for contract_reference, runtime_reference in contract_references.items():
-        candidates = [reference for reference in actual if reference == runtime_reference]
-        if len(candidates) != 1:
-            raise BaselineDriverError(
-                "contract image has no unique exact rendered reference: "
-                f"{contract_reference} -> {runtime_reference}"
-            )
-        resolved[contract_reference] = candidates[0]
-    if len(set(resolved.values())) != len(resolved):
+    if set(actual) != set(contract_references.values()):
+        raise BaselineDriverError("rendered image closure differs from the contract")
+    if len(set(contract_references.values())) != len(contract_references):
         raise BaselineDriverError("multiple contract images resolve to one rendered image")
-    return resolved
+    return dict(contract_references)
 
 
 @dataclass(frozen=True)
@@ -1128,8 +1121,6 @@ def probe_resumer_service(
 
 
 class ProductTrialDriver:
-    """Fail-closed host adapter for the complete Stage-0 product workload."""
-
     def __init__(
         self,
         *,
@@ -1722,6 +1713,23 @@ class ProductTrialDriver:
 
     def _failure_attempt(self, request: TrialRequest, error: Exception) -> AttemptRecord:
         lifecycle_path = request.task_root / "diagnostic/lifecycle.json"
+        if not lifecycle_path.is_file():
+            lifecycle_path.write_text(
+                json.dumps(
+                    {
+                        "identity": None,
+                        "cleanup_complete": False,
+                        "engine_cleanup_complete": False,
+                        "blocker": f"{type(error).__name__}: {error}",
+                        "owned_resources": [],
+                        "shared_start_mode": "clients/launcher/cmd/start.go:runStartMode",
+                    },
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         lifecycle = (
             json.loads(lifecycle_path.read_text(encoding="utf-8"))
             if lifecycle_path.is_file()

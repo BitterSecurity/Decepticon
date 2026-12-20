@@ -116,6 +116,14 @@ def _validate_capture(request: TrialRequest, record: AttemptRecord) -> None:
         )
 
 
+def retain_attempt(task_root: Path, record: AttemptRecord) -> Path:
+    diagnostic = task_root / "diagnostic"
+    diagnostic.mkdir(mode=0o700, exist_ok=True)
+    path = diagnostic / "attempt.json"
+    path.write_text(record.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    return path
+
+
 def run_baseline(
     *,
     implementation_path: Path,
@@ -152,16 +160,11 @@ def run_baseline(
         )
         record = driver.capture(request)
         _validate_capture(request, record)
-        diagnostic = task_root / "diagnostic"
-        diagnostic.mkdir(mode=0o700, exist_ok=True)
-        (diagnostic / "attempt.json").write_text(
-            record.model_dump_json(indent=2) + "\n", encoding="utf-8"
-        )
+        attempt_path = retain_attempt(task_root, record)
         attempts.append(record)
         if record.failure is not None:
             raise BaselineDriverError(
-                f"{record.attempt_id} failed with {record.failure.code}; "
-                f"retained at {diagnostic / 'attempt.json'}"
+                f"{record.attempt_id} failed with {record.failure.code}; retained at {attempt_path}"
             )
 
     evidence = driver.evidence()

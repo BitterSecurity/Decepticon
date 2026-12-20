@@ -22,6 +22,7 @@ from benchmark.product_runtime.runner import (
     BaselineDriverError,
     TrialRequest,
     prepare_task_root,
+    retain_attempt,
     run_baseline,
 )
 
@@ -229,18 +230,20 @@ def main(argv: list[str] | None = None) -> int:
                 scenario=load_scenario(args.scenario),
             )
             record = driver.capture(request)
+            retain_attempt(task_root, record)
+            status = "diagnostic_failed" if record.failure is not None else "diagnostic_passed"
             print(
                 json.dumps(
                     {
                         "attempt": record.model_dump(mode="json"),
                         "output": str(task_root),
                         "receipt_written": False,
-                        "status": "diagnostic_passed",
+                        "status": status,
                     },
                     sort_keys=True,
                 )
             )
-            return 0
+            return 1 if record.failure is not None else 0
         run_dir = run_baseline(
             implementation_path=args.implementation,
             scenario_path=args.scenario,
