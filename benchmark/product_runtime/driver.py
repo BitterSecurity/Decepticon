@@ -27,6 +27,8 @@ from benchmark.product_runtime.api import NestedPublicApi
 from benchmark.product_runtime.cli import SourceRevision, validate_source_revision
 from benchmark.product_runtime.contracts import ScenarioContract
 from benchmark.product_runtime.engine import (
+    TASK_READONLY_DIRECTORIES,
+    TASK_READONLY_FILES,
     FailedAfterAdmission,
     NestedDockerEngine,
     NestedEngineControl,
@@ -1343,38 +1345,16 @@ class ProductTrialDriver:
     ) -> Path:
         home = request.task_root / "decepticon-home"
         home.mkdir(mode=0o700)
-        compose_file = home / "docker-compose.yml"
-        env_example = home / ".env.example"
-        shutil.copy2(self.source_root / "docker-compose.yml", compose_file)
-        shutil.copy2(self.source_root / ".env.example", env_example)
-        for filename in (
-            ".dockerignore",
-            "README.md",
-            "langgraph.json",
-            "package-lock.json",
-            "package.json",
-            "pyproject.toml",
-            "uv.lock",
-        ):
+        for filename in TASK_READONLY_FILES:
             target = home / filename
             shutil.copy2(self.source_root / filename, target)
             os.chmod(target, 0o400)
-        for directory in (
-            "clients",
-            "config",
-            "containers",
-            "examples",
-            "packages",
-            "runtime",
-            "scripts",
-        ):
+        for directory in TASK_READONLY_DIRECTORIES:
             target = home / directory
             shutil.copytree(self.source_root / directory, target, symlinks=False)
             for path in sorted(target.rglob("*"), reverse=True):
-                os.chmod(path, 0o555 if path.is_dir() else 0o444)
-            os.chmod(target, 0o555)
-        os.chmod(compose_file, 0o444)
-        os.chmod(env_example, 0o444)
+                os.chmod(path, 0o500 if path.is_dir() else 0o400)
+            os.chmod(target, 0o500)
         (home / "workspace").mkdir(mode=0o700)
         star_prompt_sentinel = home / ".starred"
         star_prompt_sentinel.touch(mode=0o400)

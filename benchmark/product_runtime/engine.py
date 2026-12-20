@@ -15,6 +15,26 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator,
 
 DIND_IMAGE = "docker.io/library/docker:29.1-dind"
 DIND_IMAGE_DIGEST = "sha256:3a33fc81fa4d38360f490f5b900e9846f725db45bb1d9b1fe02d849bd42a5cf2"
+TASK_READONLY_DIRECTORIES = (
+    "clients",
+    "config",
+    "containers",
+    "examples",
+    "packages",
+    "runtime",
+    "scripts",
+)
+TASK_READONLY_FILES = (
+    ".dockerignore",
+    ".env.example",
+    "README.md",
+    "docker-compose.yml",
+    "langgraph.json",
+    "package-lock.json",
+    "package.json",
+    "pyproject.toml",
+    "uv.lock",
+)
 
 
 class NestedEngineError(RuntimeError):
@@ -585,6 +605,10 @@ class NestedDockerEngine:
         launcher = launcher.resolve(strict=True)
         if not launcher.is_file() or launcher.is_symlink() or not os.access(launcher, os.X_OK):
             raise NestedEngineError("nested engine launcher is missing or ambiguous")
+        readonly_directories = " ".join(TASK_READONLY_DIRECTORIES)
+        readonly_files = " ".join(
+            f"/destination/decepticon-home/{name}" for name in TASK_READONLY_FILES
+        )
         self.docker.run(
             [
                 "docker",
@@ -603,6 +627,11 @@ class NestedDockerEngine:
                 'set -eu; test -z "$(find /destination -mindepth 1 -print -quit)"; '
                 "mkdir /destination/decepticon-home; "
                 "cp -a /source/. /destination/decepticon-home/; "
+                f"for name in {readonly_directories}; do "
+                "find /destination/decepticon-home/$name -type d -exec chmod 0555 {} +; "
+                "find /destination/decepticon-home/$name -type f -exec chmod 0444 {} +; "
+                "done; "
+                f"chmod 0444 {readonly_files}; "
                 "cp /launcher /destination/stage0-launcher; "
                 "chmod 0555 /destination/stage0-launcher",
             ]
