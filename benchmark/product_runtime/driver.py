@@ -52,6 +52,7 @@ from benchmark.product_runtime.lifecycle import (
 )
 from benchmark.product_runtime.measurement import (
     CgroupProbe,
+    DockerMemoryPeakProbe,
     MeasurementError,
     PhaseMeasurementSession,
 )
@@ -1208,8 +1209,17 @@ class ProductTrialDriver:
             return self.measurement_factory(identity, scenario)
         pid = self.nested_engine.host_pid(identity)
         probe = CgroupProbe.discover(container_id=identity.container_id, pid=pid)
+        owner = next(owner for owner in probe.ownership.cgroups if owner.included)
+        docker = self.system.which("docker")
+        if docker is None:
+            raise BaselineDriverError("docker disappeared before measurement")
         return PhaseMeasurementSession(
             probe=probe,
+            peak_probe=DockerMemoryPeakProbe(
+                docker=docker,
+                container_id=identity.container_id,
+                cgroup_path=owner.cgroup_path,
+            ),
             disk_bytes=lambda: self.nested_engine.allocated_bytes(identity),
             sample_interval_ms=scenario.timings.sample_interval_ms,
             maximum_sample_gap_ms=scenario.timings.maximum_sample_gap_ms,

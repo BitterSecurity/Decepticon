@@ -62,11 +62,14 @@ daemon and short-lived control processes. The selected shape includes one exact
 outer DIND cgroup. Every product process and nested container is below that one
 owner, while the host driver, replay fixture and shared host Docker daemon stay
 outside it. The owner is bound by full container ID, host PID plus start ticks,
-and the live unified cgroup path. Two readers offset by 50 ms cross-sample CPU
-and charged resident memory at no more than the scenario's 100 ms interval; a
-single stalled read therefore does not create a blind interval. Any gap above
-200 ms remains invalid. Allocated disk counts deduplicated file blocks from the
-dedicated engine data, OpenShell and task-volume roots.
+and the live unified cgroup path. CPU remains a cgroup counter delta. Polling
+samples from two readers offset by 50 ms remain in the raw evidence, but they do
+not infer the phase memory peak. Each phase resets and reads the kernel-owned
+[`memory.peak`](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory-interface-files)
+through one file descriptor from a helper inside the measured outer scope. A
+helper reset, read, exit, or identity failure invalidates the attempt. Allocated
+disk counts deduplicated file blocks from the dedicated engine data, OpenShell
+and task-volume roots.
 
 Eligible attempts contain a fresh ownership inventory, closed correctness
 evidence, and every scenario phase in order. Comparisons use phase-qualified
@@ -105,7 +108,18 @@ and both cleanup owners. Its compact evidence is retained outside the repository
 at `artifacts/stage0-diagnostics/boundary-41-root-scope-passed/`. The attempt
 hash is `a2df515943ca1cc2a794835b9b02d251a69dde3f0319d7ba6f339ebadb0e0181`.
 This remains one diagnostic attempt and does not satisfy the qualifying trial
-distribution. The parent task must still record:
+distribution. The first qualifying run at source head `bb6d8899` retained an
+eligible warm-up, then aborted at trial 1 without replacement. The startup
+polling stream had one
+409,781,652 ns gap against the frozen 200,000,000 ns limit, so the previous
+sampler-derived peak was correctly rejected as `MEASUREMENT_INCOMPLETE`. Both
+cleanup owners completed. A focused DIND probe measured the individual proc and
+cgroup reads below 12 ms, while a live cgroup-v2 probe proved that same-FD
+`memory.peak` reset and read captures a 64 MiB tmpfs workload. The kernel peak
+boundary above replaces the invalid inference; a new qualifying run is still
+required.
+
+The parent task must still record:
 
 - exact launcher and image identities;
 - one retained warm-up and five eligible fresh trials;

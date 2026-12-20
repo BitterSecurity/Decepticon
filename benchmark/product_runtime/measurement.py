@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import select
+import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -49,6 +51,136 @@ class MeasurementProbe(Protocol):
     ownership: OwnershipInventory
 
     def snapshot(self) -> CgroupSnapshot: ...
+
+
+class MemoryPeakWindow(Protocol):
+    def finish(self) -> int: ...
+
+    def close(self) -> None: ...
+
+
+class MemoryPeakProbe(Protocol):
+    def begin(self) -> MemoryPeakWindow: ...
+
+
+_MEMORY_PEAK_SCRIPT = """set -eu
+exec 3<>"$1"
+printf 0 >&3
+printf 'ready\\n'
+IFS= read -r command
+test "$command" = finish
+exec dd if=/proc/self/fd/3 bs=64 count=1 status=none
+"""
+
+
+class DockerMemoryPeakWindow:
+    def __init__(self, process: subprocess.Popen[str], *, timeout: float) -> None:
+        self._process = process
+        self._timeout = timeout
+
+    def _readline(self) -> str:
+        stdout = self._process.stdout
+        if stdout is None:
+            raise MeasurementError("memory peak helper stdout is unavailable")
+        readable, _, _ = select.select([stdout], [], [], self._timeout)
+        if not readable:
+            raise MeasurementError("memory peak helper timed out")
+        line = stdout.readline()
+        if not line:
+            stderr = self._process.stderr
+            detail = stderr.read().strip() if stderr is not None else ""
+            raise MeasurementError(f"memory peak helper exited early: {detail}")
+        return line.strip()
+
+    def ready(self) -> None:
+        if self._readline() != "ready":
+            raise MeasurementError("memory peak helper did not confirm reset")
+
+    def finish(self) -> int:
+        stdin = self._process.stdin
+        if stdin is None:
+            raise MeasurementError("memory peak helper stdin is unavailable")
+        stdin.write("finish\n")
+        stdin.flush()
+        value_text = self._readline()
+        try:
+            value = int(value_text)
+        except ValueError as exc:
+            raise MeasurementError("memory peak helper returned a non-integer") from exc
+        if value < 0:
+            raise MeasurementError("memory peak helper returned a negative value")
+        try:
+            return_code = self._process.wait(timeout=self._timeout)
+        except subprocess.TimeoutExpired as exc:
+            raise MeasurementError("memory peak helper did not exit") from exc
+        if return_code != 0:
+            raise MeasurementError(f"memory peak helper exited with {return_code}")
+        return value
+
+    def close(self) -> None:
+        if self._process.poll() is None:
+            stdin = self._process.stdin
+            if stdin is not None:
+                try:
+                    stdin.write("cancel\n")
+                    stdin.flush()
+                except BrokenPipeError:
+                    pass
+            try:
+                self._process.wait(timeout=self._timeout)
+            except subprocess.TimeoutExpired:
+                self._process.terminate()
+                try:
+                    self._process.wait(timeout=self._timeout)
+                except subprocess.TimeoutExpired:
+                    self._process.kill()
+                    self._process.wait(timeout=self._timeout)
+        for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
+            if stream is not None:
+                stream.close()
+
+
+class DockerMemoryPeakProbe:
+    def __init__(
+        self,
+        *,
+        docker: str,
+        container_id: str,
+        cgroup_path: str,
+        timeout: float = 5,
+    ) -> None:
+        if not docker or not container_id or not cgroup_path.startswith("/"):
+            raise MeasurementError("memory peak helper identity is invalid")
+        self._command = [
+            docker,
+            "exec",
+            "--interactive",
+            container_id,
+            "sh",
+            "-eu",
+            "-c",
+            _MEMORY_PEAK_SCRIPT,
+            "stage0-memory-peak",
+            f"/sys/fs/cgroup/{cgroup_path.removeprefix('/')}/memory.peak",
+        ]
+        self._timeout = timeout
+
+    def begin(self) -> DockerMemoryPeakWindow:
+        process = subprocess.Popen(
+            self._command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        window = DockerMemoryPeakWindow(process, timeout=self._timeout)
+        try:
+            window.ready()
+        except BaseException:
+            window.close()
+            raise
+        return window
 
 
 class CgroupProbe:
@@ -142,6 +274,7 @@ class PhaseMeasurementSession:
         self,
         *,
         probe: MeasurementProbe,
+        peak_probe: MemoryPeakProbe | None = None,
         disk_bytes: Callable[[], int],
         sample_interval_ms: int,
         maximum_sample_gap_ms: int,
@@ -154,6 +287,7 @@ class PhaseMeasurementSession:
         if len(included) != 1:
             raise MeasurementError("measurement requires one included cgroup")
         self.probe = probe
+        self._peak_probe = peak_probe
         self.ownership = probe.ownership
         self._owner_id = included[0]
         self._disk_bytes = disk_bytes
@@ -206,7 +340,16 @@ class PhaseMeasurementSession:
             raise MeasurementError(f"expected {expected} phase, got {phase}")
 
         self._active_phase = phase
-        start = self.probe.snapshot()
+        peak_window: MemoryPeakWindow | None = None
+        try:
+            if self._peak_probe is not None:
+                peak_window = self._peak_probe.begin()
+            start = self.probe.snapshot()
+        except BaseException:
+            self._active_phase = None
+            if peak_window is not None:
+                peak_window.close()
+            raise
         phase_samples = [start]
         self._events.append(
             {"phase": phase, "event": "begin", "ts_monotonic_ns": start.ts_monotonic_ns}
@@ -245,38 +388,48 @@ class PhaseMeasurementSession:
             body_error = exc
             raise
         finally:
-            stop.set()
-            for sampler in samplers:
-                sampler.join(timeout=max(1.0, self._interval_seconds * 4))
-            self._active_phase = None
-            if any(sampler.is_alive() for sampler in samplers) and body_error is None:
-                raise MeasurementError(f"{phase} sampler did not stop")
-            if sample_error and body_error is None:
-                raise MeasurementError(
-                    f"{phase} sampling failed: {sample_error[0]}"
-                ) from sample_error[0]
-            if body_error is None:
-                end = self.probe.snapshot()
-                phase_samples.append(end)
-                phase_samples.sort(key=lambda sample: sample.ts_monotonic_ns)
-                self._samples.extend(
-                    TaggedSample(phase=phase, sample=sample) for sample in phase_samples
-                )
-                disk_bytes = self._disk_bytes()
-                if disk_bytes < 0:
-                    raise MeasurementError("runtime disk bytes cannot be negative")
-                self._events.append(
-                    {"phase": phase, "event": "end", "ts_monotonic_ns": end.ts_monotonic_ns}
-                )
-                self._records.append(
-                    self._phase_record(
-                        phase=phase,
-                        start=start,
-                        end=end,
-                        samples=phase_samples,
-                        disk_bytes=disk_bytes,
+            try:
+                stop.set()
+                for sampler in samplers:
+                    sampler.join(timeout=max(1.0, self._interval_seconds * 4))
+                self._active_phase = None
+                if any(sampler.is_alive() for sampler in samplers) and body_error is None:
+                    raise MeasurementError(f"{phase} sampler did not stop")
+                if sample_error and body_error is None:
+                    raise MeasurementError(
+                        f"{phase} sampling failed: {sample_error[0]}"
+                    ) from sample_error[0]
+                if body_error is None:
+                    peak_memory_bytes = peak_window.finish() if peak_window is not None else None
+                    end = self.probe.snapshot()
+                    phase_samples.append(end)
+                    phase_samples.sort(key=lambda sample: sample.ts_monotonic_ns)
+                    self._samples.extend(
+                        TaggedSample(phase=phase, sample=sample) for sample in phase_samples
                     )
-                )
+                    disk_bytes = self._disk_bytes()
+                    if disk_bytes < 0:
+                        raise MeasurementError("runtime disk bytes cannot be negative")
+                    self._events.append(
+                        {
+                            "phase": phase,
+                            "event": "end",
+                            "ts_monotonic_ns": end.ts_monotonic_ns,
+                        }
+                    )
+                    self._records.append(
+                        self._phase_record(
+                            phase=phase,
+                            start=start,
+                            end=end,
+                            samples=phase_samples,
+                            disk_bytes=disk_bytes,
+                            peak_memory_bytes=peak_memory_bytes,
+                        )
+                    )
+            finally:
+                if peak_window is not None:
+                    peak_window.close()
 
     def _phase_record(
         self,
@@ -286,6 +439,7 @@ class PhaseMeasurementSession:
         end: CgroupSnapshot,
         samples: list[CgroupSnapshot],
         disk_bytes: int,
+        peak_memory_bytes: int | None,
     ) -> PhaseMetricRecord:
         resource_samples = [
             ResourceSample(
@@ -301,10 +455,14 @@ class PhaseMeasurementSession:
             ),
             default=0,
         )
-        memory = peak_rss(
-            resource_samples,
-            expected_owners={self._owner_id},
-            maximum_gap_ns=self._maximum_gap_ns,
+        memory = (
+            _valid("bytes", peak_memory_bytes)
+            if peak_memory_bytes is not None
+            else peak_rss(
+                resource_samples,
+                expected_owners={self._owner_id},
+                maximum_gap_ns=self._maximum_gap_ns,
+            )
         )
         cpu = counter_delta(start.cpu_usec, end.cpu_usec, unit="usec")
         elapsed = elapsed_delta(start.ts_monotonic_ns, end.ts_monotonic_ns)
