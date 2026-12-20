@@ -778,10 +778,9 @@ def test_nested_public_api_waits_for_interrupt_checkpoint_after_custom_event() -
             assert command[-1].endswith("/threads/thread-plan/state?subgraphs=false")
             self.state_reads += 1
             if self.state_reads == 1:
-                return json.dumps({"status": "running", "checkpoint": {}, "tasks": []})
+                return json.dumps({"checkpoint": {}, "tasks": []})
             return json.dumps(
                 {
-                    "status": "interrupted",
                     "checkpoint": {"checkpoint_id": "checkpoint-2"},
                     "tasks": [
                         {
