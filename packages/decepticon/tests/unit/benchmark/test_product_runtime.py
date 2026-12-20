@@ -26,6 +26,7 @@ from benchmark.product_runtime.cli import (
 from benchmark.product_runtime.cli import main as cli_main
 from benchmark.product_runtime.contracts import (
     ImplementationContract,
+    InstallItem,
     ScenarioContract,
     load_implementation,
     load_scenario,
@@ -240,18 +241,18 @@ def test_shipped_contracts_cover_current_default_owners() -> None:
     assert scenario.timings.idle_seconds == 60
     assert scenario.trials.warmups == 1
     assert scenario.trials.baseline == 5
-    assert scenario.trials.host_noise_replacements == 1
+    assert scenario.trials.host_noise_replacements == 0
     assert scenario.trials.pairs == 10
     assert scenario.expected.final_text not in RED_WORKLOAD_PROMPT
 
 
 def test_contract_images_resolve_to_unique_rendered_compose_references() -> None:
-    contract = [
-        "postgres:17-alpine",
-        "decepticon-litellm",
-        "quay.io/ai-openshell/gateway",
-        "decepticon-langgraph",
-    ]
+    contract = {
+        "postgres:17-alpine": "postgres:17-alpine",
+        "decepticon-litellm": "ghcr.io/bittersecurity/decepticon-litellm:dev",
+        "quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12",
+        "decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev",
+    }
     rendered = [
         "ghcr.io/bittersecurity/decepticon-langgraph:dev",
         "postgres:17-alpine",
@@ -267,11 +268,32 @@ def test_contract_images_resolve_to_unique_rendered_compose_references() -> None
     }
     with pytest.raises(BaselineDriverError, match="no unique rendered"):
         resolve_contract_images(
-            ["decepticon-langgraph"],
+            {"decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev"},
             [
                 "first.example/decepticon-langgraph:dev",
                 "second.example/decepticon-langgraph:dev",
             ],
+        )
+    with pytest.raises(BaselineDriverError, match="exact rendered reference"):
+        resolve_contract_images(
+            {"quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12"},
+            ["evil.example/gateway:latest"],
+        )
+    with pytest.raises(BaselineDriverError, match="exact rendered reference"):
+        resolve_contract_images(
+            {"postgres:17-alpine": "postgres:17-alpine"},
+            ["evil.example/postgres:17-alpine"],
+        )
+
+
+def test_install_image_requires_exact_runtime_reference() -> None:
+    with pytest.raises(ValidationError, match="image install item requires"):
+        InstallItem(kind="image", id="decepticon-cli")
+    with pytest.raises(ValidationError, match="only image install items"):
+        InstallItem(
+            kind="service",
+            id="cli",
+            runtime_reference="ghcr.io/bittersecurity/decepticon-cli:dev",
         )
 
 
@@ -596,14 +618,20 @@ def test_cgroup_probe_binds_exact_outer_container_identity(tmp_path: Path) -> No
     process = proc_root / "101"
     process.mkdir(parents=True)
     container_id = "a" * 64
-    cgroup_path = f"/system.slice/docker-{container_id}.scope"
+    owner_path = f"/system.slice/docker-{container_id}.scope"
+    process_path = f"{owner_path}/init"
     stat_fields = ["S", *(["0"] * 18), "500"]
     (process / "stat").write_text(f"101 (dockerd child) {' '.join(stat_fields)}\n")
-    (process / "cgroup").write_text(f"0::{cgroup_path}\n")
-    control = cgroup_root / cgroup_path.removeprefix("/")
-    control.mkdir(parents=True)
-    (control / "cpu.stat").write_text("usage_usec 123\nuser_usec 100\nsystem_usec 23\n")
-    (control / "memory.current").write_text("4096\n")
+    (process / "cgroup").write_text(f"0::{process_path}\n")
+    owner_control = cgroup_root / owner_path.removeprefix("/")
+    process_control = cgroup_root / process_path.removeprefix("/")
+    process_control.mkdir(parents=True)
+    (owner_control / "cpu.stat").write_text(
+        "usage_usec 123\nuser_usec 100\nsystem_usec 23\n"
+    )
+    (owner_control / "memory.current").write_text("4096\n")
+    (process_control / "cpu.stat").write_text("usage_usec 7\n")
+    (process_control / "memory.current").write_text("64\n")
 
     probe = CgroupProbe.discover(
         container_id=container_id,
@@ -613,6 +641,7 @@ def test_cgroup_probe_binds_exact_outer_container_identity(tmp_path: Path) -> No
     )
 
     assert probe.ownership.cgroups[0].container_id == container_id
+    assert probe.ownership.cgroups[0].cgroup_path == owner_path
     assert probe.ownership.processes[0].pid_start_ticks == 500
     snapshot = probe.snapshot()
     assert snapshot == CgroupSnapshot(
@@ -1569,7 +1598,7 @@ def test_baseline_orchestrator_drives_six_isolated_attempts_and_finalizes(
     assert len({request.task_root for request in driver.requests}) == 6
 
 
-def test_baseline_orchestrator_replaces_host_noise_once_in_the_same_slot(
+def test_baseline_orchestrator_retains_host_noise_and_aborts_without_replacement(
     tmp_path: Path,
 ) -> None:
     class Driver:
@@ -1606,7 +1635,6 @@ def test_baseline_orchestrator_replaces_host_noise_once_in_the_same_slot(
                 request.attempt_id,
                 warmup=request.warmup,
                 trial_index=request.trial_index,
-                replacement_of="trial-1" if "replacement" in request.attempt_id else None,
             )
 
         def evidence(self) -> DriverEvidence:
@@ -1617,26 +1645,27 @@ def test_baseline_orchestrator_replaces_host_noise_once_in_the_same_slot(
             )
 
     driver = Driver()
-    run_dir = run_baseline(
-        implementation_path=IMPLEMENTATION,
-        scenario_path=SCENARIO,
-        output_root=tmp_path / "capture",
-        run_id="stage0-host-noise",
-        forbidden_roots=[ROOT, Path.home()],
-        driver=driver,
-    )
+    output = tmp_path / "capture"
+    with pytest.raises(BaselineDriverError, match="trial-1 failed with HOST_NOISE"):
+        run_baseline(
+            implementation_path=IMPLEMENTATION,
+            scenario_path=SCENARIO,
+            output_root=output,
+            run_id="stage0-host-noise",
+            forbidden_roots=[ROOT, Path.home()],
+            driver=driver,
+        )
 
-    manifest = verify_run(run_dir)
     assert [request.attempt_id for request in driver.requests] == [
         "warmup-1",
         "trial-1",
-        "trial-1-replacement-1",
-        "trial-2",
-        "trial-3",
-        "trial-4",
-        "trial-5",
     ]
-    assert manifest.attempts[2].replacement_of == "trial-1"
+    retained = AttemptRecord.model_validate_json(
+        (output / "trial-1/diagnostic/attempt.json").read_text()
+    )
+    assert retained.failure is not None
+    assert retained.failure.code == "HOST_NOISE"
+    assert retained.replacement_of is None
 
 
 def test_baseline_orchestrator_fails_closed_before_creating_output(
@@ -2281,6 +2310,24 @@ def test_persistent_pty_can_submit_quit_without_rendered_echo(tmp_path: Path) ->
     assert session.returncode == 0
 
 
+def test_quit_cli_rejects_nonzero_process_exit() -> None:
+    program = (
+        "import os, tty; tty.setraw(0); print('QUESTION', flush=True)\n"
+        "assert os.read(0, 1) == b'\\x1b'\n"
+        "print('FRESH Enter send', flush=True)\n"
+        "data=b''\n"
+        "while not data.endswith(b'\\r'): data += os.read(0, 1)\n"
+        "raise SystemExit(9 if data == b'/quit\\r' else 8)\n"
+    )
+    session = PtySession([sys.executable, "-c", program], env=dict(os.environ))
+    try:
+        session.read_until("QUESTION", timeout=2)
+        with pytest.raises(BaselineDriverError, match="status 9"):
+            ProductTrialDriver._quit_cli(session)
+    finally:
+        session.close()
+
+
 def test_mcp_stdio_probe_negotiates_and_lists_tools() -> None:
     server = (
         "import json, sys; "
@@ -2396,7 +2443,72 @@ def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) ->
     assert (plan / "mission.md").read_text().startswith("# Stage 0 mission\n")
 
 
-def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
+def test_product_driver_stops_outer_engine_when_stack_identity_is_rejected(
+    tmp_path: Path,
+) -> None:
+    class NestedEngine:
+        stopped = False
+
+        def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
+            return NestedEngineIdentity(
+                run_id=run_id,
+                container_id="d" * 64,
+                container_name="decepticon-stage0-engine-" + "d" * 12,
+                endpoint=f"unix://{task_root}/socket/docker.sock",
+                host_gateway="172.17.0.1",
+                data_root=task_root / "engine-data",
+                openshell_root=task_root / "openshell",
+                task_volume="decepticon-stage0-root-" + "d" * 12,
+                launcher_path=task_root / "stage0-launcher",
+                docker_version="29.1.5",
+                image=DIND_IMAGE,
+                image_digest=DIND_IMAGE_DIGEST,
+            )
+
+        def stop(self, identity: NestedEngineIdentity) -> None:
+            assert identity.container_id == "d" * 64
+            self.stopped = True
+
+    nested_engine = NestedEngine()
+    driver = ProductTrialDriver(
+        source_root=ROOT,
+        launcher=Path("/bin/true"),
+        nested_engine=nested_engine,
+    )
+    grounding = load_implementation(IMPLEMENTATION).source_commit
+    driver._preflight = DriverPreflight(
+        grounding_commit=grounding,
+        actual_commit=grounding,
+        source_dirty=False,
+        source_delta_paths=(),
+    )
+    implementation = load_implementation(IMPLEMENTATION).model_copy(
+        update={"required_services": ["duplicate", "duplicate"]}
+    )
+    task_root = tmp_path / "trial"
+    task_root.mkdir(mode=0o700)
+
+    record = driver.capture(
+        TrialRequest(
+            attempt_id="warmup-1",
+            warmup=True,
+            trial_index=None,
+            task_root=task_root,
+            implementation=implementation,
+            scenario=load_scenario(SCENARIO),
+        )
+    )
+
+    assert nested_engine.stopped is True
+    assert record.eligible is False
+    assert record.failure is not None
+    assert record.failure.code == "PRECONDITION"
+    assert record.failure.cleanup_state == "complete"
+    lifecycle = json.loads((task_root / "diagnostic/lifecycle.json").read_text())
+    assert lifecycle["engine_cleanup_complete"] is True
+
+
+def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     tmp_path: Path,
 ) -> None:
     class NestedEngine:
@@ -2591,11 +2703,16 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
         implementation=load_implementation(IMPLEMENTATION),
         scenario=load_scenario(SCENARIO),
     )
-    with pytest.raises(BaselineDriverError, match="product workload failed"):
-        driver.capture(request)
+    record = driver.capture(request)
+
+    assert record.eligible is False
+    assert record.failure is not None
+    assert record.failure.code == "PRODUCT_BEHAVIOR"
+    assert record.failure.cleanup_state == "complete"
 
     diagnostic = json.loads((task_root / "diagnostic/preflight.json").read_text())
     assert diagnostic["rendered_services"] == sorted(EXPECTED_SERVICES)
+    assert diagnostic["product_started"] is True
     assert "launcher-help" in (task_root / "diagnostic/launcher-help.log").read_text()
     isolated_home = task_root / "decepticon-home"
     assert (isolated_home / "workspace").is_dir()
