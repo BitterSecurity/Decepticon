@@ -41,6 +41,7 @@ from benchmark.product_runtime.driver import (
     _launcher_pty_command,
     canonical_request_sha256,
     register_projection,
+    resolve_contract_images,
     select_langgraph_container,
     stage0_replay_steps,
 )
@@ -242,6 +243,36 @@ def test_shipped_contracts_cover_current_default_owners() -> None:
     assert scenario.trials.host_noise_replacements == 1
     assert scenario.trials.pairs == 10
     assert scenario.expected.final_text not in RED_WORKLOAD_PROMPT
+
+
+def test_contract_images_resolve_to_unique_rendered_compose_references() -> None:
+    contract = [
+        "postgres:17-alpine",
+        "decepticon-litellm",
+        "quay.io/ai-openshell/gateway",
+        "decepticon-langgraph",
+    ]
+    rendered = [
+        "ghcr.io/bittersecurity/decepticon-langgraph:dev",
+        "postgres:17-alpine",
+        "quay.io/ai-openshell/gateway:0.1.12",
+        "ghcr.io/bittersecurity/decepticon-litellm:dev",
+    ]
+
+    assert resolve_contract_images(contract, rendered) == {
+        "postgres:17-alpine": "postgres:17-alpine",
+        "decepticon-litellm": "ghcr.io/bittersecurity/decepticon-litellm:dev",
+        "quay.io/ai-openshell/gateway": "quay.io/ai-openshell/gateway:0.1.12",
+        "decepticon-langgraph": "ghcr.io/bittersecurity/decepticon-langgraph:dev",
+    }
+    with pytest.raises(BaselineDriverError, match="no unique rendered"):
+        resolve_contract_images(
+            ["decepticon-langgraph"],
+            [
+                "first.example/decepticon-langgraph:dev",
+                "second.example/decepticon-langgraph:dev",
+            ],
+        )
 
 
 def test_stage0_replay_uses_the_orchestrator_delegation_boundary() -> None:
@@ -2455,6 +2486,20 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
                 return "2.30"
             if command[-2:] == ["config", "--services"]:
                 return "\n".join(EXPECTED_SERVICES) + "\n"
+            if command[-2:] == ["config", "--images"]:
+                return "\n".join(
+                    [
+                        "postgres:17-alpine",
+                        "ghcr.io/bittersecurity/decepticon-litellm:dev",
+                        "neo4j:5.26.28-community",
+                        "ghcr.io/bittersecurity/decepticon-sandbox:dev",
+                        "ghcr.io/bittersecurity/decepticon-langgraph:dev",
+                        "ghcr.io/bittersecurity/decepticon-cli:dev",
+                        "quay.io/ai-openshell/gateway:0.1.12",
+                        "decepticon-public-web:local",
+                        "ghcr.io/bittersecurity/decepticon-skillogy:dev",
+                    ]
+                )
             if command[-1:] == ["build"]:
                 return ""
             if "load" in command and "--input" in command:

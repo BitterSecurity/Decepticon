@@ -66,6 +66,38 @@ def canonical_request_sha256(request: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def resolve_contract_images(
+    contract_references: list[str], rendered_references: list[str]
+) -> dict[str, str]:
+    def aliases(reference: str) -> set[str]:
+        without_digest = reference.split("@", 1)[0]
+        final = without_digest.rsplit("/", 1)[-1]
+        without_tag = without_digest.rsplit(":", 1)[0] if ":" in final else without_digest
+        return {
+            reference,
+            without_digest,
+            without_tag,
+            without_digest.rsplit("/", 1)[-1],
+            without_tag.rsplit("/", 1)[-1],
+        }
+
+    actual = sorted(set(rendered_references))
+    if not contract_references or not actual:
+        raise BaselineDriverError("image closure cannot be empty")
+    resolved: dict[str, str] = {}
+    for contract_reference in contract_references:
+        expected = aliases(contract_reference)
+        candidates = [reference for reference in actual if expected & aliases(reference)]
+        if len(candidates) != 1:
+            raise BaselineDriverError(
+                f"contract image has no unique rendered reference: {contract_reference}"
+            )
+        resolved[contract_reference] = candidates[0]
+    if len(set(resolved.values())) != len(resolved):
+        raise BaselineDriverError("multiple contract images resolve to one rendered image")
+    return resolved
+
+
 @dataclass(frozen=True)
 class ReplayStep:
     response: dict[str, Any]
@@ -1196,6 +1228,7 @@ class ProductTrialDriver:
         *,
         request: TrialRequest,
         identity: NestedEngineIdentity,
+        rendered_images: list[str],
     ) -> None:
         if (
             self._preflight is None
@@ -1209,7 +1242,10 @@ class ProductTrialDriver:
             for item in request.implementation.install_set
             if item.kind == "image" and item.required
         ]
-        image_digests = self.nested_engine.image_digests(identity, image_references)
+        resolved_references = resolve_contract_images(image_references, rendered_images)
+        image_digests = self.nested_engine.image_digests(
+            identity, list(resolved_references.values())
+        )
         os_name, kernel_release, architecture = self._platform
         environment = EnvironmentProvenance(
             os_name=os_name,
@@ -1224,7 +1260,10 @@ class ProductTrialDriver:
             engine_data_root=str(identity.data_root),
             docker_endpoint=identity.endpoint,
             resolved_images=[
-                ResolvedImage(reference=reference, digest=image_digests[reference])
+                ResolvedImage(
+                    reference=reference,
+                    digest=image_digests[resolved_references[reference]],
+                )
                 for reference in image_references
             ],
         )
@@ -1704,6 +1743,7 @@ class ProductTrialDriver:
         measurement: PhaseMeasurementSession | None = None
         phase_records = None
         oracles: dict[str, Any] | None = None
+        rendered_images: list[str] = []
         cleanup_complete = False
         engine_cleanup_complete = False
         try:
@@ -1754,6 +1794,13 @@ class ProductTrialDriver:
                     "rendered Compose closure differs from the frozen 11-service boundary: "
                     f"expected {sorted(expected_services)}, got {sorted(services)}"
                 )
+            rendered_images = [
+                line
+                for line in self.system.run(
+                    [*command[:-1], "--images"], cwd=home, env=compose_env
+                ).splitlines()
+                if line
+            ]
             if self.image_bundle is None:
                 self.system.run([*command[:-2], "build"], cwd=home, env=compose_env)
             else:
@@ -1924,6 +1971,7 @@ class ProductTrialDriver:
                             self._capture_environment(
                                 request=request,
                                 identity=nested_identity,
+                                rendered_images=rendered_images,
                             )
                         except BaseException as exc:
                             environment_error = exc
