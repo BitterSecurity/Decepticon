@@ -867,7 +867,7 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
     run = next(command for command in docker.commands if "--detach" in command)
     assert f"{DIND_IMAGE}@{DIND_IMAGE_DIGEST}" in run
     assert "--cgroupns=host" not in run
-    assert "type=bind,src=/sys/fs/cgroup,dst=/host-cgroup" in run
+    assert "type=bind,src=/sys/fs/cgroup,dst=/host-cgroup" not in run
     assert "type=bind,src=" + str(tmp_path / "engine-data") + ",dst=/var/lib/docker" in run
     assert "type=bind,src=" + str(tmp_path / "openshell") + ",dst=/var/lib/openshell" in run
     assert "type=volume,src=" + identity.task_volume + ",dst=" + str(tmp_path) in run
