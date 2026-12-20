@@ -1,5 +1,6 @@
 """Check V1 compatibility after scripts/dev-rust.sh build --locked --bin workspace_backup."""
 
+import json
 import os
 import signal
 import stat
@@ -75,6 +76,8 @@ class RustBackupTests(unittest.TestCase):
         for args in (
             (),
             ("backup",),
+            ("inspect",),
+            ("inspect", "source", "result"),
             ("unknown", "source", "result"),
             ("backup", "source", "result", "extra"),
             ("backup", "source", "--unknown"),
@@ -95,6 +98,36 @@ class RustBackupTests(unittest.TestCase):
                 self.assertIn("usage:", result.stdout)
                 self.assertEqual(result.stderr, expected.stderr)
                 self.assertEqual(list(self.root.iterdir()), [self.source])
+
+    def test_inspect_matches_python_without_exposing_paths(self):
+        (self.source / "private-note").write_bytes(b"abc")
+        nested = self.source / "nested"
+        nested.mkdir()
+        (nested / "empty").write_bytes(b"")
+
+        for writer, bundle in ((PYTHON, "python-bundle"), (self.rust, "rust-bundle")):
+            with self.subTest(writer=writer[0]):
+                self.cli(writer, "backup", "source", bundle)
+                expected = self.cli(PYTHON, "inspect", bundle)
+                result = self.cli(self.rust, "inspect", bundle)
+                self.assertEqual(json.loads(result.stdout), json.loads(expected.stdout))
+                summary = json.loads(result.stdout)
+                self.assertEqual(summary["status"], "verified")
+                self.assertEqual(summary["regular_files"], 2)
+                self.assertEqual(summary["directories"], 2)
+                self.assertEqual(summary["total_bytes"], 3)
+                self.assertNotIn("private-note", result.stdout)
+                self.assertNotIn("nested", result.stdout)
+
+                manifest = self.root / bundle / "manifest.json"
+                manifest.write_bytes(manifest.read_bytes() + b" ")
+                failure = self.cli(self.rust, "inspect", bundle, status=1)
+                self.assertEqual(failure.stdout, "")
+                self.assertIn("could not verify backup", failure.stderr)
+                self.assertNotIn(bundle, failure.stderr)
+
+        missing = self.cli(self.rust, "inspect", "missing-private-bundle", status=1)
+        self.assertNotIn("missing-private-bundle", missing.stderr)
 
     def test_cli_double_dash_paths(self):
         source = self.root / "-source"
