@@ -14,6 +14,9 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(backup\): add Rust offline inspect parity ([PR #1698](https://github.com/BitterSecurity/Decepticon/pull/1698)).
+- docs\(desktop\): restore Manul as base visual reference ([PR #1696](https://github.com/BitterSecurity/Decepticon/pull/1696)).
+- docs\(desktop\): make SaaS workspace the visual target ([PR #1694](https://github.com/BitterSecurity/Decepticon/pull/1694)).
 - test\(backup\): verify all four V1 restore combinations ([PR #1690](https://github.com/BitterSecurity/Decepticon/pull/1690)).
 - feat\(quantum\): record artifact mutations in the coordinator checkpoint ([PR #1676](https://github.com/BitterSecurity/Decepticon/pull/1676)).
 - fix\(launcher\): reject authorization claims without enforced scope ([PR #1686](https://github.com/BitterSecurity/Decepticon/pull/1686)).
