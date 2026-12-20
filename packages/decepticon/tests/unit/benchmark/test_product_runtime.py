@@ -12,8 +12,6 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from decepticon.middleware.policy_compiler import compile_openshell_policy
-from decepticon_core.types.roe import MachineEnforcement
 from benchmark.product_runtime.api import NestedPublicApi, ProductApiError
 from benchmark.product_runtime.cli import (
     DoctorError,
@@ -98,6 +96,8 @@ from benchmark.product_runtime.runner import (
     run_baseline,
 )
 from benchmark.product_runtime.schema import schema_documents
+from decepticon.middleware.policy_compiler import compile_openshell_policy
+from decepticon_core.types.roe import MachineEnforcement
 
 ROOT = Path(__file__).resolve().parents[5]
 IMPLEMENTATION = ROOT / "benchmark/product_runtime/implementations/python-langgraph.v1.json"
@@ -1585,9 +1585,7 @@ def test_stage0_engagement_roe_compiles_into_openshell_policy(tmp_path: Path) ->
     driver._prepare_engagement(identity)
 
     roe = json.loads((home / "workspace" / identity.engagement / "plan/roe.json").read_text())
-    compiled = compile_openshell_policy(
-        MachineEnforcement.from_dict(roe["machine_enforcement"])
-    )
+    compiled = compile_openshell_policy(MachineEnforcement.from_dict(roe["machine_enforcement"]))
     assert compiled.errors == ()
 
 
