@@ -676,7 +676,7 @@ class ProductTrialDriver:
             "engagement_name": identity.engagement,
             "machine_enforcement": {
                 "in_scope": ["127.0.0.1"],
-                "out_of_scope": ["0.0.0.0/0"],
+                "out_of_scope": [],
                 "authorized_windows": [
                     {
                         "start": started.isoformat().replace("+00:00", "Z"),
