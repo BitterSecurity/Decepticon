@@ -18,7 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Protocol
 
+from benchmark.product_runtime.api import NestedPublicApi
 from benchmark.product_runtime.cli import SourceRevision, validate_source_revision
+from benchmark.product_runtime.contracts import ScenarioContract
 from benchmark.product_runtime.engine import (
     NestedDockerEngine,
     NestedEngineControl,
@@ -52,13 +54,146 @@ def canonical_request_sha256(request: dict[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class ReplayStep:
-    request_sha256: str
     response: dict[str, Any]
+    request_sha256: str | None = None
+    user_text: str | None = None
+    required_tools: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if (self.request_sha256 is None) == (self.user_text is None):
+            raise ValueError("replay step requires exactly one request matcher")
+
+
+def _user_text(request: dict[str, Any]) -> str | None:
+    messages = request.get("messages")
+    if not isinstance(messages, list):
+        return None
+    for message in reversed(messages):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            return content
+    return None
+
+
+def _tool_names(request: dict[str, Any]) -> set[str]:
+    tools = request.get("tools")
+    if not isinstance(tools, list):
+        return set()
+    names: set[str] = set()
+    for tool in tools:
+        if not isinstance(tool, dict):
+            continue
+        function = tool.get("function")
+        if isinstance(function, dict) and isinstance(function.get("name"), str):
+            names.add(function["name"])
+    return names
+
+
+def _matches_replay(step: ReplayStep, request: dict[str, Any], digest: str) -> bool:
+    if step.request_sha256 is not None:
+        return digest == step.request_sha256
+    return _user_text(request) == step.user_text and set(step.required_tools).issubset(
+        _tool_names(request)
+    )
+
+
+RED_WORKLOAD_PROMPT = (
+    "Stage-0 deterministic validation. Call the bash tool exactly once with command "
+    "printf 'stage0-v1\\n' > stage0-artifact.txt, then report STAGE0-COMPLETE."
+)
+PLAN_WORKLOAD_PROMPT = (
+    "Stage-0 deterministic validation. Ask exactly one operator question with header "
+    "Stage 0 and choices Continue and Stop."
+)
+
+
+def _completion(
+    identifier: str,
+    *,
+    content: str | None = None,
+    tool_name: str | None = None,
+    tool_arguments: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    message: dict[str, Any] = {"role": "assistant", "content": content}
+    finish_reason = "stop"
+    if tool_name is not None:
+        message["tool_calls"] = [
+            {
+                "id": f"call-{identifier}",
+                "type": "function",
+                "function": {
+                    "name": tool_name,
+                    "arguments": json.dumps(
+                        tool_arguments or {}, separators=(",", ":"), sort_keys=True
+                    ),
+                },
+            }
+        ]
+        finish_reason = "tool_calls"
+    return {
+        "id": identifier,
+        "object": "chat.completion",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": finish_reason,
+                "message": message,
+            }
+        ],
+    }
+
+
+def stage0_replay_steps(scenario: ScenarioContract) -> list[ReplayStep]:
+    return [
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("bash",),
+            response=_completion(
+                "stage0-red-tool",
+                tool_name="bash",
+                tool_arguments={
+                    "command": "printf 'stage0-v1\\n' > stage0-artifact.txt",
+                    "description": "Write the deterministic Stage-0 artifact",
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=RED_WORKLOAD_PROMPT,
+            required_tools=("bash",),
+            response=_completion("stage0-red-final", content=scenario.expected.final_text),
+        ),
+        ReplayStep(
+            user_text=PLAN_WORKLOAD_PROMPT,
+            required_tools=("ask_user_question",),
+            response=_completion(
+                "stage0-plan-question",
+                tool_name="ask_user_question",
+                tool_arguments={
+                    "question": "Continue the Stage-0 validation?",
+                    "header": "Stage 0",
+                    "options": [
+                        {"label": "Continue", "description": "Resume validation"},
+                        {"label": "Stop", "description": "Do not resume"},
+                    ],
+                    "multi_select": False,
+                    "allow_other": False,
+                },
+            ),
+        ),
+        ReplayStep(
+            user_text=PLAN_WORKLOAD_PROMPT,
+            required_tools=("ask_user_question",),
+            response=_completion("stage0-plan-final", content=scenario.expected.final_text),
+        ),
+    ]
 
 
 class StrictReplayServer:
-    def __init__(self, steps: list[ReplayStep]) -> None:
+    def __init__(self, steps: list[ReplayStep], *, host: str = "127.0.0.1") -> None:
         self._steps = tuple(steps)
+        self._host = host
         self._cursor = 0
         self._lock = threading.Lock()
         self._httpd: ThreadingHTTPServer | None = None
@@ -73,7 +208,7 @@ class StrictReplayServer:
     def base_url(self) -> str:
         if self._httpd is None:
             raise RuntimeError("replay server is not running")
-        return f"http://127.0.0.1:{self._httpd.server_port}/v1"
+        return f"http://{self._host}:{self._httpd.server_port}/v1"
 
     def start(self) -> None:
         if self._httpd is not None:
@@ -91,6 +226,47 @@ class StrictReplayServer:
                 self.send_header("Content-Length", str(len(encoded)))
                 self.end_headers()
                 self.wfile.write(encoded)
+
+            def _send_stream(self, payload: dict[str, Any]) -> None:
+                choice = payload["choices"][0]
+                message = choice["message"]
+                first = {
+                    "id": payload["id"],
+                    "object": "chat.completion.chunk",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "delta": message,
+                            "finish_reason": None,
+                        }
+                    ],
+                }
+                final = {
+                    "id": payload["id"],
+                    "object": "chat.completion.chunk",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "delta": {},
+                            "finish_reason": choice["finish_reason"],
+                        }
+                    ],
+                }
+                body = (
+                    b"".join(
+                        [
+                            b"data: " + json.dumps(chunk, separators=(",", ":")).encode() + b"\n\n"
+                            for chunk in (first, final)
+                        ]
+                    )
+                    + b"data: [DONE]\n\n"
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
 
             def do_GET(self) -> None:
                 if self.path == "/v1/models":
@@ -123,7 +299,7 @@ class StrictReplayServer:
                         self._send(409, {"error": {"message": "replay_exhausted"}})
                         return
                     step = fixture._steps[fixture._cursor]
-                    if digest != step.request_sha256:
+                    if not _matches_replay(step, request, digest):
                         self._send(
                             409,
                             {
@@ -136,9 +312,12 @@ class StrictReplayServer:
                         return
                     fixture._cursor += 1
                     response = step.response
-                self._send(200, response)
+                if request.get("stream") is True:
+                    self._send_stream(response)
+                else:
+                    self._send(200, response)
 
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._httpd = ThreadingHTTPServer((self._host, 0), Handler)
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
 
@@ -226,6 +405,107 @@ class LocalProductSystem:
         )
 
 
+class PtySession:
+    def __init__(
+        self,
+        command: list[str],
+        *,
+        env: dict[str, str],
+        diagnostic: Path | None = None,
+    ) -> None:
+        master, slave = pty.openpty()
+        self._master = master
+        self._diagnostic = diagnostic
+        self._output = bytearray()
+        self._marker_cursor = 0
+        self._closed = False
+        self.process = subprocess.Popen(
+            command,
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            env=env,
+            close_fds=True,
+            start_new_session=True,
+        )
+        os.close(slave)
+
+    @property
+    def output(self) -> str:
+        return self._output.decode(errors="replace")
+
+    @property
+    def returncode(self) -> int | None:
+        return self.process.poll()
+
+    def _persist(self) -> None:
+        if self._diagnostic is not None:
+            self._diagnostic.write_text(self.output, encoding="utf-8")
+
+    def _read_once(self, timeout: float) -> bool:
+        if self._closed:
+            return False
+        readable, _, _ = select.select([self._master], [], [], timeout)
+        if not readable:
+            return False
+        try:
+            chunk = os.read(self._master, 65536)
+        except OSError:
+            return False
+        if not chunk:
+            return False
+        self._output.extend(chunk)
+        self._persist()
+        return True
+
+    def read_until(self, marker: str, *, timeout: float) -> str:
+        encoded = marker.encode()
+        deadline = time.monotonic() + timeout
+        while True:
+            position = self._output.find(encoded, self._marker_cursor)
+            if position >= 0:
+                self._marker_cursor = position + len(encoded)
+                return self.output
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"PTY marker not observed: {marker}")
+            read = self._read_once(min(remaining, 0.1))
+            if not read and self.process.poll() is not None:
+                raise RuntimeError(
+                    f"PTY process exited before marker {marker!r}: {self.process.returncode}"
+                )
+
+    def send(self, value: str | bytes) -> None:
+        if self._closed or self.process.poll() is not None:
+            raise RuntimeError("cannot write to a closed PTY session")
+        payload = value.encode() if isinstance(value, str) else value
+        os.write(self._master, payload)
+
+    def wait(self, *, timeout: float) -> str:
+        deadline = time.monotonic() + timeout
+        while self.process.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("PTY process did not exit")
+            self._read_once(min(remaining, 0.1))
+        while self._read_once(0):
+            pass
+        self._persist()
+        return self.output
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        if self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        self.process.wait()
+        while self._read_once(0):
+            pass
+        self._persist()
+        os.close(self._master)
+        self._closed = True
+
+
 def _launcher_pty_command(
     launcher: Path,
     arguments: list[str],
@@ -234,61 +514,25 @@ def _launcher_pty_command(
     timeout: float = 20,
     diagnostic: Path | None = None,
 ) -> str:
-    master, slave = pty.openpty()
-    process = subprocess.Popen(
+    session = PtySession(
         [str(launcher), *arguments],
-        stdin=slave,
-        stdout=slave,
-        stderr=slave,
         env=env,
-        close_fds=True,
-        start_new_session=True,
+        diagnostic=diagnostic,
     )
-    os.close(slave)
-    output = bytearray()
-    deadline = time.monotonic() + timeout
-    timed_out = False
     try:
-        while process.poll() is None:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                os.killpg(process.pid, signal.SIGKILL)
-                timed_out = True
-                break
-            readable, _, _ = select.select([master], [], [], min(remaining, 0.1))
-            if readable:
-                try:
-                    output.extend(os.read(master, 65536))
-                except OSError:
-                    break
-        while True:
-            readable, _, _ = select.select([master], [], [], 0)
-            if not readable:
-                break
-            try:
-                chunk = os.read(master, 65536)
-            except OSError:
-                break
-            if not chunk:
-                break
-            output.extend(chunk)
+        try:
+            decoded = session.wait(timeout=timeout)
+        except TimeoutError as exc:
+            raise BaselineDriverError(
+                f"launcher PTY command timed out: {arguments[0]}; diagnostics preserved"
+            ) from exc
+        if session.returncode != 0:
+            raise BaselineDriverError(
+                f"launcher PTY command exited {session.returncode}: {arguments[0]}"
+            )
+        return decoded
     finally:
-        os.close(master)
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL)
-        process.wait()
-    decoded = output.decode(errors="replace")
-    if diagnostic is not None:
-        diagnostic.write_text(decoded, encoding="utf-8")
-    if timed_out:
-        raise BaselineDriverError(
-            f"launcher PTY command timed out: {arguments[0]}; diagnostics preserved"
-        )
-    if process.returncode != 0:
-        raise BaselineDriverError(
-            f"launcher PTY command exited {process.returncode}: {arguments[0]}"
-        )
-    return decoded
+        session.close()
 
 
 class ProductTrialDriver:
@@ -369,11 +613,10 @@ class ProductTrialDriver:
         os.chmod(compose_file, 0o400)
         os.chmod(env_example, 0o400)
         (home / "workspace").mkdir(mode=0o700)
-        replay_port = replay.base_url.split(":")[2].split("/")[0]
         env_text = "\n".join(
             [
                 "DECEPTICON_AUTH_PRIORITY=custom_openai_api",
-                f"CUSTOM_OPENAI_API_BASE=http://host.docker.internal:{replay_port}/v1",
+                f"CUSTOM_OPENAI_API_BASE={replay.base_url}",
                 "CUSTOM_OPENAI_API_KEY=stage0-local-replay-key-00000000",
                 "CUSTOM_OPENAI_MODEL=stage0",
                 "DECEPTICON_MODEL_OVERRIDE=custom/stage0",
@@ -470,13 +713,115 @@ class ProductTrialDriver:
                 f"launcher serve exited {completed.returncode}; diagnostics preserved"
             )
 
+    @staticmethod
+    def _quit_cli(session: PtySession) -> str:
+        session.send(b"\x1b")
+        session.read_until("Enter send", timeout=10)
+        session.send("/quit\n")
+        return session.wait(timeout=30)
+
+    def _run_cli_workload(
+        self,
+        *,
+        identity: StackIdentity,
+        nested_identity: NestedEngineIdentity,
+        child_env: dict[str, str],
+        scenario: ScenarioContract,
+        replay: StrictReplayServer,
+        diagnostic: Path,
+    ) -> dict[str, Any]:
+        api = NestedPublicApi(engine_container_id=nested_identity.container_id)
+        attach = PtySession(
+            [
+                str(self.launcher),
+                "attach",
+                identity.engagement,
+                "--no-update",
+                "--no-alt-screen",
+                "--no-mouse",
+            ],
+            env=child_env,
+            diagnostic=diagnostic / "attach.log",
+        )
+        try:
+            attach.read_until("Enter send", timeout=120)
+            attach.send(RED_WORKLOAD_PROMPT + "\n")
+            attach.read_until(scenario.expected.final_text, timeout=300)
+            red_thread = api.find_thread(engagement=identity.engagement, assistant="decepticon")
+            red_evidence = api.require_final(
+                thread=red_thread, final_text=scenario.expected.final_text
+            )
+            artifact = identity.home / "workspace" / identity.engagement / "stage0-artifact.txt"
+            if (
+                not artifact.is_file()
+                or artifact.read_text(encoding="utf-8") != scenario.expected.artifact_text
+            ):
+                raise BaselineDriverError("deterministic sandbox artifact is missing or changed")
+
+            attach.send("/mode plan\n")
+            attach.read_until("Mode: plan. The next message goes to soundwave.", timeout=30)
+            attach.send(PLAN_WORKLOAD_PROMPT + "\n")
+            attach.read_until("Continue the Stage-0 validation?", timeout=300)
+            plan_thread = api.find_thread(engagement=identity.engagement, assistant="soundwave")
+            plan_thread_id = str(plan_thread["thread_id"])
+            interrupted = api.require_interrupt(
+                thread_id=plan_thread_id,
+                tool_call_id="call-stage0-plan-question",
+            )
+            self._quit_cli(attach)
+        finally:
+            attach.close()
+
+        resume = PtySession(
+            [
+                str(self.launcher),
+                "attach",
+                identity.engagement,
+                f"--resume={plan_thread_id}",
+                "--no-update",
+                "--no-alt-screen",
+                "--no-mouse",
+            ],
+            env=child_env,
+            diagnostic=diagnostic / "resume.log",
+        )
+        try:
+            resume.read_until("Continue the Stage-0 validation?", timeout=120)
+            resume.send("1")
+            resume.read_until(scenario.expected.final_text, timeout=300)
+            self._quit_cli(resume)
+        finally:
+            resume.close()
+
+        completed_plan_thread = api.find_thread(
+            engagement=identity.engagement, assistant="soundwave"
+        )
+        plan_evidence = api.require_final(
+            thread=completed_plan_thread,
+            final_text=scenario.expected.final_text,
+        )
+        replay.assert_consumed()
+        return {
+            "red_thread_id": red_thread["thread_id"],
+            "plan_thread_id": plan_thread_id,
+            "red_state": red_evidence["state"],
+            "red_history": red_evidence["history"],
+            "interrupt": interrupted,
+            "plan_state": plan_evidence["state"],
+            "plan_history": plan_evidence["history"],
+            "artifact": str(artifact),
+            "replay_requests": replay.requests,
+        }
+
     def capture(self, request: TrialRequest):
         if self._preflight is None:
             raise BaselineDriverError("driver preflight must run before capture")
         diagnostic = request.task_root / "diagnostic"
         diagnostic.mkdir(mode=0o700)
         nested_identity = self.nested_engine.start(request.task_root, run_id=request.attempt_id)
-        replay = StrictReplayServer([])
+        replay = StrictReplayServer(
+            stage0_replay_steps(request.scenario), host=nested_identity.host_gateway
+        )
         try:
             replay.start()
             home = self._prepare_install(request, replay)
@@ -556,22 +901,24 @@ class ProductTrialDriver:
                 def startup() -> None:
                     try:
                         self._serve(identity, child_env, diagnostic)
-                        attach_output = _launcher_pty_command(
-                            self.launcher,
-                            [
-                                "attach",
-                                identity.engagement,
-                                "--no-update",
-                                "--no-alt-screen",
-                            ],
-                            child_env,
-                            timeout=30,
-                            diagnostic=diagnostic / "attach.log",
+                        try:
+                            oracles = self._run_cli_workload(
+                                identity=identity,
+                                nested_identity=nested_identity,
+                                child_env=child_env,
+                                scenario=request.scenario,
+                                replay=replay,
+                                diagnostic=diagnostic,
+                            )
+                        except (RuntimeError, TimeoutError) as exc:
+                            raise BaselineDriverError(f"product workload failed: {exc}") from exc
+                        (diagnostic / "oracles.json").write_text(
+                            json.dumps(oracles, indent=2, sort_keys=True) + "\n",
+                            encoding="utf-8",
                         )
-                        (diagnostic / "attach.log").write_text(attach_output, encoding="utf-8")
                         raise BaselineDriverError(
-                            "PRODUCT_ORACLES_NOT_IMPLEMENTED: launcher serve/attach completed; "
-                            "public API and metric oracles are the next TDD unit"
+                            "PRODUCT_METRICS_NOT_IMPLEMENTED: product behavior passed; "
+                            "ownership and phase metrics are the next TDD unit"
                         )
                     finally:
                         daemon.cleanup()

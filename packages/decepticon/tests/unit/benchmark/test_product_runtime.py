@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from benchmark.product_runtime.api import NestedPublicApi, ProductApiError
 from benchmark.product_runtime.cli import (
     DoctorError,
     SourceRevision,
@@ -27,6 +28,7 @@ from benchmark.product_runtime.contracts import (
 )
 from benchmark.product_runtime.driver import (
     ProductTrialDriver,
+    PtySession,
     ReplayStep,
     StrictReplayServer,
     _launcher_pty_command,
@@ -491,7 +493,7 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
             if command[1] == "run":
                 return self.container_id
             if command[1] == "inspect":
-                return f"{self.container_id} true stage0-test"
+                return f"{self.container_id} true stage0-test 172.17.0.1"
             if command[1] == "exec":
                 return ""
             if command[1:4] == ["--host", f"unix://{tmp_path}/socket/docker.sock", "info"]:
@@ -506,6 +508,7 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
 
     assert identity.container_id == "a" * 64
     assert identity.endpoint == f"unix://{tmp_path}/socket/docker.sock"
+    assert identity.host_gateway == "172.17.0.1"
     assert identity.data_root == tmp_path / "engine-data"
     assert identity.openshell_root == tmp_path / "openshell"
     run = docker.commands[0]
@@ -517,6 +520,61 @@ def test_nested_engine_uses_task_local_roots_and_exact_identity(tmp_path: Path) 
 
     engine.stop(identity)
     assert docker.commands[-1] == ["docker", "rm", "--force", "a" * 64]
+
+
+def test_nested_public_api_uses_engine_host_namespace_and_validates_interrupt() -> None:
+    class Docker:
+        def __init__(self) -> None:
+            self.commands: list[list[str]] = []
+
+        def run(self, command: list[str]) -> str:
+            self.commands.append(command)
+            if command[-1].endswith("/threads/search"):
+                return json.dumps(
+                    [
+                        {
+                            "thread_id": "thread-plan",
+                            "status": "interrupted",
+                            "metadata": {
+                                "engagement_name": "engagement",
+                                "assistantId": "soundwave",
+                            },
+                        }
+                    ]
+                )
+            if command[-1].endswith("/threads/thread-plan/state?subgraphs=false"):
+                return json.dumps(
+                    {
+                        "status": "interrupted",
+                        "checkpoint": {"checkpoint_id": "checkpoint-1"},
+                        "tasks": [
+                            {
+                                "interrupts": [
+                                    {
+                                        "value": {
+                                            "type": "ask_user_question",
+                                            "id": "call-stage0-plan-question",
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                    }
+                )
+            raise AssertionError(f"unexpected command: {command}")
+
+    docker = Docker()
+    api = NestedPublicApi(docker=docker, engine_container_id="a" * 64)
+    thread = api.find_thread(engagement="engagement", assistant="soundwave")
+    state = api.require_interrupt(
+        thread_id=thread["thread_id"],
+        tool_call_id="call-stage0-plan-question",
+    )
+
+    assert state["checkpoint"]["checkpoint_id"] == "checkpoint-1"
+    assert docker.commands[0][0:4] == ["docker", "exec", "a" * 64, "wget"]
+    with pytest.raises(ProductApiError, match="tool call"):
+        api.require_interrupt(thread_id="thread-plan", tool_call_id="wrong")
 
 
 def valid_metric(value: int, unit: str = "bytes") -> MetricValue:
@@ -1215,6 +1273,130 @@ def test_strict_replay_rejects_unlisted_request_without_advancing_or_fallback() 
         server.close()
 
 
+def test_strict_replay_emits_openai_sse_for_streaming_tool_calls() -> None:
+    expected = {
+        "model": "stage0",
+        "messages": [{"role": "user", "content": "fixed"}],
+        "stream": True,
+    }
+    response = {
+        "id": "stage0-tool",
+        "object": "chat.completion",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call-stage0",
+                            "type": "function",
+                            "function": {
+                                "name": "bash",
+                                "arguments": '{"command":"printf stage0-v1\\n > artifact.txt"}',
+                            },
+                        }
+                    ],
+                },
+            }
+        ],
+    }
+    server = StrictReplayServer(
+        [
+            ReplayStep(
+                request_sha256=canonical_request_sha256(expected),
+                response=response,
+            )
+        ]
+    )
+    server.start()
+    try:
+        request = urllib.request.Request(
+            server.base_url + "/chat/completions",
+            data=json.dumps(expected).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as accepted:
+            body = accepted.read().decode()
+            assert accepted.headers["Content-Type"] == "text/event-stream"
+        assert '"name":"bash"' in body
+        assert "data: [DONE]" in body
+        server.assert_consumed()
+    finally:
+        server.close()
+
+
+def test_strict_replay_matches_only_declared_stable_request_fields() -> None:
+    response = {
+        "id": "stable",
+        "object": "chat.completion",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "stop",
+                "message": {"role": "assistant", "content": "done"},
+            }
+        ],
+    }
+    server = StrictReplayServer(
+        [
+            ReplayStep(
+                user_text="fixed workload",
+                required_tools=("bash",),
+                response=response,
+            )
+        ]
+    )
+    server.start()
+    try:
+        request_payload = {
+            "model": "stage0",
+            "messages": [
+                {"role": "system", "content": "dynamic timestamp 123"},
+                {"role": "user", "content": "fixed workload"},
+            ],
+            "tools": [{"type": "function", "function": {"name": "bash", "parameters": {}}}],
+        }
+        request = urllib.request.Request(
+            server.base_url + "/chat/completions",
+            data=json.dumps(request_payload).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as accepted:
+            assert json.load(accepted) == response
+        server.assert_consumed()
+    finally:
+        server.close()
+
+
+def test_persistent_pty_session_reads_sends_and_closes_without_killing(tmp_path: Path) -> None:
+    transcript = tmp_path / "pty.log"
+    session = PtySession(
+        [
+            "/bin/sh",
+            "-c",
+            "printf READY; read first; printf ' GOT:%s' \"$first\"; read second; printf ' BYE:%s' \"$second\"",
+        ],
+        env=dict(os.environ),
+        diagnostic=transcript,
+    )
+    try:
+        assert "READY" in session.read_until("READY", timeout=2)
+        session.send("hello\n")
+        assert "GOT:hello" in session.read_until("GOT:hello", timeout=2)
+        session.send("quit\n")
+        output = session.wait(timeout=2)
+    finally:
+        session.close()
+
+    assert "BYE:quit" in output
+    assert "GOT:hello" in transcript.read_text()
+
+
 def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product_start(
     tmp_path: Path,
 ) -> None:
@@ -1228,6 +1410,7 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
                 container_id="e" * 64,
                 container_name="decepticon-stage0-engine-" + "e" * 12,
                 endpoint=f"unix://{task_root}/socket/docker.sock",
+                host_gateway="172.17.0.1",
                 data_root=task_root / "engine-data",
                 openshell_root=task_root / "openshell",
                 docker_version="29.1.5",
@@ -1304,7 +1487,7 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
         implementation=load_implementation(IMPLEMENTATION),
         scenario=load_scenario(SCENARIO),
     )
-    with pytest.raises(BaselineDriverError, match="PRODUCT_ORACLES_NOT_IMPLEMENTED"):
+    with pytest.raises(BaselineDriverError, match="product workload failed"):
         driver.capture(request)
 
     diagnostic = json.loads((task_root / "diagnostic/preflight.json").read_text())
@@ -1332,7 +1515,7 @@ def test_product_driver_runs_real_safe_preflight_slice_then_stops_before_product
     assert lifecycle["daemon_cleanup_complete"] is True
     assert lifecycle["daemon_owned_process"] is None
     assert lifecycle["shared_start_mode"] == "clients/launcher/cmd/start.go:runStartMode"
-    assert "PRODUCT_ORACLES_NOT_IMPLEMENTED" in lifecycle["blocker"]
+    assert "product workload failed" in lifecycle["blocker"]
 
 
 def stack_identity(tmp_path: Path) -> StackIdentity:

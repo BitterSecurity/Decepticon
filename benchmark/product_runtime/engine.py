@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import os
 import re
 import subprocess
@@ -45,6 +46,7 @@ class NestedEngineIdentity(BaseModel):
     container_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     container_name: str = Field(pattern=r"^decepticon-stage0-engine-[0-9a-f]{12}$")
     endpoint: str
+    host_gateway: str
     data_root: Path
     openshell_root: Path
     docker_version: str
@@ -56,6 +58,13 @@ class NestedEngineIdentity(BaseModel):
     def absolute_root(cls, value: Path) -> Path:
         if not value.is_absolute():
             raise ValueError("nested engine roots must be absolute")
+        return value
+
+    @field_validator("host_gateway")
+    @classmethod
+    def ipv4_gateway(cls, value: str) -> str:
+        if not isinstance(ipaddress.ip_address(value), ipaddress.IPv4Address):
+            raise ValueError("nested engine gateway must be IPv4")
         return value
 
 
@@ -85,20 +94,24 @@ class NestedDockerEngine:
         suffix = hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
         return f"decepticon-stage0-engine-{suffix}"
 
-    def _inspect(self, container_id: str) -> tuple[str, bool, str]:
+    def _inspect(self, container_id: str) -> tuple[str, bool, str, str]:
         output = self.docker.run(
             [
                 "docker",
                 "inspect",
                 "--format",
-                '{{.Id}} {{.State.Running}} {{index .Config.Labels "decepticon.stage0.engine"}}',
+                '{{.Id}} {{.State.Running}} {{index .Config.Labels "decepticon.stage0.engine"}} {{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}',
                 container_id,
             ]
         )
         fields = output.split()
-        if len(fields) != 3 or not re.fullmatch(r"[0-9a-f]{64}", fields[0]):
+        if len(fields) != 4 or not re.fullmatch(r"[0-9a-f]{64}", fields[0]):
             raise NestedEngineError("nested engine inspect identity is malformed")
-        return fields[0], fields[1] == "true", fields[2]
+        try:
+            ipaddress.IPv4Address(fields[3])
+        except ipaddress.AddressValueError as exc:
+            raise NestedEngineError("nested engine gateway is malformed") from exc
+        return fields[0], fields[1] == "true", fields[2], fields[3]
 
     def start(self, task_root: Path, *, run_id: str) -> NestedEngineIdentity:
         root = self._safe_root(task_root)
@@ -145,7 +158,7 @@ class NestedDockerEngine:
         container_id = self.docker.run(command)
         if not re.fullmatch(r"[0-9a-f]{64}", container_id):
             raise NestedEngineError("nested engine start returned an invalid container id")
-        inspected_id, running, label = self._inspect(container_id)
+        inspected_id, running, label, host_gateway = self._inspect(container_id)
         if inspected_id != container_id or not running or label != run_id:
             raise NestedEngineError("nested engine immutable identity did not match startup")
 
@@ -173,6 +186,7 @@ class NestedDockerEngine:
             container_id=container_id,
             container_name=name,
             endpoint=endpoint,
+            host_gateway=host_gateway,
             data_root=data_root,
             openshell_root=openshell_root,
             docker_version=version,
@@ -181,9 +195,11 @@ class NestedDockerEngine:
         )
 
     def stop(self, identity: NestedEngineIdentity) -> None:
-        container_id, running, label = self._inspect(identity.container_id)
+        container_id, running, label, host_gateway = self._inspect(identity.container_id)
         if container_id != identity.container_id or not running or label != identity.run_id:
             raise NestedEngineError("nested engine identity changed before exact cleanup")
+        if host_gateway != identity.host_gateway:
+            raise NestedEngineError("nested engine gateway changed before exact cleanup")
         removed = self.docker.run(["docker", "rm", "--force", identity.container_id])
         if removed != identity.container_id:
             raise NestedEngineError("nested engine cleanup did not confirm the exact container")
