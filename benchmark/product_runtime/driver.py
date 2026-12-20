@@ -653,6 +653,7 @@ class ProductTrialDriver:
                 "CUSTOM_OPENAI_MODEL=stage0",
                 "DECEPTICON_MODEL_OVERRIDE=custom/stage0",
                 "DECEPTICON_TELEMETRY=off",
+                "DECEPTICON_OPENSHELL_IMAGE=ghcr.io/bittersecurity/decepticon-sandbox:dev",
                 "DO_NOT_TRACK=1",
                 f"DECEPTICON_HOME={home}",
                 "LITELLM_MASTER_KEY=sk-stage0-master-0000000000000000",
