@@ -26,11 +26,11 @@ through a ready PR plus the separate mechanical changelog PR.
   one-step reconciliation is the first closed product boundary. Independent
   architecture review selected the same shape.
 - [x] Write the throughput checkpoint as four todo items.
-- [ ] Delegate code-writing to a subagent using the configured feature model
+- [x] Delegate code-writing to a subagent using the configured feature model
   with a specific scope and success criteria.
-- [ ] Verify on the matching surface. Inconclusive or wrong-surface is not a
+- [x] Verify on the matching surface. Inconclusive or wrong-surface is not a
   pass.
-- [ ] Rebase into small, ordered commits. Stack follow-ups.
+- [x] Rebase into small, ordered commits. Stack follow-ups.
 - [ ] If the design is contested, `interrogate` before shipping.
 - [ ] Run Opening a PR.
 
@@ -55,7 +55,7 @@ through a ready PR plus the separate mechanical changelog PR.
 - [x] Pick the wake mechanism. No external event exists before the PR; use task
   completion notifications and direct local command completion. PR checks use
   the repository watcher after opening.
-- [ ] Each iteration makes the smallest evidence-backed change, verifies it,
+- [x] Each iteration makes the smallest evidence-backed change, verifies it,
   commits an advance, and discards changes that do not help.
 - [ ] Address related defects through separate units and return to the exit
   predicate.
@@ -69,7 +69,7 @@ through a ready PR plus the separate mechanical changelog PR.
 - [x] Confirm `rust-anything 6.3.0` and run the obligation check. The repository
   wide detector still reports unrelated Python benchmark/application
   obligations, so this unit cannot claim the whole-app lift or zero blockers.
-- [ ] Record current-main behavior before changing the public Work route.
-- [ ] Keep the unit Rust-native and add no Python or legacy runtime fallback.
+- [x] Record current-main behavior before changing the public Work route.
+- [x] Keep the unit Rust-native and add no Python or legacy runtime fallback.
 - [ ] Update the product port map/handoff evidence after the unit lands.
 

@@ -180,3 +180,37 @@ intent. No request-time environment read is allowed.
 
 None. Update this section only when an independent review accepts a deviation
 from the saved shape and records its rationale.
+
+## Implementation evidence
+
+Implementation commits, in order:
+
+- `eaf6e3d6` records the public RED contract. The focused test returned `404`
+  for the absent admission route where `503 execution_not_configured` was
+  required.
+- `259c847b` adds the typed retry contract, trusted execution runtime, admission
+  view and authenticated POST/GET orchestration.
+- `df8c75ea` covers request ordering, exact-intent conflicts, progress, gateway
+  failure, attention, authorization expiry, GET, binding and replay behavior.
+- `c500c5e6` parses and health-checks one OpenShell endpoint at process startup,
+  shares one runtime across TCP and same-user local transports, and covers
+  concurrent convergence and invalid endpoint startup.
+- `b75cfd9b`, `86d20171` and `b08ee322` add retained-gateway HTTP verification,
+  lint-clean unconditional cleanup, and the missing-Work boundary assertion.
+
+Measured Linux verification:
+
+- `work_service_local`: 24 passed, 0 failed.
+- `work_execution_reconciliation`: 7 passed, 0 failed, 2 ignored during the
+  normal package gate.
+- retained OpenShell 0.1.12 HTTP test: 1 passed in 9.46 seconds. It admitted,
+  read, restarted with an endpoint and no image, replayed without inventory
+  change, and cleaned workspace `dw-g2qmbdzuchbe3aul` and sandbox
+  `ds-g2qmbdzuchbe3aul`; final owned inventory was zero.
+- full `decepticon-quantum-runtime` package test command exited successfully;
+  its library target reported 494 passed and 16 ignored, and every binary,
+  integration and doc-test target completed without failure.
+- all-target Clippy with `-D warnings`, formatting and `git diff --check` pass.
+
+Native Windows execution and independent exact-head reviews remain publication
+gates. No GitHub Actions result is claimed.
