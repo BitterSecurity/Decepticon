@@ -382,6 +382,62 @@ async fn execution_intent_http_fails_closed_without_configuration_or_live_author
     expired_server.abort();
 }
 
+#[tokio::test]
+async fn execution_admission_http_is_authenticated_and_reports_pending_without_a_runner() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let before = store.sandbox_reconciliation(&work_id).await.unwrap();
+    let (url, server) = serve(home.path()).await;
+    let endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        work_id.as_str(),
+        intent.id
+    );
+
+    let denied = Client::new().post(&endpoint).body("").send().await.unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(store.sandbox_reconciliation(&work_id).await.unwrap(), before);
+
+    let unavailable = client().post(&endpoint).body("").send().await.unwrap();
+    assert_eq!(unavailable.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        unavailable.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "execution_not_configured"})
+    );
+    assert_eq!(store.sandbox_reconciliation(&work_id).await.unwrap(), before);
+
+    let current = client()
+        .get(&endpoint)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(current["work_id"], work_id.as_str());
+    assert_eq!(current["intent_id"], intent.id);
+    assert_eq!(current["state"], "pending");
+    assert_eq!(current["reason_code"], serde_json::Value::Null);
+    assert!(current["created_at"].is_string());
+    assert!(current["updated_at"].is_string());
+    assert_eq!(store.sandbox_reconciliation(&work_id).await.unwrap(), before);
+    server.abort();
+}
+
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn local_transport_uses_the_same_execution_image_configuration() {
