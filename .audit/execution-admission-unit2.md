@@ -83,13 +83,24 @@ stays visible here with its rationale and accepting reviewer.
 
 ## Measured implementation status
 
-Unit 2 is GREEN on Linux at `4738977f15f1c59f40a2d4299e210e726e294c3a`.
-The RED commit is `ea37483fe0eb4e8a55d532fd376d5177a768bfa2`: the focused
-Work service test failed to compile because `ExecutionIntentView` and
-`router_with_execution_image` did not exist. The GREEN commit adds those
-public surfaces, stores `Option<PinnedSandboxImage>` in service state, passes
-the same option to TCP and OS-user local transport, and parses
-`DECEPTICON_OPENSHELL_IMAGE` once in `work_server`.
+Unit 2 is GREEN on Linux and native Windows at
+`4fdd9d37cff073bdb370a6e9028e9f38cddf23f7`. The first RED commit is
+`ea37483fe0eb4e8a55d532fd376d5177a768bfa2`: the focused Work service test
+failed to compile because `ExecutionIntentView` and
+`router_with_execution_image` did not exist. Commit
+`4738977f15f1c59f40a2d4299e210e726e294c3a` added those public interfaces,
+stored `Option<PinnedSandboxImage>` in service state, passed the same option to
+TCP and OS-user local transport, and parsed `DECEPTICON_OPENSHELL_IMAGE` once
+in `work_server`.
+
+Independent review then reproduced two transport-contract defects against the
+real server. A forbidden JSON field returned Axum's `422 text/plain` rejection
+instead of stable `400` JSON. A canonical missing Work returned `409
+needs_attention` instead of `404 not_found`. RED commit
+`c021854be6c522fe6615c78b37e46a493ef5a5c4` records both exact mismatches.
+GREEN commit `4fdd9d37cff073bdb370a6e9028e9f38cddf23f7` maps `JsonRejection` at the HTTP
+boundary and checks Work existence before configuration and the store claim.
+It does not change WorkStore semantics.
 
 Both first claim and exact replay return `200` with an identical view. This is
 the accepted status option above because the existing atomic WorkStore claim
@@ -102,14 +113,25 @@ is absent.
 Measured commands:
 
 - `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test work_service_local`
-  passed 15 tests after GREEN. This includes authentication-before-body,
-  unknown-field rejection, unconfigured no-mutation, exact replay/conflict,
+  passed 16 tests after the review correction. This includes
+  authentication-before-body, exact unknown-field JSON rejection, exact
+  missing-Work JSON rejection, unconfigured no-mutation, replay and conflict,
   expired authorization mapping, side-effect-free recovery GET, invalid binary
   configuration, and the Linux local transport configuration path.
 - `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test work_execution_intent`
   passed 14 tests, including transaction concurrency, replay, v5 migration and
   v6 integrity checks.
+- `bash scripts/dev-rust.sh --focused clippy -p decepticon-quantum-runtime --lib --bins --tests -- -D warnings`
+  passed. `cargo fmt` and `git diff --check` also passed.
+- `bash scripts/dev-rust.sh test -p decepticon-quantum-runtime` passed 489
+  library tests with 16 declared environment-dependent ignores. Every binary,
+  integration, and documentation test passed.
+- Native Windows Rust 1.100.1 passed `work_service_local` 12/12. The run loaded
+  Visual Studio 2022 Build Tools, reused
+  `C:\Users\catow\AppData\Local\decepticon-quantum-target`, used one job,
+  disabled incremental compilation and test debug information, and used
+  offline dependencies. C: had 5,760,167,936 bytes free after the run.
 
 No OpenShell client, admission route, background task or reconciliation
-scheduler was added. Native Windows and full-package gates remain for the
-integration owner; they are not claimed here.
+scheduler was added. OpenShell live behavior belongs to architecture unit 3
+and is not claimed here.
