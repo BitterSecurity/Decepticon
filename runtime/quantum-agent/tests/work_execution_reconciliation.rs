@@ -49,6 +49,22 @@ async fn serve_admission_http(
     (url, task)
 }
 
+fn exact_runtime_view(value: serde_json::Value) -> Result<WorkRuntimeView, String> {
+    let mut keys = value
+        .as_object()
+        .ok_or_else(|| "runtime response is not an object".to_owned())?
+        .keys()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    keys.sort_unstable();
+    if keys != ["binding_digest", "intent_id", "state", "work_id"] {
+        return Err(format!(
+            "runtime response exposed unexpected fields: {keys:?}"
+        ));
+    }
+    serde_json::from_value(value).map_err(|error| format!("runtime response is invalid: {error}"))
+}
+
 fn scope() -> ScopeDraft {
     let now = Utc::now();
     ScopeDraft {
@@ -990,6 +1006,13 @@ async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_r
         .expect("gateway identity")
         .into_inner();
     assert_eq!(gateway.gateway_version, "0.1.12");
+    assert!(gateway.compute_drivers.iter().any(|driver| {
+        driver.name == "docker"
+            && driver
+                .capabilities
+                .as_ref()
+                .is_some_and(|capabilities| capabilities.driver_version == "0.1.12")
+    }));
 
     let PendingWork {
         home: _home,
@@ -999,6 +1022,19 @@ async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_r
     let intent = store.execution_intent(&id).await.unwrap().unwrap();
     let claimed = claim(&store, &id).await;
     let target = WorkSandboxTarget::from_claim(&claimed).expect("live runtime target");
+    let mut initial_boundary = OpenShellWorkBoundary::new(&client);
+    let initial = initial_boundary
+        .inventory(&target)
+        .await
+        .expect("initial runtime inventory");
+    assert!(
+        initial
+            .workspaces
+            .iter()
+            .all(|workspace| workspace.name != target.workspace_name),
+        "deterministic runtime workspace already exists"
+    );
+    assert!(initial.sandboxes.is_empty());
     let headers = {
         let mut headers = reqwest::header::HeaderMap::new();
         headers.insert(
@@ -1078,9 +1114,10 @@ async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_r
             ));
         }
         let ready = ready
-            .json::<WorkRuntimeView>()
+            .json::<serde_json::Value>()
             .await
             .map_err(|error| format!("runtime ready body failed: {error}"))?;
+        let ready = exact_runtime_view(ready)?;
         if ready.state != "ready" || ready.binding_digest != binding.binding_digest {
             return Err(format!("runtime returned a foreign ready view: {ready:?}"));
         }
@@ -1144,9 +1181,10 @@ async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_r
             ));
         }
         let replay = replay
-            .json::<WorkRuntimeView>()
+            .json::<serde_json::Value>()
             .await
             .map_err(|error| format!("runtime restart body failed: {error}"))?;
+        let replay = exact_runtime_view(replay)?;
         if replay != ready {
             return Err("runtime restart changed the ready receipt".into());
         }

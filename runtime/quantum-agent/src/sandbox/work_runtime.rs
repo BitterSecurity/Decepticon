@@ -167,6 +167,10 @@ impl WorkRuntimeBinding {
         self.daemon.clone()
     }
 
+    pub fn managed_identity(&self) -> &ManagedDaemonIdentity {
+        &self.identity
+    }
+
     async fn health(&self) -> Result<(), RuntimeAttachError> {
         self.source.current().await?;
         guarded_daemon_health(&self.transport, &self.identity).await

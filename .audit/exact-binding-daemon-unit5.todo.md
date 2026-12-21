@@ -51,6 +51,12 @@
   configuration, reattaches and cleans exact resources, but `--no-run` fails
   with two `E0599` errors because `WorkRuntimeBinding` has no read-only managed
   identity accessor to prove PID/start reuse without exposing it over HTTP.
+  The GREEN adds only a borrowed read-only registry-binding accessor for this
+  process identity; the HTTP response remains limited to Work, intent, binding
+  digest and state. The integration target now compiles, its non-live tests
+  pass 7/7 with three retained-gateway tests ignored, targeted Clippy passes
+  with warnings denied, and formatting/diff checks pass. The live invocation
+  itself remains an integration-owner gate.
 - [ ] Pass native Windows store/service gates.
 - [ ] Pass full package, all-target Clippy, formatting and diff checks. Linux
   is complete (646 passed, 23 ignored); parent-owned Windows and retained
