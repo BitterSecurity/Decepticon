@@ -5,17 +5,48 @@ use decepticon_quantum_runtime::sandbox::work_reconciliation::{
     ReconcileRetryReason, WorkSandboxBoundary, WorkSandboxInventory, WorkSandboxTarget,
     reconcile_once,
 };
+use decepticon_quantum_runtime::work_service::{
+    ReconciliationRunner, SandboxAdmissionView, WorkExecutionRuntime,
+};
 use decepticon_quantum_runtime::work_store::{
     ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBinding,
     SandboxBindingInput, SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft,
     StartExecution, WorkId, WorkStore, WorkStoreError,
 };
 use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient, raw};
+use reqwest::StatusCode;
 use sqlx::SqlitePool;
 use std::collections::{HashMap, VecDeque};
+use std::net::Ipv4Addr;
+use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
+use tokio::task::JoinHandle;
 
 const IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const HTTP_SECRET: [u8; 32] = [0x55; 32];
+
+async fn serve_admission_http(
+    store: WorkStore,
+    execution: WorkExecutionRuntime,
+) -> (String, JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("bind admission HTTP");
+    let url = format!("http://{}", listener.local_addr().expect("HTTP address"));
+    let task = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            decepticon_quantum_runtime::work_service::router_with_execution_runtime(
+                store,
+                HTTP_SECRET,
+                execution,
+            ),
+        )
+        .await
+        .expect("serve admission HTTP");
+    });
+    (url, task)
+}
 
 fn scope() -> ScopeDraft {
     let now = Utc::now();
@@ -749,6 +780,182 @@ async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() 
     let binding = result.expect("live create, verify, bind and replay");
     println!(
         "live reconciliation workspace={} workspace_id={} sandbox={} sandbox_id={} elapsed_ms={} final_owned_inventory=0",
+        binding.workspace_name,
+        binding.workspace_id,
+        binding.sandbox_name,
+        binding.sandbox_id,
+        started.elapsed().as_millis()
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
+async fn live_http_admission_restarts_replays_and_cleans_owned_resources() {
+    assert_eq!(
+        std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
+        Ok("1"),
+        "set DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST=1"
+    );
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .expect("connect retained OpenShell gateway");
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work_with_image(&image).await;
+    let intent = store.execution_intent(&id).await.unwrap().unwrap();
+    let target = Arc::new(std::sync::Mutex::new(None::<WorkSandboxTarget>));
+    let runner: ReconciliationRunner = Arc::new({
+        let client = client.clone();
+        let target = target.clone();
+        move |store, claim| {
+            let client = client.clone();
+            let target = target.clone();
+            Box::pin(async move {
+                let expected = WorkSandboxTarget::from_claim(&claim)?;
+                *target.lock().expect("target lock") = Some(expected);
+                let mut boundary = OpenShellWorkBoundary::new(&client);
+                reconcile_once(&store, &claim, &mut boundary).await
+            })
+        }
+    });
+    let (url, server) =
+        serve_admission_http(store.clone(), WorkExecutionRuntime::new(None, Some(runner))).await;
+    let admission = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        id.as_str(),
+        intent.id
+    );
+    let http = reqwest::Client::builder()
+        .no_proxy()
+        .default_headers({
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert(
+                "x-decepticon-work-auth",
+                data_encoding::HEXLOWER
+                    .encode(&HTTP_SECRET)
+                    .parse()
+                    .unwrap(),
+            );
+            headers
+        })
+        .build()
+        .unwrap();
+    let started = Instant::now();
+    let result: Result<(SandboxBinding, WorkSandboxTarget), String> = async {
+        let deadline = Instant::now() + StdDuration::from_secs(180);
+        let admitted = loop {
+            let response = http
+                .post(&admission)
+                .body("")
+                .send()
+                .await
+                .map_err(|error| format!("HTTP admission failed: {error}"))?;
+            match response.status() {
+                StatusCode::OK => {
+                    break response
+                        .json::<SandboxAdmissionView>()
+                        .await
+                        .map_err(|error| format!("admission response failed: {error}"))?;
+                }
+                StatusCode::ACCEPTED | StatusCode::SERVICE_UNAVAILABLE
+                    if Instant::now() < deadline =>
+                {
+                    tokio::time::sleep(StdDuration::from_millis(500)).await;
+                }
+                status => {
+                    let body = response.text().await.unwrap_or_default();
+                    return Err(format!("HTTP admission stopped at {status}: {body}"));
+                }
+            }
+        };
+        if admitted.state != "admitted" {
+            return Err(format!("HTTP admission returned {}", admitted.state));
+        }
+        let current = http
+            .get(&admission)
+            .send()
+            .await
+            .map_err(|error| format!("HTTP admission GET failed: {error}"))?
+            .error_for_status()
+            .map_err(|error| format!("HTTP admission GET status failed: {error}"))?
+            .json::<SandboxAdmissionView>()
+            .await
+            .map_err(|error| format!("HTTP admission GET body failed: {error}"))?;
+        if current != admitted {
+            return Err("HTTP GET did not return the admitted receipt".into());
+        }
+        let binding = store
+            .sandbox_binding(&id)
+            .await
+            .map_err(|error| format!("binding read failed: {error}"))?
+            .ok_or_else(|| "admitted HTTP state has no binding".to_owned())?;
+        let target = target
+            .lock()
+            .expect("target lock")
+            .clone()
+            .ok_or_else(|| "HTTP runner did not capture its exact target".to_owned())?;
+        let mut boundary = OpenShellWorkBoundary::new(&client);
+        let before_restart = boundary
+            .inventory(&target)
+            .await
+            .map_err(|error| format!("pre-restart inventory failed: {error:?}"))?;
+        server.abort();
+        let (restart_url, restart_server) = serve_admission_http(
+            store.clone(),
+            WorkExecutionRuntime::from_openshell(None, client.clone()),
+        )
+        .await;
+        let restart_admission = format!(
+            "{restart_url}/v1/works/{}/execution-intents/{}/admission",
+            id.as_str(),
+            intent.id
+        );
+        let replay = http
+            .post(restart_admission)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("restart replay failed: {error}"))?;
+        if replay.status() != StatusCode::OK {
+            return Err(format!("restart replay returned {}", replay.status()));
+        }
+        let replay = replay
+            .json::<SandboxAdmissionView>()
+            .await
+            .map_err(|error| format!("restart replay body failed: {error}"))?;
+        restart_server.abort();
+        if replay != admitted {
+            return Err("restart replay changed the admission receipt".into());
+        }
+        let mut boundary = OpenShellWorkBoundary::new(&client);
+        let after_restart = boundary
+            .inventory(&target)
+            .await
+            .map_err(|error| format!("post-restart inventory failed: {error:?}"))?;
+        if after_restart != before_restart {
+            return Err("restart replay changed owned inventory".into());
+        }
+        Ok((binding, target))
+    }
+    .await;
+    server.abort();
+
+    let captured = target.lock().expect("target lock").clone();
+    let binding = result.as_ref().ok().map(|(binding, _)| binding);
+    if let Some(target) = captured.as_ref() {
+        if let Err(error) = cleanup_live_owned(&client, target, binding).await {
+            panic!("live HTTP cleanup failed after {result:?}: {error}");
+        }
+    }
+    let (binding, _target) = result.expect("live HTTP create, bind, restart and replay");
+    println!(
+        "live HTTP reconciliation workspace={} workspace_id={} sandbox={} sandbox_id={} elapsed_ms={} final_owned_inventory=0",
         binding.workspace_name,
         binding.workspace_id,
         binding.sandbox_name,
