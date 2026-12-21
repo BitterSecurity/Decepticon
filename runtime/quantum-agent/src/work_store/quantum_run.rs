@@ -873,6 +873,16 @@ fn validate_checkpoint_component(value: &str) -> RunResult<()> {
     }
 }
 
+fn validate_stored_checkpoint_component(value: &str, label: &str) -> Result<()> {
+    if value.is_empty() || value.len() > 512 || value.chars().any(char::is_control) {
+        Err(WorkStoreError::InvalidStoredState(format!(
+            "invalid stored {label}"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
 async fn update_active_run(
     transaction: &mut Transaction<'_, Sqlite>,
     run: &QuantumRun,
@@ -1042,6 +1052,14 @@ fn checkpoint_from_row(row: &SqliteRow) -> Result<QuantumCheckpointReceipt> {
             ));
         }
     };
+    let checkpoint_namespace: String = row.try_get("checkpoint_namespace")?;
+    let checkpoint_id: String = row.try_get("checkpoint_id")?;
+    validate_stored_checkpoint_component(&checkpoint_namespace, "checkpoint namespace")?;
+    validate_stored_checkpoint_component(&checkpoint_id, "checkpoint ID")?;
+    if let Some((namespace, id)) = &parent {
+        validate_stored_checkpoint_component(namespace, "parent checkpoint namespace")?;
+        validate_stored_checkpoint_component(id, "parent checkpoint ID")?;
+    }
     let checkpoint_map_json: String = row.try_get("checkpoint_map_json")?;
     let parsed: Value = serde_json::from_str(&checkpoint_map_json).map_err(|_| {
         WorkStoreError::InvalidStoredState("invalid checkpoint configuration JSON".into())
@@ -1057,8 +1075,8 @@ fn checkpoint_from_row(row: &SqliteRow) -> Result<QuantumCheckpointReceipt> {
     }
     Ok(QuantumCheckpointReceipt {
         run_id: row.try_get::<String, _>("run_id")?.parse()?,
-        checkpoint_namespace: row.try_get("checkpoint_namespace")?,
-        checkpoint_id: row.try_get("checkpoint_id")?,
+        checkpoint_namespace,
+        checkpoint_id,
         attempt_id: row.try_get::<String, _>("attempt_id")?.parse()?,
         parent,
         saver_kind: row.try_get("saver_kind")?,
@@ -1306,12 +1324,25 @@ fn take_cancel_marker<'a>(
     Ok(event)
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum AttemptSuccessor {
+    Retry,
+    Resume((String, String)),
+    Forbidden,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct ValidatedAttemptLifecycle {
+    successor: AttemptSuccessor,
+    selected_checkpoint: Option<(String, String)>,
+}
+
 fn validate_attempt_lifecycle(
     run: &QuantumRun,
     attempt: &QuantumAttempt,
     events: &[QuantumEvent],
     is_latest: bool,
-) -> Result<()> {
+) -> Result<ValidatedAttemptLifecycle> {
     let mut index = 0;
     let claimed = take_lifecycle_event(events, &mut index, QuantumEventKind::AttemptClaimed)?;
     if claimed.payload
@@ -1332,7 +1363,10 @@ fn validate_attempt_lifecycle(
                 "claimed quantum attempt has extra events",
             ));
         }
-        return Ok(());
+        return Ok(ValidatedAttemptLifecycle {
+            successor: AttemptSuccessor::Forbidden,
+            selected_checkpoint: None,
+        });
     }
     if attempt.state == QuantumAttemptState::FailedBeforeDispatch {
         let failed =
@@ -1343,20 +1377,30 @@ fn validate_attempt_lifecycle(
                 "quantum failure timestamp does not match its attempt",
             ));
         }
-        if index < events.len() {
+        let closed = if index < events.len() {
             let unknown =
                 take_lifecycle_event(events, &mut index, QuantumEventKind::OutcomeUnknown)?;
             validate_reason_event(unknown, "reason")?;
             if !is_latest || run.state != QuantumRunState::OutcomeUnknown {
                 return Err(invalid_lifecycle("quantum pre-dispatch close is invalid"));
             }
-        }
+            true
+        } else {
+            false
+        };
         if index != events.len() {
             return Err(invalid_lifecycle(
                 "quantum pre-dispatch lifecycle has extra events",
             ));
         }
-        return Ok(());
+        return Ok(ValidatedAttemptLifecycle {
+            successor: if closed {
+                AttemptSuccessor::Forbidden
+            } else {
+                AttemptSuccessor::Retry
+            },
+            selected_checkpoint: None,
+        });
     }
 
     let dispatched = take_lifecycle_event(events, &mut index, QuantumEventKind::AttemptDispatched)?;
@@ -1374,6 +1418,7 @@ fn validate_attempt_lifecycle(
         index += 1;
     }
 
+    let mut selected_checkpoint = None;
     let finished = match attempt.state {
         QuantumAttemptState::Dispatched => None,
         QuantumAttemptState::Completed => {
@@ -1399,6 +1444,10 @@ fn validate_attempt_lifecycle(
             {
                 return Err(invalid_lifecycle("quantum pause payload is invalid"));
             }
+            selected_checkpoint = Some((
+                payload["checkpoint_namespace"].as_str().unwrap().to_owned(),
+                payload["checkpoint_id"].as_str().unwrap().to_owned(),
+            ));
             Some(event)
         }
         QuantumAttemptState::FailedAfterDispatch => {
@@ -1439,19 +1488,34 @@ fn validate_attempt_lifecycle(
             "quantum finish timestamp does not match its attempt",
         ));
     }
-    if attempt.state == QuantumAttemptState::Paused && index < events.len() {
+    let paused_closed = if attempt.state == QuantumAttemptState::Paused && index < events.len() {
         let unknown = take_lifecycle_event(events, &mut index, QuantumEventKind::OutcomeUnknown)?;
         validate_reason_event(unknown, "reason")?;
         if !is_latest || run.state != QuantumRunState::OutcomeUnknown {
             return Err(invalid_lifecycle("quantum paused close is invalid"));
         }
-    }
+        true
+    } else {
+        false
+    };
     if index != events.len() {
         return Err(invalid_lifecycle(
             "quantum attempt has events after its terminal state",
         ));
     }
-    Ok(())
+    let successor = if attempt.state == QuantumAttemptState::Paused && !paused_closed {
+        AttemptSuccessor::Resume(
+            selected_checkpoint
+                .clone()
+                .ok_or_else(|| invalid_lifecycle("quantum pause checkpoint is missing"))?,
+        )
+    } else {
+        AttemptSuccessor::Forbidden
+    };
+    Ok(ValidatedAttemptLifecycle {
+        successor,
+        selected_checkpoint,
+    })
 }
 
 pub(super) async fn verify_stored_quantum_ledger(
@@ -1541,6 +1605,7 @@ async fn verify_quantum_run_ledger(
         ));
     }
     let mut event_index = 0;
+    let mut validated_attempts: Vec<ValidatedAttemptLifecycle> = Vec::with_capacity(attempts.len());
     for (attempt_index, attempt) in attempts.iter().enumerate() {
         let first = event_index;
         while events
@@ -1554,12 +1619,32 @@ async fn verify_quantum_run_ledger(
                 "quantum attempt is missing its contiguous event range",
             ));
         }
-        validate_attempt_lifecycle(
+        let lifecycle = validate_attempt_lifecycle(
             run,
             attempt,
             &events[first..event_index],
             attempt_index + 1 == attempts.len(),
         )?;
+        if attempt_index == 0 {
+            if attempt.operation != QuantumAttemptOperation::Start {
+                return Err(invalid_lifecycle("first quantum attempt is not Start"));
+            }
+        } else {
+            let predecessor = &validated_attempts[attempt_index - 1];
+            let valid = match (&predecessor.successor, attempt.operation) {
+                (AttemptSuccessor::Retry, QuantumAttemptOperation::Retry) => true,
+                (AttemptSuccessor::Resume(selected), QuantumAttemptOperation::Resume) => {
+                    attempt.resume_checkpoint.as_ref() == Some(selected)
+                }
+                _ => false,
+            };
+            if !valid {
+                return Err(invalid_lifecycle(
+                    "quantum attempt operation is invalid for its predecessor",
+                ));
+            }
+        }
+        validated_attempts.push(lifecycle);
     }
     if event_index != events.len() {
         return Err(invalid_lifecycle(
@@ -1594,6 +1679,17 @@ async fn verify_quantum_run_ledger(
         return Err(WorkStoreError::InvalidStoredState(
             "quantum run state contradicts its latest attempt".into(),
         ));
+    }
+    if run.state == QuantumRunState::Paused {
+        let selected = validated_attempts
+            .last()
+            .and_then(|validated| validated.selected_checkpoint.as_ref())
+            .ok_or_else(|| invalid_lifecycle("paused quantum run has no selected checkpoint"))?;
+        if run.resume_checkpoint.as_ref() != Some(selected) {
+            return Err(invalid_lifecycle(
+                "paused quantum run pointer differs from its pause event",
+            ));
+        }
     }
     let checkpoint_rows = sqlx::query(
         "SELECT run_id, checkpoint_namespace, checkpoint_id, attempt_id, \
