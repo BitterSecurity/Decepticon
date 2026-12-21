@@ -83,7 +83,7 @@ work_store: 18 passed; 0 failed
 
 The Linux-only RoE mode/symlink cases account for the platform test-count difference. C: had 5,412,274,176 bytes free after the verified run. The retained shared target is the latest verified native artifact; no cache or source was removed.
 
-The Distribution parser changed after that native run. This correction makes no native-Windows claim; the parent will rerun the native gate on the corrected exact head.
+After the Distribution parser correction, native Windows was rerun on exact code head `99376846` with the same controlled environment. The retained dependencies reduced compilation to 1 minute 11 seconds; `work_execution_intent` passed 13/13, `work_roe` passed 6/6, and `work_store` passed 18/18. C: had 5,446,176,768 bytes free after this final verified run.
 
 `--focused clippy` is not a supported build-slot mode and exited 2 with `--focused requires a limited debug build.` The non-focused command above acquired the shared slot and passed.
 
