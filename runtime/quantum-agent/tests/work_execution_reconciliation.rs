@@ -948,10 +948,10 @@ async fn live_http_admission_restarts_replays_and_cleans_owned_resources() {
 
     let captured = target.lock().expect("target lock").clone();
     let binding = result.as_ref().ok().map(|(binding, _)| binding);
-    if let Some(target) = captured.as_ref() {
-        if let Err(error) = cleanup_live_owned(&client, target, binding).await {
-            panic!("live HTTP cleanup failed after {result:?}: {error}");
-        }
+    if let Some(target) = captured.as_ref()
+        && let Err(error) = cleanup_live_owned(&client, target, binding).await
+    {
+        panic!("live HTTP cleanup failed after {result:?}: {error}");
     }
     let (binding, _target) = result.expect("live HTTP create, bind, restart and replay");
     println!(
