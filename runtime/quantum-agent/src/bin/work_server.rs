@@ -7,12 +7,13 @@ use std::{
 };
 
 #[cfg(any(target_os = "linux", windows))]
-use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local};
+use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local_with_execution_runtime};
 use decepticon_quantum_runtime::{
     work_intake::IntakeEngine,
-    work_service,
+    work_service::{self, WorkExecutionRuntime},
     work_store::{PinnedSandboxImage, WorkStore},
 };
+use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
 
 fn sandbox_image_from_env() -> Result<Option<PinnedSandboxImage>, Box<dyn std::error::Error>> {
     match std::env::var("DECEPTICON_OPENSHELL_IMAGE") {
@@ -25,6 +26,42 @@ fn sandbox_image_from_env() -> Result<Option<PinnedSandboxImage>, Box<dyn std::e
             Err("DECEPTICON_OPENSHELL_IMAGE must be valid UTF-8".into())
         }
     }
+}
+
+fn openshell_endpoint_from_env() -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let endpoint = match std::env::var("DECEPTICON_OPENSHELL_ENDPOINT") {
+        Ok(value) => value.trim().to_owned(),
+        Err(std::env::VarError::NotPresent) => return Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            return Err("DECEPTICON_OPENSHELL_ENDPOINT must be valid UTF-8".into());
+        }
+    };
+    if endpoint.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(if endpoint.contains("://") {
+        endpoint
+    } else {
+        format!("http://{endpoint}")
+    }))
+}
+
+async fn execution_runtime_from_env() -> Result<WorkExecutionRuntime, Box<dyn std::error::Error>> {
+    let sandbox_image = sandbox_image_from_env()?;
+    let Some(endpoint) = openshell_endpoint_from_env()? else {
+        return Ok(WorkExecutionRuntime::new(sandbox_image, None));
+    };
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
+    let health = client
+        .health()
+        .await
+        .map_err(|error| format!("OpenShell gateway health request failed: {error}"))?;
+    if health.status != ServiceStatus::Healthy {
+        return Err(format!("OpenShell gateway is not healthy: {:?}", health.status).into());
+    }
+    Ok(WorkExecutionRuntime::from_openshell(sandbox_image, client))
 }
 
 #[tokio::main]
@@ -61,7 +98,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !home.is_absolute() {
         return Err("absolute home required".into());
     }
-    let sandbox_image = sandbox_image_from_env()?;
+    let execution = execution_runtime_from_env().await?;
     let mut secret = [0u8; 32];
     let mut stdin = std::io::stdin().lock();
     stdin.read_exact(&mut secret)?;
@@ -92,23 +129,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             tokio::try_join!(
                 axum::serve(
                     listener,
-                    work_service::router_with_intake_and_execution_image(
+                    work_service::router_with_intake_and_execution_runtime(
                         store,
                         secret,
                         intake.clone(),
-                        sandbox_image.clone(),
+                        execution.clone(),
                     )
                 ),
-                serve_local(local, local_store, Some(intake.clone()), sandbox_image),
+                serve_local_with_execution_runtime(
+                    local,
+                    local_store,
+                    Some(intake.clone()),
+                    execution,
+                ),
             )?;
         } else {
             axum::serve(
                 listener,
-                work_service::router_with_intake_and_execution_image(
+                work_service::router_with_intake_and_execution_runtime(
                     store,
                     secret,
                     intake.clone(),
-                    sandbox_image,
+                    execution,
                 ),
             )
             .await?;
@@ -117,7 +159,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(any(target_os = "linux", windows)))]
     axum::serve(
         listener,
-        work_service::router_with_intake_and_execution_image(store, secret, intake, sandbox_image),
+        work_service::router_with_intake_and_execution_runtime(store, secret, intake, execution),
     )
     .await?;
     Ok(())

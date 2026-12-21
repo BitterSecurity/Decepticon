@@ -710,6 +710,81 @@ async fn execution_admission_binds_once_and_replays_without_a_runner() {
 }
 
 #[tokio::test]
+async fn concurrent_execution_admission_posts_converge_on_one_binding() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let barrier = Arc::new(tokio::sync::Barrier::new(2));
+    let execution = WorkExecutionRuntime::new(
+        None,
+        Some(runner({
+            let calls = calls.clone();
+            let barrier = barrier.clone();
+            move |store, claim| {
+                let calls = calls.clone();
+                let barrier = barrier.clone();
+                Box::pin(async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    barrier.wait().await;
+                    let (workspace_name, sandbox_name) = claim.resource_names();
+                    let binding = store
+                        .commit_sandbox_binding(
+                            &claim,
+                            &SandboxBindingInput {
+                                workspace_id: "workspace-concurrent".into(),
+                                workspace_name,
+                                sandbox_id: "sandbox-concurrent".into(),
+                                sandbox_name,
+                                runtime_generation: "generation-concurrent".into(),
+                                effective_policy_version: 1,
+                                effective_policy_sha256: claim.intent.policy_sha256.clone(),
+                                image_evidence: Some(claim.intent.sandbox_image.as_str().into()),
+                            },
+                        )
+                        .await?;
+                    Ok(ReconcileOutcome::Bound(Box::new(binding)))
+                })
+            }
+        })),
+    );
+    let (url, server) = serve_with_execution_runtime(store.clone(), execution).await;
+    let endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        work_id.as_str(),
+        intent.id
+    );
+    let first = client().post(&endpoint).body("").send();
+    let second = client().post(&endpoint).body("").send();
+    let (first, second) = tokio::join!(first, second);
+    assert_eq!(first.unwrap().status(), StatusCode::OK);
+    assert_eq!(second.unwrap().status(), StatusCode::OK);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert!(store.sandbox_binding(&work_id).await.unwrap().is_some());
+    assert_eq!(
+        store
+            .sandbox_reconciliation(&work_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        decepticon_quantum_runtime::work_store::SandboxReconciliationState::Admitted
+    );
+    server.abort();
+}
+
+#[tokio::test]
 async fn execution_admission_maps_attention_and_expired_authorization() {
     for (is_attention, status, code) in [
         (true, StatusCode::CONFLICT, "needs_attention"),
@@ -815,6 +890,65 @@ async fn local_transport_uses_the_same_execution_image_configuration() {
     server.abort();
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn local_transport_uses_the_same_reconciliation_runtime() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let listener = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
+        .await
+        .unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let execution = WorkExecutionRuntime::new(
+        None,
+        Some(runner(|_store, _claim| {
+            Box::pin(async {
+                Ok(ReconcileOutcome::Retryable(
+                    ReconcileRetryReason::SandboxNotReady,
+                ))
+            })
+        })),
+    );
+    let server = tokio::spawn(async move {
+        decepticon_quantum_runtime::local_attach::serve_local_with_execution_runtime(
+            listener, store, None, execution,
+        )
+        .await
+        .unwrap();
+    });
+    let admitted = Client::builder()
+        .unix_socket(socket)
+        .build()
+        .unwrap()
+        .post(format!(
+            "http://localhost/v1/works/{}/execution-intents/{}/admission",
+            work_id.as_str(),
+            intent.id
+        ))
+        .body("")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(admitted.status(), StatusCode::ACCEPTED);
+    assert_eq!(
+        admitted.json::<SandboxAdmissionView>().await.unwrap().state,
+        "reconciling"
+    );
+    server.abort();
+}
+
 #[test]
 fn binary_rejects_nonempty_invalid_execution_image_configuration() {
     let home = tempfile::tempdir().unwrap();
@@ -830,6 +964,23 @@ fn binary_rejects_nonempty_invalid_execution_image_configuration() {
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("DECEPTICON_OPENSHELL_IMAGE"));
+}
+
+#[test]
+fn binary_rejects_nonempty_invalid_openshell_endpoint_configuration() {
+    let home = tempfile::tempdir().unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .env("DECEPTICON_OPENSHELL_ENDPOINT", "http://[")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("OpenShell gateway connection"));
 }
 
 #[tokio::test]
