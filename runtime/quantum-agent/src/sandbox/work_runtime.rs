@@ -216,6 +216,16 @@ where
             .map(|(_, cell)| cell.clone())
     }
 
+    async fn matching(&self, predicate: impl Fn(&K) -> bool) -> Vec<(K, Arc<SharedCell<V, E>>)> {
+        self.entries
+            .lock()
+            .await
+            .iter()
+            .filter(|(key, _)| predicate(key))
+            .map(|(key, cell)| (key.clone(), cell.clone()))
+            .collect()
+    }
+
     async fn remove_exact(&self, key: &K, cell: &Arc<SharedCell<V, E>>) {
         let mut entries = self.entries.lock().await;
         if entries
@@ -247,10 +257,22 @@ impl WorkRuntimeRegistry {
         work_id: &WorkId,
         intent_id: &str,
     ) -> Result<Arc<WorkRuntimeBinding>, RuntimeAttachError> {
-        let authorization = self
+        let authorization = match self
             .store
             .bound_sandbox_authorization(work_id, intent_id)
-            .await?;
+            .await
+        {
+            Ok(authorization) => authorization,
+            Err(
+                error @ (RuntimeAttachError::Missing(_)
+                | RuntimeAttachError::Conflict(_)
+                | RuntimeAttachError::AuthorizationNotLive),
+            ) => {
+                self.evict_identity(work_id, intent_id).await;
+                return Err(error);
+            }
+            Err(error) => return Err(error),
+        };
         let key = WorkRuntimeKey::from_authorization(&authorization);
         let (cell, was_present) = self.entries.cell(&key).await;
         let result = cell
@@ -346,6 +368,19 @@ impl WorkRuntimeRegistry {
             ));
         }
         Ok(binding)
+    }
+
+    async fn evict_identity(&self, work_id: &WorkId, intent_id: &str) {
+        let matching = self
+            .entries
+            .matching(|key| key.work_id == *work_id && key.intent_id == intent_id)
+            .await;
+        for (key, cell) in matching {
+            self.entries.remove_exact(&key, &cell).await;
+            if let Some(Ok(binding)) = cell.get() {
+                binding.close();
+            }
+        }
     }
 }
 

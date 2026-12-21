@@ -41,7 +41,10 @@
   service rerun passed 26/26; the package gate passed 646 tests with 23
   environment-gated tests ignored. All-target Clippy with warnings denied,
   rustfmt check and `git diff --check` pass. The final registry-only rerun
-  passed 2/2 after the test-lint cleanup.
+  passed 2/2 after the test-lint cleanup. Final self-review added a second
+  authority check after raw-client acquisition and exact-cell eviction on an
+  expired/changed initial snapshot; lib Clippy, registry 2/2 and guarded-exec
+  precedence 1/1 pass after those changes.
 - [ ] Pass retained-gateway restart/reattach verification with zero owned
   inventory.
 - [ ] Pass native Windows store/service gates.

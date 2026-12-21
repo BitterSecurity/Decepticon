@@ -248,12 +248,13 @@ impl OpenShellTransport {
         execution_timeout: Duration,
         output_limit: usize,
     ) -> Result<GuardedExecResult, RuntimeAttachError> {
-        let admission = self.check_work_admission().await?;
+        self.check_work_admission().await?;
         let mut grpc = self
             .client
             .raw_grpc_fresh()
             .await
             .map_err(|_| RuntimeAttachError::GatewayUnavailable)?;
+        let admission = self.check_work_admission().await?;
         // The SDK's high-level exec retries Unauthenticated once. Use the raw
         // authenticated gRPC client for a single attempt: a mutating bridge
         // command may already have run when its stream fails.
