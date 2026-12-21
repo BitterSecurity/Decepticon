@@ -693,6 +693,28 @@ async fn execution_admission_binds_once_and_replays_without_a_runner() {
     let admitted = admitted.json::<SandboxAdmissionView>().await.unwrap();
     assert_eq!(admitted.state, "admitted");
     let binding = store.sandbox_binding(&work_id).await.unwrap().unwrap();
+    let runtime_endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/runtime",
+        work_id.as_str(),
+        intent.id
+    );
+    let unattached = client()
+        .post(&runtime_endpoint)
+        .body("")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unattached.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        unattached.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "execution_not_configured"})
+    );
+    let current = client().get(&runtime_endpoint).send().await.unwrap();
+    assert_eq!(current.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        current.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "runtime_not_attached"})
+    );
     server.abort();
 
     let (url, replay_server) =

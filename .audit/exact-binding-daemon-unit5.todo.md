@@ -17,8 +17,14 @@
   Unit 4 hashes or shared dependency caches.
 - [x] Re-run the pre-change daemon, transport and WorkStore authorization
   baselines: 1, 9 and 5 focused tests passed.
-- [ ] Commit the accepted architecture before production code.
-- [ ] Record failing public HTTP, WorkStore, registry and command-guard tests.
+- [x] Commit the accepted architecture before production code (`67ee6528`).
+- [x] Record the first failing public HTTP and WorkStore contract tests:
+  `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime
+  effective_authorization_components_preserve_blackout_boundaries -- --exact`
+  failed before production edits with four `E0425` errors because the effective
+  authorization component function did not exist. The same RED commit adds
+  runtime-route assertions; the route is absent at this point.
+- [ ] Record failing registry and command-guard tests.
 - [ ] Implement bound authorization, exact runtime verification, registry,
   guarded daemon/transport and authenticated runtime routes.
 - [ ] Pass focused Linux behavior and lint gates.

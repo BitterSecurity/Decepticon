@@ -836,6 +836,51 @@ mod tests {
             ));
         }
     }
+
+    #[test]
+    fn effective_authorization_components_preserve_blackout_boundaries() {
+        let at = |hour, minute| {
+            Utc.with_ymd_and_hms(2026, 12, 21, hour, minute, 0)
+                .unwrap()
+        };
+        let bytes = document(
+            &format!(
+                r#"[["{}","{}"],["{}","{}"],["{}","{}"]]"#,
+                at(0, 0).to_rfc3339(),
+                at(4, 0).to_rfc3339(),
+                at(3, 0).to_rfc3339(),
+                at(7, 0).to_rfc3339(),
+                at(7, 0).to_rfc3339(),
+                at(10, 0).to_rfc3339(),
+            ),
+            &format!(
+                r#"[["{}","{}"],["{}","{}"],["{}","{}"]]"#,
+                at(4, 0).to_rfc3339(),
+                at(4, 30).to_rfc3339(),
+                at(4, 15).to_rfc3339(),
+                at(5, 0).to_rfc3339(),
+                at(5, 0).to_rfc3339(),
+                at(5, 30).to_rfc3339(),
+            ),
+        );
+
+        assert_eq!(
+            effective_authorization_component(&bytes, at(3, 30)).unwrap(),
+            (at(0, 0), at(4, 0))
+        );
+        assert!(matches!(
+            effective_authorization_component(&bytes, at(4, 0)),
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+        assert_eq!(
+            effective_authorization_component(&bytes, at(5, 30)).unwrap(),
+            (at(5, 30), at(10, 0))
+        );
+        assert!(matches!(
+            effective_authorization_component(&bytes, at(10, 0)),
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+    }
 }
 
 impl WorkStore {
