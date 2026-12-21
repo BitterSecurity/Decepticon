@@ -171,12 +171,12 @@ async fn intent_claim_rejects_changed_replay_competing_request_and_stale_approva
 
     drop(store);
     let second = WorkStore::open(home.path()).await.unwrap();
-    assert!(matches!(
+    assert!(
         second
             .claim_execution_intent(&id, &start, &image(NEXT_IMAGE))
-            .await,
-        Ok(_)
-    ));
+            .await
+            .is_ok()
+    );
 }
 
 #[tokio::test]

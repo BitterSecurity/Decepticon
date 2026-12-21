@@ -380,6 +380,7 @@ fn require_live_window(document: &[u8], now: DateTime<Utc>) -> Result<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod tests {
     use chrono::{Duration, TimeZone};
 
