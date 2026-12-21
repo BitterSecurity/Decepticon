@@ -103,3 +103,7 @@ Retirement and replacement are absent. Any identity mismatch closes admission an
 - This unit does not dispatch a Quantum execution run or expose raw clients to product adapters.
 - This unit supports one immutable sandbox lifetime per approved Work. Reapproval, retirement and generations are later explicit designs.
 - Live gateway authorization, request replay and observed image evidence must be measured before the implementation is merge-ready.
+
+## Measured workspace name correction
+
+`openshell workspace create --help` on pinned OpenShell 0.1.12 limits workspace names to DNS-1123 syntax and 19 characters. The earlier `dcptw-<canonical Work UUID>` design exceeds that limit. A later reconciliation unit must derive the workspace name as `dw-<digest>`, where `<digest>` is 16 lowercase RFC4648 base32 characters without padding from the first 80 bits of SHA-256 over the canonical Work UUID bytes. The full Work UUID and owner nonce remain in resource labels. A matching short name with different full labels fails closed. This schema and intent unit does not create or persist an OpenShell workspace name.
