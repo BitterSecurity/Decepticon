@@ -7,7 +7,7 @@
 # Usage (download and inspect before running):
 #   $installer = Join-Path $env:TEMP 'decepticon-install.ps1'
 #   Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-#   $installerSource = Get-Content -Raw -LiteralPath $installer
+#   $installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
 #   $installerSource
 #   & ([scriptblock]::Create($installerSource))
 #

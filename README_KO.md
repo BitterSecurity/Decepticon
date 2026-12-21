@@ -107,12 +107,12 @@ decepticon           # 코어 서비스와 터미널 CLI 실행
 ```powershell
 $installer = Join-Path $env:TEMP 'decepticon-install.ps1'
 Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-$installerSource = Get-Content -Raw -LiteralPath $installer
+$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
 $installerSource
 ```
 
-표시된 스크립트를 검토한 뒤 같은 PowerShell 세션에서 검토한 바이트를
-그대로 실행하고 Decepticon을 시작합니다:
+표시된 스크립트를 검토한 뒤 같은 PowerShell 세션에서 동일한 검토
+텍스트를 실행하고 Decepticon을 시작합니다:
 
 ```powershell
 & ([scriptblock]::Create($installerSource))
