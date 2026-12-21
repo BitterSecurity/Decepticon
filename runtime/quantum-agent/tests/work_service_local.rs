@@ -184,7 +184,15 @@ async fn execution_intent_http_is_authenticated_configured_and_idempotent() {
         .send()
         .await
         .unwrap();
-    assert!(!unknown.status().is_success());
+    assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        unknown.headers()[reqwest::header::CONTENT_TYPE],
+        "application/json"
+    );
+    assert_eq!(
+        unknown.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "invalid_input"})
+    );
     assert!(store.execution_intent(&work_id).await.unwrap().is_none());
 
     let created_response = client()
@@ -262,6 +270,41 @@ async fn execution_intent_http_is_authenticated_configured_and_idempotent() {
         reconciliation_before
     );
     unconfigured.abort();
+}
+
+#[tokio::test]
+async fn execution_intent_http_returns_json_not_found_for_missing_work() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let (url, server) =
+        serve_with_execution_image(store, PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap()).await;
+    let missing = client()
+        .post(format!(
+            "{url}/v1/works/work-00000000-0000-0000-0000-000000000000/execution-intents"
+        ))
+        .json(&StartExecution {
+            client_request_id: "missing-work-execution".into(),
+            expected_candidate_id: "00000000-0000-4000-8000-000000000071".into(),
+            expected_candidate_version: 1,
+            expected_turn_id: "00000000-0000-4000-8000-000000000072".into(),
+            expected_turn_sequence: 1,
+            expected_operator_action_id: "00000000-0000-4000-8000-000000000073".into(),
+            expected_roe_sha256: "a".repeat(64),
+            expected_policy_sha256: "b".repeat(64),
+        })
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        missing.headers()[reqwest::header::CONTENT_TYPE],
+        "application/json"
+    );
+    assert_eq!(
+        missing.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "not_found"})
+    );
+    server.abort();
 }
 
 #[tokio::test]
