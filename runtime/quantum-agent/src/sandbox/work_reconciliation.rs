@@ -1,5 +1,3 @@
-//! Durable Work-to-OpenShell sandbox reconciliation.
-
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 

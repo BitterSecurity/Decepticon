@@ -112,7 +112,7 @@ driver image digest.
 Implemented in ordered TDD commits without HTTP, scheduler, daemon, tool, or
 Quantum dispatch wiring.
 
-- RED commit `ec0076a089d04d7341324d4f70dc4a58fb135225` added the public
+- RED commit `8255783a` added the public
   WorkStore reconciliation contract. The focused test failed with 12 expected
   missing-type and missing-method compiler errors.
 - The existing `sandbox_binding_digest` is a 52-character lowercase RFC 4648
@@ -128,11 +128,12 @@ Quantum dispatch wiring.
 - `WorkSandboxTarget` obtains both deterministic resource names from the
   durable claim's `resource_names()` contract; create and binding commit do not
   carry a second name algorithm.
-- OpenShell 0.1.12 documents both `Ready` and `Completed` as successful
-  runtime phases. RED commits `c90950ad56fd211dca1b4abf7d91d86ad383e341`
-  and `b9e21e776601cf413c6776de5865c1269b122336` exposed the coordinator and
-  admission disagreement. One shared predicate now admits both phases while
-  error, deleting, and stopped inventory still fails closed.
+- OpenShell 0.1.12 reports `Ready` for a running sandbox and `Completed` for a
+  successful final main-process exit. RED commits `4cc169a8` and `243d07cb`
+  exposed the coordinator and admission disagreement. One shared predicate now
+  accepts both successful phases for immutable binding and exact replay; only
+  `Ready` denotes a currently running sandbox. Error, deleting, stopped, and
+  unknown inventory still fails closed.
 
 Measured Linux verification at the implementation head before the live-test
 follow-up:
@@ -143,13 +144,14 @@ follow-up:
 - Expiry-before-binding private regression: 1 passed, 0 failed.
 - Full `decepticon-quantum-runtime` package: 623 passed, 21 intentionally
   ignored, 0 failed; all doctests passed.
-- Clippy for all targets with `-D warnings`: passed with no lint suppression.
+- Clippy for all targets with `-D warnings`: passed with no new lint
+  suppression; one narrow test-module allow is inherited unchanged from base.
 - `cargo fmt --check` and `git diff --check`: recorded after the final audit
   update.
 
 ## Live composition follow-up
 
-RED commit `2155dc790cf0db8ded422b7b40cdfa5a0287fc60` added the ignored,
+RED commit `39438909` added the ignored,
 environment-gated public composition test. It authenticates to the retained
 OpenShell 0.1.12 gateway, creates one approved temporary Work, claims the
 durable reconciliation, creates and verifies the deterministic resources,
