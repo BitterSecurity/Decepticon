@@ -660,6 +660,10 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
             .await
             .unwrap();
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut previous)
+        .await
+        .unwrap();
     sqlx::query("DROP TABLE roe_publications")
         .execute(&mut previous)
         .await
@@ -669,6 +673,31 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .await
         .unwrap();
     sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query(
+        "CREATE TABLE works_v4_fixture (id TEXT PRIMARY KEY NOT NULL, \
+         create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, \
+         state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'needs_attention')), \
+         created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)",
+    )
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO works_v4_fixture \
+         (id, create_request_id, title, state, created_at, owner_nonce) \
+         SELECT id, create_request_id, title, state, created_at, owner_nonce FROM works",
+    )
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query("DROP TABLE works")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE works_v4_fixture RENAME TO works")
         .execute(&mut previous)
         .await
         .unwrap();
@@ -712,10 +741,17 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
     .await
     .unwrap();
     assert_eq!(rows, (0, 0, 0));
+    let works_ddl: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'works'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(works_ddl.contains("'approval_pending'"));
+    assert!(works_ddl.contains("'approved'"));
 }
 
 #[tokio::test]
-async fn v4_open_rejects_corrupt_intake_state_and_conversation_binding() {
+async fn current_open_rejects_corrupt_intake_state_and_conversation_binding() {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
     let work = store

@@ -1,7 +1,7 @@
-//! Host-owned engagement identity, messages, and composer drafts.
+//! Host-owned engagement identity, intake, RoE approval, and publication state.
 //!
-//! The index is outside every sandbox-mounted workspace. This module does not
-//! approve scope, admit execution, or create a sandbox.
+//! The index is outside every sandbox-mounted workspace. Execution admission
+//! and sandbox creation remain separate boundaries.
 
 #[cfg(windows)]
 use std::sync::Arc;

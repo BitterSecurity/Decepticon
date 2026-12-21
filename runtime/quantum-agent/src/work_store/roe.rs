@@ -285,6 +285,45 @@ impl WorkStore {
     ) -> Result<RoeApproval> {
         canonical_action_id(operator_action_id)?;
         let operator_id = operator_identity(&self.home)?;
+        let approval_exists: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM roe_approvals WHERE work_id = ?)")
+                .bind(work_id.as_str())
+                .fetch_one(&self.pool)
+                .await?;
+        let checked = if approval_exists {
+            None
+        } else {
+            let row = sqlx::query(
+                "SELECT version, turn_id, turn_sequence, document, document_sha256, policy_sha256 \
+                 FROM roe_candidates WHERE work_id = ? AND id = ?",
+            )
+            .bind(work_id.as_str())
+            .bind(&preview.candidate_id)
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(WorkStoreError::RequestConflict)?;
+            let stored = ApprovalPreview {
+                candidate_id: preview.candidate_id.clone(),
+                candidate_version: row.try_get("version")?,
+                turn_id: row.try_get("turn_id")?,
+                turn_sequence: row.try_get("turn_sequence")?,
+                document_sha256: row.try_get("document_sha256")?,
+                policy_sha256: row.try_get("policy_sha256")?,
+            };
+            if &stored != preview {
+                return Err(WorkStoreError::RequestConflict);
+            }
+            let document: Vec<u8> = row.try_get("document")?;
+            let checked = preflight_reviewed(&document, work_id.as_str())
+                .await
+                .map_err(WorkStoreError::InvalidProposal)?;
+            if checked.sha256 != preview.document_sha256
+                || checked.policy_sha256 != preview.policy_sha256
+            {
+                return Err(WorkStoreError::RequestConflict);
+            }
+            Some(checked)
+        };
         let mut connection = self.pool.acquire().await?;
         let mut transaction = (*connection).begin_with("BEGIN IMMEDIATE").await?;
         let existing: Option<(String, String)> = sqlx::query_as(
@@ -335,16 +374,15 @@ impl WorkStore {
             return Err(WorkStoreError::NeedsAttention);
         }
         let row = sqlx::query(
-            "SELECT version, turn_id, turn_sequence, document, document_sha256, policy_sha256 \
-             FROM roe_candidates WHERE work_id = ? AND id = ?",
+            "SELECT id, version, turn_id, turn_sequence, document, document_sha256, policy_sha256 \
+             FROM roe_candidates WHERE work_id = ? ORDER BY version DESC LIMIT 1",
         )
         .bind(work_id.as_str())
-        .bind(&preview.candidate_id)
         .fetch_optional(&mut *transaction)
         .await?
         .ok_or(WorkStoreError::RequestConflict)?;
         let stored = ApprovalPreview {
-            candidate_id: preview.candidate_id.clone(),
+            candidate_id: row.try_get("id")?,
             candidate_version: row.try_get("version")?,
             turn_id: row.try_get("turn_id")?,
             turn_sequence: row.try_get("turn_sequence")?,
@@ -355,9 +393,7 @@ impl WorkStore {
             return Err(WorkStoreError::RequestConflict);
         }
         let document: Vec<u8> = row.try_get("document")?;
-        let checked = preflight_reviewed(&document, work_id.as_str())
-            .await
-            .map_err(WorkStoreError::InvalidProposal)?;
+        let checked = checked.ok_or(WorkStoreError::NeedsAttention)?;
         if checked.sha256 != preview.document_sha256
             || checked.policy_sha256 != preview.policy_sha256
         {

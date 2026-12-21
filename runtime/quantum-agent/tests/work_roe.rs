@@ -3,7 +3,7 @@ use std::fs;
 #[cfg(unix)]
 use decepticon_quantum_runtime::work_store::WorkState;
 use decepticon_quantum_runtime::work_store::{
-    ApprovalPreview, ExpectedTurn, ScopeDraft, WorkStore, WorkStoreError,
+    ApprovalPreview, ExpectedCandidate, ExpectedTurn, ScopeDraft, WorkStore, WorkStoreError,
 };
 use sqlx::SqlitePool;
 
@@ -61,6 +61,23 @@ fn preview(candidate: &decepticon_quantum_runtime::work_store::RoeCandidate) -> 
         document_sha256: candidate.document_sha256.clone(),
         policy_sha256: candidate.policy_sha256.clone(),
     }
+}
+
+fn roe_stage_count(home: &std::path::Path, id: &str) -> usize {
+    [
+        home.join("state/engagements").join(id),
+        home.join("workspace").join(id).join("plan"),
+    ]
+    .into_iter()
+    .filter(|directory| directory.is_dir())
+    .map(|directory| {
+        fs::read_dir(directory)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(".roe-"))
+            .count()
+    })
+    .sum()
 }
 
 #[tokio::test]
@@ -142,6 +159,83 @@ async fn approval_binds_full_preview_and_caller_action_and_retry_is_idempotent()
 }
 
 #[tokio::test]
+async fn approval_rejects_a_superseded_candidate() {
+    let (_home, store, id, turn) = ready().await;
+    let first = store
+        .propose_roe_draft(&id, &scope(), &turn, None)
+        .await
+        .unwrap();
+    let expected = ExpectedCandidate {
+        id: first.id.clone(),
+        version: first.version,
+    };
+    let second = store
+        .propose_roe_draft(&id, &scope(), &turn, Some(&expected))
+        .await
+        .unwrap();
+
+    assert!(matches!(
+        store
+            .approve_roe(
+                &id,
+                &preview(&first),
+                "00000000-0000-4000-8000-000000000006",
+            )
+            .await,
+        Err(WorkStoreError::RequestConflict)
+    ));
+    let approved = store
+        .approve_roe(
+            &id,
+            &preview(&second),
+            "00000000-0000-4000-8000-000000000007",
+        )
+        .await
+        .unwrap();
+    assert_eq!(approved.preview.candidate_id, second.id);
+}
+
+#[tokio::test]
+async fn candidate_replacement_and_approval_cannot_both_commit() {
+    let (home, first_store, id, turn) = ready().await;
+    let first = first_store
+        .propose_roe_draft(&id, &scope(), &turn, None)
+        .await
+        .unwrap();
+    let expected = ExpectedCandidate {
+        id: first.id.clone(),
+        version: first.version,
+    };
+    let second_store = WorkStore::open(home.path()).await.unwrap();
+    let replacement_scope = scope();
+    let first_preview = preview(&first);
+    let (replacement, approval) = tokio::join!(
+        first_store.propose_roe_draft(&id, &replacement_scope, &turn, Some(&expected)),
+        second_store.approve_roe(&id, &first_preview, "00000000-0000-4000-8000-000000000008",),
+    );
+
+    assert_eq!(replacement.is_ok() as u8 + approval.is_ok() as u8, 1);
+    match (replacement, approval) {
+        (Ok(candidate), Err(WorkStoreError::RequestConflict)) => {
+            assert_eq!(
+                first_store
+                    .latest_roe_candidate(&id)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .id,
+                candidate.id
+            );
+            assert!(first_store.roe_approval(&id).await.unwrap().is_none());
+        }
+        (Err(WorkStoreError::NeedsAttention), Ok(approved)) => {
+            assert_eq!(approved.preview.candidate_id, first.id);
+        }
+        outcome => panic!("unexpected replacement/approval outcome: {outcome:?}"),
+    }
+}
+
+#[tokio::test]
 async fn approval_get_is_side_effect_free_for_occupied_publication() {
     let (home, store, id, turn) = ready().await;
     let candidate = store
@@ -163,6 +257,7 @@ async fn approval_get_is_side_effect_free_for_occupied_publication() {
     assert_eq!(fs::read(&roe).unwrap(), b"foreign");
     assert_eq!(store.roe_approval(&id).await.unwrap().unwrap(), before);
     assert_eq!(fs::read(&roe).unwrap(), b"foreign");
+    assert_eq!(roe_stage_count(home.path(), id.as_str()), 0);
 }
 
 #[tokio::test]
@@ -193,12 +288,11 @@ async fn approval_race_serializes_and_matching_retry_recovers_without_mutating_e
     );
     assert!(left.is_ok() && right.is_ok());
     assert_eq!(left.unwrap(), right.unwrap());
-    let staged = fs::read_dir(home.path().join("state/engagements").join(id.as_str()))
-        .unwrap()
-        .filter_map(|entry| entry.ok())
-        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".roe-"))
-        .count();
-    assert_eq!(staged, 0, "concurrent approval must remove losing stages");
+    assert_eq!(
+        roe_stage_count(home.path(), id.as_str()),
+        0,
+        "concurrent approval must remove losing stages"
+    );
 
     let before: (
         String,

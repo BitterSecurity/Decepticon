@@ -27,6 +27,42 @@ use crate::work_store::windows_security::{
 const MARKER_NAME: &str = ".decepticon-work.json";
 const MAX_MARKER_BYTES: u64 = 4096;
 
+enum RenameOutcome {
+    Published,
+    Occupied,
+}
+
+struct PendingFile {
+    handle: File,
+    active: bool,
+}
+
+impl PendingFile {
+    fn handle(&self) -> &File {
+        &self.handle
+    }
+
+    fn remove(&mut self) -> Result<()> {
+        if self.active {
+            mark_delete(&self.handle)?;
+            self.active = false;
+        }
+        Ok(())
+    }
+
+    fn disarm(&mut self) {
+        self.active = false;
+    }
+}
+
+impl Drop for PendingFile {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = mark_delete(&self.handle);
+        }
+    }
+}
+
 pub(super) struct PublishedWorkPaths {
     workspace_chain: Vec<File>,
     trusted_chain: Vec<File>,
@@ -48,13 +84,28 @@ impl PublishedWorkPaths {
                 .write(true)
                 .create_new(true)
                 .open(&stage)?;
+            let cleanup = match open_rename_file_handle(&stage, DELETE | FILE_READ_ATTRIBUTES) {
+                Ok(handle) => handle,
+                Err(error) => {
+                    drop(file);
+                    let _ = fs::remove_file(&stage);
+                    return Err(error);
+                }
+            };
+            let mut pending = PendingFile {
+                handle: cleanup,
+                active: true,
+            };
             let held = protect_path(&stage, false)?;
             file.write_all(bytes)?;
             file.sync_all()?;
-            let stage_id = identity(&held)?;
+            let stage_id = identity(pending.handle())?;
             drop(file);
             drop(held);
-            rename_file_no_replace(&stage, plan, &final_path, stage_id)?;
+            match rename_file_no_replace(&stage, pending.handle(), plan, &final_path, stage_id)? {
+                RenameOutcome::Published => pending.disarm(),
+                RenameOutcome::Occupied => pending.remove()?,
+            }
         }
         let guard = verify_private_path(&final_path, false)?;
         if guard.metadata()?.len() != bytes.len() as u64 {
@@ -86,12 +137,12 @@ impl PublishedWorkPaths {
 
 fn rename_file_no_replace(
     stage: &Path,
+    stage_handle: &File,
     plan: &File,
     final_path: &Path,
     expected: (u64, [u8; 16]),
-) -> Result<()> {
-    let stage_handle = open_rename_file_handle(stage, DELETE | FILE_READ_ATTRIBUTES)?;
-    if identity(&stage_handle)? != expected {
+) -> Result<RenameOutcome> {
+    if identity(stage_handle)? != expected {
         return Err(WorkStoreError::UnsafePath(stage.to_path_buf()));
     }
     let final_parent = final_path
@@ -127,20 +178,28 @@ fn rename_file_no_replace(
         {
             let code = GetLastError();
             if code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS {
-                let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
-                if SetFileInformationByHandle(
-                    stage_handle.as_raw_handle(),
-                    FileDispositionInfo,
-                    &disposition as *const FILE_DISPOSITION_INFO as *const c_void,
-                    size_of::<FILE_DISPOSITION_INFO>() as u32,
-                ) == 0
-                {
-                    return Err(io::Error::last_os_error().into());
-                }
-                return Ok(());
+                return Ok(RenameOutcome::Occupied);
             }
             return Err(io::Error::from_raw_os_error(code as i32).into());
         }
+    }
+    Ok(RenameOutcome::Published)
+}
+
+fn mark_delete(handle: &File) -> Result<()> {
+    let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: File owns a live handle, and disposition remains initialized at
+    // the exact FILE_DISPOSITION_INFO size for the duration of the call.
+    if unsafe {
+        SetFileInformationByHandle(
+            handle.as_raw_handle(),
+            FileDispositionInfo,
+            &disposition as *const FILE_DISPOSITION_INFO as *const c_void,
+            size_of::<FILE_DISPOSITION_INFO>() as u32,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error().into());
     }
     Ok(())
 }
@@ -371,5 +430,41 @@ mod tests {
             identity(&open_handle(&final_path, true, READ_ACCESS).unwrap()).unwrap(),
             final_id
         );
+    }
+
+    #[tokio::test]
+    async fn roe_file_collision_keeps_destination_and_removes_stage() {
+        let root = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(root.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("windows-roe-collision", "example.com")
+            .await
+            .unwrap();
+        store.provision(&work.id).await.unwrap();
+        let paths = store.paths(&work.id).await.unwrap().unwrap();
+        let plan_path = paths.workspace.join("plan");
+        let plan_chain = ensure_directory_held(&plan_path, true).unwrap();
+        let plan = plan_chain.last().unwrap();
+        let final_path = plan_path.join("roe.json");
+        fs::write(&final_path, b"existing").unwrap();
+        protect_path(&final_path, false).unwrap();
+
+        let stage = paths.trusted_state.join(".roe-deterministic-collision");
+        fs::write(&stage, b"candidate").unwrap();
+        protect_path(&stage, false).unwrap();
+        let handle = open_rename_file_handle(&stage, DELETE | FILE_READ_ATTRIBUTES).unwrap();
+        let expected = identity(&handle).unwrap();
+        let mut pending = PendingFile {
+            handle,
+            active: true,
+        };
+        let outcome =
+            rename_file_no_replace(&stage, pending.handle(), plan, &final_path, expected).unwrap();
+        assert!(matches!(outcome, RenameOutcome::Occupied));
+        pending.remove().unwrap();
+        drop(pending);
+
+        assert_eq!(fs::read(&final_path).unwrap(), b"existing");
+        assert!(!stage.exists());
     }
 }
