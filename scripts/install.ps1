@@ -4,8 +4,12 @@
 # The Windows-native counterpart of scripts/install.sh. Windows 10/11 ship
 # Windows PowerShell 5.1; this script also runs unchanged under PowerShell 7+.
 #
-# Usage:
-#   irm https://decepticon.red/install.ps1 | iex
+# Usage (download and inspect before running):
+#   $installer = Join-Path $env:TEMP 'decepticon-install.ps1'
+#   Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
+#   $installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
+#   $installerSource
+#   & ([scriptblock]::Create($installerSource))
 #
 # Environment variables:
 #   DECEPTICON_VERSION   — install a specific version (default: latest)
