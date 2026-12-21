@@ -1,12 +1,15 @@
 use chrono::{DateTime, Utc};
+use data_encoding::BASE32_NOPAD;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use sqlx::{Connection, Row};
 use uuid::Uuid;
 
-use super::provisioning::prepare_work_paths;
-use super::{Result, WorkId, WorkStore, WorkStoreError, validate_request_id};
+use super::provisioning::{PreparedWorkPaths, prepare_work_paths};
+use super::{Result, WorkId, WorkPaths, WorkStore, WorkStoreError, validate_request_id};
 use crate::operator_api::preflight_reviewed;
+use crate::sandbox::roe::sandbox_binding_digest;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -197,6 +200,98 @@ pub struct SandboxReconciliation {
     pub updated_at: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SandboxReconciliationClaim {
+    pub intent: ExecutionIntent,
+    pub attempt_id: String,
+    pub canonical_workspace: std::path::PathBuf,
+    pub roe_document: Vec<u8>,
+}
+
+impl SandboxReconciliationClaim {
+    pub fn resource_names(&self) -> (String, String) {
+        let mut hasher = Sha256::new();
+        hasher.update(self.intent.work_id.as_str().as_bytes());
+        hasher.update([0]);
+        hasher.update(self.intent.owner_nonce.as_bytes());
+        let suffix = BASE32_NOPAD.encode(&hasher.finalize()[..10]).to_lowercase();
+        (format!("dw-{suffix}"), format!("ds-{suffix}"))
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SandboxReconciliationClaimOutcome {
+    Claimed(SandboxReconciliationClaim),
+    Admitted(SandboxBinding),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SandboxAttentionReason {
+    AuthorizationChanged,
+    AuthorizationNotLive,
+    DuplicateSandbox,
+    DuplicateWorkspace,
+    EffectivePolicyMismatch,
+    ForeignResource,
+    ImageMismatch,
+    InvalidGatewayResponse,
+    ReplayConflict,
+    RuntimeChanged,
+    SandboxTerminal,
+}
+
+impl SandboxAttentionReason {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AuthorizationChanged => "authorization_changed",
+            Self::AuthorizationNotLive => "authorization_not_live",
+            Self::DuplicateSandbox => "duplicate_sandbox",
+            Self::DuplicateWorkspace => "duplicate_workspace",
+            Self::EffectivePolicyMismatch => "effective_policy_mismatch",
+            Self::ForeignResource => "foreign_resource",
+            Self::ImageMismatch => "image_mismatch",
+            Self::InvalidGatewayResponse => "invalid_gateway_response",
+            Self::ReplayConflict => "replay_conflict",
+            Self::RuntimeChanged => "runtime_changed",
+            Self::SandboxTerminal => "sandbox_terminal",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SandboxBindingInput {
+    pub workspace_id: String,
+    pub workspace_name: String,
+    pub sandbox_id: String,
+    pub sandbox_name: String,
+    pub runtime_generation: String,
+    pub effective_policy_version: i64,
+    pub effective_policy_sha256: String,
+    pub image_evidence: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SandboxBinding {
+    pub work_id: WorkId,
+    pub intent_id: String,
+    pub workspace_id: String,
+    pub workspace_name: String,
+    pub sandbox_id: String,
+    pub sandbox_name: String,
+    pub runtime_generation: String,
+    pub effective_policy_version: i64,
+    pub effective_policy_sha256: String,
+    pub image_evidence: Option<String>,
+    pub binding_digest: String,
+    pub admitted_at: String,
+}
+
+struct LiveAuthorization {
+    approved: ApprovedExecution,
+    paths: WorkPaths,
+    held: PreparedWorkPaths,
+}
+
 struct Sha256Digest<'a>(&'a str);
 struct ValidatedStartExecution<'a> {
     input: &'a StartExecution,
@@ -331,9 +426,71 @@ fn intent_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<ExecutionIntent> {
     })
 }
 
+fn binding_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<SandboxBinding> {
+    Ok(SandboxBinding {
+        work_id: row.try_get::<String, _>("work_id")?.parse()?,
+        intent_id: row.try_get("intent_id")?,
+        workspace_id: row.try_get("workspace_id")?,
+        workspace_name: row.try_get("workspace_name")?,
+        sandbox_id: row.try_get("sandbox_id")?,
+        sandbox_name: row.try_get("sandbox_name")?,
+        runtime_generation: row.try_get("runtime_generation")?,
+        effective_policy_version: row.try_get("effective_policy_version")?,
+        effective_policy_sha256: row.try_get("effective_policy_sha256")?,
+        image_evidence: row.try_get("image_evidence")?,
+        binding_digest: row.try_get("binding_digest")?,
+        admitted_at: row.try_get("admitted_at")?,
+    })
+}
+
 const INTENT_QUERY: &str = "SELECT id, work_id, client_request_id, owner_nonce, candidate_id, candidate_version, \
      turn_id, turn_sequence, operator_action_id, roe_sha256, policy_sha256, sandbox_image, created_at \
      FROM execution_intents WHERE work_id = ?";
+
+const BINDING_QUERY: &str = "SELECT work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+     runtime_generation, effective_policy_version, effective_policy_sha256, image_evidence, \
+     binding_digest, admitted_at FROM sandbox_bindings WHERE work_id = ?";
+
+fn start_from_intent(intent: &ExecutionIntent) -> StartExecution {
+    StartExecution {
+        client_request_id: intent.client_request_id.clone(),
+        expected_candidate_id: intent.candidate_id.clone(),
+        expected_candidate_version: intent.candidate_version,
+        expected_turn_id: intent.turn_id.clone(),
+        expected_turn_sequence: intent.turn_sequence,
+        expected_operator_action_id: intent.operator_action_id.clone(),
+        expected_roe_sha256: intent.roe_sha256.clone(),
+        expected_policy_sha256: intent.policy_sha256.clone(),
+    }
+}
+
+fn validate_intent_authority(evidence: &ApprovedExecution, intent: &ExecutionIntent) -> Result<()> {
+    let input = start_from_intent(intent);
+    let validated = ValidatedStartExecution::try_from(&input)?;
+    validate_approved(evidence, &validated)?;
+    if evidence.owner_nonce != intent.owner_nonce {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    Ok(())
+}
+
+fn valid_lower_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn binding_matches_input(binding: &SandboxBinding, input: &SandboxBindingInput) -> bool {
+    binding.workspace_id == input.workspace_id
+        && binding.workspace_name == input.workspace_name
+        && binding.sandbox_id == input.sandbox_id
+        && binding.sandbox_name == input.sandbox_name
+        && binding.runtime_generation == input.runtime_generation
+        && binding.effective_policy_version == input.effective_policy_version
+        && binding.effective_policy_sha256 == input.effective_policy_sha256
+        && binding.image_evidence == input.image_evidence
+}
 
 fn exact_replay(intent: &ExecutionIntent, input: &ValidatedStartExecution<'_>) -> bool {
     intent.client_request_id == input.input.client_request_id
@@ -606,6 +763,60 @@ mod tests {
         assert_eq!(replayed.sandbox_image, original_image);
     }
 
+    #[tokio::test]
+    async fn binding_commit_resamples_authorization_after_external_work() {
+        let now = Utc::now();
+        let end = now + Duration::minutes(1);
+        let (_home, store, work_id, request) = approved_clock_work(now, end).await;
+        let image = PinnedSandboxImage::parse(
+            "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        )
+        .unwrap();
+        let mut live_clock = || now;
+        store
+            .claim_execution_intent_with_clock(&work_id, &request, &image, &mut live_clock)
+            .await
+            .unwrap();
+        let claim = match store
+            .claim_sandbox_reconciliation_with_clock(&work_id, &mut live_clock)
+            .await
+            .unwrap()
+        {
+            SandboxReconciliationClaimOutcome::Claimed(claim) => claim,
+            SandboxReconciliationClaimOutcome::Admitted(_) => panic!("unexpected binding"),
+        };
+        let (workspace_name, sandbox_name) = claim.resource_names();
+        let input = SandboxBindingInput {
+            workspace_id: "workspace-id".into(),
+            workspace_name,
+            sandbox_id: "sandbox-id".into(),
+            sandbox_name,
+            runtime_generation: "generation-1".into(),
+            effective_policy_version: 1,
+            effective_policy_sha256: "b".repeat(64),
+            image_evidence: Some(image.as_str().into()),
+        };
+        let mut samples = [now, end].into_iter();
+        assert!(matches!(
+            store
+                .commit_sandbox_binding_with_clock(&claim, &input, &mut || {
+                    samples.next().unwrap()
+                })
+                .await,
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+        assert!(store.sandbox_binding(&work_id).await.unwrap().is_none());
+        assert_eq!(
+            store
+                .sandbox_reconciliation(&work_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .state,
+            SandboxReconciliationState::Reconciling
+        );
+    }
+
     #[test]
     fn blackout_and_malformed_or_reversed_intervals_fail_closed() {
         let start = Utc.with_ymd_and_hms(2026, 12, 21, 0, 0, 0).unwrap();
@@ -659,6 +870,437 @@ impl WorkStore {
             })
         })
         .transpose()
+    }
+
+    pub async fn sandbox_binding(&self, work_id: &WorkId) -> Result<Option<SandboxBinding>> {
+        let row = sqlx::query(BINDING_QUERY)
+            .bind(work_id.as_str())
+            .fetch_optional(&self.pool)
+            .await?;
+        row.as_ref().map(binding_from_row).transpose()
+    }
+
+    async fn live_authorization_with_clock<F>(
+        &self,
+        intent: &ExecutionIntent,
+        clock: &mut F,
+    ) -> Result<LiveAuthorization>
+    where
+        F: FnMut() -> DateTime<Utc>,
+    {
+        let row = sqlx::query(APPROVED_EXECUTION_QUERY)
+            .bind(intent.work_id.as_str())
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let approved = approved_from_row(&row)?;
+        validate_intent_authority(&approved, intent)?;
+        let checked = preflight_reviewed(&approved.document, intent.work_id.as_str())
+            .await
+            .map_err(|_| WorkStoreError::NeedsAttention)?;
+        if checked.sha256 != intent.roe_sha256 || checked.policy_sha256 != intent.policy_sha256 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        require_live_window(&approved.document, clock())?;
+        let latest_turn: Option<(String, i64, String)> = sqlx::query_as(
+            "SELECT id, sequence, state FROM intake_turns WHERE work_id = ? \
+             ORDER BY sequence DESC LIMIT 1",
+        )
+        .bind(intent.work_id.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        if !matches!(latest_turn, Some((ref id, sequence, ref state))
+            if id == &intent.turn_id && sequence == intent.turn_sequence && state == "completed")
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let unresolved: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM intake_turns WHERE work_id = ? AND state != 'completed'",
+        )
+        .bind(intent.work_id.as_str())
+        .fetch_one(&self.pool)
+        .await?;
+        if unresolved != 0 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let paths = self
+            .paths(&intent.work_id)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let held = prepare_work_paths(
+            &self.home,
+            &paths,
+            &intent.work_id,
+            &intent.owner_nonce,
+            false,
+        )?;
+        held.recheck(&self.home, &paths, &intent.work_id, &intent.owner_nonce)?;
+        held.verify_roe(&paths, &approved.document)?;
+        held.recheck(&self.home, &paths, &intent.work_id, &intent.owner_nonce)?;
+        Ok(LiveAuthorization {
+            approved,
+            paths,
+            held,
+        })
+    }
+
+    async fn revalidate_authorization_in_transaction<F>(
+        &self,
+        transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        intent: &ExecutionIntent,
+        prepared: &LiveAuthorization,
+        clock: &mut F,
+    ) -> Result<()>
+    where
+        F: FnMut() -> DateTime<Utc>,
+    {
+        let row = sqlx::query(APPROVED_EXECUTION_QUERY)
+            .bind(intent.work_id.as_str())
+            .fetch_optional(&mut **transaction)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let current = approved_from_row(&row)?;
+        if current != prepared.approved {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        validate_intent_authority(&current, intent)?;
+        let latest_turn: Option<(String, i64, String)> = sqlx::query_as(
+            "SELECT id, sequence, state FROM intake_turns WHERE work_id = ? \
+             ORDER BY sequence DESC LIMIT 1",
+        )
+        .bind(intent.work_id.as_str())
+        .fetch_optional(&mut **transaction)
+        .await?;
+        if !matches!(latest_turn, Some((ref id, sequence, ref state))
+            if id == &intent.turn_id && sequence == intent.turn_sequence && state == "completed")
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let unresolved: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM intake_turns WHERE work_id = ? AND state != 'completed'",
+        )
+        .bind(intent.work_id.as_str())
+        .fetch_one(&mut **transaction)
+        .await?;
+        if unresolved != 0 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        prepared.held.recheck(
+            &self.home,
+            &prepared.paths,
+            &intent.work_id,
+            &intent.owner_nonce,
+        )?;
+        prepared
+            .held
+            .verify_roe(&prepared.paths, &current.document)?;
+        prepared.held.recheck(
+            &self.home,
+            &prepared.paths,
+            &intent.work_id,
+            &intent.owner_nonce,
+        )?;
+        require_live_window(&current.document, clock())
+    }
+
+    pub async fn claim_sandbox_reconciliation(
+        &self,
+        work_id: &WorkId,
+    ) -> Result<SandboxReconciliationClaimOutcome> {
+        self.claim_sandbox_reconciliation_with_clock(work_id, &mut Utc::now)
+            .await
+    }
+
+    async fn claim_sandbox_reconciliation_with_clock<F>(
+        &self,
+        work_id: &WorkId,
+        clock: &mut F,
+    ) -> Result<SandboxReconciliationClaimOutcome>
+    where
+        F: FnMut() -> DateTime<Utc>,
+    {
+        if let Some(binding) = self.sandbox_binding(work_id).await? {
+            return Ok(SandboxReconciliationClaimOutcome::Admitted(binding));
+        }
+        let intent = self
+            .execution_intent(work_id)
+            .await?
+            .ok_or(WorkStoreError::NeedsAttention)?;
+        let prepared = self.live_authorization_with_clock(&intent, clock).await?;
+        let mut connection = self.pool.acquire().await?;
+        let mut transaction = (*connection).begin_with("BEGIN IMMEDIATE").await?;
+        if let Some(row) = sqlx::query(BINDING_QUERY)
+            .bind(work_id.as_str())
+            .fetch_optional(&mut *transaction)
+            .await?
+        {
+            return Ok(SandboxReconciliationClaimOutcome::Admitted(
+                binding_from_row(&row)?,
+            ));
+        }
+        let row = sqlx::query(
+            "SELECT state, attempt_token FROM sandbox_reconciliations \
+             WHERE work_id = ? AND intent_id = ?",
+        )
+        .bind(work_id.as_str())
+        .bind(&intent.id)
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or_else(|| {
+            WorkStoreError::InvalidStoredState("execution intent has no reconciliation".into())
+        })?;
+        let state = SandboxReconciliationState::parse(&row.try_get::<String, _>("state")?)?;
+        let previous: String = row.try_get("attempt_token")?;
+        let attempt_id = match state {
+            SandboxReconciliationState::Pending => {
+                let attempt_id = Uuid::new_v4().to_string();
+                let changed = sqlx::query(
+                    "UPDATE sandbox_reconciliations SET state = 'reconciling', \
+                     attempt_token = ?, reason_code = NULL, updated_at = ? \
+                     WHERE work_id = ? AND intent_id = ? AND state = 'pending' \
+                     AND attempt_token = ?",
+                )
+                .bind(&attempt_id)
+                .bind(clock().to_rfc3339())
+                .bind(work_id.as_str())
+                .bind(&intent.id)
+                .bind(&previous)
+                .execute(&mut *transaction)
+                .await?;
+                if changed.rows_affected() != 1 {
+                    return Err(WorkStoreError::RequestConflict);
+                }
+                attempt_id
+            }
+            SandboxReconciliationState::Reconciling => {
+                canonical_uuid(&previous, "invalid reconciliation attempt ID").map_err(|_| {
+                    WorkStoreError::InvalidStoredState("invalid reconciliation attempt ID".into())
+                })?;
+                previous
+            }
+            SandboxReconciliationState::NeedsAttention => {
+                return Err(WorkStoreError::NeedsAttention);
+            }
+            SandboxReconciliationState::Admitted => {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "admitted reconciliation has no binding".into(),
+                ));
+            }
+        };
+        self.revalidate_authorization_in_transaction(&mut transaction, &intent, &prepared, clock)
+            .await?;
+        transaction.commit().await?;
+        Ok(SandboxReconciliationClaimOutcome::Claimed(
+            SandboxReconciliationClaim {
+                intent,
+                attempt_id,
+                canonical_workspace: prepared.paths.workspace,
+                roe_document: prepared.approved.document,
+            },
+        ))
+    }
+
+    pub async fn authorize_sandbox_reconciliation(
+        &self,
+        claim: &SandboxReconciliationClaim,
+    ) -> Result<()> {
+        let prepared = self
+            .live_authorization_with_clock(&claim.intent, &mut Utc::now)
+            .await?;
+        if prepared.paths.workspace != claim.canonical_workspace
+            || prepared.approved.document != claim.roe_document
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let exact: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sandbox_reconciliations \
+             WHERE work_id = ? AND intent_id = ? AND state = 'reconciling' \
+             AND attempt_token = ? AND reason_code IS NULL",
+        )
+        .bind(claim.intent.work_id.as_str())
+        .bind(&claim.intent.id)
+        .bind(&claim.attempt_id)
+        .fetch_one(&self.pool)
+        .await?;
+        if exact != 1 {
+            return Err(WorkStoreError::RequestConflict);
+        }
+        Ok(())
+    }
+
+    pub async fn mark_sandbox_needs_attention(
+        &self,
+        claim: &SandboxReconciliationClaim,
+        reason: SandboxAttentionReason,
+    ) -> Result<()> {
+        let changed = sqlx::query(
+            "UPDATE sandbox_reconciliations SET state = 'needs_attention', reason_code = ?, \
+             updated_at = ? WHERE work_id = ? AND intent_id = ? AND state = 'reconciling' \
+             AND attempt_token = ? AND reason_code IS NULL",
+        )
+        .bind(reason.as_str())
+        .bind(Utc::now().to_rfc3339())
+        .bind(claim.intent.work_id.as_str())
+        .bind(&claim.intent.id)
+        .bind(&claim.attempt_id)
+        .execute(&self.pool)
+        .await?;
+        if changed.rows_affected() == 1 {
+            return Ok(());
+        }
+        let current: Option<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT state, attempt_token, reason_code FROM sandbox_reconciliations \
+             WHERE work_id = ? AND intent_id = ?",
+        )
+        .bind(claim.intent.work_id.as_str())
+        .bind(&claim.intent.id)
+        .fetch_optional(&self.pool)
+        .await?;
+        if matches!(current, Some((ref state, ref token, Some(ref code)))
+            if state == "needs_attention" && token == &claim.attempt_id && code == reason.as_str())
+        {
+            Ok(())
+        } else {
+            Err(WorkStoreError::RequestConflict)
+        }
+    }
+
+    pub async fn commit_sandbox_binding(
+        &self,
+        claim: &SandboxReconciliationClaim,
+        input: &SandboxBindingInput,
+    ) -> Result<SandboxBinding> {
+        self.commit_sandbox_binding_with_clock(claim, input, &mut Utc::now)
+            .await
+    }
+
+    async fn commit_sandbox_binding_with_clock<F>(
+        &self,
+        claim: &SandboxReconciliationClaim,
+        input: &SandboxBindingInput,
+        clock: &mut F,
+    ) -> Result<SandboxBinding>
+    where
+        F: FnMut() -> DateTime<Utc>,
+    {
+        if let Some(binding) = self.sandbox_binding(&claim.intent.work_id).await? {
+            return if binding.intent_id == claim.intent.id && binding_matches_input(&binding, input)
+            {
+                Ok(binding)
+            } else {
+                Err(WorkStoreError::RequestConflict)
+            };
+        }
+        if input.workspace_id.is_empty()
+            || input.workspace_name.is_empty()
+            || input.sandbox_id.is_empty()
+            || input.sandbox_name.is_empty()
+            || input.runtime_generation.is_empty()
+            || input.effective_policy_version <= 0
+            || !valid_lower_sha256(&input.effective_policy_sha256)
+            || input.image_evidence.as_deref() != Some(claim.intent.sandbox_image.as_str())
+        {
+            return Err(WorkStoreError::InvalidInput(
+                "invalid sandbox binding receipt",
+            ));
+        }
+        let (workspace_name, sandbox_name) = claim.resource_names();
+        if input.workspace_name != workspace_name || input.sandbox_name != sandbox_name {
+            return Err(WorkStoreError::InvalidInput(
+                "sandbox binding receipt has unexpected names",
+            ));
+        }
+        let prepared = self
+            .live_authorization_with_clock(&claim.intent, clock)
+            .await?;
+        if prepared.paths.workspace != claim.canonical_workspace
+            || prepared.approved.document != claim.roe_document
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let workspace = prepared
+            .paths
+            .workspace
+            .to_str()
+            .ok_or(WorkStoreError::InvalidInput("non-UTF-8 workspace path"))?;
+        let binding_digest = sandbox_binding_digest(
+            workspace,
+            &claim.intent.policy_sha256,
+            &claim.intent.roe_sha256,
+        )
+        .map_err(|_| WorkStoreError::NeedsAttention)?;
+        let mut connection = self.pool.acquire().await?;
+        let mut transaction = (*connection).begin_with("BEGIN IMMEDIATE").await?;
+        if let Some(row) = sqlx::query(BINDING_QUERY)
+            .bind(claim.intent.work_id.as_str())
+            .fetch_optional(&mut *transaction)
+            .await?
+        {
+            let binding = binding_from_row(&row)?;
+            return if binding.intent_id == claim.intent.id && binding_matches_input(&binding, input)
+            {
+                Ok(binding)
+            } else {
+                Err(WorkStoreError::RequestConflict)
+            };
+        }
+        let exact: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sandbox_reconciliations \
+             WHERE work_id = ? AND intent_id = ? AND state = 'reconciling' \
+             AND attempt_token = ? AND reason_code IS NULL",
+        )
+        .bind(claim.intent.work_id.as_str())
+        .bind(&claim.intent.id)
+        .bind(&claim.attempt_id)
+        .fetch_one(&mut *transaction)
+        .await?;
+        if exact != 1 {
+            return Err(WorkStoreError::RequestConflict);
+        }
+        self.revalidate_authorization_in_transaction(
+            &mut transaction,
+            &claim.intent,
+            &prepared,
+            clock,
+        )
+        .await?;
+        let binding = SandboxBinding {
+            work_id: claim.intent.work_id.clone(),
+            intent_id: claim.intent.id.clone(),
+            workspace_id: input.workspace_id.clone(),
+            workspace_name: input.workspace_name.clone(),
+            sandbox_id: input.sandbox_id.clone(),
+            sandbox_name: input.sandbox_name.clone(),
+            runtime_generation: input.runtime_generation.clone(),
+            effective_policy_version: input.effective_policy_version,
+            effective_policy_sha256: input.effective_policy_sha256.clone(),
+            image_evidence: input.image_evidence.clone(),
+            binding_digest,
+            admitted_at: clock().to_rfc3339(),
+        };
+        sqlx::query(
+            "INSERT INTO sandbox_bindings \
+             (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+              runtime_generation, effective_policy_version, effective_policy_sha256, \
+              image_evidence, binding_digest, admitted_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(binding.work_id.as_str())
+        .bind(&binding.intent_id)
+        .bind(&binding.workspace_id)
+        .bind(&binding.workspace_name)
+        .bind(&binding.sandbox_id)
+        .bind(&binding.sandbox_name)
+        .bind(&binding.runtime_generation)
+        .bind(binding.effective_policy_version)
+        .bind(&binding.effective_policy_sha256)
+        .bind(&binding.image_evidence)
+        .bind(&binding.binding_digest)
+        .bind(&binding.admitted_at)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(binding)
     }
 
     pub async fn claim_execution_intent(

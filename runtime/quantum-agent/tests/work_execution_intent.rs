@@ -269,7 +269,7 @@ async fn v5_rows(pool: &SqlitePool) -> Vec<(String, String)> {
 }
 
 #[tokio::test]
-async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_v6_tables() {
+async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_execution_tables() {
     let ApprovedWork { home, store, .. } = approved_work().await;
     drop(store);
     let database = home.path().join("state/engagements/index.sqlite");
@@ -311,7 +311,7 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_v6_tables() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 6);
+    assert_eq!(version, 7);
     let counts: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM execution_intents), \
          (SELECT COUNT(*) FROM sandbox_reconciliations), \

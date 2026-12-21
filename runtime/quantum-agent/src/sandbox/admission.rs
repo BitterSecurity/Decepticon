@@ -75,6 +75,13 @@ fn generation(status: &raw::proto::SandboxStatus) -> Result<String, String> {
     ))
 }
 
+pub(crate) fn sandbox_phase_is_successful(phase: i32) -> bool {
+    matches!(
+        SandboxPhase::try_from(phase),
+        Ok(SandboxPhase::Ready | SandboxPhase::Completed)
+    )
+}
+
 fn identity(
     sandbox: &Sandbox,
     workspace: &str,
@@ -88,7 +95,7 @@ fn identity(
         .status
         .as_ref()
         .ok_or("OpenShell sandbox has no status")?;
-    if status.phase != SandboxPhase::Ready as i32 {
+    if !sandbox_phase_is_successful(status.phase) {
         return Err("OpenShell sandbox is not ready".into());
     }
     if metadata.workspace != workspace {
@@ -618,6 +625,23 @@ mod tests {
         .expect("verified");
         assert_eq!(result.sandbox_id, "sandbox-id");
         assert_eq!(result.runtime_generation, "1:5200:2");
+    }
+
+    #[test]
+    fn completed_runtime_is_a_successful_admission_snapshot() {
+        let (mut completed, config, status, policy) = fixture();
+        completed.status.as_mut().expect("status").phase = SandboxPhase::Completed as i32;
+
+        verify_runtime_snapshot(
+            &completed,
+            &config,
+            &status,
+            &completed,
+            "default",
+            "full-binding",
+            &policy,
+        )
+        .expect("completed OpenShell runtime is successful");
     }
 
     #[test]
