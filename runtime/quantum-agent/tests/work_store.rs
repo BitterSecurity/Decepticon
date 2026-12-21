@@ -123,6 +123,13 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
     .await
     .unwrap();
     assert!(!run_schema.contains("UNIQUE(id, active_attempt_id)"));
+    let attempt_schema: String = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'quantum_run_attempts'",
+    )
+    .fetch_one(&verified)
+    .await
+    .unwrap();
+    assert!(attempt_schema.contains("operation = 'resume' OR resume_value_sha256 IS NULL"));
     let checkpoint_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'quantum_run_checkpoints'",
     )

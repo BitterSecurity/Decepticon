@@ -4545,4 +4545,90 @@ mod tests {
             assert!(!reopen_accepts(fixture).await);
         }
     }
+
+    #[tokio::test]
+    async fn reopen_rejects_resume_values_on_start_and_retry_attempts() {
+        let mut accepted = Vec::new();
+
+        let start_fixture = fixture().await;
+        let start_run = start_fixture
+            .store
+            .ensure_quantum_run(&start_fixture.authorization, &start_fixture.graph)
+            .await
+            .unwrap();
+        let start = claimed(
+            start_fixture
+                .store
+                .claim_quantum_attempt(
+                    &start_run.id,
+                    start_run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        allow_attempt_mutation(&start_fixture.store).await;
+        sqlx::query("UPDATE quantum_run_attempts SET resume_value_sha256 = ? WHERE id = ?")
+            .bind("aa".repeat(32))
+            .bind(start.attempt_id.to_string())
+            .execute(&start_fixture.store.pool)
+            .await
+            .unwrap();
+        restore_attempt_immutability(&start_fixture.store).await;
+        accepted.push(reopen_accepts(start_fixture).await);
+
+        let retry_fixture = fixture().await;
+        let retry_run = retry_fixture
+            .store
+            .ensure_quantum_run(&retry_fixture.authorization, &retry_fixture.graph)
+            .await
+            .unwrap();
+        let start = claimed(
+            retry_fixture
+                .store
+                .claim_quantum_attempt(
+                    &retry_run.id,
+                    retry_run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let retryable = retry_fixture
+            .store
+            .fail_quantum_before_dispatch(&start, "retry")
+            .await
+            .unwrap();
+        let retry = claimed(
+            retry_fixture
+                .store
+                .claim_quantum_attempt(
+                    &retry_run.id,
+                    retryable.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Retry,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"retry"),
+                )
+                .await
+                .unwrap(),
+        );
+        allow_attempt_mutation(&retry_fixture.store).await;
+        sqlx::query("UPDATE quantum_run_attempts SET resume_value_sha256 = ? WHERE id = ?")
+            .bind("bb".repeat(32))
+            .bind(retry.attempt_id.to_string())
+            .execute(&retry_fixture.store.pool)
+            .await
+            .unwrap();
+        restore_attempt_immutability(&retry_fixture.store).await;
+        accepted.push(reopen_accepts(retry_fixture).await);
+
+        assert_eq!(accepted, [false, false]);
+    }
 }
