@@ -453,6 +453,36 @@ async fn unknown_create_outcome_keeps_attempt_and_inventory_resolves_the_retry()
 }
 
 #[tokio::test]
+async fn completed_sandbox_is_verified_and_bound_as_a_successful_runtime() {
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work().await;
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).unwrap();
+    let mut completed = full_inventory(&target);
+    completed.sandboxes[0].phase = raw::proto::SandboxPhase::Completed as i32;
+    let mut boundary = ScriptBoundary {
+        inventories: VecDeque::from([Ok(completed.clone()), Ok(completed)]),
+        workspace_result: Ok(()),
+        sandbox_result: Ok(()),
+        verified: Ok(verified()),
+        workspace_requests: vec![],
+        sandbox_requests: vec![],
+    };
+
+    assert!(matches!(
+        reconcile_once(&store, &claimed, &mut boundary)
+            .await
+            .unwrap(),
+        ReconcileOutcome::Bound(_)
+    ));
+    assert!(boundary.workspace_requests.is_empty());
+    assert!(boundary.sandbox_requests.is_empty());
+}
+
+#[tokio::test]
 async fn inventory_identity_drift_after_runtime_verification_fails_closed() {
     let PendingWork {
         home: _home,
@@ -642,7 +672,19 @@ async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() 
                 Ok(ReconcileOutcome::Retryable(reason)) => {
                     return Err(format!("live reconciliation timed out after {reason}"));
                 }
-                Err(error) => return Err(format!("live reconciliation failed: {error}")),
+                Err(error) => {
+                    let reconciliation = store
+                        .sandbox_reconciliation(&id)
+                        .await
+                        .map_err(|state_error| {
+                            format!(
+                                "live reconciliation failed: {error}; state read failed: {state_error}"
+                            )
+                        })?;
+                    return Err(format!(
+                        "live reconciliation failed: {error}; state={reconciliation:?}"
+                    ));
+                }
             }
         };
         match store
