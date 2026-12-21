@@ -796,20 +796,6 @@ pub fn router_with_intake(store: WorkStore, secret: [u8; 32], intake: IntakeEngi
     authenticated_router(store, secret, Some(intake), WorkExecutionRuntime::default())
 }
 
-pub fn router_with_intake_and_execution_image(
-    store: WorkStore,
-    secret: [u8; 32],
-    intake: IntakeEngine,
-    sandbox_image: Option<PinnedSandboxImage>,
-) -> Router {
-    authenticated_router(
-        store,
-        secret,
-        Some(intake),
-        WorkExecutionRuntime::new(sandbox_image, None),
-    )
-}
-
 pub fn router_with_intake_and_execution_runtime(
     store: WorkStore,
     secret: [u8; 32],

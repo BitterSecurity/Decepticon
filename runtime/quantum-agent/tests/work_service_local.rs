@@ -29,6 +29,9 @@ use reqwest::{Client, StatusCode};
 use serde_json::json;
 use tokio::task::JoinHandle;
 
+#[cfg(unix)]
+use std::os::unix::ffi::OsStringExt;
+
 const SECRET: [u8; 32] = [0x42; 32];
 const SANDBOX_IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -1051,6 +1054,27 @@ fn binary_rejects_nonempty_invalid_openshell_endpoint_configuration() {
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("OpenShell gateway connection"));
+}
+
+#[cfg(unix)]
+#[test]
+fn binary_rejects_non_utf8_openshell_endpoint_configuration() {
+    let home = tempfile::tempdir().unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .env(
+            "DECEPTICON_OPENSHELL_ENDPOINT",
+            std::ffi::OsString::from_vec(vec![0xff]),
+        )
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("must be valid UTF-8"));
 }
 
 #[tokio::test]
