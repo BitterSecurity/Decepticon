@@ -12,7 +12,7 @@ use decepticon_quantum_runtime::{
     sandbox::work_reconciliation::openshell_reconciliation_runner,
     work_intake::IntakeEngine,
     work_service::{self, WorkExecutionRuntime, WorkRuntimeRegistry},
-    work_store::{PinnedSandboxImage, WorkStore},
+    work_store::{PinnedSandboxImage, ProcessInstanceId, WorkStore},
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
 
@@ -40,17 +40,21 @@ fn openshell_endpoint_from_env() -> Result<Option<String>, Box<dyn std::error::E
     if endpoint.is_empty() {
         return Ok(None);
     }
-    Ok(Some(if endpoint.contains("://") {
+    let endpoint = if endpoint.contains("://") {
         endpoint
     } else {
         format!("http://{endpoint}")
-    }))
+    };
+    url::Url::parse(&endpoint)
+        .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
+    Ok(Some(endpoint))
 }
 
-async fn execution_client_from_env()
--> Result<(Option<PinnedSandboxImage>, Option<OpenShellClient>), Box<dyn std::error::Error>> {
-    let sandbox_image = sandbox_image_from_env()?;
-    let Some(endpoint) = openshell_endpoint_from_env()? else {
+async fn execution_client(
+    sandbox_image: Option<PinnedSandboxImage>,
+    endpoint: Option<String>,
+) -> Result<(Option<PinnedSandboxImage>, Option<OpenShellClient>), Box<dyn std::error::Error>> {
+    let Some(endpoint) = endpoint else {
         return Ok((sandbox_image, None));
     };
     let client = OpenShellClient::connect(ClientConfig::new(endpoint))
@@ -113,7 +117,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !home.is_absolute() {
         return Err("absolute home required".into());
     }
-    let (sandbox_image, openshell_client) = execution_client_from_env().await?;
+    let sandbox_image = sandbox_image_from_env()?;
+    let openshell_endpoint = openshell_endpoint_from_env()?;
     let mut secret = [0u8; 32];
     let mut stdin = std::io::stdin().lock();
     stdin.read_exact(&mut secret)?;
@@ -122,8 +127,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("bootstrap secret must be exactly 32 bytes".into());
     }
     let store = WorkStore::open(&home).await?;
-    let execution = execution_runtime(store.clone(), sandbox_image, openshell_client);
     let _lease = store.acquire_server_lease()?;
+    store
+        .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+        .await?;
+    let (sandbox_image, openshell_client) =
+        execution_client(sandbox_image, openshell_endpoint).await?;
+    let execution = execution_runtime(store.clone(), sandbox_image, openshell_client);
     store.mark_interrupted_intake().await?;
     let intake = IntakeEngine::from_env(store.clone()).await;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;

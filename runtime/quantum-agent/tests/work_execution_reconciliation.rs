@@ -395,6 +395,11 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
         .await
         .unwrap();
     for statement in [
+        "DROP TABLE quantum_run_checkpoints",
+        "DROP TABLE quantum_run_events",
+        "DROP TABLE quantum_run_attempts",
+        "DROP TABLE quantum_runs",
+        "DROP INDEX sandbox_bindings_quantum_identity_idx",
         "DROP TRIGGER reconciliation_admitted_requires_binding_insert",
         "DROP TRIGGER reconciliation_admitted_requires_binding_update",
         "DROP TRIGGER reconciliation_binding_prevents_demotion",
@@ -456,7 +461,7 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
             .fetch_one(&pool)
             .await
             .unwrap(),
-        7
+        8
     );
 }
 

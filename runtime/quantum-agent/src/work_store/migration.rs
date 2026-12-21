@@ -3,9 +3,33 @@ use uuid::Uuid;
 
 use super::{PinnedSandboxImage, Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 
 const SANDBOX_BINDINGS_V7: &str = "CREATE TABLE sandbox_bindings (work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, workspace_id TEXT NOT NULL, workspace_name TEXT NOT NULL, sandbox_id TEXT NOT NULL UNIQUE, sandbox_name TEXT NOT NULL, runtime_generation TEXT NOT NULL, effective_policy_version INTEGER NOT NULL CHECK (effective_policy_version > 0), effective_policy_sha256 TEXT NOT NULL CHECK (length(effective_policy_sha256) = 64 AND effective_policy_sha256 NOT GLOB '*[^0-9a-f]*'), image_evidence TEXT, binding_digest TEXT NOT NULL UNIQUE CHECK ((length(binding_digest) = 64 AND binding_digest NOT GLOB '*[^0-9a-f]*') OR (length(binding_digest) = 52 AND binding_digest NOT GLOB '*[^a-z2-7]*')), admitted_at TEXT NOT NULL, UNIQUE(intent_id, work_id), FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE, FOREIGN KEY(intent_id, work_id) REFERENCES sandbox_reconciliations(intent_id, work_id) ON DELETE CASCADE)";
+
+const QUANTUM_BINDING_INDEX_V8: &str = "CREATE UNIQUE INDEX sandbox_bindings_quantum_identity_idx ON sandbox_bindings(work_id, intent_id, binding_digest, runtime_generation)";
+const QUANTUM_RUNS_V8: &str = "CREATE TABLE quantum_runs (id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL, intent_id TEXT NOT NULL, binding_digest TEXT NOT NULL, runtime_generation TEXT NOT NULL, checkpoint_thread_id TEXT NOT NULL UNIQUE, graph_id TEXT NOT NULL CHECK (length(graph_id) BETWEEN 1 AND 128 AND graph_id NOT GLOB '*[^a-zA-Z0-9._-]*'), graph_revision_sha256 TEXT NOT NULL CHECK (length(graph_revision_sha256) = 64 AND graph_revision_sha256 NOT GLOB '*[^0-9a-f]*'), state TEXT NOT NULL CHECK (state IN ('ready', 'claimed', 'running', 'retryable', 'paused', 'cancel_requested', 'completed', 'failed', 'cancelled', 'outcome_unknown')), active_attempt_id TEXT, latest_attempt_ordinal INTEGER NOT NULL CHECK (latest_attempt_ordinal >= 0), next_event_sequence INTEGER NOT NULL CHECK (next_event_sequence BETWEEN 1 AND 4097), resume_checkpoint_namespace TEXT, resume_checkpoint_id TEXT, revision INTEGER NOT NULL CHECK (revision >= 0), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(work_id, intent_id, binding_digest, runtime_generation), FOREIGN KEY(work_id, intent_id, binding_digest, runtime_generation) REFERENCES sandbox_bindings(work_id, intent_id, binding_digest, runtime_generation), FOREIGN KEY(id, active_attempt_id) REFERENCES quantum_run_attempts(run_id, id), FOREIGN KEY(id, resume_checkpoint_namespace, resume_checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), CHECK ((resume_checkpoint_namespace IS NULL) = (resume_checkpoint_id IS NULL)), CHECK ((state = 'paused') = (resume_checkpoint_id IS NOT NULL)), CHECK ((state IN ('claimed', 'running', 'cancel_requested')) = (active_attempt_id IS NOT NULL)))";
+const QUANTUM_ATTEMPTS_V8: &str = "CREATE TABLE quantum_run_attempts (id TEXT PRIMARY KEY NOT NULL, run_id TEXT NOT NULL REFERENCES quantum_runs(id), ordinal INTEGER NOT NULL CHECK (ordinal > 0), operation TEXT NOT NULL CHECK (operation IN ('start', 'retry', 'resume')), request_id TEXT NOT NULL, request_sha256 TEXT NOT NULL CHECK (length(request_sha256) = 64 AND request_sha256 NOT GLOB '*[^0-9a-f]*'), owner_process_id TEXT NOT NULL, claim_token_sha256 TEXT NOT NULL CHECK (length(claim_token_sha256) = 64 AND claim_token_sha256 NOT GLOB '*[^0-9a-f]*'), resume_checkpoint_namespace TEXT, resume_checkpoint_id TEXT, resume_value_sha256 TEXT CHECK (resume_value_sha256 IS NULL OR (length(resume_value_sha256) = 64 AND resume_value_sha256 NOT GLOB '*[^0-9a-f]*')), state TEXT NOT NULL CHECK (state IN ('claimed', 'failed_before_dispatch', 'dispatched', 'completed', 'paused', 'failed_after_dispatch', 'cancel_requested', 'cancelled', 'outcome_unknown')), claimed_at TEXT NOT NULL, dispatched_at TEXT, finished_at TEXT, UNIQUE(run_id, id), UNIQUE(run_id, ordinal), UNIQUE(run_id, request_id), FOREIGN KEY(run_id, resume_checkpoint_namespace, resume_checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), CHECK ((resume_checkpoint_namespace IS NULL) = (resume_checkpoint_id IS NULL)), CHECK ((operation = 'resume') = (resume_checkpoint_id IS NOT NULL)), CHECK (operation = 'resume' OR resume_value_sha256 IS NULL), CHECK ((state IN ('claimed', 'failed_before_dispatch')) = (dispatched_at IS NULL)), CHECK ((state IN ('failed_before_dispatch', 'completed', 'paused', 'failed_after_dispatch', 'cancelled', 'outcome_unknown')) = (finished_at IS NOT NULL)))";
+const QUANTUM_EVENTS_V8: &str = "CREATE TABLE quantum_run_events (run_id TEXT NOT NULL REFERENCES quantum_runs(id), sequence INTEGER NOT NULL CHECK (sequence BETWEEN 1 AND 4096), attempt_id TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('attempt_claimed', 'attempt_dispatched', 'failed_before_dispatch', 'attempt_completed', 'attempt_failed', 'attempt_paused', 'cancel_requested', 'attempt_cancelled', 'outcome_unknown', 'observation', 'event_budget_exhausted')), payload_json TEXT NOT NULL CHECK (length(CAST(payload_json AS BLOB)) <= 65536 AND json_valid(payload_json)), payload_sha256 TEXT NOT NULL CHECK (length(payload_sha256) = 64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*'), created_at TEXT NOT NULL, PRIMARY KEY(run_id, sequence), FOREIGN KEY(run_id, attempt_id) REFERENCES quantum_run_attempts(run_id, id))";
+const QUANTUM_CHECKPOINTS_V8: &str = "CREATE TABLE quantum_run_checkpoints (run_id TEXT NOT NULL REFERENCES quantum_runs(id), checkpoint_namespace TEXT NOT NULL CHECK (length(CAST(checkpoint_namespace AS BLOB)) BETWEEN 1 AND 512), checkpoint_id TEXT NOT NULL CHECK (length(CAST(checkpoint_id AS BLOB)) BETWEEN 1 AND 512), attempt_id TEXT NOT NULL, parent_checkpoint_namespace TEXT CHECK (parent_checkpoint_namespace IS NULL OR length(CAST(parent_checkpoint_namespace AS BLOB)) BETWEEN 1 AND 512), parent_checkpoint_id TEXT CHECK (parent_checkpoint_id IS NULL OR length(CAST(parent_checkpoint_id AS BLOB)) BETWEEN 1 AND 512), saver_kind TEXT NOT NULL CHECK (length(saver_kind) BETWEEN 1 AND 64 AND saver_kind NOT GLOB '*[^a-z0-9_]*'), checkpoint_map_json TEXT NOT NULL CHECK (length(CAST(checkpoint_map_json AS BLOB)) <= 65536 AND json_valid(checkpoint_map_json)), checkpoint_config_sha256 TEXT NOT NULL CHECK (length(checkpoint_config_sha256) = 64 AND checkpoint_config_sha256 NOT GLOB '*[^0-9a-f]*'), metadata_sha256 TEXT NOT NULL CHECK (length(metadata_sha256) = 64 AND metadata_sha256 NOT GLOB '*[^0-9a-f]*'), observed_event_sequence INTEGER NOT NULL CHECK (observed_event_sequence BETWEEN 1 AND 4096), attached_at TEXT NOT NULL, PRIMARY KEY(run_id, checkpoint_namespace, checkpoint_id), FOREIGN KEY(run_id, attempt_id) REFERENCES quantum_run_attempts(run_id, id), FOREIGN KEY(run_id, parent_checkpoint_namespace, parent_checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), FOREIGN KEY(run_id, observed_event_sequence) REFERENCES quantum_run_events(run_id, sequence), CHECK ((parent_checkpoint_namespace IS NULL) = (parent_checkpoint_id IS NULL)))";
+
+const QUANTUM_INDEXES_V8: &[&str] = &[
+    QUANTUM_BINDING_INDEX_V8,
+    "CREATE UNIQUE INDEX quantum_run_active_attempt_idx ON quantum_run_attempts(run_id) WHERE state IN ('claimed', 'dispatched', 'cancel_requested')",
+    "CREATE INDEX quantum_run_events_attempt_idx ON quantum_run_events(run_id, attempt_id, sequence)",
+    "CREATE INDEX quantum_run_checkpoints_attempt_idx ON quantum_run_checkpoints(run_id, attempt_id, attached_at)",
+];
+
+const QUANTUM_TRIGGERS_V8: &[&str] = &[
+    "CREATE TRIGGER quantum_runs_immutable_identity BEFORE UPDATE OF id, work_id, intent_id, binding_digest, runtime_generation, checkpoint_thread_id, graph_id, graph_revision_sha256, created_at ON quantum_runs BEGIN SELECT RAISE(ABORT, 'quantum run identity is immutable'); END",
+    "CREATE TRIGGER quantum_runs_no_delete BEFORE DELETE ON quantum_runs BEGIN SELECT RAISE(ABORT, 'quantum runs are durable'); END",
+    "CREATE TRIGGER quantum_attempts_immutable_identity BEFORE UPDATE OF id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, claim_token_sha256, resume_checkpoint_namespace, resume_checkpoint_id, resume_value_sha256, claimed_at ON quantum_run_attempts BEGIN SELECT RAISE(ABORT, 'quantum attempt identity is immutable'); END",
+    "CREATE TRIGGER quantum_attempts_no_delete BEFORE DELETE ON quantum_run_attempts BEGIN SELECT RAISE(ABORT, 'quantum attempts are durable'); END",
+    "CREATE TRIGGER quantum_events_no_update BEFORE UPDATE ON quantum_run_events BEGIN SELECT RAISE(ABORT, 'quantum events are append-only'); END",
+    "CREATE TRIGGER quantum_events_no_delete BEFORE DELETE ON quantum_run_events BEGIN SELECT RAISE(ABORT, 'quantum events are append-only'); END",
+    "CREATE TRIGGER quantum_checkpoints_no_update BEFORE UPDATE ON quantum_run_checkpoints BEGIN SELECT RAISE(ABORT, 'quantum checkpoints are immutable'); END",
+    "CREATE TRIGGER quantum_checkpoints_no_delete BEFORE DELETE ON quantum_run_checkpoints BEGIN SELECT RAISE(ABORT, 'quantum checkpoints are immutable'); END",
+];
 
 const RECONCILIATION_TRIGGERS: &[&str] = &[
     "CREATE TRIGGER reconciliation_admitted_requires_binding_insert BEFORE INSERT ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
@@ -32,6 +56,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
@@ -41,6 +66,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
@@ -49,6 +75,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         3 => {
             verify_drafts_v3(&mut transaction).await?;
@@ -56,26 +83,34 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         4 => {
             verify_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         5 => {
             verify_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         6 => {
             verify_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
+        }
+        7 => {
+            verify_v7(&mut transaction).await?;
+            migrate_v8(&mut transaction).await?;
         }
         SCHEMA_VERSION => {}
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
-    verify_v7(&mut transaction).await?;
+    verify_v8(&mut transaction).await?;
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await?;
@@ -218,6 +253,203 @@ async fn verify_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
             "sandbox binding receipt constraint is invalid".into(),
         ));
     }
+    Ok(())
+}
+
+async fn migrate_v8(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query(QUANTUM_BINDING_INDEX_V8)
+        .execute(&mut **transaction)
+        .await?;
+    for statement in [
+        QUANTUM_RUNS_V8,
+        QUANTUM_ATTEMPTS_V8,
+        QUANTUM_EVENTS_V8,
+        QUANTUM_CHECKPOINTS_V8,
+    ] {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
+    for statement in QUANTUM_INDEXES_V8.iter().copied().skip(1) {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
+    for statement in QUANTUM_TRIGGERS_V8.iter().copied() {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
+    sqlx::query("PRAGMA user_version = 8")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v8(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v7(transaction).await?;
+    for (name, expected) in [
+        ("quantum_runs", QUANTUM_RUNS_V8),
+        ("quantum_run_attempts", QUANTUM_ATTEMPTS_V8),
+        ("quantum_run_events", QUANTUM_EVENTS_V8),
+        ("quantum_run_checkpoints", QUANTUM_CHECKPOINTS_V8),
+    ] {
+        let definition: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if definition.as_deref() != Some(expected) {
+            return Err(WorkStoreError::InvalidStoredState(format!(
+                "{name} schema is invalid"
+            )));
+        }
+    }
+    for statement in QUANTUM_INDEXES_V8 {
+        let name = statement
+            .split_whitespace()
+            .nth(if statement.starts_with("CREATE UNIQUE") {
+                3
+            } else {
+                2
+            })
+            .ok_or_else(|| WorkStoreError::InvalidStoredState("invalid v8 index".into()))?;
+        let definition: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if definition.as_deref() != Some(*statement) {
+            return Err(WorkStoreError::InvalidStoredState(format!(
+                "{name} index is invalid"
+            )));
+        }
+    }
+    for statement in QUANTUM_TRIGGERS_V8 {
+        let name = statement
+            .split_whitespace()
+            .nth(2)
+            .ok_or_else(|| WorkStoreError::InvalidStoredState("invalid v8 trigger".into()))?;
+        let definition: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if definition.as_deref() != Some(*statement) {
+            return Err(WorkStoreError::InvalidStoredState(format!(
+                "{name} trigger is invalid"
+            )));
+        }
+    }
+    verify_columns(
+        transaction,
+        "quantum_runs",
+        &[
+            "id",
+            "work_id",
+            "intent_id",
+            "binding_digest",
+            "runtime_generation",
+            "checkpoint_thread_id",
+            "graph_id",
+            "graph_revision_sha256",
+            "state",
+            "active_attempt_id",
+            "latest_attempt_ordinal",
+            "next_event_sequence",
+            "resume_checkpoint_namespace",
+            "resume_checkpoint_id",
+            "revision",
+            "created_at",
+            "updated_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "quantum_run_attempts",
+        &[
+            "id",
+            "run_id",
+            "ordinal",
+            "operation",
+            "request_id",
+            "request_sha256",
+            "owner_process_id",
+            "claim_token_sha256",
+            "resume_checkpoint_namespace",
+            "resume_checkpoint_id",
+            "resume_value_sha256",
+            "state",
+            "claimed_at",
+            "dispatched_at",
+            "finished_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "quantum_run_events",
+        &[
+            "run_id",
+            "sequence",
+            "attempt_id",
+            "kind",
+            "payload_json",
+            "payload_sha256",
+            "created_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "quantum_run_checkpoints",
+        &[
+            "run_id",
+            "checkpoint_namespace",
+            "checkpoint_id",
+            "attempt_id",
+            "parent_checkpoint_namespace",
+            "parent_checkpoint_id",
+            "saver_kind",
+            "checkpoint_map_json",
+            "checkpoint_config_sha256",
+            "metadata_sha256",
+            "observed_event_sequence",
+            "attached_at",
+        ],
+    )
+    .await?;
+    let invalid_runs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM quantum_runs r \
+         LEFT JOIN sandbox_bindings b ON b.work_id = r.work_id AND b.intent_id = r.intent_id \
+           AND b.binding_digest = r.binding_digest AND b.runtime_generation = r.runtime_generation \
+         LEFT JOIN quantum_run_attempts a ON a.run_id = r.id AND a.id = r.active_attempt_id \
+         WHERE b.work_id IS NULL OR r.latest_attempt_ordinal != \
+           COALESCE((SELECT MAX(x.ordinal) FROM quantum_run_attempts x WHERE x.run_id = r.id), 0) \
+         OR ((r.active_attempt_id IS NULL) != \
+           (r.state NOT IN ('claimed', 'running', 'cancel_requested'))) \
+         OR (r.active_attempt_id IS NOT NULL AND (a.id IS NULL OR \
+           (r.state = 'claimed' AND a.state != 'claimed') OR \
+           (r.state = 'running' AND a.state != 'dispatched') OR \
+           (r.state = 'cancel_requested' AND a.state != 'cancel_requested'))) \
+         OR r.next_event_sequence != COALESCE( \
+           (SELECT MAX(e.sequence) + 1 FROM quantum_run_events e WHERE e.run_id = r.id), 1)",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let invalid_attempts: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM quantum_run_attempts a \
+         LEFT JOIN quantum_run_checkpoints c ON c.run_id = a.run_id \
+           AND c.checkpoint_namespace = a.resume_checkpoint_namespace \
+           AND c.checkpoint_id = a.resume_checkpoint_id \
+         WHERE (a.operation = 'resume' AND c.checkpoint_id IS NULL) \
+         OR (a.state IN ('claimed', 'dispatched', 'cancel_requested') AND \
+           NOT EXISTS (SELECT 1 FROM quantum_runs r WHERE r.id = a.run_id \
+             AND r.active_attempt_id = a.id))",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if invalid_runs != 0 || invalid_attempts != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid quantum run ownership state".into(),
+        ));
+    }
+    super::quantum_run::verify_stored_quantum_ledger(transaction).await?;
     Ok(())
 }
 
@@ -978,6 +1210,10 @@ async fn verify_columns(
         "execution_intents" => "PRAGMA table_info(execution_intents)",
         "sandbox_reconciliations" => "PRAGMA table_info(sandbox_reconciliations)",
         "sandbox_bindings" => "PRAGMA table_info(sandbox_bindings)",
+        "quantum_runs" => "PRAGMA table_info(quantum_runs)",
+        "quantum_run_attempts" => "PRAGMA table_info(quantum_run_attempts)",
+        "quantum_run_events" => "PRAGMA table_info(quantum_run_events)",
+        "quantum_run_checkpoints" => "PRAGMA table_info(quantum_run_checkpoints)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
