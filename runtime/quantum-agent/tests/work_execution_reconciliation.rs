@@ -6,7 +6,8 @@ use decepticon_quantum_runtime::sandbox::work_reconciliation::{
     openshell_reconciliation_runner, reconcile_once,
 };
 use decepticon_quantum_runtime::work_service::{
-    ReconciliationRunner, SandboxAdmissionView, WorkExecutionRuntime,
+    ReconciliationRunner, SandboxAdmissionView, WorkExecutionRuntime, WorkRuntimeRegistry,
+    WorkRuntimeView,
 };
 use decepticon_quantum_runtime::work_store::{
     ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBinding,
@@ -960,6 +961,244 @@ async fn live_http_admission_restarts_replays_and_cleans_owned_resources() {
         binding.workspace_id,
         binding.sandbox_name,
         binding.sandbox_id,
+        started.elapsed().as_millis()
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
+async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_resources() {
+    assert_eq!(
+        std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
+        Ok("1"),
+        "set DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST=1"
+    );
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .expect("connect retained OpenShell gateway");
+    let mut grpc = client
+        .raw_grpc_fresh()
+        .await
+        .expect("authenticated gateway client");
+    let gateway = grpc
+        .get_gateway_info(raw::proto::GetGatewayInfoRequest {})
+        .await
+        .expect("gateway identity")
+        .into_inner();
+    assert_eq!(gateway.gateway_version, "0.1.12");
+
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work_with_image(&image).await;
+    let intent = store.execution_intent(&id).await.unwrap().unwrap();
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).expect("live runtime target");
+    let headers = {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            "x-decepticon-work-auth",
+            data_encoding::HEXLOWER
+                .encode(&HTTP_SECRET)
+                .parse()
+                .unwrap(),
+        );
+        headers
+    };
+    let http = reqwest::Client::builder()
+        .no_proxy()
+        .default_headers(headers)
+        .build()
+        .unwrap();
+    let started = Instant::now();
+    let mut first_server = None;
+    let mut second_server = None;
+    let result: Result<(SandboxBinding, String, u64, String), String> = async {
+        let first_registry = WorkRuntimeRegistry::new(store.clone(), client.clone());
+        let first_execution = WorkExecutionRuntime::new(
+            None,
+            Some(openshell_reconciliation_runner(client.clone())),
+        )
+        .with_runtime_registry(first_registry.clone());
+        let (url, server) = serve_admission_http(store.clone(), first_execution).await;
+        first_server = Some(server);
+        let admission_url = format!(
+            "{url}/v1/works/{}/execution-intents/{}/admission",
+            id.as_str(),
+            intent.id
+        );
+        let runtime_url = format!(
+            "{url}/v1/works/{}/execution-intents/{}/runtime",
+            id.as_str(),
+            intent.id
+        );
+        let deadline = Instant::now() + StdDuration::from_secs(180);
+        loop {
+            let response = http
+                .post(&admission_url)
+                .body("")
+                .send()
+                .await
+                .map_err(|error| format!("HTTP admission failed: {error}"))?;
+            match response.status() {
+                StatusCode::OK => break,
+                StatusCode::ACCEPTED | StatusCode::SERVICE_UNAVAILABLE
+                    if Instant::now() < deadline =>
+                {
+                    tokio::time::sleep(StdDuration::from_millis(500)).await;
+                }
+                status => {
+                    let body = response.text().await.unwrap_or_default();
+                    return Err(format!("HTTP admission stopped at {status}: {body}"));
+                }
+            }
+        }
+        let binding = store
+            .sandbox_binding(&id)
+            .await
+            .map_err(|error| format!("binding read failed: {error}"))?
+            .ok_or_else(|| "runtime admission has no immutable binding".to_owned())?;
+
+        let ready = http
+            .post(&runtime_url)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("runtime attach failed: {error}"))?;
+        if ready.status() != StatusCode::OK {
+            return Err(format!(
+                "runtime attach returned {}: {}",
+                ready.status(),
+                ready.text().await.unwrap_or_default()
+            ));
+        }
+        let ready = ready
+            .json::<WorkRuntimeView>()
+            .await
+            .map_err(|error| format!("runtime ready body failed: {error}"))?;
+        if ready.state != "ready" || ready.binding_digest != binding.binding_digest {
+            return Err(format!("runtime returned a foreign ready view: {ready:?}"));
+        }
+        let attached = http
+            .get(&runtime_url)
+            .send()
+            .await
+            .map_err(|error| format!("runtime GET failed: {error}"))?
+            .error_for_status()
+            .map_err(|error| format!("runtime GET status failed: {error}"))?
+            .json::<WorkRuntimeView>()
+            .await
+            .map_err(|error| format!("runtime GET body failed: {error}"))?;
+        if attached.state != "attached"
+            || attached.work_id != ready.work_id
+            || attached.intent_id != ready.intent_id
+            || attached.binding_digest != ready.binding_digest
+        {
+            return Err("runtime GET changed the attached identity".into());
+        }
+        let first = first_registry
+            .attached(&id, &intent.id)
+            .await
+            .map_err(|error| format!("first registry read failed: {error}"))?;
+        let first_identity = first.managed_identity().clone();
+        let executed = first
+            .daemon()
+            .execute("printf unit5-runtime-live", Some(10))
+            .await
+            .map_err(|error| format!("guarded daemon request failed: {error}"))?;
+        if executed.output != "unit5-runtime-live" || executed.exit_code != Some(0) {
+            return Err(format!("guarded daemon request changed output: {executed:?}"));
+        }
+        drop(first);
+        let server = first_server.take().expect("first server");
+        server.abort();
+        let _ = server.await;
+        drop(first_registry);
+
+        let second_registry = WorkRuntimeRegistry::new(store.clone(), client.clone());
+        let second_execution = WorkExecutionRuntime::new(None, None)
+            .with_runtime_registry(second_registry.clone());
+        let (restart_url, server) = serve_admission_http(store.clone(), second_execution).await;
+        second_server = Some(server);
+        let restart_runtime_url = format!(
+            "{restart_url}/v1/works/{}/execution-intents/{}/runtime",
+            id.as_str(),
+            intent.id
+        );
+        let replay = http
+            .post(&restart_runtime_url)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("runtime restart attach failed: {error}"))?;
+        if replay.status() != StatusCode::OK {
+            return Err(format!(
+                "runtime restart attach returned {}: {}",
+                replay.status(),
+                replay.text().await.unwrap_or_default()
+            ));
+        }
+        let replay = replay
+            .json::<WorkRuntimeView>()
+            .await
+            .map_err(|error| format!("runtime restart body failed: {error}"))?;
+        if replay != ready {
+            return Err("runtime restart changed the ready receipt".into());
+        }
+        let second = second_registry
+            .attached(&id, &intent.id)
+            .await
+            .map_err(|error| format!("second registry read failed: {error}"))?;
+        let second_identity = second.managed_identity().clone();
+        if second_identity != first_identity {
+            return Err(format!(
+                "managed daemon identity changed across restart: first={first_identity:?} second={second_identity:?}"
+            ));
+        }
+        let executed = second
+            .daemon()
+            .execute("printf unit5-runtime-restart", Some(10))
+            .await
+            .map_err(|error| format!("restart guarded request failed: {error}"))?;
+        if executed.output != "unit5-runtime-restart" || executed.exit_code != Some(0) {
+            return Err(format!("restart guarded request changed output: {executed:?}"));
+        }
+        Ok((
+            binding,
+            replay.binding_digest,
+            second_identity.pid,
+            second_identity.start,
+        ))
+    }
+    .await;
+
+    if let Some(server) = first_server.take() {
+        server.abort();
+        let _ = server.await;
+    }
+    if let Some(server) = second_server.take() {
+        server.abort();
+        let _ = server.await;
+    }
+    let binding = result.as_ref().ok().map(|(binding, _, _, _)| binding);
+    if let Err(error) = cleanup_live_owned(&client, &target, binding).await {
+        panic!("live runtime cleanup failed after {result:?}: {error}");
+    }
+    let (binding, digest, pid, daemon_start) = result.expect("live runtime restart and reattach");
+    println!(
+        "live HTTP runtime workspace={} workspace_id={} sandbox={} sandbox_id={} binding_digest={} managed_pid={} managed_start={} elapsed_ms={} final_owned_inventory=0",
+        binding.workspace_name,
+        binding.workspace_id,
+        binding.sandbox_name,
+        binding.sandbox_id,
+        digest,
+        pid,
+        daemon_start,
         started.elapsed().as_millis()
     );
 }

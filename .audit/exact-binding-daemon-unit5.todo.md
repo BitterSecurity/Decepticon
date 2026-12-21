@@ -46,7 +46,11 @@
   expired/changed initial snapshot; lib Clippy, registry 2/2 and guarded-exec
   precedence 1/1 pass after those changes.
 - [ ] Pass retained-gateway restart/reattach verification with zero owned
-  inventory.
+  inventory. RED compile evidence: the ignored retained-gateway HTTP test now
+  admits, attaches, executes a guarded request, restarts with endpoint-only
+  configuration, reattaches and cleans exact resources, but `--no-run` fails
+  with two `E0599` errors because `WorkRuntimeBinding` has no read-only managed
+  identity accessor to prove PID/start reuse without exposing it over HTTP.
 - [ ] Pass native Windows store/service gates.
 - [ ] Pass full package, all-target Clippy, formatting and diff checks. Linux
   is complete (646 passed, 23 ignored); parent-owned Windows and retained
