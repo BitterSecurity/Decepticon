@@ -83,8 +83,8 @@ stays visible here with its rationale and accepting reviewer.
 
 ## Measured implementation status
 
-Unit 2 is GREEN on Linux at `1cc168bdf85700388aa1c2526c50c8031d8e11ed`.
-The RED commit is `34daad89ff904290ec08312e33415e87a2fc12f7`: the focused
+Unit 2 is GREEN on Linux at `4738977f15f1c59f40a2d4299e210e726e294c3a`.
+The RED commit is `ea37483fe0eb4e8a55d532fd376d5177a768bfa2`: the focused
 Work service test failed to compile because `ExecutionIntentView` and
 `router_with_execution_image` did not exist. The GREEN commit adds those
 public surfaces, stores `Option<PinnedSandboxImage>` in service state, passes
