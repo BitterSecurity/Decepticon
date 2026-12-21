@@ -119,8 +119,7 @@ Authorization interval construction is an executable contract:
 This is not a synthetic lease. `[authorized_from, expires_at)` is part of the
 admission continuity identity. Unit tests cover overlap, nesting, transitively
 touching authorization and blackout intervals, exact start/end points,
-malformed and reversed intervals, components on both sides of a blackout, and
-a blackout that begins during gateway I/O.
+malformed and reversed intervals, and components on both sides of a blackout.
 
 `WorkAdmissionSource` owns:
 
@@ -188,7 +187,7 @@ policy, digest or token is accepted.
 The two host snapshots bracket the complete gateway read, including workspace,
 sandbox, image, labels, runtime phase/generation, effective policy and ACK.
 Publication, path, interval or RoE drift between snapshots fails before any
-exec. Tests inject each drift during gateway I/O and prove zero exec calls.
+exec.
 
 ## Typed error boundary
 
@@ -301,8 +300,10 @@ guarded daemon health all succeed.
    proves the same managed PID/start identity is reused. A separate ignored
    test starts the real `work_server` binary twice and exercises environment
    parsing, SDK authentication, WorkStore reopen, server lease acquisition and
-   HTTP reattachment. Both remove only exact labeled resources and require
-   final owned inventory zero.
+   HTTP reattachment. The second process explicitly removes the image
+   environment value and reconnects with only the OpenShell endpoint. Both
+   tests remove only exact labeled resources and require final owned inventory
+   zero.
 7. The corrected tree passed 650 Linux package tests with 25 declared external
    environment ignores, all-target Clippy with warnings denied, formatting and
    diff checks. Native Windows Rust 1.100.1 passed Work service 20/20,

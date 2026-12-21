@@ -82,12 +82,16 @@
   `WorkAdmissionSource` is private. The corrected library run passed 504/504
   with 16 declared live ignores.
 - [x] Pass a real `work_server` process restart. Two separately spawned
-  processes parsed endpoint/image configuration, reauthenticated to
-  OpenShell, reopened the WorkStore, acquired the server lease and returned
-  the same runtime receipt. The test passed 1/1 in 14.08 seconds and final
-  exact-owned inventory was zero. The separate registry replacement test
-  again passed 1/1 in 12.70 seconds, reused managed PID `94` and start identity
-  `13528780`, and left final exact-owned inventory zero.
+  processes reauthenticated to OpenShell, reopened the WorkStore, acquired the
+  server lease and returned the same runtime receipt. The first process
+  received endpoint and image configuration. The second explicitly removed
+  the image environment value and received only the endpoint. The corrected
+  live test passed 1/1 in 10.13 seconds and final exact-owned inventory was
+  zero. Its non-live target passed 7/7 with four declared live ignores, and
+  focused Clippy passed with warnings denied.
+  The separate registry replacement test again passed 1/1 in 12.70 seconds,
+  reused managed PID `94` and start identity `13528780`, and left final
+  exact-owned inventory zero.
 - [ ] Pass independent exact-head correctness and no-comments review.
 - [ ] Publish through official Entire and a ready PR.
 - [ ] Merge under expected head, generate the separate mechanical history PR,

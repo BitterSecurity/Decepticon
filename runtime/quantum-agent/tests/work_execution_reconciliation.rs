@@ -39,17 +39,22 @@ struct WorkServerProcess {
 
 #[cfg(target_os = "linux")]
 impl WorkServerProcess {
-    fn start(home: &std::path::Path, endpoint: &str, image: &str) -> Result<Self, String> {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+    fn start(home: &std::path::Path, endpoint: &str, image: Option<&str>) -> Result<Self, String> {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_work_server"));
+        command
             .arg("--home")
             .arg(home)
             .arg("--port")
             .arg("0")
             .env("DECEPTICON_OPENSHELL_ENDPOINT", endpoint)
-            .env("DECEPTICON_OPENSHELL_IMAGE", image)
+            .env_remove("DECEPTICON_OPENSHELL_IMAGE")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
+            .stderr(Stdio::inherit());
+        if let Some(image) = image {
+            command.env("DECEPTICON_OPENSHELL_IMAGE", image);
+        }
+        let mut child = command
             .spawn()
             .map_err(|error| format!("start work_server: {error}"))?;
         let mut stdin = child
@@ -1362,7 +1367,7 @@ async fn live_work_server_process_restart_reopens_store_and_reattaches_runtime()
         .build()
         .unwrap();
     let result: Result<(SandboxBinding, WorkRuntimeView), String> = async {
-        let first = WorkServerProcess::start(home.path(), &endpoint, &image)?;
+        let first = WorkServerProcess::start(home.path(), &endpoint, Some(&image))?;
         let admission_url = format!(
             "{}/v1/works/{}/execution-intents/{}/admission",
             first.url,
@@ -1421,7 +1426,7 @@ async fn live_work_server_process_restart_reopens_store_and_reattaches_runtime()
             .map_err(|error| format!("read process binding: {error}"))?
             .ok_or_else(|| "process binding is missing".to_owned())?;
         drop(reopened);
-        let second = WorkServerProcess::start(home.path(), &endpoint, &image)?;
+        let second = WorkServerProcess::start(home.path(), &endpoint, None)?;
         let second_runtime_url = format!(
             "{}/v1/works/{}/execution-intents/{}/runtime",
             second.url,
