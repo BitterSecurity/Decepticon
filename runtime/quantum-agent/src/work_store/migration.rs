@@ -115,6 +115,20 @@ async fn migrate_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
     )
     .execute(&mut **transaction)
     .await?;
+    sqlx::query(
+        "CREATE TRIGGER roe_candidates_no_delete BEFORE DELETE ON roe_candidates \
+         WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) \
+         BEGIN SELECT RAISE(ABORT, 'RoE candidates are append-only'); END",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TRIGGER roe_approvals_no_delete BEFORE DELETE ON roe_approvals \
+         WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) \
+         BEGIN SELECT RAISE(ABORT, 'RoE approvals are immutable'); END",
+    )
+    .execute(&mut **transaction)
+    .await?;
     sqlx::query("PRAGMA user_version = 5")
         .execute(&mut **transaction)
         .await?;
@@ -190,11 +204,12 @@ async fn verify_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
     }
     let immutable_triggers: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' \
-         AND name IN ('roe_candidates_no_update', 'roe_approvals_no_update')",
+         AND name IN ('roe_candidates_no_update', 'roe_approvals_no_update', \
+                      'roe_candidates_no_delete', 'roe_approvals_no_delete')",
     )
     .fetch_one(&mut **transaction)
     .await?;
-    if immutable_triggers != 2 {
+    if immutable_triggers != 4 {
         return Err(WorkStoreError::InvalidStoredState(
             "RoE immutable ledger triggers are missing".into(),
         ));

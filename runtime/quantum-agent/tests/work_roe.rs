@@ -170,6 +170,18 @@ async fn approval_race_serializes_and_matching_retry_recovers_without_mutating_e
         .propose_roe_draft(&id, &scope(), &turn, None)
         .await
         .unwrap();
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    assert!(
+        sqlx::query("DELETE FROM roe_candidates WHERE id = ?")
+            .bind(&candidate.id)
+            .execute(&pool)
+            .await
+            .is_err(),
+        "candidate ledger must be append-only"
+    );
     let expected = preview(&candidate);
     let second = WorkStore::open(home.path()).await.unwrap();
     let action = "00000000-0000-4000-8000-000000000005";
@@ -180,10 +192,6 @@ async fn approval_race_serializes_and_matching_retry_recovers_without_mutating_e
     assert!(left.is_ok() && right.is_ok());
     assert_eq!(left.unwrap(), right.unwrap());
 
-    let database = home.path().join("state/engagements/index.sqlite");
-    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
-        .await
-        .unwrap();
     let before: (
         String,
         i64,
@@ -216,6 +224,14 @@ async fn approval_race_serializes_and_matching_retry_recovers_without_mutating_e
             .execute(&pool)
             .await
             .is_err()
+    );
+    assert!(
+        sqlx::query("DELETE FROM roe_approvals WHERE work_id = ?")
+            .bind(id.as_str())
+            .execute(&pool)
+            .await
+            .is_err(),
+        "approval ledger must be immutable"
     );
     let roe = home
         .path()
