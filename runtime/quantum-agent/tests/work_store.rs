@@ -507,6 +507,18 @@ async fn v2_upgrade_opens_existing_work_with_an_empty_draft() {
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
             .unwrap();
+    sqlx::query("DROP TABLE roe_publications")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_approvals")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut previous)
+        .await
+        .unwrap();
     sqlx::query("DROP TABLE intake_conversations")
         .execute(&mut previous)
         .await
@@ -644,11 +656,22 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
     drop(store);
 
     let database = home.path().join("state/engagements/index.sqlite");
-    let mut previous = SqliteConnection::connect_with(
-        &SqliteConnectOptions::new().filename(&database),
-    )
-    .await
-    .unwrap();
+    let mut previous =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
+            .await
+            .unwrap();
+    sqlx::query("DROP TABLE roe_publications")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_approvals")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut previous)
+        .await
+        .unwrap();
     sqlx::query("PRAGMA user_version = 4")
         .execute(&mut previous)
         .await
@@ -666,7 +689,10 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .unwrap()
         .unwrap();
     assert_eq!(turns[0].id, claimed.id);
-    assert_eq!(turns[0].assistant_content.as_deref(), Some("Review the final scope"));
+    assert_eq!(
+        turns[0].assistant_content.as_deref(),
+        Some("Review the final scope")
+    );
     drop(upgraded);
 
     let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
@@ -677,13 +703,15 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .await
         .unwrap();
     assert_eq!(version, 5);
-    for table in ["roe_candidates", "roe_approvals", "roe_publications"] {
-        let rows: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(rows, 0, "{table} must start empty after v4 migration");
-    }
+    let rows: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM roe_candidates), \
+         (SELECT COUNT(*) FROM roe_approvals), \
+         (SELECT COUNT(*) FROM roe_publications)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows, (0, 0, 0));
 }
 
 #[tokio::test]
@@ -765,6 +793,18 @@ async fn seed_v3_store(home: &Path) -> Work {
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
             .unwrap();
+    sqlx::query("DROP TABLE roe_publications")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_approvals")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut connection)
+        .await
+        .unwrap();
     sqlx::query("DROP TABLE intake_conversations")
         .execute(&mut connection)
         .await

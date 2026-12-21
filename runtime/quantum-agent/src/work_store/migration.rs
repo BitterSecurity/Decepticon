@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -18,28 +18,36 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
             migrate_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         3 => {
             verify_drafts_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
+        }
+        4 => {
+            verify_v4(&mut transaction).await?;
+            migrate_v5(&mut transaction).await?;
         }
         SCHEMA_VERSION => {}
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
     // Reject rows the current reader cannot reopen before committing a
     // migration. The legacy constraints do not imply all v4 invariants.
-    verify_v4(&mut transaction).await?;
+    verify_v5(&mut transaction).await?;
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await?;
@@ -49,6 +57,148 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    create_works_table(transaction, "works_v5").await?;
+    sqlx::query(
+        "INSERT INTO works_v5 (id, create_request_id, title, state, created_at, owner_nonce) \
+         SELECT id, create_request_id, title, state, created_at, owner_nonce FROM works",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("DROP TABLE works")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query("ALTER TABLE works_v5 RENAME TO works")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query(
+        "CREATE TABLE roe_candidates (\
+         id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE, \
+         version INTEGER NOT NULL CHECK (version > 0), turn_id TEXT NOT NULL, \
+         turn_sequence INTEGER NOT NULL CHECK (turn_sequence > 0), document BLOB NOT NULL, \
+         document_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, created_at TEXT NOT NULL, \
+         UNIQUE(work_id, version), UNIQUE(id, work_id))",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TABLE roe_approvals (\
+         work_id TEXT PRIMARY KEY NOT NULL REFERENCES works(id) ON DELETE CASCADE, \
+         candidate_id TEXT NOT NULL, candidate_version INTEGER NOT NULL CHECK (candidate_version > 0), \
+         turn_id TEXT NOT NULL, turn_sequence INTEGER NOT NULL CHECK (turn_sequence > 0), \
+         document BLOB NOT NULL, document_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, \
+         approved_at TEXT NOT NULL, operator_id TEXT NOT NULL, operator_action_id TEXT NOT NULL UNIQUE, \
+         FOREIGN KEY(candidate_id, work_id) REFERENCES roe_candidates(id, work_id))",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TABLE roe_publications (\
+         work_id TEXT PRIMARY KEY NOT NULL REFERENCES roe_approvals(work_id) ON DELETE CASCADE, \
+         state TEXT NOT NULL CHECK (state IN ('pending', 'approved', 'needs_attention')), \
+         updated_at TEXT NOT NULL)",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TRIGGER roe_candidates_no_update BEFORE UPDATE ON roe_candidates \
+         BEGIN SELECT RAISE(ABORT, 'RoE candidates are immutable'); END",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TRIGGER roe_approvals_no_update BEFORE UPDATE ON roe_approvals \
+         BEGIN SELECT RAISE(ABORT, 'RoE approvals are immutable'); END",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("PRAGMA user_version = 5")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v5(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v4(transaction).await?;
+    verify_columns(
+        transaction,
+        "roe_candidates",
+        &[
+            "id",
+            "work_id",
+            "version",
+            "turn_id",
+            "turn_sequence",
+            "document",
+            "document_sha256",
+            "policy_sha256",
+            "created_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "roe_approvals",
+        &[
+            "work_id",
+            "candidate_id",
+            "candidate_version",
+            "turn_id",
+            "turn_sequence",
+            "document",
+            "document_sha256",
+            "policy_sha256",
+            "approved_at",
+            "operator_id",
+            "operator_action_id",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "roe_publications",
+        &["work_id", "state", "updated_at"],
+    )
+    .await?;
+    let invalid: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM roe_approvals a JOIN roe_candidates c \
+         ON c.id = a.candidate_id AND c.work_id = a.work_id \
+         WHERE a.candidate_version != c.version OR a.turn_id != c.turn_id \
+         OR a.turn_sequence != c.turn_sequence OR a.document != c.document \
+         OR a.document_sha256 != c.document_sha256 OR a.policy_sha256 != c.policy_sha256",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if invalid != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "RoE approval evidence differs from its candidate".into(),
+        ));
+    }
+    let missing_publication: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM roe_approvals a LEFT JOIN roe_publications p USING (work_id) \
+         WHERE p.work_id IS NULL",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if missing_publication != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "RoE approval is missing publication state".into(),
+        ));
+    }
+    let immutable_triggers: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' \
+         AND name IN ('roe_candidates_no_update', 'roe_approvals_no_update')",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if immutable_triggers != 2 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "RoE immutable ledger triggers are missing".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -331,13 +481,19 @@ async fn create_works_table(
         "works" => {
             "CREATE TABLE works (id TEXT PRIMARY KEY NOT NULL, \
              create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, \
-             state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'needs_attention')), \
+         state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'approval_pending', 'approved', 'needs_attention')), \
              created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)"
         }
         "works_v1" => {
             "CREATE TABLE works_v1 (id TEXT PRIMARY KEY NOT NULL, \
              create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, \
              state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'needs_attention')), \
+             created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)"
+        }
+        "works_v5" => {
+            "CREATE TABLE works_v5 (id TEXT PRIMARY KEY NOT NULL, \
+             create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, \
+             state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'approval_pending', 'approved', 'needs_attention')), \
              created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)"
         }
         _ => {
@@ -373,6 +529,9 @@ async fn verify_columns(
         "intake_turns" => "PRAGMA table_info(intake_turns)",
         "work_drafts" => "PRAGMA table_info(work_drafts)",
         "intake_conversations" => "PRAGMA table_info(intake_conversations)",
+        "roe_candidates" => "PRAGMA table_info(roe_candidates)",
+        "roe_approvals" => "PRAGMA table_info(roe_approvals)",
+        "roe_publications" => "PRAGMA table_info(roe_publications)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),

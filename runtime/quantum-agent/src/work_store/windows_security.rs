@@ -49,6 +49,10 @@ pub(super) fn open_rename_handle(path: &Path, access: u32) -> Result<File> {
     open_handle_with_share(path, true, access, true)
 }
 
+pub(super) fn open_rename_file_handle(path: &Path, access: u32) -> Result<File> {
+    open_handle_with_share(path, false, access, true)
+}
+
 fn open_handle_with_share(
     path: &Path,
     directory: bool,

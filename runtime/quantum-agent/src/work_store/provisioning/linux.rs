@@ -29,6 +29,54 @@ pub(super) struct PublishedWorkPaths {
 }
 
 impl PublishedWorkPaths {
+    pub(super) fn publish_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        match mkdirat(&self.workspace, "plan", Mode::from_raw_mode(0o700)) {
+            Ok(()) => self.workspace.sync_all()?,
+            Err(Errno::EXIST) => {}
+            Err(error) => return Err(to_io(error)),
+        }
+        let plan = open_child_directory(&self.workspace, "plan", Path::new("plan"))?;
+        check_parent(&plan, Path::new("plan"))?;
+        match openat(
+            &plan,
+            "roe.json",
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
+            Mode::from_raw_mode(0o600),
+        ) {
+            Ok(fd) => {
+                let mut file = File::from(fd);
+                file.write_all(bytes)?;
+                file.sync_all()?;
+                plan.sync_all()?;
+            }
+            Err(Errno::EXIST) => {}
+            Err(error) => return Err(to_io(error)),
+        }
+        let fd = openat(
+            &plan,
+            "roe.json",
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        )
+        .map_err(|_| WorkStoreError::NeedsAttention)?;
+        let file = File::from(fd);
+        let metadata = file.metadata()?;
+        if !metadata.is_file()
+            || metadata.uid() != rustix::process::geteuid().as_raw()
+            || metadata.mode() & 0o7777 != 0o600
+            || metadata.len() != bytes.len() as u64
+        {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let mut actual = Vec::new();
+        file.take((bytes.len() as u64).saturating_add(1))
+            .read_to_end(&mut actual)?;
+        if actual != bytes {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        Ok(())
+    }
+
     pub(super) fn recheck(
         &self,
         home_path: &Path,
