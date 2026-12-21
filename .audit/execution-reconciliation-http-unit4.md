@@ -6,14 +6,14 @@ daemon, exposing tools, or starting a Quantum run.
 
 Base: `604b96aca82df208435d06700bb525d83e8c8908`.
 
-## Current boundary
+## Base boundary
 
-Unit 2 records and reads one immutable execution intent through the authenticated
-Work service. Unit 3 turns that intent into one immutable OpenShell binding when
-a trusted Rust caller invokes `claim_sandbox_reconciliation` and
-`reconcile_once`. No current product process invokes that composition. The Work
-service therefore reports a valid intent while leaving its durable
-reconciliation permanently pending.
+Before this unit, Unit 2 recorded and read one immutable execution intent
+through the authenticated Work service. Unit 3 turned that intent into one
+immutable OpenShell binding when a trusted Rust caller invoked
+`claim_sandbox_reconciliation` and `reconcile_once`. No product process invoked
+that composition at the saved base, so the Work service reported a valid intent
+while leaving its durable reconciliation permanently pending.
 
 The legacy `LocalBindingResolver` is not the missing caller. It derives the old
 `dcpt-*` sandbox name from a local path and policy hashes, may provision a new
@@ -74,7 +74,7 @@ derivation, provisioning, and run-claim types are not reusable.
   needs-attention state. OpenShell remains the sole owner of live resource
   identity and effective-policy observations.
 
-Proposed routes:
+Routes:
 
 ```text
 POST /v1/works/{work}/execution-intents/{intent}/admission
@@ -139,9 +139,10 @@ intent. No request-time environment read is allowed.
    zero runner calls.
 3. Two concurrent POSTs must retain the same durable attempt UUID and converge
    on one binding and one resource identity.
-4. Binary tests prove endpoint and image configuration are parsed once and
-   shared by TCP and local transports. Invalid and non-UTF-8 endpoint values
-   fail before serving.
+4. Binary tests prove invalid image, endpoint and Unix non-UTF-8 endpoint
+   configuration fails before serving. Source wiring parses configuration once;
+   transport tests prove the injected runtime is shared by TCP and local
+   transports.
 5. The retained OpenShell 0.1.12 live test drives the real HTTP POST until
    admitted, reads the same status with GET, replays POST without changing the
    exact binding or owned inventory, restarts the Work service with an endpoint
@@ -208,10 +209,12 @@ Implementation commits, in order:
 - `3ddf0b88` moves the concrete OpenShell runner factory to the sandbox
   reconciliation boundary; `ff2111c6` releases the test claim snapshot before
   asynchronous store reads.
+- `e0838d8d` removes the superseded image-only router wrapper and proves a Unix
+  non-UTF-8 endpoint value fails before the binary serves.
 
 Measured Linux verification:
 
-- `work_service_local`: 25 passed, 0 failed.
+- `work_service_local`: 26 passed, 0 failed.
 - `work_execution_reconciliation`: 7 passed, 0 failed, 2 ignored during the
   normal package gate.
 - retained OpenShell 0.1.12 HTTP test: 1 passed in 9.46 seconds. It admitted,
