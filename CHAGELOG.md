@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(runtime\): add durable RoE v5 approval ledger ([PR #1710](https://github.com/BitterSecurity/Decepticon/pull/1710)).
 - docs: clarify Windows download warnings and safe inspection ([PR #1708](https://github.com/BitterSecurity/Decepticon/pull/1708)).
 - feat\(quantum\): activate admitted vulnresearch graphs ([PR #1706](https://github.com/BitterSecurity/Decepticon/pull/1706)).
 - test\(benchmark\): establish whole-product Stage 0 baseline ([PR #1704](https://github.com/BitterSecurity/Decepticon/pull/1704)).
