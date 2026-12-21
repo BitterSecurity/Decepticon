@@ -56,7 +56,7 @@ work_store: 21 passed; 0 failed
 work_roe: 7 passed; 0 failed
 ```
 
-The package gate at `c3e94c8b` passed with 488 library tests, 16 intentional environment-dependent ignores, and every binary, integration, and documentation test green:
+The final candidate package gate at `09f6ce26` passed with 489 library tests, 16 intentional environment-dependent ignores, and every binary, integration, and documentation test green:
 
 ```text
 bash scripts/dev-rust.sh test -p decepticon-quantum-runtime
@@ -71,6 +71,8 @@ bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib work
 ```
 
 The replay correction had no production RED. The implementation already returned an exact stored intent before live-window validation. The gap was the test claim. `exact_replay_after_expiry_returns_stored_intent` creates inside a controlled window. It then supplies a clock sample after the exclusive end, changes the configured product image, and asserts that the stored intent is unchanged.
+
+The same exact test passed 1/1 on native Windows with Rust 1.100.1, Visual Studio 2022 Build Tools, the retained shared target, one build job, incremental compilation disabled, offline dependencies, and test debug information disabled. C: had 5,514,838,016 bytes free after the run. The build emitted one pre-existing test-only dead-code warning for `references::fetch::Git::at`; it did not affect the result and this unit did not change that code.
 
 The compile and lint commands were:
 
