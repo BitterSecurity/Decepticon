@@ -2513,6 +2513,29 @@ mod tests {
         }
     }
 
+    async fn reopen_accepts(fixture: Fixture) -> bool {
+        let home = fixture._home.path().to_path_buf();
+        drop(fixture.store);
+        WorkStore::open(&home).await.is_ok()
+    }
+
+    async fn allow_event_mutation(store: &WorkStore) {
+        sqlx::query("DROP TRIGGER quantum_events_no_update")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+    }
+
+    async fn restore_event_immutability(store: &WorkStore) {
+        sqlx::query(
+            "CREATE TRIGGER quantum_events_no_update BEFORE UPDATE ON quantum_run_events \
+             BEGIN SELECT RAISE(ABORT, 'quantum events are append-only'); END",
+        )
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn exact_run_is_lazy_stable_and_rejects_a_different_graph_pin() {
         let fixture = fixture().await;
@@ -2671,6 +2694,83 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(completed.state, QuantumRunState::Completed);
+    }
+
+    #[tokio::test]
+    async fn event_pages_ignore_unrelated_corrupt_run_history() {
+        let fixture = fixture().await;
+        let requested = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let unrelated_run = QuantumRunId::new();
+        let unrelated_attempt = QuantumAttemptId::new();
+        let now = Utc::now().to_rfc3339();
+        let (_, empty_payload_sha256) = canonical_json(&json!({}), MAX_OBSERVATION_BYTES).unwrap();
+        let mut connection = fixture.store.pool.acquire().await.unwrap();
+        sqlx::query("PRAGMA foreign_keys = OFF")
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO quantum_runs \
+             (id, work_id, intent_id, binding_digest, runtime_generation, checkpoint_thread_id, \
+              graph_id, graph_revision_sha256, state, active_attempt_id, latest_attempt_ordinal, \
+              next_event_sequence, resume_checkpoint_namespace, resume_checkpoint_id, revision, \
+              created_at, updated_at) \
+             VALUES (?, ?, 'unrelated-intent', ?, 'unrelated-generation', ?, 'work_v1', ?, \
+              'running', ?, 1, 2, NULL, NULL, 1, ?, ?)",
+        )
+        .bind(unrelated_run.to_string())
+        .bind(fixture.authorization.intent.work_id.as_str())
+        .bind("66".repeat(32))
+        .bind(Uuid::new_v4().to_string())
+        .bind("77".repeat(32))
+        .bind(unrelated_attempt.to_string())
+        .bind(&now)
+        .bind(&now)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO quantum_run_attempts \
+             (id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+              claim_token_sha256, resume_checkpoint_namespace, resume_checkpoint_id, \
+              resume_value_sha256, state, claimed_at, dispatched_at, finished_at) \
+             VALUES (?, ?, 1, 'start', ?, ?, ?, ?, NULL, NULL, NULL, 'dispatched', ?, ?, NULL)",
+        )
+        .bind(unrelated_attempt.to_string())
+        .bind(unrelated_run.to_string())
+        .bind(RunRequestId::new().to_string())
+        .bind("88".repeat(32))
+        .bind(ProcessInstanceId::new().to_string())
+        .bind("99".repeat(32))
+        .bind(&now)
+        .bind(&now)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO quantum_run_events \
+             (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+             VALUES (?, 1, ?, 'attempt_claimed', '{}', ?, ?)",
+        )
+        .bind(unrelated_run.to_string())
+        .bind(unrelated_attempt.to_string())
+        .bind(empty_payload_sha256)
+        .bind(&now)
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+        drop(connection);
+
+        let page = fixture
+            .store
+            .quantum_run_events(&requested.id, 0, NonZeroU16::new(1).unwrap())
+            .await
+            .unwrap();
+        assert!(page.events.is_empty());
     }
 
     #[tokio::test]
@@ -3033,6 +3133,111 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn paused_run_without_resume_event_capacity_closes_durably() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let payload = json!({"kind": "fill", "body": null});
+        let (payload_json, payload_sha256) =
+            canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "WITH RECURSIVE sequence(value) AS (SELECT 3 UNION ALL SELECT value + 1 \
+             FROM sequence WHERE value < 4093) \
+             INSERT INTO quantum_run_events \
+             (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+             SELECT ?, value, ?, 'observation', ?, ?, ? FROM sequence",
+        )
+        .bind(run.id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(&payload_json)
+        .bind(&payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_runs SET next_event_sequence = 4094 WHERE id = ?")
+            .bind(run.id.to_string())
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        let checkpoint_namespace = "work".to_owned();
+        let checkpoint_id = "capacity-checkpoint".to_owned();
+        let receipt = fixture
+            .store
+            .attach_quantum_checkpoint(
+                &dispatch,
+                QuantumCheckpointReceiptInput {
+                    checkpoint_namespace: checkpoint_namespace.clone(),
+                    checkpoint_id: checkpoint_id.clone(),
+                    parent: None,
+                    saver_kind: "test_saver".into(),
+                    checkpoint_map: json!({
+                        "configurable": {
+                            "thread_id": run.checkpoint_thread_id,
+                            "checkpoint_ns": checkpoint_namespace,
+                            "checkpoint_id": checkpoint_id,
+                        }
+                    }),
+                    metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
+                    observed_event_sequence: 4093,
+                },
+            )
+            .await
+            .unwrap();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(receipt.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(paused.next_event_sequence, 4095);
+        let closed = fixture
+            .store
+            .claim_quantum_attempt(
+                &run.id,
+                paused.revision,
+                &RunRequestId::new(),
+                ClaimOperation::Resume {
+                    checkpoint: &receipt,
+                    resume_value_sha256: None,
+                },
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume"),
+            )
+            .await
+            .unwrap();
+        let ClaimDecision::Closed(closed) = closed else {
+            panic!("insufficient capacity did not close the run");
+        };
+        assert_eq!(closed.state, QuantumRunState::OutcomeUnknown);
+        assert_eq!(closed.resume_checkpoint, None);
+        assert_eq!(closed.next_event_sequence, 4096);
+    }
+
+    #[tokio::test]
     async fn event_budget_uses_two_reserved_slots_for_cancel_and_final_outcome() {
         let fixture = fixture().await;
         let run = fixture
@@ -3182,5 +3387,252 @@ mod tests {
             WorkStore::open(&home).await,
             Err(WorkStoreError::InvalidStoredState(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_claim_payload_that_mismatches_the_attempt() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        allow_event_mutation(&fixture.store).await;
+        let (payload_json, payload_sha256) = canonical_json(
+            &json!({"operation": "retry", "ordinal": 1}),
+            MAX_OBSERVATION_BYTES,
+        )
+        .unwrap();
+        sqlx::query(
+            "UPDATE quantum_run_events SET payload_json = ?, payload_sha256 = ? \
+             WHERE run_id = ? AND sequence = 1",
+        )
+        .bind(payload_json)
+        .bind(payload_sha256)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_event_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_duplicate_dispatch_without_a_claim_prefix() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        allow_event_mutation(&fixture.store).await;
+        let (payload_json, payload_sha256) =
+            canonical_json(&json!({}), MAX_OBSERVATION_BYTES).unwrap();
+        sqlx::query(
+            "UPDATE quantum_run_events SET kind = 'attempt_dispatched', payload_json = ?, \
+             payload_sha256 = ? WHERE run_id = ? AND sequence = 1",
+        )
+        .bind(payload_json)
+        .bind(payload_sha256)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_event_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_interleaved_attempt_event_ranges() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let first = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let retryable = fixture
+            .store
+            .fail_quantum_before_dispatch(&first, "retry")
+            .await
+            .unwrap();
+        let second = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    retryable.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Retry,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"retry"),
+                )
+                .await
+                .unwrap(),
+        );
+        fixture
+            .store
+            .fail_quantum_before_dispatch(&second, "retry again")
+            .await
+            .unwrap();
+        allow_event_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_run_events SET attempt_id = ? WHERE run_id = ? AND sequence = 1",
+        )
+        .bind(second.attempt_id.to_string())
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_event_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_events_after_a_terminal_lifecycle_event() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        fixture
+            .store
+            .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
+            .await
+            .unwrap();
+        let created_at: String = sqlx::query_scalar(
+            "SELECT created_at FROM quantum_run_events WHERE run_id = ? AND sequence = 3",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        let (observation_json, observation_sha256) = canonical_json(
+            &json!({"kind": "late", "body": null}),
+            MAX_OBSERVATION_BYTES,
+        )
+        .unwrap();
+        let (terminal_json, terminal_sha256) =
+            canonical_json(&json!({}), MAX_OBSERVATION_BYTES).unwrap();
+        sqlx::query(
+            "INSERT INTO quantum_run_events \
+             (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+             VALUES (?, 4, ?, 'observation', ?, ?, ?), \
+                    (?, 5, ?, 'attempt_completed', ?, ?, ?)",
+        )
+        .bind(run.id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(observation_json)
+        .bind(observation_sha256)
+        .bind(&created_at)
+        .bind(run.id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(terminal_json)
+        .bind(terminal_sha256)
+        .bind(&created_at)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_runs SET next_event_sequence = 6 WHERE id = ?")
+            .bind(run.id.to_string())
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_lifecycle_timestamps_that_do_not_match_attempts() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        allow_event_mutation(&fixture.store).await;
+        let future = (Utc::now() + Duration::minutes(1)).to_rfc3339();
+        sqlx::query(
+            "UPDATE quantum_run_events SET created_at = ? WHERE run_id = ? AND sequence IN (1, 2)",
+        )
+        .bind(future)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_event_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
     }
 }
