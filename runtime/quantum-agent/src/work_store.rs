@@ -18,6 +18,7 @@ use sqlx::{
 };
 use uuid::Uuid;
 
+mod execution_intent;
 mod migration;
 pub mod provisioning;
 mod roe;
@@ -26,6 +27,10 @@ mod transition;
 #[cfg(windows)]
 pub(crate) mod windows_security;
 
+pub use execution_intent::{
+    ExecutionIntent, PinnedSandboxImage, SandboxReconciliation, SandboxReconciliationState,
+    StartExecution,
+};
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
 };
@@ -49,6 +54,7 @@ pub enum WorkStoreError {
     InvalidStoredState(String),
     UnsupportedSchema(i64),
     UnsupportedPublication,
+    AuthorizationNotLive,
     NeedsAttention,
     ServerAlreadyRunning,
 }
@@ -69,6 +75,7 @@ impl fmt::Display for WorkStoreError {
             Self::UnsupportedPublication => {
                 write!(f, "work path publication is unsupported on this host")
             }
+            Self::AuthorizationNotLive => write!(f, "execution authorization is not live"),
             Self::NeedsAttention => write!(f, "work path conflict requires operator attention"),
             Self::ServerAlreadyRunning => write!(f, "work service already runs for this home"),
         }

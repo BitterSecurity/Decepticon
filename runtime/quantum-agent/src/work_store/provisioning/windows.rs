@@ -69,6 +69,24 @@ pub(super) struct PublishedWorkPaths {
 }
 
 impl PublishedWorkPaths {
+    pub(super) fn verify_roe(&self, paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        let plan_path = paths.workspace.join("plan");
+        let plan_chain = open_chain(&plan_path)?;
+        let final_path = plan_path.join("roe.json");
+        let file = verify_private_path(&final_path, false)?;
+        if file.metadata()?.len() != bytes.len() as u64 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        let mut actual = Vec::new();
+        file.take((bytes.len() as u64).saturating_add(1))
+            .read_to_end(&mut actual)?;
+        if actual != bytes {
+            return Err(WorkStoreError::NeedsAttention);
+        }
+        same_chain(&plan_chain, &plan_path)?;
+        Ok(())
+    }
+
     pub(super) fn publish_roe(&self, paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
         let plan_path = paths.workspace.join("plan");
         let plan_chain = ensure_directory_held(&plan_path, true)?;

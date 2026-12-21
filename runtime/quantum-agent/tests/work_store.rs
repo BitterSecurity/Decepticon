@@ -2,6 +2,27 @@ use decepticon_quantum_runtime::work_store::{Work, WorkId, WorkState, WorkStore,
 use sqlx::{Connection, SqliteConnection, SqlitePool, sqlite::SqliteConnectOptions};
 use std::{fs, path::Path};
 
+async fn remove_v6_tables(connection: &mut SqliteConnection) {
+    for statement in [
+        "DROP TRIGGER execution_intents_no_update",
+        "DROP TRIGGER execution_intents_no_delete",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_insert",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_update",
+        "DROP TRIGGER reconciliation_binding_prevents_demotion",
+        "DROP TRIGGER sandbox_bindings_admit_reconciliation",
+        "DROP TRIGGER sandbox_bindings_no_update",
+        "DROP TRIGGER sandbox_bindings_no_delete",
+        "DROP TABLE sandbox_bindings",
+        "DROP TABLE sandbox_reconciliations",
+        "DROP TABLE execution_intents",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+    }
+}
+
 #[tokio::test]
 async fn first_message_is_atomic_and_idempotent_across_reopen() {
     let home = tempfile::tempdir().unwrap();
@@ -437,7 +458,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -507,6 +528,7 @@ async fn v2_upgrade_opens_existing_work_with_an_empty_draft() {
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
             .unwrap();
+    remove_v6_tables(&mut previous).await;
     sqlx::query("DROP TABLE roe_publications")
         .execute(&mut previous)
         .await
@@ -612,14 +634,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 6")
+    sqlx::query("PRAGMA user_version = 7")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(6))
+        Err(WorkStoreError::UnsupportedSchema(7))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -628,7 +650,7 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 6);
+    assert_eq!(version, 7);
 }
 
 #[tokio::test]
@@ -664,6 +686,7 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .execute(&mut previous)
         .await
         .unwrap();
+    remove_v6_tables(&mut previous).await;
     sqlx::query("DROP TABLE roe_publications")
         .execute(&mut previous)
         .await
@@ -731,7 +754,7 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
     let rows: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM roe_candidates), \
          (SELECT COUNT(*) FROM roe_approvals), \
@@ -829,6 +852,7 @@ async fn seed_v3_store(home: &Path) -> Work {
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
             .unwrap();
+    remove_v6_tables(&mut connection).await;
     sqlx::query("DROP TABLE roe_publications")
         .execute(&mut connection)
         .await

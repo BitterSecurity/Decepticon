@@ -62,6 +62,12 @@ pub(super) struct PublishedWorkPaths {
 }
 
 impl PublishedWorkPaths {
+    pub(super) fn verify_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        let plan = open_child_directory(&self.workspace, "plan", Path::new("plan"))?;
+        check_parent(&plan, Path::new("plan"))?;
+        verify_roe(&plan, bytes)
+    }
+
     pub(super) fn publish_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
         match mkdirat(&self.workspace, "plan", Mode::from_raw_mode(0o700)) {
             Ok(()) => self.workspace.sync_all()?,
