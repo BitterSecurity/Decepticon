@@ -3,21 +3,28 @@ use std::{
     net::Ipv4Addr,
     path::Path,
     process::{Child, Command, Stdio},
-    sync::mpsc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
     time::Duration,
 };
 
 use chrono::{Duration as ChronoDuration, Utc};
 use decepticon_quantum_runtime::{
+    sandbox::work_reconciliation::{ReconcileOutcome, ReconcileRetryReason},
     work_service::{
         self, ExecutionIntentView, FirstMessageView, IntakeStatusView, IntakeTurnView,
-        RoeApprovalView, RoeCandidateView, WorkDraftView, WorkView,
+        ReconciliationRunner, RoeApprovalView, RoeCandidateView, SandboxAdmissionView,
+        WorkDraftView, WorkExecutionRuntime, WorkView,
     },
     work_store::{
-        ApprovalPreview, ExpectedTurn, PinnedSandboxImage, ScopeDraft, StartExecution, WorkId,
-        WorkStore,
+        ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason,
+        SandboxBindingInput, ScopeDraft, StartExecution, WorkId, WorkStore, WorkStoreError,
     },
 };
+use futures::future::BoxFuture;
 use reqwest::{Client, StatusCode};
 use serde_json::json;
 use tokio::task::JoinHandle;
@@ -56,6 +63,38 @@ async fn serve_with_execution_image(
         .expect("serve configured work protocol");
     });
     (url, task)
+}
+
+async fn serve_with_execution_runtime(
+    store: WorkStore,
+    execution: WorkExecutionRuntime,
+) -> (String, JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("bind loopback");
+    let url = format!("http://{}", listener.local_addr().expect("address"));
+    let task = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            work_service::router_with_execution_runtime(store, SECRET, execution),
+        )
+        .await
+        .expect("serve configured work protocol");
+    });
+    (url, task)
+}
+
+fn runner<F>(callback: F) -> ReconciliationRunner
+where
+    F: Fn(
+            WorkStore,
+            decepticon_quantum_runtime::work_store::SandboxReconciliationClaim,
+        ) -> BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
+        + Send
+        + Sync
+        + 'static,
+{
+    Arc::new(callback)
 }
 
 struct ApprovedExecution {
@@ -408,7 +447,10 @@ async fn execution_admission_http_is_authenticated_and_reports_pending_without_a
 
     let denied = Client::new().post(&endpoint).body("").send().await.unwrap();
     assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(store.sandbox_reconciliation(&work_id).await.unwrap(), before);
+    assert_eq!(
+        store.sandbox_reconciliation(&work_id).await.unwrap(),
+        before
+    );
 
     let unavailable = client().post(&endpoint).body("").send().await.unwrap();
     assert_eq!(unavailable.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -416,7 +458,10 @@ async fn execution_admission_http_is_authenticated_and_reports_pending_without_a
         unavailable.json::<serde_json::Value>().await.unwrap(),
         json!({"code": "execution_not_configured"})
     );
-    assert_eq!(store.sandbox_reconciliation(&work_id).await.unwrap(), before);
+    assert_eq!(
+        store.sandbox_reconciliation(&work_id).await.unwrap(),
+        before
+    );
 
     let current = client()
         .get(&endpoint)
@@ -434,8 +479,296 @@ async fn execution_admission_http_is_authenticated_and_reports_pending_without_a
     assert_eq!(current["reason_code"], serde_json::Value::Null);
     assert!(current["created_at"].is_string());
     assert!(current["updated_at"].is_string());
-    assert_eq!(store.sandbox_reconciliation(&work_id).await.unwrap(), before);
+    assert_eq!(
+        store.sandbox_reconciliation(&work_id).await.unwrap(),
+        before
+    );
     server.abort();
+}
+
+#[tokio::test]
+async fn execution_admission_rejects_body_and_stale_intent_before_dispatch() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let before = store.sandbox_reconciliation(&work_id).await.unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let runner_calls = calls.clone();
+    let execution = WorkExecutionRuntime::new(
+        None,
+        Some(runner(move |_store, _claim| {
+            runner_calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async {
+                Ok(ReconcileOutcome::Retryable(
+                    ReconcileRetryReason::WorkspaceNotObserved,
+                ))
+            })
+        })),
+    );
+    let (url, server) = serve_with_execution_runtime(store.clone(), execution).await;
+    let endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        work_id.as_str(),
+        intent.id
+    );
+
+    let invalid = client().post(&endpoint).body("{}").send().await.unwrap();
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "invalid_input"})
+    );
+    let stale = client()
+        .post(format!(
+            "{url}/v1/works/{}/execution-intents/intent-00000000-0000-4000-8000-000000000099/admission",
+            work_id.as_str()
+        ))
+        .body("")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stale.status(), StatusCode::CONFLICT);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        store.sandbox_reconciliation(&work_id).await.unwrap(),
+        before
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn execution_admission_maps_progress_and_gateway_retry_without_rotating_attempt() {
+    for (reason, status, code) in [
+        (
+            ReconcileRetryReason::WorkspaceNotObserved,
+            StatusCode::ACCEPTED,
+            None,
+        ),
+        (
+            ReconcileRetryReason::GatewayUnavailable,
+            StatusCode::SERVICE_UNAVAILABLE,
+            Some("gateway_unavailable"),
+        ),
+    ] {
+        let home = tempfile::tempdir().unwrap();
+        let ApprovedExecution {
+            store,
+            work_id,
+            request,
+        } = approved_execution(home.path(), true).await;
+        let intent = store
+            .claim_execution_intent(
+                &work_id,
+                &request,
+                &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+            )
+            .await
+            .unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let runner_calls = calls.clone();
+        let execution = WorkExecutionRuntime::new(
+            None,
+            Some(runner(move |_store, _claim| {
+                runner_calls.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async move { Ok(ReconcileOutcome::Retryable(reason)) })
+            })),
+        );
+        let (url, server) = serve_with_execution_runtime(store.clone(), execution).await;
+        let endpoint = format!(
+            "{url}/v1/works/{}/execution-intents/{}/admission",
+            work_id.as_str(),
+            intent.id
+        );
+        let first = client().post(&endpoint).body("").send().await.unwrap();
+        assert_eq!(first.status(), status);
+        if let Some(code) = code {
+            assert_eq!(
+                first.json::<serde_json::Value>().await.unwrap(),
+                json!({"code": code})
+            );
+        } else {
+            assert_eq!(
+                first.json::<SandboxAdmissionView>().await.unwrap().state,
+                "reconciling"
+            );
+        }
+        let attempt = store
+            .sandbox_reconciliation(&work_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .attempt_token;
+        let second = client().post(&endpoint).body("").send().await.unwrap();
+        assert_eq!(second.status(), status);
+        assert_eq!(
+            store
+                .sandbox_reconciliation(&work_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .attempt_token,
+            attempt
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        server.abort();
+    }
+}
+
+#[tokio::test]
+async fn execution_admission_binds_once_and_replays_without_a_runner() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let runner_calls = calls.clone();
+    let execution = WorkExecutionRuntime::new(
+        None,
+        Some(runner(move |store, claim| {
+            runner_calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                let (workspace_name, sandbox_name) = claim.resource_names();
+                let binding = store
+                    .commit_sandbox_binding(
+                        &claim,
+                        &SandboxBindingInput {
+                            workspace_id: "workspace-http".into(),
+                            workspace_name,
+                            sandbox_id: "sandbox-http".into(),
+                            sandbox_name,
+                            runtime_generation: "generation-http".into(),
+                            effective_policy_version: 1,
+                            effective_policy_sha256: claim.intent.policy_sha256.clone(),
+                            image_evidence: Some(claim.intent.sandbox_image.as_str().into()),
+                        },
+                    )
+                    .await?;
+                Ok(ReconcileOutcome::Bound(Box::new(binding)))
+            })
+        })),
+    );
+    let (url, server) = serve_with_execution_runtime(store.clone(), execution).await;
+    let endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        work_id.as_str(),
+        intent.id
+    );
+
+    let admitted = client().post(&endpoint).body("").send().await.unwrap();
+    assert_eq!(admitted.status(), StatusCode::OK);
+    let admitted = admitted.json::<SandboxAdmissionView>().await.unwrap();
+    assert_eq!(admitted.state, "admitted");
+    let binding = store.sandbox_binding(&work_id).await.unwrap().unwrap();
+    server.abort();
+
+    let (url, replay_server) =
+        serve_with_execution_runtime(store.clone(), WorkExecutionRuntime::new(None, None)).await;
+    let endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        work_id.as_str(),
+        intent.id
+    );
+    let replay = client().post(&endpoint).body("").send().await.unwrap();
+    assert_eq!(replay.status(), StatusCode::OK);
+    assert_eq!(
+        replay.json::<SandboxAdmissionView>().await.unwrap(),
+        admitted
+    );
+    let current = client().get(&endpoint).send().await.unwrap();
+    assert_eq!(current.status(), StatusCode::OK);
+    assert_eq!(
+        current.json::<SandboxAdmissionView>().await.unwrap(),
+        admitted
+    );
+    assert_eq!(
+        store.sandbox_binding(&work_id).await.unwrap().unwrap(),
+        binding
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    replay_server.abort();
+}
+
+#[tokio::test]
+async fn execution_admission_maps_attention_and_expired_authorization() {
+    for (is_attention, status, code) in [
+        (true, StatusCode::CONFLICT, "needs_attention"),
+        (
+            false,
+            StatusCode::PRECONDITION_FAILED,
+            "authorization_not_live",
+        ),
+    ] {
+        let home = tempfile::tempdir().unwrap();
+        let ApprovedExecution {
+            store,
+            work_id,
+            request,
+        } = approved_execution(home.path(), true).await;
+        let intent = store
+            .claim_execution_intent(
+                &work_id,
+                &request,
+                &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+            )
+            .await
+            .unwrap();
+        let execution = WorkExecutionRuntime::new(
+            None,
+            Some(runner(move |store, claim| {
+                Box::pin(async move {
+                    if is_attention {
+                        store
+                            .mark_sandbox_needs_attention(
+                                &claim,
+                                SandboxAttentionReason::RuntimeChanged,
+                            )
+                            .await?;
+                        Err(WorkStoreError::NeedsAttention)
+                    } else {
+                        Err(WorkStoreError::AuthorizationNotLive)
+                    }
+                })
+            })),
+        );
+        let (url, server) = serve_with_execution_runtime(store, execution).await;
+        let response = client()
+            .post(format!(
+                "{url}/v1/works/{}/execution-intents/{}/admission",
+                work_id.as_str(),
+                intent.id
+            ))
+            .body("")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+        assert_eq!(
+            response.json::<serde_json::Value>().await.unwrap(),
+            json!({"code": code})
+        );
+        server.abort();
+    }
 }
 
 #[cfg(target_os = "linux")]
