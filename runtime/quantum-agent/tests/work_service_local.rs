@@ -793,7 +793,7 @@ async fn concurrent_execution_admission_posts_converge_on_one_binding() {
     let second = second.json::<SandboxAdmissionView>().await.unwrap();
     assert_eq!(first, second);
     assert_eq!(calls.load(Ordering::SeqCst), 2);
-    let claims = claims.lock().unwrap();
+    let claims = claims.lock().unwrap().clone();
     assert_eq!(claims.len(), 2);
     assert_eq!(claims[0], claims[1]);
     let binding = store.sandbox_binding(&work_id).await.unwrap().unwrap();
