@@ -1,4 +1,4 @@
-//! Authenticated Work state and one-step OpenShell admission; no daemon, tool, or graph dispatch.
+//! Authenticated Work state, OpenShell admission, and guarded runtime attachment.
 
 use std::{str::FromStr, sync::Arc};
 

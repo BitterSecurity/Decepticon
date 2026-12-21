@@ -45,8 +45,8 @@
   authority check after raw-client acquisition and exact-cell eviction on an
   expired/changed initial snapshot; lib Clippy, registry 2/2 and guarded-exec
   precedence 1/1 pass after those changes.
-- [ ] Pass retained-gateway restart/reattach verification with zero owned
-  inventory. RED compile evidence: the ignored retained-gateway HTTP test now
+- [x] Pass retained-gateway restart/reattach verification with zero owned
+  inventory. RED compile evidence: the ignored retained-gateway HTTP test
   admits, attaches, executes a guarded request, restarts with endpoint-only
   configuration, reattaches and cleans exact resources, but `--no-run` fails
   with two `E0599` errors because `WorkRuntimeBinding` has no read-only managed
@@ -55,12 +55,21 @@
   process identity; the HTTP response remains limited to Work, intent, binding
   digest and state. The integration target now compiles, its non-live tests
   pass 7/7 with three retained-gateway tests ignored, targeted Clippy passes
-  with warnings denied, and formatting/diff checks pass. The live invocation
-  itself remains an integration-owner gate.
-- [ ] Pass native Windows store/service gates.
-- [ ] Pass full package, all-target Clippy, formatting and diff checks. Linux
-  is complete (646 passed, 23 ignored); parent-owned Windows and retained
-  gateway gates remain.
+  with warnings denied, and formatting/diff checks pass. OpenShell 0.1.12 then
+  attached one binding, executed through the guarded daemon, restarted the
+  Work service and registry with endpoint-only configuration, reattached PID
+  `94` with start identity `13091901`, executed again and removed the exact
+  workspace and sandbox. The live test passed 1/1 in 18.96 seconds and final
+  owned inventory was zero.
+- [x] Pass native Windows store/service gates. Rust 1.100.1 MSVC passed Work
+  service 20/20, reconciliation 7/7 with three declared live ignores, runtime
+  registry 2/2 and guarded transport 10/10. All-target Windows Clippy first
+  exposed the existing Unix-only `Git::at` helper on Windows; narrowing its
+  `cfg` to its actual test platform fixed the root cause and the rerun passed
+  with warnings denied.
+- [x] Pass full package, all-target Clippy, formatting and diff checks. Exact
+  final Linux passed 646 tests with 24 declared environment-gated ignores,
+  all-target Clippy with warnings denied, rustfmt and `git diff --check`.
 - [ ] Pass independent exact-head correctness and no-comments review.
 - [ ] Publish through official Entire and a ready PR.
 - [ ] Merge under expected head, generate the separate mechanical history PR,
