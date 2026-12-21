@@ -329,6 +329,7 @@ impl AdmissionGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::work_store::{RuntimeAttachError, RuntimeConflict};
     use std::sync::Mutex;
 
     fn reader(current: Arc<Mutex<OpenShellAdmission>>) -> AdmissionReader {
@@ -521,5 +522,31 @@ mod tests {
         );
         assert!(decode_response("/execute", payload.as_bytes()).is_err());
         assert!(decode_response("/download_files", payload.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn guarded_exec_preserves_dispatch_ambiguity_over_postcheck_failure() {
+        let ambiguity = resolve_guarded_exec(
+            Err(RuntimeAttachError::AmbiguousExecOutcome),
+            Err(RuntimeAttachError::AuthorizationNotLive),
+        );
+        assert_eq!(ambiguity, Err(RuntimeAttachError::AmbiguousExecOutcome));
+
+        let exact = GuardedExecResult {
+            stdout: b"exact".to_vec(),
+            exit_code: 0,
+        };
+        let changed = resolve_guarded_exec(
+            Ok(exact),
+            Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::BindingIdentity,
+            )),
+        );
+        assert!(matches!(
+            changed,
+            Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::BindingIdentity
+            ))
+        ));
     }
 }

@@ -24,7 +24,12 @@
   failed before production edits with four `E0425` errors because the effective
   authorization component function did not exist. The same RED commit adds
   runtime-route assertions; the route is absent at this point.
-- [ ] Record failing registry and command-guard tests.
+- [x] Record failing registry and command-guard tests. After preserving the
+  uncommitted GREEN work, `bash scripts/dev-rust.sh --focused test -p
+  decepticon-quantum-runtime --test work_runtime_registry` fails on the RED
+  base because `sandbox::work_runtime` does not exist. The transport unit test
+  likewise requires the missing typed attach error, guarded exec result and
+  precedence function.
 - [ ] Implement bound authorization, exact runtime verification, registry,
   guarded daemon/transport and authenticated runtime routes.
 - [ ] Pass focused Linux behavior and lint gates.
