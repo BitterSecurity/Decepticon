@@ -237,5 +237,8 @@ Measured Linux verification:
   the receipt is
   `~/.local/state/storage-maintenance/decepticon-unit4-windows-cleanup-20261221.md`.
 
-Independent exact-head review remains a publication gate. No GitHub Actions
-result is claimed.
+Independent correctness and no-comments reviews passed on source-and-test head
+`5845896a6d5b2259549fb54146b829a3ac6b51cb` with no remaining finding, dead
+API, suppression, or unsupported evidence claim. This publication-only audit
+correction changes no production or test source. No GitHub Actions result is
+claimed before the PR exists.
