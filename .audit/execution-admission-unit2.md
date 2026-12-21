@@ -80,3 +80,36 @@ the focused Work service test without adding any OpenShell dependency or call.
 
 The implementation owner must compare the result to this sketch. Any deviation
 stays visible here with its rationale and accepting reviewer.
+
+## Measured implementation status
+
+Unit 2 is GREEN on Linux at `1cc168bdf85700388aa1c2526c50c8031d8e11ed`.
+The RED commit is `34daad89ff904290ec08312e33415e87a2fc12f7`: the focused
+Work service test failed to compile because `ExecutionIntentView` and
+`router_with_execution_image` did not exist. The GREEN commit adds those
+public surfaces, stores `Option<PinnedSandboxImage>` in service state, passes
+the same option to TCP and OS-user local transport, and parses
+`DECEPTICON_OPENSHELL_IMAGE` once in `work_server`.
+
+Both first claim and exact replay return `200` with an identical view. This is
+the accepted status option above because the existing atomic WorkStore claim
+does not expose whether it inserted or replayed. The request does not carry an
+image and the response omits `owner_nonce`. An absent or empty environment
+value leaves non-execution routes available; a nonempty invalid or non-UTF-8
+value fails startup. GET reads the stored intent while execution configuration
+is absent.
+
+Measured commands:
+
+- `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test work_service_local`
+  passed 15 tests after GREEN. This includes authentication-before-body,
+  unknown-field rejection, unconfigured no-mutation, exact replay/conflict,
+  expired authorization mapping, side-effect-free recovery GET, invalid binary
+  configuration, and the Linux local transport configuration path.
+- `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test work_execution_intent`
+  passed 14 tests, including transaction concurrency, replay, v5 migration and
+  v6 integrity checks.
+
+No OpenShell client, admission route, background task or reconciliation
+scheduler was added. Native Windows and full-package gates remain for the
+integration owner; they are not claimed here.
