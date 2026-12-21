@@ -22,6 +22,7 @@ This unit adds WorkStore schema v6. It records one immutable `ExecutionIntent` a
 - `a03d0fac` adds distinct RED coverage for no-op triggers, orphan rows, and FK-free lookalike schema.
 - `a84377cf` implements the independent-review root fixes.
 - `f371dc2f` completes edge-case and lint corrections.
+- `425806c0` closes the final OCI grammar gap by permitting a numeric port only in the first registry component.
 
 The RED command was:
 
