@@ -8,13 +8,14 @@ use raw::proto::sandbox::v1::SandboxPolicy;
 use serde_json::Value;
 
 use super::admission::{
-    LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime_typed,
+    ExactRuntimeIdentity, LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful,
+    verify_live_runtime_typed, verify_ready_runtime_typed,
 };
 use super::policy::compiled_to_proto;
 use super::roe::{PolicyOptions, compile_openshell_policy, sandbox_binding_digest};
 use crate::work_store::{
-    SandboxAttentionReason, SandboxBinding, SandboxBindingInput, SandboxReconciliationClaim,
-    WorkStore, WorkStoreError,
+    BoundSandboxAuthorization, RuntimeAttachError, RuntimeConflict, SandboxAttentionReason,
+    SandboxBinding, SandboxBindingInput, SandboxReconciliationClaim, WorkStore, WorkStoreError,
 };
 
 const BINDING_LABEL: &str = "decepticon-binding";
@@ -77,6 +78,51 @@ impl WorkSandboxTarget {
             image: claim.intent.sandbox_image.as_str().into(),
             request_id: claim.attempt_id.clone(),
             binding_digest,
+            compiled_policy,
+        })
+    }
+
+    pub fn from_authorization(
+        authorization: &BoundSandboxAuthorization,
+    ) -> Result<Self, RuntimeAttachError> {
+        let document: Value = serde_json::from_slice(&authorization.roe_document)
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::PathIntent))?;
+        let machine = document
+            .get("machine_enforcement")
+            .ok_or(RuntimeAttachError::Conflict(RuntimeConflict::PathIntent))?;
+        let options = PolicyOptions::from_environment()
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::Policy))?;
+        let compiled = compile_openshell_policy(machine, &options);
+        if !compiled.errors.is_empty()
+            || !compiled.warnings.is_empty()
+            || compiled.canonical_hash != authorization.intent.policy_sha256
+        {
+            return Err(RuntimeAttachError::Conflict(RuntimeConflict::Policy));
+        }
+        let compiled_policy = compiled_to_proto(&compiled)
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::Policy))?;
+        let labels = HashMap::from([
+            (
+                BINDING_LABEL.into(),
+                authorization.binding.binding_digest.clone(),
+            ),
+            (
+                WORK_ID_LABEL.into(),
+                authorization.intent.work_id.as_str().into(),
+            ),
+            (
+                OWNER_NONCE_LABEL.into(),
+                authorization.intent.owner_nonce.clone(),
+            ),
+            (INTENT_ID_LABEL.into(), authorization.intent.id.clone()),
+        ]);
+        Ok(Self {
+            workspace_name: authorization.binding.workspace_name.clone(),
+            sandbox_name: authorization.binding.sandbox_name.clone(),
+            labels,
+            image: authorization.intent.sandbox_image.as_str().into(),
+            request_id: String::new(),
+            binding_digest: authorization.binding.binding_digest.clone(),
             compiled_policy,
         })
     }
@@ -452,6 +498,118 @@ impl<'a> OpenShellWorkBoundary<'a> {
             .await
             .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))
     }
+
+    pub async fn verify_bound_runtime(
+        &mut self,
+        authorization: &BoundSandboxAuthorization,
+    ) -> Result<VerifiedRuntime, RuntimeAttachError> {
+        let target = WorkSandboxTarget::from_authorization(authorization)?;
+        let before = self
+            .inventory(&target)
+            .await
+            .map_err(runtime_attach_failure)?;
+        verify_bound_inventory(
+            &before,
+            &target,
+            &authorization.binding.workspace_id,
+            &authorization.binding.sandbox_id,
+        )?;
+        let verified = verify_ready_runtime_typed(
+            self.client,
+            &target.sandbox_name,
+            &target.workspace_name,
+            &target.binding_digest,
+            &target.compiled_policy,
+            ExactRuntimeIdentity {
+                sandbox_name: &target.sandbox_name,
+                sandbox_id: &authorization.binding.sandbox_id,
+                labels: &target.labels,
+                image: &target.image,
+            },
+        )
+        .await
+        .map_err(|error| match error {
+            LiveRuntimeError::GatewayUnavailable => RuntimeAttachError::GatewayUnavailable,
+            LiveRuntimeError::NotReady => {
+                RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase)
+            }
+            LiveRuntimeError::ObservationMismatch(_) => {
+                RuntimeAttachError::Conflict(RuntimeConflict::Policy)
+            }
+        })?;
+        if verified.sandbox_id != authorization.binding.sandbox_id
+            || verified.runtime_generation != authorization.binding.runtime_generation
+        {
+            return Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::GatewayIdentity,
+            ));
+        }
+        if i64::from(verified.policy_version) != authorization.binding.effective_policy_version
+            || verified.policy_hash != authorization.binding.effective_policy_sha256
+        {
+            return Err(RuntimeAttachError::Conflict(RuntimeConflict::Policy));
+        }
+        let after = self
+            .inventory(&target)
+            .await
+            .map_err(runtime_attach_failure)?;
+        verify_bound_inventory(
+            &after,
+            &target,
+            &authorization.binding.workspace_id,
+            &authorization.binding.sandbox_id,
+        )?;
+        Ok(verified)
+    }
+}
+
+fn verify_bound_inventory(
+    inventory: &WorkSandboxInventory,
+    target: &WorkSandboxTarget,
+    workspace_id: &str,
+    sandbox_id: &str,
+) -> Result<(), RuntimeAttachError> {
+    let (workspace, sandbox) =
+        select_inventory(inventory, target).map_err(attention_to_runtime_error)?;
+    let (workspace, sandbox) = match (workspace, sandbox) {
+        (Some(workspace), Some(sandbox)) => (workspace, sandbox),
+        _ => {
+            return Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::GatewayIdentity,
+            ));
+        }
+    };
+    if sandbox.phase != raw::proto::SandboxPhase::Ready as i32 {
+        return Err(RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase));
+    }
+    if workspace.id != workspace_id || sandbox.id != sandbox_id {
+        return Err(RuntimeAttachError::Conflict(
+            RuntimeConflict::GatewayIdentity,
+        ));
+    }
+    Ok(())
+}
+
+fn attention_to_runtime_error(reason: SandboxAttentionReason) -> RuntimeAttachError {
+    match reason {
+        SandboxAttentionReason::ImageMismatch => {
+            RuntimeAttachError::Conflict(RuntimeConflict::Image)
+        }
+        SandboxAttentionReason::EffectivePolicyMismatch => {
+            RuntimeAttachError::Conflict(RuntimeConflict::Policy)
+        }
+        SandboxAttentionReason::SandboxTerminal => {
+            RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase)
+        }
+        _ => RuntimeAttachError::Conflict(RuntimeConflict::GatewayIdentity),
+    }
+}
+
+fn runtime_attach_failure(failure: ReconcileFailure) -> RuntimeAttachError {
+    match failure {
+        ReconcileFailure::Retryable(_) => RuntimeAttachError::GatewayUnavailable,
+        ReconcileFailure::NeedsAttention(reason) => attention_to_runtime_error(reason),
+    }
 }
 
 fn status_failure(status: tonic::Status) -> ReconcileFailure {
@@ -759,6 +917,69 @@ mod tests {
                 &target
             ),
             Err(SandboxAttentionReason::DuplicateSandbox)
+        );
+    }
+
+    #[test]
+    fn bound_observation_rejects_inventory_drift_after_detailed_read() {
+        let target = WorkSandboxTarget::from_claim(&claim()).unwrap();
+        let inventory = WorkSandboxInventory {
+            workspaces: vec![ObservedWorkspace {
+                id: "workspace-id".into(),
+                name: target.workspace_name.clone(),
+                labels: target.labels.clone(),
+                active: true,
+            }],
+            sandboxes: vec![ObservedSandbox {
+                id: "sandbox-id".into(),
+                name: target.sandbox_name.clone(),
+                workspace: target.workspace_name.clone(),
+                labels: target.labels.clone(),
+                image: target.image.clone(),
+                phase: SandboxPhase::Ready as i32,
+            }],
+        };
+        assert_eq!(
+            verify_bound_inventory(&inventory, &target, "workspace-id", "sandbox-id"),
+            Ok(())
+        );
+
+        let mut changed_workspace_id = inventory.clone();
+        changed_workspace_id.workspaces[0].id = "other-workspace".into();
+        assert!(
+            verify_bound_inventory(&changed_workspace_id, &target, "workspace-id", "sandbox-id")
+                .is_err()
+        );
+        let mut changed_workspace_label = inventory.clone();
+        changed_workspace_label.workspaces[0]
+            .labels
+            .insert(WORK_ID_LABEL.into(), "other-work".into());
+        assert!(
+            verify_bound_inventory(
+                &changed_workspace_label,
+                &target,
+                "workspace-id",
+                "sandbox-id"
+            )
+            .is_err()
+        );
+        let mut changed_sandbox_label = inventory.clone();
+        changed_sandbox_label.sandboxes[0]
+            .labels
+            .insert(INTENT_ID_LABEL.into(), "other-intent".into());
+        assert!(
+            verify_bound_inventory(
+                &changed_sandbox_label,
+                &target,
+                "workspace-id",
+                "sandbox-id"
+            )
+            .is_err()
+        );
+        let mut changed_image = inventory;
+        changed_image.sandboxes[0].image = "other@sha256:digest".into();
+        assert!(
+            verify_bound_inventory(&changed_image, &target, "workspace-id", "sandbox-id").is_err()
         );
     }
 

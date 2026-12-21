@@ -6,7 +6,8 @@ use decepticon_quantum_runtime::sandbox::work_reconciliation::{
     openshell_reconciliation_runner, reconcile_once,
 };
 use decepticon_quantum_runtime::work_service::{
-    ReconciliationRunner, SandboxAdmissionView, WorkExecutionRuntime,
+    ReconciliationRunner, SandboxAdmissionView, WorkExecutionRuntime, WorkRuntimeRegistry,
+    WorkRuntimeView,
 };
 use decepticon_quantum_runtime::work_store::{
     ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBinding,
@@ -17,13 +18,99 @@ use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient, raw};
 use reqwest::StatusCode;
 use sqlx::SqlitePool;
 use std::collections::{HashMap, VecDeque};
+#[cfg(target_os = "linux")]
+use std::io::{BufRead, BufReader, Write};
 use std::net::Ipv4Addr;
+#[cfg(target_os = "linux")]
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
 use tokio::task::JoinHandle;
 
 const IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const HTTP_SECRET: [u8; 32] = [0x55; 32];
+
+#[cfg(target_os = "linux")]
+struct WorkServerProcess {
+    child: Child,
+    _stdout: BufReader<ChildStdout>,
+    url: String,
+}
+
+#[cfg(target_os = "linux")]
+impl WorkServerProcess {
+    fn start(home: &std::path::Path, endpoint: &str, image: Option<&str>) -> Result<Self, String> {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_work_server"));
+        command
+            .arg("--home")
+            .arg(home)
+            .arg("--port")
+            .arg("0")
+            .env("DECEPTICON_OPENSHELL_ENDPOINT", endpoint)
+            .env_remove("DECEPTICON_OPENSHELL_IMAGE")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit());
+        if let Some(image) = image {
+            command.env("DECEPTICON_OPENSHELL_IMAGE", image);
+        }
+        let mut child = command
+            .spawn()
+            .map_err(|error| format!("start work_server: {error}"))?;
+        let mut stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| "work_server stdin unavailable".to_owned())?;
+        stdin
+            .write_all(&HTTP_SECRET)
+            .map_err(|error| format!("write work_server secret: {error}"))?;
+        drop(stdin);
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "work_server stdout unavailable".to_owned())?;
+        let mut stdout = BufReader::new(stdout);
+        let mut line = String::new();
+        stdout
+            .read_line(&mut line)
+            .map_err(|error| format!("read work_server address: {error}"))?;
+        let port = serde_json::from_str::<serde_json::Value>(&line)
+            .map_err(|error| format!("parse work_server address {line:?}: {error}"))?
+            .get("port")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|port| u16::try_from(port).ok())
+            .filter(|port| *port > 0)
+            .ok_or_else(|| format!("work_server returned invalid address: {line:?}"))?;
+        Ok(Self {
+            child,
+            _stdout: stdout,
+            url: format!("http://127.0.0.1:{port}"),
+        })
+    }
+
+    fn stop(mut self) -> Result<(), String> {
+        self.child
+            .kill()
+            .map_err(|error| format!("stop work_server: {error}"))?;
+        let status = self
+            .child
+            .wait()
+            .map_err(|error| format!("wait for work_server: {error}"))?;
+        if status.success() || status.code().is_none() {
+            Ok(())
+        } else {
+            Err(format!("work_server stopped with {status}"))
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for WorkServerProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
 
 async fn serve_admission_http(
     store: WorkStore,
@@ -46,6 +133,22 @@ async fn serve_admission_http(
         .expect("serve admission HTTP");
     });
     (url, task)
+}
+
+fn exact_runtime_view(value: serde_json::Value) -> Result<WorkRuntimeView, String> {
+    let mut keys = value
+        .as_object()
+        .ok_or_else(|| "runtime response is not an object".to_owned())?
+        .keys()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    keys.sort_unstable();
+    if keys != ["binding_digest", "intent_id", "state", "work_id"] {
+        return Err(format!(
+            "runtime response exposed unexpected fields: {keys:?}"
+        ));
+    }
+    serde_json::from_value(value).map_err(|error| format!("runtime response is invalid: {error}"))
 }
 
 fn scope() -> ScopeDraft {
@@ -961,5 +1064,402 @@ async fn live_http_admission_restarts_replays_and_cleans_owned_resources() {
         binding.sandbox_name,
         binding.sandbox_id,
         started.elapsed().as_millis()
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
+async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_resources() {
+    assert_eq!(
+        std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
+        Ok("1"),
+        "set DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST=1"
+    );
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .expect("connect retained OpenShell gateway");
+    let mut grpc = client
+        .raw_grpc_fresh()
+        .await
+        .expect("authenticated gateway client");
+    let gateway = grpc
+        .get_gateway_info(raw::proto::GetGatewayInfoRequest {})
+        .await
+        .expect("gateway identity")
+        .into_inner();
+    assert_eq!(gateway.gateway_version, "0.1.12");
+    assert!(gateway.compute_drivers.iter().any(|driver| {
+        driver.name == "docker"
+            && driver
+                .capabilities
+                .as_ref()
+                .is_some_and(|capabilities| capabilities.driver_version == "0.1.12")
+    }));
+
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work_with_image(&image).await;
+    let intent = store.execution_intent(&id).await.unwrap().unwrap();
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).expect("live runtime target");
+    let mut initial_boundary = OpenShellWorkBoundary::new(&client);
+    let initial = initial_boundary
+        .inventory(&target)
+        .await
+        .expect("initial runtime inventory");
+    assert!(
+        initial
+            .workspaces
+            .iter()
+            .all(|workspace| workspace.name != target.workspace_name),
+        "deterministic runtime workspace already exists"
+    );
+    assert!(initial.sandboxes.is_empty());
+    let headers = {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            "x-decepticon-work-auth",
+            data_encoding::HEXLOWER
+                .encode(&HTTP_SECRET)
+                .parse()
+                .unwrap(),
+        );
+        headers
+    };
+    let http = reqwest::Client::builder()
+        .no_proxy()
+        .default_headers(headers)
+        .build()
+        .unwrap();
+    let started = Instant::now();
+    let mut first_server = None;
+    let mut second_server = None;
+    let result: Result<(SandboxBinding, String, u64, String), String> = async {
+        let first_registry = WorkRuntimeRegistry::new(store.clone(), client.clone());
+        let first_execution = WorkExecutionRuntime::new(
+            None,
+            Some(openshell_reconciliation_runner(client.clone())),
+        )
+        .with_runtime_registry(first_registry.clone());
+        let (url, server) = serve_admission_http(store.clone(), first_execution).await;
+        first_server = Some(server);
+        let admission_url = format!(
+            "{url}/v1/works/{}/execution-intents/{}/admission",
+            id.as_str(),
+            intent.id
+        );
+        let runtime_url = format!(
+            "{url}/v1/works/{}/execution-intents/{}/runtime",
+            id.as_str(),
+            intent.id
+        );
+        let deadline = Instant::now() + StdDuration::from_secs(180);
+        loop {
+            let response = http
+                .post(&admission_url)
+                .body("")
+                .send()
+                .await
+                .map_err(|error| format!("HTTP admission failed: {error}"))?;
+            match response.status() {
+                StatusCode::OK => break,
+                StatusCode::ACCEPTED | StatusCode::SERVICE_UNAVAILABLE
+                    if Instant::now() < deadline =>
+                {
+                    tokio::time::sleep(StdDuration::from_millis(500)).await;
+                }
+                status => {
+                    let body = response.text().await.unwrap_or_default();
+                    return Err(format!("HTTP admission stopped at {status}: {body}"));
+                }
+            }
+        }
+        let binding = store
+            .sandbox_binding(&id)
+            .await
+            .map_err(|error| format!("binding read failed: {error}"))?
+            .ok_or_else(|| "runtime admission has no immutable binding".to_owned())?;
+
+        let ready = http
+            .post(&runtime_url)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("runtime attach failed: {error}"))?;
+        if ready.status() != StatusCode::OK {
+            return Err(format!(
+                "runtime attach returned {}: {}",
+                ready.status(),
+                ready.text().await.unwrap_or_default()
+            ));
+        }
+        let ready = ready
+            .json::<serde_json::Value>()
+            .await
+            .map_err(|error| format!("runtime ready body failed: {error}"))?;
+        let ready = exact_runtime_view(ready)?;
+        if ready.state != "ready" || ready.binding_digest != binding.binding_digest {
+            return Err(format!("runtime returned a foreign ready view: {ready:?}"));
+        }
+        let attached = http
+            .get(&runtime_url)
+            .send()
+            .await
+            .map_err(|error| format!("runtime GET failed: {error}"))?
+            .error_for_status()
+            .map_err(|error| format!("runtime GET status failed: {error}"))?
+            .json::<WorkRuntimeView>()
+            .await
+            .map_err(|error| format!("runtime GET body failed: {error}"))?;
+        if attached.state != "attached"
+            || attached.work_id != ready.work_id
+            || attached.intent_id != ready.intent_id
+            || attached.binding_digest != ready.binding_digest
+        {
+            return Err("runtime GET changed the attached identity".into());
+        }
+        let first = first_registry
+            .attached(&id, &intent.id)
+            .await
+            .map_err(|error| format!("first registry read failed: {error}"))?;
+        let first_identity = first.managed_identity().clone();
+        let executed = first
+            .daemon()
+            .execute("printf unit5-runtime-live", Some(10))
+            .await
+            .map_err(|error| format!("guarded daemon request failed: {error}"))?;
+        if executed.output != "unit5-runtime-live" || executed.exit_code != Some(0) {
+            return Err(format!("guarded daemon request changed output: {executed:?}"));
+        }
+        drop(first);
+        let server = first_server.take().expect("first server");
+        server.abort();
+        let _ = server.await;
+        drop(first_registry);
+
+        let second_registry = WorkRuntimeRegistry::new(store.clone(), client.clone());
+        let second_execution = WorkExecutionRuntime::new(None, None)
+            .with_runtime_registry(second_registry.clone());
+        let (restart_url, server) = serve_admission_http(store.clone(), second_execution).await;
+        second_server = Some(server);
+        let restart_runtime_url = format!(
+            "{restart_url}/v1/works/{}/execution-intents/{}/runtime",
+            id.as_str(),
+            intent.id
+        );
+        let replay = http
+            .post(&restart_runtime_url)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("runtime restart attach failed: {error}"))?;
+        if replay.status() != StatusCode::OK {
+            return Err(format!(
+                "runtime restart attach returned {}: {}",
+                replay.status(),
+                replay.text().await.unwrap_or_default()
+            ));
+        }
+        let replay = replay
+            .json::<serde_json::Value>()
+            .await
+            .map_err(|error| format!("runtime restart body failed: {error}"))?;
+        let replay = exact_runtime_view(replay)?;
+        if replay != ready {
+            return Err("runtime restart changed the ready receipt".into());
+        }
+        let second = second_registry
+            .attached(&id, &intent.id)
+            .await
+            .map_err(|error| format!("second registry read failed: {error}"))?;
+        let second_identity = second.managed_identity().clone();
+        if second_identity != first_identity {
+            return Err(format!(
+                "managed daemon identity changed across restart: first={first_identity:?} second={second_identity:?}"
+            ));
+        }
+        let executed = second
+            .daemon()
+            .execute("printf unit5-runtime-restart", Some(10))
+            .await
+            .map_err(|error| format!("restart guarded request failed: {error}"))?;
+        if executed.output != "unit5-runtime-restart" || executed.exit_code != Some(0) {
+            return Err(format!("restart guarded request changed output: {executed:?}"));
+        }
+        Ok((
+            binding,
+            replay.binding_digest,
+            second_identity.pid,
+            second_identity.start,
+        ))
+    }
+    .await;
+
+    if let Some(server) = first_server.take() {
+        server.abort();
+        let _ = server.await;
+    }
+    if let Some(server) = second_server.take() {
+        server.abort();
+        let _ = server.await;
+    }
+    let binding = result.as_ref().ok().map(|(binding, _, _, _)| binding);
+    if let Err(error) = cleanup_live_owned(&client, &target, binding).await {
+        panic!("live runtime cleanup failed after {result:?}: {error}");
+    }
+    let (binding, digest, pid, daemon_start) = result.expect("live runtime restart and reattach");
+    println!(
+        "live HTTP runtime workspace={} workspace_id={} sandbox={} sandbox_id={} binding_digest={} managed_pid={} managed_start={} elapsed_ms={} final_owned_inventory=0",
+        binding.workspace_name,
+        binding.workspace_id,
+        binding.sandbox_name,
+        binding.sandbox_id,
+        digest,
+        pid,
+        daemon_start,
+        started.elapsed().as_millis()
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
+async fn live_work_server_process_restart_reopens_store_and_reattaches_runtime() {
+    assert_eq!(
+        std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
+        Ok("1"),
+        "set DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST=1"
+    );
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let cleanup_client = OpenShellClient::connect(ClientConfig::new(endpoint.clone()))
+        .await
+        .expect("connect retained OpenShell gateway");
+    let PendingWork { home, store, id } = pending_work_with_image(&image).await;
+    let intent = store.execution_intent(&id).await.unwrap().unwrap();
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).expect("process restart target");
+    drop(claimed);
+    drop(store);
+
+    let headers = {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            "x-decepticon-work-auth",
+            data_encoding::HEXLOWER
+                .encode(&HTTP_SECRET)
+                .parse()
+                .unwrap(),
+        );
+        headers
+    };
+    let http = reqwest::Client::builder()
+        .no_proxy()
+        .default_headers(headers)
+        .build()
+        .unwrap();
+    let result: Result<(SandboxBinding, WorkRuntimeView), String> = async {
+        let first = WorkServerProcess::start(home.path(), &endpoint, Some(&image))?;
+        let admission_url = format!(
+            "{}/v1/works/{}/execution-intents/{}/admission",
+            first.url,
+            id.as_str(),
+            intent.id
+        );
+        let runtime_url = format!(
+            "{}/v1/works/{}/execution-intents/{}/runtime",
+            first.url,
+            id.as_str(),
+            intent.id
+        );
+        let deadline = Instant::now() + StdDuration::from_secs(180);
+        loop {
+            let response = http
+                .post(&admission_url)
+                .body("")
+                .send()
+                .await
+                .map_err(|error| format!("first-process admission request: {error}"))?;
+            match response.status() {
+                StatusCode::OK => break,
+                StatusCode::ACCEPTED | StatusCode::SERVICE_UNAVAILABLE
+                    if Instant::now() < deadline =>
+                {
+                    tokio::time::sleep(StdDuration::from_millis(500)).await;
+                }
+                status => {
+                    return Err(format!(
+                        "first-process admission stopped at {status}: {}",
+                        response.text().await.unwrap_or_default()
+                    ));
+                }
+            }
+        }
+        let first_ready = http
+            .post(&runtime_url)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("first-process runtime attach: {error}"))?
+            .error_for_status()
+            .map_err(|error| format!("first-process runtime status: {error}"))?
+            .json::<serde_json::Value>()
+            .await
+            .map_err(|error| format!("first-process runtime body: {error}"))?;
+        let first_ready = exact_runtime_view(first_ready)?;
+        first.stop()?;
+
+        let reopened = WorkStore::open(home.path())
+            .await
+            .map_err(|error| format!("reopen WorkStore: {error}"))?;
+        let binding = reopened
+            .sandbox_binding(&id)
+            .await
+            .map_err(|error| format!("read process binding: {error}"))?
+            .ok_or_else(|| "process binding is missing".to_owned())?;
+        drop(reopened);
+        let second = WorkServerProcess::start(home.path(), &endpoint, None)?;
+        let second_runtime_url = format!(
+            "{}/v1/works/{}/execution-intents/{}/runtime",
+            second.url,
+            id.as_str(),
+            intent.id
+        );
+        let second_ready = http
+            .post(&second_runtime_url)
+            .body("")
+            .send()
+            .await
+            .map_err(|error| format!("second-process runtime attach: {error}"))?
+            .error_for_status()
+            .map_err(|error| format!("second-process runtime status: {error}"))?
+            .json::<serde_json::Value>()
+            .await
+            .map_err(|error| format!("second-process runtime body: {error}"))?;
+        let second_ready = exact_runtime_view(second_ready)?;
+        if second_ready != first_ready {
+            return Err("process restart changed the runtime receipt".into());
+        }
+        second.stop()?;
+        Ok((binding, second_ready))
+    }
+    .await;
+
+    let binding = result.as_ref().ok().map(|(binding, _)| binding);
+    if let Err(error) = cleanup_live_owned(&cleanup_client, &target, binding).await {
+        panic!("process restart cleanup failed after {result:?}: {error}");
+    }
+    let (binding, receipt) = result.expect("work_server process restart and reattachment");
+    println!(
+        "live work_server process restart workspace={} sandbox={} binding_digest={} final_owned_inventory=0",
+        binding.workspace_name, binding.sandbox_name, receipt.binding_digest
     );
 }

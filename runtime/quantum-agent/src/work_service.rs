@@ -1,4 +1,4 @@
-//! Authenticated Work state and one-step OpenShell admission; no daemon, tool, or graph dispatch.
+//! Authenticated Work state, OpenShell admission, and guarded runtime attachment.
 
 use std::{str::FromStr, sync::Arc};
 
@@ -16,12 +16,14 @@ use subtle::ConstantTimeEq;
 
 use crate::sandbox::work_reconciliation::ReconcileOutcome;
 pub use crate::sandbox::work_reconciliation::ReconciliationRunner;
+pub use crate::sandbox::work_runtime::WorkRuntimeRegistry;
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
     ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
-    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, SandboxReconciliation,
-    SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft, StartExecution,
-    Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict,
+    RuntimeMissing, SandboxReconciliation, SandboxReconciliationClaimOutcome,
+    SandboxReconciliationState, ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore,
+    WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -40,6 +42,7 @@ struct ServiceState {
 pub struct WorkExecutionRuntime {
     sandbox_image: Option<PinnedSandboxImage>,
     reconciliation_runner: Option<ReconciliationRunner>,
+    runtime_registry: Option<Arc<WorkRuntimeRegistry>>,
 }
 
 impl WorkExecutionRuntime {
@@ -50,7 +53,13 @@ impl WorkExecutionRuntime {
         Self {
             sandbox_image,
             reconciliation_runner,
+            runtime_registry: None,
         }
+    }
+
+    pub fn with_runtime_registry(mut self, registry: Arc<WorkRuntimeRegistry>) -> Self {
+        self.runtime_registry = Some(registry);
+        self
     }
 }
 
@@ -94,6 +103,14 @@ pub struct FirstMessageView {
     pub request_id: String,
     pub content: String,
     pub created_at: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct WorkRuntimeView {
+    pub work_id: String,
+    pub intent_id: String,
+    pub binding_digest: String,
+    pub state: String,
 }
 
 impl From<FirstMessage> for FirstMessageView {
@@ -329,6 +346,39 @@ fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
             eprintln!("work service storage error: {other}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error")
         }
+    }
+}
+
+fn runtime_error(error_value: RuntimeAttachError) -> (StatusCode, Json<ErrorView>) {
+    match error_value {
+        RuntimeAttachError::Missing(
+            RuntimeMissing::Work | RuntimeMissing::Intent | RuntimeMissing::Binding,
+        ) => error(StatusCode::NOT_FOUND, "not_found"),
+        RuntimeAttachError::Conflict(
+            RuntimeConflict::PathIntent
+            | RuntimeConflict::BindingIdentity
+            | RuntimeConflict::GatewayIdentity
+            | RuntimeConflict::Image
+            | RuntimeConflict::Policy
+            | RuntimeConflict::RuntimePhase
+            | RuntimeConflict::DaemonProtocol,
+        ) => error(StatusCode::CONFLICT, "needs_attention"),
+        RuntimeAttachError::AuthorizationNotLive => {
+            error(StatusCode::PRECONDITION_FAILED, "authorization_not_live")
+        }
+        RuntimeAttachError::GatewayUnavailable => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "gateway_unavailable")
+        }
+        RuntimeAttachError::AmbiguousExecOutcome => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "execution_outcome_unknown")
+        }
+        RuntimeAttachError::StorageUnavailable => {
+            error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error")
+        }
+        RuntimeAttachError::NotConfigured => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured")
+        }
+        RuntimeAttachError::NotAttached => error(StatusCode::NOT_FOUND, "runtime_not_attached"),
     }
 }
 
@@ -753,6 +803,54 @@ async fn current_execution_admission(
     ))
 }
 
+fn runtime_view(
+    binding: &crate::sandbox::work_runtime::WorkRuntimeBinding,
+    state: &str,
+) -> WorkRuntimeView {
+    WorkRuntimeView {
+        work_id: binding.key().work_id.as_str().to_owned(),
+        intent_id: binding.key().intent_id.clone(),
+        binding_digest: binding.key().binding_digest.clone(),
+        state: state.to_owned(),
+    }
+}
+
+async fn attach_execution_runtime(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+    body: Bytes,
+) -> ApiResult<Json<WorkRuntimeView>> {
+    if !body.is_empty() {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    let registry = state
+        .execution
+        .runtime_registry
+        .as_ref()
+        .ok_or_else(|| runtime_error(RuntimeAttachError::NotConfigured))?;
+    let binding = registry
+        .attach(&parse_id(&work)?, &intent)
+        .await
+        .map_err(runtime_error)?;
+    Ok(Json(runtime_view(&binding, "ready")))
+}
+
+async fn current_execution_runtime(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+) -> ApiResult<Json<WorkRuntimeView>> {
+    let registry = state
+        .execution
+        .runtime_registry
+        .as_ref()
+        .ok_or_else(|| runtime_error(RuntimeAttachError::NotAttached))?;
+    let binding = registry
+        .attached(&parse_id(&work)?, &intent)
+        .await
+        .map_err(runtime_error)?;
+    Ok(Json(runtime_view(&binding, "attached")))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
@@ -860,6 +958,108 @@ fn routes(
             "/v1/works/{work}/execution-intents/{intent}/admission",
             post(execution_admission).get(current_execution_admission),
         )
+        .route(
+            "/v1/works/{work}/execution-intents/{intent}/runtime",
+            post(attach_execution_runtime).get(current_execution_runtime),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     (routes, state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_errors_have_a_complete_bounded_http_mapping() {
+        let cases = [
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Work),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Intent),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Binding),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::PathIntent),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::BindingIdentity),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::GatewayIdentity),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::Image),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::Policy),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::AuthorizationNotLive,
+                StatusCode::PRECONDITION_FAILED,
+                "authorization_not_live",
+            ),
+            (
+                RuntimeAttachError::GatewayUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "gateway_unavailable",
+            ),
+            (
+                RuntimeAttachError::AmbiguousExecOutcome,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "execution_outcome_unknown",
+            ),
+            (
+                RuntimeAttachError::StorageUnavailable,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "storage_error",
+            ),
+            (
+                RuntimeAttachError::NotConfigured,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "execution_not_configured",
+            ),
+            (
+                RuntimeAttachError::NotAttached,
+                StatusCode::NOT_FOUND,
+                "runtime_not_attached",
+            ),
+        ];
+
+        for (input, expected_status, expected_code) in cases {
+            let (status, Json(body)) = runtime_error(input);
+            assert_eq!(status, expected_status);
+            assert_eq!(body.code, expected_code);
+            assert_eq!(body.current_revision, None);
+        }
+    }
 }

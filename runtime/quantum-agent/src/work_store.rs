@@ -28,9 +28,10 @@ mod transition;
 pub(crate) mod windows_security;
 
 pub use execution_intent::{
-    ExecutionIntent, PinnedSandboxImage, SandboxAttentionReason, SandboxBinding,
-    SandboxBindingInput, SandboxReconciliation, SandboxReconciliationClaim,
-    SandboxReconciliationClaimOutcome, SandboxReconciliationState, StartExecution,
+    BoundSandboxAuthorization, ExecutionIntent, PinnedSandboxImage, RuntimeAttachError,
+    RuntimeConflict, RuntimeMissing, SandboxAttentionReason, SandboxBinding, SandboxBindingInput,
+    SandboxReconciliation, SandboxReconciliationClaim, SandboxReconciliationClaimOutcome,
+    SandboxReconciliationState, StartExecution,
 };
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
