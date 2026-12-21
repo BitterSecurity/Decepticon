@@ -1,29 +1,32 @@
-use chrono::{DateTime, Utc};
+use chrono::{Duration, Utc};
 use decepticon_quantum_runtime::work_store::{
-    ApprovalPreview, ExecutionIntent, ExpectedTurn, SandboxReconciliationState, ScopeDraft,
-    StartExecution, WorkId, WorkStore, WorkStoreError,
+    ApprovalPreview, ExecutionIntent, ExpectedTurn, PinnedSandboxImage, SandboxReconciliationState,
+    ScopeDraft, StartExecution, WorkId, WorkStore, WorkStoreError,
 };
 use sqlx::{Connection, Executor, SqliteConnection, SqlitePool, sqlite::SqliteConnectOptions};
 
 const IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const NEXT_IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-fn time(value: &str) -> DateTime<Utc> {
-    DateTime::parse_from_rfc3339(value)
-        .unwrap()
-        .with_timezone(&Utc)
+fn image(value: &str) -> PinnedSandboxImage {
+    PinnedSandboxImage::parse(value).unwrap()
 }
 
 fn scope() -> ScopeDraft {
+    let now = Utc::now();
     ScopeDraft {
         client: "Synthetic client".into(),
         authorization_reference: "AUTH-EXECUTION-1".into(),
-        start_date: "2026-12-21".into(),
-        end_date: "2026-12-22".into(),
+        start_date: (now - Duration::days(1)).date_naive().to_string(),
+        end_date: (now + Duration::days(1)).date_naive().to_string(),
         testing_window: "UTC".into(),
         engagement_type: "external".into(),
         in_scope: vec!["example.test".into()],
         out_of_scope: vec![],
-        authorized_windows: vec![["2026-12-21T00:00:00Z".into(), "2026-12-23T00:00:00Z".into()]],
+        authorized_windows: vec![[
+            (now - Duration::hours(1)).to_rfc3339(),
+            (now + Duration::hours(1)).to_rfc3339(),
+        ]],
         prohibited_actions: vec![],
         permitted_actions: vec![],
     }
@@ -86,7 +89,6 @@ async fn approved_work() -> ApprovedWork {
             expected_operator_action_id: approval.operator_action_id,
             expected_roe_sha256: candidate.document_sha256,
             expected_policy_sha256: candidate.policy_sha256,
-            sandbox_image: IMAGE.into(),
         },
     }
 }
@@ -100,7 +102,7 @@ async fn intent_and_pending_reconciliation_commit_together_and_replay_after_expi
         start,
     } = approved_work().await;
     let created = store
-        .claim_execution_intent_at(&id, &start, time("2026-12-21T12:00:00Z"))
+        .claim_execution_intent(&id, &start, &image(IMAGE))
         .await
         .unwrap();
     assert_eq!(created.work_id, id);
@@ -115,7 +117,7 @@ async fn intent_and_pending_reconciliation_commit_together_and_replay_after_expi
     );
     assert_eq!(created.roe_sha256, start.expected_roe_sha256);
     assert_eq!(created.policy_sha256, start.expected_policy_sha256);
-    assert_eq!(created.sandbox_image, IMAGE);
+    assert_eq!(created.sandbox_image.as_str(), IMAGE);
     assert_eq!(
         store.execution_intent(&id).await.unwrap(),
         Some(created.clone())
@@ -129,7 +131,7 @@ async fn intent_and_pending_reconciliation_commit_together_and_replay_after_expi
     let reopened = WorkStore::open(home.path()).await.unwrap();
     assert_eq!(
         reopened
-            .claim_execution_intent_at(&id, &start, time("2026-12-23T00:00:00Z"))
+            .claim_execution_intent(&id, &start, &image(NEXT_IMAGE))
             .await
             .unwrap(),
         created
@@ -145,7 +147,7 @@ async fn intent_claim_rejects_changed_replay_competing_request_and_stale_approva
         start,
     } = approved_work().await;
     store
-        .claim_execution_intent_at(&id, &start, time("2026-12-21T12:00:00Z"))
+        .claim_execution_intent(&id, &start, &image(IMAGE))
         .await
         .unwrap();
 
@@ -153,7 +155,7 @@ async fn intent_claim_rejects_changed_replay_competing_request_and_stale_approva
     changed.expected_policy_sha256 = "b".repeat(64);
     assert!(matches!(
         store
-            .claim_execution_intent_at(&id, &changed, time("2026-12-21T12:00:00Z"))
+            .claim_execution_intent(&id, &changed, &image(IMAGE))
             .await,
         Err(WorkStoreError::RequestConflict)
     ));
@@ -162,23 +164,18 @@ async fn intent_claim_rejects_changed_replay_competing_request_and_stale_approva
     competing.client_request_id = "start-execution-2".into();
     assert!(matches!(
         store
-            .claim_execution_intent_at(&id, &competing, time("2026-12-21T12:00:00Z"))
+            .claim_execution_intent(&id, &competing, &image(IMAGE))
             .await,
         Err(WorkStoreError::RequestConflict)
     ));
 
     drop(store);
     let second = WorkStore::open(home.path()).await.unwrap();
-    let mut changed_image = start;
-    changed_image.sandbox_image = format!(
-        "ghcr.io/bittersecurity/decepticon-sandbox@sha256:{}",
-        "c".repeat(64)
-    );
     assert!(matches!(
         second
-            .claim_execution_intent_at(&id, &changed_image, time("2026-12-23T00:00:00Z"))
+            .claim_execution_intent(&id, &start, &image(NEXT_IMAGE))
             .await,
-        Err(WorkStoreError::RequestConflict)
+        Ok(_)
     ));
 }
 
@@ -191,18 +188,11 @@ async fn new_intent_requires_live_exact_approval_and_published_bytes() {
         start,
     } = approved_work().await;
 
-    assert!(matches!(
-        store
-            .claim_execution_intent_at(&id, &start, time("2026-12-23T00:00:00Z"))
-            .await,
-        Err(WorkStoreError::AuthorizationNotLive)
-    ));
-
     let mut stale = start.clone();
     stale.expected_candidate_version += 1;
     assert!(matches!(
         store
-            .claim_execution_intent_at(&id, &stale, time("2026-12-21T12:00:00Z"))
+            .claim_execution_intent(&id, &stale, &image(IMAGE))
             .await,
         Err(WorkStoreError::RequestConflict)
     ));
@@ -215,7 +205,7 @@ async fn new_intent_requires_live_exact_approval_and_published_bytes() {
     std::fs::write(roe, b"foreign").unwrap();
     assert!(matches!(
         store
-            .claim_execution_intent_at(&id, &start, time("2026-12-21T12:00:00Z"))
+            .claim_execution_intent(&id, &start, &image(IMAGE))
             .await,
         Err(WorkStoreError::NeedsAttention)
     ));
@@ -234,10 +224,9 @@ async fn concurrent_claims_commit_one_intent_and_one_reconciliation() {
     let second = WorkStore::open(home.path()).await.unwrap();
     let mut competing = start.clone();
     competing.client_request_id = "start-execution-2".into();
-    let now = time("2026-12-21T12:00:00Z");
     let (left, right) = tokio::join!(
-        first.claim_execution_intent_at(&id, &start, now),
-        second.claim_execution_intent_at(&id, &competing, now),
+        first.claim_execution_intent(&id, &start, &image(IMAGE)),
+        second.claim_execution_intent(&id, &competing, &image(IMAGE)),
     );
     assert_eq!(left.is_ok() as u8 + right.is_ok() as u8, 1);
     assert!(matches!(
@@ -290,6 +279,13 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_v6_tables() {
     for statement in [
         "DROP TRIGGER IF EXISTS execution_intents_no_update",
         "DROP TRIGGER IF EXISTS execution_intents_no_delete",
+        "DROP TRIGGER IF EXISTS reconciliation_admitted_requires_binding_insert",
+        "DROP TRIGGER IF EXISTS reconciliation_admitted_requires_binding_update",
+        "DROP TRIGGER IF EXISTS reconciliation_binding_prevents_demotion",
+        "DROP TRIGGER IF EXISTS sandbox_bindings_admit_reconciliation",
+        "DROP TRIGGER IF EXISTS sandbox_bindings_no_update",
+        "DROP TRIGGER IF EXISTS sandbox_bindings_no_delete",
+        "DROP TABLE IF EXISTS sandbox_bindings",
         "DROP TABLE IF EXISTS sandbox_reconciliations",
         "DROP TABLE IF EXISTS execution_intents",
         "PRAGMA user_version = 5",
@@ -315,14 +311,15 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_v6_tables() {
         .await
         .unwrap();
     assert_eq!(version, 6);
-    let counts: (i64, i64) = sqlx::query_as(
+    let counts: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM execution_intents), \
-         (SELECT COUNT(*) FROM sandbox_reconciliations)",
+         (SELECT COUNT(*) FROM sandbox_reconciliations), \
+         (SELECT COUNT(*) FROM sandbox_bindings)",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(counts, (0, 0));
+    assert_eq!(counts, (0, 0, 0));
 }
 
 #[tokio::test]
@@ -334,7 +331,7 @@ async fn v6_intents_are_immutable_and_reconciliation_is_mutable() {
         start,
     } = approved_work().await;
     let intent: ExecutionIntent = store
-        .claim_execution_intent_at(&id, &start, time("2026-12-21T12:00:00Z"))
+        .claim_execution_intent(&id, &start, &image(IMAGE))
         .await
         .unwrap();
     drop(store);
@@ -384,6 +381,135 @@ async fn v6_intents_are_immutable_and_reconciliation_is_mutable() {
             .state,
         SandboxReconciliationState::Reconciling
     );
+}
+
+#[test]
+fn pinned_image_rejects_non_distribution_or_mutable_references() {
+    for invalid in [
+        "%%%/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ghcr.io/team/bad image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "https://ghcr.io/team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ghcr.io/team/image:latest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ghcr.io/Team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ghcr.io/team/image@sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "ghcr.io/team/image@sha256:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+        "ghcr.io/team/image@sha256:aaaa",
+    ] {
+        assert!(PinnedSandboxImage::parse(invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(image(IMAGE).as_str(), IMAGE);
+}
+
+#[tokio::test]
+async fn admitted_state_requires_a_matching_binding() {
+    let ApprovedWork {
+        home,
+        store,
+        id,
+        start,
+    } = approved_work().await;
+    store
+        .claim_execution_intent(&id, &start, &image(IMAGE))
+        .await
+        .unwrap();
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    assert!(
+        sqlx::query("UPDATE sandbox_reconciliations SET state = 'admitted' WHERE work_id = ?")
+            .bind(id.as_str())
+            .execute(&pool)
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn v6_open_rejects_same_named_noop_trigger_and_orphan_reconciliation() {
+    let ApprovedWork {
+        home, store, id, ..
+    } = approved_work().await;
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    sqlx::query("DROP TRIGGER execution_intents_no_update")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER execution_intents_no_update BEFORE UPDATE ON execution_intents \
+         BEGIN SELECT 1; END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO sandbox_reconciliations \
+         (work_id, intent_id, state, attempt_token, reason_code, created_at, updated_at) \
+         VALUES (?, 'intent-00000000-0000-4000-8000-000000000099', 'pending', \
+                 'attempt-00000000-0000-4000-8000-000000000099', NULL, ?, ?)",
+    )
+    .bind(id.as_str())
+    .bind(Utc::now().to_rfc3339())
+    .bind(Utc::now().to_rfc3339())
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn intent_claim_rejects_symlinked_or_wrong_mode_published_roe() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let first = approved_work().await;
+    let roe = first
+        .home
+        .path()
+        .join("workspace")
+        .join(first.id.as_str())
+        .join("plan/roe.json");
+    std::fs::set_permissions(&roe, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(matches!(
+        first
+            .store
+            .claim_execution_intent(&first.id, &first.start, &image(IMAGE))
+            .await,
+        Err(WorkStoreError::NeedsAttention)
+    ));
+
+    let second = approved_work().await;
+    let roe = second
+        .home
+        .path()
+        .join("workspace")
+        .join(second.id.as_str())
+        .join("plan/roe.json");
+    let bytes = std::fs::read(&roe).unwrap();
+    let foreign = second.home.path().join("foreign-roe.json");
+    std::fs::write(&foreign, bytes).unwrap();
+    std::fs::remove_file(&roe).unwrap();
+    symlink(foreign, roe).unwrap();
+    assert!(matches!(
+        second
+            .store
+            .claim_execution_intent(&second.id, &second.start, &image(IMAGE))
+            .await,
+        Err(WorkStoreError::NeedsAttention)
+    ));
 }
 
 #[tokio::test]

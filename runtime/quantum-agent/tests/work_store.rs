@@ -6,6 +6,13 @@ async fn remove_v6_tables(connection: &mut SqliteConnection) {
     for statement in [
         "DROP TRIGGER execution_intents_no_update",
         "DROP TRIGGER execution_intents_no_delete",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_insert",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_update",
+        "DROP TRIGGER reconciliation_binding_prevents_demotion",
+        "DROP TRIGGER sandbox_bindings_admit_reconciliation",
+        "DROP TRIGGER sandbox_bindings_no_update",
+        "DROP TRIGGER sandbox_bindings_no_delete",
+        "DROP TABLE sandbox_bindings",
         "DROP TABLE sandbox_reconciliations",
         "DROP TABLE execution_intents",
     ] {
