@@ -876,65 +876,44 @@ async fn execution_admission_attention_returns_durable_view_and_replays_without_
 }
 
 #[tokio::test]
-async fn execution_admission_maps_attention_and_expired_authorization() {
-    for (is_attention, status, code) in [
-        (true, StatusCode::CONFLICT, "needs_attention"),
-        (
-            false,
-            StatusCode::PRECONDITION_FAILED,
-            "authorization_not_live",
-        ),
-    ] {
-        let home = tempfile::tempdir().unwrap();
-        let ApprovedExecution {
-            store,
-            work_id,
-            request,
-        } = approved_execution(home.path(), true).await;
-        let intent = store
-            .claim_execution_intent(
-                &work_id,
-                &request,
-                &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
-            )
-            .await
-            .unwrap();
-        let execution = WorkExecutionRuntime::new(
-            None,
-            Some(runner(move |store, claim| {
-                Box::pin(async move {
-                    if is_attention {
-                        store
-                            .mark_sandbox_needs_attention(
-                                &claim,
-                                SandboxAttentionReason::RuntimeChanged,
-                            )
-                            .await?;
-                        Err(WorkStoreError::NeedsAttention)
-                    } else {
-                        Err(WorkStoreError::AuthorizationNotLive)
-                    }
-                })
-            })),
-        );
-        let (url, server) = serve_with_execution_runtime(store, execution).await;
-        let response = client()
-            .post(format!(
-                "{url}/v1/works/{}/execution-intents/{}/admission",
-                work_id.as_str(),
-                intent.id
-            ))
-            .body("")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(response.status(), status);
-        assert_eq!(
-            response.json::<serde_json::Value>().await.unwrap(),
-            json!({"code": code})
-        );
-        server.abort();
-    }
+async fn execution_admission_maps_expired_authorization() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let execution = WorkExecutionRuntime::new(
+        None,
+        Some(runner(move |_store, _claim| {
+            Box::pin(async move { Err(WorkStoreError::AuthorizationNotLive) })
+        })),
+    );
+    let (url, server) = serve_with_execution_runtime(store, execution).await;
+    let response = client()
+        .post(format!(
+            "{url}/v1/works/{}/execution-intents/{}/admission",
+            work_id.as_str(),
+            intent.id
+        ))
+        .body("")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "authorization_not_live"})
+    );
+    server.abort();
 }
 
 #[cfg(target_os = "linux")]

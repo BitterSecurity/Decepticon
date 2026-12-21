@@ -1,4 +1,4 @@
-//! Private loopback work protocol. No agent or sandbox execution is reachable here.
+//! Authenticated Work state and one-step OpenShell admission; no daemon, tool, or graph dispatch.
 
 use std::{str::FromStr, sync::Arc};
 
@@ -709,7 +709,11 @@ async fn execution_admission(
                 .into_response());
         }
         SandboxReconciliationState::NeedsAttention => {
-            return Err(error(StatusCode::CONFLICT, "needs_attention"));
+            return Ok((
+                StatusCode::CONFLICT,
+                Json(SandboxAdmissionView::from(reconciliation)),
+            )
+                .into_response());
         }
         SandboxReconciliationState::Pending | SandboxReconciliationState::Reconciling => {}
     }
@@ -734,10 +738,19 @@ async fn execution_admission(
     if claim.intent.id != intent {
         return Err(error(StatusCode::CONFLICT, "request_conflict"));
     }
-    match runner(state.store.clone(), claim)
-        .await
-        .map_err(store_error)?
-    {
+    let outcome = match runner(state.store.clone(), claim).await {
+        Ok(outcome) => outcome,
+        Err(WorkStoreError::NeedsAttention) => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            return Ok((
+                StatusCode::CONFLICT,
+                Json(SandboxAdmissionView::from(current)),
+            )
+                .into_response());
+        }
+        Err(other) => return Err(store_error(other)),
+    };
+    match outcome {
         ReconcileOutcome::Bound(_) => {
             let current = exact_reconciliation(&state, &work, &intent).await?;
             Ok((StatusCode::OK, Json(SandboxAdmissionView::from(current))).into_response())
