@@ -16,8 +16,9 @@ use subtle::ConstantTimeEq;
 
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
-    ApprovalPreview, DraftSave, ExpectedCandidate, ExpectedTurn, FirstMessage, IntakeTurn,
-    RoeApproval, RoeCandidate, ScopeDraft, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
+    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, ScopeDraft, StartExecution, Work,
+    WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -30,6 +31,7 @@ struct ServiceState {
     store: WorkStore,
     token: [u8; 64],
     intake: Option<IntakeEngine>,
+    sandbox_image: Option<PinnedSandboxImage>,
 }
 
 #[derive(Deserialize)]
@@ -175,6 +177,41 @@ impl From<RoeApproval> for RoeApprovalView {
     }
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct ExecutionIntentView {
+    pub id: String,
+    pub work_id: String,
+    pub client_request_id: String,
+    pub candidate_id: String,
+    pub candidate_version: i64,
+    pub turn_id: String,
+    pub turn_sequence: i64,
+    pub operator_action_id: String,
+    pub roe_sha256: String,
+    pub policy_sha256: String,
+    pub sandbox_image: String,
+    pub created_at: String,
+}
+
+impl From<ExecutionIntent> for ExecutionIntentView {
+    fn from(intent: ExecutionIntent) -> Self {
+        Self {
+            id: intent.id,
+            work_id: intent.work_id.as_str().to_owned(),
+            client_request_id: intent.client_request_id,
+            candidate_id: intent.candidate_id,
+            candidate_version: intent.candidate_version,
+            turn_id: intent.turn_id,
+            turn_sequence: intent.turn_sequence,
+            operator_action_id: intent.operator_action_id,
+            roe_sha256: intent.roe_sha256,
+            policy_sha256: intent.policy_sha256,
+            sandbox_image: intent.sandbox_image.as_str().to_owned(),
+            created_at: intent.created_at,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CreateRoeCandidateRequest {
@@ -233,6 +270,9 @@ fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
             error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_proposal")
         }
         WorkStoreError::RequestConflict => error(StatusCode::CONFLICT, "request_conflict"),
+        WorkStoreError::AuthorizationNotLive => {
+            error(StatusCode::PRECONDITION_FAILED, "authorization_not_live")
+        }
         WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => {
             error(StatusCode::CONFLICT, "needs_attention")
         }
@@ -507,24 +547,86 @@ async fn roe_approval(
     ))
 }
 
+async fn create_execution_intent(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<StartExecution>,
+) -> ApiResult<Json<ExecutionIntentView>> {
+    let sandbox_image = state
+        .sandbox_image
+        .as_ref()
+        .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured"))?;
+    Ok(Json(
+        state
+            .store
+            .claim_execution_intent(&parse_id(&id)?, &body, sandbox_image)
+            .await
+            .map_err(store_error)?
+            .into(),
+    ))
+}
+
+async fn current_execution_intent(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<ExecutionIntentView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .execution_intent(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
-    let (routes, state) = routes(store, secret, None);
+    authenticated_router(store, secret, None, None)
+}
+
+pub fn router_with_execution_image(
+    store: WorkStore,
+    secret: [u8; 32],
+    sandbox_image: PinnedSandboxImage,
+) -> Router {
+    authenticated_router(store, secret, None, Some(sandbox_image))
+}
+
+fn authenticated_router(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: Option<IntakeEngine>,
+    sandbox_image: Option<PinnedSandboxImage>,
+) -> Router {
+    let (routes, state) = routes(store, secret, intake, sandbox_image);
     routes
         .layer(from_fn_with_state(state.clone(), authorize))
         .with_state(state)
 }
 
 pub fn router_with_intake(store: WorkStore, secret: [u8; 32], intake: IntakeEngine) -> Router {
-    let (routes, state) = routes(store, secret, Some(intake));
-    routes
-        .layer(from_fn_with_state(state.clone(), authorize))
-        .with_state(state)
+    authenticated_router(store, secret, Some(intake), None)
 }
 
-pub(crate) fn local_router(store: WorkStore, intake: Option<IntakeEngine>) -> Router {
-    let (routes, state) = routes(store, [0; 32], intake);
+pub fn router_with_intake_and_execution_image(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: IntakeEngine,
+    sandbox_image: Option<PinnedSandboxImage>,
+) -> Router {
+    authenticated_router(store, secret, Some(intake), sandbox_image)
+}
+
+pub(crate) fn local_router(
+    store: WorkStore,
+    intake: Option<IntakeEngine>,
+    sandbox_image: Option<PinnedSandboxImage>,
+) -> Router {
+    let (routes, state) = routes(store, [0; 32], intake, sandbox_image);
     routes.with_state(state)
 }
 
@@ -532,6 +634,7 @@ fn routes(
     store: WorkStore,
     secret: [u8; 32],
     intake: Option<IntakeEngine>,
+    sandbox_image: Option<PinnedSandboxImage>,
 ) -> (Router<Arc<ServiceState>>, Arc<ServiceState>) {
     let mut token = [0; 64];
     data_encoding::HEXLOWER.encode_mut(&secret, &mut token);
@@ -539,6 +642,7 @@ fn routes(
         store,
         token,
         intake,
+        sandbox_image,
     });
     let routes = Router::new()
         .route("/v1/intake-status", get(intake_status))
@@ -559,6 +663,14 @@ fn routes(
         .route(
             "/v1/works/{id}/roe-approval",
             post(approve_roe).get(roe_approval),
+        )
+        .route(
+            "/v1/works/{id}/execution-intents",
+            post(create_execution_intent),
+        )
+        .route(
+            "/v1/works/{id}/execution-intents/current",
+            get(current_execution_intent),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     (routes, state)

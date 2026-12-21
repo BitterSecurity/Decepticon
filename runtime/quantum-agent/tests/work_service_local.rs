@@ -339,6 +339,50 @@ async fn execution_intent_http_fails_closed_without_configuration_or_live_author
     expired_server.abort();
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn local_transport_uses_the_same_execution_image_configuration() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let listener = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
+        .await
+        .unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let server = tokio::spawn(async move {
+        decepticon_quantum_runtime::local_attach::serve_local(
+            listener,
+            store,
+            None,
+            Some(PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap()),
+        )
+        .await
+        .unwrap();
+    });
+    let created: ExecutionIntentView = Client::builder()
+        .unix_socket(socket)
+        .build()
+        .unwrap()
+        .post(format!(
+            "http://localhost/v1/works/{}/execution-intents",
+            work_id.as_str()
+        ))
+        .json(&request)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(created.sandbox_image, SANDBOX_IMAGE);
+    server.abort();
+}
+
 #[test]
 fn binary_rejects_nonempty_invalid_execution_image_configuration() {
     let home = tempfile::tempdir().unwrap();
