@@ -11,8 +11,8 @@ use uuid::Uuid;
 use windows_sys::Win32::{
     Foundation::{ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS, GetLastError},
     Storage::FileSystem::{
-        DELETE, FILE_APPEND_DATA, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_RENAME_INFO_0,
-        FileRenameInfo, SetFileInformationByHandle,
+        DELETE, FILE_APPEND_DATA, FILE_DISPOSITION_INFO, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO,
+        FILE_RENAME_INFO_0, FileDispositionInfo, FileRenameInfo, SetFileInformationByHandle,
     },
 };
 
@@ -54,7 +54,7 @@ impl PublishedWorkPaths {
             let stage_id = identity(&held)?;
             drop(file);
             drop(held);
-            rename_file_no_replace(&stage, plan, stage_id)?;
+            rename_file_no_replace(&stage, plan, &final_path, stage_id)?;
         }
         let guard = verify_private_path(&final_path, false)?;
         if guard.metadata()?.len() != bytes.len() as u64 {
@@ -84,24 +84,34 @@ impl PublishedWorkPaths {
     }
 }
 
-fn rename_file_no_replace(stage: &Path, plan: &File, expected: (u64, [u8; 16])) -> Result<()> {
+fn rename_file_no_replace(
+    stage: &Path,
+    plan: &File,
+    final_path: &Path,
+    expected: (u64, [u8; 16]),
+) -> Result<()> {
     let stage_handle = open_rename_file_handle(stage, DELETE | FILE_READ_ATTRIBUTES)?;
     if identity(&stage_handle)? != expected {
         return Err(WorkStoreError::UnsafePath(stage.to_path_buf()));
     }
-    let wide_name = std::ffi::OsStr::new("roe.json")
-        .encode_wide()
-        .collect::<Vec<_>>();
+    let final_parent = final_path
+        .parent()
+        .ok_or_else(|| WorkStoreError::UnsafePath(final_path.to_path_buf()))?;
+    let destination = open_handle(final_parent, true, READ_ACCESS)?;
+    if identity(&destination)? != identity(plan)? {
+        return Err(WorkStoreError::UnsafePath(final_parent.to_path_buf()));
+    }
+    let wide_name = final_path.as_os_str().encode_wide().collect::<Vec<_>>();
     let byte_count = wide_name.len() * size_of::<u16>();
     let byte_len = size_of::<FILE_RENAME_INFO>() + byte_count;
     let mut storage = vec![0usize; byte_len.div_ceil(size_of::<usize>())];
     let info = storage.as_mut_ptr() as *mut FILE_RENAME_INFO;
-    // SAFETY: storage has space for the fixed header and the relative UTF-16 name.
+    // SAFETY: storage has space for the fixed header and the absolute UTF-16 name.
     unsafe {
         (*info).Anonymous = FILE_RENAME_INFO_0 {
             ReplaceIfExists: false,
         };
-        (*info).RootDirectory = plan.as_raw_handle();
+        (*info).RootDirectory = std::ptr::null_mut();
         (*info).FileNameLength = byte_count as u32;
         std::ptr::copy_nonoverlapping(
             wide_name.as_ptr(),
@@ -117,7 +127,17 @@ fn rename_file_no_replace(stage: &Path, plan: &File, expected: (u64, [u8; 16])) 
         {
             let code = GetLastError();
             if code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS {
-                return Err(io::Error::from(io::ErrorKind::AlreadyExists).into());
+                let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+                if SetFileInformationByHandle(
+                    stage_handle.as_raw_handle(),
+                    FileDispositionInfo,
+                    &disposition as *const FILE_DISPOSITION_INFO as *const c_void,
+                    size_of::<FILE_DISPOSITION_INFO>() as u32,
+                ) == 0
+                {
+                    return Err(io::Error::last_os_error().into());
+                }
+                return Ok(());
             }
             return Err(io::Error::from_raw_os_error(code as i32).into());
         }

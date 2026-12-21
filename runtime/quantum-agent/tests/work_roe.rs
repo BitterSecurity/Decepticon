@@ -1,7 +1,9 @@
 use std::fs;
 
+#[cfg(unix)]
+use decepticon_quantum_runtime::work_store::WorkState;
 use decepticon_quantum_runtime::work_store::{
-    ApprovalPreview, ExpectedTurn, ScopeDraft, WorkState, WorkStore, WorkStoreError,
+    ApprovalPreview, ExpectedTurn, ScopeDraft, WorkStore, WorkStoreError,
 };
 use sqlx::SqlitePool;
 
@@ -191,6 +193,12 @@ async fn approval_race_serializes_and_matching_retry_recovers_without_mutating_e
     );
     assert!(left.is_ok() && right.is_ok());
     assert_eq!(left.unwrap(), right.unwrap());
+    let staged = fs::read_dir(home.path().join("state/engagements").join(id.as_str()))
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".roe-"))
+        .count();
+    assert_eq!(staged, 0, "concurrent approval must remove losing stages");
 
     let before: (
         String,
