@@ -8,5 +8,6 @@
 - [x] Verify: trace the synthesized sketch against current code and old #1540 behavior.
 - [x] Commit RED behavior and migration tests before implementation.
 - [x] Record the pinned OpenShell 0.1.12 workspace name limit and corrected deterministic name.
+- [x] Unit 1: migrate v5 to v6 and persist an immutable intent with a pending reconciliation seed.
 - [ ] Implement execution intent and admission in ordered verifiable units.
 - [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.
