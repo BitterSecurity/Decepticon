@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(runtime\): attach exact Work bindings to guarded daemons ([PR #1725](https://github.com/BitterSecurity/Decepticon/pull/1725)).
 - fix\(telemetry\): preserve event schema version in PostHog ([PR #1723](https://github.com/BitterSecurity/Decepticon/pull/1723)).
 - feat\(runtime\): expose durable OpenShell admission ([PR #1720](https://github.com/BitterSecurity/Decepticon/pull/1720)).
 - feat\(runtime\): reconcile execution intents with OpenShell ([PR #1718](https://github.com/BitterSecurity/Decepticon/pull/1718)).
