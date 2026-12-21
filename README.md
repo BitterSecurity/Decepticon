@@ -142,8 +142,19 @@ Neo4j, Skillogy, LangGraph, and sandbox) and launches the terminal CLI.
 Specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra) start on demand.
 
 **Windows (PowerShell, native)**
+
+Download and inspect the installer before running it:
+
 ```powershell
-irm https://decepticon.red/install.ps1 | iex
+$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
+Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
+Get-Content -LiteralPath $installer
+```
+
+After reviewing the saved script, run it and start Decepticon:
+
+```powershell
+& $installer
 decepticon onboard
 decepticon
 ```
