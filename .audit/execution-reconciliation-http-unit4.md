@@ -197,10 +197,21 @@ Implementation commits, in order:
   concurrent convergence and invalid endpoint startup.
 - `b75cfd9b`, `86d20171` and `b08ee322` add retained-gateway HTTP verification,
   lint-clean unconditional cleanup, and the missing-Work boundary assertion.
+- `76af1042` and `ae73186f` prove and correct the attention response: POST now
+  returns the durable bounded admission view at `409`, and a replay needs no
+  runner or external call. The concurrent test also proves both claims share
+  one attempt UUID, resource names, response and stored binding.
+- `7b06de20` and `8dff9370` prove and correct transport classification before
+  stringification. Deadline and authentication failures are typed gateway
+  retries, while a successful but mismatched policy observation remains an
+  operator-attention failure.
+- `bcef9c9b` moves the concrete OpenShell runner factory to the sandbox
+  reconciliation boundary; `012c9326` releases the test claim snapshot before
+  asynchronous store reads.
 
 Measured Linux verification:
 
-- `work_service_local`: 24 passed, 0 failed.
+- `work_service_local`: 25 passed, 0 failed.
 - `work_execution_reconciliation`: 7 passed, 0 failed, 2 ignored during the
   normal package gate.
 - retained OpenShell 0.1.12 HTTP test: 1 passed in 9.46 seconds. It admitted,
@@ -208,7 +219,7 @@ Measured Linux verification:
   change, and cleaned workspace `dw-g2qmbdzuchbe3aul` and sandbox
   `ds-g2qmbdzuchbe3aul`; final owned inventory was zero.
 - full `decepticon-quantum-runtime` package test command exited successfully;
-  its library target reported 494 passed and 16 ignored, and every binary,
+  its library target reported 495 passed and 16 ignored, and every binary,
   integration and doc-test target completed without failure.
 - all-target Clippy with `-D warnings`, formatting and `git diff --check` pass.
 

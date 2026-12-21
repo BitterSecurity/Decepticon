@@ -64,6 +64,18 @@ through a ready PR plus the separate mechanical changelog PR.
 - [ ] Stop only when the predicate is met or record a genuine blocker without
   weakening it.
 
+## Review corrections
+
+- [x] Return the durable reason-bearing admission view for initial and replayed
+  needs-attention POSTs.
+- [x] Prove concurrent POSTs share the exact attempt UUID, resource names,
+  response and immutable binding.
+- [x] Preserve typed OpenShell transport and authentication failures through
+  reconciliation instead of matching rendered error strings.
+- [x] Keep the concrete OpenShell runner factory at the sandbox boundary.
+- [x] Rerun focused tests, the full Linux package, all-target Clippy, formatting
+  and diff checks after the corrections.
+
 ## Rust migration evidence
 
 - [x] Confirm `rust-anything 6.3.0` and run the obligation check. The repository
