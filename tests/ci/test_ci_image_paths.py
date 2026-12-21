@@ -89,6 +89,16 @@ class ImagePathTests(unittest.TestCase):
                 with self.subTest(image=image, changed=changed):
                     self.assertTrue(matches(self.docker[image], changed))
 
+    def test_scanner_source_changes_rebuild_the_sandbox_image(self) -> None:
+        scanner = ROOT / "runtime/sandbox-scanner"
+        sources = [scanner / "Cargo.toml", scanner / "Cargo.lock"]
+        sources.extend(path for path in (scanner / "src").rglob("*") if path.is_file())
+        sources = sorted(path.relative_to(ROOT).as_posix() for path in sources)
+        self.assertTrue(sources)
+        for changed in sources:
+            with self.subTest(changed=changed):
+                self.assertTrue(matches(self.docker["sandbox"], changed))
+
     def test_new_unmatched_copy_fails_source_coverage(self) -> None:
         image = "skillogy"
         dockerfile = (ROOT / "containers" / f"{image}.Dockerfile").read_text()
