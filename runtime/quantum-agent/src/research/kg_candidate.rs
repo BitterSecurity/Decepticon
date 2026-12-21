@@ -292,6 +292,28 @@ impl CandidateStore for Neo4jCandidateStore {
     }
 }
 
+#[derive(Default)]
+struct LazyNeo4jCandidateStore {
+    inner: tokio::sync::OnceCell<Neo4jCandidateStore>,
+}
+
+impl CandidateStore for LazyNeo4jCandidateStore {
+    fn upsert<'a>(
+        &'a self,
+        engagement: &'a str,
+        candidate: &'a Candidate,
+        episode: &'a str,
+    ) -> Fut<'a, Result<CandidateResult, String>> {
+        Box::pin(async move {
+            let store = self
+                .inner
+                .get_or_try_init(Neo4jCandidateStore::from_env)
+                .await?;
+            store.upsert(engagement, candidate, episode).await
+        })
+    }
+}
+
 fn tool_with_store(store: Arc<dyn CandidateStore>) -> ToolRef {
     tool_fn(
         "kg_add_candidate",
@@ -332,6 +354,12 @@ fn tool_with_store(store: Arc<dyn CandidateStore>) -> ToolRef {
 /// Build the scanner candidate writer after the host has connected to Neo4j.
 pub fn neo4j_tool(store: Arc<Neo4jCandidateStore>) -> ToolRef {
     tool_with_store(store)
+}
+
+/// Connect on the first candidate write so graph registration stays independent
+/// of Neo4j startup order.
+pub fn lazy_neo4j_tool() -> ToolRef {
+    tool_with_store(Arc::new(LazyNeo4jCandidateStore::default()))
 }
 
 #[cfg(test)]

@@ -284,64 +284,69 @@ async fn orchestrator_does_not_gain_undeclared_subagents() {
 
 #[tokio::test]
 async fn coordinator_rejects_task_without_an_opplan() {
-    let specialist = build_agent(AgentBuild {
-        model: Arc::new(GenericFakeChatModel::new([json!("should not run")])),
-        role: "recon".into(),
-        system_prompt: "Recon".into(),
-        backend: Arc::new(StateBackend),
-        subagents: vec![],
-        tools: vec![],
-        model_info: ModelInfo::default(),
-        step_budget: None,
-        budget: None,
-        sandbox_notification: None,
-        model_override: None,
-        run_controls: None,
-    })
-    .expect("specialist graph");
-    let coordinator = build_agent(AgentBuild {
-        model: Arc::new(GenericFakeChatModel::new([
-            messages::ai(
-                "",
-                None,
-                &[messages::ToolCall::new(
-                    "task",
-                    json!({"description":"Inspect host A","subagent_type":"recon","task_id":"OBJ-001","plan_revision":0}),
-                    "unplanned-1",
-                )],
-            ),
-            json!("Cannot delegate yet."),
-        ])),
-        role: "decepticon".into(),
-        system_prompt: "Coordinate".into(),
-        backend: Arc::new(StateBackend),
-        subagents: vec![CompiledSubAgent::new(
-            "recon",
-            "Network reconnaissance",
-            Arc::new(specialist),
-        )],
-        tools: vec![],
-        model_info: ModelInfo::default(),
-        step_budget: None,
-        budget: None,
-        sandbox_notification: None,
-        model_override: None,
-        run_controls: None,
-    })
-    .expect("coordinator graph");
-    let state = Arc::new(coordinator)
-        .invoke(json!({"messages":[{"role":"user","content":"Inspect host A"}]}))
-        .await
-        .expect("graph runs")
-        .value;
-    let reply = state["messages"]
-        .as_array()
-        .expect("messages")
-        .iter()
-        .find(|message| message.get("tool_call_id") == Some(&json!("unplanned-1")))
-        .expect("task reply");
-    assert_eq!(reply["status"], "error");
-    assert!(messages::content_text(reply).contains("OPPLAN required before task delegation"));
+    for (parent, specialist_role) in [("decepticon", "recon"), ("vulnresearch", "scanner")] {
+        let specialist = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([json!("should not run")])),
+            role: specialist_role.into(),
+            system_prompt: "Specialist".into(),
+            backend: Arc::new(StateBackend),
+            subagents: vec![],
+            tools: vec![],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .expect("specialist graph");
+        let coordinator = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "task",
+                        json!({"description":"Inspect host A","subagent_type":specialist_role,"task_id":"OBJ-001","plan_revision":0}),
+                        "unplanned-1",
+                    )],
+                ),
+                json!("Cannot delegate yet."),
+            ])),
+            role: parent.into(),
+            system_prompt: "Coordinate".into(),
+            backend: Arc::new(StateBackend),
+            subagents: vec![CompiledSubAgent::new(
+                specialist_role,
+                "Authorized specialist",
+                Arc::new(specialist),
+            )],
+            tools: vec![],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .expect("coordinator graph");
+        let state = Arc::new(coordinator)
+            .invoke(json!({"messages":[{"role":"user","content":"Inspect host A"}]}))
+            .await
+            .expect("graph runs")
+            .value;
+        let reply = state["messages"]
+            .as_array()
+            .expect("messages")
+            .iter()
+            .find(|message| message.get("tool_call_id") == Some(&json!("unplanned-1")))
+            .expect("task reply");
+        assert_eq!(reply["status"], "error", "{parent}");
+        assert!(
+            messages::content_text(reply).contains("OPPLAN required before task delegation"),
+            "{parent}"
+        );
+    }
 }
 
 #[tokio::test]

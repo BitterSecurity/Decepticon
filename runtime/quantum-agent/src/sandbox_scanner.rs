@@ -242,9 +242,9 @@ mod tests {
         json!({"output":"{\"shard_idx\":0,\"shard_total\":1,\"files_scanned\":2,\"hits_returned\":1,\"hits\":[{\"path\":\"/workspace/eng/code.py\",\"snippet\":\"untrusted\"}]}","exit_code":0,"truncated":false})
     }
 
-    async fn invoke(
+    async fn invoke_tool(
         args: Value,
-        resolver: ClientResolver,
+        tool: ToolRef,
         workspace: Option<&str>,
     ) -> Result<Value, String> {
         let graph = build_agent(AgentBuild {
@@ -256,11 +256,11 @@ mod tests {
                 ),
                 json!("Finished."),
             ])),
-            role: "recon".into(),
+            role: "scanner".into(),
             system_prompt: "Use the scanner as data.".into(),
             backend: Arc::new(StateBackend) as BackendRef,
             subagents: vec![],
-            tools: vec![tool_with_resolver(resolver)],
+            tools: vec![tool],
             model_info: ModelInfo::default(),
             step_budget: None,
             budget: None,
@@ -278,6 +278,14 @@ mod tests {
             .await
             .map(|result| result.value)
             .map_err(|error| error.to_string())
+    }
+
+    async fn invoke(
+        args: Value,
+        resolver: ClientResolver,
+        workspace: Option<&str>,
+    ) -> Result<Value, String> {
+        invoke_tool(args, tool_with_resolver(resolver), workspace).await
     }
 
     fn tool_text(state: &Value) -> String {
@@ -384,5 +392,138 @@ mod tests {
         command.execute(&resolver).await.expect("first call");
         command.execute(&resolver).await.expect("second call");
         assert_eq!(resolutions.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an OpenShell gateway and current-source sandbox image"]
+    async fn live_openshell_scanner_graph() {
+        use std::collections::HashMap;
+        use std::time::Duration;
+
+        use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
+        use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+
+        let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
+            .expect("set DECEPTICON_OPENSHELL_ENDPOINT for the live scanner test");
+        let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
+            .expect("set DECEPTICON_OPENSHELL_IMAGE for the live scanner test");
+        let fixture = tempfile::tempdir().expect("unique live scanner workspace");
+        std::fs::create_dir(fixture.path().join("plan")).expect("plan directory");
+        std::fs::write(
+            fixture.path().join("plan/roe.json"),
+            br#"{"machine_enforcement":{"in_scope":["192.0.2.1/32"]}}"#,
+        )
+        .expect("synthetic TEST-NET RoE");
+        let host_workspace = fixture.path().to_str().expect("UTF-8 workspace path");
+        let fixture_id = fixture
+            .path()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("UTF-8 fixture name");
+        let workspace = format!("/workspace/{fixture_id}");
+
+        let gateway = if endpoint.contains("://") {
+            endpoint
+        } else {
+            format!("http://{endpoint}")
+        };
+        let client = OpenShellClient::connect(ClientConfig::new(gateway))
+            .await
+            .expect("connect to isolated OpenShell gateway");
+        let options = PolicyOptions::from_values(&HashMap::from([(
+            "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
+            String::new(),
+        )]))
+        .expect("local-only policy options");
+        let policy =
+            read_workspace_policy(host_workspace, &options).expect("approved fixture policy");
+        let name = sandbox_name(
+            host_workspace,
+            &policy.compiled.canonical_hash,
+            &policy.approval_hash,
+        )
+        .expect("fixture sandbox name");
+        let scoped = client.workspace("default");
+
+        let result: Result<Value, String> = async {
+            let resolver = Arc::new(LocalBindingResolver::new(
+                client.clone(),
+                "default".into(),
+                Some(image),
+                options,
+            )?);
+            let binding = resolver.resolve(host_workspace).await?;
+            let source_path = format!("{workspace}/app.py");
+            let uploaded = binding
+                .daemon
+                .upload_files(&[(
+                    source_path.clone(),
+                    b"import os\nfrom flask import request\nos.system(request.args['cmd'])\n"
+                        .to_vec(),
+                )])
+                .await?;
+            if uploaded.len() != 1 || uploaded[0].error.is_some() {
+                return Err(format!("synthetic source upload failed: {uploaded:?}"));
+            }
+            let expected_workspace = workspace.clone();
+            let resolve: ClientResolver = Arc::new(move |requested_workspace| {
+                let binding = binding.clone();
+                let expected_workspace = expected_workspace.clone();
+                Box::pin(async move {
+                    if requested_workspace != expected_workspace {
+                        return Err(format!(
+                            "unexpected logical scanner workspace: {requested_workspace}"
+                        ));
+                    }
+                    binding.source.verify_current().await?;
+                    Ok(binding.daemon.clone())
+                })
+            });
+            invoke_tool(
+                json!({"root":&workspace,"extensions":"py"}),
+                tool_with_resolver(resolve),
+                Some(&workspace),
+            )
+            .await
+        }
+        .await;
+
+        let deletion = scoped
+            .delete_sandbox(
+                &name,
+                DeleteOptions {
+                    allow_missing: true,
+                },
+            )
+            .await
+            .expect("delete only the live scanner sandbox");
+        scoped
+            .wait_deleted(
+                &name,
+                Duration::from_secs(120),
+                deletion.sandbox_id.as_deref(),
+            )
+            .await
+            .expect("wait for live scanner sandbox deletion");
+
+        let state = result.expect("live admitted scanner graph");
+        let text = tool_text(&state);
+        assert!(
+            text.contains("UNTRUSTED_TOOL_OUTPUT") || text.contains("untrusted_tool_output"),
+            "{text}"
+        );
+        let json_start = text.find('{').expect("scanner JSON start");
+        let json_end = text.rfind('}').expect("scanner JSON end");
+        let envelope: Value =
+            serde_json::from_str(&text[json_start..=json_end]).expect("scanner JSON tool envelope");
+        assert_eq!(envelope["files_scanned"], 1);
+        assert_eq!(envelope["hits_returned"], 1);
+        assert_eq!(envelope["hits"][0]["sink_kind"], "os_exec");
+        assert!(
+            envelope["hits"][0]["path"]
+                .as_str()
+                .is_some_and(|path| path.ends_with("/app.py")),
+            "{envelope}"
+        );
     }
 }

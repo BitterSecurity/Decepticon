@@ -89,6 +89,44 @@ class ImagePathTests(unittest.TestCase):
                 with self.subTest(image=image, changed=changed):
                     self.assertTrue(matches(self.docker[image], changed))
 
+    def test_scanner_source_changes_rebuild_the_sandbox_image(self) -> None:
+        scanner = ROOT / "runtime/sandbox-scanner"
+        sources = [scanner / "Cargo.toml", scanner / "Cargo.lock"]
+        sources.extend(path for path in (scanner / "src").rglob("*") if path.is_file())
+        sources = sorted(path.relative_to(ROOT).as_posix() for path in sources)
+        self.assertTrue(sources)
+        for changed in sources:
+            with self.subTest(changed=changed):
+                self.assertTrue(matches(self.docker["sandbox"], changed))
+
+    def test_scanner_changes_select_standalone_cargo_lane(self) -> None:
+        scanner_paths = self.app["scanner"]
+        for changed in (
+            "runtime/sandbox-scanner/Cargo.toml",
+            "runtime/sandbox-scanner/Cargo.lock",
+            "runtime/sandbox-scanner/src/lib.rs",
+            "runtime/sandbox-scanner/tests/cli.rs",
+            "runtime/sandbox-scanner/fixtures/legacy_patterns.json",
+        ):
+            with self.subTest(changed=changed):
+                self.assertTrue(matches(scanner_paths, changed))
+
+        for image_irrelevant in (
+            "runtime/sandbox-scanner/tests/cli.rs",
+            "runtime/sandbox-scanner/fixtures/legacy_patterns.json",
+        ):
+            with self.subTest(image_irrelevant=image_irrelevant):
+                self.assertFalse(matches(self.docker["sandbox"], image_irrelevant))
+
+        job = self.workflow["jobs"]["sandbox-scanner"]
+        self.assertEqual(job["needs"], "changes")
+        self.assertEqual(job["if"], "needs.changes.outputs.scanner == 'true'")
+        self.assertIn("sandbox-scanner", self.workflow["jobs"]["ci-ok"]["needs"])
+        commands = "\n".join(step.get("run", "") for step in job["steps"])
+        self.assertIn("cargo +1.100 fmt --all --check", commands)
+        for command in ("check", "test", "clippy"):
+            self.assertIn(f"cargo +1.100 {command} --locked --all-targets", commands)
+
     def test_new_unmatched_copy_fails_source_coverage(self) -> None:
         image = "skillogy"
         dockerfile = (ROOT / "containers" / f"{image}.Dockerfile").read_text()

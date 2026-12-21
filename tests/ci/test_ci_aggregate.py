@@ -22,6 +22,7 @@ HISTORICAL = False
 JOBS = (
     "changes",
     "rust",
+    "sandbox-scanner",
     "compose-validate",
     "python",
     "cli",

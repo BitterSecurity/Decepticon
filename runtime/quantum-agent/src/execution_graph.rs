@@ -3,17 +3,19 @@ use crate::{
     agent::prompt,
     attack_lookup,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent_with_kg, build_agent_with_ops, build_delegated_agent_with_kg,
+    build_agent, build_agent_with_kg, build_agent_with_ops, build_delegated_agent_with_kg,
     kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     research::{
-        kg_ingest_tool,
+        kg_candidate, kg_ingest_tool,
         kg_record::{self, Neo4jObservationStore},
+        scanner,
     },
     role_models::RoleModelAssignment,
     roles,
     run_controls::RunControlsMiddleware,
-    slots,
+    sandbox::local::LocalBindingResolver,
+    sandbox_scanner, slots,
 };
 use quantum_agent_harness::agents::MiddlewareRef;
 use quantum_agent_harness::prelude::*;
@@ -51,6 +53,7 @@ pub struct SpecialistEnvironment {
     pub verification_tool: Option<ToolRef>,
     pub browser_tools: Vec<ToolRef>,
     pub sandbox_notification: Option<MiddlewareRef>,
+    pub scanner_binding: Option<Arc<LocalBindingResolver>>,
 
     pub kg: Option<Arc<KgGraphServices>>,
     pub budget: BudgetEnvironment,
@@ -259,6 +262,22 @@ pub fn role_model(
 }
 
 impl SpecialistEnvironment {
+    fn scanner_tools(&self) -> Result<Vec<ToolRef>, Fail> {
+        let binding = self.scanner_binding.clone().ok_or_else(|| {
+            Fail::Py(
+                "RuntimeError",
+                "scanner requires an admitted OpenShell workspace".into(),
+            )
+        })?;
+        let mut tools = vec![
+            sandbox_scanner::admitted_scan_shard_tool(binding),
+            scanner::tool(),
+            kg_candidate::lazy_neo4j_tool(),
+        ];
+        tools.extend(self.bash_tools.clone());
+        Ok(tools)
+    }
+
     pub fn build(&self, name: &str) -> Result<Graph, Fail> {
         self.build_with_mode(name, false)
     }
@@ -295,13 +314,17 @@ impl SpecialistEnvironment {
         if roles::has_workspace_verification(name) {
             tools.extend(self.verification_tool.clone());
         }
-        tools.extend(roles::tools_for_role(
-            name,
-            &self.bash_tools,
-            &self.web_tools,
-            &self.browser_tools,
-            &self.backend.backend(),
-        ));
+        if name == "scanner" {
+            tools.extend(self.scanner_tools()?);
+        } else {
+            tools.extend(roles::tools_for_role(
+                name,
+                &self.bash_tools,
+                &self.web_tools,
+                &self.browser_tools,
+                &self.backend.backend(),
+            ));
+        }
         let kg_context = if let Some(kg) = &self.kg {
             let manifest = kg_tool_manifest(role, true, self.backend.admitted_backend().is_some());
             for kind in manifest {
@@ -363,6 +386,52 @@ impl SpecialistEnvironment {
         } else {
             build_agent_with_kg(options, kg_context)
         }
+    }
+
+    pub fn build_vulnresearch(&self) -> Result<Graph, Fail> {
+        let role = "vulnresearch";
+        let (model, model_info, model_config, assignment) =
+            role_model(&self.assignments, &self.model_template, role)
+                .map_err(|error| Fail::Py("ValueError", error))?;
+        let system_prompt = prompt::render_at(
+            role,
+            false,
+            chrono::Utc::now(),
+            &self.language,
+            &assignment.primary,
+            claude_compat_enabled(),
+        )
+        .map_err(|error| Fail::Py("ValueError", error))?;
+        let roster = roles::builtin_roster();
+        let subagents = roles::compile_subagents_for_parent(&roster, role, "plugins", |spec| {
+            self.build_delegated(&spec.name)
+        })?;
+        let budget = self.budget.for_role(
+            role,
+            assignment.primary.clone(),
+            assignment.fallbacks.clone(),
+        );
+        build_agent(AgentBuild {
+            model,
+            role: role.into(),
+            system_prompt,
+            backend: self.backend.backend(),
+            subagents,
+            tools: Vec::new(),
+            model_info,
+            step_budget: roles::default_step_budget(role),
+            budget,
+            sandbox_notification: None,
+            model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
+                role.into(),
+                model_config.clone(),
+            ))),
+            run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
+                role.into(),
+                model_config,
+                assignment.fallbacks,
+            ))),
+        })
     }
 }
 

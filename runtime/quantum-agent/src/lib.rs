@@ -34,6 +34,7 @@ pub mod research;
 pub mod role_models;
 pub mod roles;
 pub mod run_controls;
+pub mod runtime_bundles;
 pub mod sandbox;
 pub mod sandbox_notification;
 pub mod sandbox_scanner;
