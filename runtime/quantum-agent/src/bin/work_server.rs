@@ -8,7 +8,24 @@ use std::{
 
 #[cfg(any(target_os = "linux", windows))]
 use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local};
-use decepticon_quantum_runtime::{work_intake::IntakeEngine, work_service, work_store::WorkStore};
+use decepticon_quantum_runtime::{
+    work_intake::IntakeEngine,
+    work_service,
+    work_store::{PinnedSandboxImage, WorkStore},
+};
+
+fn sandbox_image_from_env() -> Result<Option<PinnedSandboxImage>, Box<dyn std::error::Error>> {
+    match std::env::var("DECEPTICON_OPENSHELL_IMAGE") {
+        Ok(value) if value.is_empty() => Ok(None),
+        Ok(value) => PinnedSandboxImage::parse(&value)
+            .map(Some)
+            .map_err(|_| "invalid DECEPTICON_OPENSHELL_IMAGE; expected a pinned OCI digest".into()),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err("DECEPTICON_OPENSHELL_IMAGE must be valid UTF-8".into())
+        }
+    }
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -44,6 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !home.is_absolute() {
         return Err("absolute home required".into());
     }
+    let sandbox_image = sandbox_image_from_env()?;
     let mut secret = [0u8; 32];
     let mut stdin = std::io::stdin().lock();
     stdin.read_exact(&mut secret)?;
@@ -74,14 +92,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             tokio::try_join!(
                 axum::serve(
                     listener,
-                    work_service::router_with_intake(store, secret, intake.clone())
+                    work_service::router_with_intake_and_execution_image(
+                        store,
+                        secret,
+                        intake.clone(),
+                        sandbox_image.clone(),
+                    )
                 ),
-                serve_local(local, local_store, Some(intake.clone())),
+                serve_local(local, local_store, Some(intake.clone()), sandbox_image),
             )?;
         } else {
             axum::serve(
                 listener,
-                work_service::router_with_intake(store, secret, intake.clone()),
+                work_service::router_with_intake_and_execution_image(
+                    store,
+                    secret,
+                    intake.clone(),
+                    sandbox_image,
+                ),
             )
             .await?;
         }
@@ -89,7 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(any(target_os = "linux", windows)))]
     axum::serve(
         listener,
-        work_service::router_with_intake(store, secret, intake),
+        work_service::router_with_intake_and_execution_image(store, secret, intake, sandbox_image),
     )
     .await?;
     Ok(())

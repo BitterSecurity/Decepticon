@@ -438,7 +438,7 @@ mod tests {
             .unwrap();
         let socket = crate::local_attach::linux_endpoint(home.path()).unwrap();
         let server = tokio::spawn(async move {
-            crate::local_attach::serve_local(listener, store, Some(engine))
+            crate::local_attach::serve_local(listener, store, Some(engine), None)
                 .await
                 .unwrap();
         });

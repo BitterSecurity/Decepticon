@@ -12,4 +12,17 @@
 - [x] Correct Unit 1 review failures: trusted two-sample UTC, product-owned OCI image, binding receipt schema, exact trigger/FK verification, orphan detection, and held-handle RoE verification.
 - [x] Prove exact replay after expiry with the injected clock and a changed product image.
 - [ ] Implement execution intent and admission in ordered verifiable units.
+- [x] Unit 2 Feature: Trace the affected subsystem.
+- [x] Unit 2 Feature: `architect` for the shape.
+- [x] Unit 2 throughput: Blocking first steps. Commit the accepted service-owned image contract and RED HTTP behavior before implementation.
+- [x] Unit 2 throughput: Independent workstreams. n/a: routes, service construction, local transport, binary startup, and behavior tests share one contract and must move as one code-coupled unit.
+- [x] Unit 2 throughput: Shared mutable state. Give the implementation owner a dedicated worktree; serialize integration into this branch after the owner finishes.
+- [x] Unit 2 throughput: Smallest safe decomposition. One implementation owner is best because splitting constructors and routes would make the intermediate tree uncompilable.
+- [x] Unit 2 Feature: Delegate code-writing with the named data shape and success criteria.
+- [x] Unit 2 Feature: Verify on the matching surface.
+- [x] Unit 2 Feature: Rebase into small, ordered commits. Stack follow-ups.
+- [x] Unit 2 Feature: If the design is contested, `interrogate` before shipping. skip: the prior arena and current two-shape comparison agree on one state owner and no unresolved design disagreement remains.
+- [x] Unit 2: Correct independent review failures for stable JSON rejection and missing-Work semantics.
+- [x] Unit 2: Run focused, full-package, native Windows, Clippy, fmt and diff gates.
+- [x] Unit 2 Feature: Run Opening a PR.
 - [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.
