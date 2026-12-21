@@ -26,57 +26,10 @@ pub struct PinnedSandboxImage(String);
 
 impl PinnedSandboxImage {
     pub fn parse(value: &str) -> Result<Self> {
-        if value.len() > 512
-            || value.contains("://")
-            || value.chars().any(|character| character.is_whitespace())
-        {
-            return Err(WorkStoreError::InvalidInput("invalid pinned sandbox image"));
-        }
         let Some((repository, digest)) = value.split_once("@sha256:") else {
             return Err(WorkStoreError::InvalidInput("invalid pinned sandbox image"));
         };
-        let components = repository.split('/').collect::<Vec<_>>();
-        let invalid_registry = components
-            .iter()
-            .skip(1)
-            .any(|component| component.contains(':'))
-            || components.first().is_some_and(|component| {
-                if let Some((host, port)) = component.split_once(':') {
-                    host.is_empty()
-                        || host.contains(':')
-                        || host.contains('_')
-                        || port.is_empty()
-                        || !port.bytes().all(|byte| byte.is_ascii_digit())
-                        || port.parse::<u16>().ok().filter(|port| *port != 0).is_none()
-                } else {
-                    false
-                }
-            });
-        if repository.is_empty()
-            || repository.contains('@')
-            || repository.ends_with('/')
-            || repository.starts_with('/')
-            || invalid_registry
-            || components.iter().any(|component| {
-                component.is_empty()
-                    || !component.bytes().all(|byte| {
-                        byte.is_ascii_lowercase()
-                            || byte.is_ascii_digit()
-                            || matches!(byte, b'.' | b'_' | b'-' | b':')
-                    })
-                    || !component
-                        .as_bytes()
-                        .first()
-                        .is_some_and(u8::is_ascii_alphanumeric)
-                    || !component
-                        .as_bytes()
-                        .last()
-                        .is_some_and(u8::is_ascii_alphanumeric)
-            })
-            || repository
-                .rsplit('/')
-                .next()
-                .is_some_and(|name| name.contains(':'))
+        if !valid_repository(repository)
             || digest.len() != 64
             || !digest
                 .bytes()
@@ -90,6 +43,110 @@ impl PinnedSandboxImage {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+fn valid_repository(repository: &str) -> bool {
+    let remote = match repository.split_once('/') {
+        Some((registry, remote)) if registry_candidate(registry) => {
+            if !valid_registry(registry) {
+                return false;
+            }
+            remote
+        }
+        _ => repository,
+    };
+    !remote.is_empty() && remote.len() <= 255 && remote.split('/').all(valid_path_component)
+}
+
+fn registry_candidate(value: &str) -> bool {
+    value == "localhost" || value.starts_with('[') || value.contains(['.', ':'])
+}
+
+fn valid_registry(registry: &str) -> bool {
+    if let Some(address) = registry.strip_prefix('[') {
+        let Some((address, suffix)) = address.split_once(']') else {
+            return false;
+        };
+        if !suffix.is_empty()
+            && !suffix.strip_prefix(':').is_some_and(|port| {
+                !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit())
+            })
+        {
+            return false;
+        }
+        return !address.contains('.')
+            && address
+                .parse::<std::net::Ipv6Addr>()
+                .ok()
+                .is_some_and(|address| address.to_ipv4_mapped().is_none());
+    }
+
+    let (domain, port) = match registry.rsplit_once(':') {
+        Some((domain, port)) => (domain, Some(port)),
+        None => (registry, None),
+    };
+    if domain.contains(':')
+        || port
+            .is_some_and(|port| port.is_empty() || !port.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return false;
+    }
+    !domain.is_empty() && domain.split('.').all(valid_domain_component)
+}
+
+fn valid_domain_component(component: &str) -> bool {
+    !component.is_empty()
+        && component
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        && component
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && component
+            .as_bytes()
+            .last()
+            .is_some_and(u8::is_ascii_alphanumeric)
+}
+
+fn valid_path_component(component: &str) -> bool {
+    let bytes = component.as_bytes();
+    let mut cursor = consume_lower_alphanumeric(bytes, 0);
+    if cursor == 0 {
+        return false;
+    }
+    while cursor < bytes.len() {
+        cursor = match bytes[cursor] {
+            b'.' => cursor + 1,
+            b'_' if bytes.get(cursor + 1) == Some(&b'_') => cursor + 2,
+            b'_' => cursor + 1,
+            b'-' => {
+                let mut end = cursor + 1;
+                while bytes.get(end) == Some(&b'-') {
+                    end += 1;
+                }
+                end
+            }
+            _ => return false,
+        };
+        let end = consume_lower_alphanumeric(bytes, cursor);
+        if end == cursor {
+            return false;
+        }
+        cursor = end;
+    }
+    true
+}
+
+fn consume_lower_alphanumeric(bytes: &[u8], start: usize) -> usize {
+    let mut end = start;
+    while bytes
+        .get(end)
+        .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    {
+        end += 1;
+    }
+    end
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
