@@ -1,0 +1,32 @@
+# Exact-binding daemon Unit 5 checklist
+
+- [x] Fetch and confirm fresh `origin/main@99470ec5`.
+- [x] Search Entire history before source inspection; record that the key old
+  commits have no checkpoint transcript.
+- [x] Trace the current WorkStore, reconciliation, daemon, admission, transport
+  and Work service boundaries.
+- [x] Reject an unattached helper and mutation inside the binding-admission
+  idempotency boundary.
+- [x] Incorporate the first independent architecture rejection: cached
+  readiness, authority linearization, interval math and typed errors.
+- [x] Incorporate the second independent architecture rejection: effective
+  authorization components across blackouts, dispatch-boundary errors and
+  bounded storage failures.
+- [x] Pass the third independent architecture review of the corrected sketch.
+- [x] Recover the Windows shared-build floor without deleting current verified
+  Unit 4 hashes or shared dependency caches.
+- [x] Re-run the pre-change daemon, transport and WorkStore authorization
+  baselines: 1, 9 and 5 focused tests passed.
+- [ ] Commit the accepted architecture before production code.
+- [ ] Record failing public HTTP, WorkStore, registry and command-guard tests.
+- [ ] Implement bound authorization, exact runtime verification, registry,
+  guarded daemon/transport and authenticated runtime routes.
+- [ ] Pass focused Linux behavior and lint gates.
+- [ ] Pass retained-gateway restart/reattach verification with zero owned
+  inventory.
+- [ ] Pass native Windows store/service gates.
+- [ ] Pass full package, all-target Clippy, formatting and diff checks.
+- [ ] Pass independent exact-head correctness and no-comments review.
+- [ ] Publish through official Entire and a ready PR.
+- [ ] Merge under expected head, generate the separate mechanical history PR,
+  confirm remote-main trees and clean only integrated worktrees.
