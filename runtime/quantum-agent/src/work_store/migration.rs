@@ -449,6 +449,7 @@ async fn verify_v8(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
             "invalid quantum run ownership state".into(),
         ));
     }
+    super::quantum_run::verify_stored_quantum_ledger(transaction).await?;
     Ok(())
 }
 

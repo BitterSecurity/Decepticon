@@ -1,0 +1,3186 @@
+use std::{fmt, num::NonZeroU16, str::FromStr};
+
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
+use uuid::Uuid;
+
+use super::{BoundSandboxAuthorization, Result, WorkId, WorkStore, WorkStoreError};
+
+const LAST_ORDINARY_EVENT_SEQUENCE: i64 = 4094;
+const FIRST_RESERVED_EVENT_SEQUENCE: i64 = 4095;
+const FINAL_RESERVED_EVENT_SEQUENCE: i64 = 4096;
+const MAX_OBSERVATION_BYTES: usize = 32 * 1024;
+const MAX_CHECKPOINT_MAP_BYTES: usize = 64 * 1024;
+
+macro_rules! uuid_id {
+    ($name:ident, $label:literal) => {
+        #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+        pub struct $name(Uuid);
+
+        impl $name {
+            pub fn new() -> Self {
+                Self(Uuid::new_v4())
+            }
+
+            pub fn as_uuid(&self) -> Uuid {
+                self.0
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(formatter, "{}", self.0)
+            }
+        }
+
+        impl FromStr for $name {
+            type Err = WorkStoreError;
+
+            fn from_str(value: &str) -> Result<Self> {
+                let parsed = Uuid::parse_str(value)
+                    .map_err(|_| WorkStoreError::InvalidStoredState($label.into()))?;
+                if parsed.to_string() != value {
+                    return Err(WorkStoreError::InvalidStoredState($label.into()));
+                }
+                Ok(Self(parsed))
+            }
+        }
+    };
+}
+
+uuid_id!(QuantumRunId, "invalid quantum run ID");
+uuid_id!(QuantumAttemptId, "invalid quantum attempt ID");
+uuid_id!(RunRequestId, "invalid quantum request ID");
+uuid_id!(ProcessInstanceId, "invalid process instance ID");
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sha256Digest(String);
+
+impl Sha256Digest {
+    pub fn parse(value: &str) -> Result<Self> {
+        if valid_sha256(value) {
+            Ok(Self(value.to_owned()))
+        } else {
+            Err(WorkStoreError::InvalidInput("invalid SHA-256 digest"))
+        }
+    }
+
+    pub fn of_bytes(value: &[u8]) -> Self {
+        Self(hex_sha256(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RunGraphPin {
+    graph_id: String,
+    revision_sha256: Sha256Digest,
+}
+
+impl RunGraphPin {
+    pub fn new(graph_id: &str, revision_sha256: Sha256Digest) -> Result<Self> {
+        if graph_id.is_empty()
+            || graph_id.len() > 128
+            || !graph_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+        {
+            return Err(WorkStoreError::InvalidInput("invalid graph ID"));
+        }
+        Ok(Self {
+            graph_id: graph_id.to_owned(),
+            revision_sha256,
+        })
+    }
+
+    pub fn graph_id(&self) -> &str {
+        &self.graph_id
+    }
+
+    pub fn revision_sha256(&self) -> &Sha256Digest {
+        &self.revision_sha256
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StoredGraphPin(RunGraphPin);
+
+impl StoredGraphPin {
+    pub fn graph_id(&self) -> &str {
+        self.0.graph_id()
+    }
+
+    pub fn revision_sha256(&self) -> &Sha256Digest {
+        self.0.revision_sha256()
+    }
+
+    fn parse(graph_id: &str, revision_sha256: &str) -> Result<Self> {
+        let digest = Sha256Digest::parse(revision_sha256).map_err(|_| {
+            WorkStoreError::InvalidStoredState("invalid stored graph revision".into())
+        })?;
+        RunGraphPin::new(graph_id, digest)
+            .map(Self)
+            .map_err(|_| WorkStoreError::InvalidStoredState("invalid stored graph pin".into()))
+    }
+}
+
+impl From<&RunGraphPin> for StoredGraphPin {
+    fn from(value: &RunGraphPin) -> Self {
+        Self(value.clone())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum QuantumRunState {
+    Ready,
+    Claimed,
+    Running,
+    Retryable,
+    Paused,
+    CancelRequested,
+    Completed,
+    Failed,
+    Cancelled,
+    OutcomeUnknown,
+}
+
+impl QuantumRunState {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Ready => "ready",
+            Self::Claimed => "claimed",
+            Self::Running => "running",
+            Self::Retryable => "retryable",
+            Self::Paused => "paused",
+            Self::CancelRequested => "cancel_requested",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::OutcomeUnknown => "outcome_unknown",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "ready" => Ok(Self::Ready),
+            "claimed" => Ok(Self::Claimed),
+            "running" => Ok(Self::Running),
+            "retryable" => Ok(Self::Retryable),
+            "paused" => Ok(Self::Paused),
+            "cancel_requested" => Ok(Self::CancelRequested),
+            "completed" => Ok(Self::Completed),
+            "failed" => Ok(Self::Failed),
+            "cancelled" => Ok(Self::Cancelled),
+            "outcome_unknown" => Ok(Self::OutcomeUnknown),
+            _ => Err(WorkStoreError::InvalidStoredState(format!(
+                "invalid quantum run state {value}"
+            ))),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuantumRun {
+    pub id: QuantumRunId,
+    pub work_id: WorkId,
+    pub intent_id: String,
+    pub binding_digest: String,
+    pub runtime_generation: String,
+    pub checkpoint_thread_id: String,
+    pub graph: StoredGraphPin,
+    pub state: QuantumRunState,
+    pub active_attempt_id: Option<QuantumAttemptId>,
+    pub latest_attempt_ordinal: u64,
+    pub next_event_sequence: u64,
+    pub resume_checkpoint: Option<(String, String)>,
+    pub revision: u64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum QuantumAttemptState {
+    Claimed,
+    FailedBeforeDispatch,
+    Dispatched,
+    Completed,
+    Paused,
+    FailedAfterDispatch,
+    CancelRequested,
+    Cancelled,
+    OutcomeUnknown,
+}
+
+impl QuantumAttemptState {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Claimed => "claimed",
+            Self::FailedBeforeDispatch => "failed_before_dispatch",
+            Self::Dispatched => "dispatched",
+            Self::Completed => "completed",
+            Self::Paused => "paused",
+            Self::FailedAfterDispatch => "failed_after_dispatch",
+            Self::CancelRequested => "cancel_requested",
+            Self::Cancelled => "cancelled",
+            Self::OutcomeUnknown => "outcome_unknown",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "claimed" => Ok(Self::Claimed),
+            "failed_before_dispatch" => Ok(Self::FailedBeforeDispatch),
+            "dispatched" => Ok(Self::Dispatched),
+            "completed" => Ok(Self::Completed),
+            "paused" => Ok(Self::Paused),
+            "failed_after_dispatch" => Ok(Self::FailedAfterDispatch),
+            "cancel_requested" => Ok(Self::CancelRequested),
+            "cancelled" => Ok(Self::Cancelled),
+            "outcome_unknown" => Ok(Self::OutcomeUnknown),
+            _ => Err(WorkStoreError::InvalidStoredState(format!(
+                "invalid quantum attempt state {value}"
+            ))),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum QuantumAttemptOperation {
+    Start,
+    Retry,
+    Resume,
+}
+
+impl QuantumAttemptOperation {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "start" => Ok(Self::Start),
+            "retry" => Ok(Self::Retry),
+            "resume" => Ok(Self::Resume),
+            _ => Err(WorkStoreError::InvalidStoredState(format!(
+                "invalid quantum attempt operation {value}"
+            ))),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum QuantumEventKind {
+    AttemptClaimed,
+    AttemptDispatched,
+    FailedBeforeDispatch,
+    AttemptCompleted,
+    AttemptFailed,
+    AttemptPaused,
+    CancelRequested,
+    AttemptCancelled,
+    OutcomeUnknown,
+    Observation,
+    EventBudgetExhausted,
+}
+
+impl QuantumEventKind {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "attempt_claimed" => Ok(Self::AttemptClaimed),
+            "attempt_dispatched" => Ok(Self::AttemptDispatched),
+            "failed_before_dispatch" => Ok(Self::FailedBeforeDispatch),
+            "attempt_completed" => Ok(Self::AttemptCompleted),
+            "attempt_failed" => Ok(Self::AttemptFailed),
+            "attempt_paused" => Ok(Self::AttemptPaused),
+            "cancel_requested" => Ok(Self::CancelRequested),
+            "attempt_cancelled" => Ok(Self::AttemptCancelled),
+            "outcome_unknown" => Ok(Self::OutcomeUnknown),
+            "observation" => Ok(Self::Observation),
+            "event_budget_exhausted" => Ok(Self::EventBudgetExhausted),
+            _ => Err(WorkStoreError::InvalidStoredState(format!(
+                "invalid quantum event kind {value}"
+            ))),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuantumAttempt {
+    pub id: QuantumAttemptId,
+    pub run_id: QuantumRunId,
+    pub ordinal: u64,
+    pub operation: QuantumAttemptOperation,
+    pub request_id: RunRequestId,
+    pub request_sha256: Sha256Digest,
+    pub owner_process_id: ProcessInstanceId,
+    pub resume_checkpoint: Option<(String, String)>,
+    pub resume_value_sha256: Option<Sha256Digest>,
+    pub state: QuantumAttemptState,
+    pub claimed_at: String,
+    pub dispatched_at: Option<String>,
+    pub finished_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuantumCheckpointReceipt {
+    pub run_id: QuantumRunId,
+    pub checkpoint_namespace: String,
+    pub checkpoint_id: String,
+    pub attempt_id: QuantumAttemptId,
+    pub parent: Option<(String, String)>,
+    pub saver_kind: String,
+    pub checkpoint_map_json: String,
+    pub checkpoint_config_sha256: Sha256Digest,
+    pub metadata_sha256: Sha256Digest,
+    pub observed_event_sequence: u64,
+    pub attached_at: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuantumCheckpointReceiptInput {
+    pub checkpoint_namespace: String,
+    pub checkpoint_id: String,
+    pub parent: Option<(String, String)>,
+    pub saver_kind: String,
+    pub checkpoint_map: Value,
+    pub metadata_sha256: Sha256Digest,
+    pub observed_event_sequence: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ClaimOperation<'a> {
+    Start,
+    Retry,
+    Resume {
+        checkpoint: &'a QuantumCheckpointReceipt,
+        resume_value_sha256: Option<&'a Sha256Digest>,
+    },
+}
+
+#[derive(Debug)]
+pub struct AttemptClaim {
+    run_id: QuantumRunId,
+    attempt_id: QuantumAttemptId,
+    token: [u8; 32],
+    revision: u64,
+}
+
+impl AttemptClaim {
+    pub fn attempt_id(&self) -> &QuantumAttemptId {
+        &self.attempt_id
+    }
+}
+
+#[derive(Debug)]
+pub struct DispatchedAttempt {
+    run_id: QuantumRunId,
+    attempt_id: QuantumAttemptId,
+    token: [u8; 32],
+    revision: u64,
+}
+
+impl DispatchedAttempt {
+    pub fn attempt_id(&self) -> &QuantumAttemptId {
+        &self.attempt_id
+    }
+}
+
+#[derive(Debug)]
+pub struct CancelRequestedAttempt {
+    run_id: QuantumRunId,
+    attempt_id: QuantumAttemptId,
+    token: [u8; 32],
+    revision: u64,
+}
+
+#[derive(Debug)]
+pub enum ClaimDecision {
+    Claimed(AttemptClaim),
+    Replay(QuantumAttempt),
+    Closed(QuantumRun),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CancelReason {
+    Operator,
+    EventBudgetExhausted,
+    EventPersistenceFailed,
+}
+
+impl CancelReason {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Operator => "operator",
+            Self::EventBudgetExhausted => "event_budget_exhausted",
+            Self::EventPersistenceFailed => "event_persistence_failed",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum VerifiedNonCancelledOutcome {
+    Completed,
+    Failed {
+        code: String,
+    },
+    Paused {
+        checkpoint: Box<QuantumCheckpointReceipt>,
+    },
+    OutcomeUnknown {
+        reason: String,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum VerifiedCancellationOutcome {
+    Cancelled,
+    OutcomeUnknown { reason: String },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuantumObservation {
+    pub kind: String,
+    pub body: Value,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuantumEvent {
+    pub run_id: QuantumRunId,
+    pub sequence: u64,
+    pub attempt_id: QuantumAttemptId,
+    pub kind: QuantumEventKind,
+    pub payload: Value,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EventPage {
+    pub events: Vec<QuantumEvent>,
+    pub next_after: u64,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct RecoveryReport {
+    pub failed_before_dispatch: u64,
+    pub outcome_unknown: u64,
+}
+
+#[derive(Debug)]
+pub enum ObservationDecision {
+    Recorded(DispatchedAttempt),
+    CancelRequested(CancelRequestedAttempt),
+}
+
+#[derive(Debug)]
+pub enum QuantumRunError {
+    Store(WorkStoreError),
+    MissingRun,
+    GraphConflict,
+    InvalidOperation,
+    ActiveAttempt,
+    StaleRevision,
+    StaleCapability,
+    RequestConflict,
+    EventBudgetExhausted,
+    CheckpointConflict,
+}
+
+impl fmt::Display for QuantumRunError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Store(error) => write!(formatter, "{error}"),
+            Self::MissingRun => formatter.write_str("quantum run is missing"),
+            Self::GraphConflict => formatter.write_str("quantum graph pin conflicts"),
+            Self::InvalidOperation => formatter.write_str("quantum operation is invalid for state"),
+            Self::ActiveAttempt => formatter.write_str("quantum run already has an active attempt"),
+            Self::StaleRevision => formatter.write_str("quantum run revision is stale"),
+            Self::StaleCapability => formatter.write_str("quantum attempt capability is stale"),
+            Self::RequestConflict => formatter.write_str("quantum request ID has different bytes"),
+            Self::EventBudgetExhausted => formatter.write_str("quantum event budget is exhausted"),
+            Self::CheckpointConflict => formatter.write_str("quantum checkpoint conflicts"),
+        }
+    }
+}
+
+impl std::error::Error for QuantumRunError {}
+
+impl From<WorkStoreError> for QuantumRunError {
+    fn from(error: WorkStoreError) -> Self {
+        Self::Store(error)
+    }
+}
+
+impl From<sqlx::Error> for QuantumRunError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Store(error.into())
+    }
+}
+
+type RunResult<T> = std::result::Result<T, QuantumRunError>;
+
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn hex_sha256(value: &[u8]) -> String {
+    Sha256::digest(value)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String, String)> {
+    let text = crate::evidence_chain::canonical_json(value)
+        .map_err(|_| WorkStoreError::InvalidInput("invalid quantum JSON payload"))?;
+    if text.len() > max_bytes {
+        return Err(WorkStoreError::InvalidInput(
+            "quantum JSON payload exceeds its bound",
+        ));
+    }
+    let digest = hex_sha256(text.as_bytes());
+    Ok((text, digest))
+}
+
+fn claim_token() -> [u8; 32] {
+    let mut token = [0u8; 32];
+    token[..16].copy_from_slice(Uuid::new_v4().as_bytes());
+    token[16..].copy_from_slice(Uuid::new_v4().as_bytes());
+    token
+}
+
+fn nonnegative_u64(value: i64, label: &str) -> Result<u64> {
+    u64::try_from(value).map_err(|_| WorkStoreError::InvalidStoredState(format!("invalid {label}")))
+}
+
+fn run_from_row(row: &SqliteRow) -> Result<QuantumRun> {
+    let checkpoint_namespace: Option<String> = row.try_get("resume_checkpoint_namespace")?;
+    let checkpoint_id: Option<String> = row.try_get("resume_checkpoint_id")?;
+    let resume_checkpoint = match (checkpoint_namespace, checkpoint_id) {
+        (None, None) => None,
+        (Some(namespace), Some(id)) => Some((namespace, id)),
+        _ => {
+            return Err(WorkStoreError::InvalidStoredState(
+                "partial resume checkpoint identity".into(),
+            ));
+        }
+    };
+    let state = QuantumRunState::parse(&row.try_get::<String, _>("state")?)?;
+    if (state == QuantumRunState::Paused) != resume_checkpoint.is_some() {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum resume checkpoint is not quiescent".into(),
+        ));
+    }
+    let active_attempt_id = row
+        .try_get::<Option<String>, _>("active_attempt_id")?
+        .map(|value| value.parse())
+        .transpose()?;
+    if matches!(
+        state,
+        QuantumRunState::Claimed | QuantumRunState::Running | QuantumRunState::CancelRequested
+    ) != active_attempt_id.is_some()
+    {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum run active attempt mismatch".into(),
+        ));
+    }
+    let created_at: String = row.try_get("created_at")?;
+    let updated_at: String = row.try_get("updated_at")?;
+    let created = stored_timestamp(&created_at, "quantum run creation timestamp")?;
+    let updated = stored_timestamp(&updated_at, "quantum run update timestamp")?;
+    if updated < created {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum run timestamp order is invalid".into(),
+        ));
+    }
+    Ok(QuantumRun {
+        id: row.try_get::<String, _>("id")?.parse()?,
+        work_id: row.try_get::<String, _>("work_id")?.parse()?,
+        intent_id: row.try_get("intent_id")?,
+        binding_digest: row.try_get("binding_digest")?,
+        runtime_generation: row.try_get("runtime_generation")?,
+        checkpoint_thread_id: canonical_stored_uuid(
+            &row.try_get::<String, _>("checkpoint_thread_id")?,
+            "checkpoint thread ID",
+        )?,
+        graph: StoredGraphPin::parse(
+            &row.try_get::<String, _>("graph_id")?,
+            &row.try_get::<String, _>("graph_revision_sha256")?,
+        )?,
+        state,
+        active_attempt_id,
+        latest_attempt_ordinal: nonnegative_u64(
+            row.try_get("latest_attempt_ordinal")?,
+            "latest quantum attempt ordinal",
+        )?,
+        next_event_sequence: nonnegative_u64(
+            row.try_get("next_event_sequence")?,
+            "next quantum event sequence",
+        )?,
+        resume_checkpoint,
+        revision: nonnegative_u64(row.try_get("revision")?, "quantum run revision")?,
+        created_at,
+        updated_at,
+    })
+}
+
+fn attempt_from_row(row: &SqliteRow) -> Result<QuantumAttempt> {
+    let checkpoint_namespace: Option<String> = row.try_get("resume_checkpoint_namespace")?;
+    let checkpoint_id: Option<String> = row.try_get("resume_checkpoint_id")?;
+    let resume_checkpoint = match (checkpoint_namespace, checkpoint_id) {
+        (None, None) => None,
+        (Some(namespace), Some(id)) => Some((namespace, id)),
+        _ => {
+            return Err(WorkStoreError::InvalidStoredState(
+                "partial attempt resume checkpoint".into(),
+            ));
+        }
+    };
+    let state = QuantumAttemptState::parse(&row.try_get::<String, _>("state")?)?;
+    let claimed_at: String = row.try_get("claimed_at")?;
+    let dispatched_at: Option<String> = row.try_get("dispatched_at")?;
+    let finished_at: Option<String> = row.try_get("finished_at")?;
+    let claimed = stored_timestamp(&claimed_at, "quantum attempt claim timestamp")?;
+    let dispatched = dispatched_at
+        .as_deref()
+        .map(|value| stored_timestamp(value, "quantum attempt dispatch timestamp"))
+        .transpose()?;
+    let finished = finished_at
+        .as_deref()
+        .map(|value| stored_timestamp(value, "quantum attempt finish timestamp"))
+        .transpose()?;
+    let expects_dispatch = !matches!(
+        state,
+        QuantumAttemptState::Claimed | QuantumAttemptState::FailedBeforeDispatch
+    );
+    let expects_finish = matches!(
+        state,
+        QuantumAttemptState::FailedBeforeDispatch
+            | QuantumAttemptState::Completed
+            | QuantumAttemptState::Paused
+            | QuantumAttemptState::FailedAfterDispatch
+            | QuantumAttemptState::Cancelled
+            | QuantumAttemptState::OutcomeUnknown
+    );
+    if expects_dispatch != dispatched.is_some()
+        || expects_finish != finished.is_some()
+        || dispatched.is_some_and(|value| value < claimed)
+        || finished.is_some_and(|value| value < dispatched.unwrap_or(claimed))
+    {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum attempt timestamp state is invalid".into(),
+        ));
+    }
+    Ok(QuantumAttempt {
+        id: row.try_get::<String, _>("id")?.parse()?,
+        run_id: row.try_get::<String, _>("run_id")?.parse()?,
+        ordinal: nonnegative_u64(row.try_get("ordinal")?, "quantum attempt ordinal")?,
+        operation: QuantumAttemptOperation::parse(&row.try_get::<String, _>("operation")?)?,
+        request_id: row.try_get::<String, _>("request_id")?.parse()?,
+        request_sha256: Sha256Digest::parse(&row.try_get::<String, _>("request_sha256")?).map_err(
+            |_| WorkStoreError::InvalidStoredState("invalid quantum request digest".into()),
+        )?,
+        owner_process_id: row.try_get::<String, _>("owner_process_id")?.parse()?,
+        resume_checkpoint,
+        resume_value_sha256: row
+            .try_get::<Option<String>, _>("resume_value_sha256")?
+            .map(|value| {
+                Sha256Digest::parse(&value).map_err(|_| {
+                    WorkStoreError::InvalidStoredState("invalid resume value digest".into())
+                })
+            })
+            .transpose()?,
+        state,
+        claimed_at,
+        dispatched_at,
+        finished_at,
+    })
+}
+
+fn canonical_stored_uuid(value: &str, label: &str) -> Result<String> {
+    let parsed = Uuid::parse_str(value)
+        .map_err(|_| WorkStoreError::InvalidStoredState(format!("invalid {label}")))?;
+    if parsed.to_string() != value {
+        return Err(WorkStoreError::InvalidStoredState(format!(
+            "invalid {label}"
+        )));
+    }
+    Ok(value.to_owned())
+}
+
+fn stored_timestamp(value: &str, label: &str) -> Result<chrono::DateTime<chrono::FixedOffset>> {
+    let parsed = chrono::DateTime::parse_from_rfc3339(value)
+        .map_err(|_| WorkStoreError::InvalidStoredState(format!("invalid {label}")))?;
+    if parsed.offset().local_minus_utc() != 0 || parsed.to_rfc3339() != value {
+        return Err(WorkStoreError::InvalidStoredState(format!(
+            "non-canonical {label}"
+        )));
+    }
+    Ok(parsed)
+}
+
+fn request_digest(operation: &ClaimOperation<'_>, input: &Sha256Digest) -> Sha256Digest {
+    let mut hasher = Sha256::new();
+    match operation {
+        ClaimOperation::Start => hasher.update(b"start\0"),
+        ClaimOperation::Retry => hasher.update(b"retry\0"),
+        ClaimOperation::Resume {
+            checkpoint,
+            resume_value_sha256,
+        } => {
+            hasher.update(b"resume\0");
+            hasher.update(checkpoint.checkpoint_namespace.as_bytes());
+            hasher.update([0]);
+            hasher.update(checkpoint.checkpoint_id.as_bytes());
+            hasher.update([0]);
+            if let Some(value) = resume_value_sha256 {
+                hasher.update(value.as_str().as_bytes());
+            }
+        }
+    }
+    hasher.update([0]);
+    hasher.update(input.as_str().as_bytes());
+    Sha256Digest(
+        hasher
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+    )
+}
+
+fn operation_parts<'a>(
+    operation: &'a ClaimOperation<'a>,
+) -> (
+    &'static str,
+    Option<&'a str>,
+    Option<&'a str>,
+    Option<&'a Sha256Digest>,
+) {
+    match operation {
+        ClaimOperation::Start => ("start", None, None, None),
+        ClaimOperation::Retry => ("retry", None, None, None),
+        ClaimOperation::Resume {
+            checkpoint,
+            resume_value_sha256,
+        } => (
+            "resume",
+            Some(&checkpoint.checkpoint_namespace),
+            Some(&checkpoint.checkpoint_id),
+            *resume_value_sha256,
+        ),
+    }
+}
+
+async fn load_run(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run_id: &QuantumRunId,
+) -> RunResult<QuantumRun> {
+    let row = sqlx::query(
+        "SELECT id, work_id, intent_id, binding_digest, runtime_generation, \
+         checkpoint_thread_id, graph_id, graph_revision_sha256, state, active_attempt_id, \
+         latest_attempt_ordinal, next_event_sequence, resume_checkpoint_namespace, \
+         resume_checkpoint_id, revision, created_at, updated_at \
+         FROM quantum_runs WHERE id = ?",
+    )
+    .bind(run_id.to_string())
+    .fetch_optional(&mut **transaction)
+    .await?
+    .ok_or(QuantumRunError::MissingRun)?;
+    run_from_row(&row).map_err(Into::into)
+}
+
+async fn append_event(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run: &QuantumRun,
+    attempt_id: Option<&QuantumAttemptId>,
+    kind: &str,
+    payload: Value,
+    now: &str,
+) -> RunResult<()> {
+    let sequence = i64::try_from(run.next_event_sequence)
+        .map_err(|_| QuantumRunError::EventBudgetExhausted)?;
+    if !(1..=FINAL_RESERVED_EVENT_SEQUENCE).contains(&sequence) {
+        return Err(QuantumRunError::EventBudgetExhausted);
+    }
+    let (payload_json, payload_sha256) = canonical_json(&payload, MAX_OBSERVATION_BYTES)?;
+    sqlx::query(
+        "INSERT INTO quantum_run_events \
+         (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(run.id.to_string())
+    .bind(sequence)
+    .bind(attempt_id.map(ToString::to_string))
+    .bind(kind)
+    .bind(payload_json)
+    .bind(payload_sha256)
+    .bind(now)
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
+fn validate_reason(value: &str) -> RunResult<()> {
+    if value.is_empty() || value.len() > 256 || value.chars().any(char::is_control) {
+        Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+            "invalid quantum outcome reason",
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_checkpoint_component(value: &str) -> RunResult<()> {
+    if value.is_empty() || value.len() > 512 || value.chars().any(char::is_control) {
+        Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+            "invalid checkpoint identity",
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+async fn update_active_run(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run: &QuantumRun,
+    attempt_id: &QuantumAttemptId,
+    state: QuantumRunState,
+    clear_active: bool,
+    resume_checkpoint: Option<(&str, &str)>,
+    now: &str,
+) -> RunResult<()> {
+    let changed = sqlx::query(
+        "UPDATE quantum_runs SET state = ?, active_attempt_id = CASE WHEN ? THEN NULL ELSE active_attempt_id END, \
+         resume_checkpoint_namespace = ?, resume_checkpoint_id = ?, \
+         next_event_sequence = next_event_sequence + 1, revision = revision + 1, updated_at = ? \
+         WHERE id = ? AND revision = ? AND active_attempt_id = ?",
+    )
+    .bind(state.as_str())
+    .bind(clear_active)
+    .bind(resume_checkpoint.map(|checkpoint| checkpoint.0))
+    .bind(resume_checkpoint.map(|checkpoint| checkpoint.1))
+    .bind(now)
+    .bind(run.id.to_string())
+    .bind(i64::try_from(run.revision).map_err(|_| QuantumRunError::StaleRevision)?)
+    .bind(attempt_id.to_string())
+    .execute(&mut **transaction)
+    .await?
+    .rows_affected();
+    if changed != 1 {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    Ok(())
+}
+
+async fn validate_dispatch_capability(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run: &QuantumRun,
+    dispatch: &DispatchedAttempt,
+) -> RunResult<()> {
+    if run.revision != dispatch.revision
+        || run.state != QuantumRunState::Running
+        || run.active_attempt_id.as_ref() != Some(&dispatch.attempt_id)
+    {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM quantum_run_attempts WHERE id = ? AND run_id = ? \
+         AND state = 'dispatched' AND claim_token_sha256 = ?",
+    )
+    .bind(dispatch.attempt_id.to_string())
+    .bind(dispatch.run_id.to_string())
+    .bind(hex_sha256(&dispatch.token))
+    .fetch_one(&mut **transaction)
+    .await?;
+    if count != 1 {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    Ok(())
+}
+
+struct FinishedDispatch<'a> {
+    attempt_state: QuantumAttemptState,
+    run_state: QuantumRunState,
+    event_kind: &'static str,
+    payload: Value,
+    resume_checkpoint: Option<(&'a str, &'a str)>,
+    now: &'a str,
+}
+
+async fn finish_dispatched_attempt(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run: &QuantumRun,
+    dispatch: &DispatchedAttempt,
+    finished: FinishedDispatch<'_>,
+) -> RunResult<()> {
+    if run.next_event_sequence > u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
+        return Err(QuantumRunError::EventBudgetExhausted);
+    }
+    let changed = sqlx::query(
+        "UPDATE quantum_run_attempts SET state = ?, finished_at = ? \
+         WHERE id = ? AND run_id = ? AND state = 'dispatched' AND claim_token_sha256 = ?",
+    )
+    .bind(finished.attempt_state.as_str())
+    .bind(finished.now)
+    .bind(dispatch.attempt_id.to_string())
+    .bind(dispatch.run_id.to_string())
+    .bind(hex_sha256(&dispatch.token))
+    .execute(&mut **transaction)
+    .await?
+    .rows_affected();
+    if changed != 1 {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    append_event(
+        transaction,
+        run,
+        Some(&dispatch.attempt_id),
+        finished.event_kind,
+        finished.payload,
+        finished.now,
+    )
+    .await?;
+    update_active_run(
+        transaction,
+        run,
+        &dispatch.attempt_id,
+        finished.run_state,
+        true,
+        finished.resume_checkpoint,
+        finished.now,
+    )
+    .await
+}
+
+async fn load_checkpoint(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run_id: &QuantumRunId,
+    checkpoint_namespace: &str,
+    checkpoint_id: &str,
+) -> RunResult<QuantumCheckpointReceipt> {
+    let row = sqlx::query(
+        "SELECT run_id, checkpoint_namespace, checkpoint_id, attempt_id, \
+         parent_checkpoint_namespace, parent_checkpoint_id, saver_kind, checkpoint_map_json, \
+         checkpoint_config_sha256, metadata_sha256, observed_event_sequence, attached_at \
+         FROM quantum_run_checkpoints WHERE run_id = ? AND checkpoint_namespace = ? \
+         AND checkpoint_id = ?",
+    )
+    .bind(run_id.to_string())
+    .bind(checkpoint_namespace)
+    .bind(checkpoint_id)
+    .fetch_optional(&mut **transaction)
+    .await?
+    .ok_or(QuantumRunError::CheckpointConflict)?;
+    let receipt = checkpoint_from_row(&row)?;
+    let run = load_run(transaction, run_id).await?;
+    validate_stored_checkpoint(&run, &receipt)?;
+    let observed = sqlx::query(
+        "SELECT attempt_id, created_at FROM quantum_run_events WHERE run_id = ? AND sequence = ?",
+    )
+    .bind(run_id.to_string())
+    .bind(
+        i64::try_from(receipt.observed_event_sequence)
+            .map_err(|_| QuantumRunError::CheckpointConflict)?,
+    )
+    .fetch_optional(&mut **transaction)
+    .await?
+    .ok_or(QuantumRunError::CheckpointConflict)?;
+    if observed.try_get::<String, _>("attempt_id")? != receipt.attempt_id.to_string()
+        || stored_timestamp(&receipt.attached_at, "checkpoint attachment timestamp")?
+            < stored_timestamp(
+                &observed.try_get::<String, _>("created_at")?,
+                "checkpoint observed event timestamp",
+            )?
+    {
+        return Err(QuantumRunError::CheckpointConflict);
+    }
+    Ok(receipt)
+}
+
+fn checkpoint_from_row(row: &SqliteRow) -> Result<QuantumCheckpointReceipt> {
+    let parent_namespace: Option<String> = row.try_get("parent_checkpoint_namespace")?;
+    let parent_id: Option<String> = row.try_get("parent_checkpoint_id")?;
+    let parent = match (parent_namespace, parent_id) {
+        (None, None) => None,
+        (Some(namespace), Some(id)) => Some((namespace, id)),
+        _ => {
+            return Err(WorkStoreError::InvalidStoredState(
+                "partial parent checkpoint identity".into(),
+            ));
+        }
+    };
+    let checkpoint_map_json: String = row.try_get("checkpoint_map_json")?;
+    let parsed: Value = serde_json::from_str(&checkpoint_map_json).map_err(|_| {
+        WorkStoreError::InvalidStoredState("invalid checkpoint configuration JSON".into())
+    })?;
+    let (canonical, _) = canonical_json(&parsed, MAX_CHECKPOINT_MAP_BYTES).map_err(|_| {
+        WorkStoreError::InvalidStoredState("invalid checkpoint configuration".into())
+    })?;
+    let stored_digest: String = row.try_get("checkpoint_config_sha256")?;
+    if canonical != checkpoint_map_json {
+        return Err(WorkStoreError::InvalidStoredState(
+            "checkpoint configuration is not canonical".into(),
+        ));
+    }
+    Ok(QuantumCheckpointReceipt {
+        run_id: row.try_get::<String, _>("run_id")?.parse()?,
+        checkpoint_namespace: row.try_get("checkpoint_namespace")?,
+        checkpoint_id: row.try_get("checkpoint_id")?,
+        attempt_id: row.try_get::<String, _>("attempt_id")?.parse()?,
+        parent,
+        saver_kind: row.try_get("saver_kind")?,
+        checkpoint_map_json,
+        checkpoint_config_sha256: Sha256Digest::parse(&stored_digest).map_err(|_| {
+            WorkStoreError::InvalidStoredState("invalid checkpoint configuration hash".into())
+        })?,
+        metadata_sha256: Sha256Digest::parse(&row.try_get::<String, _>("metadata_sha256")?)
+            .map_err(|_| {
+                WorkStoreError::InvalidStoredState("invalid checkpoint metadata hash".into())
+            })?,
+        observed_event_sequence: nonnegative_u64(
+            row.try_get("observed_event_sequence")?,
+            "checkpoint observed event sequence",
+        )?,
+        attached_at: {
+            let value: String = row.try_get("attached_at")?;
+            stored_timestamp(&value, "checkpoint attachment timestamp")?;
+            value
+        },
+    })
+}
+
+fn checkpoint_config_digest(
+    run: &QuantumRun,
+    checkpoint_namespace: &str,
+    checkpoint_id: &str,
+    checkpoint_map_json: &str,
+) -> Sha256Digest {
+    let mut hasher = Sha256::new();
+    for value in [
+        run.checkpoint_thread_id.as_str(),
+        run.graph.graph_id(),
+        run.graph.revision_sha256().as_str(),
+        checkpoint_namespace,
+        checkpoint_id,
+        checkpoint_map_json,
+    ] {
+        hasher.update(value.as_bytes());
+        hasher.update([0]);
+    }
+    Sha256Digest(
+        hasher
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+    )
+}
+
+fn validate_stored_checkpoint(
+    run: &QuantumRun,
+    receipt: &QuantumCheckpointReceipt,
+) -> RunResult<()> {
+    if receipt.run_id != run.id {
+        return Err(QuantumRunError::CheckpointConflict);
+    }
+    let map: Value = serde_json::from_str(&receipt.checkpoint_map_json)
+        .map_err(|_| QuantumRunError::CheckpointConflict)?;
+    let configurable = map
+        .get("configurable")
+        .and_then(Value::as_object)
+        .ok_or(QuantumRunError::CheckpointConflict)?;
+    if configurable.get("thread_id").and_then(Value::as_str)
+        != Some(run.checkpoint_thread_id.as_str())
+        || configurable.get("checkpoint_ns").and_then(Value::as_str)
+            != Some(receipt.checkpoint_namespace.as_str())
+        || configurable.get("checkpoint_id").and_then(Value::as_str)
+            != Some(receipt.checkpoint_id.as_str())
+        || checkpoint_config_digest(
+            run,
+            &receipt.checkpoint_namespace,
+            &receipt.checkpoint_id,
+            &receipt.checkpoint_map_json,
+        ) != receipt.checkpoint_config_sha256
+    {
+        return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+            "checkpoint configuration does not match its run".into(),
+        )));
+    }
+    Ok(())
+}
+
+fn event_from_row(row: &SqliteRow) -> Result<QuantumEvent> {
+    let payload_json: String = row.try_get("payload_json")?;
+    let payload: Value = serde_json::from_str(&payload_json)
+        .map_err(|_| WorkStoreError::InvalidStoredState("invalid quantum event JSON".into()))?;
+    let (canonical, digest) = canonical_json(&payload, MAX_OBSERVATION_BYTES)
+        .map_err(|_| WorkStoreError::InvalidStoredState("invalid quantum event payload".into()))?;
+    if canonical != payload_json || digest != row.try_get::<String, _>("payload_sha256")? {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum event payload hash mismatch".into(),
+        ));
+    }
+    let created_at: String = row.try_get("created_at")?;
+    stored_timestamp(&created_at, "quantum event timestamp")?;
+    Ok(QuantumEvent {
+        run_id: row.try_get::<String, _>("run_id")?.parse()?,
+        sequence: nonnegative_u64(row.try_get("sequence")?, "quantum event sequence")?,
+        attempt_id: row
+            .try_get::<Option<String>, _>("attempt_id")?
+            .ok_or_else(|| {
+                WorkStoreError::InvalidStoredState(
+                    "quantum event is missing its attempt identity".into(),
+                )
+            })?
+            .parse()?,
+        kind: QuantumEventKind::parse(&row.try_get::<String, _>("kind")?)?,
+        payload,
+        created_at,
+    })
+}
+
+fn validate_event_slot(event: &QuantumEvent) -> RunResult<()> {
+    if event.sequence <= u64::try_from(LAST_ORDINARY_EVENT_SEQUENCE).unwrap() {
+        if event.kind == QuantumEventKind::EventBudgetExhausted {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "event budget marker used an ordinary slot".into(),
+            )));
+        }
+        return Ok(());
+    }
+    if event.sequence == u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
+        if matches!(
+            event.kind,
+            QuantumEventKind::EventBudgetExhausted
+                | QuantumEventKind::CancelRequested
+                | QuantumEventKind::AttemptCompleted
+                | QuantumEventKind::AttemptFailed
+                | QuantumEventKind::AttemptPaused
+                | QuantumEventKind::AttemptCancelled
+                | QuantumEventKind::OutcomeUnknown
+                | QuantumEventKind::FailedBeforeDispatch
+        ) {
+            return Ok(());
+        }
+    } else if event.sequence == u64::try_from(FINAL_RESERVED_EVENT_SEQUENCE).unwrap()
+        && matches!(
+            event.kind,
+            QuantumEventKind::AttemptCancelled | QuantumEventKind::OutcomeUnknown
+        )
+    {
+        return Ok(());
+    }
+    Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+        "quantum reserved event slot is invalid".into(),
+    )))
+}
+
+pub(super) async fn verify_stored_quantum_ledger(
+    transaction: &mut Transaction<'_, Sqlite>,
+) -> Result<()> {
+    let run_rows = sqlx::query(
+        "SELECT id, work_id, intent_id, binding_digest, runtime_generation, checkpoint_thread_id, \
+         graph_id, graph_revision_sha256, state, active_attempt_id, latest_attempt_ordinal, \
+         next_event_sequence, resume_checkpoint_namespace, resume_checkpoint_id, revision, \
+         created_at, updated_at FROM quantum_runs ORDER BY id",
+    )
+    .fetch_all(&mut **transaction)
+    .await?;
+    for row in run_rows {
+        let run = run_from_row(&row)?;
+        let attempt_rows = sqlx::query(
+            "SELECT id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+             resume_checkpoint_namespace, resume_checkpoint_id, resume_value_sha256, state, \
+             claimed_at, dispatched_at, finished_at FROM quantum_run_attempts \
+             WHERE run_id = ? ORDER BY ordinal",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&mut **transaction)
+        .await?;
+        let mut attempts = Vec::with_capacity(attempt_rows.len());
+        for (index, attempt_row) in attempt_rows.iter().enumerate() {
+            let attempt = attempt_from_row(attempt_row)?;
+            if attempt.run_id != run.id || attempt.ordinal != u64::try_from(index + 1).unwrap() {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "quantum attempt ordinal is not contiguous".into(),
+                ));
+            }
+            attempts.push(attempt);
+        }
+        let event_rows = sqlx::query(
+            "SELECT run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at \
+             FROM quantum_run_events WHERE run_id = ? ORDER BY sequence",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&mut **transaction)
+        .await?;
+        let mut events = Vec::with_capacity(event_rows.len());
+        let mut previous_timestamp = stored_timestamp(&run.created_at, "quantum run timestamp")?;
+        for (index, event_row) in event_rows.iter().enumerate() {
+            let event = event_from_row(event_row)?;
+            if event.run_id != run.id || event.sequence != u64::try_from(index + 1).unwrap() {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "quantum event sequence is not contiguous".into(),
+                ));
+            }
+            validate_event_slot(&event).map_err(|error| match error {
+                QuantumRunError::Store(error) => error,
+                _ => WorkStoreError::InvalidStoredState("invalid quantum event slot".into()),
+            })?;
+            let timestamp = stored_timestamp(&event.created_at, "quantum event timestamp")?;
+            if timestamp < previous_timestamp {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "quantum event timestamps are out of order".into(),
+                ));
+            }
+            previous_timestamp = timestamp;
+            events.push(event);
+        }
+        if run.next_event_sequence != u64::try_from(events.len() + 1).unwrap() {
+            return Err(WorkStoreError::InvalidStoredState(
+                "quantum event tail differs from run state".into(),
+            ));
+        }
+        for attempt in &attempts {
+            let last = events
+                .iter()
+                .rev()
+                .find(|event| event.attempt_id == attempt.id)
+                .ok_or_else(|| {
+                    WorkStoreError::InvalidStoredState(
+                        "quantum attempt is missing lifecycle events".into(),
+                    )
+                })?;
+            let consistent = match attempt.state {
+                QuantumAttemptState::Claimed => last.kind == QuantumEventKind::AttemptClaimed,
+                QuantumAttemptState::FailedBeforeDispatch => {
+                    matches!(
+                        last.kind,
+                        QuantumEventKind::FailedBeforeDispatch | QuantumEventKind::OutcomeUnknown
+                    )
+                }
+                QuantumAttemptState::Dispatched => matches!(
+                    last.kind,
+                    QuantumEventKind::AttemptDispatched | QuantumEventKind::Observation
+                ),
+                QuantumAttemptState::Completed => last.kind == QuantumEventKind::AttemptCompleted,
+                QuantumAttemptState::Paused => matches!(
+                    last.kind,
+                    QuantumEventKind::AttemptPaused | QuantumEventKind::OutcomeUnknown
+                ),
+                QuantumAttemptState::FailedAfterDispatch => {
+                    last.kind == QuantumEventKind::AttemptFailed
+                }
+                QuantumAttemptState::CancelRequested => matches!(
+                    last.kind,
+                    QuantumEventKind::CancelRequested | QuantumEventKind::EventBudgetExhausted
+                ),
+                QuantumAttemptState::Cancelled => last.kind == QuantumEventKind::AttemptCancelled,
+                QuantumAttemptState::OutcomeUnknown => {
+                    last.kind == QuantumEventKind::OutcomeUnknown
+                }
+            };
+            if !consistent {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "quantum attempt state contradicts its event tail".into(),
+                ));
+            }
+        }
+        let latest_state = attempts.last().map(|attempt| attempt.state);
+        let run_consistent = match run.state {
+            QuantumRunState::Ready => latest_state.is_none(),
+            QuantumRunState::Claimed => latest_state == Some(QuantumAttemptState::Claimed),
+            QuantumRunState::Running => latest_state == Some(QuantumAttemptState::Dispatched),
+            QuantumRunState::Retryable => {
+                latest_state == Some(QuantumAttemptState::FailedBeforeDispatch)
+            }
+            QuantumRunState::Paused => latest_state == Some(QuantumAttemptState::Paused),
+            QuantumRunState::CancelRequested => {
+                latest_state == Some(QuantumAttemptState::CancelRequested)
+            }
+            QuantumRunState::Completed => latest_state == Some(QuantumAttemptState::Completed),
+            QuantumRunState::Failed => {
+                latest_state == Some(QuantumAttemptState::FailedAfterDispatch)
+            }
+            QuantumRunState::Cancelled => latest_state == Some(QuantumAttemptState::Cancelled),
+            QuantumRunState::OutcomeUnknown => matches!(
+                latest_state,
+                Some(
+                    QuantumAttemptState::OutcomeUnknown
+                        | QuantumAttemptState::FailedBeforeDispatch
+                        | QuantumAttemptState::Paused
+                )
+            ),
+        };
+        if !run_consistent {
+            return Err(WorkStoreError::InvalidStoredState(
+                "quantum run state contradicts its latest attempt".into(),
+            ));
+        }
+        let checkpoint_rows = sqlx::query(
+            "SELECT run_id, checkpoint_namespace, checkpoint_id, attempt_id, \
+             parent_checkpoint_namespace, parent_checkpoint_id, saver_kind, checkpoint_map_json, \
+             checkpoint_config_sha256, metadata_sha256, observed_event_sequence, attached_at \
+             FROM quantum_run_checkpoints WHERE run_id = ? \
+             ORDER BY checkpoint_namespace, checkpoint_id",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&mut **transaction)
+        .await?;
+        for checkpoint_row in checkpoint_rows {
+            let receipt = checkpoint_from_row(&checkpoint_row)?;
+            validate_stored_checkpoint(&run, &receipt).map_err(|error| match error {
+                QuantumRunError::Store(error) => error,
+                _ => WorkStoreError::InvalidStoredState("invalid quantum checkpoint".into()),
+            })?;
+            let observed = events
+                .iter()
+                .find(|event| event.sequence == receipt.observed_event_sequence)
+                .ok_or_else(|| {
+                    WorkStoreError::InvalidStoredState(
+                        "checkpoint observed event is missing".into(),
+                    )
+                })?;
+            if observed.attempt_id != receipt.attempt_id
+                || stored_timestamp(&receipt.attached_at, "checkpoint attachment timestamp")?
+                    < stored_timestamp(&observed.created_at, "checkpoint event timestamp")?
+            {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "checkpoint does not match its observed event".into(),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+impl WorkStore {
+    pub async fn quantum_run(&self, run_id: &QuantumRunId) -> RunResult<Option<QuantumRun>> {
+        let row = sqlx::query(
+            "SELECT id, work_id, intent_id, binding_digest, runtime_generation, \
+             checkpoint_thread_id, graph_id, graph_revision_sha256, state, active_attempt_id, \
+             latest_attempt_ordinal, next_event_sequence, resume_checkpoint_namespace, \
+             resume_checkpoint_id, revision, created_at, updated_at \
+             FROM quantum_runs WHERE id = ?",
+        )
+        .bind(run_id.to_string())
+        .fetch_optional(&self.pool)
+        .await?;
+        row.as_ref()
+            .map(run_from_row)
+            .transpose()
+            .map_err(Into::into)
+    }
+
+    pub async fn ensure_quantum_run(
+        &self,
+        authorization: &BoundSandboxAuthorization,
+        graph: &RunGraphPin,
+    ) -> RunResult<QuantumRun> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let existing = sqlx::query(
+            "SELECT id, work_id, intent_id, binding_digest, runtime_generation, \
+             checkpoint_thread_id, graph_id, graph_revision_sha256, state, active_attempt_id, \
+             latest_attempt_ordinal, next_event_sequence, resume_checkpoint_namespace, \
+             resume_checkpoint_id, revision, created_at, updated_at \
+             FROM quantum_runs WHERE work_id = ?",
+        )
+        .bind(authorization.intent.work_id.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        if let Some(row) = existing {
+            let run = run_from_row(&row)?;
+            if run.intent_id != authorization.intent.id
+                || run.binding_digest != authorization.binding.binding_digest
+                || run.runtime_generation != authorization.binding.runtime_generation
+            {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "quantum run differs from admitted binding".into(),
+                )));
+            }
+            if run.graph != StoredGraphPin::from(graph) {
+                return Err(QuantumRunError::GraphConflict);
+            }
+            transaction.commit().await?;
+            return Ok(run);
+        }
+        let binding_exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sandbox_bindings WHERE work_id = ? AND intent_id = ? \
+             AND binding_digest = ? AND runtime_generation = ?",
+        )
+        .bind(authorization.intent.work_id.as_str())
+        .bind(&authorization.intent.id)
+        .bind(&authorization.binding.binding_digest)
+        .bind(&authorization.binding.runtime_generation)
+        .fetch_one(&mut *transaction)
+        .await?;
+        if binding_exists != 1 || authorization.intent.work_id != authorization.binding.work_id {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "authorization does not match stored sandbox binding".into(),
+            )));
+        }
+        let run_id = QuantumRunId::new();
+        let checkpoint_thread_id = Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO quantum_runs \
+             (id, work_id, intent_id, binding_digest, runtime_generation, checkpoint_thread_id, \
+              graph_id, graph_revision_sha256, state, active_attempt_id, latest_attempt_ordinal, \
+              next_event_sequence, resume_checkpoint_namespace, resume_checkpoint_id, revision, \
+              created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ready', NULL, 0, 1, NULL, NULL, 0, ?, ?)",
+        )
+        .bind(run_id.to_string())
+        .bind(authorization.intent.work_id.as_str())
+        .bind(&authorization.intent.id)
+        .bind(&authorization.binding.binding_digest)
+        .bind(&authorization.binding.runtime_generation)
+        .bind(&checkpoint_thread_id)
+        .bind(graph.graph_id())
+        .bind(graph.revision_sha256().as_str())
+        .bind(&now)
+        .bind(&now)
+        .execute(&mut *transaction)
+        .await?;
+        let run = load_run(&mut transaction, &run_id).await?;
+        transaction.commit().await?;
+        Ok(run)
+    }
+
+    pub async fn claim_quantum_attempt(
+        &self,
+        run_id: &QuantumRunId,
+        expected_revision: u64,
+        request_id: &RunRequestId,
+        operation: ClaimOperation<'_>,
+        process_id: &ProcessInstanceId,
+        input_sha256: &Sha256Digest,
+    ) -> RunResult<ClaimDecision> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let mut run = load_run(&mut transaction, run_id).await?;
+        let digest = request_digest(&operation, input_sha256);
+        let existing = sqlx::query(
+            "SELECT id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+             resume_checkpoint_namespace, resume_checkpoint_id, resume_value_sha256, state, \
+             claimed_at, dispatched_at, finished_at \
+             FROM quantum_run_attempts WHERE run_id = ? AND request_id = ?",
+        )
+        .bind(run_id.to_string())
+        .bind(request_id.to_string())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        if let Some(row) = existing {
+            let attempt = attempt_from_row(&row)?;
+            if attempt.request_sha256 != digest {
+                return Err(QuantumRunError::RequestConflict);
+            }
+            transaction.commit().await?;
+            return Ok(ClaimDecision::Replay(attempt));
+        }
+        if run.revision != expected_revision {
+            return Err(QuantumRunError::StaleRevision);
+        }
+        if run.active_attempt_id.is_some() {
+            return Err(QuantumRunError::ActiveAttempt);
+        }
+        let valid_operation = matches!(
+            (&operation, run.state),
+            (ClaimOperation::Start, QuantumRunState::Ready)
+                | (ClaimOperation::Retry, QuantumRunState::Retryable)
+                | (ClaimOperation::Resume { .. }, QuantumRunState::Paused)
+        );
+        if !valid_operation {
+            return Err(QuantumRunError::InvalidOperation);
+        }
+        if let ClaimOperation::Resume { checkpoint, .. } = &operation {
+            if checkpoint.run_id != run.id
+                || run.resume_checkpoint.as_ref()
+                    != Some(&(
+                        checkpoint.checkpoint_namespace.clone(),
+                        checkpoint.checkpoint_id.clone(),
+                    ))
+            {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            let stored = load_checkpoint(
+                &mut transaction,
+                &run.id,
+                &checkpoint.checkpoint_namespace,
+                &checkpoint.checkpoint_id,
+            )
+            .await?;
+            if &stored != *checkpoint {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+        }
+        if run.next_event_sequence > u64::try_from(LAST_ORDINARY_EVENT_SEQUENCE - 1).unwrap() {
+            let now = chrono::Utc::now().to_rfc3339();
+            let latest_attempt_id: String = sqlx::query_scalar(
+                "SELECT id FROM quantum_run_attempts WHERE run_id = ? AND ordinal = ?",
+            )
+            .bind(run.id.to_string())
+            .bind(
+                i64::try_from(run.latest_attempt_ordinal)
+                    .map_err(|_| QuantumRunError::StaleRevision)?,
+            )
+            .fetch_optional(&mut *transaction)
+            .await?
+            .ok_or_else(|| {
+                QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "event capacity exhausted without an attempt".into(),
+                ))
+            })?;
+            let latest_attempt_id: QuantumAttemptId = latest_attempt_id.parse()?;
+            append_event(
+                &mut transaction,
+                &run,
+                Some(&latest_attempt_id),
+                "outcome_unknown",
+                json!({"reason": "insufficient_event_capacity"}),
+                &now,
+            )
+            .await?;
+            let changed = sqlx::query(
+                "UPDATE quantum_runs SET state = 'outcome_unknown', revision = revision + 1, \
+                 next_event_sequence = next_event_sequence + 1, updated_at = ? \
+                 WHERE id = ? AND revision = ? AND active_attempt_id IS NULL",
+            )
+            .bind(&now)
+            .bind(run.id.to_string())
+            .bind(i64::try_from(run.revision).map_err(|_| QuantumRunError::StaleRevision)?)
+            .execute(&mut *transaction)
+            .await?
+            .rows_affected();
+            if changed != 1 {
+                return Err(QuantumRunError::StaleRevision);
+            }
+            transaction.commit().await?;
+            return Ok(ClaimDecision::Closed(
+                self.quantum_run(run_id)
+                    .await?
+                    .ok_or(QuantumRunError::MissingRun)?,
+            ));
+        }
+        let attempt_id = QuantumAttemptId::new();
+        let token = claim_token();
+        let token_sha256 = hex_sha256(&token);
+        let ordinal = run.latest_attempt_ordinal + 1;
+        let now = chrono::Utc::now().to_rfc3339();
+        let (operation_name, checkpoint_namespace, checkpoint_id, resume_value_sha256) =
+            operation_parts(&operation);
+        sqlx::query(
+            "INSERT INTO quantum_run_attempts \
+             (id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+              claim_token_sha256, resume_checkpoint_namespace, resume_checkpoint_id, \
+              resume_value_sha256, state, claimed_at, dispatched_at, finished_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'claimed', ?, NULL, NULL)",
+        )
+        .bind(attempt_id.to_string())
+        .bind(run.id.to_string())
+        .bind(i64::try_from(ordinal).map_err(|_| QuantumRunError::StaleRevision)?)
+        .bind(operation_name)
+        .bind(request_id.to_string())
+        .bind(digest.as_str())
+        .bind(process_id.to_string())
+        .bind(token_sha256)
+        .bind(checkpoint_namespace)
+        .bind(checkpoint_id)
+        .bind(resume_value_sha256.map(Sha256Digest::as_str))
+        .bind(&now)
+        .execute(&mut *transaction)
+        .await?;
+        append_event(
+            &mut transaction,
+            &run,
+            Some(&attempt_id),
+            "attempt_claimed",
+            json!({"operation": operation_name, "ordinal": ordinal}),
+            &now,
+        )
+        .await?;
+        let changed = sqlx::query(
+            "UPDATE quantum_runs SET state = 'claimed', active_attempt_id = ?, \
+             latest_attempt_ordinal = ?, next_event_sequence = next_event_sequence + 1, \
+             resume_checkpoint_namespace = NULL, resume_checkpoint_id = NULL, \
+             revision = revision + 1, updated_at = ? \
+             WHERE id = ? AND revision = ? AND active_attempt_id IS NULL",
+        )
+        .bind(attempt_id.to_string())
+        .bind(i64::try_from(ordinal).map_err(|_| QuantumRunError::StaleRevision)?)
+        .bind(&now)
+        .bind(run.id.to_string())
+        .bind(i64::try_from(run.revision).map_err(|_| QuantumRunError::StaleRevision)?)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(QuantumRunError::StaleRevision);
+        }
+        run.revision += 1;
+        transaction.commit().await?;
+        Ok(ClaimDecision::Claimed(AttemptClaim {
+            run_id: run.id,
+            attempt_id,
+            token,
+            revision: run.revision,
+        }))
+    }
+
+    pub async fn commit_quantum_dispatch(
+        &self,
+        claim: &AttemptClaim,
+    ) -> RunResult<DispatchedAttempt> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &claim.run_id).await?;
+        if run.revision != claim.revision
+            || run.state != QuantumRunState::Claimed
+            || run.active_attempt_id.as_ref() != Some(&claim.attempt_id)
+        {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        if run.next_event_sequence > u64::try_from(LAST_ORDINARY_EVENT_SEQUENCE).unwrap() {
+            return Err(QuantumRunError::EventBudgetExhausted);
+        }
+        let now = chrono::Utc::now().to_rfc3339();
+        let token_sha256 = hex_sha256(&claim.token);
+        let changed = sqlx::query(
+            "UPDATE quantum_run_attempts SET state = 'dispatched', dispatched_at = ? \
+             WHERE id = ? AND run_id = ? AND state = 'claimed' AND claim_token_sha256 = ?",
+        )
+        .bind(&now)
+        .bind(claim.attempt_id.to_string())
+        .bind(claim.run_id.to_string())
+        .bind(token_sha256)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        append_event(
+            &mut transaction,
+            &run,
+            Some(&claim.attempt_id),
+            "attempt_dispatched",
+            json!({}),
+            &now,
+        )
+        .await?;
+        update_active_run(
+            &mut transaction,
+            &run,
+            &claim.attempt_id,
+            QuantumRunState::Running,
+            false,
+            None,
+            &now,
+        )
+        .await?;
+        transaction.commit().await?;
+        Ok(DispatchedAttempt {
+            run_id: claim.run_id.clone(),
+            attempt_id: claim.attempt_id.clone(),
+            token: claim.token,
+            revision: claim.revision + 1,
+        })
+    }
+
+    pub async fn fail_quantum_before_dispatch(
+        &self,
+        claim: &AttemptClaim,
+        reason: &str,
+    ) -> RunResult<QuantumRun> {
+        validate_reason(reason)?;
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &claim.run_id).await?;
+        if run.revision != claim.revision
+            || run.state != QuantumRunState::Claimed
+            || run.active_attempt_id.as_ref() != Some(&claim.attempt_id)
+        {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        let now = chrono::Utc::now().to_rfc3339();
+        let changed = sqlx::query(
+            "UPDATE quantum_run_attempts SET state = 'failed_before_dispatch', finished_at = ? \
+             WHERE id = ? AND run_id = ? AND state = 'claimed' AND claim_token_sha256 = ?",
+        )
+        .bind(&now)
+        .bind(claim.attempt_id.to_string())
+        .bind(claim.run_id.to_string())
+        .bind(hex_sha256(&claim.token))
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        append_event(
+            &mut transaction,
+            &run,
+            Some(&claim.attempt_id),
+            "failed_before_dispatch",
+            json!({"reason": reason}),
+            &now,
+        )
+        .await?;
+        update_active_run(
+            &mut transaction,
+            &run,
+            &claim.attempt_id,
+            QuantumRunState::Retryable,
+            true,
+            None,
+            &now,
+        )
+        .await?;
+        let updated = load_run(&mut transaction, &run.id).await?;
+        transaction.commit().await?;
+        Ok(updated)
+    }
+
+    pub async fn attach_quantum_checkpoint(
+        &self,
+        dispatch: &DispatchedAttempt,
+        input: QuantumCheckpointReceiptInput,
+    ) -> RunResult<QuantumCheckpointReceipt> {
+        validate_checkpoint_component(&input.checkpoint_namespace)?;
+        validate_checkpoint_component(&input.checkpoint_id)?;
+        if let Some((namespace, id)) = &input.parent {
+            validate_checkpoint_component(namespace)?;
+            validate_checkpoint_component(id)?;
+        }
+        if input.saver_kind.is_empty()
+            || input.saver_kind.len() > 64
+            || !input
+                .saver_kind
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "invalid checkpoint saver kind",
+            )));
+        }
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &dispatch.run_id).await?;
+        validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+        let configurable = input
+            .checkpoint_map
+            .get("configurable")
+            .and_then(Value::as_object)
+            .ok_or(QuantumRunError::CheckpointConflict)?;
+        if configurable.get("thread_id").and_then(Value::as_str)
+            != Some(run.checkpoint_thread_id.as_str())
+            || configurable.get("checkpoint_ns").and_then(Value::as_str)
+                != Some(input.checkpoint_namespace.as_str())
+            || configurable.get("checkpoint_id").and_then(Value::as_str)
+                != Some(input.checkpoint_id.as_str())
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let observed = sqlx::query(
+            "SELECT attempt_id, created_at FROM quantum_run_events WHERE run_id = ? AND sequence = ?",
+        )
+        .bind(run.id.to_string())
+        .bind(
+            i64::try_from(input.observed_event_sequence)
+                .map_err(|_| QuantumRunError::CheckpointConflict)?,
+        )
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(observed) = observed else {
+            return Err(QuantumRunError::CheckpointConflict);
+        };
+        if observed.try_get::<String, _>("attempt_id")? != dispatch.attempt_id.to_string() {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let (checkpoint_map_json, _) =
+            canonical_json(&input.checkpoint_map, MAX_CHECKPOINT_MAP_BYTES)?;
+        let checkpoint_config_sha256 = checkpoint_config_digest(
+            &run,
+            &input.checkpoint_namespace,
+            &input.checkpoint_id,
+            &checkpoint_map_json,
+        );
+        let now = chrono::Utc::now().to_rfc3339();
+        if stored_timestamp(&now, "checkpoint attachment timestamp")?
+            < stored_timestamp(
+                &observed.try_get::<String, _>("created_at")?,
+                "checkpoint observed event timestamp",
+            )?
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let inserted = sqlx::query(
+            "INSERT INTO quantum_run_checkpoints \
+             (run_id, checkpoint_namespace, checkpoint_id, attempt_id, \
+              parent_checkpoint_namespace, parent_checkpoint_id, saver_kind, \
+              checkpoint_map_json, checkpoint_config_sha256, metadata_sha256, \
+              observed_event_sequence, attached_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT(run_id, checkpoint_namespace, checkpoint_id) DO NOTHING",
+        )
+        .bind(run.id.to_string())
+        .bind(&input.checkpoint_namespace)
+        .bind(&input.checkpoint_id)
+        .bind(dispatch.attempt_id.to_string())
+        .bind(input.parent.as_ref().map(|parent| parent.0.as_str()))
+        .bind(input.parent.as_ref().map(|parent| parent.1.as_str()))
+        .bind(&input.saver_kind)
+        .bind(&checkpoint_map_json)
+        .bind(checkpoint_config_sha256.as_str())
+        .bind(input.metadata_sha256.as_str())
+        .bind(
+            i64::try_from(input.observed_event_sequence)
+                .map_err(|_| QuantumRunError::CheckpointConflict)?,
+        )
+        .bind(&now)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        let receipt = load_checkpoint(
+            &mut transaction,
+            &run.id,
+            &input.checkpoint_namespace,
+            &input.checkpoint_id,
+        )
+        .await?;
+        if inserted == 0
+            && (receipt.attempt_id != dispatch.attempt_id
+                || receipt.parent != input.parent
+                || receipt.saver_kind != input.saver_kind
+                || receipt.checkpoint_map_json != checkpoint_map_json
+                || receipt.metadata_sha256 != input.metadata_sha256
+                || receipt.observed_event_sequence != input.observed_event_sequence)
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        transaction.commit().await?;
+        Ok(receipt)
+    }
+
+    pub async fn finish_quantum_attempt(
+        &self,
+        dispatch: &DispatchedAttempt,
+        outcome: VerifiedNonCancelledOutcome,
+    ) -> RunResult<QuantumRun> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &dispatch.run_id).await?;
+        validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+        let (attempt_state, run_state, event_kind, payload, resume_checkpoint) = match &outcome {
+            VerifiedNonCancelledOutcome::Completed => (
+                QuantumAttemptState::Completed,
+                QuantumRunState::Completed,
+                "attempt_completed",
+                json!({}),
+                None,
+            ),
+            VerifiedNonCancelledOutcome::Failed { code } => {
+                validate_reason(code)?;
+                (
+                    QuantumAttemptState::FailedAfterDispatch,
+                    QuantumRunState::Failed,
+                    "attempt_failed",
+                    json!({"code": code}),
+                    None,
+                )
+            }
+            VerifiedNonCancelledOutcome::Paused { checkpoint } => {
+                let stored = load_checkpoint(
+                    &mut transaction,
+                    &run.id,
+                    &checkpoint.checkpoint_namespace,
+                    &checkpoint.checkpoint_id,
+                )
+                .await?;
+                if stored != **checkpoint || stored.attempt_id != dispatch.attempt_id {
+                    return Err(QuantumRunError::CheckpointConflict);
+                }
+                (
+                    QuantumAttemptState::Paused,
+                    QuantumRunState::Paused,
+                    "attempt_paused",
+                    json!({
+                        "checkpoint_namespace": checkpoint.checkpoint_namespace,
+                        "checkpoint_id": checkpoint.checkpoint_id,
+                    }),
+                    Some((
+                        checkpoint.checkpoint_namespace.as_str(),
+                        checkpoint.checkpoint_id.as_str(),
+                    )),
+                )
+            }
+            VerifiedNonCancelledOutcome::OutcomeUnknown { reason } => {
+                validate_reason(reason)?;
+                (
+                    QuantumAttemptState::OutcomeUnknown,
+                    QuantumRunState::OutcomeUnknown,
+                    "outcome_unknown",
+                    json!({"reason": reason}),
+                    None,
+                )
+            }
+        };
+        let now = chrono::Utc::now().to_rfc3339();
+        finish_dispatched_attempt(
+            &mut transaction,
+            &run,
+            dispatch,
+            FinishedDispatch {
+                attempt_state,
+                run_state,
+                event_kind,
+                payload,
+                resume_checkpoint,
+                now: &now,
+            },
+        )
+        .await?;
+        let updated = load_run(&mut transaction, &run.id).await?;
+        transaction.commit().await?;
+        Ok(updated)
+    }
+
+    pub async fn request_quantum_cancel(
+        &self,
+        dispatch: DispatchedAttempt,
+        reason: CancelReason,
+    ) -> RunResult<CancelRequestedAttempt> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &dispatch.run_id).await?;
+        validate_dispatch_capability(&mut transaction, &run, &dispatch).await?;
+        if run.next_event_sequence > u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
+            return Err(QuantumRunError::EventBudgetExhausted);
+        }
+        let now = chrono::Utc::now().to_rfc3339();
+        let changed = sqlx::query(
+            "UPDATE quantum_run_attempts SET state = 'cancel_requested' \
+             WHERE id = ? AND run_id = ? AND state = 'dispatched' AND claim_token_sha256 = ?",
+        )
+        .bind(dispatch.attempt_id.to_string())
+        .bind(dispatch.run_id.to_string())
+        .bind(hex_sha256(&dispatch.token))
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        append_event(
+            &mut transaction,
+            &run,
+            Some(&dispatch.attempt_id),
+            "cancel_requested",
+            json!({"reason": reason.as_str()}),
+            &now,
+        )
+        .await?;
+        update_active_run(
+            &mut transaction,
+            &run,
+            &dispatch.attempt_id,
+            QuantumRunState::CancelRequested,
+            false,
+            None,
+            &now,
+        )
+        .await?;
+        transaction.commit().await?;
+        Ok(CancelRequestedAttempt {
+            run_id: dispatch.run_id,
+            attempt_id: dispatch.attempt_id,
+            token: dispatch.token,
+            revision: dispatch.revision + 1,
+        })
+    }
+
+    pub async fn finish_cancelled_quantum_attempt(
+        &self,
+        cancel: &CancelRequestedAttempt,
+        outcome: VerifiedCancellationOutcome,
+    ) -> RunResult<QuantumRun> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &cancel.run_id).await?;
+        if run.revision != cancel.revision
+            || run.state != QuantumRunState::CancelRequested
+            || run.active_attempt_id.as_ref() != Some(&cancel.attempt_id)
+        {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        let (attempt_state, run_state, event_kind, payload) = match &outcome {
+            VerifiedCancellationOutcome::Cancelled => (
+                QuantumAttemptState::Cancelled,
+                QuantumRunState::Cancelled,
+                "attempt_cancelled",
+                json!({}),
+            ),
+            VerifiedCancellationOutcome::OutcomeUnknown { reason } => {
+                validate_reason(reason)?;
+                (
+                    QuantumAttemptState::OutcomeUnknown,
+                    QuantumRunState::OutcomeUnknown,
+                    "outcome_unknown",
+                    json!({"reason": reason}),
+                )
+            }
+        };
+        let now = chrono::Utc::now().to_rfc3339();
+        let changed = sqlx::query(
+            "UPDATE quantum_run_attempts SET state = ?, finished_at = ? \
+             WHERE id = ? AND run_id = ? AND state = 'cancel_requested' \
+             AND claim_token_sha256 = ?",
+        )
+        .bind(attempt_state.as_str())
+        .bind(&now)
+        .bind(cancel.attempt_id.to_string())
+        .bind(cancel.run_id.to_string())
+        .bind(hex_sha256(&cancel.token))
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        append_event(
+            &mut transaction,
+            &run,
+            Some(&cancel.attempt_id),
+            event_kind,
+            payload,
+            &now,
+        )
+        .await?;
+        update_active_run(
+            &mut transaction,
+            &run,
+            &cancel.attempt_id,
+            run_state,
+            true,
+            None,
+            &now,
+        )
+        .await?;
+        let updated = load_run(&mut transaction, &run.id).await?;
+        transaction.commit().await?;
+        Ok(updated)
+    }
+
+    pub async fn append_quantum_observation(
+        &self,
+        dispatch: DispatchedAttempt,
+        observation: QuantumObservation,
+    ) -> RunResult<ObservationDecision> {
+        if observation.kind.is_empty()
+            || observation.kind.len() > 64
+            || observation.kind.chars().any(char::is_control)
+        {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "invalid quantum observation kind",
+            )));
+        }
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &dispatch.run_id).await?;
+        validate_dispatch_capability(&mut transaction, &run, &dispatch).await?;
+        let now = chrono::Utc::now().to_rfc3339();
+        if run.next_event_sequence <= u64::try_from(LAST_ORDINARY_EVENT_SEQUENCE).unwrap() {
+            append_event(
+                &mut transaction,
+                &run,
+                Some(&dispatch.attempt_id),
+                "observation",
+                json!({"kind": observation.kind, "body": observation.body}),
+                &now,
+            )
+            .await?;
+            update_active_run(
+                &mut transaction,
+                &run,
+                &dispatch.attempt_id,
+                QuantumRunState::Running,
+                false,
+                None,
+                &now,
+            )
+            .await?;
+            transaction.commit().await?;
+            return Ok(ObservationDecision::Recorded(DispatchedAttempt {
+                run_id: dispatch.run_id,
+                attempt_id: dispatch.attempt_id,
+                token: dispatch.token,
+                revision: dispatch.revision + 1,
+            }));
+        }
+        if run.next_event_sequence != u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
+            return Err(QuantumRunError::EventBudgetExhausted);
+        }
+        let changed = sqlx::query(
+            "UPDATE quantum_run_attempts SET state = 'cancel_requested' \
+             WHERE id = ? AND run_id = ? AND state = 'dispatched' AND claim_token_sha256 = ?",
+        )
+        .bind(dispatch.attempt_id.to_string())
+        .bind(dispatch.run_id.to_string())
+        .bind(hex_sha256(&dispatch.token))
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        append_event(
+            &mut transaction,
+            &run,
+            Some(&dispatch.attempt_id),
+            "event_budget_exhausted",
+            json!({}),
+            &now,
+        )
+        .await?;
+        update_active_run(
+            &mut transaction,
+            &run,
+            &dispatch.attempt_id,
+            QuantumRunState::CancelRequested,
+            false,
+            None,
+            &now,
+        )
+        .await?;
+        transaction.commit().await?;
+        Ok(ObservationDecision::CancelRequested(
+            CancelRequestedAttempt {
+                run_id: dispatch.run_id,
+                attempt_id: dispatch.attempt_id,
+                token: dispatch.token,
+                revision: dispatch.revision + 1,
+            },
+        ))
+    }
+
+    pub async fn classify_abandoned_quantum_attempts(
+        &self,
+        current_process: &ProcessInstanceId,
+    ) -> RunResult<RecoveryReport> {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let rows = sqlx::query(
+            "SELECT a.id, a.run_id, a.state FROM quantum_run_attempts a \
+             JOIN quantum_runs r ON r.id = a.run_id AND r.active_attempt_id = a.id \
+             WHERE a.state IN ('claimed', 'dispatched', 'cancel_requested') \
+             AND a.owner_process_id != ? ORDER BY a.run_id",
+        )
+        .bind(current_process.to_string())
+        .fetch_all(&mut *transaction)
+        .await?;
+        let mut report = RecoveryReport::default();
+        for row in rows {
+            let attempt_id: QuantumAttemptId = row.try_get::<String, _>("id")?.parse()?;
+            let run_id: QuantumRunId = row.try_get::<String, _>("run_id")?.parse()?;
+            let state = QuantumAttemptState::parse(&row.try_get::<String, _>("state")?)?;
+            let run = load_run(&mut transaction, &run_id).await?;
+            let now = chrono::Utc::now().to_rfc3339();
+            match state {
+                QuantumAttemptState::Claimed => {
+                    let changed = sqlx::query(
+                        "UPDATE quantum_run_attempts SET state = 'failed_before_dispatch', \
+                         finished_at = ? WHERE id = ? AND run_id = ? AND state = 'claimed'",
+                    )
+                    .bind(&now)
+                    .bind(attempt_id.to_string())
+                    .bind(run.id.to_string())
+                    .execute(&mut *transaction)
+                    .await?
+                    .rows_affected();
+                    if changed != 1 {
+                        return Err(QuantumRunError::StaleCapability);
+                    }
+                    append_event(
+                        &mut transaction,
+                        &run,
+                        Some(&attempt_id),
+                        "failed_before_dispatch",
+                        json!({"reason": "process_restarted_before_dispatch"}),
+                        &now,
+                    )
+                    .await?;
+                    update_active_run(
+                        &mut transaction,
+                        &run,
+                        &attempt_id,
+                        QuantumRunState::Retryable,
+                        true,
+                        None,
+                        &now,
+                    )
+                    .await?;
+                    report.failed_before_dispatch += 1;
+                }
+                QuantumAttemptState::Dispatched | QuantumAttemptState::CancelRequested => {
+                    let changed = sqlx::query(
+                        "UPDATE quantum_run_attempts SET state = 'outcome_unknown', finished_at = ? \
+                         WHERE id = ? AND run_id = ? AND state = ?",
+                    )
+                    .bind(&now)
+                    .bind(attempt_id.to_string())
+                    .bind(run.id.to_string())
+                    .bind(state.as_str())
+                    .execute(&mut *transaction)
+                    .await?
+                    .rows_affected();
+                    if changed != 1 {
+                        return Err(QuantumRunError::StaleCapability);
+                    }
+                    append_event(
+                        &mut transaction,
+                        &run,
+                        Some(&attempt_id),
+                        "outcome_unknown",
+                        json!({"reason": "process_restarted_after_dispatch"}),
+                        &now,
+                    )
+                    .await?;
+                    update_active_run(
+                        &mut transaction,
+                        &run,
+                        &attempt_id,
+                        QuantumRunState::OutcomeUnknown,
+                        true,
+                        None,
+                        &now,
+                    )
+                    .await?;
+                    report.outcome_unknown += 1;
+                }
+                _ => {
+                    return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                        "inactive attempt selected for recovery".into(),
+                    )));
+                }
+            }
+        }
+        transaction.commit().await?;
+        Ok(report)
+    }
+
+    pub async fn quantum_run_events(
+        &self,
+        run_id: &QuantumRunId,
+        after: u64,
+        limit: NonZeroU16,
+    ) -> RunResult<EventPage> {
+        if after > u64::try_from(FINAL_RESERVED_EVENT_SEQUENCE).unwrap() || limit.get() > 256 {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "invalid quantum event page",
+            )));
+        }
+        let mut transaction = self.pool.begin().await?;
+        verify_stored_quantum_ledger(&mut transaction).await?;
+        let run = load_run(&mut transaction, run_id).await?;
+        let rows = sqlx::query(
+            "SELECT run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at \
+             FROM quantum_run_events WHERE run_id = ? ORDER BY sequence",
+        )
+        .bind(run_id.to_string())
+        .fetch_all(&mut *transaction)
+        .await?;
+        let mut all = Vec::with_capacity(rows.len());
+        let mut previous_timestamp = stored_timestamp(&run.created_at, "quantum run timestamp")?;
+        for (index, row) in rows.iter().enumerate() {
+            let event = event_from_row(row)?;
+            let expected_sequence = u64::try_from(index + 1).expect("bounded event sequence");
+            if event.sequence != expected_sequence || event.run_id != *run_id {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "quantum event sequence is not contiguous".into(),
+                )));
+            }
+            validate_event_slot(&event)?;
+            let timestamp = stored_timestamp(&event.created_at, "quantum event timestamp")?;
+            if timestamp < previous_timestamp {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "quantum event timestamps are out of order".into(),
+                )));
+            }
+            previous_timestamp = timestamp;
+            all.push(event);
+        }
+        if run.next_event_sequence != u64::try_from(all.len() + 1).expect("bounded event tail") {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "quantum event tail differs from run state".into(),
+            )));
+        }
+        let events: Vec<_> = all
+            .into_iter()
+            .filter(|event| event.sequence > after)
+            .take(usize::from(limit.get()))
+            .collect();
+        let next_after = events.last().map_or(after, |event| event.sequence);
+        transaction.commit().await?;
+        Ok(EventPage { events, next_after })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::work_store::{ExecutionIntent, PinnedSandboxImage, SandboxBinding};
+    use chrono::{Duration, Utc};
+
+    struct Fixture {
+        _home: tempfile::TempDir,
+        store: WorkStore,
+        authorization: BoundSandboxAuthorization,
+        graph: RunGraphPin,
+    }
+
+    async fn fixture() -> Fixture {
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("quantum-fixture", "Assess example.test")
+            .await
+            .unwrap();
+        sqlx::query("UPDATE works SET state = 'approved' WHERE id = ?")
+            .bind(work.id.as_str())
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        let owner_nonce: String = sqlx::query_scalar("SELECT owner_nonce FROM works WHERE id = ?")
+            .bind(work.id.as_str())
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        let intent_id = Uuid::new_v4().to_string();
+        let candidate_id = Uuid::new_v4().to_string();
+        let turn_id = Uuid::new_v4().to_string();
+        let operator_action_id = Uuid::new_v4().to_string();
+        let roe_sha256 = "11".repeat(32);
+        let policy_sha256 = "22".repeat(32);
+        let effective_policy_sha256 = "33".repeat(32);
+        let binding_digest = "44".repeat(32);
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO roe_candidates \
+             (id, work_id, version, turn_id, turn_sequence, document, document_sha256, \
+              policy_sha256, created_at) VALUES (?, ?, 1, ?, 1, X'010203', ?, ?, ?)",
+        )
+        .bind(&candidate_id)
+        .bind(work.id.as_str())
+        .bind(&turn_id)
+        .bind(&roe_sha256)
+        .bind(&policy_sha256)
+        .bind(&now)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO roe_approvals \
+             (work_id, candidate_id, candidate_version, turn_id, turn_sequence, document, \
+              document_sha256, policy_sha256, approved_at, operator_id, operator_action_id) \
+             VALUES (?, ?, 1, ?, 1, X'010203', ?, ?, ?, 'operator', ?)",
+        )
+        .bind(work.id.as_str())
+        .bind(&candidate_id)
+        .bind(&turn_id)
+        .bind(&roe_sha256)
+        .bind(&policy_sha256)
+        .bind(&now)
+        .bind(&operator_action_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO roe_publications (work_id, state, updated_at) VALUES (?, 'approved', ?)",
+        )
+        .bind(work.id.as_str())
+        .bind(&now)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        let image = PinnedSandboxImage::parse(&format!(
+            "registry.example/decepticon@sha256:{}",
+            "55".repeat(32)
+        ))
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO execution_intents \
+             (id, work_id, client_request_id, owner_nonce, candidate_id, candidate_version, \
+              turn_id, turn_sequence, operator_action_id, roe_sha256, policy_sha256, \
+              sandbox_image, created_at) VALUES (?, ?, 'intent-request', ?, ?, 1, ?, 1, ?, ?, ?, ?, ?)",
+        )
+        .bind(&intent_id)
+        .bind(work.id.as_str())
+        .bind(&owner_nonce)
+        .bind(&candidate_id)
+        .bind(&turn_id)
+        .bind(&operator_action_id)
+        .bind(&roe_sha256)
+        .bind(&policy_sha256)
+        .bind(image.as_str())
+        .bind(&now)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO sandbox_reconciliations \
+             (work_id, intent_id, state, attempt_token, reason_code, created_at, updated_at) \
+             VALUES (?, ?, 'reconciling', ?, NULL, ?, ?)",
+        )
+        .bind(work.id.as_str())
+        .bind(&intent_id)
+        .bind(Uuid::new_v4().to_string())
+        .bind(&now)
+        .bind(&now)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO sandbox_bindings \
+             (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+              runtime_generation, effective_policy_version, effective_policy_sha256, \
+              image_evidence, binding_digest, admitted_at) \
+             VALUES (?, ?, 'workspace-id', 'workspace-name', ?, 'sandbox-name', \
+              'runtime-generation', 1, ?, 'image-evidence', ?, ?)",
+        )
+        .bind(work.id.as_str())
+        .bind(&intent_id)
+        .bind(Uuid::new_v4().to_string())
+        .bind(&effective_policy_sha256)
+        .bind(&binding_digest)
+        .bind(&now)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        let intent = ExecutionIntent {
+            id: intent_id.clone(),
+            work_id: work.id.clone(),
+            client_request_id: "intent-request".into(),
+            owner_nonce,
+            candidate_id,
+            candidate_version: 1,
+            turn_id,
+            turn_sequence: 1,
+            operator_action_id,
+            roe_sha256,
+            policy_sha256,
+            sandbox_image: image,
+            created_at: now.clone(),
+        };
+        let binding = SandboxBinding {
+            work_id: work.id,
+            intent_id,
+            workspace_id: "workspace-id".into(),
+            workspace_name: "workspace-name".into(),
+            sandbox_id: sqlx::query_scalar("SELECT sandbox_id FROM sandbox_bindings LIMIT 1")
+                .fetch_one(&store.pool)
+                .await
+                .unwrap(),
+            sandbox_name: "sandbox-name".into(),
+            runtime_generation: "runtime-generation".into(),
+            effective_policy_version: 1,
+            effective_policy_sha256,
+            image_evidence: Some("image-evidence".into()),
+            binding_digest,
+            admitted_at: now.clone(),
+        };
+        let sampled_at = Utc::now();
+        let authorization = BoundSandboxAuthorization {
+            intent,
+            binding,
+            canonical_workspace: home.path().join("workspace"),
+            roe_document: vec![1, 2, 3],
+            sampled_at,
+            authorized_from: sampled_at - Duration::minutes(1),
+            expires_at: sampled_at + Duration::hours(1),
+        };
+        Fixture {
+            _home: home,
+            store,
+            authorization,
+            graph: RunGraphPin::new("work_v1", Sha256Digest::of_bytes(b"graph-v1")).unwrap(),
+        }
+    }
+
+    fn claimed(decision: ClaimDecision) -> AttemptClaim {
+        match decision {
+            ClaimDecision::Claimed(claim) => claim,
+            other => panic!("expected claim, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn exact_run_is_lazy_stable_and_rejects_a_different_graph_pin() {
+        let fixture = fixture().await;
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM quantum_runs")
+            .fetch_one(&fixture.store.pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+        let first = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let replay = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        assert_eq!(replay, first);
+        let unsupported =
+            RunGraphPin::new("work_v1", Sha256Digest::of_bytes(b"old-graph")).unwrap();
+        assert!(matches!(
+            fixture
+                .store
+                .ensure_quantum_run(&fixture.authorization, &unsupported)
+                .await,
+            Err(QuantumRunError::GraphConflict)
+        ));
+        assert_eq!(
+            fixture.store.quantum_run(&first.id).await.unwrap(),
+            Some(first)
+        );
+    }
+
+    #[tokio::test]
+    async fn separate_store_handles_issue_only_one_concurrent_claim() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let other = WorkStore::open(fixture._home.path()).await.unwrap();
+        let left_request = RunRequestId::new();
+        let right_request = RunRequestId::new();
+        let process = ProcessInstanceId::new();
+        let input = Sha256Digest::of_bytes(b"input");
+        let (left, right) = tokio::join!(
+            fixture.store.claim_quantum_attempt(
+                &run.id,
+                run.revision,
+                &left_request,
+                ClaimOperation::Start,
+                &process,
+                &input,
+            ),
+            other.claim_quantum_attempt(
+                &run.id,
+                run.revision,
+                &right_request,
+                ClaimOperation::Start,
+                &process,
+                &input,
+            )
+        );
+        assert_eq!(
+            [left.is_ok(), right.is_ok()]
+                .into_iter()
+                .filter(|value| *value)
+                .count(),
+            1
+        );
+        let loser = if left.is_err() { left } else { right };
+        assert!(matches!(
+            loser,
+            Err(QuantumRunError::StaleRevision | QuantumRunError::ActiveAttempt)
+        ));
+    }
+
+    #[tokio::test]
+    async fn request_replay_has_no_capability_and_stale_claim_cannot_dispatch_twice() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let request = RunRequestId::new();
+        let process = ProcessInstanceId::new();
+        let input = Sha256Digest::of_bytes(b"exact request bytes");
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &request,
+                    ClaimOperation::Start,
+                    &process,
+                    &input,
+                )
+                .await
+                .unwrap(),
+        );
+        let replay = fixture
+            .store
+            .claim_quantum_attempt(
+                &run.id,
+                run.revision,
+                &request,
+                ClaimOperation::Start,
+                &process,
+                &input,
+            )
+            .await
+            .unwrap();
+        assert!(matches!(replay, ClaimDecision::Replay(_)));
+        assert!(matches!(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &request,
+                    ClaimOperation::Start,
+                    &process,
+                    &Sha256Digest::of_bytes(b"changed"),
+                )
+                .await,
+            Err(QuantumRunError::RequestConflict)
+        ));
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        assert!(matches!(
+            fixture.store.commit_quantum_dispatch(&claim).await,
+            Err(QuantumRunError::StaleCapability)
+        ));
+        let events = fixture
+            .store
+            .quantum_run_events(&run.id, 0, NonZeroU16::new(10).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            events
+                .events
+                .iter()
+                .map(|event| event.kind)
+                .collect::<Vec<_>>(),
+            [
+                QuantumEventKind::AttemptClaimed,
+                QuantumEventKind::AttemptDispatched,
+            ]
+        );
+        let completed = fixture
+            .store
+            .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
+            .await
+            .unwrap();
+        assert_eq!(completed.state, QuantumRunState::Completed);
+    }
+
+    #[tokio::test]
+    async fn recovery_separates_safe_retry_from_ambiguous_post_dispatch_outcome() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let first_process = ProcessInstanceId::new();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &first_process,
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let report = fixture
+            .store
+            .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+            .await
+            .unwrap();
+        assert_eq!(report.failed_before_dispatch, 1);
+        let retryable = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+        assert_eq!(retryable.state, QuantumRunState::Retryable);
+        assert!(matches!(
+            fixture.store.commit_quantum_dispatch(&claim).await,
+            Err(QuantumRunError::StaleCapability)
+        ));
+        let retry = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    retryable.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Retry,
+                    &first_process,
+                    &Sha256Digest::of_bytes(b"retry"),
+                )
+                .await
+                .unwrap(),
+        );
+        fixture.store.commit_quantum_dispatch(&retry).await.unwrap();
+        let report = fixture
+            .store
+            .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+            .await
+            .unwrap();
+        assert_eq!(report.outcome_unknown, 1);
+        let unknown = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+        assert_eq!(unknown.state, QuantumRunState::OutcomeUnknown);
+        assert!(matches!(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    unknown.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Retry,
+                    &first_process,
+                    &Sha256Digest::of_bytes(b"illegal"),
+                )
+                .await,
+            Err(QuantumRunError::InvalidOperation)
+        ));
+        assert_eq!(
+            fixture
+                .store
+                .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+                .await
+                .unwrap(),
+            RecoveryReport::default()
+        );
+    }
+
+    #[tokio::test]
+    async fn pause_resume_and_cancellation_require_their_typed_capabilities() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let process = ProcessInstanceId::new();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &process,
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let checkpoint_namespace = "work".to_owned();
+        let checkpoint_id = "checkpoint-1".to_owned();
+        let receipt = fixture
+            .store
+            .attach_quantum_checkpoint(
+                &dispatch,
+                QuantumCheckpointReceiptInput {
+                    checkpoint_namespace: checkpoint_namespace.clone(),
+                    checkpoint_id: checkpoint_id.clone(),
+                    parent: None,
+                    saver_kind: "test_saver".into(),
+                    checkpoint_map: json!({
+                        "configurable": {
+                            "thread_id": run.checkpoint_thread_id,
+                            "checkpoint_ns": checkpoint_namespace,
+                            "checkpoint_id": checkpoint_id,
+                        }
+                    }),
+                    metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
+                    observed_event_sequence: 2,
+                },
+            )
+            .await
+            .unwrap();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(receipt.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(paused.state, QuantumRunState::Paused);
+        assert_eq!(
+            paused.resume_checkpoint,
+            Some((
+                receipt.checkpoint_namespace.clone(),
+                receipt.checkpoint_id.clone()
+            ))
+        );
+        assert!(matches!(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    paused.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Retry,
+                    &process,
+                    &Sha256Digest::of_bytes(b"retry"),
+                )
+                .await,
+            Err(QuantumRunError::InvalidOperation)
+        ));
+        let resume = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    paused.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Resume {
+                        checkpoint: &receipt,
+                        resume_value_sha256: Some(&Sha256Digest::of_bytes(b"resume-value")),
+                    },
+                    &process,
+                    &Sha256Digest::of_bytes(b"resume"),
+                )
+                .await
+                .unwrap(),
+        );
+        let claimed_run = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+        assert_eq!(claimed_run.state, QuantumRunState::Claimed);
+        assert_eq!(claimed_run.resume_checkpoint, None);
+        let resumed = fixture
+            .store
+            .commit_quantum_dispatch(&resume)
+            .await
+            .unwrap();
+        let cancel = fixture
+            .store
+            .request_quantum_cancel(resumed, CancelReason::Operator)
+            .await
+            .unwrap();
+        let cancelled = fixture
+            .store
+            .finish_cancelled_quantum_attempt(&cancel, VerifiedCancellationOutcome::Cancelled)
+            .await
+            .unwrap();
+        assert_eq!(cancelled.state, QuantumRunState::Cancelled);
+        assert_eq!(cancelled.resume_checkpoint, None);
+    }
+
+    #[tokio::test]
+    async fn a_failed_event_insert_rolls_back_the_state_transition() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        sqlx::query(
+            "CREATE TRIGGER reject_quantum_event BEFORE INSERT ON quantum_run_events \
+             BEGIN SELECT RAISE(ABORT, 'test event failure'); END",
+        )
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(fixture.store.commit_quantum_dispatch(&claim).await.is_err());
+        sqlx::query("DROP TRIGGER reject_quantum_event")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        let unchanged = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+        assert_eq!(unchanged.state, QuantumRunState::Claimed);
+        let state: String = sqlx::query_scalar(
+            "SELECT state FROM quantum_run_attempts WHERE id = ? AND run_id = ?",
+        )
+        .bind(claim.attempt_id.to_string())
+        .bind(run.id.to_string())
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(state, "claimed");
+        fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn checkpoint_and_event_json_are_canonical_across_nested_key_order() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let namespace = "work".to_owned();
+        let checkpoint_id = "canonical-order".to_owned();
+        let first_checkpoint = json!({
+            "configurable": {
+                "thread_id": run.checkpoint_thread_id,
+                "checkpoint_ns": namespace,
+                "checkpoint_id": checkpoint_id,
+                "nested": {"z": 2, "a": 1},
+            },
+            "payload": {"z": 2, "a": 1},
+        });
+        let reversed_checkpoint = json!({
+            "payload": {"a": 1, "z": 2},
+            "configurable": {
+                "nested": {"a": 1, "z": 2},
+                "checkpoint_id": checkpoint_id,
+                "checkpoint_ns": namespace,
+                "thread_id": run.checkpoint_thread_id,
+            },
+        });
+        let checkpoint_input = |checkpoint_map| QuantumCheckpointReceiptInput {
+            checkpoint_namespace: namespace.clone(),
+            checkpoint_id: checkpoint_id.clone(),
+            parent: None,
+            saver_kind: "test_saver".into(),
+            checkpoint_map,
+            metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
+            observed_event_sequence: 2,
+        };
+        let first_receipt = fixture
+            .store
+            .attach_quantum_checkpoint(&dispatch, checkpoint_input(first_checkpoint))
+            .await
+            .unwrap();
+        let replayed_receipt = fixture
+            .store
+            .attach_quantum_checkpoint(&dispatch, checkpoint_input(reversed_checkpoint))
+            .await
+            .unwrap();
+        assert_eq!(first_receipt, replayed_receipt);
+
+        let dispatch = match fixture
+            .store
+            .append_quantum_observation(
+                dispatch,
+                QuantumObservation {
+                    kind: "nested".into(),
+                    body: json!({"z": 0, "a": {"y": 2, "x": 1}}),
+                },
+            )
+            .await
+            .unwrap()
+        {
+            ObservationDecision::Recorded(dispatch) => dispatch,
+            ObservationDecision::CancelRequested(_) => panic!("event budget was not exhausted"),
+        };
+        fixture
+            .store
+            .append_quantum_observation(
+                dispatch,
+                QuantumObservation {
+                    kind: "nested".into(),
+                    body: json!({"a": {"x": 1, "y": 2}, "z": 0}),
+                },
+            )
+            .await
+            .unwrap();
+        let stored_events: Vec<(String, String)> = sqlx::query_as(
+            "SELECT payload_json, payload_sha256 FROM quantum_run_events \
+             WHERE run_id = ? AND sequence IN (3, 4) ORDER BY sequence",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(stored_events.len(), 2);
+        assert_eq!(stored_events[0], stored_events[1]);
+        assert_eq!(
+            stored_events[0].0,
+            r#"{"body":{"a":{"x":1,"y":2},"z":0},"kind":"nested"}"#
+        );
+        assert_eq!(
+            stored_events[0].1,
+            hex_sha256(stored_events[0].0.as_bytes())
+        );
+    }
+
+    #[tokio::test]
+    async fn event_budget_uses_two_reserved_slots_for_cancel_and_final_outcome() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let payload = json!({"kind": "fill", "body": null});
+        let (payload_json, payload_sha256) =
+            canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "WITH RECURSIVE sequence(value) AS (SELECT 3 UNION ALL SELECT value + 1 \
+             FROM sequence WHERE value < 4094) \
+             INSERT INTO quantum_run_events \
+             (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+             SELECT ?, value, ?, 'observation', ?, ?, ? FROM sequence",
+        )
+        .bind(run.id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(&payload_json)
+        .bind(&payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_runs SET next_event_sequence = 4095 WHERE id = ?")
+            .bind(run.id.to_string())
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        let cancel = match fixture
+            .store
+            .append_quantum_observation(
+                dispatch,
+                QuantumObservation {
+                    kind: "overflow".into(),
+                    body: Value::Null,
+                },
+            )
+            .await
+            .unwrap()
+        {
+            ObservationDecision::CancelRequested(cancel) => cancel,
+            ObservationDecision::Recorded(_) => panic!("reserved event slot was not used"),
+        };
+        let finished = fixture
+            .store
+            .finish_cancelled_quantum_attempt(
+                &cancel,
+                VerifiedCancellationOutcome::OutcomeUnknown {
+                    reason: "cancellation acknowledgement unavailable".into(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(finished.next_event_sequence, 4097);
+        let tail: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT sequence, kind FROM quantum_run_events WHERE run_id = ? \
+             AND sequence >= 4095 ORDER BY sequence",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            tail,
+            [
+                (4095, "event_budget_exhausted".into()),
+                (4096, "outcome_unknown".into())
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_a_rehashed_event_that_contradicts_attempt_state() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        fixture
+            .store
+            .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
+            .await
+            .unwrap();
+        sqlx::query("DROP TRIGGER quantum_events_no_update")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        let (payload_json, payload_sha256) = canonical_json(
+            &json!({"kind": "forged", "body": null}),
+            MAX_OBSERVATION_BYTES,
+        )
+        .unwrap();
+        sqlx::query(
+            "UPDATE quantum_run_events SET kind = 'observation', payload_json = ?, \
+             payload_sha256 = ? WHERE run_id = ? AND sequence = 3",
+        )
+        .bind(payload_json)
+        .bind(payload_sha256)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "CREATE TRIGGER quantum_events_no_update BEFORE UPDATE ON quantum_run_events \
+             BEGIN SELECT RAISE(ABORT, 'quantum events are append-only'); END",
+        )
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        let home = fixture._home.path().to_path_buf();
+        drop(fixture.store);
+        assert!(matches!(
+            WorkStore::open(&home).await,
+            Err(WorkStoreError::InvalidStoredState(_))
+        ));
+    }
+}
