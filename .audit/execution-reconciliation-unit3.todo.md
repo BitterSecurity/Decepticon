@@ -17,8 +17,8 @@
 - [x] Add failing-first store and boundary behavior tests.
 - [x] Implement the typed claim, raw OpenShell boundary, and receipt commit.
 - [x] Run focused Linux tests, fmt, diff check, and Clippy.
-- [ ] Run the retained pinned OpenShell live create/replay/bind/cleanup proof.
-- [ ] Run native Windows affected tests and request-construction coverage.
+- [x] Run the retained pinned OpenShell live create/replay/bind/cleanup proof.
+- [x] Run native Windows affected tests and request-construction coverage.
 - [x] Rebase or integrate as small ordered RED and GREEN commits.
 - [ ] Run independent correctness and no-comments review at the exact head.
 - [ ] Open a ready Entire-linked PR with measured evidence.

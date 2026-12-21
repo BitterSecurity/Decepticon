@@ -28,4 +28,5 @@
 - [x] Unit 3: persist one reconciliation attempt and immutable sandbox binding.
 - [x] Unit 3: reconcile through the authenticated raw OpenShell boundary without dispatch.
 - [x] Unit 3: prove create, verify, bind, replay, owned cleanup, and empty final inventory live.
-- [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.
+- [ ] Run independent review and PR gates after focused, full, native Windows,
+  and OpenShell gates passed.

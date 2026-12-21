@@ -196,6 +196,12 @@ Final Linux gates after the follow-up:
 - All-target Clippy with `-D warnings`, `cargo fmt --check`, and
   `git diff --check`: passed.
 
-Native Windows verification and independent exact-head review remain pending
-on the integrated candidate. This unit still does not wire HTTP reconciliation,
-background scheduling, daemon attachment, tool execution, or Quantum dispatch.
+Native Windows MSVC Rust 1.100.1 then reused the retained target with one job
+and incremental compilation disabled. `work_execution_reconciliation` passed
+7/7 with the live Docker test intentionally ignored on Windows; the focused
+Completed-runtime admission regression passed 1/1, and Windows library Clippy
+passed with `-D warnings`. The retained hashes and measured cleanup are recorded
+in `~/.local/state/storage-maintenance/decepticon-unit3-windows-cleanup-20261221.md`.
+Independent exact-head review remains pending. This unit still does not wire
+HTTP reconciliation, background scheduling, daemon attachment, tool execution,
+or Quantum dispatch.
