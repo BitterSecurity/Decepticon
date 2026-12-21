@@ -185,28 +185,28 @@ from the saved shape and records its rationale.
 
 Implementation commits, in order:
 
-- `eaf6e3d6` records the public RED contract. The focused test returned `404`
+- `1350c2c2` records the public RED contract. The focused test returned `404`
   for the absent admission route where `503 execution_not_configured` was
   required.
-- `259c847b` adds the typed retry contract, trusted execution runtime, admission
+- `27ddb9db` adds the typed retry contract, trusted execution runtime, admission
   view and authenticated POST/GET orchestration.
-- `df8c75ea` covers request ordering, exact-intent conflicts, progress, gateway
+- `e8d8016d` covers request ordering, exact-intent conflicts, progress, gateway
   failure, attention, authorization expiry, GET, binding and replay behavior.
-- `c500c5e6` parses and health-checks one OpenShell endpoint at process startup,
+- `17d77e7a` parses and health-checks one OpenShell endpoint at process startup,
   shares one runtime across TCP and same-user local transports, and covers
   concurrent convergence and invalid endpoint startup.
-- `b75cfd9b`, `86d20171` and `b08ee322` add retained-gateway HTTP verification,
+- `87e18e8c`, `4980eed6` and `2e27bab6` add retained-gateway HTTP verification,
   lint-clean unconditional cleanup, and the missing-Work boundary assertion.
-- `76af1042` and `ae73186f` prove and correct the attention response: POST now
+- `2dcb0f39` and `a2a3aedb` prove and correct the attention response: POST now
   returns the durable bounded admission view at `409`, and a replay needs no
   runner or external call. The concurrent test also proves both claims share
   one attempt UUID, resource names, response and stored binding.
-- `7b06de20` and `8dff9370` prove and correct transport classification before
+- `3ba35c1a` and `c4a14859` prove and correct transport classification before
   stringification. Deadline and authentication failures are typed gateway
   retries, while a successful but mismatched policy observation remains an
   operator-attention failure.
-- `bcef9c9b` moves the concrete OpenShell runner factory to the sandbox
-  reconciliation boundary; `012c9326` releases the test claim snapshot before
+- `3ddf0b88` moves the concrete OpenShell runner factory to the sandbox
+  reconciliation boundary; `ff2111c6` releases the test claim snapshot before
   asynchronous store reads.
 
 Measured Linux verification:
