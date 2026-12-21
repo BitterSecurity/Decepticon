@@ -293,9 +293,25 @@ pub async fn serve_local(
     intake: Option<crate::work_intake::IntakeEngine>,
     sandbox_image: Option<crate::work_store::PinnedSandboxImage>,
 ) -> std::io::Result<()> {
+    serve_local_with_execution_runtime(
+        listener,
+        store,
+        intake,
+        crate::work_service::WorkExecutionRuntime::new(sandbox_image, None),
+    )
+    .await
+}
+
+#[cfg(any(target_os = "linux", windows))]
+pub async fn serve_local_with_execution_runtime(
+    listener: LocalListener,
+    store: crate::work_store::WorkStore,
+    intake: Option<crate::work_intake::IntakeEngine>,
+    execution: crate::work_service::WorkExecutionRuntime,
+) -> std::io::Result<()> {
     axum::serve(
         listener,
-        crate::work_service::local_router(store, intake, sandbox_image),
+        crate::work_service::local_router(store, intake, execution),
     )
     .await
 }

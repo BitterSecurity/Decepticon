@@ -1,11 +1,15 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
 
+use futures::future::BoxFuture;
 use openshell_sdk::{OpenShellClient, raw};
 use raw::proto::sandbox::v1::SandboxPolicy;
 use serde_json::Value;
 
-use super::admission::{VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime};
+use super::admission::{
+    LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime_typed,
+};
 use super::policy::compiled_to_proto;
 use super::roe::{PolicyOptions, compile_openshell_policy, sandbox_binding_digest};
 use crate::work_store::{
@@ -130,14 +134,62 @@ pub struct WorkSandboxInventory {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReconcileFailure {
-    Retryable(&'static str),
+    Retryable(ReconcileRetryReason),
     NeedsAttention(SandboxAttentionReason),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReconcileRetryReason {
+    WorkspaceNotObserved,
+    SandboxNotObserved,
+    SandboxNotReady,
+    GatewayUnavailable,
+}
+
+impl ReconcileRetryReason {
+    pub fn is_progress(self) -> bool {
+        matches!(
+            self,
+            Self::WorkspaceNotObserved | Self::SandboxNotObserved | Self::SandboxNotReady
+        )
+    }
+}
+
+impl std::fmt::Display for ReconcileRetryReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let reason = match self {
+            Self::WorkspaceNotObserved => "workspace_not_observed",
+            Self::SandboxNotObserved => "sandbox_not_observed",
+            Self::SandboxNotReady => "sandbox_not_ready",
+            Self::GatewayUnavailable => "gateway_unavailable",
+        };
+        formatter.write_str(reason)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReconcileOutcome {
     Bound(Box<SandboxBinding>),
-    Retryable(&'static str),
+    Retryable(ReconcileRetryReason),
+}
+
+pub type ReconciliationRunner = Arc<
+    dyn Fn(
+            WorkStore,
+            SandboxReconciliationClaim,
+        ) -> BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
+        + Send
+        + Sync,
+>;
+
+pub fn openshell_reconciliation_runner(client: OpenShellClient) -> ReconciliationRunner {
+    Arc::new(move |store: WorkStore, claim: SandboxReconciliationClaim| {
+        let client = client.clone();
+        Box::pin(async move {
+            let mut boundary = OpenShellWorkBoundary::new(&client);
+            reconcile_once(&store, &claim, &mut boundary).await
+        })
+    })
 }
 
 pub trait WorkSandboxBoundary {
@@ -302,7 +354,9 @@ pub async fn reconcile_once<B: WorkSandboxBoundary>(
             Err(reason) => return attention(store, claim, reason).await,
         };
         if workspace.is_none() {
-            return Ok(ReconcileOutcome::Retryable("workspace_not_observed"));
+            return Ok(ReconcileOutcome::Retryable(
+                ReconcileRetryReason::WorkspaceNotObserved,
+            ));
         }
     }
     if sandbox.is_none() {
@@ -319,7 +373,9 @@ pub async fn reconcile_once<B: WorkSandboxBoundary>(
             Err(reason) => return attention(store, claim, reason).await,
         };
         if sandbox.is_none() {
-            return Ok(ReconcileOutcome::Retryable("sandbox_not_observed"));
+            return Ok(ReconcileOutcome::Retryable(
+                ReconcileRetryReason::SandboxNotObserved,
+            ));
         }
     }
     let (expected_workspace_id, expected_sandbox_id) = match (workspace, sandbox) {
@@ -394,7 +450,7 @@ impl<'a> OpenShellWorkBoundary<'a> {
         self.client
             .raw_grpc_fresh()
             .await
-            .map_err(|_| ReconcileFailure::Retryable("gateway_authentication_unavailable"))
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))
     }
 }
 
@@ -403,7 +459,21 @@ fn status_failure(status: tonic::Status) -> ReconcileFailure {
         tonic::Code::InvalidArgument | tonic::Code::Aborted | tonic::Code::FailedPrecondition => {
             ReconcileFailure::NeedsAttention(SandboxAttentionReason::ReplayConflict)
         }
-        _ => ReconcileFailure::Retryable("gateway_unavailable"),
+        _ => ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable),
+    }
+}
+
+fn runtime_failure(error: LiveRuntimeError) -> ReconcileFailure {
+    match error {
+        LiveRuntimeError::GatewayUnavailable => {
+            ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
+        }
+        LiveRuntimeError::NotReady => {
+            ReconcileFailure::Retryable(ReconcileRetryReason::SandboxNotReady)
+        }
+        LiveRuntimeError::ObservationMismatch(_) => {
+            ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
+        }
     }
 }
 
@@ -437,7 +507,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
                 }),
             )
             .await
-            .map_err(|_| ReconcileFailure::Retryable("workspace_inventory_timed_out"))?
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
             .map_err(status_failure)?
             .into_inner();
             for workspace in response.workspaces {
@@ -480,7 +550,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
                     }),
                 )
                 .await
-                .map_err(|_| ReconcileFailure::Retryable("sandbox_inventory_timed_out"))?
+                .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
                 .map_err(status_failure)?
                 .into_inner();
                 for sandbox in response.sandboxes {
@@ -524,7 +594,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         let mut grpc = self.raw_client().await?;
         tokio::time::timeout(RPC_TIMEOUT, grpc.create_workspace(request))
             .await
-            .map_err(|_| ReconcileFailure::Retryable("workspace_create_outcome_unknown"))?
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
             .map_err(status_failure)?;
         Ok(())
     }
@@ -536,7 +606,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         let mut grpc = self.raw_client().await?;
         tokio::time::timeout(RPC_TIMEOUT, grpc.create_sandbox(request))
             .await
-            .map_err(|_| ReconcileFailure::Retryable("sandbox_create_outcome_unknown"))?
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
             .map_err(status_failure)?;
         Ok(())
     }
@@ -545,7 +615,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         &mut self,
         target: &WorkSandboxTarget,
     ) -> Result<VerifiedRuntime, ReconcileFailure> {
-        verify_live_runtime(
+        verify_live_runtime_typed(
             self.client,
             &target.sandbox_name,
             &target.workspace_name,
@@ -553,17 +623,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
             &target.compiled_policy,
         )
         .await
-        .map_err(|error| {
-            if error.contains("not ready")
-                || error.contains("missing")
-                || error.contains("timed out")
-                || error.contains("unavailable")
-            {
-                ReconcileFailure::Retryable("sandbox_not_ready")
-            } else {
-                ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
-            }
-        })
+        .map_err(runtime_failure)
     }
 }
 
@@ -574,6 +634,27 @@ mod tests {
     use raw::proto::SandboxPhase;
     use sha2::{Digest, Sha256};
     use std::str::FromStr;
+
+    #[test]
+    fn gateway_rpc_failures_remain_typed_retryable_reconciliation_failures() {
+        for status in [
+            tonic::Status::deadline_exceeded("Deadline expired before operation could complete"),
+            tonic::Status::unauthenticated(
+                "request does not have valid authentication credentials",
+            ),
+        ] {
+            assert_eq!(
+                runtime_failure(LiveRuntimeError::from_status(status)),
+                ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
+            );
+        }
+        assert_eq!(
+            runtime_failure(LiveRuntimeError::ObservationMismatch(
+                "effective policy mismatch".into(),
+            )),
+            ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
+        );
+    }
 
     fn claim() -> SandboxReconciliationClaim {
         let roe_document = br#"{"engagement_name":"work-00000000-0000-4000-8000-000000000071","machine_enforcement":{"in_scope":["example.test"],"out_of_scope":[],"authorized_windows":[["2026-12-20T00:00:00Z","2026-12-22T00:00:00Z"]],"blackout_windows":[]}}"#.to_vec();
