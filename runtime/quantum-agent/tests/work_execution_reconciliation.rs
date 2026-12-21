@@ -1,9 +1,17 @@
 use chrono::{Duration, Utc};
+use decepticon_quantum_runtime::sandbox::admission::VerifiedRuntime;
+use decepticon_quantum_runtime::sandbox::work_reconciliation::{
+    ObservedSandbox, ObservedWorkspace, ReconcileFailure, ReconcileOutcome, WorkSandboxBoundary,
+    WorkSandboxInventory, WorkSandboxTarget, reconcile_once,
+};
 use decepticon_quantum_runtime::work_store::{
     ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBindingInput,
     SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft, StartExecution,
     WorkId, WorkStore, WorkStoreError,
 };
+use openshell_sdk::raw;
+use sqlx::SqlitePool;
+use std::collections::VecDeque;
 
 const IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -134,8 +142,20 @@ async fn concurrent_and_restart_claims_keep_one_canonical_attempt_uuid() {
 
 #[tokio::test]
 async fn needs_attention_reason_is_stable_and_preserves_the_attempt() {
-    let PendingWork { store, id, .. } = pending_work().await;
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work().await;
     let claimed = claim(&store, &id).await;
+    let mut stale = claimed.clone();
+    stale.attempt_id = uuid::Uuid::new_v4().to_string();
+    assert!(matches!(
+        store
+            .mark_sandbox_needs_attention(&stale, SandboxAttentionReason::DuplicateSandbox)
+            .await,
+        Err(WorkStoreError::RequestConflict)
+    ));
     store
         .mark_sandbox_needs_attention(&claimed, SandboxAttentionReason::DuplicateSandbox)
         .await
@@ -165,11 +185,12 @@ async fn needs_attention_reason_is_stable_and_preserves_the_attempt() {
 fn binding_input(
     claim: &decepticon_quantum_runtime::work_store::SandboxReconciliationClaim,
 ) -> SandboxBindingInput {
+    let (workspace_name, sandbox_name) = claim.resource_names();
     SandboxBindingInput {
         workspace_id: "workspace-id".into(),
-        workspace_name: "dw-aaaaaaaaaaaaaaaa".into(),
+        workspace_name,
         sandbox_id: "sandbox-id".into(),
-        sandbox_name: "ds-aaaaaaaaaaaaaaaa".into(),
+        sandbox_name,
         runtime_generation: "generation-1".into(),
         effective_policy_version: 1,
         effective_policy_sha256: "b".repeat(64),
@@ -179,7 +200,11 @@ fn binding_input(
 
 #[tokio::test]
 async fn immutable_binding_commit_replays_exactly_and_rejects_a_conflict() {
-    let PendingWork { store, id, .. } = pending_work().await;
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work().await;
     let claimed = claim(&store, &id).await;
     let input = binding_input(&claimed);
     let committed = store
@@ -208,4 +233,251 @@ async fn immutable_binding_commit_replays_exactly_and_rejects_a_conflict() {
         store.commit_sandbox_binding(&claimed, &changed).await,
         Err(WorkStoreError::RequestConflict)
     ));
+    assert_eq!(
+        store
+            .sandbox_binding(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .binding_digest
+            .len(),
+        52
+    );
+}
+
+#[tokio::test]
+async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
+    let PendingWork { home, store, id } = pending_work().await;
+    let claimed = claim(&store, &id).await;
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    for statement in [
+        "DROP TRIGGER reconciliation_admitted_requires_binding_insert",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_update",
+        "DROP TRIGGER reconciliation_binding_prevents_demotion",
+        "DROP TRIGGER sandbox_bindings_admit_reconciliation",
+        "DROP TRIGGER sandbox_bindings_no_update",
+        "DROP TRIGGER sandbox_bindings_no_delete",
+        "ALTER TABLE sandbox_bindings RENAME TO sandbox_bindings_v7_source",
+        "CREATE TABLE sandbox_bindings (work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, workspace_id TEXT NOT NULL, workspace_name TEXT NOT NULL, sandbox_id TEXT NOT NULL UNIQUE, sandbox_name TEXT NOT NULL, runtime_generation TEXT NOT NULL, effective_policy_version INTEGER NOT NULL CHECK (effective_policy_version > 0), effective_policy_sha256 TEXT NOT NULL CHECK (length(effective_policy_sha256) = 64 AND effective_policy_sha256 NOT GLOB '*[^0-9a-f]*'), image_evidence TEXT, binding_digest TEXT NOT NULL UNIQUE CHECK (length(binding_digest) = 64 AND binding_digest NOT GLOB '*[^0-9a-f]*'), admitted_at TEXT NOT NULL, UNIQUE(intent_id, work_id), FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE, FOREIGN KEY(intent_id, work_id) REFERENCES sandbox_reconciliations(intent_id, work_id) ON DELETE CASCADE)",
+        "DROP TABLE sandbox_bindings_v7_source",
+        "CREATE TRIGGER reconciliation_admitted_requires_binding_insert BEFORE INSERT ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        "CREATE TRIGGER reconciliation_admitted_requires_binding_update BEFORE UPDATE OF state ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        "CREATE TRIGGER reconciliation_binding_prevents_demotion BEFORE UPDATE OF state ON sandbox_reconciliations WHEN OLD.state = 'admitted' AND NEW.state != 'admitted' BEGIN SELECT RAISE(ABORT, 'admitted reconciliation is final'); END",
+        "CREATE TRIGGER sandbox_bindings_admit_reconciliation AFTER INSERT ON sandbox_bindings BEGIN UPDATE sandbox_reconciliations SET state = 'admitted', reason_code = NULL, updated_at = NEW.admitted_at WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id AND state = 'reconciling'; SELECT CASE WHEN changes() != 1 THEN RAISE(ABORT, 'binding requires reconciling owner') END; END",
+        "CREATE TRIGGER sandbox_bindings_no_update BEFORE UPDATE ON sandbox_bindings BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+        "CREATE TRIGGER sandbox_bindings_no_delete BEFORE DELETE ON sandbox_bindings WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+    ] {
+        sqlx::query(statement).execute(&pool).await.unwrap();
+    }
+    let legacy_digest = "c".repeat(64);
+    sqlx::query(
+        "INSERT INTO sandbox_bindings \
+         (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+          runtime_generation, effective_policy_version, effective_policy_sha256, \
+          image_evidence, binding_digest, admitted_at) \
+         VALUES (?, ?, 'legacy-workspace-id', 'dw-aaaaaaaaaaaaaaaa', \
+                 'legacy-sandbox-id', 'ds-aaaaaaaaaaaaaaaa', 'generation-1', 1, ?, ?, ?, ?)",
+    )
+    .bind(id.as_str())
+    .bind(&claimed.intent.id)
+    .bind("b".repeat(64))
+    .bind(IMAGE)
+    .bind(&legacy_digest)
+    .bind(Utc::now().to_rfc3339())
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("PRAGMA user_version = 6")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+
+    let upgraded = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        upgraded
+            .sandbox_binding(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .binding_digest,
+        legacy_digest
+    );
+    drop(upgraded);
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("PRAGMA user_version")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        7
+    );
+}
+
+struct ScriptBoundary {
+    inventories: VecDeque<Result<WorkSandboxInventory, ReconcileFailure>>,
+    workspace_result: Result<(), ReconcileFailure>,
+    sandbox_result: Result<(), ReconcileFailure>,
+    verified: Result<VerifiedRuntime, ReconcileFailure>,
+    workspace_requests: Vec<raw::CreateWorkspaceRequest>,
+    sandbox_requests: Vec<raw::CreateSandboxRequest>,
+}
+
+impl WorkSandboxBoundary for ScriptBoundary {
+    fn inventory(
+        &mut self,
+        _target: &WorkSandboxTarget,
+    ) -> impl std::future::Future<Output = Result<WorkSandboxInventory, ReconcileFailure>> + Send
+    {
+        let result = self.inventories.pop_front().unwrap();
+        async move { result }
+    }
+
+    fn create_workspace(
+        &mut self,
+        request: raw::CreateWorkspaceRequest,
+    ) -> impl std::future::Future<Output = Result<(), ReconcileFailure>> + Send {
+        self.workspace_requests.push(request);
+        let result = self.workspace_result.clone();
+        async move { result }
+    }
+
+    fn create_sandbox(
+        &mut self,
+        request: raw::CreateSandboxRequest,
+    ) -> impl std::future::Future<Output = Result<(), ReconcileFailure>> + Send {
+        self.sandbox_requests.push(request);
+        let result = self.sandbox_result.clone();
+        async move { result }
+    }
+
+    fn verify_runtime(
+        &mut self,
+        _target: &WorkSandboxTarget,
+    ) -> impl std::future::Future<Output = Result<VerifiedRuntime, ReconcileFailure>> + Send {
+        let result = self.verified.clone();
+        async move { result }
+    }
+}
+
+fn full_inventory(target: &WorkSandboxTarget) -> WorkSandboxInventory {
+    WorkSandboxInventory {
+        workspaces: vec![ObservedWorkspace {
+            id: "workspace-id".into(),
+            name: target.workspace_name.clone(),
+            labels: target.labels.clone(),
+            active: true,
+        }],
+        sandboxes: vec![ObservedSandbox {
+            id: "sandbox-id".into(),
+            name: target.sandbox_name.clone(),
+            workspace: target.workspace_name.clone(),
+            labels: target.labels.clone(),
+            image: target.image.clone(),
+            phase: raw::proto::SandboxPhase::Ready as i32,
+        }],
+    }
+}
+
+fn verified() -> VerifiedRuntime {
+    VerifiedRuntime {
+        sandbox_id: "sandbox-id".into(),
+        runtime_generation: "generation-1".into(),
+        policy_version: 1,
+        policy_hash: "b".repeat(64),
+    }
+}
+
+#[tokio::test]
+async fn unknown_create_outcome_keeps_attempt_and_inventory_resolves_the_retry() {
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work().await;
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).unwrap();
+    let mut uncertain = ScriptBoundary {
+        inventories: VecDeque::from([Ok(WorkSandboxInventory {
+            workspaces: vec![],
+            sandboxes: vec![],
+        })]),
+        workspace_result: Err(ReconcileFailure::Retryable(
+            "workspace_create_outcome_unknown",
+        )),
+        sandbox_result: Ok(()),
+        verified: Ok(verified()),
+        workspace_requests: vec![],
+        sandbox_requests: vec![],
+    };
+    assert_eq!(
+        reconcile_once(&store, &claimed, &mut uncertain)
+            .await
+            .unwrap(),
+        ReconcileOutcome::Retryable("workspace_create_outcome_unknown")
+    );
+    assert_eq!(
+        uncertain.workspace_requests[0].request_id,
+        claimed.attempt_id
+    );
+    assert_eq!(claim(&store, &id).await.attempt_id, claimed.attempt_id);
+
+    let inventory = full_inventory(&target);
+    let mut recovered = ScriptBoundary {
+        inventories: VecDeque::from([Ok(inventory.clone()), Ok(inventory)]),
+        workspace_result: Ok(()),
+        sandbox_result: Ok(()),
+        verified: Ok(verified()),
+        workspace_requests: vec![],
+        sandbox_requests: vec![],
+    };
+    assert!(matches!(
+        reconcile_once(&store, &claimed, &mut recovered)
+            .await
+            .unwrap(),
+        ReconcileOutcome::Bound(_)
+    ));
+    assert!(recovered.workspace_requests.is_empty());
+    assert!(recovered.sandbox_requests.is_empty());
+}
+
+#[tokio::test]
+async fn inventory_identity_drift_after_runtime_verification_fails_closed() {
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work().await;
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).unwrap();
+    let initial = full_inventory(&target);
+    let mut drifted = initial.clone();
+    drifted.workspaces[0].id = "replacement-workspace".into();
+    let mut boundary = ScriptBoundary {
+        inventories: VecDeque::from([Ok(initial), Ok(drifted)]),
+        workspace_result: Ok(()),
+        sandbox_result: Ok(()),
+        verified: Ok(verified()),
+        workspace_requests: vec![],
+        sandbox_requests: vec![],
+    };
+    assert!(matches!(
+        reconcile_once(&store, &claimed, &mut boundary).await,
+        Err(WorkStoreError::NeedsAttention)
+    ));
+    let reconciliation = store.sandbox_reconciliation(&id).await.unwrap().unwrap();
+    assert_eq!(
+        reconciliation.state,
+        SandboxReconciliationState::NeedsAttention
+    );
+    assert_eq!(
+        reconciliation.reason_code.as_deref(),
+        Some("runtime_changed")
+    );
 }

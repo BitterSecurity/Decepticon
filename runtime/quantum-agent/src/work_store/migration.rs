@@ -3,7 +3,18 @@ use uuid::Uuid;
 
 use super::{PinnedSandboxImage, Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
+
+const SANDBOX_BINDINGS_V7: &str = "CREATE TABLE sandbox_bindings (work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, workspace_id TEXT NOT NULL, workspace_name TEXT NOT NULL, sandbox_id TEXT NOT NULL UNIQUE, sandbox_name TEXT NOT NULL, runtime_generation TEXT NOT NULL, effective_policy_version INTEGER NOT NULL CHECK (effective_policy_version > 0), effective_policy_sha256 TEXT NOT NULL CHECK (length(effective_policy_sha256) = 64 AND effective_policy_sha256 NOT GLOB '*[^0-9a-f]*'), image_evidence TEXT, binding_digest TEXT NOT NULL UNIQUE CHECK ((length(binding_digest) = 64 AND binding_digest NOT GLOB '*[^0-9a-f]*') OR (length(binding_digest) = 52 AND binding_digest NOT GLOB '*[^a-z2-7]*')), admitted_at TEXT NOT NULL, UNIQUE(intent_id, work_id), FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE, FOREIGN KEY(intent_id, work_id) REFERENCES sandbox_reconciliations(intent_id, work_id) ON DELETE CASCADE)";
+
+const RECONCILIATION_TRIGGERS: &[&str] = &[
+    "CREATE TRIGGER reconciliation_admitted_requires_binding_insert BEFORE INSERT ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+    "CREATE TRIGGER reconciliation_admitted_requires_binding_update BEFORE UPDATE OF state ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+    "CREATE TRIGGER reconciliation_binding_prevents_demotion BEFORE UPDATE OF state ON sandbox_reconciliations WHEN OLD.state = 'admitted' AND NEW.state != 'admitted' BEGIN SELECT RAISE(ABORT, 'admitted reconciliation is final'); END",
+    "CREATE TRIGGER sandbox_bindings_admit_reconciliation AFTER INSERT ON sandbox_bindings BEGIN UPDATE sandbox_reconciliations SET state = 'admitted', reason_code = NULL, updated_at = NEW.admitted_at WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id AND state = 'reconciling'; SELECT CASE WHEN changes() != 1 THEN RAISE(ABORT, 'binding requires reconciling owner') END; END",
+    "CREATE TRIGGER sandbox_bindings_no_update BEFORE UPDATE ON sandbox_bindings BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+    "CREATE TRIGGER sandbox_bindings_no_delete BEFORE DELETE ON sandbox_bindings WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+];
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -20,6 +31,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
@@ -28,6 +40,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
@@ -35,26 +48,34 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         3 => {
             verify_drafts_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         4 => {
             verify_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         5 => {
             verify_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
+        }
+        6 => {
+            verify_v6(&mut transaction).await?;
+            migrate_v7(&mut transaction).await?;
         }
         SCHEMA_VERSION => {}
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
-    verify_v6(&mut transaction).await?;
+    verify_v7(&mut transaction).await?;
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await?;
@@ -142,6 +163,61 @@ async fn migrate_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
     sqlx::query("PRAGMA user_version = 6")
         .execute(&mut **transaction)
         .await?;
+    Ok(())
+}
+
+async fn migrate_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    for statement in [
+        "DROP TRIGGER reconciliation_admitted_requires_binding_insert",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_update",
+        "DROP TRIGGER reconciliation_binding_prevents_demotion",
+        "DROP TRIGGER sandbox_bindings_admit_reconciliation",
+        "DROP TRIGGER sandbox_bindings_no_update",
+        "DROP TRIGGER sandbox_bindings_no_delete",
+    ] {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
+    sqlx::query("ALTER TABLE sandbox_bindings RENAME TO sandbox_bindings_v6")
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query(SANDBOX_BINDINGS_V7)
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query(
+        "INSERT INTO sandbox_bindings \
+         (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+          runtime_generation, effective_policy_version, effective_policy_sha256, image_evidence, \
+          binding_digest, admitted_at) \
+         SELECT work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+          runtime_generation, effective_policy_version, effective_policy_sha256, image_evidence, \
+          binding_digest, admitted_at FROM sandbox_bindings_v6",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("DROP TABLE sandbox_bindings_v6")
+        .execute(&mut **transaction)
+        .await?;
+    for statement in RECONCILIATION_TRIGGERS.iter().copied() {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
+    sqlx::query("PRAGMA user_version = 7")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v6(transaction).await?;
+    let definition: Option<String> = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sandbox_bindings'",
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    if definition.as_deref() != Some(SANDBOX_BINDINGS_V7) {
+        return Err(WorkStoreError::InvalidStoredState(
+            "sandbox binding receipt constraint is invalid".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -243,7 +319,8 @@ async fn verify_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
          OR b.sandbox_name = '' OR b.runtime_generation = '' OR b.effective_policy_version <= 0 \
          OR length(b.effective_policy_sha256) != 64 \
          OR b.effective_policy_sha256 GLOB '*[^0-9a-f]*' \
-         OR length(b.binding_digest) != 64 OR b.binding_digest GLOB '*[^0-9a-f]*'",
+         OR NOT ((length(b.binding_digest) = 64 AND b.binding_digest NOT GLOB '*[^0-9a-f]*') \
+              OR (length(b.binding_digest) = 52 AND b.binding_digest NOT GLOB '*[^a-z2-7]*'))",
     )
     .fetch_one(&mut **transaction)
     .await?;

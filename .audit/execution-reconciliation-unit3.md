@@ -107,3 +107,39 @@ driver image digest.
 - Native Windows covers WorkStore transitions and request construction. The
   OpenShell Docker gateway live path remains a Linux integration boundary.
 
+## Implementation status
+
+Implemented in ordered TDD commits without HTTP, scheduler, daemon, tool, or
+Quantum dispatch wiring.
+
+- RED commit `ec0076a089d04d7341324d4f70dc4a58fb135225` added the public
+  WorkStore reconciliation contract. The focused test failed with 12 expected
+  missing-type and missing-method compiler errors.
+- The existing `sandbox_binding_digest` is a 52-character lowercase RFC 4648
+  base32 value, while schema v6 admitted only 64-character lowercase hex. The
+  measured incompatibility required schema v7. Its rebuild preserves legacy
+  v6 hex receipts, accepts exact `a-z2-7` base32 receipts, preserves both
+  composite foreign keys and restores the exact immutable/admission triggers.
+- Pending claims install one canonical UUID. Reconciling claims, including
+  reopened stores after an unknown create outcome, retain that UUID. No path
+  in this unit automatically requeues or rotates the attempt.
+- The raw authenticated OpenShell adapter drains all pagination tokens, rejects
+  repeats, and places the persisted UUID in both create request messages.
+
+Measured Linux verification at the implementation head before the GREEN
+commit:
+
+- `work_execution_reconciliation`: 6 passed, 0 failed.
+- Work reconciliation module tests: 3 passed, 0 failed.
+- Existing `work_execution_intent`: 14 passed, 0 failed.
+- Expiry-before-binding private regression: 1 passed, 0 failed.
+- Full `decepticon-quantum-runtime` package: 623 passed, 21 intentionally
+  ignored, 0 failed; all doctests passed.
+- Clippy for all targets with `-D warnings`: passed with no lint suppression.
+- `cargo fmt --check` and `git diff --check`: recorded after the final audit
+  update.
+
+The retained live OpenShell create/replay/bind/cleanup test was intentionally
+not run in this writer unit; the integrating operator owns it. Native Windows
+verification is likewise pending on the integrated exact head.
+
