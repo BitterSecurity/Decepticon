@@ -703,25 +703,32 @@ fn attempt_from_row(row: &SqliteRow) -> Result<QuantumAttempt> {
             "quantum attempt timestamp state is invalid".into(),
         ));
     }
+    let operation = QuantumAttemptOperation::parse(&row.try_get::<String, _>("operation")?)?;
+    let resume_value_sha256 = row
+        .try_get::<Option<String>, _>("resume_value_sha256")?
+        .map(|value| {
+            Sha256Digest::parse(&value).map_err(|_| {
+                WorkStoreError::InvalidStoredState("invalid resume value digest".into())
+            })
+        })
+        .transpose()?;
+    if operation != QuantumAttemptOperation::Resume && resume_value_sha256.is_some() {
+        return Err(WorkStoreError::InvalidStoredState(
+            "non-resume quantum attempt has a resume value".into(),
+        ));
+    }
     Ok(QuantumAttempt {
         id: row.try_get::<String, _>("id")?.parse()?,
         run_id: row.try_get::<String, _>("run_id")?.parse()?,
         ordinal: nonnegative_u64(row.try_get("ordinal")?, "quantum attempt ordinal")?,
-        operation: QuantumAttemptOperation::parse(&row.try_get::<String, _>("operation")?)?,
+        operation,
         request_id: row.try_get::<String, _>("request_id")?.parse()?,
         request_sha256: Sha256Digest::parse(&row.try_get::<String, _>("request_sha256")?).map_err(
             |_| WorkStoreError::InvalidStoredState("invalid quantum request digest".into()),
         )?,
         owner_process_id: row.try_get::<String, _>("owner_process_id")?.parse()?,
         resume_checkpoint,
-        resume_value_sha256: row
-            .try_get::<Option<String>, _>("resume_value_sha256")?
-            .map(|value| {
-                Sha256Digest::parse(&value).map_err(|_| {
-                    WorkStoreError::InvalidStoredState("invalid resume value digest".into())
-                })
-            })
-            .transpose()?,
+        resume_value_sha256,
         state,
         claimed_at,
         dispatched_at,
@@ -1324,17 +1331,10 @@ fn take_cancel_marker<'a>(
     Ok(event)
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
 enum AttemptSuccessor {
     Retry,
     Resume((String, String)),
     Forbidden,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct ValidatedAttemptLifecycle {
-    successor: AttemptSuccessor,
-    selected_checkpoint: Option<(String, String)>,
 }
 
 fn validate_attempt_lifecycle(
@@ -1342,7 +1342,7 @@ fn validate_attempt_lifecycle(
     attempt: &QuantumAttempt,
     events: &[QuantumEvent],
     is_latest: bool,
-) -> Result<ValidatedAttemptLifecycle> {
+) -> Result<AttemptSuccessor> {
     let mut index = 0;
     let claimed = take_lifecycle_event(events, &mut index, QuantumEventKind::AttemptClaimed)?;
     if claimed.payload
@@ -1363,10 +1363,7 @@ fn validate_attempt_lifecycle(
                 "claimed quantum attempt has extra events",
             ));
         }
-        return Ok(ValidatedAttemptLifecycle {
-            successor: AttemptSuccessor::Forbidden,
-            selected_checkpoint: None,
-        });
+        return Ok(AttemptSuccessor::Forbidden);
     }
     if attempt.state == QuantumAttemptState::FailedBeforeDispatch {
         let failed =
@@ -1393,13 +1390,10 @@ fn validate_attempt_lifecycle(
                 "quantum pre-dispatch lifecycle has extra events",
             ));
         }
-        return Ok(ValidatedAttemptLifecycle {
-            successor: if closed {
-                AttemptSuccessor::Forbidden
-            } else {
-                AttemptSuccessor::Retry
-            },
-            selected_checkpoint: None,
+        return Ok(if closed {
+            AttemptSuccessor::Forbidden
+        } else {
+            AttemptSuccessor::Retry
         });
     }
 
@@ -1506,16 +1500,12 @@ fn validate_attempt_lifecycle(
     let successor = if attempt.state == QuantumAttemptState::Paused && !paused_closed {
         AttemptSuccessor::Resume(
             selected_checkpoint
-                .clone()
                 .ok_or_else(|| invalid_lifecycle("quantum pause checkpoint is missing"))?,
         )
     } else {
         AttemptSuccessor::Forbidden
     };
-    Ok(ValidatedAttemptLifecycle {
-        successor,
-        selected_checkpoint,
-    })
+    Ok(successor)
 }
 
 pub(super) async fn verify_stored_quantum_ledger(
@@ -1605,7 +1595,7 @@ async fn verify_quantum_run_ledger(
         ));
     }
     let mut event_index = 0;
-    let mut validated_attempts: Vec<ValidatedAttemptLifecycle> = Vec::with_capacity(attempts.len());
+    let mut attempt_successors: Vec<AttemptSuccessor> = Vec::with_capacity(attempts.len());
     for (attempt_index, attempt) in attempts.iter().enumerate() {
         let first = event_index;
         while events
@@ -1630,8 +1620,8 @@ async fn verify_quantum_run_ledger(
                 return Err(invalid_lifecycle("first quantum attempt is not Start"));
             }
         } else {
-            let predecessor = &validated_attempts[attempt_index - 1];
-            let valid = match (&predecessor.successor, attempt.operation) {
+            let predecessor = &attempt_successors[attempt_index - 1];
+            let valid = match (predecessor, attempt.operation) {
                 (AttemptSuccessor::Retry, QuantumAttemptOperation::Retry) => true,
                 (AttemptSuccessor::Resume(selected), QuantumAttemptOperation::Resume) => {
                     attempt.resume_checkpoint.as_ref() == Some(selected)
@@ -1644,7 +1634,7 @@ async fn verify_quantum_run_ledger(
                 ));
             }
         }
-        validated_attempts.push(lifecycle);
+        attempt_successors.push(lifecycle);
     }
     if event_index != events.len() {
         return Err(invalid_lifecycle(
@@ -1681,10 +1671,14 @@ async fn verify_quantum_run_ledger(
         ));
     }
     if run.state == QuantumRunState::Paused {
-        let selected = validated_attempts
-            .last()
-            .and_then(|validated| validated.selected_checkpoint.as_ref())
-            .ok_or_else(|| invalid_lifecycle("paused quantum run has no selected checkpoint"))?;
+        let selected = match attempt_successors.last() {
+            Some(AttemptSuccessor::Resume(selected)) => selected,
+            _ => {
+                return Err(invalid_lifecycle(
+                    "paused quantum run has no selected checkpoint",
+                ));
+            }
+        };
         if run.resume_checkpoint.as_ref() != Some(selected) {
             return Err(invalid_lifecycle(
                 "paused quantum run pointer differs from its pause event",
@@ -2936,6 +2930,34 @@ mod tests {
              BEGIN SELECT RAISE(ABORT, 'quantum attempt identity is immutable'); END",
         )
         .execute(&store.pool)
+        .await
+        .unwrap();
+    }
+
+    async fn corrupt_resume_value(store: &WorkStore, attempt_id: &QuantumAttemptId, digest: &str) {
+        let mut connection = store.pool.acquire().await.unwrap();
+        sqlx::query("PRAGMA ignore_check_constraints = ON")
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        sqlx::query("DROP TRIGGER quantum_attempts_immutable_identity")
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE quantum_run_attempts SET resume_value_sha256 = ? WHERE id = ?")
+            .bind(digest)
+            .bind(attempt_id.to_string())
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        sqlx::query(
+            "CREATE TRIGGER quantum_attempts_immutable_identity BEFORE UPDATE OF \
+             id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+             claim_token_sha256, resume_checkpoint_namespace, resume_checkpoint_id, \
+             resume_value_sha256, claimed_at ON quantum_run_attempts \
+             BEGIN SELECT RAISE(ABORT, 'quantum attempt identity is immutable'); END",
+        )
+        .execute(&mut *connection)
         .await
         .unwrap();
     }
@@ -4570,14 +4592,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        allow_attempt_mutation(&start_fixture.store).await;
-        sqlx::query("UPDATE quantum_run_attempts SET resume_value_sha256 = ? WHERE id = ?")
-            .bind("aa".repeat(32))
-            .bind(start.attempt_id.to_string())
-            .execute(&start_fixture.store.pool)
-            .await
-            .unwrap();
-        restore_attempt_immutability(&start_fixture.store).await;
+        corrupt_resume_value(&start_fixture.store, &start.attempt_id, &"aa".repeat(32)).await;
         accepted.push(reopen_accepts(start_fixture).await);
 
         let retry_fixture = fixture().await;
@@ -4619,14 +4634,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        allow_attempt_mutation(&retry_fixture.store).await;
-        sqlx::query("UPDATE quantum_run_attempts SET resume_value_sha256 = ? WHERE id = ?")
-            .bind("bb".repeat(32))
-            .bind(retry.attempt_id.to_string())
-            .execute(&retry_fixture.store.pool)
-            .await
-            .unwrap();
-        restore_attempt_immutability(&retry_fixture.store).await;
+        corrupt_resume_value(&retry_fixture.store, &retry.attempt_id, &"bb".repeat(32)).await;
         accepted.push(reopen_accepts(retry_fixture).await);
 
         assert_eq!(accepted, [false, false]);
