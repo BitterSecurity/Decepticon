@@ -5,7 +5,9 @@ use openshell_sdk::{OpenShellClient, raw};
 use raw::proto::sandbox::v1::SandboxPolicy;
 use serde_json::Value;
 
-use super::admission::{VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime};
+use super::admission::{
+    LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime,
+};
 use super::policy::compiled_to_proto;
 use super::roe::{PolicyOptions, compile_openshell_policy, sandbox_binding_digest};
 use crate::work_store::{
@@ -605,6 +607,21 @@ mod tests {
     use raw::proto::SandboxPhase;
     use sha2::{Digest, Sha256};
     use std::str::FromStr;
+
+    #[test]
+    fn gateway_rpc_failures_remain_typed_retryable_reconciliation_failures() {
+        for status in [
+            tonic::Status::deadline_exceeded("Deadline expired before operation could complete"),
+            tonic::Status::unauthenticated(
+                "request does not have valid authentication credentials",
+            ),
+        ] {
+            assert_eq!(
+                runtime_failure(LiveRuntimeError::from_status(status)),
+                ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
+            );
+        }
+    }
 
     fn claim() -> SandboxReconciliationClaim {
         let roe_document = br#"{"engagement_name":"work-00000000-0000-4000-8000-000000000071","machine_enforcement":{"in_scope":["example.test"],"out_of_scope":[],"authorized_windows":[["2026-12-20T00:00:00Z","2026-12-22T00:00:00Z"]],"blackout_windows":[]}}"#.to_vec();
