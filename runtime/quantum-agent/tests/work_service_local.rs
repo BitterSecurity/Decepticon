@@ -7,18 +7,23 @@ use std::{
     time::Duration,
 };
 
+use chrono::{Duration as ChronoDuration, Utc};
 use decepticon_quantum_runtime::{
     work_service::{
-        self, FirstMessageView, IntakeStatusView, IntakeTurnView, RoeApprovalView,
-        RoeCandidateView, WorkDraftView, WorkView,
+        self, ExecutionIntentView, FirstMessageView, IntakeStatusView, IntakeTurnView,
+        RoeApprovalView, RoeCandidateView, WorkDraftView, WorkView,
     },
-    work_store::WorkStore,
+    work_store::{
+        ApprovalPreview, ExpectedTurn, PinnedSandboxImage, ScopeDraft, StartExecution, WorkId,
+        WorkStore,
+    },
 };
 use reqwest::{Client, StatusCode};
 use serde_json::json;
 use tokio::task::JoinHandle;
 
 const SECRET: [u8; 32] = [0x42; 32];
+const SANDBOX_IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 async fn serve(home: &Path) -> (String, JoinHandle<()>) {
     let store = WorkStore::open(home).await.expect("open work store");
@@ -32,6 +37,324 @@ async fn serve(home: &Path) -> (String, JoinHandle<()>) {
             .expect("serve work protocol");
     });
     (url, task)
+}
+
+async fn serve_with_execution_image(
+    store: WorkStore,
+    image: PinnedSandboxImage,
+) -> (String, JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("bind loopback");
+    let url = format!("http://{}", listener.local_addr().expect("address"));
+    let task = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            work_service::router_with_execution_image(store, SECRET, image),
+        )
+        .await
+        .expect("serve configured work protocol");
+    });
+    (url, task)
+}
+
+struct ApprovedExecution {
+    store: WorkStore,
+    work_id: WorkId,
+    request: StartExecution,
+}
+
+async fn approved_execution(home: &Path, live: bool) -> ApprovedExecution {
+    let store = WorkStore::open(home).await.unwrap();
+    let work = store
+        .create_from_first_message("execution-work", "Assess execution.test")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let turn = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .complete_intake_turn(&turn, "Review execution scope")
+        .await
+        .unwrap();
+    let now = Utc::now();
+    let (window_start, window_end) = if live {
+        (
+            now - ChronoDuration::hours(1),
+            now + ChronoDuration::hours(1),
+        )
+    } else {
+        (
+            now - ChronoDuration::hours(2),
+            now - ChronoDuration::hours(1),
+        )
+    };
+    let candidate = store
+        .propose_roe_draft(
+            &work.id,
+            &ScopeDraft {
+                client: "Synthetic client".into(),
+                authorization_reference: "AUTH-HTTP-1".into(),
+                start_date: (now - ChronoDuration::days(1)).date_naive().to_string(),
+                end_date: (now + ChronoDuration::days(1)).date_naive().to_string(),
+                testing_window: "UTC".into(),
+                engagement_type: "external".into(),
+                in_scope: vec!["execution.test".into()],
+                out_of_scope: vec![],
+                authorized_windows: vec![[window_start.to_rfc3339(), window_end.to_rfc3339()]],
+                prohibited_actions: vec![],
+                permitted_actions: vec![],
+            },
+            &ExpectedTurn {
+                id: turn.id,
+                sequence: turn.sequence,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    let approval = store
+        .approve_roe(
+            &work.id,
+            &ApprovalPreview {
+                candidate_id: candidate.id.clone(),
+                candidate_version: candidate.version,
+                turn_id: candidate.turn_id.clone(),
+                turn_sequence: candidate.turn_sequence,
+                document_sha256: candidate.document_sha256.clone(),
+                policy_sha256: candidate.policy_sha256.clone(),
+            },
+            "00000000-0000-4000-8000-000000000061",
+        )
+        .await
+        .unwrap();
+    ApprovedExecution {
+        store,
+        work_id: work.id,
+        request: StartExecution {
+            client_request_id: "start-http-execution".into(),
+            expected_candidate_id: candidate.id,
+            expected_candidate_version: candidate.version,
+            expected_turn_id: candidate.turn_id,
+            expected_turn_sequence: candidate.turn_sequence,
+            expected_operator_action_id: approval.operator_action_id,
+            expected_roe_sha256: candidate.document_sha256,
+            expected_policy_sha256: candidate.policy_sha256,
+        },
+    }
+}
+
+#[tokio::test]
+async fn execution_intent_http_is_authenticated_configured_and_idempotent() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let image = PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap();
+    let (url, server) = serve_with_execution_image(store.clone(), image).await;
+    let endpoint = format!("{url}/v1/works/{}/execution-intents", work_id.as_str());
+
+    let denied = Client::new()
+        .post(&endpoint)
+        .json(&json!({"unexpected": true}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    assert!(store.execution_intent(&work_id).await.unwrap().is_none());
+
+    let unknown = client()
+        .post(&endpoint)
+        .json(&json!({
+            "client_request_id": request.client_request_id,
+            "expected_candidate_id": request.expected_candidate_id,
+            "expected_candidate_version": request.expected_candidate_version,
+            "expected_turn_id": request.expected_turn_id,
+            "expected_turn_sequence": request.expected_turn_sequence,
+            "expected_operator_action_id": request.expected_operator_action_id,
+            "expected_roe_sha256": request.expected_roe_sha256,
+            "expected_policy_sha256": request.expected_policy_sha256,
+            "sandbox_image": SANDBOX_IMAGE
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert!(!unknown.status().is_success());
+    assert!(store.execution_intent(&work_id).await.unwrap().is_none());
+
+    let created_response = client()
+        .post(&endpoint)
+        .json(&request)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(created_response.status(), StatusCode::OK);
+    let created_json: serde_json::Value = created_response.json().await.unwrap();
+    assert!(created_json.get("owner_nonce").is_none());
+    let created: ExecutionIntentView = serde_json::from_value(created_json).unwrap();
+    assert_eq!(created.work_id, work_id.as_str());
+    assert_eq!(created.client_request_id, request.client_request_id);
+    assert_eq!(created.candidate_id, request.expected_candidate_id);
+    assert_eq!(
+        created.candidate_version,
+        request.expected_candidate_version
+    );
+    assert_eq!(created.turn_id, request.expected_turn_id);
+    assert_eq!(created.turn_sequence, request.expected_turn_sequence);
+    assert_eq!(
+        created.operator_action_id,
+        request.expected_operator_action_id
+    );
+    assert_eq!(created.roe_sha256, request.expected_roe_sha256);
+    assert_eq!(created.policy_sha256, request.expected_policy_sha256);
+    assert_eq!(created.sandbox_image, SANDBOX_IMAGE);
+
+    let replayed: ExecutionIntentView = client()
+        .post(&endpoint)
+        .json(&request)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(replayed, created);
+
+    let mut changed = request.clone();
+    changed.client_request_id = "changed-start-http-execution".into();
+    assert_eq!(
+        client()
+            .post(&endpoint)
+            .json(&changed)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    server.abort();
+
+    let reconciliation_before = store.sandbox_reconciliation(&work_id).await.unwrap();
+    let (url, unconfigured) = serve(home.path()).await;
+    let current: ExecutionIntentView = client()
+        .get(format!(
+            "{url}/v1/works/{}/execution-intents/current",
+            work_id.as_str()
+        ))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(current, created);
+    assert_eq!(
+        store.sandbox_reconciliation(&work_id).await.unwrap(),
+        reconciliation_before
+    );
+    unconfigured.abort();
+}
+
+#[tokio::test]
+async fn execution_intent_http_fails_closed_without_configuration_or_live_authorization() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let (url, server) = serve(home.path()).await;
+    let endpoint = format!("{url}/v1/works/{}/execution-intents", work_id.as_str());
+    let unavailable = client()
+        .post(&endpoint)
+        .json(&request)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unavailable.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        unavailable.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "execution_not_configured"})
+    );
+    assert!(store.execution_intent(&work_id).await.unwrap().is_none());
+    assert!(
+        store
+            .sandbox_reconciliation(&work_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        client()
+            .get(format!("{endpoint}/current"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    server.abort();
+
+    let expired_home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store: expired_store,
+        work_id: expired_id,
+        request: expired_request,
+    } = approved_execution(expired_home.path(), false).await;
+    let (url, expired_server) = serve_with_execution_image(
+        expired_store.clone(),
+        PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+    )
+    .await;
+    let response = client()
+        .post(format!(
+            "{url}/v1/works/{}/execution-intents",
+            expired_id.as_str()
+        ))
+        .json(&expired_request)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "authorization_not_live"})
+    );
+    assert!(
+        expired_store
+            .execution_intent(&expired_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    expired_server.abort();
+}
+
+#[test]
+fn binary_rejects_nonempty_invalid_execution_image_configuration() {
+    let home = tempfile::tempdir().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .env("DECEPTICON_OPENSHELL_IMAGE", "latest")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("DECEPTICON_OPENSHELL_IMAGE"));
 }
 
 #[tokio::test]
