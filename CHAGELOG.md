@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- test\(benchmark\): establish whole-product Stage 0 baseline ([PR #1704](https://github.com/BitterSecurity/Decepticon/pull/1704)).
 - fix\(cli\): keep restored question closed after resume ([PR #1702](https://github.com/BitterSecurity/Decepticon/pull/1702)).
 - fix\(opplan\): bind admitted OpenShell runs ([PR #1700](https://github.com/BitterSecurity/Decepticon/pull/1700)).
 - feat\(backup\): add Rust offline inspect parity ([PR #1698](https://github.com/BitterSecurity/Decepticon/pull/1698)).
