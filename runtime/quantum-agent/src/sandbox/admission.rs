@@ -621,6 +621,23 @@ mod tests {
     }
 
     #[test]
+    fn completed_runtime_is_a_successful_admission_snapshot() {
+        let (mut completed, config, status, policy) = fixture();
+        completed.status.as_mut().expect("status").phase = SandboxPhase::Completed as i32;
+
+        verify_runtime_snapshot(
+            &completed,
+            &config,
+            &status,
+            &completed,
+            "default",
+            "full-binding",
+            &policy,
+        )
+        .expect("completed OpenShell runtime is successful");
+    }
+
+    #[test]
     fn missing_ack_and_runtime_change_fail_closed() {
         let (before, config, mut status, policy) = fixture();
         status.revision.as_mut().expect("revision").status = PolicyStatus::Pending as i32;
