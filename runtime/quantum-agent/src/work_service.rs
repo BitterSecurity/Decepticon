@@ -5,7 +5,7 @@ use std::{str::FromStr, sync::Arc};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
-    extract::{DefaultBodyLimit, Path, Query, State},
+    extract::{DefaultBodyLimit, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode},
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response},
@@ -550,8 +550,11 @@ async fn roe_approval(
 async fn create_execution_intent(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
-    Json(body): Json<StartExecution>,
+    body: Result<Json<StartExecution>, JsonRejection>,
 ) -> ApiResult<Json<ExecutionIntentView>> {
+    let Json(body) = body.map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_input"))?;
+    let work_id = parse_id(&id)?;
+    found(state.store.get(&work_id).await.map_err(store_error)?)?;
     let sandbox_image = state
         .sandbox_image
         .as_ref()
@@ -559,7 +562,7 @@ async fn create_execution_intent(
     Ok(Json(
         state
             .store
-            .claim_execution_intent(&parse_id(&id)?, &body, sandbox_image)
+            .claim_execution_intent(&work_id, &body, sandbox_image)
             .await
             .map_err(store_error)?
             .into(),
