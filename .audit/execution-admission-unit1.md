@@ -56,6 +56,13 @@ work_store: 21 passed; 0 failed
 work_roe: 7 passed; 0 failed
 ```
 
+The final exact-head package gate also passed with 488 library tests, 16 intentional environment-dependent ignores, and every binary, integration, and documentation test green:
+
+```text
+bash scripts/dev-rust.sh test -p decepticon-quantum-runtime
+exit 0
+```
+
 The private production-path clock tests passed:
 
 ```text
