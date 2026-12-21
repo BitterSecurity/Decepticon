@@ -130,6 +130,16 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
     .await
     .unwrap();
     assert!(!checkpoint_schema.contains("UNIQUE(run_id, checkpoint_namespace, checkpoint_id)"));
+    for component in [
+        "checkpoint_namespace",
+        "checkpoint_id",
+        "parent_checkpoint_namespace",
+        "parent_checkpoint_id",
+    ] {
+        assert!(checkpoint_schema.contains(&format!(
+            "length(CAST({component} AS BLOB)) BETWEEN 1 AND 512"
+        )));
+    }
 }
 
 #[tokio::test]
