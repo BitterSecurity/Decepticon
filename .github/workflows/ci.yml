@@ -122,6 +122,9 @@ jobs:
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'
+              - 'runtime/sandbox-scanner/Cargo.toml'
+              - 'runtime/sandbox-scanner/Cargo.lock'
+              - 'runtime/sandbox-scanner/src/**'
               # Skills no longer ship in the sandbox image — they live under
               # packages/decepticon/src/decepticon/skills and are read
               # in-process by the langgraph service (see
