@@ -1,17 +1,18 @@
 use chrono::{Duration, Utc};
 use decepticon_quantum_runtime::sandbox::admission::VerifiedRuntime;
 use decepticon_quantum_runtime::sandbox::work_reconciliation::{
-    ObservedSandbox, ObservedWorkspace, ReconcileFailure, ReconcileOutcome, WorkSandboxBoundary,
-    WorkSandboxInventory, WorkSandboxTarget, reconcile_once,
+    ObservedSandbox, ObservedWorkspace, OpenShellWorkBoundary, ReconcileFailure, ReconcileOutcome,
+    WorkSandboxBoundary, WorkSandboxInventory, WorkSandboxTarget, reconcile_once,
 };
 use decepticon_quantum_runtime::work_store::{
-    ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBindingInput,
-    SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft, StartExecution,
-    WorkId, WorkStore, WorkStoreError,
+    ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBinding,
+    SandboxBindingInput, SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft,
+    StartExecution, WorkId, WorkStore, WorkStoreError,
 };
-use openshell_sdk::raw;
+use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient, raw};
 use sqlx::SqlitePool;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::time::{Duration as StdDuration, Instant};
 
 const IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -42,6 +43,10 @@ struct PendingWork {
 }
 
 async fn pending_work() -> PendingWork {
+    pending_work_with_image(IMAGE).await
+}
+
+async fn pending_work_with_image(sandbox_image: &str) -> PendingWork {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
     let work = store
@@ -98,7 +103,7 @@ async fn pending_work() -> PendingWork {
                 expected_roe_sha256: candidate.document_sha256,
                 expected_policy_sha256: candidate.policy_sha256,
             },
-            &PinnedSandboxImage::parse(IMAGE).unwrap(),
+            &PinnedSandboxImage::parse(sandbox_image).unwrap(),
         )
         .await
         .unwrap();
@@ -479,5 +484,202 @@ async fn inventory_identity_drift_after_runtime_verification_fails_closed() {
     assert_eq!(
         reconciliation.reason_code.as_deref(),
         Some("runtime_changed")
+    );
+}
+
+fn owns_labels(observed: &HashMap<String, String>, target: &WorkSandboxTarget) -> bool {
+    target
+        .labels
+        .iter()
+        .all(|(key, value)| observed.get(key) == Some(value))
+}
+
+async fn cleanup_live_owned(
+    client: &OpenShellClient,
+    target: &WorkSandboxTarget,
+    binding: Option<&SandboxBinding>,
+) -> Result<(), String> {
+    let mut boundary = OpenShellWorkBoundary::new(client);
+    let inventory = boundary
+        .inventory(target)
+        .await
+        .map_err(|error| format!("cleanup inventory failed: {error:?}"))?;
+    let matching = inventory
+        .workspaces
+        .iter()
+        .filter(|workspace| workspace.name == target.workspace_name)
+        .collect::<Vec<_>>();
+    if matching.is_empty() {
+        return Ok(());
+    }
+    if matching.len() != 1 || !owns_labels(&matching[0].labels, target) {
+        return Err("cleanup refused a foreign or duplicate workspace".into());
+    }
+    if inventory.sandboxes.len() > 1 {
+        return Err("cleanup refused duplicate sandboxes".into());
+    }
+    if let Some(sandbox) = inventory.sandboxes.first() {
+        if sandbox.name != target.sandbox_name
+            || !owns_labels(&sandbox.labels, target)
+            || binding.is_some_and(|binding| binding.sandbox_id != sandbox.id)
+        {
+            return Err("cleanup refused a foreign sandbox".into());
+        }
+        let scoped = client.workspace(&target.workspace_name);
+        let deletion = scoped
+            .delete_sandbox(
+                &target.sandbox_name,
+                DeleteOptions {
+                    allow_missing: true,
+                },
+            )
+            .await
+            .map_err(|error| format!("owned sandbox deletion failed: {error}"))?;
+        scoped
+            .wait_deleted(
+                &target.sandbox_name,
+                StdDuration::from_secs(120),
+                deletion.sandbox_id.as_deref(),
+            )
+            .await
+            .map_err(|error| format!("owned sandbox deletion wait failed: {error}"))?;
+    }
+    client
+        .delete_workspace(
+            &target.workspace_name,
+            DeleteOptions {
+                allow_missing: true,
+            },
+        )
+        .await
+        .map_err(|error| format!("owned workspace deletion failed: {error}"))?;
+    let deadline = Instant::now() + StdDuration::from_secs(120);
+    loop {
+        let mut boundary = OpenShellWorkBoundary::new(client);
+        let inventory = boundary
+            .inventory(target)
+            .await
+            .map_err(|error| format!("final cleanup inventory failed: {error:?}"))?;
+        if inventory
+            .workspaces
+            .iter()
+            .all(|workspace| workspace.name != target.workspace_name)
+            && inventory.sandboxes.is_empty()
+        {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err("owned inventory was not empty before cleanup timeout".into());
+        }
+        tokio::time::sleep(StdDuration::from_millis(500)).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
+async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() {
+    assert_eq!(
+        std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
+        Ok("1"),
+        "set DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST=1"
+    );
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .expect("connect retained OpenShell gateway");
+    let mut grpc = client
+        .raw_grpc_fresh()
+        .await
+        .expect("authenticated gateway client");
+    let gateway = grpc
+        .get_gateway_info(raw::proto::GetGatewayInfoRequest {})
+        .await
+        .expect("gateway identity")
+        .into_inner();
+    assert_eq!(gateway.gateway_version, "0.1.12");
+    assert!(gateway.compute_drivers.iter().any(|driver| {
+        driver.name == "docker"
+            && driver
+                .capabilities
+                .as_ref()
+                .is_some_and(|capabilities| capabilities.driver_version == "0.1.12")
+    }));
+
+    let PendingWork {
+        home: _home,
+        store,
+        id,
+    } = pending_work_with_image(&image).await;
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).expect("live target");
+    let mut initial_boundary = OpenShellWorkBoundary::new(&client);
+    let initial = initial_boundary
+        .inventory(&target)
+        .await
+        .expect("initial inventory");
+    assert!(
+        initial
+            .workspaces
+            .iter()
+            .all(|workspace| workspace.name != target.workspace_name),
+        "deterministic live workspace already exists"
+    );
+    assert!(initial.sandboxes.is_empty());
+
+    let started = Instant::now();
+    let result: Result<SandboxBinding, String> = async {
+        let deadline = Instant::now() + StdDuration::from_secs(180);
+        let binding = loop {
+            let mut boundary = OpenShellWorkBoundary::new(&client);
+            match reconcile_once(&store, &claimed, &mut boundary).await {
+                Ok(ReconcileOutcome::Bound(binding)) => break *binding,
+                Ok(ReconcileOutcome::Retryable(_)) if Instant::now() < deadline => {
+                    tokio::time::sleep(StdDuration::from_millis(500)).await;
+                }
+                Ok(ReconcileOutcome::Retryable(reason)) => {
+                    return Err(format!("live reconciliation timed out after {reason}"));
+                }
+                Err(error) => return Err(format!("live reconciliation failed: {error}")),
+            }
+        };
+        match store
+            .claim_sandbox_reconciliation(&id)
+            .await
+            .map_err(|error| format!("admitted replay failed: {error}"))?
+        {
+            SandboxReconciliationClaimOutcome::Admitted(replayed) if replayed == binding => {}
+            other => return Err(format!("admitted replay changed binding: {other:?}")),
+        }
+        let mut after_boundary = OpenShellWorkBoundary::new(&client);
+        let after = after_boundary
+            .inventory(&target)
+            .await
+            .map_err(|error| format!("bound inventory failed: {error:?}"))?;
+        if after.workspaces.len() != 1
+            || after.sandboxes.len() != 1
+            || after.workspaces[0].id != binding.workspace_id
+            || after.sandboxes[0].id != binding.sandbox_id
+        {
+            return Err("admitted replay changed owned inventory".into());
+        }
+        Ok(binding)
+    }
+    .await;
+
+    let cleanup = cleanup_live_owned(&client, &target, result.as_ref().ok()).await;
+    if let Err(error) = cleanup {
+        panic!("live cleanup failed after {result:?}: {error}");
+    }
+    let binding = result.expect("live create, verify, bind and replay");
+    println!(
+        "live reconciliation workspace={} workspace_id={} sandbox={} sandbox_id={} elapsed_ms={} final_owned_inventory=0",
+        binding.workspace_name,
+        binding.workspace_id,
+        binding.sandbox_name,
+        binding.sandbox_id,
+        started.elapsed().as_millis()
     );
 }
