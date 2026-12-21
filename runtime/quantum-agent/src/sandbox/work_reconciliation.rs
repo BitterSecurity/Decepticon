@@ -6,7 +6,7 @@ use raw::proto::sandbox::v1::SandboxPolicy;
 use serde_json::Value;
 
 use super::admission::{
-    LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime,
+    LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime_typed,
 };
 use super::policy::compiled_to_proto;
 use super::roe::{PolicyOptions, compile_openshell_policy, sandbox_binding_digest};
@@ -442,6 +442,20 @@ fn status_failure(status: tonic::Status) -> ReconcileFailure {
     }
 }
 
+fn runtime_failure(error: LiveRuntimeError) -> ReconcileFailure {
+    match error {
+        LiveRuntimeError::GatewayUnavailable => {
+            ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
+        }
+        LiveRuntimeError::NotReady => {
+            ReconcileFailure::Retryable(ReconcileRetryReason::SandboxNotReady)
+        }
+        LiveRuntimeError::ObservationMismatch(_) => {
+            ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
+        }
+    }
+}
+
 fn accept_page_token(seen: &mut HashSet<String>, current: &str) -> Result<(), ReconcileFailure> {
     if seen.insert(current.to_owned()) {
         Ok(())
@@ -580,7 +594,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         &mut self,
         target: &WorkSandboxTarget,
     ) -> Result<VerifiedRuntime, ReconcileFailure> {
-        verify_live_runtime(
+        verify_live_runtime_typed(
             self.client,
             &target.sandbox_name,
             &target.workspace_name,
@@ -588,15 +602,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
             &target.compiled_policy,
         )
         .await
-        .map_err(|error| {
-            if error.contains("not ready") || error.contains("missing") {
-                ReconcileFailure::Retryable(ReconcileRetryReason::SandboxNotReady)
-            } else if error.contains("timed out") || error.contains("unavailable") {
-                ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
-            } else {
-                ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
-            }
-        })
+        .map_err(runtime_failure)
     }
 }
 
@@ -621,6 +627,12 @@ mod tests {
                 ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
             );
         }
+        assert_eq!(
+            runtime_failure(LiveRuntimeError::ObservationMismatch(
+                "effective policy mismatch".into(),
+            )),
+            ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
+        );
     }
 
     fn claim() -> SandboxReconciliationClaim {

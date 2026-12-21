@@ -59,6 +59,31 @@ pub struct VerifiedRuntime {
     pub policy_hash: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum LiveRuntimeError {
+    GatewayUnavailable,
+    NotReady,
+    ObservationMismatch(String),
+}
+
+impl LiveRuntimeError {
+    pub(crate) fn from_status(_status: tonic::Status) -> Self {
+        Self::GatewayUnavailable
+    }
+}
+
+impl std::fmt::Display for LiveRuntimeError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::GatewayUnavailable => {
+                formatter.write_str("OpenShell policy observation unavailable")
+            }
+            Self::NotReady => formatter.write_str("OpenShell sandbox is not ready"),
+            Self::ObservationMismatch(message) => formatter.write_str(message),
+        }
+    }
+}
+
 fn generation(status: &raw::proto::SandboxStatus) -> Result<String, String> {
     let started_ms = status
         .main_process_started_time
@@ -252,29 +277,29 @@ fn verify_runtime_snapshot_with_evidence(
     })
 }
 
-async fn bounded<T, E: std::fmt::Display>(
-    future: impl std::future::Future<Output = Result<T, E>>,
-) -> Result<T, String> {
+async fn bounded<T>(
+    future: impl std::future::Future<Output = Result<T, tonic::Status>>,
+) -> Result<T, LiveRuntimeError> {
     tokio::time::timeout(RPC_TIMEOUT, future)
         .await
-        .map_err(|_| "OpenShell policy observation timed out".to_string())?
-        .map_err(|error| format!("OpenShell policy observation failed: {error}"))
+        .map_err(|_| LiveRuntimeError::GatewayUnavailable)?
+        .map_err(LiveRuntimeError::from_status)
 }
 
 /// Use the SDK's authenticated raw gRPC client because the curated SDK
 /// surface does not expose effective-policy or loaded-ACK reads.
-pub async fn verify_live_runtime(
+pub(crate) async fn verify_live_runtime_typed(
     client: &OpenShellClient,
     name: &str,
     workspace: &str,
     binding_digest: &str,
     compiled_policy: &SandboxPolicy,
-) -> Result<VerifiedRuntime, String> {
+) -> Result<VerifiedRuntime, LiveRuntimeError> {
     let selector = || Some(raw::proto::workspace_selector(workspace));
     let mut grpc = client
         .raw_grpc_fresh()
         .await
-        .map_err(|_| "OpenShell policy observation authentication unavailable".to_string())?;
+        .map_err(|_| LiveRuntimeError::GatewayUnavailable)?;
     let gateway_before = bounded(grpc.get_gateway_info(GetGatewayInfoRequest {}))
         .await?
         .into_inner();
@@ -287,8 +312,15 @@ pub async fn verify_live_runtime(
         .await?
         .into_inner()
         .sandbox
-        .ok_or("OpenShell sandbox is missing")?;
-    identity(&before, workspace, binding_digest)?;
+        .ok_or(LiveRuntimeError::NotReady)?;
+    if before
+        .status
+        .as_ref()
+        .is_some_and(|status| !sandbox_phase_is_successful(status.phase))
+    {
+        return Err(LiveRuntimeError::NotReady);
+    }
+    identity(&before, workspace, binding_digest).map_err(LiveRuntimeError::ObservationMismatch)?;
     let config = bounded(grpc.get_sandbox_config(GetSandboxConfigRequest {
         workspace_scope: selector(),
         name: name.into(),
@@ -297,15 +329,17 @@ pub async fn verify_live_runtime(
     .await?
     .into_inner();
     if config.version == 0 {
-        return Err("OpenShell sandbox config has no admitted policy".into());
+        return Err(LiveRuntimeError::ObservationMismatch(
+            "OpenShell sandbox config has no admitted policy".into(),
+        ));
     }
     effective_policy_matches(
-        config
-            .policy
-            .as_ref()
-            .ok_or("OpenShell sandbox config has no policy")?,
+        config.policy.as_ref().ok_or_else(|| {
+            LiveRuntimeError::ObservationMismatch("OpenShell sandbox config has no policy".into())
+        })?,
         compiled_policy,
-    )?;
+    )
+    .map_err(LiveRuntimeError::ObservationMismatch)?;
     let policy_status = bounded(
         grpc.get_sandbox_policy_status(GetSandboxPolicyStatusRequest {
             workspace_scope: selector(),
@@ -320,12 +354,21 @@ pub async fn verify_live_runtime(
         .await?
         .into_inner()
         .sandbox
-        .ok_or("OpenShell sandbox is missing")?;
+        .ok_or(LiveRuntimeError::NotReady)?;
+    if after
+        .status
+        .as_ref()
+        .is_some_and(|status| !sandbox_phase_is_successful(status.phase))
+    {
+        return Err(LiveRuntimeError::NotReady);
+    }
     let gateway_after = bounded(grpc.get_gateway_info(GetGatewayInfoRequest {}))
         .await?
         .into_inner();
     if gateway_after != gateway_before {
-        return Err("OpenShell gateway driver changed during policy verification".into());
+        return Err(LiveRuntimeError::ObservationMismatch(
+            "OpenShell gateway driver changed during policy verification".into(),
+        ));
     }
     verify_runtime_snapshot_with_evidence(
         &before,
@@ -339,6 +382,19 @@ pub async fn verify_live_runtime(
             evidence,
         },
     )
+    .map_err(LiveRuntimeError::ObservationMismatch)
+}
+
+pub async fn verify_live_runtime(
+    client: &OpenShellClient,
+    name: &str,
+    workspace: &str,
+    binding_digest: &str,
+    compiled_policy: &SandboxPolicy,
+) -> Result<VerifiedRuntime, String> {
+    verify_live_runtime_typed(client, name, workspace, binding_digest, compiled_policy)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 /// Operator-owned admission state. Construct this only after the managed
