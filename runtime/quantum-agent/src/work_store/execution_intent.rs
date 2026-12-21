@@ -455,26 +455,10 @@ mod tests {
         .into_bytes()
     }
 
-    #[test]
-    fn final_clock_sample_cannot_reuse_preflight_authorization() {
-        let start = Utc.with_ymd_and_hms(2026, 12, 21, 0, 0, 0).unwrap();
-        let end = start + Duration::minutes(1);
-        let bytes = document(
-            &format!(r#"[["{}","{}"]]"#, start.to_rfc3339(), end.to_rfc3339()),
-            "[]",
-        );
-        let mut samples = [start + Duration::seconds(30), end].into_iter();
-        assert!(require_live_window(&bytes, samples.next().unwrap()).is_ok());
-        assert!(matches!(
-            require_live_window(&bytes, samples.next().unwrap()),
-            Err(WorkStoreError::AuthorizationNotLive)
-        ));
-    }
-
-    #[tokio::test]
-    async fn claim_resamples_at_the_final_transaction_boundary() {
-        let now = Utc::now();
-        let end = now + Duration::minutes(1);
+    async fn approved_clock_work(
+        now: DateTime<Utc>,
+        end: DateTime<Utc>,
+    ) -> (tempfile::TempDir, WorkStore, WorkId, StartExecution) {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
         let work = store
@@ -543,6 +527,30 @@ mod tests {
             expected_roe_sha256: candidate.document_sha256,
             expected_policy_sha256: candidate.policy_sha256,
         };
+        (home, store, work.id, request)
+    }
+
+    #[test]
+    fn final_clock_sample_cannot_reuse_preflight_authorization() {
+        let start = Utc.with_ymd_and_hms(2026, 12, 21, 0, 0, 0).unwrap();
+        let end = start + Duration::minutes(1);
+        let bytes = document(
+            &format!(r#"[["{}","{}"]]"#, start.to_rfc3339(), end.to_rfc3339()),
+            "[]",
+        );
+        let mut samples = [start + Duration::seconds(30), end].into_iter();
+        assert!(require_live_window(&bytes, samples.next().unwrap()).is_ok());
+        assert!(matches!(
+            require_live_window(&bytes, samples.next().unwrap()),
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+    }
+
+    #[tokio::test]
+    async fn claim_resamples_at_the_final_transaction_boundary() {
+        let now = Utc::now();
+        let end = now + Duration::minutes(1);
+        let (_home, store, work_id, request) = approved_clock_work(now, end).await;
         let image = PinnedSandboxImage::parse(
             "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         )
@@ -550,20 +558,52 @@ mod tests {
         let mut samples = [now, end].into_iter();
         assert!(matches!(
             store
-                .claim_execution_intent_with_clock(&work.id, &request, &image, &mut || {
+                .claim_execution_intent_with_clock(&work_id, &request, &image, &mut || {
                     samples.next().unwrap()
                 })
                 .await,
             Err(WorkStoreError::AuthorizationNotLive)
         ));
-        assert!(store.execution_intent(&work.id).await.unwrap().is_none());
+        assert!(store.execution_intent(&work_id).await.unwrap().is_none());
         assert!(
             store
-                .sandbox_reconciliation(&work.id)
+                .sandbox_reconciliation(&work_id)
                 .await
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[tokio::test]
+    async fn exact_replay_after_expiry_returns_stored_intent() {
+        let now = Utc::now();
+        let end = now + Duration::minutes(1);
+        let (_home, store, work_id, request) = approved_clock_work(now, end).await;
+        let original_image = PinnedSandboxImage::parse(
+            "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        )
+        .unwrap();
+        let mut live_samples = [now, now].into_iter();
+        let created = store
+            .claim_execution_intent_with_clock(&work_id, &request, &original_image, &mut || {
+                live_samples.next().unwrap()
+            })
+            .await
+            .unwrap();
+
+        let changed_image = PinnedSandboxImage::parse(
+            "ghcr.io/bittersecurity/decepticon-sandbox@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        )
+        .unwrap();
+        let replayed = store
+            .claim_execution_intent_with_clock(&work_id, &request, &changed_image, &mut || {
+                end + Duration::seconds(1)
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(replayed, created);
+        assert_eq!(replayed.sandbox_image, original_image);
     }
 
     #[test]

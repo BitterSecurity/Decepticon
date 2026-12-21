@@ -10,5 +10,6 @@
 - [x] Record the pinned OpenShell 0.1.12 workspace name limit and corrected deterministic name.
 - [x] Unit 1: migrate v5 to v6 and persist an immutable intent with a pending reconciliation seed.
 - [x] Correct Unit 1 review failures: trusted two-sample UTC, product-owned OCI image, binding receipt schema, exact trigger/FK verification, orphan detection, and held-handle RoE verification.
+- [x] Prove exact replay after expiry with the injected clock and a changed product image.
 - [ ] Implement execution intent and admission in ordered verifiable units.
 - [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.

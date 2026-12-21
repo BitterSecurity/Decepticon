@@ -56,7 +56,7 @@ work_store: 21 passed; 0 failed
 work_roe: 7 passed; 0 failed
 ```
 
-The final exact-head package gate also passed with 488 library tests, 16 intentional environment-dependent ignores, and every binary, integration, and documentation test green:
+The package gate at `c3e94c8b` passed with 488 library tests, 16 intentional environment-dependent ignores, and every binary, integration, and documentation test green:
 
 ```text
 bash scripts/dev-rust.sh test -p decepticon-quantum-runtime
@@ -67,8 +67,10 @@ The private production-path clock tests passed:
 
 ```text
 bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib work_store::execution_intent::tests
-3 passed; 0 failed
+4 passed; 0 failed
 ```
+
+The replay correction had no production RED. The implementation already returned an exact stored intent before live-window validation. The gap was the test claim. `exact_replay_after_expiry_returns_stored_intent` creates inside a controlled window. It then supplies a clock sample after the exclusive end, changes the configured product image, and asserts that the stored intent is unchanged.
 
 The compile and lint commands were:
 

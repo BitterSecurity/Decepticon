@@ -94,7 +94,7 @@ async fn approved_work() -> ApprovedWork {
 }
 
 #[tokio::test]
-async fn intent_and_pending_reconciliation_commit_together_and_replay_after_expiry() {
+async fn intent_and_pending_reconciliation_commit_together_and_replay_uses_stored_image() {
     let ApprovedWork {
         home,
         store,
