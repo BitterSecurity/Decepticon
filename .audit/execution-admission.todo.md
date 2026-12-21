@@ -6,6 +6,7 @@
 - [x] Pick: choose the design with one owner per state and the smallest safe API.
 - [x] Graft: incorporate only coherent strengths from the losing design.
 - [x] Verify: trace the synthesized sketch against current code and old #1540 behavior.
-- [ ] Commit RED behavior and migration tests before implementation.
+- [x] Commit RED behavior and migration tests before implementation.
+- [x] Record the pinned OpenShell 0.1.12 workspace name limit and corrected deterministic name.
 - [ ] Implement execution intent and admission in ordered verifiable units.
 - [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.
