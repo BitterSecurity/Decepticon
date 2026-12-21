@@ -698,6 +698,24 @@ async fn execution_admission_binds_once_and_replays_without_a_runner() {
         work_id.as_str(),
         intent.id
     );
+    let denied = Client::new()
+        .post(&runtime_endpoint)
+        .body("{}")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    let invalid = client()
+        .post(&runtime_endpoint)
+        .body("{}")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid.json::<serde_json::Value>().await.unwrap(),
+        json!({"code": "invalid_input"})
+    );
     let unattached = client()
         .post(&runtime_endpoint)
         .body("")

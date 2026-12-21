@@ -1,5 +1,6 @@
 //! Read-only verification of a live OpenShell sandbox before execution.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -32,6 +33,15 @@ struct IdentityContext<'a> {
     binding_digest: &'a str,
     compiled_policy: &'a SandboxPolicy,
     evidence: IdentityEvidence,
+    exact: Option<ExactRuntimeIdentity<'a>>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ExactRuntimeIdentity<'a> {
+    pub sandbox_name: &'a str,
+    pub sandbox_id: &'a str,
+    pub labels: &'a HashMap<String, String>,
+    pub image: &'a str,
 }
 
 fn identity_evidence(info: &GetGatewayInfoResponse) -> IdentityEvidence {
@@ -109,8 +119,7 @@ pub(crate) fn sandbox_phase_is_successful(phase: i32) -> bool {
 
 fn identity(
     sandbox: &Sandbox,
-    workspace: &str,
-    binding_digest: &str,
+    context: &IdentityContext<'_>,
 ) -> Result<(String, String, u32), String> {
     let metadata = sandbox
         .metadata
@@ -123,14 +132,31 @@ fn identity(
     if !sandbox_phase_is_successful(status.phase) {
         return Err("OpenShell sandbox is not ready".into());
     }
-    if metadata.workspace != workspace {
+    if metadata.workspace != context.workspace {
         return Err("OpenShell sandbox belongs to a different workspace".into());
     }
     if metadata.id.is_empty()
-        || binding_digest.is_empty()
-        || metadata.labels.get(BINDING_LABEL).map(String::as_str) != Some(binding_digest)
+        || context.binding_digest.is_empty()
+        || metadata.labels.get(BINDING_LABEL).map(String::as_str) != Some(context.binding_digest)
     {
         return Err("OpenShell binding does not match owned workspace and policy".into());
+    }
+    if let Some(expected) = &context.exact {
+        let image = sandbox
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.template.as_ref())
+            .map(|template| template.image.as_str());
+        if metadata.name != expected.sandbox_name
+            || metadata.id != expected.sandbox_id
+            || !expected
+                .labels
+                .iter()
+                .all(|(key, value)| metadata.labels.get(key) == Some(value))
+            || image != Some(expected.image)
+        {
+            return Err("OpenShell sandbox identity changed during verification".into());
+        }
     }
     Ok((
         metadata.id.clone(),
@@ -219,6 +245,7 @@ pub fn verify_runtime_snapshot(
             binding_digest,
             compiled_policy,
             evidence: IdentityEvidence::Reported,
+            exact: None,
         },
     )
 }
@@ -230,14 +257,9 @@ fn verify_runtime_snapshot_with_evidence(
     after: &Sandbox,
     context: IdentityContext<'_>,
 ) -> Result<VerifiedRuntime, String> {
-    let IdentityContext {
-        workspace,
-        binding_digest,
-        compiled_policy,
-        evidence,
-    } = context;
-    let (sandbox_id, runtime_generation, before_version) =
-        identity(before, workspace, binding_digest)?;
+    let compiled_policy = context.compiled_policy;
+    let evidence = context.evidence;
+    let (sandbox_id, runtime_generation, before_version) = identity(before, &context)?;
     verify_workload_identity(before, compiled_policy, evidence)?;
     if config.version == 0 {
         return Err("OpenShell sandbox config has no admitted policy".into());
@@ -260,7 +282,7 @@ fn verify_runtime_snapshot_with_evidence(
     {
         return Err("OpenShell effective policy has no matching loaded acknowledgement".into());
     }
-    let (after_id, after_generation, after_version) = identity(after, workspace, binding_digest)?;
+    let (after_id, after_generation, after_version) = identity(after, &context)?;
     verify_workload_identity(after, compiled_policy, evidence)?;
     if after_id != sandbox_id
         || after_version != config.version
@@ -302,6 +324,7 @@ pub(crate) async fn verify_live_runtime_typed(
         binding_digest,
         compiled_policy,
         false,
+        None,
     )
     .await
 }
@@ -312,6 +335,7 @@ pub(crate) async fn verify_ready_runtime_typed(
     workspace: &str,
     binding_digest: &str,
     compiled_policy: &SandboxPolicy,
+    exact: ExactRuntimeIdentity<'_>,
 ) -> Result<VerifiedRuntime, LiveRuntimeError> {
     verify_live_runtime_typed_with_phase(
         client,
@@ -320,6 +344,7 @@ pub(crate) async fn verify_ready_runtime_typed(
         binding_digest,
         compiled_policy,
         true,
+        Some(exact),
     )
     .await
 }
@@ -331,7 +356,15 @@ async fn verify_live_runtime_typed_with_phase(
     binding_digest: &str,
     compiled_policy: &SandboxPolicy,
     ready_only: bool,
+    exact: Option<ExactRuntimeIdentity<'_>>,
 ) -> Result<VerifiedRuntime, LiveRuntimeError> {
+    let context = IdentityContext {
+        workspace,
+        binding_digest,
+        compiled_policy,
+        evidence: IdentityEvidence::Reported,
+        exact,
+    };
     let selector = || Some(raw::proto::workspace_selector(workspace));
     let mut grpc = client
         .raw_grpc_fresh()
@@ -353,7 +386,7 @@ async fn verify_live_runtime_typed_with_phase(
     if !runtime_phase_allowed(&before, ready_only) {
         return Err(LiveRuntimeError::NotReady);
     }
-    identity(&before, workspace, binding_digest).map_err(LiveRuntimeError::ObservationMismatch)?;
+    identity(&before, &context).map_err(LiveRuntimeError::ObservationMismatch)?;
     let config = bounded(grpc.get_sandbox_config(GetSandboxConfigRequest {
         workspace_scope: selector(),
         name: name.into(),
@@ -409,6 +442,7 @@ async fn verify_live_runtime_typed_with_phase(
             binding_digest,
             compiled_policy,
             evidence,
+            exact: context.exact,
         },
     )
     .map_err(LiveRuntimeError::ObservationMismatch)
@@ -620,7 +654,7 @@ mod tests {
     use super::*;
     use openshell_sdk::raw::proto::{
         ComputeDriverCapabilities, ComputeDriverInfo, FilesystemPolicy, ObjectMeta, ProcessPolicy,
-        SandboxCondition, SandboxPolicyRevision, SandboxSpec, SandboxStatus,
+        SandboxCondition, SandboxPolicyRevision, SandboxSpec, SandboxStatus, SandboxTemplate,
     };
     use prost_types::Timestamp;
     use std::collections::HashMap;
@@ -670,8 +704,14 @@ mod tests {
         let before = Sandbox {
             metadata: Some(ObjectMeta {
                 id: "sandbox-id".into(),
+                name: "sandbox-name".into(),
                 workspace: "default".into(),
-                labels: HashMap::from([(BINDING_LABEL.into(), "full-binding".into())]),
+                labels: HashMap::from([
+                    (BINDING_LABEL.into(), "full-binding".into()),
+                    ("decepticon-work-id".into(), "work-id".into()),
+                    ("decepticon-intent-id".into(), "intent-id".into()),
+                    ("decepticon-owner-nonce".into(), "owner".into()),
+                ]),
                 ..Default::default()
             }),
             status: Some(SandboxStatus {
@@ -692,6 +732,10 @@ mod tests {
                 ..Default::default()
             }),
             spec: Some(SandboxSpec {
+                template: Some(SandboxTemplate {
+                    image: "image@sha256:digest".into(),
+                    ..Default::default()
+                }),
                 policy: Some(compiled.clone()),
                 ..Default::default()
             }),
@@ -731,6 +775,72 @@ mod tests {
         .expect("verified");
         assert_eq!(result.sandbox_id, "sandbox-id");
         assert_eq!(result.runtime_generation, "1:5200:2");
+    }
+
+    #[test]
+    fn exact_runtime_identity_rejects_drift_in_either_detailed_snapshot() {
+        let (before, config, status, policy) = fixture();
+        let labels = before.metadata.as_ref().unwrap().labels.clone();
+        let exact = ExactRuntimeIdentity {
+            sandbox_name: "sandbox-name",
+            sandbox_id: "sandbox-id",
+            labels: &labels,
+            image: "image@sha256:digest",
+        };
+        let context = IdentityContext {
+            workspace: "default",
+            binding_digest: "full-binding",
+            compiled_policy: &policy,
+            evidence: IdentityEvidence::Reported,
+            exact: Some(exact),
+        };
+        let mut drifted = Vec::new();
+
+        let mut name = before.clone();
+        name.metadata.as_mut().unwrap().name = "other-name".into();
+        drifted.push(name);
+        let mut id = before.clone();
+        id.metadata.as_mut().unwrap().id = "other-id".into();
+        drifted.push(id);
+        let mut workspace = before.clone();
+        workspace.metadata.as_mut().unwrap().workspace = "other-workspace".into();
+        drifted.push(workspace);
+        for label in [
+            BINDING_LABEL,
+            "decepticon-work-id",
+            "decepticon-intent-id",
+            "decepticon-owner-nonce",
+        ] {
+            let mut changed = before.clone();
+            changed
+                .metadata
+                .as_mut()
+                .unwrap()
+                .labels
+                .insert(label.into(), "changed".into());
+            drifted.push(changed);
+        }
+        let mut image = before.clone();
+        image
+            .spec
+            .as_mut()
+            .unwrap()
+            .template
+            .as_mut()
+            .unwrap()
+            .image = "other@sha256:digest".into();
+        drifted.push(image);
+
+        for changed in drifted {
+            assert!(
+                verify_runtime_snapshot_with_evidence(&changed, &config, &status, &before, context)
+                    .is_err()
+            );
+            assert!(
+                verify_runtime_snapshot_with_evidence(&before, &config, &status, &changed, context)
+                    .is_err()
+            );
+        }
     }
 
     #[test]
@@ -896,6 +1006,7 @@ mod tests {
             binding_digest: "full-binding",
             compiled_policy: &policy,
             evidence,
+            exact: None,
         };
         assert!(
             verify_runtime_snapshot(

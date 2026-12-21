@@ -965,3 +965,101 @@ fn routes(
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     (routes, state)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_errors_have_a_complete_bounded_http_mapping() {
+        let cases = [
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Work),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Intent),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Binding),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::PathIntent),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::BindingIdentity),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::GatewayIdentity),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::Image),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::Policy),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::AuthorizationNotLive,
+                StatusCode::PRECONDITION_FAILED,
+                "authorization_not_live",
+            ),
+            (
+                RuntimeAttachError::GatewayUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "gateway_unavailable",
+            ),
+            (
+                RuntimeAttachError::AmbiguousExecOutcome,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "execution_outcome_unknown",
+            ),
+            (
+                RuntimeAttachError::StorageUnavailable,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "storage_error",
+            ),
+            (
+                RuntimeAttachError::NotConfigured,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "execution_not_configured",
+            ),
+            (
+                RuntimeAttachError::NotAttached,
+                StatusCode::NOT_FOUND,
+                "runtime_not_attached",
+            ),
+        ];
+
+        for (input, expected_status, expected_code) in cases {
+            let (status, Json(body)) = runtime_error(input);
+            assert_eq!(status, expected_status);
+            assert_eq!(body.code, expected_code);
+            assert_eq!(body.current_revision, None);
+        }
+    }
+}

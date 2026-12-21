@@ -1,5 +1,6 @@
 //! Admitted OpenShell session transport for the managed Decepticon daemon bridge.
 
+use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -248,67 +249,69 @@ impl OpenShellTransport {
         execution_timeout: Duration,
         output_limit: usize,
     ) -> Result<GuardedExecResult, RuntimeAttachError> {
-        self.check_work_admission().await?;
-        let mut grpc = self
-            .client
-            .raw_grpc_fresh()
-            .await
-            .map_err(|_| RuntimeAttachError::GatewayUnavailable)?;
-        let admission = self.check_work_admission().await?;
-        // The SDK's high-level exec retries Unauthenticated once. Use the raw
-        // authenticated gRPC client for a single attempt: a mutating bridge
-        // command may already have run when its stream fails.
-        let request = raw::ExecSandboxRequest {
-            request_id: String::new(),
-            sandbox: self.sandbox_name.clone(),
-            workspace_scope: Some(raw::proto::workspace_selector(&admission.workspace)),
-            command,
-            workdir: String::new(),
-            environment: Default::default(),
-            execution_timeout: Some(prost_types::Duration {
-                seconds: execution_timeout.as_secs() as i64,
-                nanos: 0,
-            }),
-            stdin,
-            tty: false,
-            cols: 0,
-            rows: 0,
-            no_login_shell: true,
-        };
-        let execution = async {
-            let mut stream = grpc
-                .exec_sandbox(request)
-                .await
-                .map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)?
-                .into_inner();
-            let mut stdout = Vec::new();
-            let mut exit_code = None;
-            while let Some(event) = stream.next().await {
-                let event = event.map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)?;
-                match event.payload {
-                    Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
-                        if chunk.data.len() > output_limit.saturating_sub(stdout.len()) {
-                            return Err(RuntimeAttachError::AmbiguousExecOutcome);
+        guarded_exec_sequence(
+            self.check_work_admission(),
+            async {
+                self.client
+                    .raw_grpc_fresh()
+                    .await
+                    .map_err(|_| RuntimeAttachError::GatewayUnavailable)
+            },
+            self.check_work_admission(),
+            |mut grpc, admission| async move {
+                let request = raw::ExecSandboxRequest {
+                    request_id: String::new(),
+                    sandbox: self.sandbox_name.clone(),
+                    workspace_scope: Some(raw::proto::workspace_selector(&admission.workspace)),
+                    command,
+                    workdir: String::new(),
+                    environment: Default::default(),
+                    execution_timeout: Some(prost_types::Duration {
+                        seconds: execution_timeout.as_secs() as i64,
+                        nanos: 0,
+                    }),
+                    stdin,
+                    tty: false,
+                    cols: 0,
+                    rows: 0,
+                    no_login_shell: true,
+                };
+                let execution = async {
+                    let mut stream = grpc
+                        .exec_sandbox(request)
+                        .await
+                        .map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)?
+                        .into_inner();
+                    let mut stdout = Vec::new();
+                    let mut exit_code = None;
+                    while let Some(event) = stream.next().await {
+                        let event = event.map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)?;
+                        match event.payload {
+                            Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
+                                if chunk.data.len() > output_limit.saturating_sub(stdout.len()) {
+                                    return Err(RuntimeAttachError::AmbiguousExecOutcome);
+                                }
+                                stdout.extend_from_slice(&chunk.data);
+                            }
+                            Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) => {
+                                exit_code = Some(exit.exit_code);
+                            }
+                            _ => {}
                         }
-                        stdout.extend_from_slice(&chunk.data);
                     }
-                    Some(raw::proto::exec_sandbox_event::Payload::Exit(exit)) => {
-                        exit_code = Some(exit.exit_code);
-                    }
-                    _ => {}
-                }
-            }
-            Ok::<GuardedExecResult, RuntimeAttachError>(GuardedExecResult {
-                stdout,
-                exit_code: exit_code.ok_or(RuntimeAttachError::AmbiguousExecOutcome)?,
-            })
-        };
-        let result = tokio::time::timeout(execution_timeout + Duration::from_secs(5), execution)
-            .await
-            .map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)
-            .and_then(|result| result);
-        let postcheck = self.check_work_admission().await.map(|_| ());
-        resolve_guarded_exec(result, postcheck)
+                    Ok::<GuardedExecResult, RuntimeAttachError>(GuardedExecResult {
+                        stdout,
+                        exit_code: exit_code.ok_or(RuntimeAttachError::AmbiguousExecOutcome)?,
+                    })
+                };
+                tokio::time::timeout(execution_timeout + Duration::from_secs(5), execution)
+                    .await
+                    .map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)
+                    .and_then(|result| result)
+            },
+            || self.check_work_admission(),
+        )
+        .await
     }
 
     async fn check_work_admission(&self) -> Result<OpenShellAdmission, RuntimeAttachError> {
@@ -320,6 +323,30 @@ impl OpenShellTransport {
             TransportGuard::Work(guard) => guard.check().await,
         }
     }
+}
+
+async fn guarded_exec_sequence<C, I, A, B, D, DFuture, P, PFuture>(
+    initial_check: I,
+    acquire: A,
+    before_dispatch: B,
+    dispatch: D,
+    postcheck: P,
+) -> Result<GuardedExecResult, RuntimeAttachError>
+where
+    I: Future<Output = Result<OpenShellAdmission, RuntimeAttachError>>,
+    A: Future<Output = Result<C, RuntimeAttachError>>,
+    B: Future<Output = Result<OpenShellAdmission, RuntimeAttachError>>,
+    D: FnOnce(C, OpenShellAdmission) -> DFuture,
+    DFuture: Future<Output = Result<GuardedExecResult, RuntimeAttachError>>,
+    P: FnOnce() -> PFuture,
+    PFuture: Future<Output = Result<OpenShellAdmission, RuntimeAttachError>>,
+{
+    initial_check.await?;
+    let client = acquire.await?;
+    let admission = before_dispatch.await?;
+    let execution = dispatch(client, admission).await;
+    let postcheck = postcheck().await.map(|_| ());
+    resolve_guarded_exec(execution, postcheck)
 }
 
 fn resolve_guarded_exec(
@@ -460,6 +487,7 @@ mod tests {
     use super::*;
     use crate::work_store::{RuntimeAttachError, RuntimeConflict};
     use std::sync::Mutex;
+    use std::sync::atomic::AtomicUsize;
 
     fn reader(current: Arc<Mutex<OpenShellAdmission>>) -> AdmissionReader {
         Arc::new(move || {
@@ -677,5 +705,108 @@ mod tests {
                 RuntimeConflict::BindingIdentity
             ))
         ));
+    }
+
+    #[tokio::test]
+    async fn guarded_sequence_never_dispatches_before_both_checks_and_always_postchecks_after() {
+        let acquire_calls = Arc::new(AtomicUsize::new(0));
+        let before_calls = Arc::new(AtomicUsize::new(0));
+        let dispatch_calls = Arc::new(AtomicUsize::new(0));
+        let post_calls = Arc::new(AtomicUsize::new(0));
+        let result = guarded_exec_sequence(
+            async { Ok(receipt()) },
+            {
+                let calls = acquire_calls.clone();
+                async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Err::<(), _>(RuntimeAttachError::GatewayUnavailable)
+                }
+            },
+            {
+                let calls = before_calls.clone();
+                async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(receipt())
+                }
+            },
+            {
+                let calls = dispatch_calls.clone();
+                move |(), _| async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(GuardedExecResult {
+                        stdout: Vec::new(),
+                        exit_code: 0,
+                    })
+                }
+            },
+            {
+                let calls = post_calls.clone();
+                move || async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(receipt())
+                }
+            },
+        )
+        .await;
+        assert_eq!(result, Err(RuntimeAttachError::GatewayUnavailable));
+        assert_eq!(acquire_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(before_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(dispatch_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(post_calls.load(Ordering::SeqCst), 0);
+
+        let dispatch_calls = Arc::new(AtomicUsize::new(0));
+        let post_calls = Arc::new(AtomicUsize::new(0));
+        let result = guarded_exec_sequence(
+            async { Ok(receipt()) },
+            async { Ok(()) },
+            async { Ok(receipt()) },
+            {
+                let calls = dispatch_calls.clone();
+                move |(), _| async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Err(RuntimeAttachError::AmbiguousExecOutcome)
+                }
+            },
+            {
+                let calls = post_calls.clone();
+                move || async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Err(RuntimeAttachError::AuthorizationNotLive)
+                }
+            },
+        )
+        .await;
+        assert_eq!(result, Err(RuntimeAttachError::AmbiguousExecOutcome));
+        assert_eq!(dispatch_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(post_calls.load(Ordering::SeqCst), 1);
+
+        let dispatch_calls = Arc::new(AtomicUsize::new(0));
+        let post_calls = Arc::new(AtomicUsize::new(0));
+        let result = guarded_exec_sequence(
+            async { Ok(receipt()) },
+            async { Ok(()) },
+            async { Err(RuntimeAttachError::AuthorizationNotLive) },
+            {
+                let calls = dispatch_calls.clone();
+                move |(), _| async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(GuardedExecResult {
+                        stdout: Vec::new(),
+                        exit_code: 0,
+                    })
+                }
+            },
+            {
+                let calls = post_calls.clone();
+                move || async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(receipt())
+                }
+            },
+        )
+        .await;
+        assert_eq!(result, Err(RuntimeAttachError::AuthorizationNotLive));
+        assert_eq!(dispatch_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(post_calls.load(Ordering::SeqCst), 0);
     }
 }

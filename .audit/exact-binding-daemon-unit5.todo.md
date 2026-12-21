@@ -1,6 +1,6 @@
 # Exact-binding daemon Unit 5 checklist
 
-- [x] Fetch and confirm fresh `origin/main@99470ec5`.
+- [x] Fetch and confirm fresh `origin/main@e2ec083a` after the final rebase.
 - [x] Search Entire history before source inspection; record that the key old
   commits have no checkpoint transcript.
 - [x] Trace the current WorkStore, reconciliation, daemon, admission, transport
@@ -34,7 +34,7 @@
   registry, guarded daemon/transport and authenticated runtime routes.
 - [x] Pass focused Linux behavior and lint gates. Current focused evidence:
   effective component 1/1, guarded precedence 1/1, Ready-to-Completed rejection
-  1/1, registry key 1/1, registry convergence/retry/exact eviction 2/2 and
+  1/1, registry convergence/retry/exact eviction 2/2 and
   unconfigured runtime route 1/1. The first Work service run found three
   binary configuration-order regressions (23/26); after restoring early
   environment/client validation, those exact three tests pass 3/3. Full
@@ -61,15 +61,33 @@
   `94` with start identity `13091901`, executed again and removed the exact
   workspace and sandbox. The live test passed 1/1 in 18.96 seconds and final
   owned inventory was zero.
-- [x] Pass native Windows store/service gates. Rust 1.100.1 MSVC passed Work
-  service 20/20, reconciliation 7/7 with three declared live ignores, runtime
-  registry 2/2 and guarded transport 10/10. All-target Windows Clippy first
-  exposed the existing Unix-only `Git::at` helper on Windows; narrowing its
-  `cfg` to its actual test platform fixed the root cause and the rerun passed
-  with warnings denied.
-- [x] Pass full package, all-target Clippy, formatting and diff checks. Exact
-  final Linux passed 646 tests with 24 declared environment-gated ignores,
-  all-target Clippy with warnings denied, rustfmt and `git diff --check`.
+- [x] Re-run native Windows store/service gates on the corrected exact head.
+  The first Rust 1.100.1 MSVC run passed 19/20 Work service tests and reported
+  one `NotFound` while opening a fresh temporary WorkStore. The exact test then
+  passed 1/1, five fresh 20-test parallel processes passed 100/100, and the
+  complete gate passed Work service 20/20, reconciliation 7/7 with three
+  declared live ignores, runtime registry 2/2, guarded transport 11/11 and
+  all-target Clippy with warnings denied. No code change was made for a failure
+  that could not be reproduced across 121 subsequent same-surface cases.
+- [x] Re-run full package, all-target Clippy, formatting and diff checks on the
+  corrected exact head. The package passed 650 tests with 25 declared
+  environment-gated ignores. All-target Clippy with warnings denied, rustfmt
+  and `git diff --check` passed on the same source tree.
+- [x] Correct the first exact-head review blockers. Detailed snapshots now
+  reject name, ID, workspace, required-label and image drift on both sides of
+  the policy read; a final inventory re-observes exact workspace ID, labels
+  and image. The production guarded-dispatch sequence has injected zero-call
+  and post-dispatch precedence tests, and every typed runtime error has a
+  bounded HTTP mapping test. The redundant derived-key test was removed and
+  `WorkAdmissionSource` is private. The corrected library run passed 504/504
+  with 16 declared live ignores.
+- [x] Pass a real `work_server` process restart. Two separately spawned
+  processes parsed endpoint/image configuration, reauthenticated to
+  OpenShell, reopened the WorkStore, acquired the server lease and returned
+  the same runtime receipt. The test passed 1/1 in 14.08 seconds and final
+  exact-owned inventory was zero. The separate registry replacement test
+  again passed 1/1 in 12.70 seconds, reused managed PID `94` and start identity
+  `13528780`, and left final exact-owned inventory zero.
 - [ ] Pass independent exact-head correctness and no-comments review.
 - [ ] Publish through official Entire and a ready PR.
 - [ ] Merge under expected head, generate the separate mechanical history PR,

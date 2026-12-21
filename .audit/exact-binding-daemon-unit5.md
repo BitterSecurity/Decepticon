@@ -5,7 +5,7 @@ session runtime that the authenticated Work service can reach and the next
 Quantum-dispatch unit can consume. This unit does not execute a Quantum graph or
 expose a sandbox tool.
 
-Base: `99470ec5d08eee0ef3df3c7277ba94ff1a8fec4d`.
+Base: `e2ec083a015ef1d8e866b5fd46e5774200d3d6cd`.
 
 ## Recorded and inferred intent
 
@@ -32,7 +32,7 @@ The old `ClaimedWorkRun`, schema v8, `WorkSandboxResolver`, and
 execution-intent/binding ledgers. They are intent references only and must not
 be cherry-picked.
 
-## Current boundary
+## Pre-Unit 5 boundary
 
 The current Work service can create and read an immutable execution intent,
 perform one durable reconciliation step, and persist `SandboxBinding`. No
@@ -277,35 +277,38 @@ guarded daemon health all succeed.
 
 ## Verification
 
-1. Failing public HTTP tests prove the runtime route is absent before
-   implementation and that nonempty bodies/authentication fail before calls.
-2. WorkStore tests cover the exact interval algorithm: overlap, nesting,
-   touching, endpoints, malformed/reversed intervals, `[00,10)` minus
-   `[04,05)` producing `[00,04)` and `[05,10)`, merged touching blackouts,
-   binding/intent mismatch, changed published bytes and exact replay.
-3. Attach-source tests prove snapshot A/gateway/snapshot B ordering, exact
-   `Ready` phase, drift and blackout during gateway I/O, and zero exec on every
-   failed observation. `Completed` is explicitly rejected.
-4. Registry tests prove concurrent convergence, failed-initialization retry,
-   guarded cached health, exact-cell compare-and-remove, closed/expired/dead
-   eviction, a pre-blackout transport rejecting its first post-blackout call
-   with zero exec, later explicit reattachment, no same-request restart, exact
-   names and no use of `LocalBindingResolver`.
-5. Daemon/transport tests prove pre-exec refusal, unconditional post-check,
-   unknown-outcome precedence, deterministic protocol classification and no
-   automatic replay. They inject authority change during acquisition,
-   pre-dispatch authentication failure, RPC authentication after invocation,
-   stream failure, timeout and post-check failure, asserting exact errors and
-   call counts. HTTP tests exhaustively assert the typed status/error-code table
-   including bounded storage failure without matching messages.
-6. A retained OpenShell 0.1.12 HTTP test admits one binding, attaches the
-   runtime, executes health through the guarded transport, restarts the Work
-   service with endpoint-only configuration, reattaches to the same binding and
-   daemon identity, and deletes only exact labeled resources. Final owned
-   inventory is zero.
-7. Run focused and full Linux package tests, all-target Clippy with warnings
-   denied, formatting, native Windows store/service tests, and independent
-   exact-head correctness and no-comments reviews.
+1. Public HTTP tests record that the route was absent before implementation.
+   Current tests reject unauthenticated and nonempty runtime requests before
+   registry access. A unit table covers every `RuntimeAttachError` status and
+   bounded response code.
+2. WorkStore tests cover overlap, nesting, touching endpoints,
+   malformed/reversed intervals, blackout subtraction, binding mismatch and
+   final transaction-boundary clock resampling.
+3. Detailed gateway snapshot tests mutate sandbox name, ID, workspace, each
+   required Work/intent/owner/binding label and image on both sides of the
+   policy read. Inventory validation separately rejects changed workspace ID,
+   labels and image after the detailed read. `Completed` is rejected for Work
+   attachment.
+4. Registry-cell tests cover concurrent initialization, failed-initialization
+   retry and compare-and-remove identity. The retained-gateway test covers a
+   new registry attaching to the already running managed daemon.
+5. The production guarded sequence is also its injectable test boundary.
+   Tests prove acquisition failure dispatches zero commands, a failing second
+   authority check dispatches zero commands, and every dispatched ambiguous
+   result performs the post-check while retaining ambiguity precedence. The
+   live retained-gateway test executes through the same transport.
+6. One retained OpenShell 0.1.12 test replaces the in-process registry and
+   proves the same managed PID/start identity is reused. A separate ignored
+   test starts the real `work_server` binary twice and exercises environment
+   parsing, SDK authentication, WorkStore reopen, server lease acquisition and
+   HTTP reattachment. Both remove only exact labeled resources and require
+   final owned inventory zero.
+7. The corrected tree passed 650 Linux package tests with 25 declared external
+   environment ignores, all-target Clippy with warnings denied, formatting and
+   diff checks. Native Windows Rust 1.100.1 passed Work service 20/20,
+   reconciliation 7/7 with three live ignores, registry 2/2, guarded transport
+   11/11 and all-target Clippy. Independent exact-head correctness and
+   no-comments reviews remain the shipping gates.
 
 ## Explicit exclusions
 
@@ -335,6 +338,13 @@ classification. The second review found that a past blackout did not split the
 authorization epoch and that pre-dispatch authentication and post-dispatch
 ambiguity were not separated. This revision subtracts merged blackouts into
 effective connected components, forbids Work-source renewal across components,
-defines the dispatch boundary and retains bounded storage failures. A new
-independent architecture verdict must accept the saved shape before
-implementation.
+defines the dispatch boundary and retains bounded storage failures. The third
+architecture review accepted that shape before implementation. Exact-head
+review later rejected incomplete gateway identity observation and overstated
+verification evidence; the correction carries the complete target through the
+detailed snapshots, re-observes inventory afterward and records only executed
+tests. The first corrected Windows run saw one temporary WorkStore `NotFound`;
+the exact test passed 1/1, five parallel reruns passed 100/100 and the complete
+gate passed 20/20 without a production change. The unreproduced external
+filesystem result is recorded rather than hidden or assigned a speculative
+code fix.

@@ -36,7 +36,7 @@ impl WorkRuntimeKey {
     }
 }
 
-pub struct WorkAdmissionSource {
+struct WorkAdmissionSource {
     store: WorkStore,
     client: OpenShellClient,
     expected: BoundSandboxAuthorization,
