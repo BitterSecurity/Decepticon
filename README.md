@@ -148,13 +148,15 @@ Download and inspect the installer before running it:
 ```powershell
 $installer = Join-Path $env:TEMP 'decepticon-install.ps1'
 Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-Get-Content -LiteralPath $installer
+$installerSource = Get-Content -Raw -LiteralPath $installer
+$installerSource
 ```
 
-After reviewing the saved script, run it and start Decepticon:
+After reviewing the displayed script, keep the same PowerShell session open and
+run those exact reviewed bytes, then start Decepticon:
 
 ```powershell
-& $installer
+& ([scriptblock]::Create($installerSource))
 decepticon onboard
 decepticon
 ```

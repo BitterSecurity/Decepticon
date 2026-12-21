@@ -1025,12 +1025,21 @@ from the product name alone.
 If Windows still permits read access to a launcher file, compare its
 SHA-256 digest to the entry for that exact filename in `checksums.txt` on the
 [matching official GitHub release](https://github.com/BitterSecurity/Decepticon/releases).
-These Windows PowerShell commands only read the file:
+Choose the exact release filename for the host architecture. On Windows amd64:
 
 ```powershell
 $launcher = '.\decepticon-windows-amd64.exe'
-# On Windows arm64, use the exact release filename instead:
-# $launcher = '.\decepticon-windows-arm64.exe'
+```
+
+On Windows arm64:
+
+```powershell
+$launcher = '.\decepticon-windows-arm64.exe'
+```
+
+These Windows PowerShell commands only read the selected file:
+
+```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath $launcher
 Get-AuthenticodeSignature -LiteralPath $launcher |
   Select-Object Status, StatusMessage

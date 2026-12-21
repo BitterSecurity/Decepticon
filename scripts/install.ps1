@@ -7,8 +7,9 @@
 # Usage (download and inspect before running):
 #   $installer = Join-Path $env:TEMP 'decepticon-install.ps1'
 #   Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-#   Get-Content -LiteralPath $installer
-#   & $installer
+#   $installerSource = Get-Content -Raw -LiteralPath $installer
+#   $installerSource
+#   & ([scriptblock]::Create($installerSource))
 #
 # Environment variables:
 #   DECEPTICON_VERSION   — install a specific version (default: latest)
