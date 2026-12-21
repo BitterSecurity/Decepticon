@@ -4,21 +4,26 @@ use std::{str::FromStr, sync::Arc};
 
 use axum::{
     Json, Router,
-    body::{Body, to_bytes},
+    body::{Body, Bytes, to_bytes},
     extract::{DefaultBodyLimit, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode},
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
+use crate::sandbox::work_reconciliation::{
+    OpenShellWorkBoundary, ReconcileOutcome, reconcile_once,
+};
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
     ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
-    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, ScopeDraft, StartExecution, Work,
-    WorkId, WorkState, WorkStore, WorkStoreError,
+    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, SandboxReconciliation,
+    SandboxReconciliationClaim, SandboxReconciliationClaimOutcome, SandboxReconciliationState,
+    ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -31,7 +36,48 @@ struct ServiceState {
     store: WorkStore,
     token: [u8; 64],
     intake: Option<IntakeEngine>,
+    execution: WorkExecutionRuntime,
+}
+
+pub type ReconciliationRunner = Arc<
+    dyn Fn(
+            WorkStore,
+            SandboxReconciliationClaim,
+        ) -> BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
+        + Send
+        + Sync,
+>;
+
+#[derive(Clone, Default)]
+pub struct WorkExecutionRuntime {
     sandbox_image: Option<PinnedSandboxImage>,
+    reconciliation_runner: Option<ReconciliationRunner>,
+}
+
+impl WorkExecutionRuntime {
+    pub fn new(
+        sandbox_image: Option<PinnedSandboxImage>,
+        reconciliation_runner: Option<ReconciliationRunner>,
+    ) -> Self {
+        Self {
+            sandbox_image,
+            reconciliation_runner,
+        }
+    }
+
+    pub fn from_openshell(
+        sandbox_image: Option<PinnedSandboxImage>,
+        client: openshell_sdk::OpenShellClient,
+    ) -> Self {
+        let runner = Arc::new(move |store: WorkStore, claim: SandboxReconciliationClaim| {
+            let client = client.clone();
+            Box::pin(async move {
+                let mut boundary = OpenShellWorkBoundary::new(&client);
+                reconcile_once(&store, &claim, &mut boundary).await
+            }) as BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
+        });
+        Self::new(sandbox_image, Some(runner))
+    }
 }
 
 #[derive(Deserialize)]
@@ -208,6 +254,35 @@ impl From<ExecutionIntent> for ExecutionIntentView {
             policy_sha256: intent.policy_sha256,
             sandbox_image: intent.sandbox_image.as_str().to_owned(),
             created_at: intent.created_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct SandboxAdmissionView {
+    pub work_id: String,
+    pub intent_id: String,
+    pub state: String,
+    pub reason_code: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<SandboxReconciliation> for SandboxAdmissionView {
+    fn from(reconciliation: SandboxReconciliation) -> Self {
+        let state = match reconciliation.state {
+            SandboxReconciliationState::Pending => "pending",
+            SandboxReconciliationState::Reconciling => "reconciling",
+            SandboxReconciliationState::Admitted => "admitted",
+            SandboxReconciliationState::NeedsAttention => "needs_attention",
+        };
+        Self {
+            work_id: reconciliation.work_id.as_str().to_owned(),
+            intent_id: reconciliation.intent_id,
+            state: state.into(),
+            reason_code: reconciliation.reason_code,
+            created_at: reconciliation.created_at,
+            updated_at: reconciliation.updated_at,
         }
     }
 }
@@ -556,6 +631,7 @@ async fn create_execution_intent(
     let work_id = parse_id(&id)?;
     found(state.store.get(&work_id).await.map_err(store_error)?)?;
     let sandbox_image = state
+        .execution
         .sandbox_image
         .as_ref()
         .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured"))?;
@@ -585,10 +661,115 @@ async fn current_execution_intent(
     ))
 }
 
+async fn exact_reconciliation(
+    state: &ServiceState,
+    work: &str,
+    intent: &str,
+) -> ApiResult<SandboxReconciliation> {
+    let work_id = parse_id(work)?;
+    found(state.store.get(&work_id).await.map_err(store_error)?)?;
+    let current_intent = found(
+        state
+            .store
+            .execution_intent(&work_id)
+            .await
+            .map_err(store_error)?,
+    )?;
+    if current_intent.id != intent {
+        return Err(error(StatusCode::CONFLICT, "request_conflict"));
+    }
+    let reconciliation = found(
+        state
+            .store
+            .sandbox_reconciliation(&work_id)
+            .await
+            .map_err(store_error)?,
+    )?;
+    if reconciliation.intent_id != intent {
+        return Err(error(StatusCode::CONFLICT, "request_conflict"));
+    }
+    Ok(reconciliation)
+}
+
+async fn execution_admission(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+    body: Bytes,
+) -> ApiResult<Response> {
+    if !body.is_empty() {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    let reconciliation = exact_reconciliation(&state, &work, &intent).await?;
+    match reconciliation.state {
+        SandboxReconciliationState::Admitted => {
+            return Ok((
+                StatusCode::OK,
+                Json(SandboxAdmissionView::from(reconciliation)),
+            )
+                .into_response());
+        }
+        SandboxReconciliationState::NeedsAttention => {
+            return Err(error(StatusCode::CONFLICT, "needs_attention"));
+        }
+        SandboxReconciliationState::Pending | SandboxReconciliationState::Reconciling => {}
+    }
+    let runner = state
+        .execution
+        .reconciliation_runner
+        .as_ref()
+        .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured"))?;
+    let work_id = parse_id(&work)?;
+    let claim = match state
+        .store
+        .claim_sandbox_reconciliation(&work_id)
+        .await
+        .map_err(store_error)?
+    {
+        SandboxReconciliationClaimOutcome::Admitted(_) => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            return Ok((StatusCode::OK, Json(SandboxAdmissionView::from(current))).into_response());
+        }
+        SandboxReconciliationClaimOutcome::Claimed(claim) => claim,
+    };
+    if claim.intent.id != intent {
+        return Err(error(StatusCode::CONFLICT, "request_conflict"));
+    }
+    match runner(state.store.clone(), claim)
+        .await
+        .map_err(store_error)?
+    {
+        ReconcileOutcome::Bound(_) => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            Ok((StatusCode::OK, Json(SandboxAdmissionView::from(current))).into_response())
+        }
+        ReconcileOutcome::Retryable(reason) if reason.is_progress() => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            Ok((
+                StatusCode::ACCEPTED,
+                Json(SandboxAdmissionView::from(current)),
+            )
+                .into_response())
+        }
+        ReconcileOutcome::Retryable(_) => Err(error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "gateway_unavailable",
+        )),
+    }
+}
+
+async fn current_execution_admission(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+) -> ApiResult<Json<SandboxAdmissionView>> {
+    Ok(Json(
+        exact_reconciliation(&state, &work, &intent).await?.into(),
+    ))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
-    authenticated_router(store, secret, None, None)
+    authenticated_router(store, secret, None, WorkExecutionRuntime::default())
 }
 
 pub fn router_with_execution_image(
@@ -596,23 +777,36 @@ pub fn router_with_execution_image(
     secret: [u8; 32],
     sandbox_image: PinnedSandboxImage,
 ) -> Router {
-    authenticated_router(store, secret, None, Some(sandbox_image))
+    authenticated_router(
+        store,
+        secret,
+        None,
+        WorkExecutionRuntime::new(Some(sandbox_image), None),
+    )
+}
+
+pub fn router_with_execution_runtime(
+    store: WorkStore,
+    secret: [u8; 32],
+    execution: WorkExecutionRuntime,
+) -> Router {
+    authenticated_router(store, secret, None, execution)
 }
 
 fn authenticated_router(
     store: WorkStore,
     secret: [u8; 32],
     intake: Option<IntakeEngine>,
-    sandbox_image: Option<PinnedSandboxImage>,
+    execution: WorkExecutionRuntime,
 ) -> Router {
-    let (routes, state) = routes(store, secret, intake, sandbox_image);
+    let (routes, state) = routes(store, secret, intake, execution);
     routes
         .layer(from_fn_with_state(state.clone(), authorize))
         .with_state(state)
 }
 
 pub fn router_with_intake(store: WorkStore, secret: [u8; 32], intake: IntakeEngine) -> Router {
-    authenticated_router(store, secret, Some(intake), None)
+    authenticated_router(store, secret, Some(intake), WorkExecutionRuntime::default())
 }
 
 pub fn router_with_intake_and_execution_image(
@@ -621,15 +815,29 @@ pub fn router_with_intake_and_execution_image(
     intake: IntakeEngine,
     sandbox_image: Option<PinnedSandboxImage>,
 ) -> Router {
-    authenticated_router(store, secret, Some(intake), sandbox_image)
+    authenticated_router(
+        store,
+        secret,
+        Some(intake),
+        WorkExecutionRuntime::new(sandbox_image, None),
+    )
+}
+
+pub fn router_with_intake_and_execution_runtime(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: IntakeEngine,
+    execution: WorkExecutionRuntime,
+) -> Router {
+    authenticated_router(store, secret, Some(intake), execution)
 }
 
 pub(crate) fn local_router(
     store: WorkStore,
     intake: Option<IntakeEngine>,
-    sandbox_image: Option<PinnedSandboxImage>,
+    execution: WorkExecutionRuntime,
 ) -> Router {
-    let (routes, state) = routes(store, [0; 32], intake, sandbox_image);
+    let (routes, state) = routes(store, [0; 32], intake, execution);
     routes.with_state(state)
 }
 
@@ -637,7 +845,7 @@ fn routes(
     store: WorkStore,
     secret: [u8; 32],
     intake: Option<IntakeEngine>,
-    sandbox_image: Option<PinnedSandboxImage>,
+    execution: WorkExecutionRuntime,
 ) -> (Router<Arc<ServiceState>>, Arc<ServiceState>) {
     let mut token = [0; 64];
     data_encoding::HEXLOWER.encode_mut(&secret, &mut token);
@@ -645,7 +853,7 @@ fn routes(
         store,
         token,
         intake,
-        sandbox_image,
+        execution,
     });
     let routes = Router::new()
         .route("/v1/intake-status", get(intake_status))
@@ -674,6 +882,10 @@ fn routes(
         .route(
             "/v1/works/{id}/execution-intents/current",
             get(current_execution_intent),
+        )
+        .route(
+            "/v1/works/{work}/execution-intents/{intent}/admission",
+            post(execution_admission).get(current_execution_admission),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     (routes, state)

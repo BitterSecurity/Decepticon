@@ -2,7 +2,8 @@ use chrono::{Duration, Utc};
 use decepticon_quantum_runtime::sandbox::admission::VerifiedRuntime;
 use decepticon_quantum_runtime::sandbox::work_reconciliation::{
     ObservedSandbox, ObservedWorkspace, OpenShellWorkBoundary, ReconcileFailure, ReconcileOutcome,
-    WorkSandboxBoundary, WorkSandboxInventory, WorkSandboxTarget, reconcile_once,
+    ReconcileRetryReason, WorkSandboxBoundary, WorkSandboxInventory, WorkSandboxTarget,
+    reconcile_once,
 };
 use decepticon_quantum_runtime::work_store::{
     ApprovalPreview, ExpectedTurn, PinnedSandboxImage, SandboxAttentionReason, SandboxBinding,
@@ -414,7 +415,7 @@ async fn unknown_create_outcome_keeps_attempt_and_inventory_resolves_the_retry()
             sandboxes: vec![],
         })]),
         workspace_result: Err(ReconcileFailure::Retryable(
-            "workspace_create_outcome_unknown",
+            ReconcileRetryReason::GatewayUnavailable,
         )),
         sandbox_result: Ok(()),
         verified: Ok(verified()),
@@ -425,7 +426,7 @@ async fn unknown_create_outcome_keeps_attempt_and_inventory_resolves_the_retry()
         reconcile_once(&store, &claimed, &mut uncertain)
             .await
             .unwrap(),
-        ReconcileOutcome::Retryable("workspace_create_outcome_unknown")
+        ReconcileOutcome::Retryable(ReconcileRetryReason::GatewayUnavailable)
     );
     assert_eq!(
         uncertain.workspace_requests[0].request_id,

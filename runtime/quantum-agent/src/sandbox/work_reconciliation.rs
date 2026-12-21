@@ -130,14 +130,43 @@ pub struct WorkSandboxInventory {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReconcileFailure {
-    Retryable(&'static str),
+    Retryable(ReconcileRetryReason),
     NeedsAttention(SandboxAttentionReason),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReconcileRetryReason {
+    WorkspaceNotObserved,
+    SandboxNotObserved,
+    SandboxNotReady,
+    GatewayUnavailable,
+}
+
+impl ReconcileRetryReason {
+    pub fn is_progress(self) -> bool {
+        matches!(
+            self,
+            Self::WorkspaceNotObserved | Self::SandboxNotObserved | Self::SandboxNotReady
+        )
+    }
+}
+
+impl std::fmt::Display for ReconcileRetryReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let reason = match self {
+            Self::WorkspaceNotObserved => "workspace_not_observed",
+            Self::SandboxNotObserved => "sandbox_not_observed",
+            Self::SandboxNotReady => "sandbox_not_ready",
+            Self::GatewayUnavailable => "gateway_unavailable",
+        };
+        formatter.write_str(reason)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReconcileOutcome {
     Bound(Box<SandboxBinding>),
-    Retryable(&'static str),
+    Retryable(ReconcileRetryReason),
 }
 
 pub trait WorkSandboxBoundary {
@@ -302,7 +331,9 @@ pub async fn reconcile_once<B: WorkSandboxBoundary>(
             Err(reason) => return attention(store, claim, reason).await,
         };
         if workspace.is_none() {
-            return Ok(ReconcileOutcome::Retryable("workspace_not_observed"));
+            return Ok(ReconcileOutcome::Retryable(
+                ReconcileRetryReason::WorkspaceNotObserved,
+            ));
         }
     }
     if sandbox.is_none() {
@@ -319,7 +350,9 @@ pub async fn reconcile_once<B: WorkSandboxBoundary>(
             Err(reason) => return attention(store, claim, reason).await,
         };
         if sandbox.is_none() {
-            return Ok(ReconcileOutcome::Retryable("sandbox_not_observed"));
+            return Ok(ReconcileOutcome::Retryable(
+                ReconcileRetryReason::SandboxNotObserved,
+            ));
         }
     }
     let (expected_workspace_id, expected_sandbox_id) = match (workspace, sandbox) {
@@ -394,7 +427,7 @@ impl<'a> OpenShellWorkBoundary<'a> {
         self.client
             .raw_grpc_fresh()
             .await
-            .map_err(|_| ReconcileFailure::Retryable("gateway_authentication_unavailable"))
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))
     }
 }
 
@@ -403,7 +436,7 @@ fn status_failure(status: tonic::Status) -> ReconcileFailure {
         tonic::Code::InvalidArgument | tonic::Code::Aborted | tonic::Code::FailedPrecondition => {
             ReconcileFailure::NeedsAttention(SandboxAttentionReason::ReplayConflict)
         }
-        _ => ReconcileFailure::Retryable("gateway_unavailable"),
+        _ => ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable),
     }
 }
 
@@ -437,7 +470,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
                 }),
             )
             .await
-            .map_err(|_| ReconcileFailure::Retryable("workspace_inventory_timed_out"))?
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
             .map_err(status_failure)?
             .into_inner();
             for workspace in response.workspaces {
@@ -480,7 +513,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
                     }),
                 )
                 .await
-                .map_err(|_| ReconcileFailure::Retryable("sandbox_inventory_timed_out"))?
+                .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
                 .map_err(status_failure)?
                 .into_inner();
                 for sandbox in response.sandboxes {
@@ -524,7 +557,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         let mut grpc = self.raw_client().await?;
         tokio::time::timeout(RPC_TIMEOUT, grpc.create_workspace(request))
             .await
-            .map_err(|_| ReconcileFailure::Retryable("workspace_create_outcome_unknown"))?
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
             .map_err(status_failure)?;
         Ok(())
     }
@@ -536,7 +569,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         let mut grpc = self.raw_client().await?;
         tokio::time::timeout(RPC_TIMEOUT, grpc.create_sandbox(request))
             .await
-            .map_err(|_| ReconcileFailure::Retryable("sandbox_create_outcome_unknown"))?
+            .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))?
             .map_err(status_failure)?;
         Ok(())
     }
@@ -554,12 +587,10 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
         )
         .await
         .map_err(|error| {
-            if error.contains("not ready")
-                || error.contains("missing")
-                || error.contains("timed out")
-                || error.contains("unavailable")
-            {
-                ReconcileFailure::Retryable("sandbox_not_ready")
+            if error.contains("not ready") || error.contains("missing") {
+                ReconcileFailure::Retryable(ReconcileRetryReason::SandboxNotReady)
+            } else if error.contains("timed out") || error.contains("unavailable") {
+                ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable)
             } else {
                 ReconcileFailure::NeedsAttention(SandboxAttentionReason::EffectivePolicyMismatch)
             }
