@@ -278,6 +278,11 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_execution_tables
             .await
             .unwrap();
     for statement in [
+        "DROP TABLE quantum_run_checkpoints",
+        "DROP TABLE quantum_run_events",
+        "DROP TABLE quantum_run_attempts",
+        "DROP TABLE quantum_runs",
+        "DROP INDEX sandbox_bindings_quantum_identity_idx",
         "DROP TRIGGER IF EXISTS execution_intents_no_update",
         "DROP TRIGGER IF EXISTS execution_intents_no_delete",
         "DROP TRIGGER IF EXISTS reconciliation_admitted_requires_binding_insert",
@@ -311,7 +316,7 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_execution_tables
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
     let counts: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM execution_intents), \
          (SELECT COUNT(*) FROM sandbox_reconciliations), \

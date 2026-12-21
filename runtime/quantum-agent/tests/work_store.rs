@@ -2,7 +2,23 @@ use decepticon_quantum_runtime::work_store::{Work, WorkId, WorkState, WorkStore,
 use sqlx::{Connection, SqliteConnection, SqlitePool, sqlite::SqliteConnectOptions};
 use std::{fs, path::Path};
 
+async fn remove_v8_tables(connection: &mut SqliteConnection) {
+    for statement in [
+        "DROP TABLE quantum_run_checkpoints",
+        "DROP TABLE quantum_run_events",
+        "DROP TABLE quantum_run_attempts",
+        "DROP TABLE quantum_runs",
+        "DROP INDEX sandbox_bindings_quantum_identity_idx",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+    }
+}
+
 async fn remove_v6_tables(connection: &mut SqliteConnection) {
+    remove_v8_tables(connection).await;
     for statement in [
         "DROP TRIGGER execution_intents_no_update",
         "DROP TRIGGER execution_intents_no_delete",
@@ -100,6 +116,195 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
     .await
     .unwrap();
     assert_eq!(rows, (0, 0, 0, 0));
+}
+
+#[tokio::test]
+async fn actual_v7_upgrade_preserves_work_intent_and_binding_rows() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("v7-preservation", "Assess exact.example")
+        .await
+        .unwrap();
+    drop(store);
+
+    let database = home.path().join("state/engagements/index.sqlite");
+    let mut previous =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
+            .await
+            .unwrap();
+    sqlx::query("UPDATE works SET state = 'approved' WHERE id = ?")
+        .bind(work.id.as_str())
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    let owner_nonce: String = sqlx::query_scalar("SELECT owner_nonce FROM works WHERE id = ?")
+        .bind(work.id.as_str())
+        .fetch_one(&mut previous)
+        .await
+        .unwrap();
+    let intent_id = "00000000-0000-4000-8000-000000000101";
+    let candidate_id = "00000000-0000-4000-8000-000000000102";
+    let turn_id = "00000000-0000-4000-8000-000000000103";
+    let operator_action_id = "00000000-0000-4000-8000-000000000104";
+    let roe_sha256 = "11".repeat(32);
+    let policy_sha256 = "22".repeat(32);
+    let effective_policy_sha256 = "33".repeat(32);
+    let binding_digest = "44".repeat(32);
+    let now = "2026-12-22T00:00:00+00:00";
+    sqlx::query(
+        "INSERT INTO roe_candidates \
+         (id, work_id, version, turn_id, turn_sequence, document, document_sha256, \
+          policy_sha256, created_at) VALUES (?, ?, 1, ?, 1, X'010203', ?, ?, ?)",
+    )
+    .bind(candidate_id)
+    .bind(work.id.as_str())
+    .bind(turn_id)
+    .bind(&roe_sha256)
+    .bind(&policy_sha256)
+    .bind(now)
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO roe_approvals \
+         (work_id, candidate_id, candidate_version, turn_id, turn_sequence, document, \
+          document_sha256, policy_sha256, approved_at, operator_id, operator_action_id) \
+         VALUES (?, ?, 1, ?, 1, X'010203', ?, ?, ?, 'operator', ?)",
+    )
+    .bind(work.id.as_str())
+    .bind(candidate_id)
+    .bind(turn_id)
+    .bind(&roe_sha256)
+    .bind(&policy_sha256)
+    .bind(now)
+    .bind(operator_action_id)
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO roe_publications (work_id, state, updated_at) VALUES (?, 'approved', ?)",
+    )
+    .bind(work.id.as_str())
+    .bind(now)
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO execution_intents \
+         (id, work_id, client_request_id, owner_nonce, candidate_id, candidate_version, \
+          turn_id, turn_sequence, operator_action_id, roe_sha256, policy_sha256, \
+          sandbox_image, created_at) \
+         VALUES (?, ?, 'intent-request', ?, ?, 1, ?, 1, ?, ?, ?, ?, ?)",
+    )
+    .bind(intent_id)
+    .bind(work.id.as_str())
+    .bind(&owner_nonce)
+    .bind(candidate_id)
+    .bind(turn_id)
+    .bind(operator_action_id)
+    .bind(&roe_sha256)
+    .bind(&policy_sha256)
+    .bind(format!(
+        "registry.example/decepticon@sha256:{}",
+        "55".repeat(32)
+    ))
+    .bind(now)
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO sandbox_reconciliations \
+         (work_id, intent_id, state, attempt_token, reason_code, created_at, updated_at) \
+         VALUES (?, ?, 'reconciling', 'attempt-v7', NULL, ?, ?)",
+    )
+    .bind(work.id.as_str())
+    .bind(intent_id)
+    .bind(now)
+    .bind(now)
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO sandbox_bindings \
+         (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+          runtime_generation, effective_policy_version, effective_policy_sha256, \
+          image_evidence, binding_digest, admitted_at) \
+         VALUES (?, ?, 'workspace-id', 'workspace-name', 'sandbox-id', 'sandbox-name', \
+          'runtime-generation', 7, ?, 'image-evidence', ?, ?)",
+    )
+    .bind(work.id.as_str())
+    .bind(intent_id)
+    .bind(&effective_policy_sha256)
+    .bind(&binding_digest)
+    .bind(now)
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    remove_v8_tables(&mut previous).await;
+    sqlx::query("PRAGMA user_version = 7")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    let before: (String, String, String) = sqlx::query_as(
+        "SELECT \
+         (SELECT json_array(id, create_request_id, title, state, created_at, owner_nonce) \
+            FROM works WHERE id = ?), \
+         (SELECT json_array(id, work_id, client_request_id, owner_nonce, candidate_id, \
+            candidate_version, turn_id, turn_sequence, operator_action_id, roe_sha256, \
+            policy_sha256, sandbox_image, created_at) FROM execution_intents WHERE id = ?), \
+         (SELECT json_array(work_id, intent_id, workspace_id, workspace_name, sandbox_id, \
+            sandbox_name, runtime_generation, effective_policy_version, \
+            effective_policy_sha256, image_evidence, binding_digest, admitted_at) \
+            FROM sandbox_bindings WHERE intent_id = ?)",
+    )
+    .bind(work.id.as_str())
+    .bind(intent_id)
+    .bind(intent_id)
+    .fetch_one(&mut previous)
+    .await
+    .unwrap();
+    previous.close().await.unwrap();
+
+    let upgraded = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        upgraded.get(&work.id).await.unwrap().unwrap().title,
+        work.title
+    );
+    drop(upgraded);
+    let mut verified =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
+            .await
+            .unwrap();
+    let after: (String, String, String) = sqlx::query_as(
+        "SELECT \
+         (SELECT json_array(id, create_request_id, title, state, created_at, owner_nonce) \
+            FROM works WHERE id = ?), \
+         (SELECT json_array(id, work_id, client_request_id, owner_nonce, candidate_id, \
+            candidate_version, turn_id, turn_sequence, operator_action_id, roe_sha256, \
+            policy_sha256, sandbox_image, created_at) FROM execution_intents WHERE id = ?), \
+         (SELECT json_array(work_id, intent_id, workspace_id, workspace_name, sandbox_id, \
+            sandbox_name, runtime_generation, effective_policy_version, \
+            effective_policy_sha256, image_evidence, binding_digest, admitted_at) \
+            FROM sandbox_bindings WHERE intent_id = ?)",
+    )
+    .bind(work.id.as_str())
+    .bind(intent_id)
+    .bind(intent_id)
+    .fetch_one(&mut verified)
+    .await
+    .unwrap();
+    assert_eq!(after, before);
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&mut verified)
+        .await
+        .unwrap();
+    assert_eq!(version, 8);
+    let run_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM quantum_runs")
+        .fetch_one(&mut verified)
+        .await
+        .unwrap();
+    assert_eq!(run_count, 0);
 }
 
 #[tokio::test]
@@ -509,7 +714,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -685,14 +890,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 8")
+    sqlx::query("PRAGMA user_version = 9")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(8))
+        Err(WorkStoreError::UnsupportedSchema(9))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -701,7 +906,7 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
 }
 
 #[tokio::test]
@@ -805,7 +1010,7 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
     let rows: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM roe_candidates), \
          (SELECT COUNT(*) FROM roe_approvals), \
