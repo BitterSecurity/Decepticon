@@ -508,8 +508,8 @@ impl<'a> OpenShellWorkBoundary<'a> {
             .inventory(&target)
             .await
             .map_err(runtime_attach_failure)?;
-        let (workspace, sandbox) = select_inventory(&inventory, &target)
-            .map_err(|reason| attention_to_runtime_error(reason))?;
+        let (workspace, sandbox) =
+            select_inventory(&inventory, &target).map_err(attention_to_runtime_error)?;
         let (workspace, sandbox) = match (workspace, sandbox) {
             (Some(workspace), Some(sandbox)) => (workspace, sandbox),
             _ => {

@@ -364,15 +364,13 @@ mod tests {
             let key = key.clone();
             async move {
                 let (cell, _) = cells.cell(&key).await;
-                let result = cell
-                    .get_or_init(|| async {
-                        calls.fetch_add(1, Ordering::SeqCst);
-                        tokio::task::yield_now().await;
-                        Ok(Arc::new(7))
-                    })
-                    .await
-                    .clone();
-                result
+                cell.get_or_init(|| async {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    tokio::task::yield_now().await;
+                    Ok(Arc::new(7))
+                })
+                .await
+                .clone()
             }
         };
         let (first, second) = tokio::join!(

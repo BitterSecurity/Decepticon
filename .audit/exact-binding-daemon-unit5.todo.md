@@ -32,17 +32,22 @@
   precedence function.
 - [x] Implement bound authorization, exact Ready-only runtime verification,
   registry, guarded daemon/transport and authenticated runtime routes.
-- [ ] Pass focused Linux behavior and lint gates. Current focused evidence:
+- [x] Pass focused Linux behavior and lint gates. Current focused evidence:
   effective component 1/1, guarded precedence 1/1, Ready-to-Completed rejection
   1/1, registry key 1/1, registry convergence/retry/exact eviction 2/2 and
   unconfigured runtime route 1/1. The first Work service run found three
   binary configuration-order regressions (23/26); after restoring early
   environment/client validation, those exact three tests pass 3/3. Full
-  service rerun and Clippy remain.
+  service rerun passed 26/26; the package gate passed 646 tests with 23
+  environment-gated tests ignored. All-target Clippy with warnings denied,
+  rustfmt check and `git diff --check` pass. The final registry-only rerun
+  passed 2/2 after the test-lint cleanup.
 - [ ] Pass retained-gateway restart/reattach verification with zero owned
   inventory.
 - [ ] Pass native Windows store/service gates.
-- [ ] Pass full package, all-target Clippy, formatting and diff checks.
+- [ ] Pass full package, all-target Clippy, formatting and diff checks. Linux
+  is complete (646 passed, 23 ignored); parent-owned Windows and retained
+  gateway gates remain.
 - [ ] Pass independent exact-head correctness and no-comments review.
 - [ ] Publish through official Entire and a ready PR.
 - [ ] Merge under expected head, generate the separate mechanical history PR,
