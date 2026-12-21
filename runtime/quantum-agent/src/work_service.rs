@@ -11,19 +11,17 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
-use crate::sandbox::work_reconciliation::{
-    OpenShellWorkBoundary, ReconcileOutcome, reconcile_once,
-};
+use crate::sandbox::work_reconciliation::ReconcileOutcome;
+pub use crate::sandbox::work_reconciliation::ReconciliationRunner;
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
     ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
     IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, SandboxReconciliation,
-    SandboxReconciliationClaim, SandboxReconciliationClaimOutcome, SandboxReconciliationState,
-    ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft, StartExecution,
+    Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -38,16 +36,6 @@ struct ServiceState {
     intake: Option<IntakeEngine>,
     execution: WorkExecutionRuntime,
 }
-
-pub type ReconciliationRunner = Arc<
-    dyn Fn(
-            WorkStore,
-            SandboxReconciliationClaim,
-        ) -> BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
-        + Send
-        + Sync,
->;
-
 #[derive(Clone, Default)]
 pub struct WorkExecutionRuntime {
     sandbox_image: Option<PinnedSandboxImage>,
@@ -63,20 +51,6 @@ impl WorkExecutionRuntime {
             sandbox_image,
             reconciliation_runner,
         }
-    }
-
-    pub fn from_openshell(
-        sandbox_image: Option<PinnedSandboxImage>,
-        client: openshell_sdk::OpenShellClient,
-    ) -> Self {
-        let runner = Arc::new(move |store: WorkStore, claim: SandboxReconciliationClaim| {
-            let client = client.clone();
-            Box::pin(async move {
-                let mut boundary = OpenShellWorkBoundary::new(&client);
-                reconcile_once(&store, &claim, &mut boundary).await
-            }) as BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
-        });
-        Self::new(sandbox_image, Some(runner))
     }
 }
 

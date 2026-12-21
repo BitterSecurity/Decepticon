@@ -3,7 +3,7 @@ use decepticon_quantum_runtime::sandbox::admission::VerifiedRuntime;
 use decepticon_quantum_runtime::sandbox::work_reconciliation::{
     ObservedSandbox, ObservedWorkspace, OpenShellWorkBoundary, ReconcileFailure, ReconcileOutcome,
     ReconcileRetryReason, WorkSandboxBoundary, WorkSandboxInventory, WorkSandboxTarget,
-    reconcile_once,
+    openshell_reconciliation_runner, reconcile_once,
 };
 use decepticon_quantum_runtime::work_service::{
     ReconciliationRunner, SandboxAdmissionView, WorkExecutionRuntime,
@@ -908,7 +908,7 @@ async fn live_http_admission_restarts_replays_and_cleans_owned_resources() {
         server.abort();
         let (restart_url, restart_server) = serve_admission_http(
             store.clone(),
-            WorkExecutionRuntime::from_openshell(None, client.clone()),
+            WorkExecutionRuntime::new(None, Some(openshell_reconciliation_runner(client.clone()))),
         )
         .await;
         let restart_admission = format!(

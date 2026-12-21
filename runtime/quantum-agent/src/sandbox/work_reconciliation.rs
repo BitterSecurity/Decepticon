@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
 
+use futures::future::BoxFuture;
 use openshell_sdk::{OpenShellClient, raw};
 use raw::proto::sandbox::v1::SandboxPolicy;
 use serde_json::Value;
@@ -169,6 +171,25 @@ impl std::fmt::Display for ReconcileRetryReason {
 pub enum ReconcileOutcome {
     Bound(Box<SandboxBinding>),
     Retryable(ReconcileRetryReason),
+}
+
+pub type ReconciliationRunner = Arc<
+    dyn Fn(
+            WorkStore,
+            SandboxReconciliationClaim,
+        ) -> BoxFuture<'static, Result<ReconcileOutcome, WorkStoreError>>
+        + Send
+        + Sync,
+>;
+
+pub fn openshell_reconciliation_runner(client: OpenShellClient) -> ReconciliationRunner {
+    Arc::new(move |store: WorkStore, claim: SandboxReconciliationClaim| {
+        let client = client.clone();
+        Box::pin(async move {
+            let mut boundary = OpenShellWorkBoundary::new(&client);
+            reconcile_once(&store, &claim, &mut boundary).await
+        })
+    })
 }
 
 pub trait WorkSandboxBoundary {

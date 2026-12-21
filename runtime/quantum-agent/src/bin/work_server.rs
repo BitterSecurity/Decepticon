@@ -9,6 +9,7 @@ use std::{
 #[cfg(any(target_os = "linux", windows))]
 use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local_with_execution_runtime};
 use decepticon_quantum_runtime::{
+    sandbox::work_reconciliation::openshell_reconciliation_runner,
     work_intake::IntakeEngine,
     work_service::{self, WorkExecutionRuntime},
     work_store::{PinnedSandboxImage, WorkStore},
@@ -61,7 +62,10 @@ async fn execution_runtime_from_env() -> Result<WorkExecutionRuntime, Box<dyn st
     if health.status != ServiceStatus::Healthy {
         return Err(format!("OpenShell gateway is not healthy: {:?}", health.status).into());
     }
-    Ok(WorkExecutionRuntime::from_openshell(sandbox_image, client))
+    Ok(WorkExecutionRuntime::new(
+        sandbox_image,
+        Some(openshell_reconciliation_runner(client)),
+    ))
 }
 
 #[tokio::main]
