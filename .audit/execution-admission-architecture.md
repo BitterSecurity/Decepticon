@@ -23,7 +23,7 @@ The model-family cross-check was unavailable because configured pstack roles inh
 
 ## Durable domain
 
-1. `execution_intents` is immutable and unique per Work. It binds the client request, Work owner nonce, exact candidate/version, turn/sequence, operator action, RoE and compiled-policy digests, and pinned image reference.
+1. `execution_intents` is immutable and unique per Work. It binds the client request, Work owner nonce, exact candidate/version, turn/sequence, operator action, RoE and compiled-policy digests, and the product-owned pinned image reference supplied by the trusted service configuration.
 2. `sandbox_reconciliations` is mutable. It owns `pending`, `reconciling`, `admitted`, or `needs_attention`, an attempt token, bounded reason code and timestamps.
 3. `sandbox_bindings` is immutable and unique per Work and intent. It records the observed workspace ID/name, sandbox ID/name, runtime generation, effective policy version/hash, image evidence available from the trusted observer, binding digest and admission time.
 
@@ -33,7 +33,7 @@ Schema v6 is additive. A v5 upgrade creates empty execution tables and preserves
 
 ## Intent transaction
 
-`claim_execution_intent_at` uses `BEGIN IMMEDIATE` and no network I/O. An exact existing request is returned before live-window validation so a lost response can be recovered after expiry, but this never grants admission. A new intent requires:
+`claim_execution_intent` uses `BEGIN IMMEDIATE` and no network I/O. Its public request has no caller timestamp or sandbox image. The trusted service supplies a validated `PinnedSandboxImage`; the store samples system UTC before asynchronous preflight and samples it again immediately before the final authorization check and commit. An exact existing request is returned before live-window validation and independently of current product image configuration so a lost response can be recovered after expiry or an upgrade, but this never grants admission. A new intent requires:
 
 - `WorkState::Approved` and publication state `approved`;
 - exact latest candidate/version, turn/sequence, operator action and both displayed digests;
@@ -58,7 +58,7 @@ The Work service lease proves one cooperating process owns scheduling. SQLite at
 
 ## Work-owned OpenShell topology
 
-- workspace name: `dcptw-<canonical Work UUID>`;
+- workspace name: `dw-<16 lowercase RFC4648 base32 characters>` derived from the first 80 bits of SHA-256 over canonical Work UUID bytes;
 - sandbox name: `dcpt-<canonical Work UUID>`;
 - labels bind Work ID, owner nonce, intent ID and binding digest;
 - create request IDs are stable UUIDs derived from the durable intent and resource kind;

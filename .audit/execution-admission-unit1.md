@@ -4,18 +4,24 @@
 
 Base: `main@5c02284eb3074067c5ef06eb6028d3f5b72d7baa`
 
-This unit adds WorkStore schema v6. It records one immutable `ExecutionIntent` and one mutable `SandboxReconciliation` seed in the same SQLite transaction. It does not call OpenShell, expose an HTTP route, create a Quantum run, or edit `CHAGELOG.md`.
+This unit adds WorkStore schema v6. It records one immutable `ExecutionIntent` and one mutable `SandboxReconciliation` seed in the same SQLite transaction, and creates the empty immutable `sandbox_bindings` receipt ledger required by the accepted architecture. It does not call OpenShell, expose an HTTP route, create a Quantum run, or edit `CHAGELOG.md`.
 
 ## Data shape
 
-`execution_intents` binds one Work to the client request, the Work owner nonce, the exact RoE candidate and intake turn, the operator action, the RoE and compiled policy digests, and a pinned sandbox image. Update and delete triggers keep the record immutable while the Work exists.
+`execution_intents` binds one Work to the client request, the Work owner nonce, the exact RoE candidate and intake turn, the operator action, the RoE and compiled policy digests, and a product-owned validated OCI distribution reference pinned by a lowercase SHA-256 digest. The image is not caller transport data. Update and delete triggers keep the record immutable while the Work exists.
 
 `sandbox_reconciliations` binds the intent to `pending`, `reconciling`, `admitted`, or `needs_attention`. The row has a compare-and-swap attempt token, a bounded optional reason code, and timestamps. Unit 1 only inserts `pending`.
+
+`sandbox_bindings` records the immutable workspace/sandbox identity, runtime generation, effective-policy evidence, optional image evidence, binding digest, and admission time. Its triggers make a matching receipt the only transition to `admitted`; direct admission, receipt mutation, deletion, or demotion fails closed.
 
 ## Commit sequence
 
 - `bd816507` adds the RED behavior and migration tests.
 - `5d696244` adds schema v6 and the WorkStore implementation.
+- `3a610d19` adds the correction RED for trusted clock/config, schema receipt, and held-handle verification.
+- `a03d0fac` adds distinct RED coverage for no-op triggers, orphan rows, and FK-free lookalike schema.
+- `a84377cf` implements the independent-review root fixes.
+- `f371dc2f` completes edge-case and lint corrections.
 
 The RED command was:
 
@@ -24,6 +30,8 @@ bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test wor
 ```
 
 It exited 101 before production edits. The first diagnostic reported unresolved imports for `ExecutionIntent`, `SandboxReconciliationState`, and `StartExecution`. The remaining diagnostics reported the missing intent methods. This was the expected behavior gap.
+
+The correction RED command exited 101. Its first diagnostic was `E0432`, unresolved import `work_store::PinnedSandboxImage`; subsequent diagnostics proved that `StartExecution` still owned `sandbox_image` and the only claim method still exposed caller-supplied time.
 
 ## Verification
 
@@ -38,9 +46,16 @@ The final focused regression command was:
 
 ```text
 bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test work_execution_intent --test work_store --test work_roe
-work_execution_intent: 7 passed; 0 failed
+work_execution_intent: 14 passed; 0 failed
 work_store: 21 passed; 0 failed
 work_roe: 7 passed; 0 failed
+```
+
+The private production-path clock tests passed:
+
+```text
+bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib work_store::execution_intent::tests
+3 passed; 0 failed
 ```
 
 The compile and lint commands were:
@@ -53,10 +68,14 @@ bash scripts/dev-rust.sh clippy -p decepticon-quantum-runtime --all-targets -- -
 exit 0
 ```
 
+The Linux-to-MSVC cross-check could not reach this crate because the host lacks the native MSVC `lib.exe`/compiler environment; `ring` and `aws-lc-sys` failed in their build scripts before compiling Decepticon. Native Windows verification remains required by the later full gate.
+
 `--focused clippy` is not a supported build-slot mode and exited 2 with `--focused requires a limited debug build.` The non-focused command above acquired the shared slot and passed.
 
-The migration test captures every pre-v6 WorkStore table row with text and blobs encoded as hex. It resets that database to `user_version=5`, opens it with schema v6, and compares every captured row. It also confirms that both new tables are empty after upgrade. The intent tests cover atomic seed creation, concurrent competing requests, exact replay after the window expires, stale displayed approval data, changed replay data, published RoE tampering, mutable reconciliation, immutable intent triggers, and verifier rejection when a trigger is missing.
+The migration test captures every pre-v6 WorkStore table row with text and blobs encoded as hex. It resets that database to `user_version=5`, opens it with schema v6, and compares every captured row. It confirms that all three v6 tables are empty after upgrade. Tests cover atomic seed creation, concurrent competing requests, exact replay after expiry and product image change, stale displayed approval data, changed replay data, trusted UTC resampling at the final commit boundary, blackout and malformed intervals, held-handle RoE symlink/mode rejection, binding-only admission, immutable ledgers, exact trigger/FK contracts, FK-free lookalikes, and orphan rows.
 
 ## Deferred work
 
-The next units own the local HTTP contract, OpenShell capability probes, complete inventory classification, external reconciliation, immutable binding, and guarded health operation. Unit 1 does not claim those paths work.
+The next units own the local HTTP contract, complete inventory classification, external reconciliation, binding population, and guarded health operation. Unit 1 does not claim those paths work.
+
+Entire remains enabled for the branch. `entire status` reports `Codex project layer missing in this worktree · run 'entire doctor'`; no hook or trust setting was bypassed or modified.
