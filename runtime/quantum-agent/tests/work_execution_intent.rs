@@ -372,4 +372,35 @@ async fn v6_intents_are_immutable_and_reconciliation_is_mutable() {
             .await
             .unwrap();
     assert_eq!(state, "reconciling");
+    pool.close().await;
+
+    let reopened = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        reopened
+            .sandbox_reconciliation(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .state,
+        SandboxReconciliationState::Reconciling
+    );
+}
+
+#[tokio::test]
+async fn v6_open_rejects_a_missing_intent_immutability_trigger() {
+    let ApprovedWork { home, store, .. } = approved_work().await;
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    sqlx::query("DROP TRIGGER execution_intents_no_update")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
 }

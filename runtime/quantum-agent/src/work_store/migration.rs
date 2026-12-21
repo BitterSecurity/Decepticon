@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 
 pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
     let mut connection =
@@ -19,6 +19,7 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
+            migrate_v6(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
@@ -26,26 +27,34 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
+            migrate_v6(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
             migrate_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
+            migrate_v6(&mut transaction).await?;
         }
         3 => {
             verify_drafts_v3(&mut transaction).await?;
             migrate_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
+            migrate_v6(&mut transaction).await?;
         }
         4 => {
             verify_v4(&mut transaction).await?;
             migrate_v5(&mut transaction).await?;
+            migrate_v6(&mut transaction).await?;
+        }
+        5 => {
+            verify_v5(&mut transaction).await?;
+            migrate_v6(&mut transaction).await?;
         }
         SCHEMA_VERSION => {}
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
-    verify_v5(&mut transaction).await?;
+    verify_v6(&mut transaction).await?;
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await?;
@@ -55,6 +64,141 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
         ));
     }
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn migrate_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query(
+        "CREATE TABLE execution_intents (\
+         id TEXT PRIMARY KEY NOT NULL, \
+         work_id TEXT NOT NULL UNIQUE REFERENCES works(id) ON DELETE CASCADE, \
+         client_request_id TEXT NOT NULL, owner_nonce TEXT NOT NULL, \
+         candidate_id TEXT NOT NULL, candidate_version INTEGER NOT NULL CHECK (candidate_version > 0), \
+         turn_id TEXT NOT NULL, turn_sequence INTEGER NOT NULL CHECK (turn_sequence > 0), \
+         operator_action_id TEXT NOT NULL, \
+         roe_sha256 TEXT NOT NULL CHECK (length(roe_sha256) = 64 AND roe_sha256 NOT GLOB '*[^0-9a-f]*'), \
+         policy_sha256 TEXT NOT NULL CHECK (length(policy_sha256) = 64 AND policy_sha256 NOT GLOB '*[^0-9a-f]*'), \
+         sandbox_image TEXT NOT NULL CHECK (instr(sandbox_image, '@sha256:') > 1 \
+             AND length(substr(sandbox_image, instr(sandbox_image, '@sha256:') + 8)) = 64 \
+             AND substr(sandbox_image, instr(sandbox_image, '@sha256:') + 8) NOT GLOB '*[^0-9a-f]*'), \
+         created_at TEXT NOT NULL, \
+         UNIQUE(id, work_id), UNIQUE(work_id, client_request_id), \
+         FOREIGN KEY(candidate_id, work_id) REFERENCES roe_candidates(id, work_id))",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TABLE sandbox_reconciliations (\
+         work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, \
+         state TEXT NOT NULL CHECK (state IN ('pending', 'reconciling', 'admitted', 'needs_attention')), \
+         attempt_token TEXT NOT NULL UNIQUE, \
+         reason_code TEXT CHECK (reason_code IS NULL OR (length(reason_code) BETWEEN 1 AND 64 \
+             AND reason_code NOT GLOB '*[^a-z0-9_]*')), \
+         created_at TEXT NOT NULL, updated_at TEXT NOT NULL, \
+         FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE)",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TRIGGER execution_intents_no_update BEFORE UPDATE ON execution_intents \
+         BEGIN SELECT RAISE(ABORT, 'execution intents are immutable'); END",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TRIGGER execution_intents_no_delete BEFORE DELETE ON execution_intents \
+         WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) \
+         BEGIN SELECT RAISE(ABORT, 'execution intents are immutable'); END",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query("PRAGMA user_version = 6")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v5(transaction).await?;
+    verify_columns(
+        transaction,
+        "execution_intents",
+        &[
+            "id",
+            "work_id",
+            "client_request_id",
+            "owner_nonce",
+            "candidate_id",
+            "candidate_version",
+            "turn_id",
+            "turn_sequence",
+            "operator_action_id",
+            "roe_sha256",
+            "policy_sha256",
+            "sandbox_image",
+            "created_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "sandbox_reconciliations",
+        &[
+            "work_id",
+            "intent_id",
+            "state",
+            "attempt_token",
+            "reason_code",
+            "created_at",
+            "updated_at",
+        ],
+    )
+    .await?;
+    let invalid_intents: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM execution_intents i \
+         JOIN works w ON w.id = i.work_id \
+         LEFT JOIN roe_approvals a ON a.work_id = i.work_id \
+         LEFT JOIN roe_candidates c ON c.id = i.candidate_id AND c.work_id = i.work_id \
+         WHERE a.work_id IS NULL OR c.id IS NULL OR i.owner_nonce != w.owner_nonce \
+         OR i.candidate_id != a.candidate_id OR i.candidate_version != a.candidate_version \
+         OR i.turn_id != a.turn_id OR i.turn_sequence != a.turn_sequence \
+         OR i.operator_action_id != a.operator_action_id \
+         OR i.roe_sha256 != a.document_sha256 OR i.policy_sha256 != a.policy_sha256 \
+         OR length(i.roe_sha256) != 64 OR i.roe_sha256 GLOB '*[^0-9a-f]*' \
+         OR length(i.policy_sha256) != 64 OR i.policy_sha256 GLOB '*[^0-9a-f]*' \
+         OR instr(i.sandbox_image, '@sha256:') <= 1 \
+         OR length(substr(i.sandbox_image, instr(i.sandbox_image, '@sha256:') + 8)) != 64 \
+         OR substr(i.sandbox_image, instr(i.sandbox_image, '@sha256:') + 8) GLOB '*[^0-9a-f]*'",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let invalid_reconciliations: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM execution_intents i \
+         LEFT JOIN sandbox_reconciliations r ON r.intent_id = i.id AND r.work_id = i.work_id \
+         WHERE r.intent_id IS NULL \
+         OR r.state NOT IN ('pending', 'reconciling', 'admitted', 'needs_attention') \
+         OR r.attempt_token = '' \
+         OR (r.reason_code IS NOT NULL AND (length(r.reason_code) NOT BETWEEN 1 AND 64 \
+             OR r.reason_code GLOB '*[^a-z0-9_]*'))",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if invalid_intents != 0 || invalid_reconciliations != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid execution intent or reconciliation state".into(),
+        ));
+    }
+    let immutable_triggers: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' \
+         AND name IN ('execution_intents_no_update', 'execution_intents_no_delete')",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if immutable_triggers != 2 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "execution intent immutable ledger triggers are missing".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -545,6 +689,8 @@ async fn verify_columns(
         "roe_candidates" => "PRAGMA table_info(roe_candidates)",
         "roe_approvals" => "PRAGMA table_info(roe_approvals)",
         "roe_publications" => "PRAGMA table_info(roe_publications)",
+        "execution_intents" => "PRAGMA table_info(execution_intents)",
+        "sandbox_reconciliations" => "PRAGMA table_info(sandbox_reconciliations)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),
