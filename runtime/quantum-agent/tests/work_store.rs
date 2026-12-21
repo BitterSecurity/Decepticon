@@ -52,6 +52,57 @@ async fn first_message_is_atomic_and_idempotent_across_reopen() {
 }
 
 #[tokio::test]
+async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("v7-quantum-ledger", "Assess example.com")
+        .await
+        .unwrap();
+    drop(store);
+
+    let reopened = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(reopened.get(&work.id).await.unwrap(), Some(work));
+    drop(reopened);
+
+    let database = home.path().join("state/engagements/index.sqlite");
+    let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&verified)
+        .await
+        .unwrap();
+    assert_eq!(version, 8);
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'quantum_%' \
+         ORDER BY name",
+    )
+    .fetch_all(&verified)
+    .await
+    .unwrap();
+    assert_eq!(
+        tables,
+        [
+            "quantum_run_attempts",
+            "quantum_run_checkpoints",
+            "quantum_run_events",
+            "quantum_runs",
+        ]
+    );
+    let rows: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM quantum_runs), \
+         (SELECT COUNT(*) FROM quantum_run_attempts), \
+         (SELECT COUNT(*) FROM quantum_run_events), \
+         (SELECT COUNT(*) FROM quantum_run_checkpoints)",
+    )
+    .fetch_one(&verified)
+    .await
+    .unwrap();
+    assert_eq!(rows, (0, 0, 0, 0));
+}
+
+#[tokio::test]
 async fn intake_timeline_survives_reopen_and_binds_request_bytes() {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
