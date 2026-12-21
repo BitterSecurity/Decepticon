@@ -539,6 +539,16 @@ async fn execution_admission_rejects_body_and_stale_intent_before_dispatch() {
         .await
         .unwrap();
     assert_eq!(stale.status(), StatusCode::CONFLICT);
+    let missing = client()
+        .post(format!(
+            "{url}/v1/works/work-00000000-0000-4000-8000-000000000098/execution-intents/{}/admission",
+            intent.id
+        ))
+        .body("")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
     assert_eq!(
         store.sandbox_reconciliation(&work_id).await.unwrap(),
