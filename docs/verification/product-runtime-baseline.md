@@ -136,20 +136,39 @@ non-qualifying evidence is retained at
 SHA-256
 `8d2bacdcb8c7cbcf1a381af14b8910bc7c44b37735d01b4394a3c67fb741f0e6`.
 
-The clean-source qualifying run `stage0-20261220T213702Z-2df992f0` used the
-same exact head and artifacts. Its one warm-up and five measured trials all
-passed without replacement. Every attempt has the complete phase, metric,
-correctness and dual-cleanup evidence. The copied canonical run passes `verify`;
-its manifest SHA-256 is
-`3d6aa6dfcfed513ca7bc070ee4c8b6399542075e36d62bd6089eb6e397ac38b7` and the
+The first clean-source qualifying run at `1cdcf79c` passed one warm-up and five
+measured trials. PR security scanning then found that the synthetic host source
+used `0555/0444` permissions before projection. The corrected boundary keeps
+the host source owner-only at `0500/0400` and changes only the exact static paths
+in the isolated task volume to `0555/0444`. Diagnostic 44 at `98bfaf2a` passed
+the real 11-service path, all 15 replay requests, all 11 correctness checks, 29
+valid phase metrics, and both cleanup owners. Exact post-run engine, task-volume,
+and measurement-helper queries returned zero. Its compact evidence is retained
+at `artifacts/stage0-diagnostics/boundary-44-permission-split-passed/` with
+attempt SHA-256
+`cc6677500e228e584901470e4c16e2b0131f6812e1e18a0e9ee69205af4f1927`.
+
+The replacement clean-source run `stage0-20261220T232257Z-7e60c861` measured
+the corrected exact head `98bfaf2a`. Its one warm-up and five measured trials
+passed without replacement or failure. Every attempt has seven phases, 29 valid
+metrics, 11 passing correctness checks, and both cleanup owners complete. The
+copied canonical run passes `verify` and its closed SHA-256 inventory. Its
+manifest SHA-256 is
+`6b30b91b7cc6eba65a8658124630d3de677c779cc04de023b2d8b7b863ba1801`, and its
 write-once receipt SHA-256 is
-`9a931dfd8e6ada8062d0b93c121b695bc7a3eea0cd3bf5e3694fbb1bf135aaf6`.
-Measured-trial medians include 139.888 s startup elapsed, 458.250 CPU-s startup,
-7.772 GiB installed size, 7.857 GiB startup kernel peak, 24.407 s and 31.701
-CPU-s for the representative task, 7.871 GiB representative-task kernel peak,
-8.737 GiB representative-task allocated disk, and 24.537 s shutdown. Canonical
-evidence is retained at
-`artifacts/stage0-baselines/python-langgraph-1cdcf79c/`.
+`c22a2b0366a7e5471249d6fc43b9eac078b4b263544b97385823c9ddf4105c50`.
+
+Across the five measured trials, startup elapsed time has a 138.191 s median
+and a 135.166 to 146.386 s range. Startup CPU time has a 462.133 CPU-s median
+and a 431.184 to 482.138 CPU-s range. The installed-size median is 7.772 GiB.
+The startup kernel-peak median is 7.753 GiB, with a 7.396 to 7.819 GiB range.
+The representative task has a 24.674 s median and a 23.766 to 25.472 s range.
+Its CPU-time median is 32.262 CPU-s, with a 30.656 to 33.174 CPU-s range. Its
+kernel-peak and allocated-disk medians are 7.804 GiB and 8.737 GiB. Shutdown
+elapsed time has a 24.474 s median and a 24.154 to 24.620 s range. These values
+describe the Python/LangGraph baseline only. They do not compare a Rust/Quantum
+candidate. Canonical evidence is retained at
+`artifacts/stage0-baselines/python-langgraph-98bfaf2a/`.
 
 The parent task must still record:
 
