@@ -4,7 +4,7 @@ use std::{
     path::Path,
     process::{Child, Command, Stdio},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
         mpsc,
     },
@@ -736,17 +736,24 @@ async fn concurrent_execution_admission_posts_converge_on_one_binding() {
         .await
         .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
+    let claims = Arc::new(Mutex::new(Vec::new()));
     let barrier = Arc::new(tokio::sync::Barrier::new(2));
     let execution = WorkExecutionRuntime::new(
         None,
         Some(runner({
             let calls = calls.clone();
+            let claims = claims.clone();
             let barrier = barrier.clone();
             move |store, claim| {
                 let calls = calls.clone();
+                let claims = claims.clone();
                 let barrier = barrier.clone();
                 Box::pin(async move {
                     calls.fetch_add(1, Ordering::SeqCst);
+                    claims
+                        .lock()
+                        .unwrap()
+                        .push((claim.attempt_id.clone(), claim.resource_names()));
                     barrier.wait().await;
                     let (workspace_name, sandbox_name) = claim.resource_names();
                     let binding = store
@@ -778,10 +785,20 @@ async fn concurrent_execution_admission_posts_converge_on_one_binding() {
     let first = client().post(&endpoint).body("").send();
     let second = client().post(&endpoint).body("").send();
     let (first, second) = tokio::join!(first, second);
-    assert_eq!(first.unwrap().status(), StatusCode::OK);
-    assert_eq!(second.unwrap().status(), StatusCode::OK);
+    let first = first.unwrap();
+    let second = second.unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    assert_eq!(second.status(), StatusCode::OK);
+    let first = first.json::<SandboxAdmissionView>().await.unwrap();
+    let second = second.json::<SandboxAdmissionView>().await.unwrap();
+    assert_eq!(first, second);
     assert_eq!(calls.load(Ordering::SeqCst), 2);
-    assert!(store.sandbox_binding(&work_id).await.unwrap().is_some());
+    let claims = claims.lock().unwrap();
+    assert_eq!(claims.len(), 2);
+    assert_eq!(claims[0], claims[1]);
+    let binding = store.sandbox_binding(&work_id).await.unwrap().unwrap();
+    assert_eq!(binding.workspace_name, claims[0].1.0);
+    assert_eq!(binding.sandbox_name, claims[0].1.1);
     assert_eq!(
         store
             .sandbox_reconciliation(&work_id)
@@ -792,6 +809,70 @@ async fn concurrent_execution_admission_posts_converge_on_one_binding() {
         decepticon_quantum_runtime::work_store::SandboxReconciliationState::Admitted
     );
     server.abort();
+}
+
+#[tokio::test]
+async fn execution_admission_attention_returns_durable_view_and_replays_without_runner() {
+    let home = tempfile::tempdir().unwrap();
+    let ApprovedExecution {
+        store,
+        work_id,
+        request,
+    } = approved_execution(home.path(), true).await;
+    let intent = store
+        .claim_execution_intent(
+            &work_id,
+            &request,
+            &PinnedSandboxImage::parse(SANDBOX_IMAGE).unwrap(),
+        )
+        .await
+        .unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let runner_calls = calls.clone();
+    let execution = WorkExecutionRuntime::new(
+        None,
+        Some(runner(move |store, claim| {
+            runner_calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                store
+                    .mark_sandbox_needs_attention(&claim, SandboxAttentionReason::RuntimeChanged)
+                    .await?;
+                Err(WorkStoreError::NeedsAttention)
+            })
+        })),
+    );
+    let (url, server) = serve_with_execution_runtime(store.clone(), execution).await;
+    let endpoint = format!(
+        "{url}/v1/works/{}/execution-intents/{}/admission",
+        work_id.as_str(),
+        intent.id
+    );
+    let attention = client().post(&endpoint).body("").send().await.unwrap();
+    assert_eq!(attention.status(), StatusCode::CONFLICT);
+    let attention = attention.json::<SandboxAdmissionView>().await.unwrap();
+    assert_eq!(attention.state, "needs_attention");
+    assert_eq!(attention.reason_code.as_deref(), Some("runtime_changed"));
+    server.abort();
+
+    let (url, replay_server) =
+        serve_with_execution_runtime(store, WorkExecutionRuntime::new(None, None)).await;
+    let replay = client()
+        .post(format!(
+            "{url}/v1/works/{}/execution-intents/{}/admission",
+            work_id.as_str(),
+            intent.id
+        ))
+        .body("")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(replay.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        replay.json::<SandboxAdmissionView>().await.unwrap(),
+        attention
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    replay_server.abort();
 }
 
 #[tokio::test]
