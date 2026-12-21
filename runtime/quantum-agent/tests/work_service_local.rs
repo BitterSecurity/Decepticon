@@ -386,15 +386,14 @@ async fn local_transport_uses_the_same_execution_image_configuration() {
 #[test]
 fn binary_rejects_nonempty_invalid_execution_image_configuration() {
     let home = tempfile::tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+    let child = Command::new(env!("CARGO_BIN_EXE_work_server"))
         .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
         .env("DECEPTICON_OPENSHELL_IMAGE", "latest")
-        .stdin(Stdio::piped())
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(&SECRET).unwrap();
     let output = child.wait_with_output().unwrap();
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
