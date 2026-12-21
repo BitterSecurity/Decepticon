@@ -217,14 +217,25 @@ Measured Linux verification:
 - `work_service_local`: 26 passed, 0 failed.
 - `work_execution_reconciliation`: 7 passed, 0 failed, 2 ignored during the
   normal package gate.
-- retained OpenShell 0.1.12 HTTP test: 1 passed in 9.46 seconds. It admitted,
+- retained OpenShell 0.1.12 HTTP test: 1 passed in 9.20 seconds. It admitted,
   read, restarted with an endpoint and no image, replayed without inventory
-  change, and cleaned workspace `dw-g2qmbdzuchbe3aul` and sandbox
-  `ds-g2qmbdzuchbe3aul`; final owned inventory was zero.
+  change, and cleaned workspace `dw-267fjyj7keia5ua7` (ID
+  `4cb52092-1b49-480d-a8e5-cb33207d0332`) and sandbox
+  `ds-267fjyj7keia5ua7` (ID `8ba946fa-438a-42ba-ab05-fea70e55d866`); final
+  owned inventory was zero.
 - full `decepticon-quantum-runtime` package test command exited successfully;
   its library target reported 495 passed and 16 ignored, and every binary,
   integration and doc-test target completed without failure.
 - all-target Clippy with `-D warnings`, formatting and `git diff --check` pass.
+- native Windows Rust 1.100.1 passed `work_service_local` 20/20, including the
+  named-pipe product transport, and reconciliation 7/7 with the two declared
+  live gateway tests ignored. The retained target is
+  `C:\Users\catow\AppData\Local\decepticon-quantum-target`.
+- after Windows verification, four superseded crate-local hashes were removed
+  under the shared build lock while current hashes and shared dependencies were
+  retained. C: free space recovered from 5,324,726,272 to 5,604,663,296 bytes;
+  the receipt is
+  `~/.local/state/storage-maintenance/decepticon-unit4-windows-cleanup-20261221.md`.
 
-Native Windows execution and independent exact-head reviews remain publication
-gates. No GitHub Actions result is claimed.
+Independent exact-head review remains a publication gate. No GitHub Actions
+result is claimed.

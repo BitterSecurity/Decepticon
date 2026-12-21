@@ -73,8 +73,12 @@ through a ready PR plus the separate mechanical changelog PR.
 - [x] Preserve typed OpenShell transport and authentication failures through
   reconciliation instead of matching rendered error strings.
 - [x] Keep the concrete OpenShell runner factory at the sandbox boundary.
+- [x] Remove the dead image-only router wrapper, anchor the audit to the base
+  state, and prove non-UTF-8 endpoint rejection on Unix.
 - [x] Rerun focused tests, the full Linux package, all-target Clippy, formatting
   and diff checks after the corrections.
+- [x] Pass native Windows Work service and reconciliation tests and rerun the
+  retained-gateway HTTP flow with final owned inventory zero.
 
 ## Rust migration evidence
 
