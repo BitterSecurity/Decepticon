@@ -69,7 +69,15 @@ bash scripts/dev-rust.sh clippy -p decepticon-quantum-runtime --all-targets -- -
 exit 0
 ```
 
-The Linux-to-MSVC cross-check could not reach this crate because the host lacks the native MSVC `lib.exe`/compiler environment; `ring` and `aws-lc-sys` failed in their build scripts before compiling Decepticon. Native Windows verification remains required by the later full gate.
+The first Linux-to-MSVC cross-check did not load the installed Visual Studio environment, so `ring` and `aws-lc-sys` stopped before compiling Decepticon. A native Windows rerun corrected that test harness by loading Visual Studio 2022 Build Tools with `VsDevCmd`, proving the exact `Hostx64\\x64\\lib.exe`, and selecting installed Cargo 1.100.1. It reused `C:\\Users\\catow\\AppData\\Local\\decepticon-quantum-target` through the shared build slot with one job, incremental compilation disabled, offline dependencies, and test debug information disabled. The clean exact-source run compiled in 4 minutes 16 seconds and passed:
+
+```text
+work_execution_intent: 13 passed; 0 failed
+work_roe: 6 passed; 0 failed
+work_store: 18 passed; 0 failed
+```
+
+The Linux-only RoE mode/symlink cases account for the platform test-count difference. C: had 5,412,274,176 bytes free after the verified run. The retained shared target is the latest verified native artifact; no cache or source was removed.
 
 `--focused clippy` is not a supported build-slot mode and exited 2 with `--focused requires a limited debug build.` The non-focused command above acquired the shared slot and passed.
 
