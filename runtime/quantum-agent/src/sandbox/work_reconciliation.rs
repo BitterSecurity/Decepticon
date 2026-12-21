@@ -9,12 +9,13 @@ use serde_json::Value;
 
 use super::admission::{
     LiveRuntimeError, VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime_typed,
+    verify_ready_runtime_typed,
 };
 use super::policy::compiled_to_proto;
 use super::roe::{PolicyOptions, compile_openshell_policy, sandbox_binding_digest};
 use crate::work_store::{
-    SandboxAttentionReason, SandboxBinding, SandboxBindingInput, SandboxReconciliationClaim,
-    WorkStore, WorkStoreError,
+    BoundSandboxAuthorization, RuntimeAttachError, RuntimeConflict, SandboxAttentionReason,
+    SandboxBinding, SandboxBindingInput, SandboxReconciliationClaim, WorkStore, WorkStoreError,
 };
 
 const BINDING_LABEL: &str = "decepticon-binding";
@@ -77,6 +78,51 @@ impl WorkSandboxTarget {
             image: claim.intent.sandbox_image.as_str().into(),
             request_id: claim.attempt_id.clone(),
             binding_digest,
+            compiled_policy,
+        })
+    }
+
+    pub fn from_authorization(
+        authorization: &BoundSandboxAuthorization,
+    ) -> Result<Self, RuntimeAttachError> {
+        let document: Value = serde_json::from_slice(&authorization.roe_document)
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::PathIntent))?;
+        let machine = document
+            .get("machine_enforcement")
+            .ok_or(RuntimeAttachError::Conflict(RuntimeConflict::PathIntent))?;
+        let options = PolicyOptions::from_environment()
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::Policy))?;
+        let compiled = compile_openshell_policy(machine, &options);
+        if !compiled.errors.is_empty()
+            || !compiled.warnings.is_empty()
+            || compiled.canonical_hash != authorization.intent.policy_sha256
+        {
+            return Err(RuntimeAttachError::Conflict(RuntimeConflict::Policy));
+        }
+        let compiled_policy = compiled_to_proto(&compiled)
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::Policy))?;
+        let labels = HashMap::from([
+            (
+                BINDING_LABEL.into(),
+                authorization.binding.binding_digest.clone(),
+            ),
+            (
+                WORK_ID_LABEL.into(),
+                authorization.intent.work_id.as_str().into(),
+            ),
+            (
+                OWNER_NONCE_LABEL.into(),
+                authorization.intent.owner_nonce.clone(),
+            ),
+            (INTENT_ID_LABEL.into(), authorization.intent.id.clone()),
+        ]);
+        Ok(Self {
+            workspace_name: authorization.binding.workspace_name.clone(),
+            sandbox_name: authorization.binding.sandbox_name.clone(),
+            labels,
+            image: authorization.intent.sandbox_image.as_str().into(),
+            request_id: String::new(),
+            binding_digest: authorization.binding.binding_digest.clone(),
             compiled_policy,
         })
     }
@@ -451,6 +497,89 @@ impl<'a> OpenShellWorkBoundary<'a> {
             .raw_grpc_fresh()
             .await
             .map_err(|_| ReconcileFailure::Retryable(ReconcileRetryReason::GatewayUnavailable))
+    }
+
+    pub async fn verify_bound_runtime(
+        &mut self,
+        authorization: &BoundSandboxAuthorization,
+    ) -> Result<VerifiedRuntime, RuntimeAttachError> {
+        let target = WorkSandboxTarget::from_authorization(authorization)?;
+        let inventory = self
+            .inventory(&target)
+            .await
+            .map_err(runtime_attach_failure)?;
+        let (workspace, sandbox) = select_inventory(&inventory, &target)
+            .map_err(|reason| attention_to_runtime_error(reason))?;
+        let (workspace, sandbox) = match (workspace, sandbox) {
+            (Some(workspace), Some(sandbox)) => (workspace, sandbox),
+            _ => {
+                return Err(RuntimeAttachError::Conflict(
+                    RuntimeConflict::GatewayIdentity,
+                ));
+            }
+        };
+        if workspace.id != authorization.binding.workspace_id
+            || sandbox.id != authorization.binding.sandbox_id
+            || sandbox.phase != raw::proto::SandboxPhase::Ready as i32
+        {
+            return Err(if sandbox.phase != raw::proto::SandboxPhase::Ready as i32 {
+                RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase)
+            } else {
+                RuntimeAttachError::Conflict(RuntimeConflict::GatewayIdentity)
+            });
+        }
+        let verified = verify_ready_runtime_typed(
+            self.client,
+            &target.sandbox_name,
+            &target.workspace_name,
+            &target.binding_digest,
+            &target.compiled_policy,
+        )
+        .await
+        .map_err(|error| match error {
+            LiveRuntimeError::GatewayUnavailable => RuntimeAttachError::GatewayUnavailable,
+            LiveRuntimeError::NotReady => {
+                RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase)
+            }
+            LiveRuntimeError::ObservationMismatch(_) => {
+                RuntimeAttachError::Conflict(RuntimeConflict::Policy)
+            }
+        })?;
+        if verified.sandbox_id != authorization.binding.sandbox_id
+            || verified.runtime_generation != authorization.binding.runtime_generation
+        {
+            return Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::GatewayIdentity,
+            ));
+        }
+        if i64::from(verified.policy_version) != authorization.binding.effective_policy_version
+            || verified.policy_hash != authorization.binding.effective_policy_sha256
+        {
+            return Err(RuntimeAttachError::Conflict(RuntimeConflict::Policy));
+        }
+        Ok(verified)
+    }
+}
+
+fn attention_to_runtime_error(reason: SandboxAttentionReason) -> RuntimeAttachError {
+    match reason {
+        SandboxAttentionReason::ImageMismatch => {
+            RuntimeAttachError::Conflict(RuntimeConflict::Image)
+        }
+        SandboxAttentionReason::EffectivePolicyMismatch => {
+            RuntimeAttachError::Conflict(RuntimeConflict::Policy)
+        }
+        SandboxAttentionReason::SandboxTerminal => {
+            RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase)
+        }
+        _ => RuntimeAttachError::Conflict(RuntimeConflict::GatewayIdentity),
+    }
+}
+
+fn runtime_attach_failure(failure: ReconcileFailure) -> RuntimeAttachError {
+    match failure {
+        ReconcileFailure::Retryable(_) => RuntimeAttachError::GatewayUnavailable,
+        ReconcileFailure::NeedsAttention(reason) => attention_to_runtime_error(reason),
     }
 }
 

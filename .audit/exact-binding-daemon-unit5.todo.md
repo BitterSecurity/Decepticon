@@ -30,9 +30,15 @@
   base because `sandbox::work_runtime` does not exist. The transport unit test
   likewise requires the missing typed attach error, guarded exec result and
   precedence function.
-- [ ] Implement bound authorization, exact runtime verification, registry,
-  guarded daemon/transport and authenticated runtime routes.
-- [ ] Pass focused Linux behavior and lint gates.
+- [x] Implement bound authorization, exact Ready-only runtime verification,
+  registry, guarded daemon/transport and authenticated runtime routes.
+- [ ] Pass focused Linux behavior and lint gates. Current focused evidence:
+  effective component 1/1, guarded precedence 1/1, Ready-to-Completed rejection
+  1/1, registry key 1/1, registry convergence/retry/exact eviction 2/2 and
+  unconfigured runtime route 1/1. The first Work service run found three
+  binary configuration-order regressions (23/26); after restoring early
+  environment/client validation, those exact three tests pass 3/3. Full
+  service rerun and Clippy remain.
 - [ ] Pass retained-gateway restart/reattach verification with zero owned
   inventory.
 - [ ] Pass native Windows store/service gates.

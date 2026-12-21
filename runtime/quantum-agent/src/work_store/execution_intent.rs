@@ -286,6 +286,73 @@ pub struct SandboxBinding {
     pub admitted_at: String,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RuntimeMissing {
+    Work,
+    Intent,
+    Binding,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RuntimeConflict {
+    PathIntent,
+    BindingIdentity,
+    GatewayIdentity,
+    Image,
+    Policy,
+    RuntimePhase,
+    DaemonProtocol,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RuntimeAttachError {
+    Missing(RuntimeMissing),
+    Conflict(RuntimeConflict),
+    AuthorizationNotLive,
+    GatewayUnavailable,
+    AmbiguousExecOutcome,
+    StorageUnavailable,
+    NotConfigured,
+    NotAttached,
+}
+
+impl std::fmt::Display for RuntimeAttachError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let code = match self {
+            Self::Missing(RuntimeMissing::Work) => "work missing",
+            Self::Missing(RuntimeMissing::Intent) => "execution intent missing",
+            Self::Missing(RuntimeMissing::Binding) => "sandbox binding missing",
+            Self::Conflict(RuntimeConflict::PathIntent) => "work path or intent changed",
+            Self::Conflict(RuntimeConflict::BindingIdentity) => "sandbox binding changed",
+            Self::Conflict(RuntimeConflict::GatewayIdentity) => "gateway identity changed",
+            Self::Conflict(RuntimeConflict::Image) => "sandbox image changed",
+            Self::Conflict(RuntimeConflict::Policy) => "sandbox policy changed",
+            Self::Conflict(RuntimeConflict::RuntimePhase) => "sandbox runtime is not ready",
+            Self::Conflict(RuntimeConflict::DaemonProtocol) => "sandbox daemon protocol conflict",
+            Self::AuthorizationNotLive => "execution authorization is not live",
+            Self::GatewayUnavailable => "OpenShell gateway unavailable",
+            Self::AmbiguousExecOutcome => "sandbox execution outcome is unknown",
+            Self::StorageUnavailable => "work state unavailable",
+            Self::NotConfigured => "execution runtime not configured",
+            Self::NotAttached => "execution runtime not attached",
+        };
+        formatter.write_str(code)
+    }
+}
+
+impl std::error::Error for RuntimeAttachError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BoundSandboxAuthorization {
+    pub intent: ExecutionIntent,
+    pub binding: SandboxBinding,
+    pub canonical_workspace: std::path::PathBuf,
+    pub roe_document: Vec<u8>,
+    pub sampled_at: DateTime<Utc>,
+    pub authorized_from: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
 struct LiveAuthorization {
     approved: ApprovedExecution,
     paths: WorkPaths,
@@ -583,18 +650,52 @@ fn parse_windows(
 }
 
 fn require_live_window(document: &[u8], now: DateTime<Utc>) -> Result<()> {
-    let authorized = parse_windows(document, "authorized_windows", true)?;
-    let blackout = parse_windows(document, "blackout_windows", false)?;
-    if !authorized
-        .iter()
-        .any(|(start, end)| *start <= now && now < *end)
-        || blackout
-            .iter()
-            .any(|(start, end)| *start <= now && now < *end)
-    {
-        return Err(WorkStoreError::AuthorizationNotLive);
+    effective_authorization_component(document, now).map(|_| ())
+}
+
+fn merge_windows(
+    mut windows: Vec<(DateTime<Utc>, DateTime<Utc>)>,
+) -> Vec<(DateTime<Utc>, DateTime<Utc>)> {
+    windows.sort_unstable();
+    let mut merged: Vec<(DateTime<Utc>, DateTime<Utc>)> = Vec::new();
+    for (start, end) in windows {
+        if let Some((_, current_end)) = merged.last_mut()
+            && start <= *current_end
+        {
+            *current_end = (*current_end).max(end);
+        } else {
+            merged.push((start, end));
+        }
     }
-    Ok(())
+    merged
+}
+
+fn effective_authorization_component(
+    document: &[u8],
+    now: DateTime<Utc>,
+) -> Result<(DateTime<Utc>, DateTime<Utc>)> {
+    let authorized = merge_windows(parse_windows(document, "authorized_windows", true)?);
+    let blackouts = merge_windows(parse_windows(document, "blackout_windows", false)?);
+    for (authorized_start, authorized_end) in authorized {
+        let mut cursor = authorized_start;
+        for (blackout_start, blackout_end) in blackouts.iter().copied() {
+            if blackout_end <= cursor || blackout_start >= authorized_end {
+                continue;
+            }
+            let gap_start = blackout_start.max(cursor);
+            if cursor <= now && now < gap_start {
+                return Ok((cursor, gap_start));
+            }
+            cursor = cursor.max(blackout_end.min(authorized_end));
+            if cursor >= authorized_end {
+                break;
+            }
+        }
+        if cursor <= now && now < authorized_end {
+            return Ok((cursor, authorized_end));
+        }
+    }
+    Err(WorkStoreError::AuthorizationNotLive)
 }
 
 #[cfg(test)]
@@ -839,10 +940,7 @@ mod tests {
 
     #[test]
     fn effective_authorization_components_preserve_blackout_boundaries() {
-        let at = |hour, minute| {
-            Utc.with_ymd_and_hms(2026, 12, 21, hour, minute, 0)
-                .unwrap()
-        };
+        let at = |hour, minute| Utc.with_ymd_and_hms(2026, 12, 21, hour, minute, 0).unwrap();
         let bytes = document(
             &format!(
                 r#"[["{}","{}"],["{}","{}"],["{}","{}"]]"#,
@@ -923,6 +1021,105 @@ impl WorkStore {
             .fetch_optional(&self.pool)
             .await?;
         row.as_ref().map(binding_from_row).transpose()
+    }
+
+    pub async fn bound_sandbox_authorization(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+    ) -> std::result::Result<BoundSandboxAuthorization, RuntimeAttachError> {
+        self.bound_sandbox_authorization_with_clock(work_id, intent_id, Utc::now())
+            .await
+    }
+
+    async fn bound_sandbox_authorization_with_clock(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+        sampled_at: DateTime<Utc>,
+    ) -> std::result::Result<BoundSandboxAuthorization, RuntimeAttachError> {
+        if self
+            .get(work_id)
+            .await
+            .map_err(|_| RuntimeAttachError::StorageUnavailable)?
+            .is_none()
+        {
+            return Err(RuntimeAttachError::Missing(RuntimeMissing::Work));
+        }
+        let intent = self
+            .execution_intent(work_id)
+            .await
+            .map_err(|_| RuntimeAttachError::StorageUnavailable)?
+            .ok_or(RuntimeAttachError::Missing(RuntimeMissing::Intent))?;
+        if intent.id != intent_id {
+            return Err(RuntimeAttachError::Conflict(RuntimeConflict::PathIntent));
+        }
+        let binding = self
+            .sandbox_binding(work_id)
+            .await
+            .map_err(|_| RuntimeAttachError::StorageUnavailable)?
+            .ok_or(RuntimeAttachError::Missing(RuntimeMissing::Binding))?;
+        if binding.work_id != *work_id || binding.intent_id != intent.id {
+            return Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::BindingIdentity,
+            ));
+        }
+        let reconciliation = self
+            .sandbox_reconciliation(work_id)
+            .await
+            .map_err(|_| RuntimeAttachError::StorageUnavailable)?
+            .ok_or(RuntimeAttachError::Conflict(
+                RuntimeConflict::BindingIdentity,
+            ))?;
+        if reconciliation.intent_id != intent.id
+            || reconciliation.state != SandboxReconciliationState::Admitted
+            || reconciliation.reason_code.is_some()
+        {
+            return Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::BindingIdentity,
+            ));
+        }
+        let prepared = self
+            .live_authorization_with_clock(&intent, &mut || sampled_at)
+            .await
+            .map_err(|error| match error {
+                WorkStoreError::AuthorizationNotLive => RuntimeAttachError::AuthorizationNotLive,
+                WorkStoreError::NeedsAttention
+                | WorkStoreError::UnsafePath(_)
+                | WorkStoreError::RequestConflict => {
+                    RuntimeAttachError::Conflict(RuntimeConflict::PathIntent)
+                }
+                _ => RuntimeAttachError::StorageUnavailable,
+            })?;
+        let (authorized_from, expires_at) = effective_authorization_component(
+            &prepared.approved.document,
+            sampled_at,
+        )
+        .map_err(|error| match error {
+            WorkStoreError::AuthorizationNotLive => RuntimeAttachError::AuthorizationNotLive,
+            _ => RuntimeAttachError::Conflict(RuntimeConflict::PathIntent),
+        })?;
+        let workspace = prepared
+            .paths
+            .workspace
+            .to_str()
+            .ok_or(RuntimeAttachError::Conflict(RuntimeConflict::PathIntent))?;
+        let digest = sandbox_binding_digest(workspace, &intent.policy_sha256, &intent.roe_sha256)
+            .map_err(|_| RuntimeAttachError::Conflict(RuntimeConflict::BindingIdentity))?;
+        if binding.binding_digest != digest {
+            return Err(RuntimeAttachError::Conflict(
+                RuntimeConflict::BindingIdentity,
+            ));
+        }
+        Ok(BoundSandboxAuthorization {
+            intent,
+            binding,
+            canonical_workspace: prepared.paths.workspace,
+            roe_document: prepared.approved.document,
+            sampled_at,
+            authorized_from,
+            expires_at,
+        })
     }
 
     async fn live_authorization_with_clock<F>(

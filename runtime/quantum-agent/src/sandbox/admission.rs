@@ -295,6 +295,43 @@ pub(crate) async fn verify_live_runtime_typed(
     binding_digest: &str,
     compiled_policy: &SandboxPolicy,
 ) -> Result<VerifiedRuntime, LiveRuntimeError> {
+    verify_live_runtime_typed_with_phase(
+        client,
+        name,
+        workspace,
+        binding_digest,
+        compiled_policy,
+        false,
+    )
+    .await
+}
+
+pub(crate) async fn verify_ready_runtime_typed(
+    client: &OpenShellClient,
+    name: &str,
+    workspace: &str,
+    binding_digest: &str,
+    compiled_policy: &SandboxPolicy,
+) -> Result<VerifiedRuntime, LiveRuntimeError> {
+    verify_live_runtime_typed_with_phase(
+        client,
+        name,
+        workspace,
+        binding_digest,
+        compiled_policy,
+        true,
+    )
+    .await
+}
+
+async fn verify_live_runtime_typed_with_phase(
+    client: &OpenShellClient,
+    name: &str,
+    workspace: &str,
+    binding_digest: &str,
+    compiled_policy: &SandboxPolicy,
+    ready_only: bool,
+) -> Result<VerifiedRuntime, LiveRuntimeError> {
     let selector = || Some(raw::proto::workspace_selector(workspace));
     let mut grpc = client
         .raw_grpc_fresh()
@@ -313,11 +350,7 @@ pub(crate) async fn verify_live_runtime_typed(
         .into_inner()
         .sandbox
         .ok_or(LiveRuntimeError::NotReady)?;
-    if before
-        .status
-        .as_ref()
-        .is_some_and(|status| !sandbox_phase_is_successful(status.phase))
-    {
+    if !runtime_phase_allowed(&before, ready_only) {
         return Err(LiveRuntimeError::NotReady);
     }
     identity(&before, workspace, binding_digest).map_err(LiveRuntimeError::ObservationMismatch)?;
@@ -355,11 +388,7 @@ pub(crate) async fn verify_live_runtime_typed(
         .into_inner()
         .sandbox
         .ok_or(LiveRuntimeError::NotReady)?;
-    if after
-        .status
-        .as_ref()
-        .is_some_and(|status| !sandbox_phase_is_successful(status.phase))
-    {
+    if !runtime_phase_allowed(&after, ready_only) {
         return Err(LiveRuntimeError::NotReady);
     }
     let gateway_after = bounded(grpc.get_gateway_info(GetGatewayInfoRequest {}))
@@ -383,6 +412,16 @@ pub(crate) async fn verify_live_runtime_typed(
         },
     )
     .map_err(LiveRuntimeError::ObservationMismatch)
+}
+
+fn runtime_phase_allowed(sandbox: &Sandbox, ready_only: bool) -> bool {
+    sandbox.status.as_ref().is_some_and(|status| {
+        if ready_only {
+            status.phase == SandboxPhase::Ready as i32
+        } else {
+            sandbox_phase_is_successful(status.phase)
+        }
+    })
 }
 
 pub async fn verify_live_runtime(
@@ -597,6 +636,17 @@ mod tests {
         assert!(check_approval_hash(&path, &hash).is_err());
         std::fs::remove_file(&path).expect("removed RoE");
         assert!(check_approval_hash(&path, &hash).is_err());
+    }
+
+    #[test]
+    fn work_attachment_rejects_ready_to_completed_transition() {
+        let (mut before, _, _, _) = fixture();
+        let mut after = before.clone();
+        before.status.as_mut().unwrap().phase = SandboxPhase::Ready as i32;
+        after.status.as_mut().unwrap().phase = SandboxPhase::Completed as i32;
+        assert!(runtime_phase_allowed(&before, true));
+        assert!(!runtime_phase_allowed(&after, true));
+        assert!(runtime_phase_allowed(&after, false));
     }
 
     fn fixture() -> (

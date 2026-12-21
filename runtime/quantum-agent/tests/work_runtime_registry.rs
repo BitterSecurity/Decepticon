@@ -1,9 +1,6 @@
 use std::{collections::HashSet, str::FromStr};
 
-use decepticon_quantum_runtime::{
-    sandbox::work_runtime::WorkRuntimeKey,
-    work_store::WorkId,
-};
+use decepticon_quantum_runtime::{sandbox::work_runtime::WorkRuntimeKey, work_store::WorkId};
 
 #[test]
 fn registry_key_includes_the_exact_runtime_generation() {
