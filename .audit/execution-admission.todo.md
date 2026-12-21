@@ -24,5 +24,5 @@
 - [x] Unit 2 Feature: If the design is contested, `interrogate` before shipping. skip: the prior arena and current two-shape comparison agree on one state owner and no unresolved design disagreement remains.
 - [x] Unit 2: Correct independent review failures for stable JSON rejection and missing-Work semantics.
 - [x] Unit 2: Run focused, full-package, native Windows, Clippy, fmt and diff gates.
-- [ ] Unit 2 Feature: Run Opening a PR.
+- [x] Unit 2 Feature: Run Opening a PR.
 - [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.
