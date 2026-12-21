@@ -308,8 +308,8 @@ guarded daemon health all succeed.
    environment ignores, all-target Clippy with warnings denied, formatting and
    diff checks. Native Windows Rust 1.100.1 passed Work service 20/20,
    reconciliation 7/7 with three live ignores, registry 2/2, guarded transport
-   11/11 and all-target Clippy. Independent exact-head correctness and
-   no-comments reviews remain the shipping gates.
+   11/11 and all-target Clippy. Independent correctness and no-comments reviews
+   both passed exact head `87822405` against `main@e2ec083a`.
 
 ## Explicit exclusions
 
