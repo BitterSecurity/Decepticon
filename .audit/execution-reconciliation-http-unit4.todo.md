@@ -84,4 +84,3 @@ through a ready PR plus the separate mechanical changelog PR.
 - [x] Record current-main behavior before changing the public Work route.
 - [x] Keep the unit Rust-native and add no Python or legacy runtime fallback.
 - [ ] Update the product port map/handoff evidence after the unit lands.
-
