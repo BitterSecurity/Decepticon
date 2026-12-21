@@ -16,6 +16,7 @@ use decepticon_quantum_runtime::{
     model_override::ModelOverrideMiddleware,
     model_route, operator_api, planning, roles,
     run_controls::RunControlsMiddleware,
+    runtime_bundles::selected_runtime_bundles,
     sandbox::{
         backend::admitted_engagement_backend, local::LocalBindingResolver,
         public_web::PublicWebSandbox, roe::PolicyOptions,
@@ -36,6 +37,7 @@ struct OpenShellGraphTools {
     verification: ToolRef,
     browser: Vec<ToolRef>,
     notification: MiddlewareRef,
+    binding: Arc<LocalBindingResolver>,
 }
 
 fn development_state_backend() -> BackendRef {
@@ -107,7 +109,8 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
             &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
         ),
 
-        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
+        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver.clone())),
+        binding: resolver,
     }))
 }
 
@@ -134,6 +137,7 @@ fn main() {
         ))
     })();
     quantum_agent_api::launch::main_with(move |setup: &mut Setup| {
+        let selected = selected_runtime_bundles()?;
         let route = route?;
         let base_url = route.base_url;
         let key_file = route.key_file;
@@ -144,16 +148,6 @@ fn main() {
             role_model(&assignments, &template, "decepticon")?;
         let prompt = system_prompt(&coordinator_assignment.primary)?;
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
-        let intake_model = model.clone();
-        let intake_model_info = model_info.clone();
-        setup.graph(intake::GRAPH_ID, move || {
-            intake::build_intake_agent(intake_model.clone(), intake_model_info.clone())
-        })?;
-        setup.describe(
-            intake::GRAPH_ID,
-            "Decepticon engagement intake without execution tools",
-        );
-
         #[cfg(unix)]
         let opscontrol = OpsClient::from_env()
             .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
@@ -166,6 +160,7 @@ fn main() {
             verification_tool,
             specialist_browser_tools,
             sandbox_notification,
+            scanner_binding,
         ) = openshell_graph_tools()?
             .map(|tools| {
                 (
@@ -175,6 +170,7 @@ fn main() {
                     Some(tools.verification),
                     tools.browser,
                     Some(tools.notification),
+                    Some(tools.binding),
                 )
             })
             .unwrap_or_else(|| {
@@ -185,8 +181,19 @@ fn main() {
                     None,
                     Vec::new(),
                     None,
+                    None,
                 )
             });
+        let selected = selected.require_admitted_plugins(scanner_binding.is_some())?;
+        let intake_model = model.clone();
+        let intake_model_info = model_info.clone();
+        setup.graph(intake::GRAPH_ID, move || {
+            intake::build_intake_agent(intake_model.clone(), intake_model_info.clone())
+        })?;
+        setup.describe(
+            intake::GRAPH_ID,
+            "Decepticon engagement intake without execution tools",
+        );
         let kg = optional_kg(kg_graph_services());
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
@@ -198,6 +205,7 @@ fn main() {
             verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
+            scanner_binding,
             kg,
             budget: budget.clone(),
         };
@@ -259,42 +267,55 @@ fn main() {
                 build_agent(options)
             }
         };
-        let autohunt_graph = planning_graph.clone();
-        setup.graph("soundwave", move || planning_graph("soundwave"))?;
-        setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
         let roster = roles::builtin_roster();
-        for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
-            let graph_id = spec.name.clone();
-            let role_name = graph_id.clone();
-            let environment = specialist_environment.clone();
-            setup.graph(&graph_id, move || environment.build(&role_name))?;
-            setup.describe(&graph_id, &spec.description);
+        if selected.standard {
+            let autohunt_graph = planning_graph.clone();
+            setup.graph("soundwave", move || planning_graph("soundwave"))?;
+            setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
+            for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
+                let graph_id = spec.name.clone();
+                let role_name = graph_id.clone();
+                let environment = specialist_environment.clone();
+                setup.graph(&graph_id, move || environment.build(&role_name))?;
+                setup.describe(&graph_id, &spec.description);
+            }
+            #[cfg(unix)]
+            let ops_notification = opscontrol.as_ref().map(|client| {
+                Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
+            });
+            #[cfg(not(unix))]
+            let ops_notification: Option<MiddlewareRef> = None;
+            #[cfg(unix)]
+            let ops_tools = opscontrol
+                .as_ref()
+                .map(|client| opscontrol::tools(client.clone()))
+                .unwrap_or_default();
+            #[cfg(not(unix))]
+            let ops_tools = Vec::new();
+            let coordinator = CoordinatorEnvironment {
+                specialists: specialist_environment.clone(),
+                model,
+                model_info,
+                model_config,
+                assignment: coordinator_assignment,
+                prompt,
+                step_limit,
+                ops_tools,
+                ops_notification,
+            };
+            setup.graph("decepticon", move || coordinator.build())?;
         }
-        #[cfg(unix)]
-        let ops_notification = opscontrol.as_ref().map(|client| {
-            Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
-        });
-        #[cfg(not(unix))]
-        let ops_notification: Option<MiddlewareRef> = None;
-        #[cfg(unix)]
-        let ops_tools = opscontrol
-            .as_ref()
-            .map(|client| opscontrol::tools(client.clone()))
-            .unwrap_or_default();
-        #[cfg(not(unix))]
-        let ops_tools = Vec::new();
-        let coordinator = CoordinatorEnvironment {
-            specialists: specialist_environment,
-            model,
-            model_info,
-            model_config,
-            assignment: coordinator_assignment,
-            prompt,
-            step_limit,
-            ops_tools,
-            ops_notification,
-        };
-        setup.graph("decepticon", move || coordinator.build())?;
+        if selected.plugins {
+            for spec in roles::for_parent(&roster.specs, "vulnresearch", &["plugins"]) {
+                let graph_id = spec.name.clone();
+                let role_name = graph_id.clone();
+                let environment = specialist_environment.clone();
+                setup.graph(&graph_id, move || environment.build(&role_name))?;
+                setup.describe(&graph_id, &spec.description);
+            }
+            let environment = specialist_environment.clone();
+            setup.graph("vulnresearch", move || environment.build_vulnresearch())?;
+        }
         setup.routes(operator_api::routes(setup.graphs.ids()));
         Ok(())
     });
