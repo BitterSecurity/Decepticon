@@ -57,6 +57,7 @@ services:
       DECEPTICON_QUANTUM_MODEL_KEY_FILE: /run/secrets/decepticon_litellm_key
       DECEPTICON_QUANTUM_MODEL_ROUTE_MODE: litellm
       DECEPTICON_MODEL_PROFILE: ${DECEPTICON_MODEL_PROFILE:-eco}
+      DECEPTICON_PLUGINS: ${DECEPTICON_PLUGINS:-standard}
       DECEPTICON_AUTH_PRIORITY: ${DECEPTICON_AUTH_PRIORITY:-}
       # Forward model names only. Provider credentials remain outside Quantum.
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}

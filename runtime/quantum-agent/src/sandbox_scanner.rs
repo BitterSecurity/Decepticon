@@ -398,7 +398,6 @@ mod tests {
     #[ignore = "requires an OpenShell gateway and current-source sandbox image"]
     async fn live_openshell_scanner_graph() {
         use std::collections::HashMap;
-        use std::path::Path;
         use std::time::Duration;
 
         use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
@@ -408,24 +407,20 @@ mod tests {
             .expect("set DECEPTICON_OPENSHELL_ENDPOINT for the live scanner test");
         let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
             .expect("set DECEPTICON_OPENSHELL_IMAGE for the live scanner test");
-        let fixture_root = std::env::var("DECEPTICON_OPENSHELL_LIVE_WORKSPACE_ROOT")
-            .unwrap_or_else(|_| "/workspace".into());
-        std::fs::create_dir_all(&fixture_root).expect("live workspace root");
-        let fixture = tempfile::Builder::new()
-            .prefix("dcpt-scanner-live-")
-            .tempdir_in(&fixture_root)
-            .expect("unique live scanner workspace");
+        let fixture = tempfile::tempdir().expect("unique live scanner workspace");
         std::fs::create_dir(fixture.path().join("plan")).expect("plan directory");
         std::fs::write(
             fixture.path().join("plan/roe.json"),
             br#"{"machine_enforcement":{"in_scope":["192.0.2.1/32"]}}"#,
         )
         .expect("synthetic TEST-NET RoE");
-        let workspace = fixture.path().to_str().expect("UTF-8 workspace path");
-        assert!(
-            Path::new(workspace).starts_with("/workspace"),
-            "live scanner workspace must map to the sandbox /workspace tree"
-        );
+        let host_workspace = fixture.path().to_str().expect("UTF-8 workspace path");
+        let fixture_id = fixture
+            .path()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("UTF-8 fixture name");
+        let workspace = format!("/workspace/{fixture_id}");
 
         let gateway = if endpoint.contains("://") {
             endpoint
@@ -440,9 +435,10 @@ mod tests {
             String::new(),
         )]))
         .expect("local-only policy options");
-        let policy = read_workspace_policy(workspace, &options).expect("approved fixture policy");
+        let policy =
+            read_workspace_policy(host_workspace, &options).expect("approved fixture policy");
         let name = sandbox_name(
-            workspace,
+            host_workspace,
             &policy.compiled.canonical_hash,
             &policy.approval_hash,
         )
@@ -456,12 +452,8 @@ mod tests {
                 Some(image),
                 options,
             )?);
-            let binding = resolver.resolve(workspace).await?;
-            let source_path = fixture.path().join("app.py");
-            let source_path = source_path
-                .to_str()
-                .ok_or("fixture source path is not UTF-8")?
-                .to_owned();
+            let binding = resolver.resolve(host_workspace).await?;
+            let source_path = format!("{workspace}/app.py");
             let uploaded = binding
                 .daemon
                 .upload_files(&[(
@@ -473,10 +465,24 @@ mod tests {
             if uploaded.len() != 1 || uploaded[0].error.is_some() {
                 return Err(format!("synthetic source upload failed: {uploaded:?}"));
             }
+            let expected_workspace = workspace.clone();
+            let resolve: ClientResolver = Arc::new(move |requested_workspace| {
+                let binding = binding.clone();
+                let expected_workspace = expected_workspace.clone();
+                Box::pin(async move {
+                    if requested_workspace != expected_workspace {
+                        return Err(format!(
+                            "unexpected logical scanner workspace: {requested_workspace}"
+                        ));
+                    }
+                    binding.source.verify_current().await?;
+                    Ok(binding.daemon.clone())
+                })
+            });
             invoke_tool(
-                json!({"root":workspace,"extensions":"py"}),
-                admitted_scan_shard_tool(resolver),
-                Some(workspace),
+                json!({"root":&workspace,"extensions":"py"}),
+                tool_with_resolver(resolve),
+                Some(&workspace),
             )
             .await
         }
