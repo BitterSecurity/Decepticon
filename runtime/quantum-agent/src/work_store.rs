@@ -1,7 +1,7 @@
-//! Host-owned engagement identity, messages, and composer drafts.
+//! Host-owned engagement identity, intake, RoE approval, and publication state.
 //!
-//! The index is outside every sandbox-mounted workspace. This module does not
-//! approve scope, admit execution, or create a sandbox.
+//! The index is outside every sandbox-mounted workspace. Execution admission
+//! and sandbox creation remain separate boundaries.
 
 #[cfg(windows)]
 use std::sync::Arc;
@@ -20,11 +20,15 @@ use uuid::Uuid;
 
 mod migration;
 pub mod provisioning;
+mod roe;
 mod server_lease;
 mod transition;
 #[cfg(windows)]
 pub(crate) mod windows_security;
 
+pub use roe::{
+    ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
+};
 pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
@@ -39,6 +43,7 @@ pub enum WorkStoreError {
     Io(std::io::Error),
     Database(sqlx::Error),
     InvalidInput(&'static str),
+    InvalidProposal(String),
     UnsafePath(PathBuf),
     RequestConflict,
     InvalidStoredState(String),
@@ -54,6 +59,7 @@ impl fmt::Display for WorkStoreError {
             Self::Io(err) => write!(f, "work store filesystem error: {err}"),
             Self::Database(err) => write!(f, "work store database error: {err}"),
             Self::InvalidInput(reason) => write!(f, "invalid work input: {reason}"),
+            Self::InvalidProposal(reason) => write!(f, "invalid RoE proposal: {reason}"),
             Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
             Self::RequestConflict => write!(f, "client request ID already has different content"),
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
@@ -117,6 +123,8 @@ impl FromStr for WorkId {
 pub enum WorkState {
     Provisioning,
     Interviewing,
+    ApprovalPending,
+    Approved,
     NeedsAttention,
 }
 
@@ -125,6 +133,8 @@ impl WorkState {
         match self {
             Self::Provisioning => "provisioning",
             Self::Interviewing => "interviewing",
+            Self::ApprovalPending => "approval_pending",
+            Self::Approved => "approved",
             Self::NeedsAttention => "needs_attention",
         }
     }
@@ -133,6 +143,8 @@ impl WorkState {
         match value {
             "provisioning" => Ok(Self::Provisioning),
             "interviewing" => Ok(Self::Interviewing),
+            "approval_pending" => Ok(Self::ApprovalPending),
+            "approved" => Ok(Self::Approved),
             "needs_attention" => Ok(Self::NeedsAttention),
             _ => Err(WorkStoreError::InvalidStoredState(value.to_owned())),
         }

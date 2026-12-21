@@ -16,7 +16,8 @@ use subtle::ConstantTimeEq;
 
 use crate::work_intake::IntakeEngine;
 use crate::work_store::{
-    DraftSave, FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    ApprovalPreview, DraftSave, ExpectedCandidate, ExpectedTurn, FirstMessage, IntakeTurn,
+    RoeApproval, RoeCandidate, ScopeDraft, Work, WorkId, WorkState, WorkStore, WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -51,6 +52,8 @@ impl From<Work> for WorkView {
         let state = match work.state {
             WorkState::Provisioning => "provisioning",
             WorkState::Interviewing => "interviewing",
+            WorkState::ApprovalPending => "approval_pending",
+            WorkState::Approved => "approved",
             WorkState::NeedsAttention => "needs_attention",
         };
         Self {
@@ -124,6 +127,69 @@ pub struct WorkDraftView {
     pub revision: i64,
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct RoeCandidateView {
+    pub id: String,
+    pub work_id: String,
+    pub version: i64,
+    pub turn_id: String,
+    pub turn_sequence: i64,
+    pub document_base64: String,
+    pub document_sha256: String,
+    pub policy_sha256: String,
+}
+
+impl From<RoeCandidate> for RoeCandidateView {
+    fn from(candidate: RoeCandidate) -> Self {
+        Self {
+            id: candidate.id,
+            work_id: candidate.work_id.as_str().to_owned(),
+            version: candidate.version,
+            turn_id: candidate.turn_id,
+            turn_sequence: candidate.turn_sequence,
+            document_base64: data_encoding::BASE64.encode(&candidate.document),
+            document_sha256: candidate.document_sha256,
+            policy_sha256: candidate.policy_sha256,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct RoeApprovalView {
+    pub preview: ApprovalPreview,
+    pub publication_state: String,
+    pub operator_id: String,
+    pub operator_action_id: String,
+    pub approved_at: String,
+}
+
+impl From<RoeApproval> for RoeApprovalView {
+    fn from(approval: RoeApproval) -> Self {
+        Self {
+            preview: approval.preview,
+            publication_state: approval.publication_state,
+            operator_id: approval.operator_id,
+            operator_action_id: approval.operator_action_id,
+            approved_at: approval.approved_at,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateRoeCandidateRequest {
+    scope: ScopeDraft,
+    expected_turn: ExpectedTurn,
+    expected_candidate: Option<ExpectedCandidate>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ApproveRoeRequest {
+    preview: ApprovalPreview,
+    operator_action_id: String,
+}
+
 #[derive(Deserialize)]
 struct Page {
     offset: Option<u32>,
@@ -163,6 +229,9 @@ fn error(status: StatusCode, code: &'static str) -> (StatusCode, Json<ErrorView>
 fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
     match error_value {
         WorkStoreError::InvalidInput(_) => error(StatusCode::BAD_REQUEST, "invalid_input"),
+        WorkStoreError::InvalidProposal(_) => {
+            error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_proposal")
+        }
         WorkStoreError::RequestConflict => error(StatusCode::CONFLICT, "request_conflict"),
         WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => {
             error(StatusCode::CONFLICT, "needs_attention")
@@ -373,6 +442,71 @@ async fn provision(
     Ok(Json(work.into()))
 }
 
+async fn create_roe_candidate(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<CreateRoeCandidateRequest>,
+) -> ApiResult<(StatusCode, Json<RoeCandidateView>)> {
+    let candidate = state
+        .store
+        .propose_roe_draft(
+            &parse_id(&id)?,
+            &body.scope,
+            &body.expected_turn,
+            body.expected_candidate.as_ref(),
+        )
+        .await
+        .map_err(store_error)?;
+    Ok((StatusCode::CREATED, Json(candidate.into())))
+}
+
+async fn latest_roe_candidate(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<RoeCandidateView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .latest_roe_candidate(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
+async fn approve_roe(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<ApproveRoeRequest>,
+) -> ApiResult<Json<RoeApprovalView>> {
+    Ok(Json(
+        state
+            .store
+            .approve_roe(&parse_id(&id)?, &body.preview, &body.operator_action_id)
+            .await
+            .map_err(store_error)?
+            .into(),
+    ))
+}
+
+async fn roe_approval(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<RoeApprovalView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .roe_approval(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
@@ -417,6 +551,15 @@ fn routes(
             post(submit_intake_turn).get(intake_timeline),
         )
         .route("/v1/works/{id}/provision", post(provision))
+        .route("/v1/works/{id}/roe-candidates", post(create_roe_candidate))
+        .route(
+            "/v1/works/{id}/roe-candidates/latest",
+            get(latest_roe_candidate),
+        )
+        .route(
+            "/v1/works/{id}/roe-approval",
+            post(approve_roe).get(roe_approval),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     (routes, state)
 }

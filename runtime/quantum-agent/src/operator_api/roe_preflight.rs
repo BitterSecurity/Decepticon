@@ -30,6 +30,31 @@ pub(super) struct RoePreflight {
     authorized_window_count: usize,
 }
 
+pub(crate) struct ReviewedPreflight {
+    pub sha256: String,
+    pub policy_sha256: String,
+}
+
+/// Validate the exact reviewed document used by the host approval ledger.
+/// Direct machine-only documents remain limited to the read-only preflight API.
+pub(crate) async fn preflight_reviewed(
+    body: &[u8],
+    expected_slug: &str,
+) -> Result<ReviewedPreflight, String> {
+    let Json(result) = preflight_roe(Bytes::copy_from_slice(body))
+        .await
+        .map_err(|(_, Json(error))| error.detail)?;
+    if !matches!(result.document_kind, RoeDocumentKind::ReviewedOperator)
+        || result.engagement_name != expected_slug
+    {
+        return Err("reviewed RoE must match the selected work".into());
+    }
+    Ok(ReviewedPreflight {
+        sha256: result.sha256,
+        policy_sha256: result.policy_sha256,
+    })
+}
+
 fn valid_engagement_name(name: &str) -> bool {
     name.len() <= 128
         && name

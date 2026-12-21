@@ -9,7 +9,8 @@ use std::{
 
 use decepticon_quantum_runtime::{
     work_service::{
-        self, FirstMessageView, IntakeStatusView, IntakeTurnView, WorkDraftView, WorkView,
+        self, FirstMessageView, IntakeStatusView, IntakeTurnView, RoeApprovalView,
+        RoeCandidateView, WorkDraftView, WorkView,
     },
     work_store::WorkStore,
 };
@@ -31,6 +32,130 @@ async fn serve(home: &Path) -> (String, JoinHandle<()>) {
             .expect("serve work protocol");
     });
     (url, task)
+}
+
+#[tokio::test]
+async fn private_roe_protocol_requires_auth_and_preserves_preview_cas() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("roe-create", "Assess example.test")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    let turn = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .complete_intake_turn(&turn, "Review scope")
+        .await
+        .unwrap();
+    drop(store);
+
+    let (url, server) = serve(home.path()).await;
+    let candidate_url = format!("{url}/v1/works/{}/roe-candidates", work.id.as_str());
+    assert_eq!(
+        Client::new()
+            .post(&candidate_url)
+            .json(&json!({}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let candidate: RoeCandidateView = client()
+        .post(&candidate_url)
+        .json(&json!({
+            "scope": {
+                "client": "Synthetic client",
+                "authorization_reference": "AUTH-1",
+                "start_date": "2026-12-21",
+                "end_date": "2026-12-22",
+                "testing_window": "UTC",
+                "engagement_type": "external",
+                "in_scope": ["example.test"],
+                "out_of_scope": [],
+                "authorized_windows": [["2026-12-21T00:00:00Z", "2026-12-23T00:00:00Z"]]
+            },
+            "expected_turn": {"id": turn.id, "sequence": turn.sequence},
+            "expected_candidate": null
+        }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let latest: RoeCandidateView = client()
+        .get(format!("{candidate_url}/latest"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(latest, candidate);
+
+    let approval_url = format!("{url}/v1/works/{}/roe-approval", work.id.as_str());
+    let preview = json!({
+        "candidate_id": candidate.id,
+        "candidate_version": candidate.version,
+        "turn_id": candidate.turn_id,
+        "turn_sequence": candidate.turn_sequence,
+        "document_sha256": candidate.document_sha256,
+        "policy_sha256": candidate.policy_sha256,
+    });
+    let mut stale = preview.clone();
+    stale["policy_sha256"] = json!("0".repeat(64));
+    assert_eq!(
+        client()
+            .post(&approval_url)
+            .json(&json!({
+                "preview": stale,
+                "operator_action_id": "00000000-0000-4000-8000-000000000010"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let approval: RoeApprovalView = client()
+        .post(&approval_url)
+        .json(&json!({
+            "preview": preview,
+            "operator_action_id": "00000000-0000-4000-8000-000000000010"
+        }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(approval.publication_state, "approved");
+    assert_eq!(
+        client()
+            .get(&approval_url)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<RoeApprovalView>()
+            .await
+            .unwrap(),
+        approval
+    );
+    server.abort();
 }
 
 fn client() -> Client {

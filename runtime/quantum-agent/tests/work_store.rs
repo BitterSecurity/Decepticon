@@ -437,7 +437,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -507,6 +507,18 @@ async fn v2_upgrade_opens_existing_work_with_an_empty_draft() {
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
             .unwrap();
+    sqlx::query("DROP TABLE roe_publications")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_approvals")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut previous)
+        .await
+        .unwrap();
     sqlx::query("DROP TABLE intake_conversations")
         .execute(&mut previous)
         .await
@@ -600,14 +612,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 5")
+    sqlx::query("PRAGMA user_version = 6")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(5))
+        Err(WorkStoreError::UnsupportedSchema(6))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -616,11 +628,130 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
 }
 
 #[tokio::test]
-async fn v4_open_rejects_corrupt_intake_state_and_conversation_binding() {
+async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("v4-create", "Assess example.test")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    store
+        .save_draft(&work.id, "Exclude staging", Some("draft-v4"), 0)
+        .await
+        .unwrap();
+    let claimed = store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .complete_intake_turn(&claimed, "Review the final scope")
+        .await
+        .unwrap();
+    drop(store);
+
+    let database = home.path().join("state/engagements/index.sqlite");
+    let mut previous =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
+            .await
+            .unwrap();
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_publications")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_approvals")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query(
+        "CREATE TABLE works_v4_fixture (id TEXT PRIMARY KEY NOT NULL, \
+         create_request_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, \
+         state TEXT NOT NULL CHECK (state IN ('provisioning', 'interviewing', 'needs_attention')), \
+         created_at TEXT NOT NULL, owner_nonce TEXT NOT NULL)",
+    )
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO works_v4_fixture \
+         (id, create_request_id, title, state, created_at, owner_nonce) \
+         SELECT id, create_request_id, title, state, created_at, owner_nonce FROM works",
+    )
+    .execute(&mut previous)
+    .await
+    .unwrap();
+    sqlx::query("DROP TABLE works")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE works_v4_fixture RENAME TO works")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA user_version = 4")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    previous.close().await.unwrap();
+
+    let upgraded = WorkStore::open(home.path()).await.unwrap();
+    assert_eq!(
+        upgraded.draft(&work.id).await.unwrap().unwrap().content,
+        "Exclude staging"
+    );
+    let turns = upgraded
+        .intake_timeline(&work.id, 0, 1)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(turns[0].id, claimed.id);
+    assert_eq!(
+        turns[0].assistant_content.as_deref(),
+        Some("Review the final scope")
+    );
+    drop(upgraded);
+
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(version, 5);
+    let rows: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM roe_candidates), \
+         (SELECT COUNT(*) FROM roe_approvals), \
+         (SELECT COUNT(*) FROM roe_publications)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows, (0, 0, 0));
+    let works_ddl: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'works'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(works_ddl.contains("'approval_pending'"));
+    assert!(works_ddl.contains("'approved'"));
+}
+
+#[tokio::test]
+async fn current_open_rejects_corrupt_intake_state_and_conversation_binding() {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
     let work = store
@@ -698,6 +829,18 @@ async fn seed_v3_store(home: &Path) -> Work {
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(database))
             .await
             .unwrap();
+    sqlx::query("DROP TABLE roe_publications")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_approvals")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE roe_candidates")
+        .execute(&mut connection)
+        .await
+        .unwrap();
     sqlx::query("DROP TABLE intake_conversations")
         .execute(&mut connection)
         .await

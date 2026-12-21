@@ -15,6 +15,7 @@ use crate::agent::intake;
 use crate::runtime_bundles::{PLUGIN_GRAPH_IDS, STANDARD_GRAPH_IDS};
 
 mod roe_preflight;
+pub(crate) use roe_preflight::preflight_reviewed;
 
 const MAX_ROE_BYTES: usize = 1_048_576;
 // These are the two OSS bundles in the Python graph manifest. Their order is
