@@ -75,6 +75,13 @@ fn generation(status: &raw::proto::SandboxStatus) -> Result<String, String> {
     ))
 }
 
+pub(crate) fn sandbox_phase_is_successful(phase: i32) -> bool {
+    matches!(
+        SandboxPhase::try_from(phase),
+        Ok(SandboxPhase::Ready | SandboxPhase::Completed)
+    )
+}
+
 fn identity(
     sandbox: &Sandbox,
     workspace: &str,
@@ -88,7 +95,7 @@ fn identity(
         .status
         .as_ref()
         .ok_or("OpenShell sandbox has no status")?;
-    if status.phase != SandboxPhase::Ready as i32 {
+    if !sandbox_phase_is_successful(status.phase) {
         return Err("OpenShell sandbox is not ready".into());
     }
     if metadata.workspace != workspace {

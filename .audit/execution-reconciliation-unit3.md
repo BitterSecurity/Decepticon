@@ -125,9 +125,17 @@ Quantum dispatch wiring.
   in this unit automatically requeues or rotates the attempt.
 - The raw authenticated OpenShell adapter drains all pagination tokens, rejects
   repeats, and places the persisted UUID in both create request messages.
+- `WorkSandboxTarget` obtains both deterministic resource names from the
+  durable claim's `resource_names()` contract; create and binding commit do not
+  carry a second name algorithm.
+- OpenShell 0.1.12 documents both `Ready` and `Completed` as successful
+  runtime phases. RED commits `c90950ad56fd211dca1b4abf7d91d86ad383e341`
+  and `b9e21e776601cf413c6776de5865c1269b122336` exposed the coordinator and
+  admission disagreement. One shared predicate now admits both phases while
+  error, deleting, and stopped inventory still fails closed.
 
-Measured Linux verification at the implementation head before the GREEN
-commit:
+Measured Linux verification at the implementation head before the live-test
+follow-up:
 
 - `work_execution_reconciliation`: 6 passed, 0 failed.
 - Work reconciliation module tests: 3 passed, 0 failed.
@@ -139,6 +147,55 @@ commit:
 - `cargo fmt --check` and `git diff --check`: recorded after the final audit
   update.
 
-The retained live OpenShell create/replay/bind/cleanup test was intentionally
-not run in this writer unit; the integrating operator owns it. Native Windows
-verification is likewise pending on the integrated exact head.
+## Live composition follow-up
+
+RED commit `2155dc790cf0db8ded422b7b40cdfa5a0287fc60` added the ignored,
+environment-gated public composition test. It authenticates to the retained
+OpenShell 0.1.12 gateway, creates one approved temporary Work, claims the
+durable reconciliation, creates and verifies the deterministic resources,
+commits the immutable binding, proves admitted replay makes no owned-resource
+change, and deletes only resources whose exact names and labels match the
+claim. Every post-mutation error path returns through cleanup; the test polls
+until its owned workspace and sandbox inventory is empty.
+
+The hourly storage cleanup at `2026-12-21T18:01:36+09:00` deleted the earlier
+verified image manifest `sha256:ec8607066cb8bcd43c81da808a096409aa6419a3c17bad600a86aeb00e836ddc`
+and both OpenShell 0.1.12 support images because no stopped container retained
+them. The exact deleted blobs were no longer locally addressable. Rebuilding
+the original locked source commit `d0dc70f05cfa2e5bd150e6584d84b771d0fa9329`
+with the recovered original command was fully cache-hit and took 45.00 seconds,
+but correctly produced a new immutable manifest because BuildKit regenerated
+image and attestation creation metadata. No old digest was aliased.
+
+The replacement was explicitly promoted as
+`decepticon-sandbox-vulnresearch-d0dc70f0@sha256:2c6fd009b6b29128f998fc952c9925a825aded138efc850d7478a569f1603ee3`.
+Its ID and RepoDigest match, its installed scanner help command passes, and
+stopped retention containers protect it plus the exact official supervisor
+`sha256:3750e2cb0dfda4b7985cec1e3975520174483b42561517a6971d838c1f47916f`
+and sandbox runtime
+`sha256:df6123b3de3b546e669165facec25e66fd949da08ba458effb90e48746f20362`.
+The retention receipt is
+`~/.local/state/storage-maintenance/decepticon-unit3-image-retention-20261221.json`.
+
+The final live test passed `1/1` in 7.41 seconds. It bound workspace
+`dw-5meqpy3r6ykw2xtl` (`600c5803-b7bd-4883-bb2c-af752d6d8100`) and sandbox
+`ds-5meqpy3r6ykw2xtl` (`f00d8330-1180-446d-86fc-58953d3486d4`), reported
+`elapsed_ms=7306`, returned the identical stored binding on replay, and proved
+`final_owned_inventory=0`. The retained gateway and all three retention
+containers remain for independent review; task-created Work data used a
+temporary directory and was dropped with the test.
+
+Final Linux gates after the follow-up:
+
+- Full package: 625 passed, 22 intentionally ignored, 0 failed; doctests
+  passed.
+- Reconciliation integration: 7 passed, 1 live test ignored in the normal
+  run; the exact ignored live test separately passed 1/1.
+- Admission module: 7 passed, 1 unrelated live test ignored.
+- Existing execution intent: 14 passed; WorkStore: 21 passed.
+- All-target Clippy with `-D warnings`, `cargo fmt --check`, and
+  `git diff --check`: passed.
+
+Native Windows verification and independent exact-head review remain pending
+on the integrated candidate. This unit still does not wire HTTP reconciliation,
+background scheduling, daemon attachment, tool execution, or Quantum dispatch.

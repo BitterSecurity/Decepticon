@@ -4,11 +4,10 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use openshell_sdk::{OpenShellClient, raw};
-use raw::proto::SandboxPhase;
 use raw::proto::sandbox::v1::SandboxPolicy;
 use serde_json::Value;
 
-use super::admission::{VerifiedRuntime, verify_live_runtime};
+use super::admission::{VerifiedRuntime, sandbox_phase_is_successful, verify_live_runtime};
 use super::policy::compiled_to_proto;
 use super::roe::{PolicyOptions, compile_openshell_policy, sandbox_binding_digest};
 use crate::work_store::{
@@ -217,13 +216,14 @@ fn select_inventory<'a>(
     if sandbox.image != target.image {
         return Err(SandboxAttentionReason::ImageMismatch);
     }
-    if matches!(
-        SandboxPhase::try_from(sandbox.phase),
-        Ok(SandboxPhase::Error
-            | SandboxPhase::Deleting
-            | SandboxPhase::Stopped
-            | SandboxPhase::Completed)
-    ) {
+    if !sandbox_phase_is_successful(sandbox.phase)
+        && matches!(
+            raw::proto::SandboxPhase::try_from(sandbox.phase),
+            Ok(raw::proto::SandboxPhase::Error
+                | raw::proto::SandboxPhase::Deleting
+                | raw::proto::SandboxPhase::Stopped)
+        )
+    {
         return Err(SandboxAttentionReason::SandboxTerminal);
     }
     Ok((Some(workspace), Some(sandbox)))
@@ -573,6 +573,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
 mod tests {
     use super::*;
     use crate::work_store::{ExecutionIntent, PinnedSandboxImage, WorkId};
+    use raw::proto::SandboxPhase;
     use sha2::{Digest, Sha256};
     use std::str::FromStr;
 

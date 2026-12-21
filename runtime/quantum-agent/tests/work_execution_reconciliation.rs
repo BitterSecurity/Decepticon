@@ -681,8 +681,33 @@ async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() 
                                 "live reconciliation failed: {error}; state read failed: {state_error}"
                             )
                         })?;
+                    let mut diagnostic_boundary = OpenShellWorkBoundary::new(&client);
+                    let inventory = diagnostic_boundary
+                        .inventory(&target)
+                        .await
+                        .map_err(|inventory_error| {
+                            format!(
+                                "live reconciliation failed: {error}; state={reconciliation:?}; inventory read failed: {inventory_error:?}"
+                            )
+                        })?;
+                    let mut grpc = client
+                        .raw_grpc_fresh()
+                        .await
+                        .map_err(|grpc_error| format!("diagnostic auth failed: {grpc_error}"))?;
+                    let snapshot = grpc
+                        .get_sandbox(raw::GetSandboxRequest {
+                            workspace_scope: Some(raw::proto::workspace_selector(
+                                &target.workspace_name,
+                            )),
+                            name: target.sandbox_name.clone(),
+                        })
+                        .await
+                        .map_err(|snapshot_error| {
+                            format!("diagnostic sandbox read failed: {snapshot_error}")
+                        })?
+                        .into_inner();
                     return Err(format!(
-                        "live reconciliation failed: {error}; state={reconciliation:?}"
+                        "live reconciliation failed: {error}; state={reconciliation:?}; inventory={inventory:?}; snapshot={snapshot:?}"
                     ));
                 }
             }
@@ -700,9 +725,14 @@ async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() 
             .inventory(&target)
             .await
             .map_err(|error| format!("bound inventory failed: {error:?}"))?;
-        if after.workspaces.len() != 1
+        let owned_workspaces = after
+            .workspaces
+            .iter()
+            .filter(|workspace| workspace.name == target.workspace_name)
+            .collect::<Vec<_>>();
+        if owned_workspaces.len() != 1
             || after.sandboxes.len() != 1
-            || after.workspaces[0].id != binding.workspace_id
+            || owned_workspaces[0].id != binding.workspace_id
             || after.sandboxes[0].id != binding.sandbox_id
         {
             return Err("admitted replay changed owned inventory".into());

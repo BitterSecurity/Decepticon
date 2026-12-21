@@ -25,4 +25,7 @@
 - [x] Unit 2: Correct independent review failures for stable JSON rejection and missing-Work semantics.
 - [x] Unit 2: Run focused, full-package, native Windows, Clippy, fmt and diff gates.
 - [x] Unit 2 Feature: Run Opening a PR.
+- [x] Unit 3: persist one reconciliation attempt and immutable sandbox binding.
+- [x] Unit 3: reconcile through the authenticated raw OpenShell boundary without dispatch.
+- [x] Unit 3: prove create, verify, bind, replay, owned cleanup, and empty final inventory live.
 - [ ] Run focused, full, native Windows, OpenShell, independent review and PR gates.
