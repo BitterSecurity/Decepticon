@@ -224,9 +224,10 @@ async fn concurrent_claims_commit_one_intent_and_one_reconciliation() {
     let second = WorkStore::open(home.path()).await.unwrap();
     let mut competing = start.clone();
     competing.client_request_id = "start-execution-2".into();
+    let pinned_image = image(IMAGE);
     let (left, right) = tokio::join!(
-        first.claim_execution_intent(&id, &start, &image(IMAGE)),
-        second.claim_execution_intent(&id, &competing, &image(IMAGE)),
+        first.claim_execution_intent(&id, &start, &pinned_image),
+        second.claim_execution_intent(&id, &competing, &pinned_image),
     );
     assert_eq!(left.is_ok() as u8 + right.is_ok() as u8, 1);
     assert!(matches!(
@@ -427,7 +428,7 @@ async fn admitted_state_requires_a_matching_binding() {
 }
 
 #[tokio::test]
-async fn v6_open_rejects_same_named_noop_trigger_and_orphan_reconciliation() {
+async fn v6_open_rejects_same_named_noop_trigger() {
     let ApprovedWork {
         home, store, id, ..
     } = approved_work().await;
@@ -447,10 +448,27 @@ async fn v6_open_rejects_same_named_noop_trigger_and_orphan_reconciliation() {
     .execute(&pool)
     .await
     .unwrap();
-    sqlx::query("PRAGMA foreign_keys = OFF")
-        .execute(&pool)
-        .await
-        .unwrap();
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+}
+
+#[tokio::test]
+async fn v6_open_rejects_orphan_reconciliation_from_its_own_table() {
+    let ApprovedWork {
+        home, store, id, ..
+    } = approved_work().await;
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(&database)
+            .foreign_keys(false),
+    )
+    .await
+    .unwrap();
     sqlx::query(
         "INSERT INTO sandbox_reconciliations \
          (work_id, intent_id, state, attempt_token, reason_code, created_at, updated_at) \
@@ -463,6 +481,43 @@ async fn v6_open_rejects_same_named_noop_trigger_and_orphan_reconciliation() {
     .execute(&pool)
     .await
     .unwrap();
+    pool.close().await;
+    assert!(matches!(
+        WorkStore::open(home.path()).await,
+        Err(WorkStoreError::InvalidStoredState(_))
+    ));
+}
+
+#[tokio::test]
+async fn v6_open_rejects_fk_free_lookalike_binding_table_with_zero_rows() {
+    let ApprovedWork { home, store, .. } = approved_work().await;
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(&database)
+            .foreign_keys(false),
+    )
+    .await
+    .unwrap();
+    for statement in [
+        "DROP TRIGGER reconciliation_admitted_requires_binding_insert",
+        "DROP TRIGGER reconciliation_admitted_requires_binding_update",
+        "DROP TRIGGER reconciliation_binding_prevents_demotion",
+        "DROP TRIGGER sandbox_bindings_admit_reconciliation",
+        "DROP TRIGGER sandbox_bindings_no_update",
+        "DROP TRIGGER sandbox_bindings_no_delete",
+        "DROP TABLE sandbox_bindings",
+        "CREATE TABLE sandbox_bindings (work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, workspace_id TEXT NOT NULL, workspace_name TEXT NOT NULL, sandbox_id TEXT NOT NULL UNIQUE, sandbox_name TEXT NOT NULL, runtime_generation TEXT NOT NULL, effective_policy_version INTEGER NOT NULL CHECK (effective_policy_version > 0), effective_policy_sha256 TEXT NOT NULL CHECK (length(effective_policy_sha256) = 64 AND effective_policy_sha256 NOT GLOB '*[^0-9a-f]*'), image_evidence TEXT, binding_digest TEXT NOT NULL UNIQUE CHECK (length(binding_digest) = 64 AND binding_digest NOT GLOB '*[^0-9a-f]*'), admitted_at TEXT NOT NULL, UNIQUE(intent_id, work_id))",
+        "CREATE TRIGGER reconciliation_admitted_requires_binding_insert BEFORE INSERT ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        "CREATE TRIGGER reconciliation_admitted_requires_binding_update BEFORE UPDATE OF state ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        "CREATE TRIGGER reconciliation_binding_prevents_demotion BEFORE UPDATE OF state ON sandbox_reconciliations WHEN OLD.state = 'admitted' AND NEW.state != 'admitted' BEGIN SELECT RAISE(ABORT, 'admitted reconciliation is final'); END",
+        "CREATE TRIGGER sandbox_bindings_admit_reconciliation AFTER INSERT ON sandbox_bindings BEGIN UPDATE sandbox_reconciliations SET state = 'admitted', reason_code = NULL, updated_at = NEW.admitted_at WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id AND state = 'reconciling'; SELECT CASE WHEN changes() != 1 THEN RAISE(ABORT, 'binding requires reconciling owner') END; END",
+        "CREATE TRIGGER sandbox_bindings_no_update BEFORE UPDATE ON sandbox_bindings BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+        "CREATE TRIGGER sandbox_bindings_no_delete BEFORE DELETE ON sandbox_bindings WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+    ] {
+        pool.execute(statement).await.unwrap();
+    }
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
