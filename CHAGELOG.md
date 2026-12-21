@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(runtime\): reconcile execution intents with OpenShell ([PR #1718](https://github.com/BitterSecurity/Decepticon/pull/1718)).
 - feat\(runtime\): expose execution intent HTTP contract ([PR #1715](https://github.com/BitterSecurity/Decepticon/pull/1715)).
 - feat\(runtime\): persist execution intent before sandbox admission ([PR #1713](https://github.com/BitterSecurity/Decepticon/pull/1713)).
 - feat\(runtime\): add durable RoE v5 approval ledger ([PR #1710](https://github.com/BitterSecurity/Decepticon/pull/1710)).
