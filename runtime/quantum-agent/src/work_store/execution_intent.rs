@@ -19,7 +19,73 @@ pub struct StartExecution {
     pub expected_operator_action_id: String,
     pub expected_roe_sha256: String,
     pub expected_policy_sha256: String,
-    pub sandbox_image: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PinnedSandboxImage(String);
+
+impl PinnedSandboxImage {
+    pub fn parse(value: &str) -> Result<Self> {
+        if value.len() > 512
+            || value.contains("://")
+            || value.chars().any(|character| character.is_whitespace())
+        {
+            return Err(WorkStoreError::InvalidInput("invalid pinned sandbox image"));
+        }
+        let Some((repository, digest)) = value.split_once("@sha256:") else {
+            return Err(WorkStoreError::InvalidInput("invalid pinned sandbox image"));
+        };
+        let components = repository.split('/').collect::<Vec<_>>();
+        let invalid_registry = components.first().is_some_and(|component| {
+            if let Some((host, port)) = component.split_once(':') {
+                host.is_empty()
+                    || host.contains(':')
+                    || host.contains('_')
+                    || port.is_empty()
+                    || !port.bytes().all(|byte| byte.is_ascii_digit())
+                    || port.parse::<u16>().ok().filter(|port| *port != 0).is_none()
+            } else {
+                false
+            }
+        });
+        if repository.is_empty()
+            || repository.contains('@')
+            || repository.ends_with('/')
+            || repository.starts_with('/')
+            || invalid_registry
+            || components.iter().any(|component| {
+                component.is_empty()
+                    || !component.bytes().all(|byte| {
+                        byte.is_ascii_lowercase()
+                            || byte.is_ascii_digit()
+                            || matches!(byte, b'.' | b'_' | b'-' | b':')
+                    })
+                    || !component
+                        .as_bytes()
+                        .first()
+                        .is_some_and(u8::is_ascii_alphanumeric)
+                    || !component
+                        .as_bytes()
+                        .last()
+                        .is_some_and(u8::is_ascii_alphanumeric)
+            })
+            || repository
+                .rsplit('/')
+                .next()
+                .is_some_and(|name| name.contains(':'))
+            || digest.len() != 64
+            || !digest
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        {
+            return Err(WorkStoreError::InvalidInput("invalid pinned sandbox image"));
+        }
+        Ok(Self(value.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -35,7 +101,7 @@ pub struct ExecutionIntent {
     pub operator_action_id: String,
     pub roe_sha256: String,
     pub policy_sha256: String,
-    pub sandbox_image: String,
+    pub sandbox_image: PinnedSandboxImage,
     pub created_at: String,
 }
 
@@ -71,13 +137,10 @@ pub struct SandboxReconciliation {
 }
 
 struct Sha256Digest<'a>(&'a str);
-struct PinnedImage<'a>(&'a str);
-
 struct ValidatedStartExecution<'a> {
     input: &'a StartExecution,
     roe_sha256: Sha256Digest<'a>,
     policy_sha256: Sha256Digest<'a>,
-    sandbox_image: PinnedImage<'a>,
 }
 
 impl<'a> TryFrom<&'a StartExecution> for ValidatedStartExecution<'a> {
@@ -100,7 +163,6 @@ impl<'a> TryFrom<&'a StartExecution> for ValidatedStartExecution<'a> {
             input,
             roe_sha256: Sha256Digest::parse(&input.expected_roe_sha256)?,
             policy_sha256: Sha256Digest::parse(&input.expected_policy_sha256)?,
-            sandbox_image: PinnedImage::parse(&input.sandbox_image)?,
         })
     }
 }
@@ -115,30 +177,6 @@ impl Sha256Digest<'_> {
             return Err(WorkStoreError::InvalidInput("invalid SHA-256 digest"));
         }
         Ok(Sha256Digest(value))
-    }
-
-    fn as_str(&self) -> &str {
-        self.0
-    }
-}
-
-impl PinnedImage<'_> {
-    fn parse(value: &str) -> Result<PinnedImage<'_>> {
-        let Some((repository, digest)) = value.rsplit_once("@sha256:") else {
-            return Err(WorkStoreError::InvalidInput(
-                "sandbox image must use a SHA-256 digest",
-            ));
-        };
-        if repository.is_empty()
-            || repository.contains('@')
-            || repository.chars().any(char::is_whitespace)
-            || Sha256Digest::parse(digest).is_err()
-        {
-            return Err(WorkStoreError::InvalidInput(
-                "sandbox image must use a SHA-256 digest",
-            ));
-        }
-        Ok(PinnedImage(value))
     }
 
     fn as_str(&self) -> &str {
@@ -226,7 +264,8 @@ fn intent_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<ExecutionIntent> {
         operator_action_id: row.try_get("operator_action_id")?,
         roe_sha256: row.try_get("roe_sha256")?,
         policy_sha256: row.try_get("policy_sha256")?,
-        sandbox_image: row.try_get("sandbox_image")?,
+        sandbox_image: PinnedSandboxImage::parse(&row.try_get::<String, _>("sandbox_image")?)
+            .map_err(|_| WorkStoreError::InvalidStoredState("invalid sandbox image".into()))?,
         created_at: row.try_get("created_at")?,
     })
 }
@@ -244,7 +283,6 @@ fn exact_replay(intent: &ExecutionIntent, input: &ValidatedStartExecution<'_>) -
         && intent.operator_action_id == input.input.expected_operator_action_id
         && intent.roe_sha256 == input.roe_sha256.as_str()
         && intent.policy_sha256 == input.policy_sha256.as_str()
-        && intent.sandbox_image == input.sandbox_image.as_str()
 }
 
 fn validate_approved(
@@ -341,6 +379,152 @@ fn require_live_window(document: &[u8], now: DateTime<Utc>) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use chrono::{Duration, TimeZone};
+
+    use super::*;
+    use crate::work_store::{ApprovalPreview, ExpectedTurn, ScopeDraft};
+
+    fn document(authorized: &str, blackout: &str) -> Vec<u8> {
+        format!(
+            r#"{{"machine_enforcement":{{"authorized_windows":{authorized},"blackout_windows":{blackout}}}}}"#
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn final_clock_sample_cannot_reuse_preflight_authorization() {
+        let start = Utc.with_ymd_and_hms(2026, 12, 21, 0, 0, 0).unwrap();
+        let end = start + Duration::minutes(1);
+        let bytes = document(
+            &format!(r#"[["{}","{}"]]"#, start.to_rfc3339(), end.to_rfc3339()),
+            "[]",
+        );
+        let mut samples = [start + Duration::seconds(30), end].into_iter();
+        assert!(require_live_window(&bytes, samples.next().unwrap()).is_ok());
+        assert!(matches!(
+            require_live_window(&bytes, samples.next().unwrap()),
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+    }
+
+    #[tokio::test]
+    async fn claim_resamples_at_the_final_transaction_boundary() {
+        let now = Utc::now();
+        let end = now + Duration::minutes(1);
+        let home = tempfile::tempdir().unwrap();
+        let store = WorkStore::open(home.path()).await.unwrap();
+        let work = store
+            .create_from_first_message("clock-boundary-work", "Assess example.test")
+            .await
+            .unwrap();
+        store.provision(&work.id).await.unwrap();
+        let turn = store
+            .claim_intake_turn(&work.id, "test-model")
+            .await
+            .unwrap()
+            .unwrap();
+        store
+            .complete_intake_turn(&turn, "Review scope")
+            .await
+            .unwrap();
+        let candidate = store
+            .propose_roe_draft(
+                &work.id,
+                &ScopeDraft {
+                    client: "Synthetic client".into(),
+                    authorization_reference: "AUTH-CLOCK-1".into(),
+                    start_date: (now - Duration::days(1)).date_naive().to_string(),
+                    end_date: (now + Duration::days(1)).date_naive().to_string(),
+                    testing_window: "UTC".into(),
+                    engagement_type: "external".into(),
+                    in_scope: vec!["example.test".into()],
+                    out_of_scope: vec![],
+                    authorized_windows: vec![[
+                        (now - Duration::minutes(1)).to_rfc3339(),
+                        end.to_rfc3339(),
+                    ]],
+                    prohibited_actions: vec![],
+                    permitted_actions: vec![],
+                },
+                &ExpectedTurn {
+                    id: turn.id,
+                    sequence: turn.sequence,
+                },
+                None,
+            )
+            .await
+            .unwrap();
+        let approval = store
+            .approve_roe(
+                &work.id,
+                &ApprovalPreview {
+                    candidate_id: candidate.id.clone(),
+                    candidate_version: candidate.version,
+                    turn_id: candidate.turn_id.clone(),
+                    turn_sequence: candidate.turn_sequence,
+                    document_sha256: candidate.document_sha256.clone(),
+                    policy_sha256: candidate.policy_sha256.clone(),
+                },
+                "00000000-0000-4000-8000-000000000052",
+            )
+            .await
+            .unwrap();
+        let request = StartExecution {
+            client_request_id: "clock-boundary-start".into(),
+            expected_candidate_id: candidate.id,
+            expected_candidate_version: candidate.version,
+            expected_turn_id: candidate.turn_id,
+            expected_turn_sequence: candidate.turn_sequence,
+            expected_operator_action_id: approval.operator_action_id,
+            expected_roe_sha256: candidate.document_sha256,
+            expected_policy_sha256: candidate.policy_sha256,
+        };
+        let image = PinnedSandboxImage::parse(
+            "ghcr.io/bittersecurity/decepticon-sandbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        )
+        .unwrap();
+        let mut samples = [now, end].into_iter();
+        assert!(matches!(
+            store
+                .claim_execution_intent_with_clock(&work.id, &request, &image, &mut || {
+                    samples.next().unwrap()
+                })
+                .await,
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+        assert!(store.execution_intent(&work.id).await.unwrap().is_none());
+        assert!(
+            store
+                .sandbox_reconciliation(&work.id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn blackout_and_malformed_or_reversed_intervals_fail_closed() {
+        let start = Utc.with_ymd_and_hms(2026, 12, 21, 0, 0, 0).unwrap();
+        let end = start + Duration::hours(1);
+        let live = format!(r#"[["{}","{}"]]"#, start.to_rfc3339(), end.to_rfc3339());
+        assert!(matches!(
+            require_live_window(&document(&live, &live), start + Duration::minutes(1)),
+            Err(WorkStoreError::AuthorizationNotLive)
+        ));
+        for invalid in [
+            r#"[["not-a-date","2026-12-21T01:00:00Z"]]"#,
+            r#"[["2026-12-21T01:00:00Z","2026-12-21T00:00:00Z"]]"#,
+        ] {
+            assert!(matches!(
+                require_live_window(&document(invalid, "[]"), start),
+                Err(WorkStoreError::NeedsAttention)
+            ));
+        }
+    }
+}
+
 impl WorkStore {
     pub async fn execution_intent(&self, work_id: &WorkId) -> Result<Option<ExecutionIntent>> {
         let row = sqlx::query(INTENT_QUERY)
@@ -375,12 +559,26 @@ impl WorkStore {
         .transpose()
     }
 
-    pub async fn claim_execution_intent_at(
+    pub async fn claim_execution_intent(
         &self,
         work_id: &WorkId,
         input: &StartExecution,
-        now: DateTime<Utc>,
+        sandbox_image: &PinnedSandboxImage,
     ) -> Result<ExecutionIntent> {
+        self.claim_execution_intent_with_clock(work_id, input, sandbox_image, &mut Utc::now)
+            .await
+    }
+
+    async fn claim_execution_intent_with_clock<F>(
+        &self,
+        work_id: &WorkId,
+        input: &StartExecution,
+        sandbox_image: &PinnedSandboxImage,
+        clock: &mut F,
+    ) -> Result<ExecutionIntent>
+    where
+        F: FnMut() -> DateTime<Utc>,
+    {
         let validated = ValidatedStartExecution::try_from(input)?;
         if let Some(existing) = self.execution_intent(work_id).await? {
             return if exact_replay(&existing, &validated) {
@@ -405,19 +603,15 @@ impl WorkStore {
         {
             return Err(WorkStoreError::NeedsAttention);
         }
-        require_live_window(&prepared.document, now)?;
+        require_live_window(&prepared.document, clock())?;
         let paths = self
             .paths(work_id)
             .await?
             .ok_or(WorkStoreError::NeedsAttention)?;
         let held = prepare_work_paths(&self.home, &paths, work_id, &prepared.owner_nonce, false)?;
         held.recheck(&self.home, &paths, work_id, &prepared.owner_nonce)?;
-        let published = std::fs::read(paths.workspace.join("plan/roe.json"))
-            .map_err(|_| WorkStoreError::NeedsAttention)?;
+        held.verify_roe(&paths, &prepared.document)?;
         held.recheck(&self.home, &paths, work_id, &prepared.owner_nonce)?;
-        if published != prepared.document {
-            return Err(WorkStoreError::NeedsAttention);
-        }
 
         let mut connection = self.pool.acquire().await?;
         let mut transaction = (*connection).begin_with("BEGIN IMMEDIATE").await?;
@@ -464,14 +658,11 @@ impl WorkStore {
         if unresolved != 0 {
             return Err(WorkStoreError::NeedsAttention);
         }
-        require_live_window(&current.document, now)?;
         held.recheck(&self.home, &paths, work_id, &current.owner_nonce)?;
-        let published = std::fs::read(paths.workspace.join("plan/roe.json"))
-            .map_err(|_| WorkStoreError::NeedsAttention)?;
+        held.verify_roe(&paths, &current.document)?;
         held.recheck(&self.home, &paths, work_id, &current.owner_nonce)?;
-        if published != current.document {
-            return Err(WorkStoreError::NeedsAttention);
-        }
+        let admitted_at = clock();
+        require_live_window(&current.document, admitted_at)?;
 
         let intent = ExecutionIntent {
             id: format!("intent-{}", Uuid::new_v4()),
@@ -485,8 +676,8 @@ impl WorkStore {
             operator_action_id: current.operator_action_id,
             roe_sha256: current.document_sha256,
             policy_sha256: current.policy_sha256,
-            sandbox_image: validated.sandbox_image.as_str().to_owned(),
-            created_at: now.to_rfc3339(),
+            sandbox_image: sandbox_image.clone(),
+            created_at: admitted_at.to_rfc3339(),
         };
         sqlx::query(
             "INSERT INTO execution_intents \
@@ -505,7 +696,7 @@ impl WorkStore {
         .bind(&intent.operator_action_id)
         .bind(&intent.roe_sha256)
         .bind(&intent.policy_sha256)
-        .bind(&intent.sandbox_image)
+        .bind(intent.sandbox_image.as_str())
         .bind(&intent.created_at)
         .execute(&mut *transaction)
         .await?;

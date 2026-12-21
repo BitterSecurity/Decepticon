@@ -1,7 +1,7 @@
 use sqlx::{Connection, Row, SqliteConnection, sqlite::SqliteConnectOptions};
 use uuid::Uuid;
 
-use super::{Result, WorkState, WorkStoreError};
+use super::{PinnedSandboxImage, Result, WorkState, WorkStoreError};
 
 const SCHEMA_VERSION: i64 = 6;
 
@@ -94,8 +94,25 @@ async fn migrate_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
          attempt_token TEXT NOT NULL UNIQUE, \
          reason_code TEXT CHECK (reason_code IS NULL OR (length(reason_code) BETWEEN 1 AND 64 \
              AND reason_code NOT GLOB '*[^a-z0-9_]*')), \
-         created_at TEXT NOT NULL, updated_at TEXT NOT NULL, \
+         created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(intent_id, work_id), \
          FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE)",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "CREATE TABLE sandbox_bindings (\
+         work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, \
+         workspace_id TEXT NOT NULL, workspace_name TEXT NOT NULL, \
+         sandbox_id TEXT NOT NULL UNIQUE, sandbox_name TEXT NOT NULL, \
+         runtime_generation TEXT NOT NULL, \
+         effective_policy_version INTEGER NOT NULL CHECK (effective_policy_version > 0), \
+         effective_policy_sha256 TEXT NOT NULL CHECK (length(effective_policy_sha256) = 64 \
+             AND effective_policy_sha256 NOT GLOB '*[^0-9a-f]*'), \
+         image_evidence TEXT, binding_digest TEXT NOT NULL UNIQUE \
+             CHECK (length(binding_digest) = 64 AND binding_digest NOT GLOB '*[^0-9a-f]*'), \
+         admitted_at TEXT NOT NULL, UNIQUE(intent_id, work_id), \
+         FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE, \
+         FOREIGN KEY(intent_id, work_id) REFERENCES sandbox_reconciliations(intent_id, work_id) ON DELETE CASCADE)",
     )
     .execute(&mut **transaction)
     .await?;
@@ -105,6 +122,16 @@ async fn migrate_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Re
     )
     .execute(&mut **transaction)
     .await?;
+    for statement in [
+        "CREATE TRIGGER reconciliation_admitted_requires_binding_insert BEFORE INSERT ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        "CREATE TRIGGER reconciliation_admitted_requires_binding_update BEFORE UPDATE OF state ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        "CREATE TRIGGER reconciliation_binding_prevents_demotion BEFORE UPDATE OF state ON sandbox_reconciliations WHEN OLD.state = 'admitted' AND NEW.state != 'admitted' BEGIN SELECT RAISE(ABORT, 'admitted reconciliation is final'); END",
+        "CREATE TRIGGER sandbox_bindings_admit_reconciliation AFTER INSERT ON sandbox_bindings BEGIN UPDATE sandbox_reconciliations SET state = 'admitted', reason_code = NULL, updated_at = NEW.admitted_at WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id AND state = 'reconciling'; SELECT CASE WHEN changes() != 1 THEN RAISE(ABORT, 'binding requires reconciling owner') END; END",
+        "CREATE TRIGGER sandbox_bindings_no_update BEFORE UPDATE ON sandbox_bindings BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+        "CREATE TRIGGER sandbox_bindings_no_delete BEFORE DELETE ON sandbox_bindings WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+    ] {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
     sqlx::query(
         "CREATE TRIGGER execution_intents_no_delete BEFORE DELETE ON execution_intents \
          WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) \
@@ -154,6 +181,26 @@ async fn verify_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
         ],
     )
     .await?;
+    verify_columns(
+        transaction,
+        "sandbox_bindings",
+        &[
+            "work_id",
+            "intent_id",
+            "workspace_id",
+            "workspace_name",
+            "sandbox_id",
+            "sandbox_name",
+            "runtime_generation",
+            "effective_policy_version",
+            "effective_policy_sha256",
+            "image_evidence",
+            "binding_digest",
+            "admitted_at",
+        ],
+    )
+    .await?;
+    verify_v6_schema_contract(transaction).await?;
     let invalid_intents: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM execution_intents i \
          JOIN works w ON w.id = i.work_id \
@@ -166,16 +213,14 @@ async fn verify_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
          OR i.roe_sha256 != a.document_sha256 OR i.policy_sha256 != a.policy_sha256 \
          OR length(i.roe_sha256) != 64 OR i.roe_sha256 GLOB '*[^0-9a-f]*' \
          OR length(i.policy_sha256) != 64 OR i.policy_sha256 GLOB '*[^0-9a-f]*' \
-         OR instr(i.sandbox_image, '@sha256:') <= 1 \
-         OR length(substr(i.sandbox_image, instr(i.sandbox_image, '@sha256:') + 8)) != 64 \
-         OR substr(i.sandbox_image, instr(i.sandbox_image, '@sha256:') + 8) GLOB '*[^0-9a-f]*'",
+         OR i.sandbox_image = ''",
     )
     .fetch_one(&mut **transaction)
     .await?;
     let invalid_reconciliations: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM execution_intents i \
-         LEFT JOIN sandbox_reconciliations r ON r.intent_id = i.id AND r.work_id = i.work_id \
-         WHERE r.intent_id IS NULL \
+        "SELECT COUNT(*) FROM sandbox_reconciliations r \
+         LEFT JOIN execution_intents i ON i.id = r.intent_id AND i.work_id = r.work_id \
+         WHERE i.id IS NULL \
          OR r.state NOT IN ('pending', 'reconciling', 'admitted', 'needs_attention') \
          OR r.attempt_token = '' \
          OR (r.reason_code IS NOT NULL AND (length(r.reason_code) NOT BETWEEN 1 AND 64 \
@@ -183,20 +228,184 @@ async fn verify_v6(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
     )
     .fetch_one(&mut **transaction)
     .await?;
-    if invalid_intents != 0 || invalid_reconciliations != 0 {
+    let missing_reconciliations: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM execution_intents i LEFT JOIN sandbox_reconciliations r \
+         ON r.intent_id = i.id AND r.work_id = i.work_id WHERE r.intent_id IS NULL",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let invalid_bindings: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sandbox_bindings b \
+         LEFT JOIN execution_intents i ON i.id = b.intent_id AND i.work_id = b.work_id \
+         LEFT JOIN sandbox_reconciliations r ON r.intent_id = b.intent_id AND r.work_id = b.work_id \
+         WHERE i.id IS NULL OR r.intent_id IS NULL OR r.state != 'admitted' \
+         OR b.workspace_id = '' OR b.workspace_name = '' OR b.sandbox_id = '' \
+         OR b.sandbox_name = '' OR b.runtime_generation = '' OR b.effective_policy_version <= 0 \
+         OR length(b.effective_policy_sha256) != 64 \
+         OR b.effective_policy_sha256 GLOB '*[^0-9a-f]*' \
+         OR length(b.binding_digest) != 64 OR b.binding_digest GLOB '*[^0-9a-f]*'",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let admitted_mismatch: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sandbox_reconciliations r LEFT JOIN sandbox_bindings b \
+         ON b.intent_id = r.intent_id AND b.work_id = r.work_id \
+         WHERE (r.state = 'admitted') != (b.intent_id IS NOT NULL)",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let stored_images =
+        sqlx::query_scalar::<_, String>("SELECT sandbox_image FROM execution_intents")
+            .fetch_all(&mut **transaction)
+            .await?;
+    if invalid_intents != 0
+        || invalid_reconciliations != 0
+        || missing_reconciliations != 0
+        || invalid_bindings != 0
+        || admitted_mismatch != 0
+        || stored_images
+            .iter()
+            .any(|image| PinnedSandboxImage::parse(image).is_err())
+    {
         return Err(WorkStoreError::InvalidStoredState(
             "invalid execution intent or reconciliation state".into(),
         ));
     }
-    let immutable_triggers: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' \
-         AND name IN ('execution_intents_no_update', 'execution_intents_no_delete')",
-    )
-    .fetch_one(&mut **transaction)
+    Ok(())
+}
+
+async fn verify_v6_schema_contract(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+) -> Result<()> {
+    let expected_triggers = [
+        (
+            "execution_intents_no_update",
+            "CREATE TRIGGER execution_intents_no_update BEFORE UPDATE ON execution_intents BEGIN SELECT RAISE(ABORT, 'execution intents are immutable'); END",
+        ),
+        (
+            "execution_intents_no_delete",
+            "CREATE TRIGGER execution_intents_no_delete BEFORE DELETE ON execution_intents WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) BEGIN SELECT RAISE(ABORT, 'execution intents are immutable'); END",
+        ),
+        (
+            "reconciliation_admitted_requires_binding_insert",
+            "CREATE TRIGGER reconciliation_admitted_requires_binding_insert BEFORE INSERT ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        ),
+        (
+            "reconciliation_admitted_requires_binding_update",
+            "CREATE TRIGGER reconciliation_admitted_requires_binding_update BEFORE UPDATE OF state ON sandbox_reconciliations WHEN NEW.state = 'admitted' AND NOT EXISTS (SELECT 1 FROM sandbox_bindings WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id) BEGIN SELECT RAISE(ABORT, 'admitted reconciliation requires binding'); END",
+        ),
+        (
+            "reconciliation_binding_prevents_demotion",
+            "CREATE TRIGGER reconciliation_binding_prevents_demotion BEFORE UPDATE OF state ON sandbox_reconciliations WHEN OLD.state = 'admitted' AND NEW.state != 'admitted' BEGIN SELECT RAISE(ABORT, 'admitted reconciliation is final'); END",
+        ),
+        (
+            "sandbox_bindings_admit_reconciliation",
+            "CREATE TRIGGER sandbox_bindings_admit_reconciliation AFTER INSERT ON sandbox_bindings BEGIN UPDATE sandbox_reconciliations SET state = 'admitted', reason_code = NULL, updated_at = NEW.admitted_at WHERE intent_id = NEW.intent_id AND work_id = NEW.work_id AND state = 'reconciling'; SELECT CASE WHEN changes() != 1 THEN RAISE(ABORT, 'binding requires reconciling owner') END; END",
+        ),
+        (
+            "sandbox_bindings_no_update",
+            "CREATE TRIGGER sandbox_bindings_no_update BEFORE UPDATE ON sandbox_bindings BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+        ),
+        (
+            "sandbox_bindings_no_delete",
+            "CREATE TRIGGER sandbox_bindings_no_delete BEFORE DELETE ON sandbox_bindings WHEN EXISTS (SELECT 1 FROM works WHERE id = OLD.work_id) BEGIN SELECT RAISE(ABORT, 'sandbox bindings are immutable'); END",
+        ),
+    ];
+    for (name, expected) in expected_triggers {
+        let actual: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if actual.as_deref() != Some(expected) {
+            return Err(WorkStoreError::InvalidStoredState(
+                "execution admission trigger definition is invalid".into(),
+            ));
+        }
+    }
+    verify_foreign_key_groups(transaction, "execution_intents").await?;
+    verify_foreign_key_groups(transaction, "sandbox_reconciliations").await?;
+    verify_foreign_key_groups(transaction, "sandbox_bindings").await?;
+    Ok(())
+}
+
+async fn verify_foreign_key_groups(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    table: &str,
+) -> Result<()> {
+    use std::collections::BTreeMap;
+    let rows = match table {
+        "execution_intents" => sqlx::query("PRAGMA foreign_key_list(execution_intents)"),
+        "sandbox_reconciliations" => {
+            sqlx::query("PRAGMA foreign_key_list(sandbox_reconciliations)")
+        }
+        "sandbox_bindings" => sqlx::query("PRAGMA foreign_key_list(sandbox_bindings)"),
+        _ => unreachable!(),
+    }
+    .fetch_all(&mut **transaction)
     .await?;
-    if immutable_triggers != 2 {
+    let mut groups = BTreeMap::<i64, Vec<(String, String, String, String, String, String)>>::new();
+    for row in rows {
+        groups.entry(row.try_get("id")?).or_default().push((
+            row.try_get("table")?,
+            row.try_get("from")?,
+            row.try_get("to")?,
+            row.try_get("on_update")?,
+            row.try_get("on_delete")?,
+            row.try_get("match")?,
+        ));
+    }
+    let mut actual = groups.into_values().collect::<Vec<_>>();
+    for group in &mut actual {
+        group.sort();
+    }
+    actual.sort();
+    let row = |target: &str, from: &str, to: &str, on_delete: &str| {
+        (
+            target.into(),
+            from.into(),
+            to.into(),
+            "NO ACTION".into(),
+            on_delete.into(),
+            "NONE".into(),
+        )
+    };
+    let mut expected = match table {
+        "execution_intents" => vec![
+            vec![row("works", "work_id", "id", "CASCADE")],
+            vec![
+                row("roe_candidates", "candidate_id", "id", "NO ACTION"),
+                row("roe_candidates", "work_id", "work_id", "NO ACTION"),
+            ],
+        ],
+        "sandbox_reconciliations" => vec![vec![
+            row("execution_intents", "intent_id", "id", "CASCADE"),
+            row("execution_intents", "work_id", "work_id", "CASCADE"),
+        ]],
+        "sandbox_bindings" => vec![
+            vec![
+                row("execution_intents", "intent_id", "id", "CASCADE"),
+                row("execution_intents", "work_id", "work_id", "CASCADE"),
+            ],
+            vec![
+                row(
+                    "sandbox_reconciliations",
+                    "intent_id",
+                    "intent_id",
+                    "CASCADE",
+                ),
+                row("sandbox_reconciliations", "work_id", "work_id", "CASCADE"),
+            ],
+        ],
+        _ => unreachable!(),
+    };
+    for group in &mut expected {
+        group.sort();
+    }
+    expected.sort();
+    if actual != expected {
         return Err(WorkStoreError::InvalidStoredState(
-            "execution intent immutable ledger triggers are missing".into(),
+            "execution admission foreign keys are invalid".into(),
         ));
     }
     Ok(())
@@ -691,6 +900,7 @@ async fn verify_columns(
         "roe_publications" => "PRAGMA table_info(roe_publications)",
         "execution_intents" => "PRAGMA table_info(execution_intents)",
         "sandbox_reconciliations" => "PRAGMA table_info(sandbox_reconciliations)",
+        "sandbox_bindings" => "PRAGMA table_info(sandbox_bindings)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),

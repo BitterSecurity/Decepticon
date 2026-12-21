@@ -391,6 +391,8 @@ fn pinned_image_rejects_non_distribution_or_mutable_references() {
         "ghcr.io/team/bad image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "https://ghcr.io/team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "ghcr.io/team/image:latest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "team:bad/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "host:1:2/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "ghcr.io/Team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "ghcr.io/team/image@sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "ghcr.io/team/image@sha256:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
@@ -428,10 +430,71 @@ async fn admitted_state_requires_a_matching_binding() {
 }
 
 #[tokio::test]
-async fn v6_open_rejects_same_named_noop_trigger() {
+async fn immutable_binding_receipt_is_the_only_admitted_transition() {
     let ApprovedWork {
-        home, store, id, ..
+        home,
+        store,
+        id,
+        start,
     } = approved_work().await;
+    let intent = store
+        .claim_execution_intent(&id, &start, &image(IMAGE))
+        .await
+        .unwrap();
+    drop(store);
+    let database = home.path().join("state/engagements/index.sqlite");
+    let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE sandbox_reconciliations SET state = 'reconciling' WHERE work_id = ?")
+        .bind(id.as_str())
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO sandbox_bindings \
+         (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+          runtime_generation, effective_policy_version, effective_policy_sha256, \
+          image_evidence, binding_digest, admitted_at) \
+         VALUES (?, ?, 'workspace-id', 'dw-aaaaaaaaaaaaaaaa', 'sandbox-id', \
+                 'ds-aaaaaaaaaaaaaaaa', 'generation-1', 1, ?, NULL, ?, ?)",
+    )
+    .bind(id.as_str())
+    .bind(&intent.id)
+    .bind("b".repeat(64))
+    .bind("c".repeat(64))
+    .bind(Utc::now().to_rfc3339())
+    .execute(&pool)
+    .await
+    .unwrap();
+    let state: String =
+        sqlx::query_scalar("SELECT state FROM sandbox_reconciliations WHERE work_id = ?")
+            .bind(id.as_str())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(state, "admitted");
+    assert!(
+        sqlx::query("UPDATE sandbox_bindings SET sandbox_id = 'changed' WHERE work_id = ?")
+            .bind(id.as_str())
+            .execute(&pool)
+            .await
+            .is_err()
+    );
+    assert!(
+        sqlx::query("DELETE FROM sandbox_bindings WHERE work_id = ?")
+            .bind(id.as_str())
+            .execute(&pool)
+            .await
+            .is_err()
+    );
+    pool.close().await;
+    WorkStore::open(home.path()).await.unwrap();
+}
+
+#[tokio::test]
+async fn v6_open_rejects_same_named_noop_trigger() {
+    let ApprovedWork { home, store, .. } = approved_work().await;
     drop(store);
     let database = home.path().join("state/engagements/index.sqlite");
     let pool = SqlitePool::connect(&format!("sqlite:{}", database.display()))
