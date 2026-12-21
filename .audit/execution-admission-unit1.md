@@ -23,6 +23,8 @@ This unit adds WorkStore schema v6. It records one immutable `ExecutionIntent` a
 - `a84377cf` implements the independent-review root fixes.
 - `f371dc2f` completes edge-case and lint corrections.
 - `425806c0` closes the final OCI grammar gap by permitting a numeric port only in the first registry component.
+- `19f8c9c3` adds RED cases for exact Distribution path separators, the 255-byte remote-name boundary, registry ports, and bracketed IPv6.
+- `fb9edd78` replaces the permissive whitelist with the official path, registry, IPv6, digest, and length grammar.
 
 The RED command was:
 
@@ -33,6 +35,8 @@ bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test wor
 It exited 101 before production edits. The first diagnostic reported unresolved imports for `ExecutionIntent`, `SandboxReconciliationState`, and `StartExecution`. The remaining diagnostics reported the missing intent methods. This was the expected behavior gap.
 
 The correction RED command exited 101. Its first diagnostic was `E0432`, unresolved import `work_store::PinnedSandboxImage`; subsequent diagnostics proved that `StartExecution` still owned `sandbox_image` and the only claim method still exposed caller-supplied time.
+
+The Distribution-grammar RED exact test exited 101 on `ghcr.io/team...bad/image@sha256:<digest>`, proving that the former component whitelist accepted separator sequences forbidden by the official grammar. The same RED commit covers triple underscores, mixed separators, a 256-byte remote path, and valid dot/underscore/dash-run/domain-port/IPv6 forms.
 
 ## Verification
 
@@ -69,7 +73,7 @@ bash scripts/dev-rust.sh clippy -p decepticon-quantum-runtime --all-targets -- -
 exit 0
 ```
 
-The first Linux-to-MSVC cross-check did not load the installed Visual Studio environment, so `ring` and `aws-lc-sys` stopped before compiling Decepticon. A native Windows rerun corrected that test harness by loading Visual Studio 2022 Build Tools with `VsDevCmd`, proving the exact `Hostx64\\x64\\lib.exe`, and selecting installed Cargo 1.100.1. It reused `C:\\Users\\catow\\AppData\\Local\\decepticon-quantum-target` through the shared build slot with one job, incremental compilation disabled, offline dependencies, and test debug information disabled. The clean exact-source run compiled in 4 minutes 16 seconds and passed:
+The first Linux-to-MSVC cross-check did not load the installed Visual Studio environment, so `ring` and `aws-lc-sys` stopped before compiling Decepticon. A native Windows rerun on head `bde4eb0a` corrected that test harness by loading Visual Studio 2022 Build Tools with `VsDevCmd`, proving the exact `Hostx64\\x64\\lib.exe`, and selecting installed Cargo 1.100.1. It reused `C:\\Users\\catow\\AppData\\Local\\decepticon-quantum-target` through the shared build slot with one job, incremental compilation disabled, offline dependencies, and test debug information disabled. The clean exact-source run compiled in 4 minutes 16 seconds and passed:
 
 ```text
 work_execution_intent: 13 passed; 0 failed
@@ -78,6 +82,8 @@ work_store: 18 passed; 0 failed
 ```
 
 The Linux-only RoE mode/symlink cases account for the platform test-count difference. C: had 5,412,274,176 bytes free after the verified run. The retained shared target is the latest verified native artifact; no cache or source was removed.
+
+The Distribution parser changed after that native run. This correction makes no native-Windows claim; the parent will rerun the native gate on the corrected exact head.
 
 `--focused clippy` is not a supported build-slot mode and exited 2 with `--focused requires a limited debug build.` The non-focused command above acquired the shared slot and passed.
 
