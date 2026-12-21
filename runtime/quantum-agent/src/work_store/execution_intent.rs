@@ -36,18 +36,22 @@ impl PinnedSandboxImage {
             return Err(WorkStoreError::InvalidInput("invalid pinned sandbox image"));
         };
         let components = repository.split('/').collect::<Vec<_>>();
-        let invalid_registry = components.first().is_some_and(|component| {
-            if let Some((host, port)) = component.split_once(':') {
-                host.is_empty()
-                    || host.contains(':')
-                    || host.contains('_')
-                    || port.is_empty()
-                    || !port.bytes().all(|byte| byte.is_ascii_digit())
-                    || port.parse::<u16>().ok().filter(|port| *port != 0).is_none()
-            } else {
-                false
-            }
-        });
+        let invalid_registry = components
+            .iter()
+            .skip(1)
+            .any(|component| component.contains(':'))
+            || components.first().is_some_and(|component| {
+                if let Some((host, port)) = component.split_once(':') {
+                    host.is_empty()
+                        || host.contains(':')
+                        || host.contains('_')
+                        || port.is_empty()
+                        || !port.bytes().all(|byte| byte.is_ascii_digit())
+                        || port.parse::<u16>().ok().filter(|port| *port != 0).is_none()
+                } else {
+                    false
+                }
+            });
         if repository.is_empty()
             || repository.contains('@')
             || repository.ends_with('/')
