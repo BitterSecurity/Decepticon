@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- docs: clarify Windows download warnings and safe inspection ([PR #1708](https://github.com/BitterSecurity/Decepticon/pull/1708)).
 - feat\(quantum\): activate admitted vulnresearch graphs ([PR #1706](https://github.com/BitterSecurity/Decepticon/pull/1706)).
 - test\(benchmark\): establish whole-product Stage 0 baseline ([PR #1704](https://github.com/BitterSecurity/Decepticon/pull/1704)).
 - fix\(cli\): keep restored question closed after resume ([PR #1702](https://github.com/BitterSecurity/Decepticon/pull/1702)).
