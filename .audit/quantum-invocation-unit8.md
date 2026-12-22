@@ -790,5 +790,20 @@ also passed. Independent no-comments review passed on the exact head after delet
 module comment and replacing a dead closed-run payload with a unit terminal resolution plus durable
 readback.
 
-Live OpenShell, native Windows, independent correctness review, Entire publication, ready PR, and
-guarded merge remain open and are not implied by this Linux checkpoint.
+## Live OpenShell qualification checkpoint
+
+The retained OpenShell 0.1.12 gateway and Docker driver passed the existing managed-daemon
+reattachment gate against the digest-pinned current-source sandbox image. It preserved one daemon
+identity across the second attachment and removed its owned sandbox and workspace.
+
+The new production invocation gate started the real `work_server` with a loopback
+OpenAI-compatible model fixture. The server admitted one live OpenShell binding, invoked the
+canonical Work graph through the production HTTP route, supplied the model with the approved chat
+input and nonempty work-bound tool catalog, and completed after one model request. Durable readback
+contained `attempt_claimed`, `attempt_dispatched`, `observation`, and `attempt_completed`; cleanup
+again left zero owned OpenShell resources. The exact ignored test passed 1/1 in 10.30 seconds, the
+existing non-live reconciliation suite passed 7/7 with five live gates explicitly ignored, and
+focused Clippy with warnings denied, rustfmt, and `git diff --check` passed.
+
+Native Windows, independent correctness and final no-comments reviews, Entire publication, ready
+PR, and guarded merge remain open.

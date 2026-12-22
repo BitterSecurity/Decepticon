@@ -17,7 +17,14 @@
 - [x] Sketch two production composition shapes and accept one-owner `WorkQuantumRuntime`.
 - [x] RED: production route, private pin, exact input, changed-binding and event-read behavior.
 - [x] GREEN: binding-scoped standard graph catalog and shared Work invocation route.
-- [ ] Qualify: focused/full Linux, native Windows, independent reviews and ready PR.
+- [ ] Qualify: focused/full Linux, live OpenShell, native Windows, independent reviews and ready
+  PR.
+  - [x] Focused and full Linux gates pass.
+  - [x] Production `work_server` invokes the canonical graph through a live OpenShell binding and
+    leaves no owned sandbox or workspace.
+  - [ ] Native Windows gates pass.
+  - [ ] Independent correctness and no-comments reviews pass on the publication head.
+  - [ ] Entire publication and a ready PR are complete.
 
 ## Feature playbook
 
@@ -42,6 +49,8 @@
 ## Autonomous run predicate
 
 - [x] Unit 8 exact-head tests pass on focused and full Linux.
+- [x] The live OpenShell production invocation revalidates the binding, runs the canonical graph,
+  persists redacted events, and cleans its owned resources.
 - [ ] The native Windows invocation, migration, cancellation, restart, path, and real-graph gates
   pass against the shared native target.
 - [ ] Independent correctness and no-comments reviews pass on the publication head.
