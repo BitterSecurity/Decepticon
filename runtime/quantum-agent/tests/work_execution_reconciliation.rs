@@ -837,20 +837,6 @@ async fn local_model_server() -> (String, JoinHandle<()>, Arc<Mutex<Vec<serde_js
     (endpoint, server, requests)
 }
 
-#[cfg(target_os = "linux")]
-fn contains_text(value: &serde_json::Value, expected: &str) -> bool {
-    match value {
-        serde_json::Value::String(text) => text.contains(expected),
-        serde_json::Value::Array(values) => {
-            values.iter().any(|value| contains_text(value, expected))
-        }
-        serde_json::Value::Object(values) => {
-            values.values().any(|value| contains_text(value, expected))
-        }
-        _ => false,
-    }
-}
-
 #[tokio::test]
 #[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
 async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() {
@@ -1763,8 +1749,15 @@ async fn live_quantum_invocation_reattaches_binding_runs_graph_and_cleans_owned_
     }
     let requests = model_requests.lock().expect("model requests");
     assert_eq!(requests.len(), 1, "unexpected model requests: {requests:?}");
+    let messages = requests[0]["messages"]
+        .as_array()
+        .expect("production model messages");
     assert!(
-        contains_text(&requests[0], "Begin the approved engagement."),
+        messages.iter().any(|message| {
+            message["role"] == "user"
+                && message["content"].as_str()
+                    == Some("Begin the approved engagement. Read /workspace/plan/roe.json before target-facing work and stay within that scope.")
+        }),
         "approved input did not reach the production graph"
     );
     assert!(

@@ -799,9 +799,9 @@ identity across the second attachment and removed its owned sandbox and workspac
 The new production invocation gate started the real `work_server` with a loopback
 OpenAI-compatible model fixture. The server admitted one live OpenShell binding, invoked the
 canonical Work graph through the production HTTP route, supplied the model with the approved chat
-input and nonempty work-bound tool catalog, and completed after one model request. Durable readback
+input and a nonempty production tool catalog, and completed after one model request. Durable readback
 contained `attempt_claimed`, `attempt_dispatched`, `observation`, and `attempt_completed`; cleanup
-again left zero owned OpenShell resources. The exact ignored test passed 1/1 in 10.30 seconds, the
+by the test harness left zero owned OpenShell resources. The exact ignored test passed 1/1 in 10.30 seconds, the
 existing non-live reconciliation suite passed 7/7 with five live gates explicitly ignored, and
 focused Clippy with warnings denied, rustfmt, and `git diff --check` passed.
 
