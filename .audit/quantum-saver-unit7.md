@@ -1,7 +1,7 @@
 # Quantum saver Unit 7 synthesis
 
-Status: **final correction code `965c459c` PASS on the focused Linux surface; full Linux, native
-Windows, and final independent review remain pending**.
+Status: **final correction code `965c459c` PASS on Linux; native Windows and final independent
+review remain pending**.
 
 Base: `93f48aac604d658105ca8323c5b0601a24ef29eb`.
 
@@ -21,7 +21,9 @@ official attestation and verified Resume path, deletes the legacy test API, and 
 actual v6 fixture. Follow-up commit `965c459c` uses the direct `matches!` form required by the
 all-target Clippy gate. The focused `work_store::quantum_run::tests::` surface passed 37/37. The
 exact v6 upgrade test passed 1/1. All-target Clippy passed with warnings denied. These results do
-not replace the remaining full-package, native Windows, or final review gates.
+not replace the remaining native Windows or final review gates. The full runtime package command
+passed with exit 0. Its library target passed 542 tests with 16 declared environment-dependent
+tests ignored. Every binary, integration, and documentation target completed with zero failures.
 
 ## Decision
 
