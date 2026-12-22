@@ -3803,6 +3803,82 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn invocation_seal_rejects_a_malformed_graph_stop_body() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, dispatch) = active_start_saver(&fixture, &run, b"stop-body").await;
+        let invocation = active
+            .invoke_compiled(
+                std::sync::Arc::new(real_graph(std::sync::Arc::new(
+                    GenericFakeChatModel::new([json!("ready")]),
+                ))),
+                Input::Value(json!({"messages": [messages::human("hello", None)]})),
+                RunOpts::default(),
+                |_| {},
+            )
+            .await;
+        let quiescent = invocation.saver.unwrap();
+        let dispatch = match commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::GraphStopped {
+                outcome: DurableGraphOutcome::Completed,
+            },
+        )
+        .await
+        .unwrap()
+        {
+            ObservationCommitResolution::Recorded(dispatch) => dispatch,
+            other => panic!("graph stop was not recorded: {other:?}"),
+        };
+        let malformed = json!({
+            "kind": "graph_stopped",
+            "body": {"outcome": "invented", "extra": true}
+        });
+        let (payload_json, payload_sha256) =
+            canonical_json(&malformed, MAX_OBSERVATION_BYTES).unwrap();
+        allow_event_mutation(&fixture.store).await;
+        allow_observation_commit_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_run_events SET payload_json = ?, payload_sha256 = ? \
+             WHERE run_id = ? AND sequence = 3",
+        )
+        .bind(&payload_json)
+        .bind(&payload_sha256)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE quantum_observation_commits SET request_sha256 = ? \
+             WHERE run_id = ? AND event_sequence = 3",
+        )
+        .bind(&payload_sha256)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_event_immutability(&fixture.store).await;
+        restore_observation_commit_immutability(&fixture.store).await;
+        let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
+            quiescent, dispatch, 3,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            fixture
+                .store
+                .commit_quantum_invocation_seal(&mut seal)
+                .await,
+            Err(QuantumRunError::CheckpointConflict)
+        ));
+    }
+
+    #[tokio::test]
     async fn cancelled_attestation_commit_retains_exact_resolution_authority() {
         use crate::work_store::{PendingQuantumAttestation, QuantumCheckpointSelection};
 
