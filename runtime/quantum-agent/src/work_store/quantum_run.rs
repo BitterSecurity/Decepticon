@@ -2708,6 +2708,11 @@ mod tests {
     use super::*;
     use crate::work_store::{ExecutionIntent, PinnedSandboxImage, SandboxBinding};
     use chrono::{Duration, Utc};
+    use quantum_agent_checkpoint::{
+        base::{Checkpoint, CheckpointConfig},
+        indexmap::IndexMap,
+        serde::Typed,
+    };
 
     struct Fixture {
         _home: tempfile::TempDir,
@@ -2902,6 +2907,148 @@ mod tests {
             .execute(&store.pool)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn prepared_saver_activates_only_after_dispatch_and_scopes_the_official_backend() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"scope"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&dispatch).await.unwrap();
+        let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+
+        // A raw orphan may exist after a crash, but an ID-less scoped read cannot promote it.
+        sqlx::query(
+            "INSERT INTO checkpoints \
+             (thread_id, checkpoint_ns, checkpoint_id, type, checkpoint, metadata) \
+             VALUES (?, '', 'orphan', 'msgpack', X'80', X'7b7d')",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(active.saver().get_tuple(&config).await.unwrap().is_none());
+
+        let saved = active
+            .saver()
+            .put_checkpoint(
+                &config,
+                Checkpoint {
+                    id: "checkpoint-1".into(),
+                    ..Default::default()
+                },
+                &json!({"caller": "metadata"}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        active
+            .saver()
+            .put_writes_typed(
+                &saved,
+                &[("channel".into(), Typed::new("json", b"1".to_vec()))],
+                "task",
+                "path",
+            )
+            .await
+            .unwrap();
+        let tuple = active.saver().get_tuple(&config).await.unwrap().unwrap();
+        assert_eq!(tuple.checkpoint.id, "checkpoint-1");
+        assert_eq!(tuple.pending_writes.len(), 1);
+        assert_eq!(tuple.metadata["decepticon"]["run_id"], run.id.to_string());
+        assert_eq!(
+            tuple.metadata["decepticon"]["attempt_id"],
+            dispatch.attempt_id().to_string()
+        );
+        assert!(
+            active
+                .saver()
+                .get_tuple(&CheckpointConfig::new("another-thread", "", None))
+                .await
+                .is_err()
+        );
+        assert!(
+            active
+                .saver()
+                .list_tuples(None, None, None, None)
+                .await
+                .is_err()
+        );
+        assert!(
+            active
+                .saver()
+                .delete_thread(&run.checkpoint_thread_id)
+                .await
+                .is_err()
+        );
+        active.close_for_attestation().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn cancelled_unpolled_saver_mutation_poison_fails_close_without_hanging() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancel"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&dispatch).await.unwrap();
+        let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+        let future = active.saver().put_checkpoint(
+            &config,
+            Checkpoint {
+                id: "cancelled".into(),
+                ..Default::default()
+            },
+            &json!({}),
+            &IndexMap::new(),
+        );
+        drop(future);
+        let closed = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            active.close_for_attestation(),
+        )
+        .await;
+        assert!(closed.is_ok(), "close barrier must not hang");
+        assert!(
+            closed.unwrap().is_err(),
+            "cancelled mutation must poison attestation"
+        );
     }
 
     async fn restore_event_immutability(store: &WorkStore) {
