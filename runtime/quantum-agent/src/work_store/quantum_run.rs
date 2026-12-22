@@ -262,7 +262,7 @@ pub enum QuantumAttemptOperation {
 }
 
 impl QuantumAttemptOperation {
-    fn as_str(self) -> &'static str {
+    pub(super) fn as_str(self) -> &'static str {
         match self {
             Self::Start => "start",
             Self::Retry => "retry",
@@ -366,23 +366,12 @@ pub struct QuantumCheckpointReceipt {
     pub attached_at: String,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuantumCheckpointReceiptInput {
-    pub checkpoint_namespace: String,
-    pub checkpoint_id: String,
-    pub parent: Option<(String, String)>,
-    pub saver_kind: String,
-    pub checkpoint_map: Value,
-    pub metadata_sha256: Sha256Digest,
-    pub observed_event_sequence: u64,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaimOperation<'a> {
     Start,
     Retry,
-    Resume {
+    VerifiedResume {
         checkpoint: &'a QuantumCheckpointReceipt,
+        verification: &'a super::quantum_saver::VerifiedResumeCheckpoint,
         resume_value_sha256: Option<&'a Sha256Digest>,
     },
 }
@@ -399,6 +388,65 @@ impl AttemptClaim {
     pub fn attempt_id(&self) -> &QuantumAttemptId {
         &self.attempt_id
     }
+
+    pub fn into_pending_dispatch(self) -> PendingQuantumDispatch {
+        PendingQuantumDispatch {
+            state: PendingDispatchState::Prepared(self),
+        }
+    }
+}
+
+#[derive(Debug)]
+enum PendingDispatchState {
+    Prepared(AttemptClaim),
+    Indeterminate(AttemptClaim),
+    Exhausted,
+}
+
+#[derive(Debug)]
+pub struct PendingQuantumDispatch {
+    state: PendingDispatchState,
+}
+
+impl PendingQuantumDispatch {
+    fn begin(&mut self) -> RunResult<()> {
+        let state = std::mem::replace(&mut self.state, PendingDispatchState::Exhausted);
+        match state {
+            PendingDispatchState::Prepared(claim) => {
+                self.state = PendingDispatchState::Indeterminate(claim);
+                Ok(())
+            }
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    fn claim(&self) -> RunResult<&AttemptClaim> {
+        match &self.state {
+            PendingDispatchState::Prepared(claim) | PendingDispatchState::Indeterminate(claim) => {
+                Ok(claim)
+            }
+            PendingDispatchState::Exhausted => Err(QuantumRunError::StaleCapability),
+        }
+    }
+
+    fn take_claim(&mut self) -> RunResult<AttemptClaim> {
+        match std::mem::replace(&mut self.state, PendingDispatchState::Exhausted) {
+            PendingDispatchState::Prepared(claim) | PendingDispatchState::Indeterminate(claim) => {
+                Ok(claim)
+            }
+            PendingDispatchState::Exhausted => Err(QuantumRunError::StaleCapability),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum QuantumDispatchResolution {
+    Claimed(AttemptClaim),
+    Dispatched(DispatchedAttempt),
+    Closed(Box<QuantumRun>),
 }
 
 #[derive(Debug)]
@@ -407,11 +455,30 @@ pub struct DispatchedAttempt {
     attempt_id: QuantumAttemptId,
     token: [u8; 32],
     revision: u64,
+    saver_activation: Option<SaverActivationPermit>,
 }
+
+#[derive(Debug)]
+struct SaverActivationPermit;
 
 impl DispatchedAttempt {
     pub fn attempt_id(&self) -> &QuantumAttemptId {
         &self.attempt_id
+    }
+
+    pub(super) fn run_id(&self) -> &QuantumRunId {
+        &self.run_id
+    }
+
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub(super) fn consume_saver_activation(&mut self) -> RunResult<()> {
+        self.saver_activation
+            .take()
+            .map(|_| ())
+            .ok_or(QuantumRunError::StaleCapability)
     }
 }
 
@@ -562,7 +629,7 @@ fn hex_sha256(value: &[u8]) -> String {
         .collect()
 }
 
-fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String, String)> {
+pub(super) fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String, String)> {
     let text = crate::evidence_chain::canonical_json(value)
         .map_err(|_| WorkStoreError::InvalidInput("invalid quantum JSON payload"))?;
     if text.len() > max_bytes {
@@ -763,9 +830,10 @@ fn request_digest(operation: &ClaimOperation<'_>, input: &Sha256Digest) -> Sha25
     match operation {
         ClaimOperation::Start => hasher.update(b"start\0"),
         ClaimOperation::Retry => hasher.update(b"retry\0"),
-        ClaimOperation::Resume {
+        ClaimOperation::VerifiedResume {
             checkpoint,
             resume_value_sha256,
+            ..
         } => {
             hasher.update(b"resume\0");
             hasher.update(checkpoint.checkpoint_namespace.as_bytes());
@@ -799,9 +867,10 @@ fn operation_parts<'a>(
     match operation {
         ClaimOperation::Start => ("start", None, None, None),
         ClaimOperation::Retry => ("retry", None, None, None),
-        ClaimOperation::Resume {
+        ClaimOperation::VerifiedResume {
             checkpoint,
             resume_value_sha256,
+            ..
         } => (
             "resume",
             Some(&checkpoint.checkpoint_namespace),
@@ -811,7 +880,7 @@ fn operation_parts<'a>(
     }
 }
 
-async fn load_run(
+pub(super) async fn load_run(
     transaction: &mut Transaction<'_, Sqlite>,
     run_id: &QuantumRunId,
 ) -> RunResult<QuantumRun> {
@@ -870,16 +939,6 @@ fn validate_reason(value: &str) -> RunResult<()> {
     }
 }
 
-fn validate_checkpoint_component(value: &str) -> RunResult<()> {
-    if value.is_empty() || value.len() > 512 || value.chars().any(char::is_control) {
-        Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
-            "invalid checkpoint identity",
-        )))
-    } else {
-        Ok(())
-    }
-}
-
 fn validate_stored_checkpoint_component(value: &str, label: &str) -> Result<()> {
     if value.is_empty() || value.len() > 512 || value.chars().any(char::is_control) {
         Err(WorkStoreError::InvalidStoredState(format!(
@@ -922,7 +981,7 @@ async fn update_active_run(
     Ok(())
 }
 
-async fn validate_dispatch_capability(
+pub(super) async fn validate_dispatch_capability(
     transaction: &mut Transaction<'_, Sqlite>,
     run: &QuantumRun,
     dispatch: &DispatchedAttempt,
@@ -1002,7 +1061,7 @@ async fn finish_dispatched_attempt(
     .await
 }
 
-async fn load_checkpoint(
+pub(super) async fn load_checkpoint(
     transaction: &mut Transaction<'_, Sqlite>,
     run_id: &QuantumRunId,
     checkpoint_namespace: &str,
@@ -1107,7 +1166,7 @@ fn checkpoint_from_row(row: &SqliteRow) -> Result<QuantumCheckpointReceipt> {
     })
 }
 
-fn checkpoint_config_digest(
+pub(super) fn checkpoint_config_digest(
     run: &QuantumRun,
     checkpoint_namespace: &str,
     checkpoint_id: &str,
@@ -1392,6 +1451,12 @@ fn validate_attempt_lifecycle(
         }
         return Ok(if closed {
             AttemptSuccessor::Forbidden
+        } else if attempt.operation == QuantumAttemptOperation::Resume {
+            AttemptSuccessor::Resume(
+                attempt.resume_checkpoint.clone().ok_or_else(|| {
+                    invalid_lifecycle("resume failure lost its selected checkpoint")
+                })?,
+            )
         } else {
             AttemptSuccessor::Retry
         });
@@ -1886,12 +1951,23 @@ impl WorkStore {
             (&operation, run.state),
             (ClaimOperation::Start, QuantumRunState::Ready)
                 | (ClaimOperation::Retry, QuantumRunState::Retryable)
-                | (ClaimOperation::Resume { .. }, QuantumRunState::Paused)
+                | (
+                    ClaimOperation::VerifiedResume { .. },
+                    QuantumRunState::Paused
+                )
         );
         if !valid_operation {
             return Err(QuantumRunError::InvalidOperation);
         }
-        if let ClaimOperation::Resume { checkpoint, .. } = &operation {
+        if let ClaimOperation::VerifiedResume {
+            checkpoint,
+            verification,
+            ..
+        } = &operation
+        {
+            if verification.receipt() != *checkpoint {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
             if checkpoint.run_id != run.id
                 || run.resume_checkpoint.as_ref()
                     != Some(&(
@@ -2028,8 +2104,10 @@ impl WorkStore {
 
     pub async fn commit_quantum_dispatch(
         &self,
-        claim: &AttemptClaim,
+        pending: &mut PendingQuantumDispatch,
     ) -> RunResult<DispatchedAttempt> {
+        pending.begin()?;
+        let claim = pending.claim()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let run = load_run(&mut transaction, &claim.run_id).await?;
         if run.revision != claim.revision
@@ -2077,11 +2155,106 @@ impl WorkStore {
         )
         .await?;
         transaction.commit().await?;
+        let claim = pending.take_claim()?;
         Ok(DispatchedAttempt {
-            run_id: claim.run_id.clone(),
-            attempt_id: claim.attempt_id.clone(),
+            run_id: claim.run_id,
+            attempt_id: claim.attempt_id,
             token: claim.token,
             revision: claim.revision + 1,
+            saver_activation: Some(SaverActivationPermit),
+        })
+    }
+
+    pub async fn resolve_quantum_dispatch(
+        &self,
+        pending: &mut PendingQuantumDispatch,
+    ) -> RunResult<QuantumDispatchResolution> {
+        let claim = pending.claim()?;
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &claim.run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let attempt = sqlx::query(
+            "SELECT id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+             resume_checkpoint_namespace, resume_checkpoint_id, resume_value_sha256, state, \
+             claimed_at, dispatched_at, finished_at FROM quantum_run_attempts \
+             WHERE id = ? AND run_id = ? AND claim_token_sha256 = ?",
+        )
+        .bind(claim.attempt_id.to_string())
+        .bind(claim.run_id.to_string())
+        .bind(hex_sha256(&claim.token))
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or(QuantumRunError::StaleCapability)
+        .and_then(|row| attempt_from_row(&row).map_err(Into::into))?;
+        let dispatch_events: Vec<String> = sqlx::query_scalar(
+            "SELECT created_at FROM quantum_run_events \
+             WHERE run_id = ? AND attempt_id = ? AND kind = 'attempt_dispatched' \
+             ORDER BY sequence",
+        )
+        .bind(claim.run_id.to_string())
+        .bind(claim.attempt_id.to_string())
+        .fetch_all(&mut *transaction)
+        .await?;
+
+        enum ResolutionKind {
+            Claimed,
+            Dispatched,
+            Closed,
+        }
+
+        let kind = if run.revision == claim.revision
+            && run.state == QuantumRunState::Claimed
+            && run.active_attempt_id.as_ref() == Some(&claim.attempt_id)
+            && attempt.state == QuantumAttemptState::Claimed
+            && attempt.dispatched_at.is_none()
+            && dispatch_events.is_empty()
+        {
+            ResolutionKind::Claimed
+        } else if run.revision == claim.revision + 1
+            && run.state == QuantumRunState::Running
+            && run.active_attempt_id.as_ref() == Some(&claim.attempt_id)
+            && attempt.state == QuantumAttemptState::Dispatched
+            && attempt.dispatched_at.as_ref() == dispatch_events.first()
+            && dispatch_events.len() == 1
+        {
+            ResolutionKind::Dispatched
+        } else if run.active_attempt_id.as_ref() != Some(&claim.attempt_id)
+            && match attempt.state {
+                QuantumAttemptState::FailedBeforeDispatch => {
+                    dispatch_events.is_empty()
+                        && matches!(
+                            run.state,
+                            QuantumRunState::Retryable
+                                | QuantumRunState::Paused
+                                | QuantumRunState::OutcomeUnknown
+                        )
+                }
+                QuantumAttemptState::OutcomeUnknown => {
+                    dispatch_events.len() == 1
+                        && attempt.dispatched_at.as_ref() == dispatch_events.first()
+                        && run.state == QuantumRunState::OutcomeUnknown
+                }
+                _ => false,
+            }
+        {
+            ResolutionKind::Closed
+        } else {
+            return Err(QuantumRunError::StaleCapability);
+        };
+        transaction.commit().await?;
+        let claim = pending.take_claim()?;
+        Ok(match kind {
+            ResolutionKind::Claimed => QuantumDispatchResolution::Claimed(claim),
+            ResolutionKind::Dispatched => {
+                QuantumDispatchResolution::Dispatched(DispatchedAttempt {
+                    run_id: claim.run_id,
+                    attempt_id: claim.attempt_id,
+                    token: claim.token,
+                    revision: claim.revision + 1,
+                    saver_activation: Some(SaverActivationPermit),
+                })
+            }
+            ResolutionKind::Closed => QuantumDispatchResolution::Closed(Box::new(run)),
         })
     }
 
@@ -2099,6 +2272,25 @@ impl WorkStore {
         {
             return Err(QuantumRunError::StaleCapability);
         }
+        let attempt_operation: (String, Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT operation, resume_checkpoint_namespace, resume_checkpoint_id \
+             FROM quantum_run_attempts WHERE id = ? AND run_id = ?",
+        )
+        .bind(claim.attempt_id.to_string())
+        .bind(claim.run_id.to_string())
+        .fetch_one(&mut *transaction)
+        .await?;
+        let restore_resume = match attempt_operation {
+            (operation, Some(namespace), Some(checkpoint_id)) if operation == "resume" => {
+                Some((namespace, checkpoint_id))
+            }
+            (operation, None, None) if operation != "resume" => None,
+            _ => {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "claimed attempt has invalid resume ownership".into(),
+                )));
+            }
+        };
         let now = chrono::Utc::now().to_rfc3339();
         let changed = sqlx::query(
             "UPDATE quantum_run_attempts SET state = 'failed_before_dispatch', finished_at = ? \
@@ -2127,135 +2319,21 @@ impl WorkStore {
             &mut transaction,
             &run,
             &claim.attempt_id,
-            QuantumRunState::Retryable,
+            if restore_resume.is_some() {
+                QuantumRunState::Paused
+            } else {
+                QuantumRunState::Retryable
+            },
             true,
-            None,
+            restore_resume
+                .as_ref()
+                .map(|checkpoint| (checkpoint.0.as_str(), checkpoint.1.as_str())),
             &now,
         )
         .await?;
         let updated = load_run(&mut transaction, &run.id).await?;
         transaction.commit().await?;
         Ok(updated)
-    }
-
-    pub async fn attach_quantum_checkpoint(
-        &self,
-        dispatch: &DispatchedAttempt,
-        input: QuantumCheckpointReceiptInput,
-    ) -> RunResult<QuantumCheckpointReceipt> {
-        validate_checkpoint_component(&input.checkpoint_namespace)?;
-        validate_checkpoint_component(&input.checkpoint_id)?;
-        if let Some((namespace, id)) = &input.parent {
-            validate_checkpoint_component(namespace)?;
-            validate_checkpoint_component(id)?;
-        }
-        if input.saver_kind.is_empty()
-            || input.saver_kind.len() > 64
-            || !input
-                .saver_kind
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
-                "invalid checkpoint saver kind",
-            )));
-        }
-        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let run = load_run(&mut transaction, &dispatch.run_id).await?;
-        validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
-        let configurable = input
-            .checkpoint_map
-            .get("configurable")
-            .and_then(Value::as_object)
-            .ok_or(QuantumRunError::CheckpointConflict)?;
-        if configurable.get("thread_id").and_then(Value::as_str)
-            != Some(run.checkpoint_thread_id.as_str())
-            || configurable.get("checkpoint_ns").and_then(Value::as_str)
-                != Some(input.checkpoint_namespace.as_str())
-            || configurable.get("checkpoint_id").and_then(Value::as_str)
-                != Some(input.checkpoint_id.as_str())
-        {
-            return Err(QuantumRunError::CheckpointConflict);
-        }
-        let observed = sqlx::query(
-            "SELECT attempt_id, created_at FROM quantum_run_events WHERE run_id = ? AND sequence = ?",
-        )
-        .bind(run.id.to_string())
-        .bind(
-            i64::try_from(input.observed_event_sequence)
-                .map_err(|_| QuantumRunError::CheckpointConflict)?,
-        )
-        .fetch_optional(&mut *transaction)
-        .await?;
-        let Some(observed) = observed else {
-            return Err(QuantumRunError::CheckpointConflict);
-        };
-        if observed.try_get::<String, _>("attempt_id")? != dispatch.attempt_id.to_string() {
-            return Err(QuantumRunError::CheckpointConflict);
-        }
-        let (checkpoint_map_json, _) =
-            canonical_json(&input.checkpoint_map, MAX_CHECKPOINT_MAP_BYTES)?;
-        let checkpoint_config_sha256 = checkpoint_config_digest(
-            &run,
-            &input.checkpoint_namespace,
-            &input.checkpoint_id,
-            &checkpoint_map_json,
-        );
-        let now = chrono::Utc::now().to_rfc3339();
-        if stored_timestamp(&now, "checkpoint attachment timestamp")?
-            < stored_timestamp(
-                &observed.try_get::<String, _>("created_at")?,
-                "checkpoint observed event timestamp",
-            )?
-        {
-            return Err(QuantumRunError::CheckpointConflict);
-        }
-        let inserted = sqlx::query(
-            "INSERT INTO quantum_run_checkpoints \
-             (run_id, checkpoint_namespace, checkpoint_id, attempt_id, \
-              parent_checkpoint_namespace, parent_checkpoint_id, saver_kind, \
-              checkpoint_map_json, checkpoint_config_sha256, metadata_sha256, \
-              observed_event_sequence, attached_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
-             ON CONFLICT(run_id, checkpoint_namespace, checkpoint_id) DO NOTHING",
-        )
-        .bind(run.id.to_string())
-        .bind(&input.checkpoint_namespace)
-        .bind(&input.checkpoint_id)
-        .bind(dispatch.attempt_id.to_string())
-        .bind(input.parent.as_ref().map(|parent| parent.0.as_str()))
-        .bind(input.parent.as_ref().map(|parent| parent.1.as_str()))
-        .bind(&input.saver_kind)
-        .bind(&checkpoint_map_json)
-        .bind(checkpoint_config_sha256.as_str())
-        .bind(input.metadata_sha256.as_str())
-        .bind(
-            i64::try_from(input.observed_event_sequence)
-                .map_err(|_| QuantumRunError::CheckpointConflict)?,
-        )
-        .bind(&now)
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected();
-        let receipt = load_checkpoint(
-            &mut transaction,
-            &run.id,
-            &input.checkpoint_namespace,
-            &input.checkpoint_id,
-        )
-        .await?;
-        if inserted == 0
-            && (receipt.attempt_id != dispatch.attempt_id
-                || receipt.parent != input.parent
-                || receipt.saver_kind != input.saver_kind
-                || receipt.checkpoint_map_json != checkpoint_map_json
-                || receipt.metadata_sha256 != input.metadata_sha256
-                || receipt.observed_event_sequence != input.observed_event_sequence)
-        {
-            return Err(QuantumRunError::CheckpointConflict);
-        }
-        transaction.commit().await?;
-        Ok(receipt)
     }
 
     pub async fn finish_quantum_attempt(
@@ -2507,6 +2585,7 @@ impl WorkStore {
                 attempt_id: dispatch.attempt_id,
                 token: dispatch.token,
                 revision: dispatch.revision + 1,
+                saver_activation: None,
             }));
         }
         if run.next_event_sequence != u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
@@ -2561,7 +2640,9 @@ impl WorkStore {
     ) -> RunResult<RecoveryReport> {
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let rows = sqlx::query(
-            "SELECT a.id, a.run_id, a.state FROM quantum_run_attempts a \
+            "SELECT a.id, a.run_id, a.state, a.operation, \
+             a.resume_checkpoint_namespace, a.resume_checkpoint_id \
+             FROM quantum_run_attempts a \
              JOIN quantum_runs r ON r.id = a.run_id AND r.active_attempt_id = a.id \
              WHERE a.state IN ('claimed', 'dispatched', 'cancel_requested') \
              AND a.owner_process_id != ? ORDER BY a.run_id",
@@ -2574,6 +2655,24 @@ impl WorkStore {
             let attempt_id: QuantumAttemptId = row.try_get::<String, _>("id")?.parse()?;
             let run_id: QuantumRunId = row.try_get::<String, _>("run_id")?.parse()?;
             let state = QuantumAttemptState::parse(&row.try_get::<String, _>("state")?)?;
+            let operation =
+                QuantumAttemptOperation::parse(&row.try_get::<String, _>("operation")?)?;
+            let resume_checkpoint = match (
+                row.try_get::<Option<String>, _>("resume_checkpoint_namespace")?,
+                row.try_get::<Option<String>, _>("resume_checkpoint_id")?,
+            ) {
+                (Some(namespace), Some(checkpoint_id))
+                    if operation == QuantumAttemptOperation::Resume =>
+                {
+                    Some((namespace, checkpoint_id))
+                }
+                (None, None) if operation != QuantumAttemptOperation::Resume => None,
+                _ => {
+                    return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                        "abandoned attempt has invalid resume ownership".into(),
+                    )));
+                }
+            };
             let run = load_run(&mut transaction, &run_id).await?;
             let now = chrono::Utc::now().to_rfc3339();
             match state {
@@ -2604,9 +2703,15 @@ impl WorkStore {
                         &mut transaction,
                         &run,
                         &attempt_id,
-                        QuantumRunState::Retryable,
+                        if resume_checkpoint.is_some() {
+                            QuantumRunState::Paused
+                        } else {
+                            QuantumRunState::Retryable
+                        },
                         true,
-                        None,
+                        resume_checkpoint
+                            .as_ref()
+                            .map(|checkpoint| (checkpoint.0.as_str(), checkpoint.1.as_str())),
                         &now,
                     )
                     .await?;
@@ -2708,6 +2813,12 @@ mod tests {
     use super::*;
     use crate::work_store::{ExecutionIntent, PinnedSandboxImage, SandboxBinding};
     use chrono::{Duration, Utc};
+    use quantum_agent_checkpoint::{
+        base::{Checkpoint, CheckpointConfig},
+        indexmap::IndexMap,
+        serde::Typed,
+    };
+    use std::{collections::BTreeMap, future::Future, pin::Pin, task::Poll};
 
     struct Fixture {
         _home: tempfile::TempDir,
@@ -2891,6 +3002,452 @@ mod tests {
         }
     }
 
+    async fn commit_dispatch(
+        store: &WorkStore,
+        claim: AttemptClaim,
+    ) -> RunResult<DispatchedAttempt> {
+        let mut pending = claim.into_pending_dispatch();
+        store.commit_quantum_dispatch(&mut pending).await
+    }
+
+    async fn commit_attestation(
+        store: &WorkStore,
+        active: super::super::quantum_saver::ActiveQuantumSaver,
+        dispatch: DispatchedAttempt,
+        selection: super::super::quantum_saver::QuantumCheckpointSelection,
+        observed_event_sequence: u64,
+    ) -> RunResult<(
+        DispatchedAttempt,
+        super::super::quantum_saver::AttestedQuantumCheckpoint,
+    )> {
+        let mut pending = super::super::quantum_saver::PendingQuantumAttestation::begin(
+            active,
+            dispatch,
+            selection,
+            observed_event_sequence,
+        );
+        store.commit_quantum_attestation(&mut pending).await?;
+        Ok(pending.finish()?.into_parts())
+    }
+
+    async fn active_start_saver(
+        fixture: &Fixture,
+        run: &QuantumRun,
+        input: &[u8],
+    ) -> (
+        super::super::quantum_saver::ActiveQuantumSaver,
+        DispatchedAttempt,
+    ) {
+        let prepared = fixture.store.prepare_quantum_saver(run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(input),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        (active, dispatch)
+    }
+
+    async fn attest_root_checkpoint(
+        fixture: &Fixture,
+        run: &QuantumRun,
+        active: super::super::quantum_saver::ActiveQuantumSaver,
+        dispatch: DispatchedAttempt,
+        checkpoint_id: &str,
+        observed_event_sequence: u64,
+    ) -> (
+        DispatchedAttempt,
+        super::super::quantum_saver::AttestedQuantumCheckpoint,
+    ) {
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: checkpoint_id.into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        commit_attestation(
+            &fixture.store,
+            active,
+            dispatch,
+            super::super::quantum_saver::QuantumCheckpointSelection::new(
+                "",
+                checkpoint_id,
+                BTreeMap::from([("".into(), checkpoint_id.into())]),
+            )
+            .unwrap(),
+            observed_event_sequence,
+        )
+        .await
+        .unwrap()
+    }
+
+    async fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
+        std::future::poll_fn(|context| Poll::Ready(future.as_mut().poll(context))).await
+    }
+
+    async fn block_next_commit(
+        store: &WorkStore,
+    ) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
+        let (entered_sender, entered_receiver) = std::sync::mpsc::channel();
+        let (release_sender, release_receiver) = std::sync::mpsc::channel();
+        let mut connection = store.pool.acquire().await.unwrap();
+        connection
+            .lock_handle()
+            .await
+            .unwrap()
+            .set_commit_hook(move || {
+                entered_sender.send(()).unwrap();
+                release_receiver.recv().unwrap();
+                true
+            });
+        drop(connection);
+        (entered_receiver, release_sender)
+    }
+
+    async fn remove_commit_hook(store: &WorkStore) {
+        let mut connection = store.pool.acquire().await.unwrap();
+        connection.lock_handle().await.unwrap().remove_commit_hook();
+    }
+
+    #[tokio::test]
+    async fn cancelled_dispatch_commit_retains_exact_resolution_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancelled-dispatch"),
+                )
+                .await
+                .unwrap(),
+        );
+        let attempt_id = claim.attempt_id.clone();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut pending = claim.into_pending_dispatch();
+        let mut commit = Box::pin(fixture.store.commit_quantum_dispatch(&mut pending));
+
+        while commit_entered.try_recv().is_err() {
+            assert!(
+                poll_once(commit.as_mut()).await.is_pending(),
+                "dispatch returned before the SQLite commit barrier"
+            );
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let stored = observer.quantum_run(&run.id).await.unwrap().unwrap();
+            if stored.state == QuantumRunState::Running {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        let resolved = observer.resolve_quantum_dispatch(&mut pending).await;
+        let QuantumDispatchResolution::Dispatched(dispatch) = resolved.unwrap() else {
+            panic!("durable dispatch did not resolve to dispatch authority")
+        };
+        assert_eq!(dispatch.attempt_id(), &attempt_id);
+    }
+
+    #[tokio::test]
+    async fn cancelled_attestation_commit_retains_exact_resolution_authority() {
+        use crate::work_store::{PendingQuantumAttestation, QuantumCheckpointSelection};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancelled-attestation"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let attempt_id = dispatch.attempt_id().clone();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: "cancelled-attestation".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let mut selection = QuantumCheckpointSelection::new(
+            "",
+            "cancelled-attestation",
+            BTreeMap::from([("".into(), "cancelled-attestation".into())]),
+        )
+        .unwrap();
+        let (entered_sender, commit_entered) = std::sync::mpsc::channel();
+        let (release_commit, release_receiver) = std::sync::mpsc::channel();
+        selection.block_final_commit_for_test(entered_sender, release_receiver);
+        let mut pending = PendingQuantumAttestation::begin(active, dispatch, selection, 2);
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let mut commit = Box::pin(fixture.store.commit_quantum_attestation(&mut pending));
+
+        while commit_entered.try_recv().is_err() {
+            assert!(
+                poll_once(commit.as_mut()).await.is_pending(),
+                "attestation returned before the final SQLite commit barrier"
+            );
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let counts: (i64, i64, i64) = sqlx::query_as(
+                "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints WHERE run_id = ?), \
+                        (SELECT COUNT(*) FROM quantum_saver_manifests WHERE run_id = ?), \
+                        (SELECT COUNT(*) FROM quantum_saver_manifest_entries WHERE run_id = ?)",
+            )
+            .bind(run.id.to_string())
+            .bind(run.id.to_string())
+            .bind(run.id.to_string())
+            .fetch_one(&observer.pool)
+            .await
+            .unwrap();
+            if counts == (1, 1, 1) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        assert!(
+            pending.abort().is_err(),
+            "dispatch must not escape after an ambiguous final commit"
+        );
+
+        let foreign = self::fixture().await;
+        assert!(
+            foreign
+                .store
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err(),
+            "a foreign WorkStore must not resolve attestation authority"
+        );
+        fixture.store.pool.close().await;
+        assert!(
+            fixture
+                .store
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err(),
+            "a resolver read failure must retain pending authority"
+        );
+
+        for statement in [
+            "DROP TRIGGER quantum_checkpoints_no_update",
+            "DROP TRIGGER quantum_saver_manifest_no_update",
+            "DROP TRIGGER quantum_saver_entries_no_update",
+            "DROP TRIGGER quantum_saver_entries_no_delete",
+            "DROP TRIGGER quantum_saver_checkpoint_no_update",
+        ] {
+            sqlx::query(statement)
+                .execute(&observer.pool)
+                .await
+                .unwrap();
+        }
+        let original_receipt_digest: String = sqlx::query_scalar(
+            "SELECT metadata_sha256 FROM quantum_run_checkpoints WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_run_checkpoints SET metadata_sha256 = ? WHERE run_id = ?")
+            .bind("aa".repeat(32))
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE quantum_run_checkpoints SET metadata_sha256 = ? WHERE run_id = ?")
+            .bind(original_receipt_digest)
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        let original_manifest_digest: String = sqlx::query_scalar(
+            "SELECT manifest_sha256 FROM quantum_saver_manifests WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_saver_manifests SET manifest_sha256 = ? WHERE run_id = ?")
+            .bind("bb".repeat(32))
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE quantum_saver_manifests SET manifest_sha256 = ? WHERE run_id = ?")
+            .bind(original_manifest_digest)
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        let original_entry_digest: String = sqlx::query_scalar(
+            "SELECT checkpoint_sha256 FROM quantum_saver_manifest_entries WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE quantum_saver_manifest_entries SET checkpoint_sha256 = ? WHERE run_id = ?",
+        )
+        .bind("cc".repeat(32))
+        .bind(run.id.to_string())
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query(
+            "UPDATE quantum_saver_manifest_entries SET checkpoint_sha256 = ? WHERE run_id = ?",
+        )
+        .bind(original_entry_digest)
+        .bind(run.id.to_string())
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+
+        let original_checkpoint: Vec<u8> = sqlx::query_scalar(
+            "SELECT checkpoint FROM checkpoints WHERE thread_id = ? AND checkpoint_id = ?",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .bind("cancelled-attestation")
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE checkpoints SET checkpoint = X'ff' WHERE thread_id = ?")
+            .bind(&run.checkpoint_thread_id)
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE checkpoints SET checkpoint = ? WHERE thread_id = ?")
+            .bind(original_checkpoint)
+            .bind(&run.checkpoint_thread_id)
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        sqlx::query(
+            "CREATE TABLE attestation_entry_backup AS \
+             SELECT * FROM quantum_saver_manifest_entries WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("DELETE FROM quantum_saver_manifest_entries WHERE run_id = ?")
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query(
+            "INSERT INTO quantum_saver_manifest_entries \
+             SELECT * FROM attestation_entry_backup",
+        )
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("DROP TABLE attestation_entry_backup")
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        observer
+            .resolve_quantum_attestation(&mut pending)
+            .await
+            .expect("a cancelled acknowledgement lost the attestation resolver");
+        let (resolved_dispatch, checkpoint) = pending.finish().unwrap().into_parts();
+        assert_eq!(resolved_dispatch.attempt_id(), &attempt_id);
+        assert_eq!(checkpoint.receipt().attempt_id, attempt_id);
+        assert_eq!(checkpoint.raw_checkpoint_namespace(), "");
+        assert!(
+            pending.finish().is_err(),
+            "attested authority extracts once"
+        );
+    }
+
     async fn reopen_accepts(fixture: Fixture) -> bool {
         let home = fixture._home.path().to_path_buf();
         drop(fixture.store);
@@ -2902,6 +3459,1385 @@ mod tests {
             .execute(&store.pool)
             .await
             .unwrap();
+    }
+
+    async fn paused_with_attested_checkpoint(
+        fixture: &Fixture,
+    ) -> (QuantumRun, QuantumCheckpointReceipt) {
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, dispatch) = active_start_saver(fixture, &run, b"resume-fixture").await;
+        let (dispatch, attested) =
+            attest_root_checkpoint(fixture, &run, active, dispatch, "resume-fixture", 2).await;
+        let receipt = attested.receipt().clone();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(receipt.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        (paused, receipt)
+    }
+
+    async fn paused_twice_with_attested_checkpoints(
+        fixture: &Fixture,
+    ) -> (
+        QuantumCheckpointReceipt,
+        QuantumCheckpointReceipt,
+        QuantumRun,
+    ) {
+        let (paused, first) = paused_with_attested_checkpoint(fixture).await;
+        let claim = verified_resume_claim(fixture, &paused, &first).await;
+        let mut pending = claim.into_pending_dispatch();
+        let (dispatch, active) = fixture
+            .store
+            .commit_verified_quantum_resume_dispatch(&mut pending)
+            .await
+            .unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&paused.checkpoint_thread_id, "", Some("resume-fixture")),
+                Checkpoint {
+                    id: "resume-fixture-second".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let (dispatch, second) = commit_attestation(
+            &fixture.store,
+            active,
+            dispatch,
+            super::super::quantum_saver::QuantumCheckpointSelection::new(
+                "",
+                "resume-fixture-second",
+                BTreeMap::from([("".into(), "resume-fixture-second".into())]),
+            )
+            .unwrap(),
+            5,
+        )
+        .await
+        .unwrap();
+        let receipt = second.receipt().clone();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(receipt.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        (first, receipt, paused)
+    }
+
+    async fn verified_resume_claim(
+        fixture: &Fixture,
+        paused: &QuantumRun,
+        receipt: &QuantumCheckpointReceipt,
+    ) -> Box<super::super::quantum_saver::VerifiedResumeAttemptClaim> {
+        use crate::work_store::VerifiedResumeClaimDecision;
+
+        let verified = fixture
+            .store
+            .prepare_quantum_saver(paused)
+            .await
+            .unwrap()
+            .verify_resume_checkpoint(receipt)
+            .await
+            .unwrap();
+        match fixture
+            .store
+            .claim_verified_quantum_resume(
+                &paused.id,
+                paused.revision,
+                &RunRequestId::new(),
+                verified,
+                None,
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume-dispatch"),
+            )
+            .await
+            .unwrap()
+        {
+            VerifiedResumeClaimDecision::Claimed(claim) => claim,
+            _ => panic!("expected verified resume claim"),
+        }
+    }
+
+    #[tokio::test]
+    async fn resume_dispatch_precommit_failure_returns_claim_authority() {
+        use crate::work_store::VerifiedResumeDispatchResolution;
+
+        let fixture = fixture().await;
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let claim = verified_resume_claim(&fixture, &paused, &receipt).await;
+        sqlx::query(
+            "CREATE TRIGGER reject_resume_dispatch_event \
+             BEFORE INSERT ON quantum_run_events \
+             WHEN NEW.kind = 'attempt_dispatched' \
+             BEGIN SELECT RAISE(ABORT, 'reject resume dispatch'); END",
+        )
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        let mut pending = claim.into_pending_dispatch();
+        assert!(
+            fixture
+                .store
+                .commit_verified_quantum_resume_dispatch(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("DROP TRIGGER reject_resume_dispatch_event")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        let failed_reader = WorkStore::open(fixture._home.path()).await.unwrap();
+        failed_reader.pool.close().await;
+        assert!(
+            failed_reader
+                .resolve_verified_quantum_resume_dispatch(&mut pending)
+                .await
+                .is_err(),
+            "a resolver read failure must not guess durable dispatch state"
+        );
+        let foreign = self::fixture().await;
+        assert!(
+            foreign
+                .store
+                .resolve_verified_quantum_resume_dispatch(&mut pending)
+                .await
+                .is_err(),
+            "a foreign WorkStore must fail closed"
+        );
+        let VerifiedResumeDispatchResolution::Claimed(recovery) = fixture
+            .store
+            .resolve_verified_quantum_resume_dispatch(&mut pending)
+            .await
+            .unwrap()
+        else {
+            panic!("precommit failure did not restore verified claim authority")
+        };
+        let restored = fixture
+            .store
+            .fail_verified_quantum_resume_before_dispatch(recovery, "dispatch rejected")
+            .await
+            .unwrap();
+        assert_eq!(restored.state, QuantumRunState::Paused);
+        assert_eq!(restored.resume_checkpoint, paused.resume_checkpoint);
+    }
+
+    #[tokio::test]
+    async fn resume_dispatch_postcommit_failure_returns_dispatch_authority() {
+        use crate::work_store::VerifiedResumeDispatchResolution;
+
+        let fixture = fixture().await;
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let mut claim = verified_resume_claim(&fixture, &paused, &receipt).await;
+        claim.fail_activation_after_dispatch_for_test();
+        let mut pending = claim.into_pending_dispatch();
+        assert!(
+            fixture
+                .store
+                .commit_verified_quantum_resume_dispatch(&mut pending)
+                .await
+                .is_err()
+        );
+        let VerifiedResumeDispatchResolution::Dispatched(resolved) = fixture
+            .store
+            .resolve_verified_quantum_resume_dispatch(&mut pending)
+            .await
+            .unwrap()
+        else {
+            panic!("postcommit failure did not return dispatch authority")
+        };
+        let (dispatch, active) = *resolved;
+        active.close_for_attestation().await.unwrap();
+        let classified = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::OutcomeUnknown {
+                    reason: "activation_failed".into(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(classified.state, QuantumRunState::OutcomeUnknown);
+    }
+
+    #[tokio::test]
+    async fn cancelled_resume_dispatch_resolves_one_active_saver_after_reopen() {
+        use crate::work_store::VerifiedResumeDispatchResolution;
+
+        let fixture = fixture().await;
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let claim = verified_resume_claim(&fixture, &paused, &receipt).await;
+        let attempt_id = fixture
+            .store
+            .quantum_run(&paused.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .active_attempt_id
+            .unwrap();
+        let mut pending = claim.into_pending_dispatch();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(
+            fixture
+                .store
+                .commit_verified_quantum_resume_dispatch(&mut pending),
+        );
+
+        while commit_entered.try_recv().is_err() {
+            assert!(
+                poll_once(commit.as_mut()).await.is_pending(),
+                "Resume dispatch returned before the SQLite commit barrier"
+            );
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let stored = observer.quantum_run(&paused.id).await.unwrap().unwrap();
+            if stored.state == QuantumRunState::Running {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+
+        let VerifiedResumeDispatchResolution::Dispatched(resolved) = observer
+            .resolve_verified_quantum_resume_dispatch(&mut pending)
+            .await
+            .unwrap()
+        else {
+            panic!("durable Resume dispatch did not resolve runnable authority")
+        };
+        let (dispatch, active) = *resolved;
+        assert_eq!(dispatch.attempt_id(), &attempt_id);
+        assert!(
+            observer
+                .resolve_verified_quantum_resume_dispatch(&mut pending)
+                .await
+                .is_err(),
+            "resolved Resume authority must be exhausted exactly once"
+        );
+        active.close_for_attestation().await.unwrap();
+        let classified = observer
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::OutcomeUnknown {
+                    reason: "test_complete".into(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(classified.state, QuantumRunState::OutcomeUnknown);
+    }
+
+    #[tokio::test]
+    async fn prepared_saver_activates_only_after_dispatch_and_scopes_the_official_backend() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"scope"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+
+        sqlx::query(
+            "INSERT INTO checkpoints \
+             (thread_id, checkpoint_ns, checkpoint_id, type, checkpoint, metadata) \
+             VALUES (?, '', 'orphan', 'msgpack', X'80', X'7b7d')",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(active.saver().get_tuple(&config).await.unwrap().is_none());
+
+        let saved = active
+            .saver()
+            .put_checkpoint(
+                &config,
+                Checkpoint {
+                    id: "checkpoint-1".into(),
+                    ..Default::default()
+                },
+                &json!({"caller": "metadata"}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        active
+            .saver()
+            .put_writes_typed(
+                &saved,
+                &[("channel".into(), Typed::new("json", b"1".to_vec()))],
+                "task",
+                "path",
+            )
+            .await
+            .unwrap();
+        let tuple = active.saver().get_tuple(&config).await.unwrap().unwrap();
+        assert_eq!(tuple.checkpoint.id, "checkpoint-1");
+        assert_eq!(tuple.pending_writes.len(), 1);
+        assert_eq!(tuple.metadata["decepticon"]["run_id"], run.id.to_string());
+        assert_eq!(
+            tuple.metadata["decepticon"]["attempt_id"],
+            dispatch.attempt_id().to_string()
+        );
+        assert!(
+            active
+                .saver()
+                .get_tuple(&CheckpointConfig::new("another-thread", "", None))
+                .await
+                .is_err()
+        );
+        assert!(
+            active
+                .saver()
+                .list_tuples(None, None, None, None)
+                .await
+                .is_err()
+        );
+        assert!(
+            active
+                .saver()
+                .delete_thread(&run.checkpoint_thread_id)
+                .await
+                .is_err()
+        );
+        active.close_for_attestation().await.unwrap();
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_official_saver_hardens_inherited_sidecars_and_reopens() {
+        let Fixture {
+            _home,
+            store,
+            authorization,
+            graph,
+        } = fixture().await;
+        let run = store
+            .ensure_quantum_run(&authorization, &graph)
+            .await
+            .unwrap();
+
+        let prepared = store.prepare_quantum_saver(&run).await.unwrap();
+        drop(prepared);
+        let database = _home.path().join("state/engagements/index.sqlite");
+        for suffix in ["-wal", "-shm"] {
+            super::super::windows_security::verify_private_path(
+                &std::path::PathBuf::from(format!("{}{suffix}", database.display())),
+                false,
+            )
+            .unwrap();
+        }
+
+        drop(store);
+        let reopened = WorkStore::open(_home.path()).await.unwrap();
+        let reopened_run = reopened.quantum_run(&run.id).await.unwrap().unwrap();
+        let reopened_saver = reopened.prepare_quantum_saver(&reopened_run).await.unwrap();
+        drop(reopened_saver);
+    }
+
+    #[tokio::test]
+    async fn cancelled_unpolled_saver_mutation_poison_fails_close_without_hanging() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancel"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+        let future = active.unpolled_put_for_test(
+            config,
+            Checkpoint {
+                id: "cancelled".into(),
+                ..Default::default()
+            },
+        );
+        drop(future);
+        let closed = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            active.close_for_attestation(),
+        )
+        .await;
+        assert!(closed.is_ok(), "close barrier must not hang");
+        assert!(
+            closed.unwrap().is_err(),
+            "cancelled mutation must poison attestation"
+        );
+    }
+
+    #[tokio::test]
+    async fn one_dispatch_cannot_activate_two_prepared_savers() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let first = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let second = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"one-saver"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = first.activate(&mut dispatch).await.unwrap();
+        assert!(
+            second.activate(&mut dispatch).await.is_err(),
+            "one durable dispatch must expose only one runnable saver"
+        );
+        active.close_for_attestation().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn committed_or_pending_checkpoint_body_cannot_be_rewritten() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"rewrite"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+
+        active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "committed".into(),
+                    ts: "first".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        assert!(
+            active
+                .saver()
+                .put_checkpoint(
+                    &root,
+                    Checkpoint {
+                        id: "committed".into(),
+                        ts: "second".into(),
+                        ..Default::default()
+                    },
+                    &json!({}),
+                    &IndexMap::new(),
+                )
+                .await
+                .is_err(),
+            "a committed checkpoint body must not be replaced"
+        );
+        let committed = active
+            .saver()
+            .get_tuple(&CheckpointConfig::new(
+                &run.checkpoint_thread_id,
+                "",
+                Some("committed"),
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(committed.checkpoint.ts, "first");
+
+        let concurrent_metadata = json!({});
+        let concurrent_versions = IndexMap::new();
+        let first = active.saver().put_checkpoint(
+            &root,
+            Checkpoint {
+                id: "concurrent".into(),
+                ts: "first".into(),
+                ..Default::default()
+            },
+            &concurrent_metadata,
+            &concurrent_versions,
+        );
+        let second = active.saver().put_checkpoint(
+            &root,
+            Checkpoint {
+                id: "concurrent".into(),
+                ts: "second".into(),
+                ..Default::default()
+            },
+            &concurrent_metadata,
+            &concurrent_versions,
+        );
+        let (first_result, second_result) = tokio::join!(first, second);
+        assert!(
+            first_result.is_ok() && second_result.is_err(),
+            "a pending checkpoint body must have one writer"
+        );
+        let concurrent = active
+            .saver()
+            .get_tuple(&CheckpointConfig::new(
+                &run.checkpoint_thread_id,
+                "",
+                Some("concurrent"),
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(concurrent.checkpoint.ts, "first");
+
+        active
+            .saver()
+            .put_writes_typed(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", Some("writes-first")),
+                &[("pending".into(), Typed::new("json", b"1".to_vec()))],
+                "task",
+                "",
+            )
+            .await
+            .unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "writes-first".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        active.close_for_attestation().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn attestation_rejects_bytes_the_official_saver_cannot_decode() {
+        use crate::work_store::QuantumCheckpointSelection;
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"decode"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: "corrupt".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE checkpoints SET checkpoint = X'ff' \
+             WHERE thread_id = ? AND checkpoint_ns = '' AND checkpoint_id = 'corrupt'",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(
+            commit_attestation(
+                &fixture.store,
+                active,
+                dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "corrupt",
+                    BTreeMap::from([("".into(), "corrupt".into())]),
+                )
+                .unwrap(),
+                2,
+            )
+            .await
+            .is_err(),
+            "opaque hashes must not authorize undecodable saver bytes"
+        );
+        let counts: (i64, i64) = sqlx::query_as(
+            "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints), \
+             (SELECT COUNT(*) FROM quantum_saver_manifests)",
+        )
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(counts, (0, 0));
+    }
+
+    #[tokio::test]
+    async fn attestation_rejects_wrong_saver_type_and_embedded_checkpoint_id() {
+        use crate::work_store::QuantumCheckpointSelection;
+
+        for corruption in ["type", "embedded_id"] {
+            let fixture = fixture().await;
+            let run = fixture
+                .store
+                .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+                .await
+                .unwrap();
+            let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+            let claim = claimed(
+                fixture
+                    .store
+                    .claim_quantum_attempt(
+                        &run.id,
+                        run.revision,
+                        &RunRequestId::new(),
+                        ClaimOperation::Start,
+                        &ProcessInstanceId::new(),
+                        &Sha256Digest::of_bytes(corruption.as_bytes()),
+                    )
+                    .await
+                    .unwrap(),
+            );
+            let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+            let active = prepared.activate(&mut dispatch).await.unwrap();
+            let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+            active
+                .saver()
+                .put_checkpoint(
+                    &root,
+                    Checkpoint {
+                        id: "selected".into(),
+                        ..Default::default()
+                    },
+                    &json!({}),
+                    &IndexMap::new(),
+                )
+                .await
+                .unwrap();
+            if corruption == "type" {
+                sqlx::query(
+                    "UPDATE checkpoints SET type = 'json' \
+                     WHERE thread_id = ? AND checkpoint_ns = '' \
+                       AND checkpoint_id = 'selected'",
+                )
+                .bind(&run.checkpoint_thread_id)
+                .execute(&fixture.store.pool)
+                .await
+                .unwrap();
+            } else {
+                active
+                    .saver()
+                    .put_checkpoint(
+                        &root,
+                        Checkpoint {
+                            id: "other".into(),
+                            ..Default::default()
+                        },
+                        &json!({}),
+                        &IndexMap::new(),
+                    )
+                    .await
+                    .unwrap();
+                sqlx::query(
+                    "UPDATE checkpoints SET checkpoint = (\
+                       SELECT checkpoint FROM checkpoints \
+                       WHERE thread_id = ? AND checkpoint_ns = '' \
+                         AND checkpoint_id = 'other'\
+                     ) WHERE thread_id = ? AND checkpoint_ns = '' \
+                       AND checkpoint_id = 'selected'",
+                )
+                .bind(&run.checkpoint_thread_id)
+                .bind(&run.checkpoint_thread_id)
+                .execute(&fixture.store.pool)
+                .await
+                .unwrap();
+            }
+            assert!(
+                commit_attestation(
+                    &fixture.store,
+                    active,
+                    dispatch,
+                    QuantumCheckpointSelection::new(
+                        "",
+                        "selected",
+                        BTreeMap::from([("".into(), "selected".into())]),
+                    )
+                    .unwrap(),
+                    2,
+                )
+                .await
+                .is_err(),
+                "{corruption} must fail official saver readback"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn attestation_seals_the_composite_frontier_and_ancestor_closure_atomically() {
+        use crate::work_store::QuantumCheckpointSelection;
+
+        const REOPEN_CHILD_HOME: &str = "DECEPTICON_QUANTUM_SAVER_REOPEN_CHILD_HOME";
+        const REOPEN_CHILD_RUN: &str = "DECEPTICON_QUANTUM_SAVER_REOPEN_CHILD_RUN";
+        const TEST_NAME: &str = "work_store::quantum_run::tests::attestation_seals_the_composite_frontier_and_ancestor_closure_atomically";
+        if let (Ok(home), Ok(run_id)) = (
+            std::env::var(REOPEN_CHILD_HOME),
+            std::env::var(REOPEN_CHILD_RUN),
+        ) {
+            let reopened = WorkStore::open(std::path::Path::new(&home)).await.unwrap();
+            let run_id = run_id.parse::<QuantumRunId>().unwrap();
+            let run = reopened.quantum_run(&run_id).await.unwrap().unwrap();
+            let (namespace, checkpoint_id) = run.resume_checkpoint.clone().unwrap();
+            let mut transaction = reopened.pool.begin().await.unwrap();
+            let receipt = load_checkpoint(&mut transaction, &run.id, &namespace, &checkpoint_id)
+                .await
+                .unwrap();
+            transaction.commit().await.unwrap();
+            reopened
+                .prepare_quantum_saver(&run)
+                .await
+                .unwrap()
+                .verify_resume_checkpoint(&receipt)
+                .await
+                .unwrap();
+            let counts: (i64, i64, i64) = sqlx::query_as(
+                "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints), \
+                 (SELECT COUNT(*) FROM quantum_saver_manifests), \
+                 (SELECT COUNT(*) FROM quantum_saver_manifest_entries)",
+            )
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap();
+            assert_eq!(counts, (1, 1, 3));
+            return;
+        }
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"attest"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+        let root_ancestor = active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "root-ancestor".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let root_selected = active
+            .saver()
+            .put_checkpoint(
+                &root_ancestor,
+                Checkpoint {
+                    id: "root-selected".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        active
+            .saver()
+            .put_writes_typed(
+                &root_selected,
+                &[("pending".into(), Typed::new("json", b"1".to_vec()))],
+                "task",
+                "path",
+            )
+            .await
+            .unwrap();
+        let nested = CheckpointConfig::new(&run.checkpoint_thread_id, "nested", None);
+        active
+            .saver()
+            .put_checkpoint(
+                &nested,
+                Checkpoint {
+                    id: "nested-selected".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let selection = QuantumCheckpointSelection::new(
+            "",
+            "root-selected",
+            BTreeMap::from([
+                ("".to_owned(), "root-selected".to_owned()),
+                ("nested".to_owned(), "nested-selected".to_owned()),
+            ]),
+        )
+        .unwrap();
+        let (dispatch, attested) =
+            commit_attestation(&fixture.store, active, dispatch, selection, 2)
+                .await
+                .unwrap();
+        assert_eq!(attested.receipt().saver_kind, "quantum_sqlite_v1");
+        assert!(attested.receipt().checkpoint_namespace.starts_with("qns_"));
+        assert_eq!(
+            attested.receipt().checkpoint_namespace,
+            "qns_bf8e25e1fe102fda1f05672968419eb17254a02f310ee2f120d4c4f8b7ed61a2"
+        );
+        assert_eq!(attested.raw_checkpoint_namespace(), "");
+        let entries: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT role, raw_checkpoint_namespace, raw_checkpoint_id \
+             FROM quantum_saver_manifest_entries WHERE run_id = ? \
+             ORDER BY ordinal",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            entries,
+            vec![
+                ("selected".into(), "".into(), "root-selected".into()),
+                ("selected".into(), "nested".into(), "nested-selected".into()),
+                ("dependency".into(), "".into(), "root-ancestor".into()),
+            ]
+        );
+        assert!(
+            sqlx::query(
+                "INSERT OR REPLACE INTO checkpoints \
+                 (thread_id, checkpoint_ns, checkpoint_id, type, checkpoint, metadata) \
+                 VALUES (?, '', 'root-selected', 'msgpack', X'80', X'7b7d')",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err()
+        );
+        sqlx::query(
+            "INSERT INTO writes \
+             (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value) \
+             VALUES (?, 'loose', 'loose', 'move-in', '', 0, 'x', 'json', X'31')",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(
+            sqlx::query(
+                "UPDATE writes SET checkpoint_ns = '', checkpoint_id = 'root-selected' \
+                 WHERE thread_id = ? AND checkpoint_ns = 'loose' AND checkpoint_id = 'loose'",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err(),
+            "an UPDATE must not move an unsealed write into a sealed address"
+        );
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(attested.receipt().clone()),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(paused.state, QuantumRunState::Paused);
+        let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
+        let manifest_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM quantum_saver_manifests")
+                .fetch_one(&reopened.pool)
+                .await
+                .unwrap();
+        assert_eq!(manifest_count, 1);
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--exact")
+            .arg(TEST_NAME)
+            .arg("--nocapture")
+            .env(REOPEN_CHILD_HOME, fixture._home.path())
+            .env(REOPEN_CHILD_RUN, run.id.to_string())
+            .output()
+            .unwrap();
+        assert!(
+            child.status.success(),
+            "separate-process saver reopen failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&child.stdout),
+            String::from_utf8_lossy(&child.stderr)
+        );
+    }
+
+    #[tokio::test]
+    async fn verified_resume_opens_only_its_dispatch_write_window_and_reseals_dependencies() {
+        use crate::work_store::{QuantumCheckpointSelection, VerifiedResumeClaimDecision};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let start = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start-attested"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, start).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+        active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "paused-root".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let (dispatch, first) = commit_attestation(
+            &fixture.store,
+            active,
+            dispatch,
+            QuantumCheckpointSelection::new(
+                "",
+                "paused-root",
+                BTreeMap::from([("".into(), "paused-root".into())]),
+            )
+            .unwrap(),
+            2,
+        )
+        .await
+        .unwrap();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(first.receipt().clone()),
+                },
+            )
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&paused).await.unwrap();
+        let verified = prepared
+            .verify_resume_checkpoint(first.receipt())
+            .await
+            .unwrap();
+        let resume = fixture
+            .store
+            .claim_verified_quantum_resume(
+                &paused.id,
+                paused.revision,
+                &RunRequestId::new(),
+                verified,
+                None,
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume"),
+            )
+            .await
+            .unwrap();
+        let resume = match resume {
+            VerifiedResumeClaimDecision::Claimed(claim) => claim,
+            _ => panic!("expected verified resume claim"),
+        };
+        assert!(
+            sqlx::query(
+                "INSERT INTO writes \
+                 (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value) \
+                 VALUES (?, '', 'paused-root', 'pre-dispatch', '', 0, 'x', 'json', X'31')",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err()
+        );
+        let mut pending = resume.into_pending_dispatch();
+        let (resume_dispatch, resume_active) = fixture
+            .store
+            .commit_verified_quantum_resume_dispatch(&mut pending)
+            .await
+            .unwrap();
+        let selected = CheckpointConfig::new(&run.checkpoint_thread_id, "", Some("paused-root"));
+        resume_active
+            .saver()
+            .put_writes_typed(
+                &selected,
+                &[("__resume__".into(), Typed::new("json", b"1".to_vec()))],
+                "resume-task",
+                "",
+            )
+            .await
+            .unwrap();
+        resume_active
+            .saver()
+            .put_checkpoint(
+                &selected,
+                Checkpoint {
+                    id: "resumed-child".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let (resume_dispatch, second) = commit_attestation(
+            &fixture.store,
+            resume_active,
+            resume_dispatch,
+            QuantumCheckpointSelection::new(
+                "",
+                "resumed-child",
+                BTreeMap::from([("".into(), "resumed-child".into())]),
+            )
+            .unwrap(),
+            5,
+        )
+        .await
+        .unwrap();
+        assert!(
+            sqlx::query(
+                "INSERT INTO writes \
+                 (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value) \
+                 VALUES (?, '', 'paused-root', 'post-seal', '', 0, 'x', 'json', X'31')",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err()
+        );
+        let paused_again = fixture
+            .store
+            .finish_quantum_attempt(
+                &resume_dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(second.receipt().clone()),
+                },
+            )
+            .await
+            .unwrap();
+        let prepared = fixture
+            .store
+            .prepare_quantum_saver(&paused_again)
+            .await
+            .unwrap();
+        let verified = prepared
+            .verify_resume_checkpoint(second.receipt())
+            .await
+            .unwrap();
+        let claim = fixture
+            .store
+            .claim_verified_quantum_resume(
+                &paused_again.id,
+                paused_again.revision,
+                &RunRequestId::new(),
+                verified,
+                None,
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume-fail"),
+            )
+            .await
+            .unwrap();
+        let claim = match claim {
+            VerifiedResumeClaimDecision::Claimed(claim) => claim,
+            _ => panic!("expected verified resume claim"),
+        };
+        let restored = fixture
+            .store
+            .fail_verified_quantum_resume_before_dispatch(claim, "saver setup failed")
+            .await
+            .unwrap();
+        assert_eq!(restored.state, QuantumRunState::Paused);
+        assert_eq!(
+            restored.resume_checkpoint,
+            Some((
+                second.receipt().checkpoint_namespace.clone(),
+                second.receipt().checkpoint_id.clone(),
+            ))
+        );
+        sqlx::query("DROP TRIGGER quantum_saver_checkpoint_no_update")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE checkpoints SET checkpoint = X'80' \
+             WHERE thread_id = ? AND checkpoint_ns = '' AND checkpoint_id = 'resumed-child'",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        let prepared = fixture
+            .store
+            .prepare_quantum_saver(&restored)
+            .await
+            .unwrap();
+        assert!(
+            prepared
+                .verify_resume_checkpoint(second.receipt())
+                .await
+                .is_err(),
+            "changed raw bytes must invalidate the typed resume proof"
+        );
+    }
+
+    #[tokio::test]
+    async fn v8_reserved_saver_kind_remains_readable_history_only() {
+        let fixture = fixture().await;
+        let home = fixture._home.path().to_path_buf();
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+
+        for statement in [
+            "DROP TABLE quantum_saver_manifest_entries",
+            "DROP TABLE quantum_saver_manifests",
+            "DROP TABLE writes",
+            "DROP TABLE checkpoints",
+        ] {
+            sqlx::query(statement)
+                .execute(&fixture.store.pool)
+                .await
+                .unwrap();
+        }
+        sqlx::query("PRAGMA user_version = 8")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        fixture.store.pool.close().await;
+
+        let reopened = WorkStore::open(&home).await.unwrap();
+        let restored = reopened.quantum_run(&paused.id).await.unwrap().unwrap();
+        assert_eq!(restored, paused);
+        let mut transaction = reopened.pool.begin().await.unwrap();
+        let preserved = load_checkpoint(
+            &mut transaction,
+            &paused.id,
+            &receipt.checkpoint_namespace,
+            &receipt.checkpoint_id,
+        )
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(preserved, receipt);
+        assert!(
+            reopened
+                .prepare_quantum_saver(&restored)
+                .await
+                .unwrap()
+                .verify_resume_checkpoint(&preserved)
+                .await
+                .is_err(),
+            "history without a v9 manifest must not become executable"
+        );
+    }
+
+    #[tokio::test]
+    async fn precommit_failure_retains_pending_and_reopen_inserts_exact_attestation_once() {
+        use crate::work_store::{PendingQuantumAttestation, QuantumCheckpointSelection};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"crash-window"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: "orphan-after-crash".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let mut selection = QuantumCheckpointSelection::new(
+            "",
+            "orphan-after-crash",
+            BTreeMap::from([("".into(), "orphan-after-crash".into())]),
+        )
+        .unwrap();
+        selection.fail_after_receipt_insert_for_test();
+        let mut pending = PendingQuantumAttestation::begin(active, dispatch, selection, 2);
+        assert!(
+            fixture
+                .store
+                .commit_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        let counts: (i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT COUNT(*) FROM checkpoints), \
+             (SELECT COUNT(*) FROM quantum_run_checkpoints), \
+             (SELECT COUNT(*) FROM quantum_saver_manifests)",
+        )
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(counts, (1, 0, 0));
+
+        let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
+        reopened
+            .resolve_quantum_attestation(&mut pending)
+            .await
+            .unwrap();
+        let (dispatch, attested) = pending.finish().unwrap().into_parts();
+        assert_eq!(dispatch.attempt_id(), &attested.receipt().attempt_id);
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints) + \
+                        (SELECT COUNT(*) FROM quantum_saver_manifests) + \
+                        (SELECT COUNT(*) FROM quantum_saver_manifest_entries)"
+            )
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap(),
+            3
+        );
     }
 
     async fn restore_event_immutability(store: &WorkStore) {
@@ -2960,89 +4896,6 @@ mod tests {
         .execute(&mut *connection)
         .await
         .unwrap();
-    }
-
-    fn checkpoint_input(
-        run: &QuantumRun,
-        namespace: &str,
-        checkpoint_id: &str,
-        parent: Option<(String, String)>,
-    ) -> QuantumCheckpointReceiptInput {
-        QuantumCheckpointReceiptInput {
-            checkpoint_namespace: namespace.into(),
-            checkpoint_id: checkpoint_id.into(),
-            parent,
-            saver_kind: "test_saver".into(),
-            checkpoint_map: json!({
-                "configurable": {
-                    "thread_id": run.checkpoint_thread_id,
-                    "checkpoint_ns": namespace,
-                    "checkpoint_id": checkpoint_id,
-                }
-            }),
-            metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
-            observed_event_sequence: 2,
-        }
-    }
-
-    async fn pause_with_two_checkpoints(
-        fixture: &Fixture,
-        run: &QuantumRun,
-    ) -> (
-        QuantumCheckpointReceipt,
-        QuantumCheckpointReceipt,
-        QuantumRun,
-    ) {
-        let claim = claimed(
-            fixture
-                .store
-                .claim_quantum_attempt(
-                    &run.id,
-                    run.revision,
-                    &RunRequestId::new(),
-                    ClaimOperation::Start,
-                    &ProcessInstanceId::new(),
-                    &Sha256Digest::of_bytes(b"start"),
-                )
-                .await
-                .unwrap(),
-        );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let first = fixture
-            .store
-            .attach_quantum_checkpoint(
-                &dispatch,
-                checkpoint_input(run, "work", "checkpoint-a", None),
-            )
-            .await
-            .unwrap();
-        let second = fixture
-            .store
-            .attach_quantum_checkpoint(
-                &dispatch,
-                checkpoint_input(
-                    run,
-                    "work",
-                    "checkpoint-b",
-                    Some((
-                        first.checkpoint_namespace.clone(),
-                        first.checkpoint_id.clone(),
-                    )),
-                ),
-            )
-            .await
-            .unwrap();
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(first.clone()),
-                },
-            )
-            .await
-            .unwrap();
-        (first, second, paused)
     }
 
     #[tokio::test]
@@ -3176,9 +5029,14 @@ mod tests {
                 .await,
             Err(QuantumRunError::RequestConflict)
         ));
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let mut pending = claim.into_pending_dispatch();
+        let dispatch = fixture
+            .store
+            .commit_quantum_dispatch(&mut pending)
+            .await
+            .unwrap();
         assert!(matches!(
-            fixture.store.commit_quantum_dispatch(&claim).await,
+            fixture.store.commit_quantum_dispatch(&mut pending).await,
             Err(QuantumRunError::StaleCapability)
         ));
         let events = fixture
@@ -3305,6 +5163,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
+        let mut pending = claim.into_pending_dispatch();
         let report = fixture
             .store
             .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
@@ -3313,10 +5172,15 @@ mod tests {
         assert_eq!(report.failed_before_dispatch, 1);
         let retryable = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
         assert_eq!(retryable.state, QuantumRunState::Retryable);
-        assert!(matches!(
-            fixture.store.commit_quantum_dispatch(&claim).await,
-            Err(QuantumRunError::StaleCapability)
-        ));
+        let QuantumDispatchResolution::Closed(resolved) = fixture
+            .store
+            .resolve_quantum_dispatch(&mut pending)
+            .await
+            .unwrap()
+        else {
+            panic!("classified pre-dispatch attempt did not resolve closed")
+        };
+        assert_eq!(*resolved, retryable);
         let retry = claimed(
             fixture
                 .store
@@ -3331,7 +5195,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        fixture.store.commit_quantum_dispatch(&retry).await.unwrap();
+        commit_dispatch(&fixture.store, retry).await.unwrap();
         let report = fixture
             .store
             .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
@@ -3366,60 +5230,17 @@ mod tests {
 
     #[tokio::test]
     async fn pause_resume_and_cancellation_require_their_typed_capabilities() {
+        use crate::work_store::VerifiedResumeClaimDecision;
+
         let fixture = fixture().await;
-        let run = fixture
-            .store
-            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
-            .await
-            .unwrap();
         let process = ProcessInstanceId::new();
-        let claim = claimed(
-            fixture
-                .store
-                .claim_quantum_attempt(
-                    &run.id,
-                    run.revision,
-                    &RunRequestId::new(),
-                    ClaimOperation::Start,
-                    &process,
-                    &Sha256Digest::of_bytes(b"start"),
-                )
-                .await
-                .unwrap(),
-        );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let checkpoint_namespace = "work".to_owned();
-        let checkpoint_id = "checkpoint-1".to_owned();
-        let receipt = fixture
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let verified = fixture
             .store
-            .attach_quantum_checkpoint(
-                &dispatch,
-                QuantumCheckpointReceiptInput {
-                    checkpoint_namespace: checkpoint_namespace.clone(),
-                    checkpoint_id: checkpoint_id.clone(),
-                    parent: None,
-                    saver_kind: "test_saver".into(),
-                    checkpoint_map: json!({
-                        "configurable": {
-                            "thread_id": run.checkpoint_thread_id,
-                            "checkpoint_ns": checkpoint_namespace,
-                            "checkpoint_id": checkpoint_id,
-                        }
-                    }),
-                    metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
-                    observed_event_sequence: 2,
-                },
-            )
+            .prepare_quantum_saver(&paused)
             .await
-            .unwrap();
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(receipt.clone()),
-                },
-            )
+            .unwrap()
+            .verify_resume_checkpoint(&receipt)
             .await
             .unwrap();
         assert_eq!(paused.state, QuantumRunState::Paused);
@@ -3434,7 +5255,7 @@ mod tests {
             fixture
                 .store
                 .claim_quantum_attempt(
-                    &run.id,
+                    &paused.id,
                     paused.revision,
                     &RunRequestId::new(),
                     ClaimOperation::Retry,
@@ -3444,31 +5265,38 @@ mod tests {
                 .await,
             Err(QuantumRunError::InvalidOperation)
         ));
-        let resume = claimed(
-            fixture
-                .store
-                .claim_quantum_attempt(
-                    &run.id,
-                    paused.revision,
-                    &RunRequestId::new(),
-                    ClaimOperation::Resume {
-                        checkpoint: &receipt,
-                        resume_value_sha256: Some(&Sha256Digest::of_bytes(b"resume-value")),
-                    },
-                    &process,
-                    &Sha256Digest::of_bytes(b"resume"),
-                )
-                .await
-                .unwrap(),
-        );
-        let claimed_run = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
-        assert_eq!(claimed_run.state, QuantumRunState::Claimed);
-        assert_eq!(claimed_run.resume_checkpoint, None);
-        let resumed = fixture
+        let resume_value = Sha256Digest::of_bytes(b"resume-value");
+        let resume = fixture
             .store
-            .commit_quantum_dispatch(&resume)
+            .claim_verified_quantum_resume(
+                &paused.id,
+                paused.revision,
+                &RunRequestId::new(),
+                verified,
+                Some(&resume_value),
+                &process,
+                &Sha256Digest::of_bytes(b"resume"),
+            )
             .await
             .unwrap();
+        let VerifiedResumeClaimDecision::Claimed(resume) = resume else {
+            panic!("expected verified resume claim")
+        };
+        let claimed_run = fixture
+            .store
+            .quantum_run(&paused.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(claimed_run.state, QuantumRunState::Claimed);
+        assert_eq!(claimed_run.resume_checkpoint, None);
+        let mut pending = resume.into_pending_dispatch();
+        let (resumed, active) = fixture
+            .store
+            .commit_verified_quantum_resume_dispatch(&mut pending)
+            .await
+            .unwrap();
+        active.close_for_attestation().await.unwrap();
         let cancel = fixture
             .store
             .request_quantum_cancel(resumed, CancelReason::Operator)
@@ -3512,7 +5340,14 @@ mod tests {
         .execute(&fixture.store.pool)
         .await
         .unwrap();
-        assert!(fixture.store.commit_quantum_dispatch(&claim).await.is_err());
+        let mut pending = claim.into_pending_dispatch();
+        assert!(
+            fixture
+                .store
+                .commit_quantum_dispatch(&mut pending)
+                .await
+                .is_err()
+        );
         sqlx::query("DROP TRIGGER reject_quantum_event")
             .execute(&fixture.store.pool)
             .await
@@ -3522,17 +5357,25 @@ mod tests {
         let state: String = sqlx::query_scalar(
             "SELECT state FROM quantum_run_attempts WHERE id = ? AND run_id = ?",
         )
-        .bind(claim.attempt_id.to_string())
+        .bind(pending.claim().unwrap().attempt_id.to_string())
         .bind(run.id.to_string())
         .fetch_one(&fixture.store.pool)
         .await
         .unwrap();
         assert_eq!(state, "claimed");
-        fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let QuantumDispatchResolution::Claimed(claim) = fixture
+            .store
+            .resolve_quantum_dispatch(&mut pending)
+            .await
+            .unwrap()
+        else {
+            panic!("rolled-back dispatch did not restore claim authority")
+        };
+        commit_dispatch(&fixture.store, claim).await.unwrap();
     }
 
     #[tokio::test]
-    async fn checkpoint_and_event_json_are_canonical_across_nested_key_order() {
+    async fn event_json_is_canonical_across_nested_key_order() {
         let fixture = fixture().await;
         let run = fixture
             .store
@@ -3553,48 +5396,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let namespace = "work".to_owned();
-        let checkpoint_id = "canonical-order".to_owned();
-        let first_checkpoint = json!({
-            "configurable": {
-                "thread_id": run.checkpoint_thread_id,
-                "checkpoint_ns": namespace,
-                "checkpoint_id": checkpoint_id,
-                "nested": {"z": 2, "a": 1},
-            },
-            "payload": {"z": 2, "a": 1},
-        });
-        let reversed_checkpoint = json!({
-            "payload": {"a": 1, "z": 2},
-            "configurable": {
-                "nested": {"a": 1, "z": 2},
-                "checkpoint_id": checkpoint_id,
-                "checkpoint_ns": namespace,
-                "thread_id": run.checkpoint_thread_id,
-            },
-        });
-        let checkpoint_input = |checkpoint_map| QuantumCheckpointReceiptInput {
-            checkpoint_namespace: namespace.clone(),
-            checkpoint_id: checkpoint_id.clone(),
-            parent: None,
-            saver_kind: "test_saver".into(),
-            checkpoint_map,
-            metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
-            observed_event_sequence: 2,
-        };
-        let first_receipt = fixture
-            .store
-            .attach_quantum_checkpoint(&dispatch, checkpoint_input(first_checkpoint))
-            .await
-            .unwrap();
-        let replayed_receipt = fixture
-            .store
-            .attach_quantum_checkpoint(&dispatch, checkpoint_input(reversed_checkpoint))
-            .await
-            .unwrap();
-        assert_eq!(first_receipt, replayed_receipt);
-
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
         let dispatch = match fixture
             .store
             .append_quantum_observation(
@@ -3643,27 +5445,15 @@ mod tests {
 
     #[tokio::test]
     async fn paused_run_without_resume_event_capacity_closes_durably() {
+        use crate::work_store::VerifiedResumeClaimDecision;
+
         let fixture = fixture().await;
         let run = fixture
             .store
             .ensure_quantum_run(&fixture.authorization, &fixture.graph)
             .await
             .unwrap();
-        let claim = claimed(
-            fixture
-                .store
-                .claim_quantum_attempt(
-                    &run.id,
-                    run.revision,
-                    &RunRequestId::new(),
-                    ClaimOperation::Start,
-                    &ProcessInstanceId::new(),
-                    &Sha256Digest::of_bytes(b"start"),
-                )
-                .await
-                .unwrap(),
-        );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let (active, dispatch) = active_start_saver(&fixture, &run, b"start").await;
         let payload = json!({"kind": "fill", "body": null});
         let (payload_json, payload_sha256) =
             canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
@@ -3688,30 +5478,16 @@ mod tests {
             .execute(&fixture.store.pool)
             .await
             .unwrap();
-        let checkpoint_namespace = "work".to_owned();
-        let checkpoint_id = "capacity-checkpoint".to_owned();
-        let receipt = fixture
-            .store
-            .attach_quantum_checkpoint(
-                &dispatch,
-                QuantumCheckpointReceiptInput {
-                    checkpoint_namespace: checkpoint_namespace.clone(),
-                    checkpoint_id: checkpoint_id.clone(),
-                    parent: None,
-                    saver_kind: "test_saver".into(),
-                    checkpoint_map: json!({
-                        "configurable": {
-                            "thread_id": run.checkpoint_thread_id,
-                            "checkpoint_ns": checkpoint_namespace,
-                            "checkpoint_id": checkpoint_id,
-                        }
-                    }),
-                    metadata_sha256: Sha256Digest::of_bytes(b"metadata"),
-                    observed_event_sequence: 4093,
-                },
-            )
-            .await
-            .unwrap();
+        let (dispatch, attested) = attest_root_checkpoint(
+            &fixture,
+            &run,
+            active,
+            dispatch,
+            "capacity-checkpoint",
+            4093,
+        )
+        .await;
+        let receipt = attested.receipt().clone();
         let paused = fixture
             .store
             .finish_quantum_attempt(
@@ -3723,22 +5499,28 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(paused.next_event_sequence, 4095);
+        let verified = fixture
+            .store
+            .prepare_quantum_saver(&paused)
+            .await
+            .unwrap()
+            .verify_resume_checkpoint(&receipt)
+            .await
+            .unwrap();
         let closed = fixture
             .store
-            .claim_quantum_attempt(
-                &run.id,
+            .claim_verified_quantum_resume(
+                &paused.id,
                 paused.revision,
                 &RunRequestId::new(),
-                ClaimOperation::Resume {
-                    checkpoint: &receipt,
-                    resume_value_sha256: None,
-                },
+                verified,
+                None,
                 &ProcessInstanceId::new(),
                 &Sha256Digest::of_bytes(b"resume"),
             )
             .await
             .unwrap();
-        let ClaimDecision::Closed(closed) = closed else {
+        let VerifiedResumeClaimDecision::Closed(closed) = closed else {
             panic!("insufficient capacity did not close the run");
         };
         assert_eq!(closed.state, QuantumRunState::OutcomeUnknown);
@@ -3768,7 +5550,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
         let payload = json!({"kind": "fill", "body": null});
         let (payload_json, payload_sha256) =
             canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
@@ -3858,7 +5640,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
         fixture
             .store
             .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
@@ -3962,7 +5744,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        commit_dispatch(&fixture.store, claim).await.unwrap();
         allow_event_mutation(&fixture.store).await;
         let (payload_json, payload_sha256) =
             canonical_json(&json!({}), MAX_OBSERVATION_BYTES).unwrap();
@@ -4061,7 +5843,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
         fixture
             .store
             .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
@@ -4130,7 +5912,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        commit_dispatch(&fixture.store, claim).await.unwrap();
         allow_event_mutation(&fixture.store).await;
         let future = (Utc::now() + Duration::minutes(1)).to_rfc3339();
         sqlx::query(
@@ -4194,12 +5976,7 @@ mod tests {
         assert!(!reopen_accepts(retry_fixture).await);
 
         let resume_fixture = fixture().await;
-        let resume_run = resume_fixture
-            .store
-            .ensure_quantum_run(&resume_fixture.authorization, &resume_fixture.graph)
-            .await
-            .unwrap();
-        let (selected, _, _) = pause_with_two_checkpoints(&resume_fixture, &resume_run).await;
+        let (resume_run, selected) = paused_with_attested_checkpoint(&resume_fixture).await;
         let first_attempt: String = sqlx::query_scalar(
             "SELECT id FROM quantum_run_attempts WHERE run_id = ? AND ordinal = 1",
         )
@@ -4242,38 +6019,17 @@ mod tests {
     #[tokio::test]
     async fn reopen_rejects_a_successor_after_a_terminal_attempt() {
         let fixture = fixture().await;
-        let run = fixture
-            .store
-            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
-            .await
-            .unwrap();
-        let (selected, _, paused) = pause_with_two_checkpoints(&fixture, &run).await;
-        let resume = claimed(
-            fixture
-                .store
-                .claim_quantum_attempt(
-                    &run.id,
-                    paused.revision,
-                    &RunRequestId::new(),
-                    ClaimOperation::Resume {
-                        checkpoint: &selected,
-                        resume_value_sha256: None,
-                    },
-                    &ProcessInstanceId::new(),
-                    &Sha256Digest::of_bytes(b"resume"),
-                )
-                .await
-                .unwrap(),
-        );
+        let (paused, selected) = paused_with_attested_checkpoint(&fixture).await;
+        let resume = verified_resume_claim(&fixture, &paused, &selected).await;
         fixture
             .store
-            .fail_quantum_before_dispatch(&resume, "retry")
+            .fail_verified_quantum_resume_before_dispatch(resume, "retry")
             .await
             .unwrap();
         let first_attempt: String = sqlx::query_scalar(
             "SELECT id FROM quantum_run_attempts WHERE run_id = ? AND ordinal = 1",
         )
-        .bind(run.id.to_string())
+        .bind(paused.id.to_string())
         .fetch_one(&fixture.store.pool)
         .await
         .unwrap();
@@ -4290,7 +6046,7 @@ mod tests {
         )
         .bind(payload)
         .bind(digest)
-        .bind(run.id.to_string())
+        .bind(paused.id.to_string())
         .execute(&fixture.store.pool)
         .await
         .unwrap();
@@ -4417,18 +6173,14 @@ mod tests {
     #[tokio::test]
     async fn reopen_rejects_retry_after_pause_and_mismatched_paused_pointer() {
         let pointer_fixture = fixture().await;
-        let pointer_run = pointer_fixture
-            .store
-            .ensure_quantum_run(&pointer_fixture.authorization, &pointer_fixture.graph)
-            .await
-            .unwrap();
-        let (_, other, _) = pause_with_two_checkpoints(&pointer_fixture, &pointer_run).await;
+        let (first, _, pointer_run) =
+            paused_twice_with_attested_checkpoints(&pointer_fixture).await;
         sqlx::query(
             "UPDATE quantum_runs SET resume_checkpoint_namespace = ?, resume_checkpoint_id = ? \
              WHERE id = ?",
         )
-        .bind(&other.checkpoint_namespace)
-        .bind(&other.checkpoint_id)
+        .bind(&first.checkpoint_namespace)
+        .bind(&first.checkpoint_id)
         .bind(pointer_run.id.to_string())
         .execute(&pointer_fixture.store.pool)
         .await
@@ -4436,41 +6188,27 @@ mod tests {
         assert!(!reopen_accepts(pointer_fixture).await);
 
         let retry_fixture = fixture().await;
-        let retry_run = retry_fixture
-            .store
-            .ensure_quantum_run(&retry_fixture.authorization, &retry_fixture.graph)
-            .await
-            .unwrap();
-        let (selected, _, paused) = pause_with_two_checkpoints(&retry_fixture, &retry_run).await;
-        let resume = claimed(
-            retry_fixture
-                .store
-                .claim_quantum_attempt(
-                    &retry_run.id,
-                    paused.revision,
-                    &RunRequestId::new(),
-                    ClaimOperation::Resume {
-                        checkpoint: &selected,
-                        resume_value_sha256: None,
-                    },
-                    &ProcessInstanceId::new(),
-                    &Sha256Digest::of_bytes(b"resume"),
-                )
-                .await
-                .unwrap(),
-        );
+        let (paused, selected) = paused_with_attested_checkpoint(&retry_fixture).await;
+        let resume = verified_resume_claim(&retry_fixture, &paused, &selected).await;
         retry_fixture
             .store
-            .fail_quantum_before_dispatch(&resume, "retry")
+            .fail_verified_quantum_resume_before_dispatch(resume, "retry")
             .await
             .unwrap();
+        let resume_attempt_id: String = sqlx::query_scalar(
+            "SELECT id FROM quantum_run_attempts WHERE run_id = ? AND ordinal = 2",
+        )
+        .bind(paused.id.to_string())
+        .fetch_one(&retry_fixture.store.pool)
+        .await
+        .unwrap();
         allow_attempt_mutation(&retry_fixture.store).await;
         allow_event_mutation(&retry_fixture.store).await;
         sqlx::query(
             "UPDATE quantum_run_attempts SET operation = 'retry', \
              resume_checkpoint_namespace = NULL, resume_checkpoint_id = NULL WHERE id = ?",
         )
-        .bind(resume.attempt_id.to_string())
+        .bind(resume_attempt_id)
         .execute(&retry_fixture.store.pool)
         .await
         .unwrap();
@@ -4485,7 +6223,7 @@ mod tests {
         )
         .bind(payload)
         .bind(digest)
-        .bind(retry_run.id.to_string())
+        .bind(paused.id.to_string())
         .execute(&retry_fixture.store.pool)
         .await
         .unwrap();
@@ -4503,29 +6241,10 @@ mod tests {
                 .ensure_quantum_run(&fixture.authorization, &fixture.graph)
                 .await
                 .unwrap();
-            let claim = claimed(
-                fixture
-                    .store
-                    .claim_quantum_attempt(
-                        &run.id,
-                        run.revision,
-                        &RunRequestId::new(),
-                        ClaimOperation::Start,
-                        &ProcessInstanceId::new(),
-                        &Sha256Digest::of_bytes(b"start"),
-                    )
-                    .await
-                    .unwrap(),
-            );
-            let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-            fixture
-                .store
-                .attach_quantum_checkpoint(
-                    &dispatch,
-                    checkpoint_input(&run, "work", "stored-checkpoint", None),
-                )
-                .await
-                .unwrap();
+            let (active, dispatch) = active_start_saver(&fixture, &run, b"start").await;
+            let _ =
+                attest_root_checkpoint(&fixture, &run, active, dispatch, "stored-checkpoint", 2)
+                    .await;
             let map = json!({
                 "configurable": {
                     "thread_id": run.checkpoint_thread_id,
@@ -4536,6 +6255,10 @@ mod tests {
             let (map_json, _) = canonical_json(&map, MAX_CHECKPOINT_MAP_BYTES).unwrap();
             let digest = checkpoint_config_digest(&run, &invalid, "stored-checkpoint", &map_json);
             let mut connection = fixture.store.pool.acquire().await.unwrap();
+            sqlx::query("PRAGMA foreign_keys = OFF")
+                .execute(&mut *connection)
+                .await
+                .unwrap();
             sqlx::query("PRAGMA ignore_check_constraints = ON")
                 .execute(&mut *connection)
                 .await

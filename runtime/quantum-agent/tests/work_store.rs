@@ -3,12 +3,27 @@ use sqlx::{Connection, SqliteConnection, SqlitePool, sqlite::SqliteConnectOption
 use std::{fs, path::Path};
 
 async fn remove_v8_tables(connection: &mut SqliteConnection) {
+    remove_v9_tables(connection).await;
     for statement in [
         "DROP TABLE quantum_run_checkpoints",
         "DROP TABLE quantum_run_events",
         "DROP TABLE quantum_run_attempts",
         "DROP TABLE quantum_runs",
         "DROP INDEX sandbox_bindings_quantum_identity_idx",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+    }
+}
+
+async fn remove_v9_tables(connection: &mut SqliteConnection) {
+    for statement in [
+        "DROP TABLE IF EXISTS quantum_saver_manifest_entries",
+        "DROP TABLE IF EXISTS quantum_saver_manifests",
+        "DROP TABLE IF EXISTS writes",
+        "DROP TABLE IF EXISTS checkpoints",
     ] {
         sqlx::query(statement)
             .execute(&mut *connection)
@@ -68,7 +83,7 @@ async fn first_message_is_atomic_and_idempotent_across_reopen() {
 }
 
 #[tokio::test]
-async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work() {
+async fn v8_reopen_adds_the_official_quantum_saver_schema_without_changing_work() {
     let home = tempfile::tempdir().unwrap();
     let store = WorkStore::open(home.path()).await.unwrap();
     let work = store
@@ -77,11 +92,22 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
         .unwrap();
     drop(store);
 
+    let database = home.path().join("state/engagements/index.sqlite");
+    let mut previous =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&database))
+            .await
+            .unwrap();
+    remove_v9_tables(&mut previous).await;
+    sqlx::query("PRAGMA user_version = 8")
+        .execute(&mut previous)
+        .await
+        .unwrap();
+    previous.close().await.unwrap();
+
     let reopened = WorkStore::open(home.path()).await.unwrap();
     assert_eq!(reopened.get(&work.id).await.unwrap(), Some(work));
     drop(reopened);
 
-    let database = home.path().join("state/engagements/index.sqlite");
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
         .unwrap();
@@ -89,9 +115,10 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'quantum_%' \
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND \
+         (name LIKE 'quantum_%' OR name IN ('checkpoints', 'writes')) \
          ORDER BY name",
     )
     .fetch_all(&verified)
@@ -100,22 +127,168 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
     assert_eq!(
         tables,
         [
+            "checkpoints",
             "quantum_run_attempts",
             "quantum_run_checkpoints",
             "quantum_run_events",
             "quantum_runs",
+            "quantum_saver_manifest_entries",
+            "quantum_saver_manifests",
+            "writes",
         ]
     );
-    let rows: (i64, i64, i64, i64) = sqlx::query_as(
+    let rows: (i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM quantum_runs), \
          (SELECT COUNT(*) FROM quantum_run_attempts), \
          (SELECT COUNT(*) FROM quantum_run_events), \
-         (SELECT COUNT(*) FROM quantum_run_checkpoints)",
+         (SELECT COUNT(*) FROM quantum_run_checkpoints), \
+         (SELECT COUNT(*) FROM checkpoints), \
+         (SELECT COUNT(*) FROM writes), \
+         (SELECT COUNT(*) FROM quantum_saver_manifests), \
+         (SELECT COUNT(*) FROM quantum_saver_manifest_entries)",
     )
     .fetch_one(&verified)
     .await
     .unwrap();
-    assert_eq!(rows, (0, 0, 0, 0));
+    assert_eq!(rows, (0, 0, 0, 0, 0, 0, 0, 0));
+
+    let checkpoint_columns: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('checkpoints') ORDER BY cid")
+            .fetch_all(&verified)
+            .await
+            .unwrap();
+    assert_eq!(
+        checkpoint_columns,
+        [
+            "thread_id",
+            "checkpoint_ns",
+            "checkpoint_id",
+            "parent_checkpoint_id",
+            "type",
+            "checkpoint",
+            "metadata",
+        ]
+    );
+    let write_columns: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('writes') ORDER BY cid")
+            .fetch_all(&verified)
+            .await
+            .unwrap();
+    assert_eq!(
+        write_columns,
+        [
+            "thread_id",
+            "checkpoint_ns",
+            "checkpoint_id",
+            "task_id",
+            "task_path",
+            "idx",
+            "channel",
+            "type",
+            "value",
+        ]
+    );
+    let manifest_columns: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM pragma_table_info('quantum_saver_manifests') ORDER BY cid",
+    )
+    .fetch_all(&verified)
+    .await
+    .unwrap();
+    assert_eq!(
+        manifest_columns,
+        [
+            "run_id",
+            "checkpoint_namespace",
+            "checkpoint_id",
+            "attempt_id",
+            "observed_event_sequence",
+            "thread_id",
+            "raw_checkpoint_namespace",
+            "raw_checkpoint_id",
+            "parent_checkpoint_namespace",
+            "parent_checkpoint_id",
+            "attempt_ordinal",
+            "graph_id",
+            "graph_revision_sha256",
+            "checkpoint_config_sha256",
+            "metadata_sha256",
+            "entry_count",
+            "manifest_sha256",
+            "checkpoint_bytes_total",
+            "metadata_bytes_total",
+            "writes_bytes_total",
+            "saver_format_version",
+            "attested_at",
+        ]
+    );
+    let entry_columns: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM pragma_table_info('quantum_saver_manifest_entries') ORDER BY cid",
+    )
+    .fetch_all(&verified)
+    .await
+    .unwrap();
+    assert_eq!(
+        entry_columns,
+        [
+            "run_id",
+            "checkpoint_namespace",
+            "checkpoint_id",
+            "ordinal",
+            "role",
+            "raw_checkpoint_namespace",
+            "raw_checkpoint_id",
+            "parent_checkpoint_id",
+            "checkpoint_type",
+            "checkpoint_sha256",
+            "checkpoint_bytes",
+            "metadata_sha256",
+            "metadata_bytes",
+            "writes_sha256",
+            "writes_count",
+            "writes_bytes",
+        ]
+    );
+    let saver_triggers: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND \
+         name LIKE 'quantum_saver_%' ORDER BY name",
+    )
+    .fetch_all(&verified)
+    .await
+    .unwrap();
+    assert_eq!(
+        saver_triggers,
+        [
+            "quantum_saver_checkpoint_no_delete",
+            "quantum_saver_checkpoint_no_insert",
+            "quantum_saver_checkpoint_no_update",
+            "quantum_saver_entries_no_delete",
+            "quantum_saver_entries_no_update",
+            "quantum_saver_manifest_no_delete",
+            "quantum_saver_manifest_no_update",
+            "quantum_saver_writes_no_delete",
+            "quantum_saver_writes_no_insert",
+            "quantum_saver_writes_no_update",
+        ]
+    );
+    let checkpoint_schema: String = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'checkpoints'",
+    )
+    .fetch_one(&verified)
+    .await
+    .unwrap();
+    assert!(checkpoint_schema.contains("checkpoint_ns TEXT NOT NULL DEFAULT ''"));
+    assert!(checkpoint_schema.contains("PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)"));
+    let writes_schema: String = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'writes'",
+    )
+    .fetch_one(&verified)
+    .await
+    .unwrap();
+    assert!(writes_schema.contains("task_path TEXT NOT NULL DEFAULT ''"));
+    assert!(
+        writes_schema
+            .contains("PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)")
+    );
     let run_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'quantum_runs'",
     )
@@ -130,20 +303,20 @@ async fn v7_reopen_adds_an_empty_quantum_ownership_ledger_without_changing_work(
     .await
     .unwrap();
     assert!(attempt_schema.contains("operation = 'resume' OR resume_value_sha256 IS NULL"));
-    let checkpoint_schema: String = sqlx::query_scalar(
+    let receipt_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'quantum_run_checkpoints'",
     )
     .fetch_one(&verified)
     .await
     .unwrap();
-    assert!(!checkpoint_schema.contains("UNIQUE(run_id, checkpoint_namespace, checkpoint_id)"));
+    assert!(!receipt_schema.contains("UNIQUE(run_id, checkpoint_namespace, checkpoint_id)"));
     for component in [
         "checkpoint_namespace",
         "checkpoint_id",
         "parent_checkpoint_namespace",
         "parent_checkpoint_id",
     ] {
-        assert!(checkpoint_schema.contains(&format!(
+        assert!(receipt_schema.contains(&format!(
             "length(CAST({component} AS BLOB)) BETWEEN 1 AND 512"
         )));
     }
@@ -330,7 +503,7 @@ async fn actual_v7_upgrade_preserves_work_intent_and_binding_rows() {
         .fetch_one(&mut verified)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     let run_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM quantum_runs")
         .fetch_one(&mut verified)
         .await
@@ -745,7 +918,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -921,14 +1094,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 9")
+    sqlx::query("PRAGMA user_version = 10")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(9))
+        Err(WorkStoreError::UnsupportedSchema(10))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -937,7 +1110,7 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
 }
 
 #[tokio::test]
@@ -1041,7 +1214,7 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     let rows: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM roe_candidates), \
          (SELECT COUNT(*) FROM roe_approvals), \

@@ -22,6 +22,7 @@ mod execution_intent;
 mod migration;
 pub mod provisioning;
 mod quantum_run;
+mod quantum_saver;
 mod roe;
 mod server_lease;
 mod transition;
@@ -36,11 +37,18 @@ pub use execution_intent::{
 };
 pub use quantum_run::{
     AttemptClaim, CancelReason, CancelRequestedAttempt, ClaimDecision, ClaimOperation,
-    DispatchedAttempt, EventPage, ObservationDecision, ProcessInstanceId, QuantumAttempt,
-    QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState, QuantumCheckpointReceipt,
-    QuantumCheckpointReceiptInput, QuantumEvent, QuantumEventKind, QuantumObservation, QuantumRun,
-    QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId,
-    Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
+    DispatchedAttempt, EventPage, ObservationDecision, PendingQuantumDispatch, ProcessInstanceId,
+    QuantumAttempt, QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState,
+    QuantumCheckpointReceipt, QuantumDispatchResolution, QuantumEvent, QuantumEventKind,
+    QuantumObservation, QuantumRun, QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport,
+    RunGraphPin, RunRequestId, Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome,
+    VerifiedNonCancelledOutcome,
+};
+pub use quantum_saver::{
+    ActiveQuantumSaver, AttestedQuantumAttempt, AttestedQuantumCheckpoint,
+    PendingQuantumAttestation, PendingVerifiedResumeDispatch, PreparedQuantumSaver,
+    QuantumCheckpointSelection, VerifiedResumeCheckpoint, VerifiedResumeClaimDecision,
+    VerifiedResumeDispatchResolution,
 };
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
