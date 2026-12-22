@@ -8,9 +8,9 @@ Base: `93f48aac604d658105ca8323c5b0601a24ef29eb`.
 Independent design review: PASS, followed by an exact-source re-read PASS for reviewed synthesis SHA-256
 `b7b3d765fc9cafb09d47126ecf146dd5e5982ad393fede0088cbc1a5e198d536`. The review accepted the
 corrected ownership, ancestor closure, lifecycle, proxy state machine, cancellation barrier,
-digest, migration, lock-order and Unit 7/8 boundaries. It explicitly did not count implementation
-qualification as passed. That review covered this design, not the later production implementation;
-the corrected implementation still requires independent code review and native qualification.
+digest, migration, lock-order and Unit 7/8 boundaries. At that design stage it explicitly did not
+count implementation qualification as passed. The later production implementation and corrections
+closed independent code review and native qualification at `b41b1495`.
 
 The rejected implementation candidate `c26ce3a8` was corrected with failing-first behavioral
 commits `de8efc49` and `b90f2774`, followed by production correction `ae2adbdb`. Later corrections
@@ -20,8 +20,8 @@ v6 upgrade fixture retained v9 saver objects. Code commit `83088ad7` migrates th
 official attestation and verified Resume path, deletes the legacy test API, and reconstructs an
 actual v6 fixture. Follow-up commit `965c459c` uses the direct `matches!` form required by the
 all-target Clippy gate. The focused `work_store::quantum_run::tests::` surface passed 37/37. The
-exact v6 upgrade test passed 1/1. All-target Clippy passed with warnings denied. These results do
-did not replace the then-pending native Windows or final review gates. The full runtime package
+exact v6 upgrade test passed 1/1. All-target Clippy passed with warnings denied. These focused
+results did not replace the then-pending native Windows or final review gates. The full runtime package
 command passed with exit 0. Its library target passed 542 tests with 16 declared
 environment-dependent tests ignored. Every binary, integration, and documentation target
 completed with zero failures. Native Windows later exposed and closed the inherited-sidecar ACL
@@ -368,9 +368,14 @@ separate file, memory, Python, or PostgreSQL.
 - body-first orphan and manifest transaction crash windows;
 - Linux modes/symlink/two-process behavior;
 - native Windows ACL/reparse/hard-link/WAL-SHM close/reopen and real executable behavior;
-- Docker, ARM64 smoke, Windows packaged service and existing SQLx tests after the FFI downgrade;
 - absence of production `Saver::memory`, Python checkpoint, PostgreSQL local default, raw saver,
   global list, and `latest` resume authority.
+
+## Publication integration gates
+
+Docker, ARM64 smoke, Windows packaged service and the existing SQLx matrix after the FFI downgrade
+remain PR/release integration gates. They are not represented as locally passed by Unit 7 and must
+complete successfully, or have their unavailable state recorded accurately, before protected merge.
 
 ## Principles applied
 
