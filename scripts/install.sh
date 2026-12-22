@@ -401,7 +401,7 @@ verify_config_manifest() {
     fi
     verify_asset_signature "config-checksums.txt" "$manifest"
     info "Verifying configuration files against release manifest..."
-    while IFS=' ' read -r expected _ path; do
+    while IFS=' ' read -r expected path; do
         [[ -z "$expected" || -z "$path" ]] && continue
         # path is whatever the release job recorded (e.g. "docker-compose.yml",
         # "config/litellm.yaml", ".env.example"). Resolve relative to install_dir.
