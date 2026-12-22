@@ -3131,12 +3131,16 @@ impl WorkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::agent::{AgentBuild, build_agent};
     use crate::work_store::{ExecutionIntent, PinnedSandboxImage, SandboxBinding};
     use chrono::{Duration, Utc};
     use quantum_agent_checkpoint::{
         base::{Checkpoint, CheckpointConfig},
         indexmap::IndexMap,
         serde::Typed,
+    };
+    use quantum_agent_harness::prelude::{
+        GenericFakeChatModel, Input, ModelInfo, RunOpts, StateBackend, messages,
     };
     use std::{collections::BTreeMap, future::Future, pin::Pin, task::Poll};
 
@@ -3456,6 +3460,62 @@ mod tests {
         connection.lock_handle().await.unwrap().remove_commit_hook();
     }
 
+    async fn fixture_with_recorded_observation() -> (Fixture, QuantumRun, DispatchedAttempt) {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"observation-corruption"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let recorded = commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::AssistantText {
+                text: "recorded".into(),
+                truncated: false,
+            },
+        )
+        .await
+        .unwrap();
+        let ObservationCommitResolution::Recorded(dispatch) = recorded else {
+            panic!("ordinary observation did not retain dispatch authority")
+        };
+        (fixture, run, dispatch)
+    }
+
+    async fn allow_observation_commit_mutation(store: &WorkStore) {
+        sqlx::query("DROP TRIGGER quantum_observation_commits_no_update")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+    }
+
+    async fn restore_observation_commit_immutability(store: &WorkStore) {
+        sqlx::query(
+            "CREATE TRIGGER quantum_observation_commits_no_update \
+             BEFORE UPDATE ON quantum_observation_commits \
+             BEGIN SELECT RAISE(ABORT, 'quantum observation commits are immutable'); END",
+        )
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn cancelled_dispatch_commit_retains_exact_resolution_authority() {
         let fixture = fixture().await;
@@ -3572,6 +3632,44 @@ mod tests {
             pending.finish().unwrap(),
             ObservationCommitResolution::Recorded(_)
         ));
+    }
+
+    #[tokio::test]
+    async fn real_graph_closes_to_current_attempt_quiescent_frontier() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, _dispatch) = active_start_saver(&fixture, &run, b"real-graph").await;
+        let graph = build_agent(AgentBuild {
+            model: std::sync::Arc::new(GenericFakeChatModel::new([json!("ready")])),
+            role: "decepticon".into(),
+            system_prompt: "Quiescent saver test".into(),
+            backend: std::sync::Arc::new(StateBackend),
+            subagents: vec![],
+            tools: vec![],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let invocation = active
+            .invoke_compiled(
+                std::sync::Arc::new(graph),
+                Input::Value(json!({"messages": [messages::human("hello", None)]})),
+                RunOpts::default(),
+                |_| {},
+            )
+            .await;
+
+        assert!(invocation.graph.is_ok());
+        let quiescent = invocation.saver.unwrap();
+        assert!(!quiescent.current_outputs().is_empty());
     }
 
     #[tokio::test]
@@ -5772,7 +5870,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn event_json_is_canonical_across_nested_key_order() {
+    async fn durable_assistant_observations_have_stable_canonical_bytes() {
         let fixture = fixture().await;
         let run = fixture
             .store
@@ -5897,6 +5995,126 @@ mod tests {
             r#"{"body":{"text":"durable","truncated":false},"kind":"assistant_text"}"#
         );
         assert_eq!(rows, vec![(1, payload_sha256, 3, "recorded".into())]);
+    }
+
+    #[tokio::test]
+    async fn precommit_observation_resolution_returns_absent_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"absent-observation"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let mut pending = dispatch
+            .prepare_observation(DurableQuantumObservation::Interrupted { count: 1 })
+            .unwrap();
+
+        fixture
+            .store
+            .resolve_quantum_observation(&mut pending)
+            .await
+            .unwrap();
+        assert!(matches!(
+            pending.finish().unwrap(),
+            ObservationCommitResolution::Absent(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn same_observation_ordinal_with_different_bytes_is_a_conflict() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"conflicting-observation"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let attempt_id = dispatch.attempt_id.clone();
+        let mut pending = dispatch
+            .prepare_observation(DurableQuantumObservation::AssistantText {
+                text: "pending bytes".into(),
+                truncated: false,
+            })
+            .unwrap();
+        let payload = durable_observation_payload(DurableQuantumObservation::AssistantText {
+            text: "different committed bytes".into(),
+            truncated: false,
+        })
+        .unwrap();
+        let (payload_json, payload_sha256) =
+            canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO quantum_run_events \
+             (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+             VALUES (?, 3, ?, 'observation', ?, ?, ?)",
+        )
+        .bind(run.id.to_string())
+        .bind(attempt_id.to_string())
+        .bind(payload_json)
+        .bind(&payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO quantum_observation_commits \
+             (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+             VALUES (?, ?, 1, ?, 3, 'recorded', ?)",
+        )
+        .bind(run.id.to_string())
+        .bind(attempt_id.to_string())
+        .bind(payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE quantum_runs SET next_event_sequence = 4, revision = revision + 1, \
+             updated_at = ? WHERE id = ?",
+        )
+        .bind(now)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+
+        assert!(matches!(
+            fixture
+                .store
+                .resolve_quantum_observation(&mut pending)
+                .await,
+            Err(QuantumRunError::RequestConflict)
+        ));
     }
 
     #[tokio::test]
@@ -6088,6 +6306,254 @@ mod tests {
                 (4096, "outcome_unknown".into())
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn v9_observation_and_budget_history_backfills_without_rewriting_events() {
+        let fixture = fixture().await;
+        let home = fixture._home.path().to_path_buf();
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"v9-backfill"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let attempt_id = dispatch.attempt_id.clone();
+        let payload = json!({"kind": "legacy", "body": {"nested": {"b": 2, "a": 1}}});
+        let (payload_json, payload_sha256) =
+            canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "WITH RECURSIVE sequence(value) AS (SELECT 3 UNION ALL SELECT value + 1 \
+             FROM sequence WHERE value < 4094) \
+             INSERT INTO quantum_run_events \
+             (run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at) \
+             SELECT ?, value, ?, 'observation', ?, ?, ? FROM sequence",
+        )
+        .bind(run.id.to_string())
+        .bind(attempt_id.to_string())
+        .bind(&payload_json)
+        .bind(&payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "WITH RECURSIVE sequence(value) AS (SELECT 3 UNION ALL SELECT value + 1 \
+             FROM sequence WHERE value < 4094) \
+             INSERT INTO quantum_observation_commits \
+             (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+             SELECT ?, ?, value - 2, ?, value, 'recorded', ? FROM sequence",
+        )
+        .bind(run.id.to_string())
+        .bind(attempt_id.to_string())
+        .bind(&payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_runs SET next_event_sequence = 4095 WHERE id = ?")
+            .bind(run.id.to_string())
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        dispatch.last_event_sequence = 4094;
+        dispatch.next_observation_ordinal = NonZeroU32::new(4093).unwrap();
+        let cancel = match commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::Interrupted { count: 1 },
+        )
+        .await
+        .unwrap()
+        {
+            ObservationCommitResolution::CancelRequested(cancel) => cancel,
+            other => panic!("expected budget cancellation, got {other:?}"),
+        };
+        fixture
+            .store
+            .finish_cancelled_quantum_attempt(
+                &cancel,
+                VerifiedCancellationOutcome::OutcomeUnknown {
+                    reason: "legacy cancellation acknowledgement unavailable".into(),
+                },
+            )
+            .await
+            .unwrap();
+        let before: Vec<(i64, String, String, String)> = sqlx::query_as(
+            "SELECT sequence, kind, payload_sha256, created_at FROM quantum_run_events \
+             WHERE run_id = ? ORDER BY sequence",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&fixture.store.pool)
+        .await
+        .unwrap();
+        sqlx::query("DROP TABLE quantum_observation_commits")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA user_version = 9")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        fixture.store.pool.close().await;
+
+        let reopened = WorkStore::open(&home).await.unwrap();
+        let after: Vec<(i64, String, String, String)> = sqlx::query_as(
+            "SELECT sequence, kind, payload_sha256, created_at FROM quantum_run_events \
+             WHERE run_id = ? ORDER BY sequence",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&reopened.pool)
+        .await
+        .unwrap();
+        assert_eq!(after, before);
+        let commits: Vec<(i64, Option<String>, i64, String)> = sqlx::query_as(
+            "SELECT ordinal, request_sha256, event_sequence, decision \
+             FROM quantum_observation_commits WHERE run_id = ? ORDER BY ordinal",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&reopened.pool)
+        .await
+        .unwrap();
+        assert_eq!(commits.len(), 4093);
+        assert_eq!(
+            commits.first(),
+            Some(&(1, Some(payload_sha256), 3, "recorded".into()))
+        );
+        assert_eq!(
+            commits.last(),
+            Some(&(4093, None, 4095, "legacy_cancel_requested".into()))
+        );
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_an_observation_commit_ordinal_gap() {
+        let (fixture, run, _) = fixture_with_recorded_observation().await;
+        allow_observation_commit_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_observation_commits SET ordinal = 2 WHERE run_id = ? AND ordinal = 1",
+        )
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_observation_commit_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_an_observation_commit_with_the_wrong_digest() {
+        let (fixture, run, _) = fixture_with_recorded_observation().await;
+        allow_observation_commit_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_observation_commits SET request_sha256 = ? \
+             WHERE run_id = ? AND ordinal = 1",
+        )
+        .bind("ab".repeat(32))
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_observation_commit_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_an_observation_commit_with_an_orphan_event() {
+        let (fixture, run, _) = fixture_with_recorded_observation().await;
+        allow_observation_commit_mutation(&fixture.store).await;
+        let mut connection = fixture.store.pool.acquire().await.unwrap();
+        sqlx::query("PRAGMA foreign_keys = OFF")
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE quantum_observation_commits SET event_sequence = 4 \
+             WHERE run_id = ? AND ordinal = 1",
+        )
+        .bind(run.id.to_string())
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        drop(connection);
+        restore_observation_commit_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_an_observation_commit_for_the_wrong_event_kind() {
+        let (fixture, run, _) = fixture_with_recorded_observation().await;
+        allow_event_mutation(&fixture.store).await;
+        let (payload_json, payload_sha256) =
+            canonical_json(&json!({"reason": "operator"}), MAX_OBSERVATION_BYTES).unwrap();
+        sqlx::query(
+            "UPDATE quantum_run_events SET kind = 'cancel_requested', payload_json = ?, \
+             payload_sha256 = ? WHERE run_id = ? AND sequence = 3",
+        )
+        .bind(payload_json)
+        .bind(payload_sha256)
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_event_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
+    }
+
+    #[tokio::test]
+    async fn reopen_rejects_an_observation_commit_owned_by_the_wrong_attempt() {
+        let (fixture, run, dispatch) = fixture_with_recorded_observation().await;
+        let second_id = QuantumAttemptId::new();
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO quantum_run_attempts \
+             (id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+              claim_token_sha256, resume_checkpoint_namespace, resume_checkpoint_id, \
+              resume_value_sha256, state, claimed_at, dispatched_at, finished_at) \
+             SELECT ?, run_id, 2, 'retry', ?, request_sha256, owner_process_id, \
+              claim_token_sha256, NULL, NULL, NULL, 'failed_before_dispatch', ?, NULL, ? \
+             FROM quantum_run_attempts WHERE run_id = ? AND id = ?",
+        )
+        .bind(second_id.to_string())
+        .bind(RunRequestId::new().to_string())
+        .bind(&now)
+        .bind(&now)
+        .bind(run.id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        allow_observation_commit_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_observation_commits SET attempt_id = ? \
+             WHERE run_id = ? AND ordinal = 1",
+        )
+        .bind(second_id.to_string())
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_observation_commit_immutability(&fixture.store).await;
+        assert!(!reopen_accepts(fixture).await);
     }
 
     #[tokio::test]
