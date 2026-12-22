@@ -651,10 +651,7 @@ pub(crate) async fn reject_claim(
             .finish()
             .map_err(|_| QuantumInvocationError::DurableState)?
         {
-            InvocationDispatchResolution::Closed(run) => {
-                let _closed_revision = run.revision;
-                return Ok(());
-            }
+            InvocationDispatchResolution::Closed => return Ok(()),
             InvocationDispatchResolution::Claimed(claim) => {
                 if attempt + 1 == AUTHORITY_RETRY_LIMIT {
                     return Err(QuantumInvocationError::DurableState);
@@ -706,7 +703,7 @@ pub(crate) async fn dispatch_claim(
                 pending = claim.into_pending_dispatch();
                 tokio::task::yield_now().await;
             }
-            InvocationDispatchResolution::Closed(_) => {
+            InvocationDispatchResolution::Closed => {
                 return Err(QuantumInvocationError::DurableState);
             }
         }

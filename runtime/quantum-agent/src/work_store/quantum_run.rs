@@ -4693,9 +4693,10 @@ pub(crate) mod tests {
             .resolve_invocation_rejection(&mut pending)
             .await
             .unwrap();
-        let InvocationDispatchResolution::Closed(closed) = pending.finish().unwrap() else {
-            panic!("rejection did not retain exact closed run")
+        let InvocationDispatchResolution::Closed = pending.finish().unwrap() else {
+            panic!("rejection did not resolve as closed")
         };
+        let closed = observer.quantum_run(&run.id).await.unwrap().unwrap();
         assert_eq!(closed.state, QuantumRunState::Retryable);
     }
 

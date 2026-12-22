@@ -754,7 +754,7 @@ mod tests {
         .unwrap();
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn configured_production_router_runs_pinned_graph_and_redacts_durable_events() {
         let fixture = fixture().await;
         let model_effects = Arc::new(AtomicUsize::new(0));
@@ -983,7 +983,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn http_and_local_routes_share_runtime_and_idempotent_request() {
         let fixture = fixture().await;
         let model_effects = Arc::new(AtomicUsize::new(0));

@@ -1,5 +1,3 @@
-//! Graph-facing tools scoped to one exact live Work runtime binding.
-
 use std::sync::Arc;
 
 use quantum_agent_harness::backends::{

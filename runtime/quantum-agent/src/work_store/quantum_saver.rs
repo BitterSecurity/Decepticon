@@ -474,7 +474,7 @@ pub(crate) enum InvocationDispatchResolution {
         dispatch: DispatchedAttempt,
         saver: Box<ActiveQuantumSaver>,
     },
-    Closed(Box<QuantumRun>),
+    Closed,
 }
 
 impl PreparedInvocationClaim {
@@ -1357,9 +1357,9 @@ impl WorkStore {
                             saver,
                         };
                     }
-                    QuantumDispatchResolution::Closed(run) => {
+                    QuantumDispatchResolution::Closed(_) => {
                         pending.state = PendingInvocationDispatchState::Resolved(
-                            InvocationDispatchResolution::Closed(run),
+                            InvocationDispatchResolution::Closed,
                         );
                         return Ok(());
                     }
@@ -1382,8 +1382,8 @@ impl WorkStore {
                             saver: Box::new(saver),
                         }
                     }
-                    VerifiedResumeDispatchResolution::Closed(run) => {
-                        InvocationDispatchResolution::Closed(run)
+                    VerifiedResumeDispatchResolution::Closed(_) => {
+                        InvocationDispatchResolution::Closed
                     }
                 });
                 return Ok(());
@@ -1407,7 +1407,7 @@ impl WorkStore {
             Some(_) => {}
             None => pending.rejection = Some(reason),
         }
-        let run = match &mut pending.state {
+        match &mut pending.state {
             PendingInvocationDispatchState::FreshClaimed { dispatch, .. } => {
                 self.commit_quantum_dispatch_rejection(dispatch, reason.as_str())
                     .await?
@@ -1418,9 +1418,8 @@ impl WorkStore {
             }
             _ => return Err(QuantumRunError::StaleCapability),
         };
-        pending.state = PendingInvocationDispatchState::Resolved(
-            InvocationDispatchResolution::Closed(Box::new(run)),
-        );
+        pending.state =
+            PendingInvocationDispatchState::Resolved(InvocationDispatchResolution::Closed);
         Ok(())
     }
 
@@ -1468,7 +1467,7 @@ impl WorkStore {
                 }
                 _ => return Err(QuantumRunError::StaleCapability),
             },
-            QuantumDispatchResolution::Closed(run) => InvocationDispatchResolution::Closed(run),
+            QuantumDispatchResolution::Closed(_) => InvocationDispatchResolution::Closed,
             QuantumDispatchResolution::Dispatched(_) => {
                 return Err(QuantumRunError::StaleCapability);
             }
