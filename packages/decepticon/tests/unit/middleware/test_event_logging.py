@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 from langchain_core.messages import ToolMessage
+from langgraph.types import Command
 
 from decepticon.middleware.event_logging import (
     EventLogMiddleware,
@@ -195,6 +196,40 @@ def test_finding_tool_command_result_does_not_write_finding_created(tmp_path: Pa
     types = [e.type for e in read_events(_events_path(tmp_path, "eng-3c"))]
     assert types == [EventType.TOOL_CALL.value, EventType.TOOL_RESULT.value]
     assert EventType.FINDING_CREATED.value not in types
+
+
+def test_command_carrying_error_tool_message_logs_error_status(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _ToolRequest(tmp_path, "eng-cmd-err", tool="task", args={}, agent="recon")
+    rejected = ToolMessage(
+        content="OPPLAN dispatch rejected: stale OPPLAN revision",
+        tool_call_id="t-cmd",
+        status="error",
+    )
+
+    mw.wrap_tool_call(req, lambda _r: Command(update={"messages": [rejected]}))
+
+    events = read_events(_events_path(tmp_path, "eng-cmd-err"))
+    results = [e for e in events if e.type == EventType.TOOL_RESULT.value]
+    assert len(results) == 1
+    assert results[0].payload["status"] == "error"
+    assert results[0].payload["errors"] == 1
+    assert results[0].payload["output_chars"] == len(rejected.content)
+    assert EventType.FINDING_CREATED.value not in [e.type for e in events]
+
+
+def test_command_carrying_success_tool_message_logs_command_status(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _ToolRequest(tmp_path, "eng-cmd-ok", tool="task", args={}, agent="recon")
+    ok = ToolMessage(content="ran", tool_call_id="t-cmd2", status="success")
+
+    mw.wrap_tool_call(req, lambda _r: Command(update={"messages": [ok]}))
+
+    events = read_events(_events_path(tmp_path, "eng-cmd-ok"))
+    results = [e for e in events if e.type == EventType.TOOL_RESULT.value]
+    assert len(results) == 1
+    assert results[0].payload["status"] == "command"
+    assert "errors" not in results[0].payload
 
 
 def test_non_finding_tool_does_not_write_finding_created(tmp_path: Path):

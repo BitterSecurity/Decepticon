@@ -7,6 +7,7 @@
 # validation strips it and every dispatch fails with
 # `atask() missing 1 required positional argument: 'runtime'`.
 
+import logging
 from collections.abc import Mapping
 from functools import partial
 from typing import Any
@@ -31,6 +32,8 @@ from decepticon_core.types.engagement import (
     ObjectiveStatus,
     PlanFact,
 )
+
+log = logging.getLogger(__name__)
 
 
 class PlannedTaskSchema(BaseModel):
@@ -58,8 +61,22 @@ def validate_task_plan(
     if not isinstance(raw_objectives, list) or not raw_objectives:
         return "OPPLAN required before task delegation"
     revision = state.get("plan_revision", 0)
-    if not isinstance(revision, int) or revision < 0 or plan_revision != revision:
+    if not isinstance(revision, int) or revision < 0:
         return f"stale OPPLAN revision: selected {plan_revision}, current {revision}"
+    if plan_revision != revision:
+        # Self-heal, don't deadlock: the echoed revision is advisory. A model
+        # that anchors on the revision it first saw would otherwise have every
+        # dispatch rejected forever once the plan advanced. Every check below
+        # validates against *current* state — leaf shape, ownership, actionable
+        # status, prerequisites, workflow transition — so a stale echo cannot
+        # admit a genuinely stale dispatch. Strict expected-revision concurrency
+        # stays on the human/API commit_opplan path.
+        log.warning(
+            "OPPLAN dispatch: model echoed stale plan_revision %r (current %r);"
+            " proceeding — every other gate validates against current state",
+            plan_revision,
+            revision,
+        )
     raw_facts = state.get("plan_facts") or []
     if not isinstance(raw_facts, list):
         return "invalid OPPLAN facts"

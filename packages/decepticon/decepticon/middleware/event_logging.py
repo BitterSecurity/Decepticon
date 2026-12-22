@@ -492,8 +492,30 @@ class EventLogMiddleware(AgentMiddleware):
                 )
         else:
             # A Command (graph control-flow) carries no tool output to size, and
-            # is not a tool *result*, so it never emits a finding.
-            payload = {"tool": tool_name, "status": "command"}
+            # is not a tool *result*, so it never emits a finding. Its update can
+            # still carry ToolMessages (e.g. an OPPLAN dispatch rejection);
+            # surface those as errors so a rejected delegation doesn't masquerade
+            # as a successful one. Error bodies stay unpersisted (length only),
+            # matching the ToolMessage branch above: content can echo secrets.
+            update = getattr(response, "update", None)
+            messages = update.get("messages") if isinstance(update, dict) else None
+            errors = (
+                [
+                    message
+                    for message in messages
+                    if isinstance(message, ToolMessage)
+                    and getattr(message, "status", "") == "error"
+                ]
+                if isinstance(messages, list)
+                else []
+            )
+            payload: dict[str, Any] = {"tool": tool_name, "status": "command"}
+            if errors:
+                payload["status"] = "error"
+                payload["errors"] = len(errors)
+                payload["output_chars"] = sum(
+                    _content_length(getattr(message, "content", "")) for message in errors
+                )
             self._safe_append(event_log, EventType.TOOL_RESULT, payload, agent, sid)
 
     # ── research trajectory capture (reasoning corpus) ────────────────────

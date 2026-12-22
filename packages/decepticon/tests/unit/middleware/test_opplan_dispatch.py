@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from types import SimpleNamespace
 
 from langchain_core.tools import StructuredTool
@@ -43,12 +44,38 @@ def test_requires_current_ready_leaf_and_owner():
         ],
     }
     assert reason(state) is None
-    assert "stale" in reason(state, revision=1)
+    # A stale model-echoed revision self-heals (warn + proceed): every other
+    # gate validates against current state, so the dispatch still runs.
+    assert reason(state, revision=1) is None
     assert "owned by" in reason(state, role="exploit")
     assert "not executable" in reason(state, task_id="OBJ-001")
     assert "unknown" in reason(state, task_id="OBJ-999")
     state["objectives"][0]["status"] = "pending"
     assert "waiting" in reason(state)
+
+
+def test_stale_revision_echo_self_heals_with_warning(monkeypatch, caplog):
+    state = {
+        "plan_revision": 3,
+        "objectives": [
+            objective("OBJ-001", status="completed"),
+            objective("OBJ-002", blocked_by=["OBJ-001"]),
+        ],
+    }
+    # The decepticon logger tree is configured with propagate=False at import
+    # time; force propagation so caplog (root handler) sees the record.
+    monkeypatch.setattr(logging.getLogger("decepticon"), "propagate", True)
+    with caplog.at_level(logging.WARNING, logger="decepticon.middleware.opplan_dispatch"):
+        assert reason(state, revision=1) is None
+    assert any("stale plan_revision" in rec.getMessage() for rec in caplog.records)
+
+
+def test_corrupt_state_revision_still_rejects():
+    state = {
+        "plan_revision": "3",  # corrupt: not an int
+        "objectives": [objective("OBJ-002")],
+    }
+    assert "stale" in reason(state, revision=3)
 
 
 def test_rejects_nonleaf_and_unverified_fact():
