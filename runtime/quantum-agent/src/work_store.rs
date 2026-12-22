@@ -43,7 +43,9 @@ pub use quantum_run::{
     QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId,
     Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
 };
-pub use quantum_saver::{ActiveQuantumSaver, PreparedQuantumSaver};
+pub use quantum_saver::{
+    ActiveQuantumSaver, AttestedQuantumCheckpoint, PreparedQuantumSaver, QuantumCheckpointSelection,
+};
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
 };

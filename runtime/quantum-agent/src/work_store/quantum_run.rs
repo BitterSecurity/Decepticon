@@ -262,7 +262,7 @@ pub enum QuantumAttemptOperation {
 }
 
 impl QuantumAttemptOperation {
-    fn as_str(self) -> &'static str {
+    pub(super) fn as_str(self) -> &'static str {
         match self {
             Self::Start => "start",
             Self::Retry => "retry",
@@ -570,7 +570,7 @@ fn hex_sha256(value: &[u8]) -> String {
         .collect()
 }
 
-fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String, String)> {
+pub(super) fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String, String)> {
     let text = crate::evidence_chain::canonical_json(value)
         .map_err(|_| WorkStoreError::InvalidInput("invalid quantum JSON payload"))?;
     if text.len() > max_bytes {
@@ -819,7 +819,7 @@ fn operation_parts<'a>(
     }
 }
 
-async fn load_run(
+pub(super) async fn load_run(
     transaction: &mut Transaction<'_, Sqlite>,
     run_id: &QuantumRunId,
 ) -> RunResult<QuantumRun> {
@@ -878,6 +878,7 @@ fn validate_reason(value: &str) -> RunResult<()> {
     }
 }
 
+#[cfg(test)]
 fn validate_checkpoint_component(value: &str) -> RunResult<()> {
     if value.is_empty() || value.len() > 512 || value.chars().any(char::is_control) {
         Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
@@ -930,7 +931,7 @@ async fn update_active_run(
     Ok(())
 }
 
-async fn validate_dispatch_capability(
+pub(super) async fn validate_dispatch_capability(
     transaction: &mut Transaction<'_, Sqlite>,
     run: &QuantumRun,
     dispatch: &DispatchedAttempt,
@@ -1115,7 +1116,7 @@ fn checkpoint_from_row(row: &SqliteRow) -> Result<QuantumCheckpointReceipt> {
     })
 }
 
-fn checkpoint_config_digest(
+pub(super) fn checkpoint_config_digest(
     run: &QuantumRun,
     checkpoint_namespace: &str,
     checkpoint_id: &str,
@@ -2146,7 +2147,8 @@ impl WorkStore {
         Ok(updated)
     }
 
-    pub async fn attach_quantum_checkpoint(
+    #[cfg(test)]
+    pub(super) async fn attach_quantum_checkpoint(
         &self,
         dispatch: &DispatchedAttempt,
         input: QuantumCheckpointReceiptInput,
@@ -3182,6 +3184,13 @@ mod tests {
             .await
             .is_err()
         );
+        let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
+        let manifest_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM quantum_saver_manifests")
+                .fetch_one(&reopened.pool)
+                .await
+                .unwrap();
+        assert_eq!(manifest_count, 1);
     }
 
     async fn restore_event_immutability(store: &WorkStore) {

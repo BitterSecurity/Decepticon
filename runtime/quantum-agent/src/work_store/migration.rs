@@ -463,7 +463,21 @@ async fn verify_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
     )
     .fetch_one(&mut **transaction)
     .await?;
-    if invalid_manifests != 0 || missing_manifests != 0 {
+    let manifest_namespaces = sqlx::query(
+        "SELECT checkpoint_namespace, raw_checkpoint_namespace FROM quantum_saver_manifests",
+    )
+    .fetch_all(&mut **transaction)
+    .await?;
+    let invalid_namespace_key = manifest_namespaces.iter().any(|row| {
+        let Ok(checkpoint_namespace) = row.try_get::<String, _>("checkpoint_namespace") else {
+            return true;
+        };
+        let Ok(raw_namespace) = row.try_get::<String, _>("raw_checkpoint_namespace") else {
+            return true;
+        };
+        checkpoint_namespace != super::quantum_saver::receipt_namespace_key(&raw_namespace)
+    });
+    if invalid_manifests != 0 || missing_manifests != 0 || invalid_namespace_key {
         return Err(WorkStoreError::InvalidStoredState(
             "invalid quantum saver manifest ownership".into(),
         ));
