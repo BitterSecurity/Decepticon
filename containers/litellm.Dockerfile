@@ -7,7 +7,7 @@ ARG TARGETARCH
 # with no pip and no uv on PATH, so a bare `pip install` fails (exit 127).
 # Bootstrap pip into that venv via ensurepip, then install with the venv's
 # python so both dependencies land where the litellm process imports from.
-RUN python -m ensurepip --upgrade && python -m pip install --no-cache-dir xxhash PyYAML==6.0.3
+RUN python -m ensurepip --upgrade && python -m pip install --no-cache-dir xxhash==3.7.0 PyYAML==6.0.3
 
 # Keep advertised max reasoning through Chat -> Responses translation.
 COPY config/patch_responses_max_effort.py /app/patch_responses_max_effort.py

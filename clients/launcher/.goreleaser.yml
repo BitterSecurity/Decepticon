@@ -38,12 +38,8 @@ release:
   github:
     owner: BitterSecurity
     name: Decepticon
-  # Publish as draft so the GitHub `releases/latest` endpoint (used by the
-  # launcher's update notice and explicit `decepticon update`) does NOT see
-  # this version until every Docker image is verified on GHCR. The publish-release job in
-  # .github/workflows/release.yml flips draft → published once all images
-  # exist, closing the release-atomicity gap that previously let the
-  # launcher pull a tag whose images were still mid-push.
+  # The candidate is invisible to update checks until an operator qualifies
+  # its artifacts and dispatches publication for the exact tag.
   draft: true
   prerelease: auto
   name_template: "v{{.Version}}"

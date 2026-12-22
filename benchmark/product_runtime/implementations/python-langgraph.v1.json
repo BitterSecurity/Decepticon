@@ -1,0 +1,124 @@
+{
+  "schema": "decepticon.product-runtime-implementation/v1",
+  "id": "python-langgraph",
+  "source_commit": "97d9caf508166ade41fe53314c0047daeec2c522",
+  "compose_files": ["docker-compose.yml"],
+  "profiles": ["cli", "openshell"],
+  "api": {"service": "langgraph", "port": 2024, "graph_id": "decepticon"},
+  "execution_owner": {
+    "kind": "python-langgraph",
+    "expected_executable": "langgraph"
+  },
+  "paths": [
+    {
+      "id": "cli-start",
+      "role": "agent_execution",
+      "entrypoint": "decepticon start",
+      "execution_owner": "python-langgraph",
+      "measured": true
+    },
+    {
+      "id": "cli-attach",
+      "role": "control_adapter",
+      "entrypoint": "decepticon attach",
+      "execution_owner": "python-langgraph",
+      "measured": true
+    },
+    {
+      "id": "service-serve",
+      "role": "control_adapter",
+      "entrypoint": "decepticon serve --engagement",
+      "execution_owner": "python-langgraph",
+      "measured": false
+    },
+    {
+      "id": "mcp-stdio",
+      "role": "control_adapter",
+      "entrypoint": "decepticon mcp serve",
+      "execution_owner": "python-langgraph",
+      "measured": false
+    },
+    {
+      "id": "langgraph-api",
+      "role": "state_owner",
+      "entrypoint": "LangGraph HTTP :2024",
+      "execution_owner": "python-langgraph",
+      "measured": true
+    },
+    {
+      "id": "time-window-resumer",
+      "role": "support_service",
+      "entrypoint": "time-window-resumer",
+      "execution_owner": "python-langgraph",
+      "measured": true
+    },
+    {
+      "id": "desktop-work-shell",
+      "role": "preview_work_shell",
+      "entrypoint": "Tauri work_server",
+      "execution_owner": "rust-work-shell-only",
+      "measured": false
+    },
+    {
+      "id": "quantum-preview",
+      "role": "preview_work_shell",
+      "entrypoint": "docker-compose.quantum.yml",
+      "execution_owner": "rust-quantum-preview",
+      "measured": false
+    }
+  ],
+  "required_services": [
+    "postgres",
+    "litellm",
+    "neo4j",
+    "sandbox",
+    "langgraph",
+    "cli",
+    "openshell-gateway-init",
+    "openshell-public-web-image",
+    "openshell-gateway",
+    "skillogy",
+    "time-window-resumer"
+  ],
+  "install_set": [
+    {"kind": "launcher", "id": "decepticon", "required": true},
+    {"kind": "configuration", "id": "docker-compose.yml", "required": true},
+    {"kind": "configuration", "id": "config", "required": true},
+    {"kind": "configuration", "id": "containers", "required": true},
+    {"kind": "service", "id": "postgres", "required": true},
+    {"kind": "service", "id": "litellm", "required": true},
+    {"kind": "service", "id": "neo4j", "required": true},
+    {"kind": "service", "id": "sandbox", "required": true},
+    {"kind": "service", "id": "langgraph", "required": true},
+    {"kind": "service", "id": "cli", "required": true},
+    {"kind": "service", "id": "openshell-gateway-init", "required": true},
+    {"kind": "service", "id": "openshell-public-web-image", "required": true},
+    {"kind": "service", "id": "openshell-gateway", "required": true},
+    {"kind": "service", "id": "skillogy", "required": true},
+    {"kind": "service", "id": "time-window-resumer", "required": true},
+    {"kind": "image", "id": "postgres:17-alpine", "required": true, "runtime_reference": "postgres:17-alpine"},
+    {"kind": "image", "id": "decepticon-litellm", "required": true, "runtime_reference": "ghcr.io/bittersecurity/decepticon-litellm:dev"},
+    {"kind": "image", "id": "neo4j:5.26.28-community", "required": true, "runtime_reference": "neo4j:5.26.28-community"},
+    {"kind": "image", "id": "decepticon-sandbox", "required": true, "runtime_reference": "ghcr.io/bittersecurity/decepticon-sandbox:dev"},
+    {"kind": "image", "id": "decepticon-langgraph", "required": true, "runtime_reference": "ghcr.io/bittersecurity/decepticon-langgraph:dev"},
+    {"kind": "image", "id": "decepticon-cli", "required": true, "runtime_reference": "ghcr.io/bittersecurity/decepticon-cli:dev"},
+    {"kind": "image", "id": "quay.io/ai-openshell/gateway", "required": true, "runtime_reference": "quay.io/ai-openshell/gateway:0.1.12"},
+    {"kind": "image", "id": "decepticon-public-web:local", "required": true, "runtime_reference": "decepticon-public-web:local"},
+    {"kind": "image", "id": "decepticon-skillogy", "required": true, "runtime_reference": "ghcr.io/bittersecurity/decepticon-skillogy:dev"}
+  ],
+  "excluded_owners": [
+    {"id": "model-replay", "reason": "controlled external fixture"},
+    {"id": "measurement-driver", "reason": "measurement process"},
+    {"id": "docker-daemon", "reason": "shared host infrastructure reported separately"}
+  ],
+  "source_anchors": [
+    {"path": "clients/launcher/cmd/start.go", "marker": "Use: \"start [thread-id]\""},
+    {"path": "clients/launcher/cmd/attach.go", "marker": "Use:   \"attach <engagement-name>\""},
+    {"path": "clients/launcher/cmd/serve.go", "marker": "Use:   \"serve\""},
+    {"path": "clients/launcher/cmd/mcp.go", "marker": "decepticon mcp serve"},
+    {"path": "clients/launcher/internal/compose/compose.go", "marker": "RunMCPStdio"},
+    {"path": "clients/cli/src/hooks/useAgent.ts", "marker": "@langchain/langgraph-sdk"},
+    {"path": "docker-compose.yml", "marker": "time-window-resumer:"},
+    {"path": "docker-compose.quantum.yml", "marker": "decepticon-quantum-server"}
+  ]
+}

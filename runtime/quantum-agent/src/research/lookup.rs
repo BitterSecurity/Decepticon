@@ -509,7 +509,7 @@ mod tests {
         .unwrap();
         let updated = crate::references::poc::build_index(Some(&root.path().join("references")));
         crate::references::poc::save_index(&updated, &root.path().join("references")).unwrap();
-        crate::references::poc::invalidate_cache();
+        crate::references::poc::invalidate_cache_for_root(&root.path().join("references"));
         let reopened = test_service(root.path(), endpoints);
         let cached = reopened.lookup("CVE-2024-1111").await.unwrap();
         assert_eq!(requests.load(Ordering::SeqCst), count);

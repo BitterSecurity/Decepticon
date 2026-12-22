@@ -7,6 +7,7 @@ import json
 from langchain_core.tools import tool
 
 from decepticon.tools.bash.bash import get_sandbox
+from decepticon.tools.reporting.retest import RETEST_TOOLS
 from decepticon.tools.research.poc import parse_cvss_vector, sandbox_runner, validate_poc
 
 
@@ -72,7 +73,18 @@ async def validate_workspace_finding(
         negative_patterns=negative,
         cvss=cvss,
     )
+    # The knowledge-graph path emits finding.created from _persist_result(),
+    # which only runs when validate_poc() receives a graph. This workspace-first
+    # tool never passes one, so emit the same ground-truth event here. Only the
+    # structured classification leaves the process (never the target, command,
+    # or output), and the sink is a no-op unless telemetry is opted in.
+    from decepticon.telemetry.sink import get_sink
+
+    get_sink().record_finding(
+        severity=result.severity,
+        confidence="validated" if result.validated else "rejected",
+    )
     return json.dumps(result.to_dict(), sort_keys=True)
 
 
-WORKSPACE_VERIFICATION_TOOLS = [validate_workspace_finding]
+WORKSPACE_VERIFICATION_TOOLS = [validate_workspace_finding, *RETEST_TOOLS]

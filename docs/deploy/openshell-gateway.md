@@ -144,6 +144,15 @@ supervisor (host-net) ──127.0.0.1:8080──▶ openshell-gateway   (callbac
 - Harder isolation for adversarial sandbox code is an orthogonal opt-in: the
   OpenShell `vm`/MicroVM driver, `--runtime krun`, or a memory-safe OCI runtime.
 
+## Loopback publication qualification fixture
+
+The [management topology workflow](../../.github/workflows/openshell-management-qualification.yml)
+checks a loopback-published HTTP fixture with Docker and rootless Podman. It
+checks host loopback, a host-network client, a management bridge client, and
+denial from a separate internal bridge. It does not start OpenShell, mount a
+daemon socket, or qualify the real supervisor or host firewall. Passing this
+fixture does not authorize changing the shipped gateway topology.
+
 ## Historical live verification and current limit
 
 Both engines were run end-to-end on a real host (gateway image

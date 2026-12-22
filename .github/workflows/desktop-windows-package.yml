@@ -1,0 +1,125 @@
+name: Desktop Windows package
+
+on:
+  pull_request:
+    paths:
+      - 'clients/desktop/**'
+      - 'runtime/quantum-agent/**'
+      - 'scripts/desktop/**'
+      - 'package-lock.json'
+      - '.github/workflows/desktop-windows-package.yml'
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: Exact Decepticon commit to package
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  intake-renderer:
+    name: Tool-free Intake renderer regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha }}
+    steps:
+      - name: Validate requested commit
+        run: '[[ $TARGET_SHA =~ ^[a-f0-9]{40}$ ]]'
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check delayed readiness, retry and work switching in Chromium
+        run: |
+          set -euo pipefail
+          npm run --workspace @decepticon/desktop dev -- --port 4173 --strictPort >"$RUNNER_TEMP/intake-vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS -o /dev/null http://127.0.0.1:4173/intake-regression.html; then break; fi
+            if [[ $attempt == 30 ]]; then cat "$RUNNER_TEMP/intake-vite.log"; exit 1; fi
+            sleep 1
+          done
+          google-chrome --headless --disable-dev-shm-usage --disable-background-networking \
+            --user-data-dir="$RUNNER_TEMP/intake-chromium" --virtual-time-budget=20000 --dump-dom \
+            http://127.0.0.1:4173/intake-regression.html >"$RUNNER_TEMP/intake-result.html"
+          grep -m1 'id="result"' "$RUNNER_TEMP/intake-result.html"
+          grep -q 'id="result" data-status="pass"' "$RUNNER_TEMP/intake-result.html"
+
+  package:
+    name: Windows Tauri package (exact commit)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha }}
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '4'
+      RUSTUP_TOOLCHAIN: '1.100'
+    steps:
+      - name: Validate requested commit
+        shell: pwsh
+        run: |
+          if ($env:TARGET_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'target_sha must be a full lowercase commit SHA'
+          }
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - name: Confirm checkout identity
+        shell: pwsh
+        run: |
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:TARGET_SHA) {
+            throw "checkout does not match requested commit: $actual"
+          }
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100 --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed' }
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '22'
+      - name: Install locked renderer dependencies
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+      - name: Build native Work service and Tauri NSIS preview
+        shell: pwsh
+        run: |
+          ./scripts/desktop/package-windows.ps1 -Preview -TargetDir "$env:RUNNER_TEMP/decepticon-target"
+          if ($LASTEXITCODE -ne 0) { throw 'Native desktop package failed' }
+      - name: Exercise native Work host against packaged service
+        shell: pwsh
+        env:
+          DECEPTICON_DESKTOP_WORK_SERVER: ${{ runner.temp }}/decepticon-target/debug/work_server.exe
+        run: |
+          cargo +1.100 test --locked --manifest-path clients/desktop/src-tauri/Cargo.toml work::tests::native_work_host_attaches_to_existing_service -- --exact --nocapture 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/native-host-test.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Native Work host integration failed' }
+          if (!(Select-String -Path "$env:RUNNER_TEMP/native-host-test.log" -SimpleMatch 'test result: ok. 1 passed; 0 failed' -Quiet)) {
+            throw 'Native Work host integration did not run exactly one passing test'
+          }
+      - name: Record built installer
+        shell: pwsh
+        run: |
+          $items = Get-ChildItem "$env:RUNNER_TEMP/decepticon-target/debug/bundle/nsis" -Filter '*.exe' -File
+          if ($items.Count -ne 1) { throw "Expected one NSIS installer, found $($items.Count)" }
+          $item = $items[0]
+          $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Installer: $($item.FullName)"
+          Write-Host "SHA256: $hash"
+          "installer=$($item.Name)`nsha256=$hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: decepticon-desktop-windows-preview
+          path: ${{ runner.temp }}/decepticon-target/debug/bundle/nsis/*.exe
+          if-no-files-found: error

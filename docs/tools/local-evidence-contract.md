@@ -77,3 +77,98 @@ SARIF/KG documents, discover an entire directory tree, or promote findings.
 This is an opt-in public reporting contract; agent execution and existing report
 exporters are not wired to it. Future Blue Cell/report consumers can reuse the
 structured references without treating authored metadata as trusted telemetry.
+
+## Share a reviewed evidence pack
+
+The local pack utility is separate from the engagement exporter and the
+evidence-reference validator. Stop all writers to the workspace before
+reviewing or exporting. `--workspace-stopped` records your acknowledgement;
+the utility cannot determine whether other processes are running. Use Python
+3.13+ on Linux/WSL and physical paths (no symlink components).
+
+Review only the workspace-relative files you intend to share:
+
+```sh
+python3 scripts/evidence_pack.py review ~/.decepticon/workspace/example \
+  findings/FIND-001.md findings/evidence/FIND-001-sanitized.txt \
+  --workspace-stopped
+```
+
+Review lists each selected filename, its byte count and SHA-256, the total
+count and size, and a `sha256` for the exact proposed ZIP. It writes no pack
+and does not print artifact contents. Inspect the selected names and contents
+locally for credentials, personal data, internal identifiers and customer
+material. Nothing is scanned or automatically redacted. To redact, prepare
+a separate sanitized copy and explicitly select it instead of the original.
+Confirm that the sanitized report itself does not disclose sensitive filenames
+or references.
+
+Only explicit regular files under `findings/`, `report/`, `evidence/`,
+`recon/evidence/` or `exploit/evidence/` can be selected. The utility does not
+walk directories or follow pointers, links, or other document contents. For
+portable archive names, selections use ASCII letters, digits, `_`, `-`, `.`
+and `/`; hidden names, trailing dots, Windows device names and case collisions
+are rejected. Symlinks, hard-linked files and special files are refused. A pack
+can contain at most 256 selected files and 512 MiB of artifact data.
+
+If the selection is safe to share, pass the digest from the completed review:
+
+```sh
+python3 scripts/evidence_pack.py export ~/.decepticon/workspace/example ./share.zip \
+  findings/FIND-001.md findings/evidence/FIND-001-sanitized.txt \
+  --workspace-stopped --accept-sha256 "$REVIEWED_SHA256"
+```
+
+Export aborts if any of the proposed ZIP bytes differ from the reviewed
+digest. It never writes into the workspace. Use a trusted existing destination
+directory outside the workspace, on a filesystem that supports hard links and
+Unix permissions. The ZIP is owner-only and never overwrites an existing
+destination. It is not encrypted. A forced stop can leave an owner-only
+`.evidence-pack-*.tmp` file in the destination directory; remove it when the
+export is no longer running.
+
+The ZIP contains an offline `INDEX.md`, a `SHA256SUMS` manifest covering the
+index and each selected artifact, and the original selected bytes under
+`artifacts/`. Verify it locally before sharing or inspecting its contents:
+
+```sh
+python3 scripts/evidence_pack.py verify ./share.zip --expect-sha256 "$REVIEWED_SHA256"
+```
+
+Verification does not extract files, render content, or fetch URLs. Without
+`--expect-sha256`, it checks internal integrity only: someone can replace a
+pack with a different internally consistent one. To check it against what was
+reviewed, obtain the reviewed ZIP digest from the sender through a trusted
+channel. Even a verified pack contains untrusted data; do not open artifacts as
+active content.
+
+### View one artifact offline
+
+Generate a private HTML preview from an existing pack:
+
+```sh
+python3 scripts/evidence_pack.py view ./share.zip ./preview.html findings/FIND-001.md \
+  --expect-sha256 "$REVIEWED_SHA256"
+```
+
+The viewer verifies the pack before producing a page with its index and one
+explicitly selected UTF-8 text artifact, up to 64 KiB. It does not render the
+artifact as markup, start a server, or load remote resources. The owner-only
+output is a new copy of the selected content: inspect it locally and share it
+only if you intend to share those bytes.
+
+### Pin a pack to a reviewed revision
+
+After reviewing the finding revision and pack, pass both reviewed SHA-256
+digests to `scripts/evidence_review.py create PACK REVISION RECEIPT
+--expect-pack-sha256 HASH --expect-revision-sha256 HASH`. The receipt stores
+digests, not paths or contents. Keep it somewhere trusted; it is not signed.
+`status RECEIPT PACK REVISION` verifies the pack and distinguishes an unchanged
+revision from changed or missing content. A changed revision requires a new
+review before reusing the old pack.
+
+A capture outside the reviewed pack may be registered at creation with
+`--disposable-capture FILE --expires YYYY-MM-DD`. Use
+`preview-expiry RECEIPT PACK CAPTURE --as-of YYYY-MM-DD` to see whether that
+exact capture is eligible for cleanup. The preview never removes anything or
+expires the reviewed pack.

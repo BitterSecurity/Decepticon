@@ -1,7 +1,7 @@
-//! Host-owned engagement identity and first-message persistence.
+//! Host-owned engagement identity, intake, RoE approval, and publication state.
 //!
-//! The index is outside every sandbox-mounted workspace. This module does not
-//! approve scope, admit execution, or create a sandbox.
+//! The index is outside every sandbox-mounted workspace. Execution admission
+//! and sandbox creation remain separate boundaries.
 
 #[cfg(windows)]
 use std::sync::Arc;
@@ -18,13 +18,41 @@ use sqlx::{
 };
 use uuid::Uuid;
 
+mod execution_intent;
 mod migration;
 pub mod provisioning;
+mod quantum_run;
+mod quantum_saver;
+mod roe;
 mod server_lease;
 mod transition;
 #[cfg(windows)]
-mod windows_security;
+pub(crate) mod windows_security;
 
+pub use execution_intent::{
+    BoundSandboxAuthorization, ExecutionIntent, PinnedSandboxImage, RuntimeAttachError,
+    RuntimeConflict, RuntimeMissing, SandboxAttentionReason, SandboxBinding, SandboxBindingInput,
+    SandboxReconciliation, SandboxReconciliationClaim, SandboxReconciliationClaimOutcome,
+    SandboxReconciliationState, StartExecution,
+};
+pub use quantum_run::{
+    AttemptClaim, CancelReason, CancelRequestedAttempt, ClaimDecision, ClaimOperation,
+    DispatchedAttempt, EventPage, ObservationDecision, PendingQuantumDispatch, ProcessInstanceId,
+    QuantumAttempt, QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState,
+    QuantumCheckpointReceipt, QuantumDispatchResolution, QuantumEvent, QuantumEventKind,
+    QuantumObservation, QuantumRun, QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport,
+    RunGraphPin, RunRequestId, Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome,
+    VerifiedNonCancelledOutcome,
+};
+pub use quantum_saver::{
+    ActiveQuantumSaver, AttestedQuantumAttempt, AttestedQuantumCheckpoint,
+    PendingQuantumAttestation, PendingVerifiedResumeDispatch, PreparedQuantumSaver,
+    QuantumCheckpointSelection, VerifiedResumeCheckpoint, VerifiedResumeClaimDecision,
+    VerifiedResumeDispatchResolution,
+};
+pub use roe::{
+    ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
+};
 pub use server_lease::WorkServerLease;
 
 const MAX_REQUEST_ID_BYTES: usize = 128;
@@ -39,11 +67,13 @@ pub enum WorkStoreError {
     Io(std::io::Error),
     Database(sqlx::Error),
     InvalidInput(&'static str),
+    InvalidProposal(String),
     UnsafePath(PathBuf),
     RequestConflict,
     InvalidStoredState(String),
     UnsupportedSchema(i64),
     UnsupportedPublication,
+    AuthorizationNotLive,
     NeedsAttention,
     ServerAlreadyRunning,
 }
@@ -54,6 +84,7 @@ impl fmt::Display for WorkStoreError {
             Self::Io(err) => write!(f, "work store filesystem error: {err}"),
             Self::Database(err) => write!(f, "work store database error: {err}"),
             Self::InvalidInput(reason) => write!(f, "invalid work input: {reason}"),
+            Self::InvalidProposal(reason) => write!(f, "invalid RoE proposal: {reason}"),
             Self::UnsafePath(path) => write!(f, "unsafe work store path: {}", path.display()),
             Self::RequestConflict => write!(f, "client request ID already has different content"),
             Self::InvalidStoredState(state) => write!(f, "invalid stored work state: {state}"),
@@ -63,6 +94,7 @@ impl fmt::Display for WorkStoreError {
             Self::UnsupportedPublication => {
                 write!(f, "work path publication is unsupported on this host")
             }
+            Self::AuthorizationNotLive => write!(f, "execution authorization is not live"),
             Self::NeedsAttention => write!(f, "work path conflict requires operator attention"),
             Self::ServerAlreadyRunning => write!(f, "work service already runs for this home"),
         }
@@ -117,6 +149,8 @@ impl FromStr for WorkId {
 pub enum WorkState {
     Provisioning,
     Interviewing,
+    ApprovalPending,
+    Approved,
     NeedsAttention,
 }
 
@@ -125,6 +159,8 @@ impl WorkState {
         match self {
             Self::Provisioning => "provisioning",
             Self::Interviewing => "interviewing",
+            Self::ApprovalPending => "approval_pending",
+            Self::Approved => "approved",
             Self::NeedsAttention => "needs_attention",
         }
     }
@@ -133,6 +169,8 @@ impl WorkState {
         match value {
             "provisioning" => Ok(Self::Provisioning),
             "interviewing" => Ok(Self::Interviewing),
+            "approval_pending" => Ok(Self::ApprovalPending),
+            "approved" => Ok(Self::Approved),
             "needs_attention" => Ok(Self::NeedsAttention),
             _ => Err(WorkStoreError::InvalidStoredState(value.to_owned())),
         }
@@ -166,6 +204,20 @@ pub struct IntakeTurn {
     pub assistant_content: Option<String>,
     pub state: String,
     pub created_at: String,
+}
+
+/// Unsent composer state; this does not create or update a timeline turn.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkDraft {
+    pub content: String,
+    pub request_id: Option<String>,
+    pub revision: i64,
+}
+
+pub enum DraftSave {
+    Saved(i64),
+    Missing,
+    Conflict(i64),
 }
 
 /// Only the workspace path may later be mapped into an engagement sandbox.
@@ -246,11 +298,15 @@ impl WorkStore {
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
             .busy_timeout(Duration::from_secs(5));
+        // WAL initialization needs an exclusive lock that SQLite's busy timeout
+        // cannot wait on. Serialize connection setup across local processes.
+        let init_lock = server_lease::acquire_init(&home).await?;
         migration::migrate(&options).await?;
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect_with(options.foreign_keys(true))
             .await?;
+        drop(init_lock);
         #[cfg(not(windows))]
         protect_file(&database)?;
         Ok(Self {
@@ -442,6 +498,29 @@ impl WorkStore {
         if work_state != WorkState::Interviewing.as_str() {
             return Err(WorkStoreError::NeedsAttention);
         }
+        let existing = sqlx::query(
+            "SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, created_at \
+             FROM intake_turns WHERE work_id = ? AND client_request_id = ?",
+        )
+        .bind(work_id.as_str())
+        .bind(client_request_id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        if let Some(row) = existing {
+            if row.try_get::<String, _>("user_content")? != content {
+                return Err(WorkStoreError::RequestConflict);
+            }
+            return Ok(Some(intake_turn_from_row(&row)?));
+        }
+        let blocked: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM intake_turns WHERE work_id = ? AND state IN ('uncertain', 'blocked')",
+        )
+        .bind(work_id.as_str())
+        .fetch_one(&mut *transaction)
+        .await?;
+        if blocked != 0 {
+            return Err(WorkStoreError::NeedsAttention);
+        }
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query(
             "INSERT INTO intake_turns (id, work_id, client_request_id, user_content, state, created_at, updated_at) \
@@ -497,6 +576,275 @@ impl WorkStore {
             .map(intake_turn_from_row)
             .collect::<Result<Vec<_>>>()
             .map(Some)
+    }
+
+    /// Return an empty composer for known works that have no saved draft.
+    pub async fn draft(&self, work_id: &WorkId) -> Result<Option<WorkDraft>> {
+        let row = sqlx::query(
+            "SELECT COALESCE(d.content, '') AS content, d.request_id, \
+             COALESCE(d.revision, 0) AS revision \
+             FROM works w LEFT JOIN work_drafts d ON d.work_id = w.id WHERE w.id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|row| {
+            Ok(WorkDraft {
+                content: row.try_get("content")?,
+                request_id: row.try_get("request_id")?,
+                revision: row.try_get("revision")?,
+            })
+        })
+        .transpose()
+    }
+
+    /// Replace the unsent composer only if its revision is still current.
+    /// The optional request ID lets the client retry an interrupted send.
+    pub async fn save_draft(
+        &self,
+        work_id: &WorkId,
+        content: &str,
+        request_id: Option<&str>,
+        expected_revision: i64,
+    ) -> Result<DraftSave> {
+        if expected_revision < 0 {
+            return Err(WorkStoreError::InvalidInput("invalid draft revision"));
+        }
+        if content.len() > MAX_MESSAGE_BYTES {
+            return Err(WorkStoreError::InvalidInput(
+                "draft must be at most 1048576 bytes",
+            ));
+        }
+        if let Some(id) = request_id {
+            validate_request_id(id)?;
+            if content.trim().is_empty() {
+                return Err(WorkStoreError::InvalidInput(
+                    "blank draft cannot have a request ID",
+                ));
+            }
+        }
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let current: Option<i64> = sqlx::query_scalar(
+            "SELECT COALESCE(d.revision, 0) \
+             FROM works w LEFT JOIN work_drafts d ON d.work_id = w.id WHERE w.id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(current) = current else {
+            return Ok(DraftSave::Missing);
+        };
+        if current != expected_revision {
+            return Ok(DraftSave::Conflict(current));
+        }
+        let revision = current
+            .checked_add(1)
+            .ok_or_else(|| WorkStoreError::InvalidStoredState("draft revision exhausted".into()))?;
+        sqlx::query(
+            "INSERT INTO work_drafts (work_id, content, request_id, revision) VALUES (?, ?, ?, ?) \
+             ON CONFLICT(work_id) DO UPDATE SET content = excluded.content, \
+             request_id = excluded.request_id, revision = excluded.revision",
+        )
+        .bind(work_id.as_str())
+        .bind(content)
+        .bind(request_id)
+        .bind(revision)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(DraftSave::Saved(revision))
+    }
+
+    /// Claim one pending turn before invoking the tool-free intake graph.
+    /// A claimed turn is never replayed automatically after interruption.
+    pub async fn claim_intake_turn(
+        &self,
+        work_id: &WorkId,
+        model_route: &str,
+    ) -> Result<Option<IntakeTurn>> {
+        if model_route.trim().is_empty() || model_route.len() > 256 {
+            return Err(WorkStoreError::InvalidInput("invalid intake model route"));
+        }
+        let mut transaction = self.pool.begin().await?;
+        let state: Option<String> = sqlx::query_scalar("SELECT state FROM works WHERE id = ?")
+            .bind(work_id.as_str())
+            .fetch_optional(&mut *transaction)
+            .await?;
+        if state.as_deref() != Some(WorkState::Interviewing.as_str()) {
+            return Ok(None);
+        }
+        let blocked: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM intake_turns WHERE work_id = ? AND state IN ('running', 'uncertain', 'blocked')",
+        )
+        .bind(work_id.as_str())
+        .fetch_one(&mut *transaction)
+        .await?;
+        if blocked != 0 {
+            return Ok(None);
+        }
+        let row = sqlx::query(
+            "SELECT sequence, id, work_id, client_request_id, user_content, assistant_content, state, created_at \
+             FROM intake_turns WHERE work_id = ? AND state = 'pending' ORDER BY sequence LIMIT 1",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let turn = intake_turn_from_row(&row)?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO intake_conversations \
+             (work_id, conversation_id, graph_id, workflow_revision, initial_model_route, created_at) \
+             VALUES (?, ?, 'decepticon_intake', 'intake-v1', ?, ?)",
+        )
+        .bind(work_id.as_str())
+        .bind(Uuid::new_v4().to_string())
+        .bind(model_route)
+        .bind(chrono::Utc::now().to_rfc3339())
+        .execute(&mut *transaction)
+        .await?;
+        let binding = sqlx::query(
+            "SELECT graph_id, workflow_revision FROM intake_conversations WHERE work_id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_one(&mut *transaction)
+        .await?;
+        if binding.try_get::<String, _>("graph_id")? != "decepticon_intake"
+            || binding.try_get::<String, _>("workflow_revision")? != "intake-v1"
+        {
+            return Err(WorkStoreError::InvalidStoredState(
+                "intake purpose or workflow changed".into(),
+            ));
+        }
+        let changed = sqlx::query(
+            "UPDATE intake_turns SET state = 'running', model_route = ?, updated_at = ? \
+             WHERE id = ? AND work_id = ? AND state = 'pending'",
+        )
+        .bind(model_route)
+        .bind(chrono::Utc::now().to_rfc3339())
+        .bind(&turn.id)
+        .bind(work_id.as_str())
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Ok(None);
+        }
+        transaction.commit().await?;
+        Ok(Some(IntakeTurn {
+            state: "running".into(),
+            ..turn
+        }))
+    }
+
+    pub async fn complete_intake_turn(&self, turn: &IntakeTurn, reply: &str) -> Result<()> {
+        validate_message(reply)?;
+        let changed = sqlx::query(
+            "UPDATE intake_turns SET assistant_content = ?, state = 'completed', updated_at = ? \
+             WHERE id = ? AND work_id = ? AND state = 'running' AND assistant_content IS NULL",
+        )
+        .bind(reply)
+        .bind(chrono::Utc::now().to_rfc3339())
+        .bind(&turn.id)
+        .bind(turn.work_id.as_str())
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        if changed != 1 {
+            return Err(WorkStoreError::InvalidStoredState(
+                "intake turn was not claimable".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub async fn mark_interrupted_intake(&self) -> Result<()> {
+        sqlx::query(
+            "UPDATE intake_turns SET state = 'uncertain', updated_at = ? WHERE state = 'running'",
+        )
+        .bind(chrono::Utc::now().to_rfc3339())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn fail_intake_turn(&self, turn: &IntakeTurn) -> Result<()> {
+        sqlx::query(
+            "UPDATE intake_turns SET state = 'uncertain', updated_at = ? WHERE id = ? AND work_id = ? AND state = 'running'",
+        )
+        .bind(chrono::Utc::now().to_rfc3339())
+        .bind(&turn.id)
+        .bind(turn.work_id.as_str())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn block_intake_turn(&self, turn: &IntakeTurn) -> Result<()> {
+        sqlx::query(
+            "UPDATE intake_turns SET state = 'blocked', updated_at = ? WHERE id = ? AND work_id = ? AND state = 'running'",
+        )
+        .bind(chrono::Utc::now().to_rfc3339())
+        .bind(&turn.id)
+        .bind(turn.work_id.as_str())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn pending_intake_works(&self) -> Result<Vec<WorkId>> {
+        let rows = sqlx::query(
+            "SELECT DISTINCT t.work_id FROM intake_turns t JOIN works w ON w.id = t.work_id \
+             WHERE t.state = 'pending' AND w.state = 'interviewing' \
+             AND NOT EXISTS (SELECT 1 FROM intake_turns x WHERE x.work_id = t.work_id \
+                 AND x.state IN ('running', 'uncertain', 'blocked'))",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|row| row.try_get::<String, _>("work_id")?.parse())
+            .collect()
+    }
+
+    /// Return a complete bounded transcript; never silently truncate scope.
+    pub async fn intake_context(&self, turn: &IntakeTurn) -> Result<Vec<(String, String)>> {
+        let rows = sqlx::query(
+            "SELECT user_content, assistant_content, state FROM intake_turns \
+             WHERE work_id = ? AND sequence <= ? ORDER BY sequence LIMIT 65",
+        )
+        .bind(turn.work_id.as_str())
+        .bind(turn.sequence)
+        .fetch_all(&self.pool)
+        .await?;
+        if rows.is_empty() || rows.len() > 64 {
+            return Err(WorkStoreError::InvalidStoredState(
+                "intake context exceeds 64 turns".into(),
+            ));
+        }
+        let mut messages = Vec::new();
+        let mut bytes = 0usize;
+        for (index, row) in rows.iter().enumerate() {
+            let user: String = row.try_get("user_content")?;
+            let assistant: Option<String> = row.try_get("assistant_content")?;
+            let state: String = row.try_get("state")?;
+            if index + 1 != rows.len() && (state != "completed" || assistant.is_none()) {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "prior intake turn is incomplete".into(),
+                ));
+            }
+            bytes += user.len() + assistant.as_ref().map_or(0, String::len);
+            if bytes > 2 * 1_048_576 {
+                return Err(WorkStoreError::InvalidStoredState(
+                    "intake context exceeds 2 MiB".into(),
+                ));
+            }
+            messages.push(("user".into(), user));
+            if let Some(assistant) = assistant {
+                messages.push(("assistant".into(), assistant));
+            }
+        }
+        Ok(messages)
     }
 
     /// Return paths for a registered work. Neither path is created or mounted

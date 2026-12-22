@@ -22,8 +22,8 @@ vi.mock("@langchain/langgraph-sdk", () => ({
   Client: vi.fn(function Client() { return mockState.client; }),
 }));
 
-vi.mock("../utils/threadStore.js", () => ({
-  saveThread: vi.fn(async () => {}),
+vi.mock("../utils/threadStore.js", async importOriginal => ({
+  threadMetadata: (await importOriginal<typeof import("../utils/threadStore.js")>()).threadMetadata,
   touchThread: vi.fn(async () => {}),
   loadThreadByIndex: vi.fn(async () => null),
   listThreads: vi.fn(async () => []),
@@ -233,6 +233,9 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     // Then thread creation happens again without deleting the saved thread
     expect(client.threads.create).toHaveBeenCalledTimes(2);
+    expect(client.threads.create).toHaveBeenNthCalledWith(1, { metadata: expect.objectContaining({
+      engagement_name: "eng-abc", workspace_path: "/tmp/ws", assistantId: "soundwave", title: "first conversation",
+    }) });
   });
 
   it("starts in Red when no assistant override is configured", async () => {
@@ -503,6 +506,32 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.activeQuestion?.sourceId).toBe("restore-q");
     expect(result.current.runState).toBe("paused");
     expect(result.current.events.map(event => event.content)).toEqual(["previous request", "previous answer"]);
+  });
+
+  it("does not reinstate a restored question when its tool body replays on answer", async () => {
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-plan");
+    const client = mockState.client;
+    if (!client) throw new TypeError("Missing fixture");
+    client.threads.getState
+      .mockResolvedValueOnce({
+        values: { messages: [] },
+        tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: "saved-question", question: "Continue?" } }] }],
+      })
+      .mockResolvedValueOnce({ values: { messages: [] } });
+    client.runs.stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "ask_user_question", id: "saved-question", question: "Continue?" } },
+      { event: "values", data: { messages: [{ type: "ai", content: "Completed" }] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.activeQuestion?.sourceId).toBe("saved-question");
+
+    act(() => result.current.answerQuestion("Continue"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+
+    expect(result.current.activeQuestion).toBeNull();
+    expect(result.current.runState).toBe("idle");
+    expect(result.current.events.some(event => event.content === "Completed")).toBe(true);
   });
 
   it("restores an intake conversation and continues without Red approval or execution config", async () => {

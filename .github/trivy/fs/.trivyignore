@@ -1,0 +1,6 @@
+# 2026-12-17: Trivy reports CVE-2026-61732 (GHSA-g5f9-3xfg-p9mf) for
+# decepticon, decepticon-core, and decepticon-sdk because editable uv.lock
+# members use placeholder version 0.0.0. The advisory fix, PR #715, is already
+# merged in the current middleware. Remove this entry when the lockfile has
+# versions >= 1.1.17 or Trivy no longer flags the editable members; rescan then.
+CVE-2026-61732

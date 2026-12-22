@@ -24,6 +24,13 @@ fn main() {
     let args = match Args::try_parse() {
         Ok(args) => args,
         Err(error) => {
+            if matches!(
+                error.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            ) {
+                error.print().expect("write scanner help");
+                return;
+            }
             println!("{}", json!({"error": error.to_string()}));
             std::process::exit(2);
         }

@@ -2,14 +2,11 @@
 
 ## Supported Versions
 
-Security updates are provided for the current release line only. The latest
-release is **v1.4.4**, so the **v1.4.x** line is actively supported. Older
-lines no longer receive security fixes.
-
-| Version | Supported          |
-|---------|--------------------|
-| v1.4.x  | :white_check_mark: |
-| < v1.4  | :x:                |
+Security updates are provided for the release line of the
+[latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest).
+Older release lines do not receive security fixes. Drafts, prereleases and
+`main` are not final releases; a fix on `main` does not update an installed
+version.
 
 ## Reporting a Vulnerability
 

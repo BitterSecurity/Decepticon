@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from decepticon.middleware.tool_call_ids import (
     ToolCallIdSanitizingMiddleware,
+    repair_tool_message_pairs,
     sanitize_tool_call_ids,
 )
 
@@ -78,6 +79,54 @@ class TestSanitizeToolCallIds:
         assert tool_message.tool_call_id == tool_call_id
         with pytest.raises(ValidationError):
             ToolMessage(content="ok", tool_call_id=None)
+
+
+class TestRepairToolMessagePairs:
+    def test_drops_orphaned_tool_result_after_compaction(self) -> None:
+        orphan = ToolMessage(content="result", tool_call_id="call_missing")
+        human = HumanMessage(content="next turn")
+        repaired, changed = repair_tool_message_pairs([orphan, human])
+        assert changed is True
+        assert repaired == [human]
+
+    def test_keeps_valid_tool_call_pair(self) -> None:
+        ai = _ai_with_tool_calls(_tc("bash", "call_1"))
+        result = ToolMessage(content="ok", tool_call_id="call_1")
+        human = HumanMessage(content="hi")
+        repaired, changed = repair_tool_message_pairs([human, ai, result])
+        assert changed is False
+        assert repaired == [human, ai, result]
+
+    def test_drops_only_orphans_and_preserves_order(self) -> None:
+        human = HumanMessage(content="hi")
+        ai = _ai_with_tool_calls(_tc("bash", "call_1"))
+        valid = ToolMessage(content="ok", tool_call_id="call_1")
+        orphan = ToolMessage(content="stale", tool_call_id="call_old")
+        repaired, changed = repair_tool_message_pairs([human, ai, valid, orphan])
+        assert changed is True
+        assert repaired == [human, ai, valid]
+
+    def test_wrap_model_call_repairs_request_before_handler(self) -> None:
+        middleware = ToolCallIdSanitizingMiddleware()
+        seen: list[list[Any]] = []
+
+        class Request:
+            def __init__(self, messages: list[Any]) -> None:
+                self.messages = messages
+
+            def override(self, *, messages: list[Any]) -> "Request":
+                return Request(messages)
+
+        human = HumanMessage(content="next")
+        orphan = ToolMessage(content="stale", tool_call_id="call_old")
+        request = Request([human, orphan])
+
+        def handler(req: Request) -> AIMessage:
+            seen.append(req.messages)
+            return AIMessage(content="done")
+
+        middleware.wrap_model_call(request, handler)
+        assert seen == [[human]]
 
 
 class TestMiddlewareHooks:

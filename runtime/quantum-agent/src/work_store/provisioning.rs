@@ -63,6 +63,30 @@ pub struct PreparedWorkPaths {
 }
 
 impl PreparedWorkPaths {
+    pub(super) fn verify_roe(&self, paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        #[cfg(any(target_os = "linux", windows))]
+        {
+            self.inner.verify_roe(paths, bytes)
+        }
+        #[cfg(not(any(target_os = "linux", windows)))]
+        {
+            let _ = (paths, bytes);
+            Err(WorkStoreError::UnsupportedPublication)
+        }
+    }
+
+    pub(super) fn publish_roe(&self, paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        #[cfg(any(target_os = "linux", windows))]
+        {
+            self.inner.publish_roe(paths, bytes)
+        }
+        #[cfg(not(any(target_os = "linux", windows)))]
+        {
+            let _ = (paths, bytes);
+            Err(WorkStoreError::UnsupportedPublication)
+        }
+    }
+
     pub fn recheck(&self, home: &Path, paths: &WorkPaths, id: &WorkId, nonce: &str) -> Result<()> {
         validate_paths(home, paths, id)?;
         #[cfg(any(target_os = "linux", windows))]

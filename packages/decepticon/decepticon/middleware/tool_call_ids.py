@@ -27,7 +27,7 @@ import uuid
 from typing import Any, override
 
 from deepagents.middleware.patch_tool_calls import PatchToolCallsMiddleware
-from langchain_core.messages import AIMessage, AnyMessage, RemoveMessage
+from langchain_core.messages import AIMessage, AnyMessage, RemoveMessage, ToolMessage
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 
 logger = logging.getLogger(__name__)
@@ -73,6 +73,67 @@ def sanitize_tool_call_ids(
     return sanitized, changed
 
 
+def repair_tool_message_pairs(
+    messages: list[AnyMessage],
+) -> tuple[list[AnyMessage], bool]:
+    """Return ``(messages, changed)`` without orphaned ``tool_result`` blocks.
+
+    A compaction or history-trimming step can drop an assistant message
+    carrying ``tool_use`` while preserving its later ``tool_result``. Anthropic
+    rejects that history with HTTP 400 (``unexpected tool_use_id``); other
+    providers fail similarly. Drop only the orphaned ``ToolMessage`` objects
+    whose ``tool_call_id`` was not declared by a preceding AI message. Valid
+    pairs pass through untouched.
+    """
+    declared: set[str] = set()
+    repaired: list[AnyMessage] = []
+    dropped = 0
+    for msg in messages:
+        if isinstance(msg, AIMessage):
+            for tc in msg.tool_calls:
+                if tc.get("id"):
+                    declared.add(tc["id"])
+            if isinstance(msg.content, list):
+                for block in msg.content:
+                    if (
+                        isinstance(block, dict)
+                        and block.get("type") == "tool_use"
+                        and isinstance(block.get("id"), str)
+                        and block["id"]
+                    ):
+                        declared.add(block["id"])
+            repaired.append(msg)
+        elif isinstance(msg, ToolMessage):
+            if msg.tool_call_id and msg.tool_call_id in declared:
+                repaired.append(msg)
+            else:
+                dropped += 1
+        else:
+            repaired.append(msg)
+    if dropped:
+        logger.warning(
+            "dropped %d orphaned tool result(s) before model dispatch",
+            dropped,
+        )
+    return repaired, dropped > 0
+
+
+def _repair_request(request: Any) -> Any:
+    """Sanitize request ids and repair orphan tool results before dispatch."""
+    if request is None:
+        return request
+    messages = getattr(request, "messages", None)
+    if not messages:
+        return request
+    sanitized, id_changed = sanitize_tool_call_ids(list(messages))
+    repaired, pair_changed = repair_tool_message_pairs(sanitized)
+    if not id_changed and not pair_changed:
+        return request
+    if hasattr(request, "override"):
+        return request.override(messages=repaired)
+    return request
+
+
 def _sanitize_response(response: Any) -> Any:
     """Sanitize tool-call ids inside a ``wrap_model_call`` response.
 
@@ -104,14 +165,16 @@ class ToolCallIdSanitizingMiddleware(PatchToolCallsMiddleware):
     @override
     def before_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
         messages = list(state.get("messages") or []) if hasattr(state, "get") else []
-        sanitized, changed = sanitize_tool_call_ids(messages)
-        effective_state = {**state, "messages": sanitized} if changed else state
+        sanitized, id_changed = sanitize_tool_call_ids(messages)
+        repaired, pair_changed = repair_tool_message_pairs(sanitized)
+        changed = id_changed or pair_changed
+        effective_state = {**state, "messages": repaired} if changed else state
         patched = super().before_agent(effective_state, runtime)
         if patched is not None:
             return patched
         if changed:
             return {
-                "messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES), *sanitized],
+                "messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES), *repaired],
             }
         return None
 
@@ -121,11 +184,15 @@ class ToolCallIdSanitizingMiddleware(PatchToolCallsMiddleware):
 
     @override
     def wrap_model_call(self, request: Any, handler: Any) -> Any:
-        return _sanitize_response(handler(request))
+        return _sanitize_response(handler(_repair_request(request)))
 
     @override
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
-        return _sanitize_response(await handler(request))
+        return _sanitize_response(await handler(_repair_request(request)))
 
 
-__all__ = ["ToolCallIdSanitizingMiddleware", "sanitize_tool_call_ids"]
+__all__ = [
+    "ToolCallIdSanitizingMiddleware",
+    "repair_tool_message_pairs",
+    "sanitize_tool_call_ids",
+]

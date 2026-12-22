@@ -6,13 +6,15 @@ import { readSessionDoctor } from "../commands/sessionDoctor.js";
 import { CLI_VERSION } from "../utils/version.js";
 import { claimLegacyThread, listThreads } from "../utils/threadStore.js";
 import { exportSession } from "../utils/exportSession.js";
-import { formatBlueNotificationDetails, type useBlueNotifications } from "./useBlueNotifications.js";
+import { readBlueSensorState } from "../commands/blue.js";
+import { reviewBlueInbox } from "../commands/blueInbox.js";
+import type { BlueReviewState } from "./useBlueNotifications.js";
 import type { useAgent } from "./useAgent.js";
 import type { ServiceStatus } from "./useServiceStatus.js";
 
 interface Props {
   readonly agent: ReturnType<typeof useAgent>;
-  readonly blue: ReturnType<typeof useBlueNotifications>;
+  readonly blue: BlueReviewState;
   readonly connection: ServiceStatus;
   readonly onSessionSelected: () => void;
 }
@@ -21,6 +23,8 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
   const [picker, setPicker] = useState<ChoicePickerRequest | null>(null);
   const currentAgent = useRef(agent);
   currentAgent.current = agent;
+  const currentBlue = useRef(blue);
+  currentBlue.current = blue;
   const openSessions = useCallback(async (scope: "current" | "all" | "legacy" = "current") => {
     if (agent.runState !== "idle" && agent.runState !== "paused") {
       agent.addSystemEvent("Pause or finish the active run before switching sessions. Send a follow-up message to continue a paused conversation.");
@@ -130,23 +134,16 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
             },
           }); return;
         }
-        case "alerts": {
-          const show = (id: string) => {
-            const details = blue.getDetails(id);
-            agent.addSystemEvent(details.length ? details.map(formatBlueNotificationDetails).join("\n\n") : "No retained details for that incident. /blue incidents queries the monitor's stored incidents.");
-          };
-          if (args.trim()) { show(args.trim()); return; }
-          const latest = new Map(blue.notifications.map((entry) => [entry.payload.id, entry]));
-          if (!latest.size) { agent.addSystemEvent("No retained Blue notifications. /blue status checks the sensor and monitor."); return; }
-          blue.acknowledge();
-          setPicker({ title: "Blue incidents · select for full evidence and investigation",
-            options: Array.from(latest.values()).reverse().map((entry) => ({ value: entry.payload.id,
-              label: `${(entry.payload.severity || entry.kind).toUpperCase()} · ${entry.payload.rule_id || entry.kind}`,
-              description: `${entry.payload.id} · event ${entry.seq}` })), onSelect: show }); return;
+        case "alerts":
+        case "blue-inbox": {
+          const command = name === "alerts" ? `inbox ${args}` : args;
+          const sensor = /^inbox(?:\s|$)/.test(command) ? await readBlueSensorState() : undefined;
+          reviewBlueInbox(command, { blue: currentBlue.current, sensor, addSystemEvent: agent.addSystemEvent, openPicker: setPicker });
+          return;
         }
       }
     } catch (error: unknown) {
-      agent.addSystemEvent(`/${name}: ${error instanceof Error ? error.message : "Unable to complete the command."}`);
+      agent.addSystemEvent(`/${name === "blue-inbox" ? "blue" : name}: ${error instanceof Error ? error.message : "Unable to complete the command."}`);
     }
   }, [agent, blue, connection, openSessions]);
   return { picker, setPicker, openSessions, runLocalCommand };

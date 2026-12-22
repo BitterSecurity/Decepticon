@@ -199,6 +199,14 @@ fn cli_emits_json_and_rejects_zero_resource_limits() {
 }
 
 #[test]
+fn cli_help_is_a_successful_image_smoke_check() {
+    let binary = env!("CARGO_BIN_EXE_decepticon-sandbox-scanner");
+    let help = Command::new(binary).arg("--help").output().unwrap();
+    assert!(help.status.success());
+    assert!(String::from_utf8_lossy(&help.stdout).contains("Usage:"));
+}
+
+#[test]
 fn invalid_utf8_is_ignored_and_snippet_cap_counts_code_points() {
     let root = tempfile::tempdir().unwrap();
     let mut bytes = "é".repeat(410).into_bytes();

@@ -11,8 +11,33 @@ pub struct Assigned {
     pub issued: Vec<(usize, String)>,
 }
 
-fn resolve(reference: &Value, ids: &[String]) -> Result<String, String> {
+fn resolve(
+    reference: &Value,
+    ids: &[String],
+    existing_ids: &HashSet<String>,
+) -> Result<String, String> {
     if let Some(id) = reference.as_str() {
+        if existing_ids.contains(id) {
+            return Ok(id.into());
+        }
+        if id == "0"
+            || (!id.starts_with('0') && !id.is_empty() && id.bytes().all(|c| c.is_ascii_digit()))
+        {
+            let position = id.parse::<usize>().ok();
+            if let Some(position) = position.filter(|position| *position < ids.len()) {
+                return Ok(ids[position].clone());
+            }
+            return Err(format!(
+                "Objective position {id} is outside this DAG submission"
+            ));
+        }
+        let candidate = id.trim().trim_start_matches(['+', '-']);
+        if !candidate.is_empty() && candidate.bytes().all(|c| c.is_ascii_digit()) {
+            return Err(format!(
+                "Invalid objective position {}; use a zero-based decimal without signs, whitespace, or leading zeros",
+                py_repr(reference)
+            ));
+        }
         return Ok(id.into());
     }
     if reference.is_number()
@@ -73,7 +98,7 @@ pub fn assign_ids(
             .unwrap_or_default();
         let blocked_by = blocked_by
             .iter()
-            .map(|reference| resolve(reference, &ids))
+            .map(|reference| resolve(reference, &ids, existing_ids))
             .collect::<Result<Vec<_>, _>>()?;
         let any_of = any_of
             .iter()
@@ -82,7 +107,7 @@ pub fn assign_ids(
                     .as_array()
                     .ok_or_else(|| "any_of group must be an array".to_owned())?
                     .iter()
-                    .map(|reference| resolve(reference, &ids))
+                    .map(|reference| resolve(reference, &ids, existing_ids))
                     .collect::<Result<Vec<_>, _>>()
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -91,14 +116,17 @@ pub fn assign_ids(
         object.insert("blocked_by".into(), json!(blocked_by));
         object.insert("any_of".into(), json!(any_of));
         if let Some(parent) = original.get("parent_id").filter(|value| !value.is_null()) {
-            object.insert("parent_id".into(), json!(resolve(parent, &ids)?));
+            object.insert(
+                "parent_id".into(),
+                json!(resolve(parent, &ids, existing_ids)?),
+            );
         }
         resolved.push(row);
     }
     let mut resolved_facts = Vec::with_capacity(facts.len());
     for mut fact in facts {
         if let Some(reference) = fact.get("producer_id").cloned() {
-            let id = resolve(&reference, &ids)?;
+            let id = resolve(&reference, &ids, existing_ids)?;
             fact.as_object_mut()
                 .ok_or("fact must be an object")?
                 .insert("producer_id".into(), json!(id));

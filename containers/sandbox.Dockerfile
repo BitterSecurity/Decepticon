@@ -125,6 +125,15 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registr
     install -m 0755 /build/target/release/obscura /out/obscura; \
     /out/obscura --version
 
+FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS sandbox-scanner-build
+WORKDIR /build/scanner
+COPY runtime/sandbox-scanner/Cargo.toml runtime/sandbox-scanner/Cargo.lock ./
+COPY runtime/sandbox-scanner/src/ ./src/
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbox-scanner-cargo-registry \
+    --mount=type=cache,target=/build/target,sharing=locked,id=sandbox-scanner-target \
+    CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
+    install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner
+
 FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
 
 # Consolidated package install — one RUN layer to maximize cache hits
@@ -236,6 +245,10 @@ COPY --from=go-tools --chmod=0755 /out/gobuster /usr/local/bin/gobuster
 
 # Obscura browser provider (empty when INSTALL_OBSCURA=false).
 COPY --from=obscura-build /out/ /usr/local/bin/
+
+COPY --from=sandbox-scanner-build --chmod=0755 /out/decepticon-sandbox-scanner /usr/local/bin/decepticon-sandbox-scanner
+RUN test -x /usr/local/bin/decepticon-sandbox-scanner \
+    && /usr/local/bin/decepticon-sandbox-scanner --help >/dev/null
 
 # ── Tools NOT yet wired into apt-install ──
 # Deliberately deferred to follow-up PRs because they need either a

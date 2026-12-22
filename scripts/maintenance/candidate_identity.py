@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Verify downloaded candidate configuration and rendered default image identity."""
+
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+FILES = ("docker-compose.yml", "config/litellm.yaml", ".env.example")
+SERVICES = {
+    "litellm": "decepticon-litellm",
+    "sandbox": "decepticon-sandbox",
+    "langgraph": "decepticon-langgraph",
+    "time-window-resumer": "decepticon-langgraph",
+    "skillogy": "decepticon-skillogy",
+}
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify(root, record, rendered, tag, registry):
+    if not re.fullmatch(
+        r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-rc\.[1-9][0-9]*)?", tag
+    ):
+        raise ValueError("invalid tag")
+    lines = record.read_text().splitlines()
+    if lines.count(f"tag {tag}") != 1:
+        raise ValueError("candidate tag mismatch")
+    assets = []
+    images = {}
+    for line in lines:
+        if line.startswith("github "):
+            assets.append(json.loads(line[7:]))
+        elif line.startswith("image "):
+            _, digest, name = line.split()
+            if name in images or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                raise ValueError("invalid candidate image inventory")
+            images[name] = digest
+    manifest = root / "config-checksums.txt"
+    if assets.count(["config-checksums.txt", "sha256:" + sha(manifest)]) != 1:
+        raise ValueError("candidate manifest digest mismatch")
+    entries = {}
+    for line in manifest.read_text().splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64}) [ *](.+)", line)
+        if not match or match[2] not in FILES or match[2] in entries:
+            raise ValueError("invalid config manifest")
+        entries[match[2]] = match[1]
+    if set(entries) != set(FILES) or any(sha(root / name) != entries[name] for name in FILES):
+        raise ValueError("downloaded config checksum mismatch")
+    services = json.loads(rendered.read_text())["services"]
+    for service, name in SERVICES.items():
+        if service not in services or services[service].get("profiles"):
+            raise ValueError(f"missing default service {service}")
+        expected = f"{registry}/{name}:{tag[1:]}"
+        if services[service].get("image") != expected or name not in images:
+            raise ValueError(f"candidate image mismatch for {service}")
+    for service, definition in services.items():
+        image = definition.get("image", "")
+        if (
+            not definition.get("profiles")
+            and image.startswith(registry + "/decepticon-")
+            and service not in SERVICES
+        ):
+            raise ValueError(f"unexpected default project image: {service}")
+    print(
+        "Candidate downloaded configs and rendered default project image tags match candidate inventory; registry digests are verified separately by release-candidate.sh."
+    )
+
+
+if __name__ == "__main__":
+    try:
+        verify(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], sys.argv[5])
+    except (ValueError, KeyError, OSError, IndexError) as exc:
+        sys.exit(f"candidate identity: {exc}")

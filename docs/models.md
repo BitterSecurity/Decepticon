@@ -107,7 +107,7 @@ DECEPTICON_AUTH_CLAUDE_CODE=true
 # treated as "not configured" and silently dropped from the inventory.
 ANTHROPIC_API_KEY=sk-ant-...
 OPENAI_API_KEY=sk-...
-GEMINI_API_KEY=AIza...
+GEMINI_API_KEY=AIza...   # or an AI Studio auth key starting with AQ.
 MINIMAX_API_KEY=eyJ...
 DEEPSEEK_API_KEY=sk-...
 XAI_API_KEY=xai-...
@@ -349,7 +349,16 @@ startup so you can confirm what got picked up.
 
 ## Subscription OAuth Providers
 
-Use monthly subscriptions instead of per-token API billing. All providers use custom LiteLLM handlers that authenticate via OAuth/session tokens. ChatGPT in particular reads from the Codex CLI credential store (`~/.codex/auth.json`), so a host-side `codex login` flows into the running container without a rebuild.
+Use monthly subscriptions instead of per-token API billing. These LiteLLM
+handlers authenticate via OAuth/session tokens. ChatGPT reads the mounted
+Codex CLI credentials (`~/.codex/auth.json`). Re-logging in on the host does
+not guarantee that a running container sees an atomically replaced file.
+A replacement by the proxy may also fail on an individual file mount, so
+a refreshed token held in memory is not proof of persistence after restart.
+When the Claude credentials file is writable, refresh preserves its nested
+credential format and unrelated settings. A replacement or removal visible
+during refresh is not overwritten with the refresh result. This does not
+establish coordination with concurrent host writes or change bind mounts.
 
 | Subscription | AuthMethod | Models | Handler |
 |---|---|---|---|
@@ -372,3 +381,11 @@ DECEPTICON_AUTH_PERPLEXITY=true      # Perplexity Pro
 ```
 
 For full setup instructions including token extraction, see [Setup Guide](setup-guide.md).
+
+The [LiteLLM UID qualification workflow](../.github/workflows/litellm-uid-qualification.yml)
+checks the effective process UID, disposable PostgreSQL and Prisma startup,
+and synthetic file permissions and replacement behavior on Linux amd64 and
+arm64. For a reviewed non-root candidate, dispatch it with an immutable
+image digest or an exact source commit; a source build is not published.
+It does not contact OAuth providers, verify refresh or restart behavior, or
+change the runtime UID of the shipped image.

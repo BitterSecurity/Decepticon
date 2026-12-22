@@ -106,6 +106,75 @@ class Tier(StrEnum):
     LOW = "low"
 
 
+# ── Placeholder detection (shared semantics across Python/Go/TS/Rust) ────
+#
+# A stock .env ships placeholder values for every provider the user did
+# not select. "Configured" must therefore mean "a real value was chosen",
+# never merely "a non-empty string exists". The launcher template once
+# shipped LMSTUDIO_API_BASE as a real URL next to
+# LMSTUDIO_MODEL=your-lmstudio-model-here, so an unconfigured install
+# resolved to lm_studio/your-lmstudio-model-here and died on the first
+# LLM call. Every runtime-defined local provider now applies this same
+# predicate to its base/model/key values: an explicitly placeholder field
+# disqualifies the provider even when a sibling field looks real.
+
+_PLACEHOLDER_TOKENS: tuple[str, ...] = (
+    "placeholder",
+    "not-used",
+    "not_used",
+    "dummy",
+    "fake",
+    "example",
+    "changeme",
+    "replace-me",
+    "replace_me",
+)
+
+_PLACEHOLDER_LITERALS: frozenset[str] = frozenset({"", "none", "null", "-", "n/a", "na", "todo"})
+
+
+def is_placeholder_value(value: str | None) -> bool:
+    """Return True when ``value`` is unset or an obvious placeholder.
+
+    Covers the launcher's ``your-…-here`` template strings, the
+    ``__MODEL__`` chain sentinels, ``<…>`` fill-in markers, empty /
+    ``none`` / ``null`` literals, and obvious junk tokens. Real model
+    ids, URLs, and keys do not match any of these shapes.
+    """
+    if value is None:
+        return True
+    text = value.strip()
+    lower = text.lower()
+    if lower in _PLACEHOLDER_LITERALS:
+        return True
+    if lower.startswith("your-") or lower.endswith("-here"):
+        return True
+    for opening, closing in (("__", "__"), ("<", ">")):
+        start = lower.find(opening)
+        if start >= 0 and lower.find(closing, start + len(opening)) > start + len(opening):
+            return True
+    return any(token in lower for token in _PLACEHOLDER_TOKENS)
+
+
+def _real_env_value(name: str) -> str:
+    """Env value when it is a real (non-placeholder) choice, else ""."""
+    value = os.getenv(name, "").strip()
+    return "" if is_placeholder_value(value) else value
+
+
+def _has_placeholder_env(*names: str) -> bool:
+    """True when any named env var is explicitly set to a placeholder.
+
+    Distinguishes "user never touched this" (unset/empty) from "the
+    stock template or a half-finished onboard left a placeholder here"
+    — the latter must disqualify the provider instead of silently
+    falling back to a default model the user never chose.
+    """
+    return any(
+        os.getenv(name, "").strip() and is_placeholder_value(os.getenv(name, "")) for name in names
+    )
+
+
 class AuthMethod(StrEnum):
     """A specific way to authenticate to a model provider.
 
@@ -676,126 +745,109 @@ _LLAMACPP_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct-q4_k_m"
 _CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 
 
-def _resolve_ollama_model() -> str | None:
-    """Return the LiteLLM model id for the user's local Ollama, or None.
+def _resolve_local_model(
+    *,
+    prefix: str,
+    base_env: str,
+    model_env: str,
+    default_model: str,
+    key_envs: tuple[str, ...] = (),
+    placeholder_only_envs: tuple[str, ...] = (),
+) -> str | None:
+    """Resolve a runtime-defined local provider's model id, or None.
 
-    The user picks the model via ``OLLAMA_MODEL`` (free-form, e.g.
-    ``qwen3-coder:30b``). We normalize to the ``ollama_chat/`` provider
-    prefix so requests hit Ollama's ``/api/chat`` endpoint — the only
-    one that exposes tool/function calling, which every Decepticon agent
-    relies on.
+    Semantics shared by Ollama, Ollama Cloud, LM Studio, llama.cpp, and
+    custom OpenAI-compatible endpoints:
 
-    Returns None when the user hasn't opted in (OLLAMA_API_BASE empty
-    *and* OLLAMA_MODEL empty); resolve_chain then skips OLLAMA_LOCAL,
-    keeping the chain honest. When OLLAMA_API_BASE is set but
-    OLLAMA_MODEL is not, we fall back to a sensible default rather than
-    failing — the user explicitly enabled Ollama, just didn't pick a tag.
+    - Any explicitly-set base/model/key that is still a placeholder
+      disqualifies the provider (stock-template leftovers must never
+      become a live chain entry, even next to a real-looking URL).
+    - At least one real base/model or opt-in key signal is required.
+    - A real base/key without a model keeps the historical default
+      model; a real model without a base uses the provider default
+      endpoint downstream.
     """
-    base = os.getenv("OLLAMA_API_BASE", "").strip()
-    model = os.getenv("OLLAMA_MODEL", "").strip()
-    if not base and not model:
+    watched = (base_env, model_env, *key_envs, *placeholder_only_envs)
+    if _has_placeholder_env(*watched):
         return None
-    if not model:
-        model = _OLLAMA_DEFAULT_MODEL
-    return f"ollama_chat/{model}"
+    base = _real_env_value(base_env)
+    model = _real_env_value(model_env)
+    key = next((_real_env_value(name) for name in key_envs if _real_env_value(name)), "")
+    if not base and not model and not key:
+        return None
+    return f"{prefix}{model or default_model}"
+
+
+def _resolve_ollama_model() -> str | None:
+    """LiteLLM id for local Ollama (``ollama_chat/<model>``), or None.
+
+    The ``ollama_chat/`` prefix routes through Ollama's ``/api/chat``
+    endpoint — the only one exposing tool/function calling.
+    """
+    return _resolve_local_model(
+        prefix="ollama_chat/",
+        base_env="OLLAMA_API_BASE",
+        model_env="OLLAMA_MODEL",
+        default_model=_OLLAMA_DEFAULT_MODEL,
+    )
 
 
 def _resolve_ollama_cloud_model() -> str | None:
-    """Return the LiteLLM model id for the user's Ollama Cloud, or None.
+    """LiteLLM id for Ollama Cloud (``ollama_cloud/<model>``), or None.
 
-    Reads ``OLLAMA_CLOUD_API_BASE`` / the cloud API key (per Ollama Cloud
-    docs at https://docs.ollama.com/cloud) and ``OLLAMA_CLOUD_MODEL`` from
-    the environment. Falls back to ``_OLLAMA_CLOUD_DEFAULT_MODEL`` when
-    the base URL is set but no model is specified. Returns None when no
-    cloud endpoint is configured at all.
-
-    The key is read from ``OLLAMA_CLOUD_API_KEY`` first (what the onboard
-    wizard and setup docs write), falling back to ``OLLAMA_API_KEY`` (the
-    official Ollama convention) — the dynamic-config builder applies the
-    same precedence when wiring Bearer auth.
-
-    Uses a distinct ``ollama_cloud/`` provider prefix (not ``ollama_chat/``)
-    so the dynamic-config builder can route to the cloud's OpenAI-
-    compatible endpoint (``https://ollama.com/v1``) with Bearer auth
-    instead of pointing at the local Ollama instance's ``OLLAMA_API_BASE``.
+    Distinct prefix from ``ollama_chat/`` so the dynamic-config builder
+    routes to the cloud OpenAI-compatible endpoint with Bearer auth
+    instead of the local ``OLLAMA_API_BASE``.
     """
-    base = os.getenv("OLLAMA_CLOUD_API_BASE", "").strip()
-    key = os.getenv("OLLAMA_CLOUD_API_KEY", "").strip() or os.getenv("OLLAMA_API_KEY", "").strip()
-    model = os.getenv("OLLAMA_CLOUD_MODEL", "").strip()
-    if not base and not key and not model:
-        return None
-    if not model:
-        model = _OLLAMA_CLOUD_DEFAULT_MODEL
-    return f"ollama_cloud/{model}"
+    return _resolve_local_model(
+        prefix="ollama_cloud/",
+        base_env="OLLAMA_CLOUD_API_BASE",
+        model_env="OLLAMA_CLOUD_MODEL",
+        default_model=_OLLAMA_CLOUD_DEFAULT_MODEL,
+        key_envs=("OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY"),
+    )
 
 
 def _resolve_lmstudio_model() -> str | None:
-    """Return the LiteLLM model id for the user's LM Studio, or None.
+    """LiteLLM id for LM Studio (``lm_studio/<model>``), or None.
 
-    LM Studio exposes an OpenAI-compatible server on
-    ``LMSTUDIO_API_BASE`` (default ``http://host.docker.internal:1234/v1``).
-    The model id comes from ``LMSTUDIO_MODEL``. Returns None when neither
-    env var is set so resolve_chain skips the method without leaking the
-    placeholder ``lm_studio/__LMSTUDIO_MODEL__`` into the chain.
+    Returns None for the stock template state (real default base URL +
+    ``your-lmstudio-model-here``) so an unconfigured install never
+    resolves to a placeholder model.
     """
-    base = os.getenv("LMSTUDIO_API_BASE", "").strip()
-    model = os.getenv("LMSTUDIO_MODEL", "").strip()
-    if not base and not model:
-        return None
-    if not model:
-        model = _LMSTUDIO_DEFAULT_MODEL
-    return f"lm_studio/{model}"
+    return _resolve_local_model(
+        prefix="lm_studio/",
+        base_env="LMSTUDIO_API_BASE",
+        model_env="LMSTUDIO_MODEL",
+        default_model=_LMSTUDIO_DEFAULT_MODEL,
+    )
 
 
 def _resolve_llamacpp_model() -> str | None:
-    """Return the LiteLLM model id for the user's llama.cpp server, or None.
-
-    llama.cpp's ``llama-server`` exposes an OpenAI-compatible REST API
-    (default ``http://localhost:8080/v1``). The route prefix is
-    ``llamacpp/`` and the actual model name comes from ``LLAMACPP_MODEL``
-    — typically the GGUF file's logical name (e.g. ``qwen2.5-coder-7b-
-    instruct-q4_k_m``). The model name is mostly cosmetic at the server
-    side because ``llama-server`` runs one GGUF at a time, but it shows
-    up in LiteLLM logs and dashboards so a meaningful name helps.
-
-    Returns None when neither ``LLAMACPP_API_BASE`` nor ``LLAMACPP_MODEL``
-    is set so resolve_chain skips the method without leaking the
-    placeholder ``llamacpp/__LLAMACPP_MODEL__`` into the chain. When
-    only the base URL is set, ``_LLAMACPP_DEFAULT_MODEL`` provides a
-    sensible default — same fail-soft policy as the Ollama / LM Studio
-    resolvers.
-    """
-    base = os.getenv("LLAMACPP_API_BASE", "").strip()
-    model = os.getenv("LLAMACPP_MODEL", "").strip()
-    if not base and not model:
-        return None
-    if not model:
-        model = _LLAMACPP_DEFAULT_MODEL
-    return f"llamacpp/{model}"
+    """LiteLLM id for llama.cpp llama-server (``llamacpp/<model>``)."""
+    return _resolve_local_model(
+        prefix="llamacpp/",
+        base_env="LLAMACPP_API_BASE",
+        model_env="LLAMACPP_MODEL",
+        default_model=_LLAMACPP_DEFAULT_MODEL,
+    )
 
 
 def _resolve_custom_openai_model() -> str | None:
-    """Return the LiteLLM model id for the user's custom endpoint, or None.
-
-    Routed via the dynamic ``custom/`` provider in
-    ``litellm_dynamic_config`` which sets ``api_base`` from
-    ``CUSTOM_OPENAI_API_BASE`` and ``api_key`` from
-    ``CUSTOM_OPENAI_API_KEY``. The actual model name comes from
-    ``CUSTOM_OPENAI_MODEL``.
-    """
-    base = os.getenv("CUSTOM_OPENAI_API_BASE", "").strip()
-    model = os.getenv("CUSTOM_OPENAI_MODEL", "").strip()
-    if not base and not model:
-        return None
-    if not model:
-        model = _CUSTOM_OPENAI_DEFAULT_MODEL
-    return f"custom/{model}"
+    """LiteLLM id for a custom OpenAI-compatible endpoint."""
+    return _resolve_local_model(
+        prefix="custom/",
+        base_env="CUSTOM_OPENAI_API_BASE",
+        model_env="CUSTOM_OPENAI_MODEL",
+        default_model=_CUSTOM_OPENAI_DEFAULT_MODEL,
+        placeholder_only_envs=("CUSTOM_OPENAI_API_KEY",),
+    )
 
 
 def _clean_compat_gateway_model(value: str) -> str | None:
     model = value.strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
-    if slug.lower() in {"", "none", "null", "-"} or any(c.isspace() for c in slug):
+    if is_placeholder_value(slug) or any(c.isspace() for c in slug):
         return None
     return model if model.lower().startswith("compat/") else f"compat/{model}"
 

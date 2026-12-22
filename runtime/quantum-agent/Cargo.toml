@@ -7,6 +7,8 @@ publish = false
 
 [dependencies]
 axum = "0.8"
+quantum-agent-checkpoint = "=0.0.1"
+quantum-agent-checkpoint-sqlite = "=0.0.1"
 quantum-agent-harness = "=0.0.3"
 quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
 quantum-agent-sdk = "=0.0.1"
@@ -28,8 +30,10 @@ chrono = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 serde_yaml = "0.9"
+toml = "0.8"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
 sha2 = "0.10"
 subtle = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }

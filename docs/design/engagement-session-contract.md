@@ -27,6 +27,12 @@ or resuming a thread. Legacy threads without a binding require explicit adoption
 foreign checkpoints cannot be adopted. Native owner IDs/nonces identify local
 resources and are never substitutes for a remote run ID or cloud authentication.
 
+New CLI, TUI and MCP threads carry `engagement_name`, `workspace_path` and
+`assistantId` in the create request. The TUI also records its display title.
+Saving these fields after creation leaves a thread without a binding if the
+second request fails. Existing unbound threads still require explicit adoption;
+their original assistant cannot be inferred from the scope values alone.
+
 A hosted adapter resolves workspace IDs within the authenticated account. It must
 not accept a renderer-supplied host path, Docker ID, nonce or unscoped thread ID
 as authority. Local loopback APIs retain their documented trusted-host/reverse

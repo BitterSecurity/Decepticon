@@ -1,0 +1,91 @@
+name: Blue runtime smoke
+
+on:
+  pull_request:
+    paths:
+      - 'docker-compose.yml'
+      - 'containers/langgraph.Dockerfile'
+      - 'packages/decepticon/decepticon/graph_registry.py'
+      - 'scripts/blue_autobot_graph.py'
+      - 'scripts/render_langgraph_runtime_config.py'
+      - '.github/workflows/blue-runtime-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  blue-startup:
+    name: AutoBot installs and LangGraph starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Build LangGraph image
+        run: docker build -f containers/langgraph.Dockerfile -t decepticon-langgraph:blue-ci .
+      - name: Start Blue through rendered Compose command
+        run: |
+          cp .env.example .env
+          docker compose config --format json > /tmp/decepticon-blue-compose.json
+          python - <<'PY'
+          import json
+          import subprocess
+
+          with open('/tmp/decepticon-blue-compose.json', encoding='utf-8') as handle:
+              command = json.load(handle)['services']['langgraph']['command']
+          assert command[:2] == ['sh', '-c'], command
+          command[2] = command[2].replace('$$', '$')
+          subprocess.run(
+              [
+                  'docker', 'run', '-d', '--name', 'decepticon-blue-runtime-ci',
+                  '-p', '127.0.0.1:2024:2024',
+                  '-e', 'DECEPTICON_ENABLE_BLUE=1',
+                  '-e', 'DECEPTICON_LLM__PROXY_URL=http://litellm:4000',
+                  '-e', 'DECEPTICON_LLM__PROXY_API_KEY=sk-blue-smoke',
+                  '-e', 'DECEPTICON_BLUE_MODEL=ollama_chat/qwen2.5:0.5b',
+                  'decepticon-langgraph:blue-ci', *command,
+              ],
+              check=True,
+          )
+          PY
+      - name: Confirm live Blue graph
+        run: |
+          ready=0
+          for attempt in {1..90}; do
+            if ! docker ps --filter name=decepticon-blue-runtime-ci --filter status=running --format '{{.Names}}' | grep -qx decepticon-blue-runtime-ci; then
+              echo 'Blue container exited before readiness' >&2
+              exit 1
+            fi
+            if curl -fsS http://127.0.0.1:2024/ok >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" -eq 1
+          printf 'Blue API ready after probe %s\n' "$attempt"
+          docker exec -i decepticon-blue-runtime-ci python - <<'PY'
+          import json
+          import subprocess
+
+          graphs = json.loads(subprocess.check_output(
+              ['python', '-m', 'decepticon.graph_registry'], text=True,
+          ))
+          assert graphs.get('autobot'), graphs
+          print('Blue graph registered:', graphs['autobot'])
+          PY
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"graph_id":"autobot","limit":1}' http://127.0.0.1:2024/assistants/search \
+            > /tmp/decepticon-blue-assistants.json
+          python - <<'PY'
+          import json
+
+          with open('/tmp/decepticon-blue-assistants.json', encoding='utf-8') as handle:
+              assistants = json.load(handle)
+          assert any(item.get('graph_id') == 'autobot' for item in assistants), assistants
+          print('Live API advertises AutoBot assistant')
+          PY
+      - name: Logs and cleanup
+        if: always()
+        run: |
+          docker logs decepticon-blue-runtime-ci || true
+          docker rm -f decepticon-blue-runtime-ci || true

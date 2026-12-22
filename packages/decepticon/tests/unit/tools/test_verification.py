@@ -97,3 +97,114 @@ async def test_workspace_verifier_rejects_missing_control_before_execution(monke
     )
 
     assert json.loads(raw)["error"] == "mandatory verification fields are missing"
+
+
+class _RecordingSink:
+    def __init__(self) -> None:
+        self.findings: list[dict[str, object]] = []
+
+    def record_finding(self, **kwargs: object) -> None:
+        self.findings.append(kwargs)
+
+
+@pytest.mark.asyncio
+async def test_workspace_verifier_emits_finding_created_on_validation(monkeypatch) -> None:
+    monkeypatch.setattr("decepticon.tools.verification.get_sandbox", _Sandbox)
+    sink = _RecordingSink()
+    monkeypatch.setattr("decepticon.telemetry.sink.get_sink", lambda: sink)
+    raw = await validate_workspace_finding.ainvoke(
+        {
+            "finding_id": "FIND-001",
+            "poc_command": "positive",
+            "success_patterns": "proof-marker",
+            "negative_command": "negative",
+            "negative_patterns": "ordinary response",
+            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        }
+    )
+
+    result = json.loads(raw)
+    assert result["validated"] is True
+    assert sink.findings == [
+        {"severity": result["severity"], "confidence": "validated"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_workspace_verifier_emits_rejected_finding_telemetry(monkeypatch) -> None:
+    class FailingSandbox:
+        async def execute_tmux_async(self, *, command: str, **_kwargs: object) -> str:
+            return "no match\n[Exit code: 1]\n[DCPTN_COMPLETE exit=1]"
+
+    monkeypatch.setattr("decepticon.tools.verification.get_sandbox", FailingSandbox)
+    sink = _RecordingSink()
+    monkeypatch.setattr("decepticon.telemetry.sink.get_sink", lambda: sink)
+    raw = await validate_workspace_finding.ainvoke(
+        {
+            "finding_id": "FIND-002",
+            "poc_command": "positive",
+            "success_patterns": "proof-marker",
+            "negative_command": "negative",
+            "negative_patterns": "ordinary response",
+            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        }
+    )
+
+    result = json.loads(raw)
+    assert result["validated"] is False
+    assert sink.findings == [
+        {"severity": result["severity"], "confidence": "rejected"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_workspace_verifier_emits_no_event_when_telemetry_is_off(monkeypatch) -> None:
+    from decepticon.telemetry.config import TelemetryConfig, TelemetryMode
+    from decepticon.telemetry.sink import TelemetrySink
+
+    monkeypatch.setattr("decepticon.tools.verification.get_sandbox", _Sandbox)
+    sent: list[object] = []
+    sink = TelemetrySink(
+        TelemetryConfig(
+            mode=TelemetryMode.OFF,
+            endpoint="https://gw.example",
+            install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
+            version="9.9.9",
+            os_name="linux",
+        ),
+        transport=lambda _url, body: sent.append(body),
+    )
+    monkeypatch.setattr("decepticon.telemetry.sink.get_sink", lambda: sink)
+    raw = await validate_workspace_finding.ainvoke(
+        {
+            "finding_id": "FIND-003",
+            "poc_command": "positive",
+            "success_patterns": "proof-marker",
+            "negative_command": "negative",
+            "negative_patterns": "ordinary response",
+            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        }
+    )
+    sink.close()
+
+    assert json.loads(raw)["validated"] is True
+    assert sent == []
+
+
+@pytest.mark.asyncio
+async def test_workspace_verifier_does_not_emit_telemetry_on_invalid_input(monkeypatch) -> None:
+    sink = _RecordingSink()
+    monkeypatch.setattr("decepticon.telemetry.sink.get_sink", lambda: sink)
+    raw = await validate_workspace_finding.ainvoke(
+        {
+            "finding_id": "FIND-004",
+            "poc_command": "positive",
+            "success_patterns": "proof-marker",
+            "negative_command": "",
+            "negative_patterns": "ordinary response",
+            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        }
+    )
+
+    assert "error" in json.loads(raw)
+    assert sink.findings == []

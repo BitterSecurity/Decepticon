@@ -1,0 +1,32 @@
+# Execution intent and OpenShell admission
+
+- [x] Frame: define the design artifact and six gradeable criteria.
+- [x] Fan out: obtain two independent current-main designs.
+- [x] Cross-judge: score both designs against the same rubric.
+- [x] Pick: choose the design with one owner per state and the smallest safe API.
+- [x] Graft: incorporate only coherent strengths from the losing design.
+- [x] Verify: trace the synthesized sketch against current code and old #1540 behavior.
+- [x] Commit RED behavior and migration tests before implementation.
+- [x] Record the pinned OpenShell 0.1.12 workspace name limit and corrected deterministic name.
+- [x] Unit 1: migrate v5 to v6 and persist an immutable intent with a pending reconciliation seed.
+- [x] Correct Unit 1 review failures: trusted two-sample UTC, product-owned OCI image, binding receipt schema, exact trigger/FK verification, orphan detection, and held-handle RoE verification.
+- [x] Prove exact replay after expiry with the injected clock and a changed product image.
+- [ ] Implement execution intent and admission in ordered verifiable units.
+- [x] Unit 2 Feature: Trace the affected subsystem.
+- [x] Unit 2 Feature: `architect` for the shape.
+- [x] Unit 2 throughput: Blocking first steps. Commit the accepted service-owned image contract and RED HTTP behavior before implementation.
+- [x] Unit 2 throughput: Independent workstreams. n/a: routes, service construction, local transport, binary startup, and behavior tests share one contract and must move as one code-coupled unit.
+- [x] Unit 2 throughput: Shared mutable state. Give the implementation owner a dedicated worktree; serialize integration into this branch after the owner finishes.
+- [x] Unit 2 throughput: Smallest safe decomposition. One implementation owner is best because splitting constructors and routes would make the intermediate tree uncompilable.
+- [x] Unit 2 Feature: Delegate code-writing with the named data shape and success criteria.
+- [x] Unit 2 Feature: Verify on the matching surface.
+- [x] Unit 2 Feature: Rebase into small, ordered commits. Stack follow-ups.
+- [x] Unit 2 Feature: If the design is contested, `interrogate` before shipping. skip: the prior arena and current two-shape comparison agree on one state owner and no unresolved design disagreement remains.
+- [x] Unit 2: Correct independent review failures for stable JSON rejection and missing-Work semantics.
+- [x] Unit 2: Run focused, full-package, native Windows, Clippy, fmt and diff gates.
+- [x] Unit 2 Feature: Run Opening a PR.
+- [x] Unit 3: persist one reconciliation attempt and immutable sandbox binding.
+- [x] Unit 3: reconcile through the authenticated raw OpenShell boundary without dispatch.
+- [x] Unit 3: prove create, verify, bind, replay, owned cleanup, and empty final inventory live.
+- [ ] Run independent review and PR gates after focused, full, native Windows,
+  and OpenShell gates passed.

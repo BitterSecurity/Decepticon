@@ -89,9 +89,10 @@ def finish_engagement(
         except (OSError, json.JSONDecodeError):
             pass
 
-    # Check coverage gaps
+    # Check coverage gaps and frontier cells
     coverage_path = _workspace() / "coverage.json"
     coverage_gaps = []
+    open_frontier = []
     if coverage_path.exists():
         try:
             cov = json.loads(coverage_path.read_text("utf-8"))
@@ -101,9 +102,33 @@ def finish_engagement(
             coverage_gaps = [
                 {"surface": e["surface"], "risk_area": e["risk_area"]} for e in follow_ups
             ]
+            cells = cov.get("frontier", {}).get("cells", {})
+            if isinstance(cells, dict):
+                open_frontier = [
+                    {
+                        "id": cell.get("id"),
+                        "surface": cell.get("surface"),
+                        "risk_area": cell.get("risk_area"),
+                        "vector": cell.get("vector", ""),
+                        "actor": cell.get("actor", ""),
+                        "state": cell.get("state", "untested"),
+                    }
+                    for cell in cells.values()
+                    if isinstance(cell, dict)
+                    and cell.get("state", "untested") in {"untested", "running"}
+                ]
         except (OSError, json.JSONDecodeError):
             pass
 
+    if open_frontier:
+        return _json(
+            {
+                "error": "coverage frontier has open cells",
+                "coverage_gaps": coverage_gaps,
+                "open_frontier": open_frontier,
+                "hint": "Record evidence for each open cell with record_coverage, or waive it with waive_coverage_cell before finishing.",
+            }
+        )
     if coverage_gaps:
         return _json({"error": "coverage follow-ups remain", "coverage_gaps": coverage_gaps})
 
@@ -131,6 +156,7 @@ def finish_engagement(
         "attack_chaining": {"considered": True, "notes": attack_chaining_notes},
         "findings_summary": {"total": findings_count, "severity_counts": severity_counts},
         "coverage_gaps": coverage_gaps,
+        "open_frontier": open_frontier,
     }
 
     report_path = _workspace() / "final_report.json"
@@ -142,6 +168,7 @@ def finish_engagement(
             "findings": findings_count,
             "severity_counts": severity_counts,
             "coverage_gaps_remaining": len(coverage_gaps),
+            "open_frontier_remaining": len(open_frontier),
             "report_path": str(report_path),
         }
     )

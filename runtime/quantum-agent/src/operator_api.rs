@@ -12,45 +12,15 @@ use sha2::{Digest, Sha256};
 use std::{collections::HashSet, sync::Arc};
 
 use crate::agent::intake;
+use crate::runtime_bundles::{PLUGIN_GRAPH_IDS, STANDARD_GRAPH_IDS};
 
 mod roe_preflight;
+pub(crate) use roe_preflight::preflight_reviewed;
 
 const MAX_ROE_BYTES: usize = 1_048_576;
 // These are the two OSS bundles in the Python graph manifest. Their order is
 // part of the CLI inventory response; enabled state comes from Quantum's
 // actual registered graph IDs, never from the manifest or environment alone.
-const STANDARD_GRAPHS: &[&str] = &[
-    "decepticon",
-    "recon",
-    "autohunt",
-    "soundwave",
-    "exploit",
-    "finding_verifier",
-    "finding_reporter",
-    "postexploit",
-    "analyst",
-    "reverser",
-    "contract_auditor",
-    "cloud_hunter",
-    "ad_operator",
-    "phisher",
-    "mobile_operator",
-    "wireless_operator",
-    "osint_operator",
-    "iot_operator",
-    "ics_operator",
-    "forensicator",
-    "supply_chain_operator",
-];
-const PLUGIN_GRAPHS: &[&str] = &[
-    "vulnresearch",
-    "scanner",
-    "detector",
-    "verifier",
-    "patcher",
-    "exploiter",
-];
-
 #[derive(Clone, Serialize)]
 struct BundleStatus {
     name: &'static str,
@@ -71,13 +41,13 @@ fn bundle_inventory(graph_ids: impl IntoIterator<Item = String>) -> BundlesRespo
         bundles: [
             BundleStatus {
                 name: "standard",
-                enabled: STANDARD_GRAPHS.iter().all(|id| registered.contains(*id)),
-                graphs: STANDARD_GRAPHS,
+                enabled: STANDARD_GRAPH_IDS.iter().all(|id| registered.contains(*id)),
+                graphs: STANDARD_GRAPH_IDS,
             },
             BundleStatus {
                 name: "plugins",
-                enabled: PLUGIN_GRAPHS.iter().all(|id| registered.contains(*id)),
-                graphs: PLUGIN_GRAPHS,
+                enabled: PLUGIN_GRAPH_IDS.iter().all(|id| registered.contains(*id)),
+                graphs: PLUGIN_GRAPH_IDS,
             },
         ],
     }
