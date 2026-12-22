@@ -413,6 +413,14 @@ impl DispatchedAttempt {
     pub fn attempt_id(&self) -> &QuantumAttemptId {
         &self.attempt_id
     }
+
+    pub(super) fn run_id(&self) -> &QuantumRunId {
+        &self.run_id
+    }
+
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
 }
 
 #[derive(Debug)]
@@ -3029,14 +3037,12 @@ mod tests {
         let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
         let active = prepared.activate(&dispatch).await.unwrap();
         let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
-        let future = active.saver().put_checkpoint(
-            &config,
+        let future = active.unpolled_put_for_test(
+            config,
             Checkpoint {
                 id: "cancelled".into(),
                 ..Default::default()
             },
-            &json!({}),
-            &IndexMap::new(),
         );
         drop(future);
         let closed = tokio::time::timeout(

@@ -22,6 +22,7 @@ mod execution_intent;
 mod migration;
 pub mod provisioning;
 mod quantum_run;
+mod quantum_saver;
 mod roe;
 mod server_lease;
 mod transition;
@@ -42,6 +43,7 @@ pub use quantum_run::{
     QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId,
     Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
 };
+pub use quantum_saver::{ActiveQuantumSaver, PreparedQuantumSaver};
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
 };
