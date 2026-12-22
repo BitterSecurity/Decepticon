@@ -3274,6 +3274,10 @@ mod tests {
             .unwrap();
         assert_eq!(attested.receipt().saver_kind, "quantum_sqlite_v1");
         assert!(attested.receipt().checkpoint_namespace.starts_with("qns_"));
+        assert_eq!(
+            attested.receipt().checkpoint_namespace,
+            "qns_bf8e25e1fe102fda1f05672968419eb17254a02f310ee2f120d4c4f8b7ed61a2"
+        );
         assert_eq!(attested.raw_checkpoint_namespace(), "");
 
         let entries: Vec<(String, String, String)> = sqlx::query_as(
@@ -3515,6 +3519,30 @@ mod tests {
                 second.receipt().checkpoint_namespace.clone(),
                 second.receipt().checkpoint_id.clone(),
             ))
+        );
+        sqlx::query("DROP TRIGGER quantum_saver_checkpoint_no_update")
+            .execute(&fixture.store.pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE checkpoints SET checkpoint = X'80' \
+             WHERE thread_id = ? AND checkpoint_ns = '' AND checkpoint_id = 'resumed-child'",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        let prepared = fixture
+            .store
+            .prepare_quantum_saver(&restored)
+            .await
+            .unwrap();
+        assert!(
+            prepared
+                .verify_resume_checkpoint(second.receipt())
+                .await
+                .is_err(),
+            "changed raw bytes must invalidate the typed resume proof"
         );
     }
 
