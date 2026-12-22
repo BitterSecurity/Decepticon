@@ -10,6 +10,7 @@ use std::{
     },
 };
 
+use futures::future::BoxFuture;
 use quantum_agent_harness::{
     prelude::{Graph, messages},
     quantum_agent::pregel::Event,
@@ -20,7 +21,7 @@ use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
 use crate::{
     evidence_chain,
     sandbox::work_runtime::WorkRuntimeBinding,
-    work_service::{WorkExecutionRuntime, WorkServiceShutdown, WorkServiceShutdownReason},
+    work_service::{WorkServiceShutdown, WorkServiceShutdownReason},
     work_store::{
         QuantumCheckpointReceipt, QuantumRun, QuantumRunId, RunRequestId, Sha256Digest, ToolPhase,
     },
@@ -152,6 +153,74 @@ pub(crate) trait QuantumGraphCatalog: Send + Sync + 'static {
     ) -> Result<Arc<Graph>, QuantumInvocationError>;
 }
 
+pub(crate) trait QuantumRuntimeBackend: Send + Sync + 'static {
+    fn authorize<'a>(
+        &'a self,
+        work_id: &'a crate::work_store::WorkId,
+        intent_id: &'a str,
+    ) -> BoxFuture<'a, Result<WorkRuntimeKey, QuantumInvocationError>>;
+
+    fn resolve<'a>(
+        &'a self,
+        pin: &'a crate::work_store::StoredGraphPin,
+        expected: &'a WorkRuntimeKey,
+        work_id: &'a crate::work_store::WorkId,
+        intent_id: &'a str,
+    ) -> BoxFuture<'a, Result<(WorkRuntimeKey, Arc<Graph>), QuantumInvocationError>>;
+}
+
+pub(crate) struct LiveQuantumRuntimeBackend {
+    runtimes: Arc<WorkRuntimeRegistry>,
+    graphs: Arc<dyn QuantumGraphCatalog>,
+}
+
+impl LiveQuantumRuntimeBackend {
+    pub(crate) fn new(
+        runtimes: Arc<WorkRuntimeRegistry>,
+        graphs: Arc<dyn QuantumGraphCatalog>,
+    ) -> Arc<Self> {
+        Arc::new(Self { runtimes, graphs })
+    }
+}
+
+impl QuantumRuntimeBackend for LiveQuantumRuntimeBackend {
+    fn authorize<'a>(
+        &'a self,
+        work_id: &'a crate::work_store::WorkId,
+        intent_id: &'a str,
+    ) -> BoxFuture<'a, Result<WorkRuntimeKey, QuantumInvocationError>> {
+        Box::pin(async move {
+            self.runtimes
+                .attach(work_id, intent_id)
+                .await
+                .map(|binding| binding.key().clone())
+                .map_err(|_| QuantumInvocationError::RuntimeAuthorization)
+        })
+    }
+
+    fn resolve<'a>(
+        &'a self,
+        pin: &'a crate::work_store::StoredGraphPin,
+        expected: &'a WorkRuntimeKey,
+        work_id: &'a crate::work_store::WorkId,
+        intent_id: &'a str,
+    ) -> BoxFuture<'a, Result<(WorkRuntimeKey, Arc<Graph>), QuantumInvocationError>> {
+        Box::pin(async move {
+            let binding = self
+                .runtimes
+                .attach(work_id, intent_id)
+                .await
+                .map_err(|_| QuantumInvocationError::RuntimeAuthorization)?;
+            let key = binding.key().clone();
+            if &key != expected {
+                return Err(QuantumInvocationError::RuntimeAuthorization);
+            }
+            let graph = self.graphs.resolve(pin, binding)?;
+            Ok((key, graph))
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct QuantumInvocationRequest {
     pub run_id: QuantumRunId,
@@ -256,8 +325,7 @@ trait InvocationOwner: Send + Sync + 'static {
 struct DurableInvocationOwner {
     store: WorkStore,
     process_id: ProcessInstanceId,
-    runtimes: Arc<WorkRuntimeRegistry>,
-    graphs: Arc<dyn QuantumGraphCatalog>,
+    runtime: Arc<dyn QuantumRuntimeBackend>,
 }
 
 impl InvocationOwner for DurableInvocationOwner {
@@ -269,13 +337,9 @@ impl InvocationOwner for DurableInvocationOwner {
     ) -> OwnerFuture {
         let store = self.store.clone();
         let process_id = self.process_id.clone();
-        let runtimes = self.runtimes.clone();
-        let graphs = self.graphs.clone();
+        let runtime = self.runtime.clone();
         Box::pin(async move {
-            run_durable_owner(
-                store, process_id, runtimes, graphs, request, status, commands,
-            )
-            .await
+            run_durable_owner(store, process_id, runtime, request, status, commands).await
         })
     }
 }
@@ -353,14 +417,9 @@ impl QuantumInvoker {
     pub(crate) fn new(
         store: WorkStore,
         process_id: ProcessInstanceId,
-        runtimes: Arc<WorkRuntimeRegistry>,
-        graphs: Arc<dyn QuantumGraphCatalog>,
-        execution: &WorkExecutionRuntime,
+        runtime: Arc<dyn QuantumRuntimeBackend>,
+        shutdown: WorkServiceShutdown,
     ) -> Result<Self, QuantumInvocationError> {
-        let shutdown = execution
-            .service_shutdown()
-            .cloned()
-            .ok_or(QuantumInvocationError::InvokerUnavailable)?;
         Ok(Self {
             inner: Arc::new(InvokerInner {
                 registry: Mutex::new(InvocationRegistry::default()),
@@ -368,8 +427,7 @@ impl QuantumInvoker {
                 owner: Arc::new(DurableInvocationOwner {
                     store,
                     process_id,
-                    runtimes,
-                    graphs,
+                    runtime,
                 }),
                 shutdown,
             }),
@@ -651,8 +709,7 @@ pub(crate) async fn dispatch_claim(
 async fn run_durable_owner(
     store: WorkStore,
     process_id: ProcessInstanceId,
-    runtimes: Arc<WorkRuntimeRegistry>,
-    graphs: Arc<dyn QuantumGraphCatalog>,
+    runtime: Arc<dyn QuantumRuntimeBackend>,
     request: QuantumInvocationRequest,
     status: watch::Sender<QuantumInvocationStatus>,
     commands: mpsc::Receiver<InvocationCommand>,
@@ -668,11 +725,8 @@ async fn run_durable_owner(
     if run.revision != request.expected_revision {
         return Err(QuantumInvocationError::DurableState);
     }
-    let first = runtimes
-        .attach(&run.work_id, &run.intent_id)
-        .await
-        .map_err(|_| QuantumInvocationError::RuntimeAuthorization)?;
-    if !runtime_matches(&run, first.key()) {
+    let first = runtime.authorize(&run.work_id, &run.intent_id).await?;
+    if !runtime_matches(&run, &first) {
         return Err(QuantumInvocationError::RuntimeAuthorization);
     }
     let prepared = store
@@ -789,15 +843,15 @@ async fn run_durable_owner(
         mut opts,
     } = launch;
 
-    let second = match runtimes.attach(&run.work_id, &run.intent_id).await {
-        Ok(binding) if runtime_matches(&run, binding.key()) => binding,
-        _ => {
+    let graph = match runtime
+        .resolve(&run.graph, &first, &run.work_id, &run.intent_id)
+        .await
+    {
+        Ok((key, graph)) if runtime_matches(&run, &key) => graph,
+        Ok(_) | Err(QuantumInvocationError::RuntimeAuthorization) => {
             reject_claim(&store, pending, PreDispatchFailure::RuntimeAuthorization).await?;
             return Err(QuantumInvocationError::RuntimeAuthorization);
         }
-    };
-    let graph = match graphs.resolve(&run.graph, second) {
-        Ok(graph) => graph,
         Err(error) => {
             reject_claim(&store, pending, PreDispatchFailure::GraphResolution).await?;
             return Err(error);
