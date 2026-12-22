@@ -3672,6 +3672,93 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancelled_cancel_and_terminal_commits_retain_exact_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancel-terminal-authority"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+
+        let mut pending_cancel = dispatch.prepare_cancel(CancelReason::Operator).unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(
+            fixture
+                .store
+                .commit_quantum_cancel(&mut pending_cancel),
+        );
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let stored = observer.quantum_run(&run.id).await.unwrap().unwrap();
+            if stored.state == QuantumRunState::CancelRequested {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .resolve_quantum_cancel(&mut pending_cancel)
+            .await
+            .unwrap();
+        let CancelCommitResolution::Requested(cancel) = pending_cancel.finish().unwrap() else {
+            panic!("durable cancel did not retain cancelling authority")
+        };
+
+        let mut pending_terminal = TerminalAuthority::Cancelling(cancel)
+            .prepare_terminal(TerminalIntent::Cancelled)
+            .unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(
+            fixture
+                .store
+                .commit_quantum_terminal(&mut pending_terminal),
+        );
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let stored = observer.quantum_run(&run.id).await.unwrap().unwrap();
+            if stored.state == QuantumRunState::Cancelled {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .resolve_quantum_terminal(&mut pending_terminal)
+            .await
+            .unwrap();
+        let TerminalCommitResolution::Closed(closed) = pending_terminal.finish().unwrap() else {
+            panic!("durable terminal event did not retain the closed run")
+        };
+        assert_eq!(closed.state, QuantumRunState::Cancelled);
+    }
+
+    #[tokio::test]
     async fn real_graph_closes_to_current_attempt_quiescent_frontier() {
         let fixture = fixture().await;
         let run = fixture
