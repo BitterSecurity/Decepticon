@@ -1,12 +1,14 @@
 import json
 from pathlib import Path
 
+import pytest
 from deepagents.backends import FilesystemBackend
 from deepagents.backends.protocol import BackendProtocol
 
 from decepticon.artifacts import (
     ActorContext,
     ArtifactDraft,
+    ArtifactError,
     ArtifactKind,
     ArtifactRegistry,
     CommitRequest,
@@ -421,4 +423,71 @@ def test_prefilled_candidate_reference_cannot_become_verifier_attestation(tmp_pa
     assert "__decepticon_candidate_attestation" not in latest.draft.metadata
     assert not verified_candidate(
         imported, backend, item, ProofContext(scope_digest=SCOPE, run_id="run")
+    )
+
+
+def test_verifier_seal_rejected_when_verified_finding_has_no_evidence(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    draft = ArtifactDraft(
+        kind=ArtifactKind.FINDING,
+        title="SQLi without evidence manifest",
+        slug="sqli-without-evidence-manifest",
+        severity="high",
+        body="## Summary\nSQLi.\n## Verification\nPending.",
+        metadata={
+            "result_kind": "vulnerability",
+            "verification_status": "unverified",
+            "cvss_score": 7.5,
+            "affected_target": "fixture.invalid",
+        },
+    )
+    registry = create(ArtifactRegistry(), draft, "candidate-no-evidence")
+    artifact = list_artifacts(registry)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=artifact.document_uuid,
+            expected_revision=0,
+            operation_key="commit-no-evidence",
+            reason="candidate handoff",
+        ),
+        ActorContext(actor="producer", role="decepticon"),
+    )
+    registry = persist_artifacts(registry, backend, "/workspace/engagement")
+    scoped = scoped_backend(backend, "/workspace/engagement")
+
+    # Marking verified without evidence_pointer or evidence_manifest must fail closed
+    scoped.edit(
+        "/workspace/" + artifact.current_path,
+        '"verification_status": "unverified"',
+        '"verification_status": "verified"',
+    )
+    with pytest.raises(ArtifactError, match="no evidence_pointer or evidence_manifest"):
+        import_specialist_edits(
+            registry,
+            scoped,
+            SpecialistHandoff(
+                context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
+                assignment=artifact.current_path,
+                scope_digest=SCOPE,
+            ),
+        )
+
+    # Non-verified verdicts (e.g. refuted) without evidence remain allowed
+    scoped.edit(
+        "/workspace/" + artifact.current_path,
+        '"verification_status": "verified"',
+        '"verification_status": "refuted"',
+    )
+    refuted = import_specialist_edits(
+        registry,
+        scoped,
+        SpecialistHandoff(
+            context=ActorContext(actor="run:verifier-task", role="finding_verifier"),
+            assignment=artifact.current_path,
+            scope_digest=SCOPE,
+        ),
+    )
+    assert (
+        list_artifacts(refuted)[0].revisions[-1].draft.metadata["verification_status"] == "refuted"
     )

@@ -26,6 +26,20 @@ _PREFIXES: Final = {
     ArtifactKind.INFO_ENTRY: "INFO",
     ArtifactKind.ASSESSMENT_REPORT: "REPORT",
 }
+_SEAL_FIELDS: Final = frozenset(
+    {
+        "verified_evidence_hashes",
+        "verified_scope_digest",
+    }
+)
+_VERIFIER_ROLES: Final = frozenset(
+    {
+        "verifier",
+        "finding_verifier",
+        "validator",
+        "bugclaw_validator",
+    }
+)
 _VERDICT_FIELDS: Final = frozenset(
     {
         "verification_status",
@@ -34,6 +48,7 @@ _VERDICT_FIELDS: Final = frozenset(
         "verified_by",
         "verified_revision",
         "verified_content_hash",
+        *_SEAL_FIELDS,
     }
 )
 
@@ -100,6 +115,8 @@ def create(
             raise ArtifactError("Idempotency key reused with different input")
         return registry
     _check_links(registry, draft)
+    if any(key in draft.metadata for key in _SEAL_FIELDS):
+        raise ArtifactError("Only a verifier can write verification seal fields")
     if draft.kind == ArtifactKind.ASSESSMENT_REPORT and list_artifacts(registry, draft.kind):
         raise ArtifactError("Only one assessment report is allowed")
     number = registry.next_numbers.get(draft.kind, 1)
@@ -134,8 +151,8 @@ def update_draft(
         raise ArtifactError("Document kind cannot change")
     _check_links(registry, update.draft)
     draft = update.draft
+    previous = artifact.revisions[-1].draft if artifact.revisions else artifact.draft
     if context.role in {"reporter", "report_generator", "finding_reporter"}:
-        previous = artifact.revisions[-1].draft if artifact.revisions else artifact.draft
         metadata = {
             key: value for key, value in draft.metadata.items() if key not in _VERDICT_FIELDS
         }
@@ -143,6 +160,9 @@ def update_draft(
             {key: value for key, value in previous.metadata.items() if key in _VERDICT_FIELDS}
         )
         draft = draft.model_copy(update={"metadata": metadata}, deep=True)
+    elif context.role not in _VERIFIER_ROLES:
+        if any(draft.metadata.get(key) != previous.metadata.get(key) for key in _SEAL_FIELDS):
+            raise ArtifactError("Only a verifier can modify verification seal fields")
     if draft == artifact.draft:
         return registry
     return _replace(

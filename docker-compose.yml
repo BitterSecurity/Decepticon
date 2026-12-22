@@ -539,8 +539,8 @@ services:
       # keeping the sandbox itself isolated from the infra plane.
       - decepticon-net
       - sandbox-net
-    mem_limit: 2g
-    memswap_limit: 4g
+    mem_limit: ${DECEPTICON_LANGGRAPH_MEM_LIMIT:-4g}
+    memswap_limit: ${DECEPTICON_LANGGRAPH_MEMSWAP_LIMIT:-8g}
     restart: unless-stopped
     logging: *default-logging
 
@@ -560,7 +560,7 @@ services:
     networks:
       - decepticon-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://langgraph:2024/ok >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "grep -qa time-window-resume /proc/1/cmdline && curl -fsS http://langgraph:2024/ok >/dev/null 2>&1 || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
