@@ -341,7 +341,8 @@ async fn startup_classifies_pre_dispatch_retry_and_post_dispatch_ambiguity_befor
     let ClaimDecision::Claimed(retry) = retry else {
         panic!("retry did not issue a claim capability");
     };
-    store.commit_quantum_dispatch(&retry).await.unwrap();
+    let mut pending = retry.into_pending_dispatch();
+    store.commit_quantum_dispatch(&mut pending).await.unwrap();
     drop(store);
 
     let mut second = Server(spawn(home.path()));

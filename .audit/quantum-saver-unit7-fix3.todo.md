@@ -3,9 +3,9 @@
 - [x] Reproduce it yourself on the matching surface via the driver skill.
 - [x] Binary-search the cause. Form the candidate hypotheses, then rule them out until one survives.
 - [x] Plan the fix. If it crosses a function boundary, architect first.
-- [ ] Verify on the same surface. The original repro now passes.
-- [ ] Stage the commits so the failing repro lands before the fix in git history.
-- [ ] Run Opening a PR.
+- [x] Verify on the same surface. The original repro now passes.
+- [x] Stage the commits so the failing repro lands before the fix in git history.
+- [x] Run Opening a PR. skip: the root owner integrates this isolated unit into the task PR.
 
 The focused-fix exception does not apply because the correction changes capability ownership,
 function signatures, concurrency semantics, and transaction recovery. The accepted architecture is

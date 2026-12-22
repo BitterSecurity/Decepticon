@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt, fs,
+    fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
@@ -23,10 +23,10 @@ use sqlx::Row;
 use tokio::sync::Notify;
 
 use super::{
-    AttemptClaim, ClaimDecision, ClaimOperation, DispatchedAttempt, ProcessInstanceId,
-    QuantumAttempt, QuantumAttemptOperation, QuantumCheckpointReceipt, QuantumRun, QuantumRunError,
-    QuantumRunId, QuantumRunState, Result, RunRequestId, Sha256Digest, WorkStore, WorkStoreError,
-    quantum_run, server_lease,
+    AttemptClaim, ClaimDecision, ClaimOperation, DispatchedAttempt, PendingQuantumDispatch,
+    ProcessInstanceId, QuantumAttempt, QuantumAttemptOperation, QuantumCheckpointReceipt,
+    QuantumDispatchResolution, QuantumRun, QuantumRunError, QuantumRunId, QuantumRunState, Result,
+    RunRequestId, Sha256Digest, WorkStore, WorkStoreError, quantum_run, server_lease,
 };
 
 const MAX_NAMESPACE_BYTES: usize = 512;
@@ -118,10 +118,60 @@ pub struct VerifiedResumeAttemptClaim {
     fail_activation_after_dispatch: bool,
 }
 
+pub struct PendingVerifiedResumeDispatch {
+    dispatch: PendingQuantumDispatch,
+    verified: Option<VerifiedResumeCheckpoint>,
+    committed: Option<DispatchedAttempt>,
+    #[cfg(test)]
+    fail_activation_after_dispatch: bool,
+}
+
+pub enum VerifiedResumeDispatchResolution {
+    Claimed(Box<VerifiedResumeAttemptClaim>),
+    Dispatched(Box<(DispatchedAttempt, ActiveQuantumSaver)>),
+    Closed(Box<QuantumRun>),
+}
+
+impl PendingVerifiedResumeDispatch {
+    async fn activate(
+        &mut self,
+    ) -> std::result::Result<(DispatchedAttempt, ActiveQuantumSaver), QuantumRunError> {
+        #[cfg(test)]
+        if self.fail_activation_after_dispatch {
+            self.fail_activation_after_dispatch = false;
+            return Err(QuantumRunError::StaleCapability);
+        }
+        let dispatch = self
+            .committed
+            .as_mut()
+            .ok_or(QuantumRunError::StaleCapability)?;
+        let active =
+            VerifiedResumeCheckpoint::activate_retained(&mut self.verified, dispatch).await?;
+        let dispatch = self
+            .committed
+            .take()
+            .expect("validated pending Resume dispatch");
+        Ok((dispatch, active))
+    }
+}
+
 #[cfg(test)]
 impl VerifiedResumeAttemptClaim {
     pub(super) fn fail_activation_after_dispatch_for_test(&mut self) {
         self.fail_activation_after_dispatch = true;
+    }
+}
+
+impl VerifiedResumeAttemptClaim {
+    pub fn into_pending_dispatch(self: Box<Self>) -> PendingVerifiedResumeDispatch {
+        let claim = *self;
+        PendingVerifiedResumeDispatch {
+            dispatch: claim.claim.into_pending_dispatch(),
+            verified: Some(claim.verified),
+            committed: None,
+            #[cfg(test)]
+            fail_activation_after_dispatch: claim.fail_activation_after_dispatch,
+        }
     }
 }
 
@@ -131,68 +181,29 @@ pub enum VerifiedResumeClaimDecision {
     Closed(QuantumRun),
 }
 
-pub enum VerifiedResumeDispatchFailure {
-    BeforeDispatch {
-        source: QuantumRunError,
-        recovery: Box<VerifiedResumeAttemptClaim>,
-    },
-    AfterDispatch {
-        source: QuantumRunError,
-        dispatch: Box<DispatchedAttempt>,
-    },
-}
-
-impl fmt::Debug for VerifiedResumeDispatchFailure {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::BeforeDispatch { source, .. } => formatter
-                .debug_struct("BeforeDispatch")
-                .field("source", source)
-                .finish_non_exhaustive(),
-            Self::AfterDispatch { source, dispatch } => formatter
-                .debug_struct("AfterDispatch")
-                .field("source", source)
-                .field("attempt_id", dispatch.attempt_id())
-                .finish_non_exhaustive(),
-        }
-    }
-}
-
-impl fmt::Display for VerifiedResumeDispatchFailure {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::BeforeDispatch { source, .. } => {
-                write!(
-                    formatter,
-                    "verified Resume failed before dispatch: {source}"
-                )
-            }
-            Self::AfterDispatch { source, .. } => {
-                write!(formatter, "verified Resume failed after dispatch: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for VerifiedResumeDispatchFailure {}
-
 impl VerifiedResumeCheckpoint {
     pub(super) fn receipt(&self) -> &QuantumCheckpointReceipt {
         &self.receipt
     }
 
-    async fn activate(
-        self,
+    async fn activate_retained(
+        verified: &mut Option<Self>,
         dispatch: &mut DispatchedAttempt,
     ) -> std::result::Result<ActiveQuantumSaver, QuantumRunError> {
-        self.prepared
-            .activate_scoped(
-                dispatch,
-                self.selected,
-                self.dependencies,
-                Some(self.receipt),
-            )
-            .await
+        let verification = verified.as_ref().ok_or(QuantumRunError::StaleCapability)?;
+        let operation = verification
+            .prepared
+            .validate_activation(dispatch, true)
+            .await?;
+        dispatch.consume_saver_activation()?;
+        let verification = verified.take().ok_or(QuantumRunError::StaleCapability)?;
+        Ok(verification.prepared.build_active(
+            operation,
+            dispatch,
+            verification.selected,
+            verification.dependencies,
+            Some(verification.receipt),
+        ))
     }
 }
 
@@ -599,6 +610,18 @@ impl PreparedQuantumSaver {
         dependencies: BTreeSet<RawAddress>,
         predecessor: Option<QuantumCheckpointReceipt>,
     ) -> std::result::Result<ActiveQuantumSaver, QuantumRunError> {
+        let operation = self
+            .validate_activation(dispatch, predecessor.is_some())
+            .await?;
+        dispatch.consume_saver_activation()?;
+        Ok(self.build_active(operation, dispatch, selected, dependencies, predecessor))
+    }
+
+    async fn validate_activation(
+        &self,
+        dispatch: &DispatchedAttempt,
+        has_predecessor: bool,
+    ) -> std::result::Result<QuantumAttemptOperation, QuantumRunError> {
         if dispatch.run_id() != &self.run.id || dispatch.revision() != self.run.revision + 2 {
             return Err(QuantumRunError::StaleCapability);
         }
@@ -626,7 +649,7 @@ impl PreparedQuantumSaver {
         let operation = match row.try_get::<String, _>("operation")?.as_str() {
             "start" => QuantumAttemptOperation::Start,
             "retry" => QuantumAttemptOperation::Retry,
-            "resume" if predecessor.is_some() => QuantumAttemptOperation::Resume,
+            "resume" if has_predecessor => QuantumAttemptOperation::Resume,
             "resume" => return Err(QuantumRunError::CheckpointConflict),
             _ => {
                 return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
@@ -634,7 +657,17 @@ impl PreparedQuantumSaver {
                 )));
             }
         };
-        dispatch.consume_saver_activation()?;
+        Ok(operation)
+    }
+
+    fn build_active(
+        self,
+        operation: QuantumAttemptOperation,
+        dispatch: &DispatchedAttempt,
+        selected: BTreeSet<RawAddress>,
+        dependencies: BTreeSet<RawAddress>,
+        predecessor: Option<QuantumCheckpointReceipt>,
+    ) -> ActiveQuantumSaver {
         let core = Arc::new(ProxyCore {
             raw: self.raw,
             thread_id: self.run.checkpoint_thread_id.clone(),
@@ -649,7 +682,7 @@ impl PreparedQuantumSaver {
         });
         let proxy = Arc::new(ScopedSaverProxy { core: core.clone() });
         let saver = Saver::from_base(proxy.clone());
-        Ok(ActiveQuantumSaver {
+        ActiveQuantumSaver {
             store: self.store,
             run: self.run,
             operation,
@@ -660,7 +693,7 @@ impl PreparedQuantumSaver {
             predecessor,
             #[cfg(windows)]
             _path_guards: self._path_guards,
-        })
+        }
     }
 }
 
@@ -812,36 +845,51 @@ impl WorkStore {
 
     pub async fn commit_verified_quantum_resume_dispatch(
         &self,
-        claim: Box<VerifiedResumeAttemptClaim>,
-    ) -> std::result::Result<(DispatchedAttempt, ActiveQuantumSaver), VerifiedResumeDispatchFailure>
-    {
-        let claim = *claim;
-        let mut dispatch = match self.commit_quantum_dispatch(&claim.claim).await {
-            Ok(dispatch) => dispatch,
-            Err(source) => {
-                return Err(VerifiedResumeDispatchFailure::BeforeDispatch {
-                    source,
-                    recovery: Box::new(claim),
-                });
-            }
-        };
-        #[cfg(test)]
-        if claim.fail_activation_after_dispatch {
-            return Err(VerifiedResumeDispatchFailure::AfterDispatch {
-                source: QuantumRunError::StaleCapability,
-                dispatch: Box::new(dispatch),
-            });
+        pending: &mut PendingVerifiedResumeDispatch,
+    ) -> std::result::Result<(DispatchedAttempt, ActiveQuantumSaver), QuantumRunError> {
+        if pending.committed.is_none() {
+            let dispatch = self.commit_quantum_dispatch(&mut pending.dispatch).await?;
+            pending.committed = Some(dispatch);
         }
-        let active = match claim.verified.activate(&mut dispatch).await {
-            Ok(active) => active,
-            Err(source) => {
-                return Err(VerifiedResumeDispatchFailure::AfterDispatch {
-                    source,
-                    dispatch: Box::new(dispatch),
-                });
+        pending.activate().await
+    }
+
+    pub async fn resolve_verified_quantum_resume_dispatch(
+        &self,
+        pending: &mut PendingVerifiedResumeDispatch,
+    ) -> std::result::Result<VerifiedResumeDispatchResolution, QuantumRunError> {
+        if pending.committed.is_none() {
+            match self.resolve_quantum_dispatch(&mut pending.dispatch).await? {
+                QuantumDispatchResolution::Claimed(claim) => {
+                    let verified = pending
+                        .verified
+                        .take()
+                        .ok_or(QuantumRunError::StaleCapability)?;
+                    return Ok(VerifiedResumeDispatchResolution::Claimed(Box::new(
+                        VerifiedResumeAttemptClaim {
+                            claim,
+                            verified,
+                            #[cfg(test)]
+                            fail_activation_after_dispatch: pending.fail_activation_after_dispatch,
+                        },
+                    )));
+                }
+                QuantumDispatchResolution::Dispatched(dispatch) => {
+                    pending.committed = Some(dispatch);
+                }
+                QuantumDispatchResolution::Closed(run) => {
+                    pending
+                        .verified
+                        .take()
+                        .ok_or(QuantumRunError::StaleCapability)?;
+                    return Ok(VerifiedResumeDispatchResolution::Closed(run));
+                }
             }
-        };
-        Ok((dispatch, active))
+        }
+        let resolved = pending.activate().await?;
+        Ok(VerifiedResumeDispatchResolution::Dispatched(Box::new(
+            resolved,
+        )))
     }
 
     pub async fn fail_verified_quantum_resume_before_dispatch(

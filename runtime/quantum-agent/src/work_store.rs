@@ -37,16 +37,17 @@ pub use execution_intent::{
 };
 pub use quantum_run::{
     AttemptClaim, CancelReason, CancelRequestedAttempt, ClaimDecision, ClaimOperation,
-    DispatchedAttempt, EventPage, ObservationDecision, ProcessInstanceId, QuantumAttempt,
-    QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState, QuantumCheckpointReceipt,
-    QuantumCheckpointReceiptInput, QuantumEvent, QuantumEventKind, QuantumObservation, QuantumRun,
-    QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId,
-    Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
+    DispatchedAttempt, EventPage, ObservationDecision, PendingQuantumDispatch, ProcessInstanceId,
+    QuantumAttempt, QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState,
+    QuantumCheckpointReceipt, QuantumCheckpointReceiptInput, QuantumDispatchResolution,
+    QuantumEvent, QuantumEventKind, QuantumObservation, QuantumRun, QuantumRunError, QuantumRunId,
+    QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId, Sha256Digest, StoredGraphPin,
+    VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
 };
 pub use quantum_saver::{
-    ActiveQuantumSaver, AttestedQuantumCheckpoint, PreparedQuantumSaver,
-    QuantumCheckpointSelection, VerifiedResumeCheckpoint, VerifiedResumeClaimDecision,
-    VerifiedResumeDispatchFailure,
+    ActiveQuantumSaver, AttestedQuantumCheckpoint, PendingVerifiedResumeDispatch,
+    PreparedQuantumSaver, QuantumCheckpointSelection, VerifiedResumeCheckpoint,
+    VerifiedResumeClaimDecision, VerifiedResumeDispatchResolution,
 };
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,

@@ -127,3 +127,36 @@ its acknowledgement was polled. The assertion then failed exactly as predicted:
 a cancelled acknowledgement lost the only dispatch resolver: Err(StaleCapability)
 test result: FAILED. 0 passed; 1 failed; 555 filtered out
 ```
+
+## Dispatch GREEN evidence
+
+The dispatch implementation synchronously moves each claim into a non-clone pending handle. The
+borrowed commit future marks it indeterminate before its first await and exhausts it only after an
+acknowledged commit. Resolution uses `BEGIN IMMEDIATE`, the exact run and attempt IDs, claim-token
+hash, claim revision, run and attempt states, dispatched timestamp, and the unique dispatch event.
+Read, missing-run, and state conflicts preserve the pending handle for retry.
+
+The original cancellation command passed at the implementation head:
+
+```text
+test work_store::quantum_run::tests::cancelled_dispatch_commit_retains_exact_resolution_authority ... ok
+test result: ok. 1 passed; 0 failed; 556 filtered out
+```
+
+The focused `dispatch` surface passed 19 tests. It includes the actual lost-ack cancellation, a
+separately reopened `WorkStore`, exact claimed and dispatched resolution, resolver read failure and
+foreign-store conflict retention, one verified Resume extraction into exactly one dispatch plus
+active saver, one activation permit, startup classification, and dispatch admission checks.
+
+```text
+test result: ok. 19 passed; 0 failed; 538 filtered out
+```
+
+The complete adjacent Quantum run surface also passed:
+
+```text
+test result: ok. 36 passed; 0 failed; 521 filtered out
+```
+
+This is the dispatch half only. Ambiguous attestation commit recovery and its tamper/replay
+qualification remain for the next Unit 7 implementation unit.
