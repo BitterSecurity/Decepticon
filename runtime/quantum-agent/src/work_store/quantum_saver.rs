@@ -23,9 +23,10 @@ use sqlx::Row;
 use tokio::sync::Notify;
 
 use super::{
-    DispatchedAttempt, QuantumAttemptOperation, QuantumCheckpointReceipt, QuantumRun,
-    QuantumRunError, QuantumRunState, Result, Sha256Digest, WorkStore, WorkStoreError, quantum_run,
-    server_lease,
+    AttemptClaim, ClaimDecision, ClaimOperation, DispatchedAttempt, ProcessInstanceId,
+    QuantumAttempt, QuantumAttemptOperation, QuantumCheckpointReceipt, QuantumRun, QuantumRunError,
+    QuantumRunId, QuantumRunState, Result, RunRequestId, Sha256Digest, WorkStore, WorkStoreError,
+    quantum_run, server_lease,
 };
 
 const MAX_NAMESPACE_BYTES: usize = 512;
@@ -89,6 +90,45 @@ impl AttestedQuantumCheckpoint {
 
     pub fn manifest_sha256(&self) -> &Sha256Digest {
         &self.manifest_sha256
+    }
+}
+
+/// Exact manifest bytes verified while the selected run is still paused.
+pub struct VerifiedResumeCheckpoint {
+    prepared: PreparedQuantumSaver,
+    receipt: QuantumCheckpointReceipt,
+    selected: BTreeSet<RawAddress>,
+    dependencies: BTreeSet<RawAddress>,
+}
+
+pub struct VerifiedResumeAttemptClaim {
+    claim: AttemptClaim,
+    verified: VerifiedResumeCheckpoint,
+}
+
+pub enum VerifiedResumeClaimDecision {
+    Claimed(VerifiedResumeAttemptClaim),
+    Replay(QuantumAttempt),
+    Closed(QuantumRun),
+}
+
+impl VerifiedResumeCheckpoint {
+    pub(super) fn receipt(&self) -> &QuantumCheckpointReceipt {
+        &self.receipt
+    }
+
+    async fn activate(
+        self,
+        dispatch: &DispatchedAttempt,
+    ) -> std::result::Result<ActiveQuantumSaver, QuantumRunError> {
+        self.prepared
+            .activate_scoped(
+                dispatch,
+                self.selected,
+                self.dependencies,
+                Some(self.receipt),
+            )
+            .await
     }
 }
 
@@ -180,6 +220,7 @@ pub struct ActiveQuantumSaver {
     #[cfg(test)]
     proxy: Arc<ScopedSaverProxy>,
     core: Arc<ProxyCore>,
+    predecessor: Option<QuantumCheckpointReceipt>,
     #[cfg(windows)]
     _path_guards: Vec<fs::File>,
 }
@@ -189,15 +230,294 @@ pub(super) struct ClosedQuantumSaver {
     pub(super) run: QuantumRun,
     pub(super) operation: QuantumAttemptOperation,
     pub(super) core: Arc<ProxyCore>,
+    pub(super) predecessor: Option<QuantumCheckpointReceipt>,
     #[cfg(windows)]
     pub(super) _path_guards: Vec<fs::File>,
 }
 
 impl PreparedQuantumSaver {
+    pub async fn verify_resume_checkpoint(
+        self,
+        receipt: &QuantumCheckpointReceipt,
+    ) -> std::result::Result<VerifiedResumeCheckpoint, QuantumRunError> {
+        if self.run.state != QuantumRunState::Paused
+            || receipt.run_id != self.run.id
+            || receipt.saver_kind != "quantum_sqlite_v1"
+            || self.run.resume_checkpoint.as_ref()
+                != Some(&(
+                    receipt.checkpoint_namespace.clone(),
+                    receipt.checkpoint_id.clone(),
+                ))
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let mut transaction = self.store.pool.begin().await?;
+        let run = quantum_run::load_run(&mut transaction, &self.run.id).await?;
+        if run != self.run {
+            return Err(QuantumRunError::StaleRevision);
+        }
+        let stored = quantum_run::load_checkpoint(
+            &mut transaction,
+            &run.id,
+            &receipt.checkpoint_namespace,
+            &receipt.checkpoint_id,
+        )
+        .await?;
+        if stored != *receipt {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let config: Value = serde_json::from_str(&receipt.checkpoint_map_json)
+            .map_err(|_| QuantumRunError::CheckpointConflict)?;
+        let raw_namespace = config
+            .pointer("/decepticon/raw_checkpoint_namespace")
+            .and_then(Value::as_str)
+            .ok_or(QuantumRunError::CheckpointConflict)?;
+        let frontier_object = config
+            .pointer("/decepticon/checkpoint_map")
+            .and_then(Value::as_object)
+            .ok_or(QuantumRunError::CheckpointConflict)?;
+        let frontier = frontier_object
+            .iter()
+            .map(|(namespace, checkpoint_id)| {
+                checkpoint_id
+                    .as_str()
+                    .map(|checkpoint_id| (namespace.clone(), checkpoint_id.to_owned()))
+                    .ok_or(QuantumRunError::CheckpointConflict)
+            })
+            .collect::<std::result::Result<BTreeMap<_, _>, _>>()?;
+        let selection = QuantumCheckpointSelection::new(
+            raw_namespace,
+            &receipt.checkpoint_id,
+            frontier.clone(),
+        )
+        .map_err(QuantumRunError::Store)?;
+        if receipt.checkpoint_namespace != receipt_namespace_key(raw_namespace)
+            || config
+                .pointer("/configurable/thread_id")
+                .and_then(Value::as_str)
+                != Some(run.checkpoint_thread_id.as_str())
+            || config
+                .pointer("/configurable/checkpoint_ns")
+                .and_then(Value::as_str)
+                != Some(receipt.checkpoint_namespace.as_str())
+            || config
+                .pointer("/configurable/checkpoint_id")
+                .and_then(Value::as_str)
+                != Some(receipt.checkpoint_id.as_str())
+            || quantum_run::checkpoint_config_digest(
+                &run,
+                &receipt.checkpoint_namespace,
+                &receipt.checkpoint_id,
+                &receipt.checkpoint_map_json,
+            ) != receipt.checkpoint_config_sha256
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let header = sqlx::query(
+            "SELECT attempt_id, observed_event_sequence, thread_id, raw_checkpoint_namespace, \
+             raw_checkpoint_id, parent_checkpoint_namespace, parent_checkpoint_id, \
+             attempt_ordinal, graph_id, graph_revision_sha256, checkpoint_config_sha256, \
+             metadata_sha256, entry_count, manifest_sha256, checkpoint_bytes_total, \
+             metadata_bytes_total, writes_bytes_total, saver_format_version \
+             FROM quantum_saver_manifests \
+             WHERE run_id = ? AND checkpoint_namespace = ? AND checkpoint_id = ?",
+        )
+        .bind(run.id.to_string())
+        .bind(&receipt.checkpoint_namespace)
+        .bind(&receipt.checkpoint_id)
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or(QuantumRunError::CheckpointConflict)?;
+        let entry_rows = sqlx::query(
+            "SELECT ordinal, role, raw_checkpoint_namespace, raw_checkpoint_id, \
+             parent_checkpoint_id, checkpoint_type, checkpoint_sha256, checkpoint_bytes, \
+             metadata_sha256, metadata_bytes, writes_sha256, writes_count, writes_bytes \
+             FROM quantum_saver_manifest_entries \
+             WHERE run_id = ? AND checkpoint_namespace = ? AND checkpoint_id = ? \
+             ORDER BY ordinal",
+        )
+        .bind(run.id.to_string())
+        .bind(&receipt.checkpoint_namespace)
+        .bind(&receipt.checkpoint_id)
+        .fetch_all(&mut *transaction)
+        .await?;
+        if entry_rows.is_empty() || entry_rows.len() > MAX_OUTPUTS {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let mut selected = BTreeSet::new();
+        let mut dependencies = BTreeSet::new();
+        let mut entries = Vec::with_capacity(entry_rows.len());
+        for (ordinal, row) in entry_rows.iter().enumerate() {
+            if row.try_get::<i64, _>("ordinal")?
+                != i64::try_from(ordinal).map_err(|_| QuantumRunError::CheckpointConflict)?
+            {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            let address = RawAddress::new(
+                &row.try_get::<String, _>("raw_checkpoint_namespace")?,
+                &row.try_get::<String, _>("raw_checkpoint_id")?,
+            )
+            .map_err(|_| QuantumRunError::CheckpointConflict)?;
+            let role = match row.try_get::<String, _>("role")?.as_str() {
+                "selected" => ManifestRole::Selected,
+                "dependency" => ManifestRole::Dependency,
+                _ => return Err(QuantumRunError::CheckpointConflict),
+            };
+            let mut recomputed =
+                read_manifest_entry(&mut transaction, &run.checkpoint_thread_id, &address).await?;
+            recomputed.role = role;
+            let owner_attempt = reserved_metadata_attempt(
+                &recomputed,
+                &run.id.to_string(),
+                run.graph.graph_id(),
+                run.graph.revision_sha256().as_str(),
+            )?;
+            let owner_exists: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM quantum_run_attempts WHERE run_id = ? AND id = ?",
+            )
+            .bind(run.id.to_string())
+            .bind(owner_attempt)
+            .fetch_one(&mut *transaction)
+            .await?;
+            if owner_exists != 1 {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            if row.try_get::<Option<String>, _>("parent_checkpoint_id")?
+                != recomputed.parent_checkpoint_id
+                || row.try_get::<String, _>("checkpoint_type")? != recomputed.checkpoint_type
+                || row.try_get::<String, _>("checkpoint_sha256")?
+                    != hex_digest(&recomputed.checkpoint)
+                || row.try_get::<i64, _>("checkpoint_bytes")?
+                    != i64::try_from(recomputed.checkpoint.len())
+                        .map_err(|_| QuantumRunError::CheckpointConflict)?
+                || row.try_get::<String, _>("metadata_sha256")? != hex_digest(&recomputed.metadata)
+                || row.try_get::<i64, _>("metadata_bytes")?
+                    != i64::try_from(recomputed.metadata.len())
+                        .map_err(|_| QuantumRunError::CheckpointConflict)?
+                || row.try_get::<String, _>("writes_sha256")? != recomputed.writes_sha256.as_str()
+                || row.try_get::<i64, _>("writes_count")?
+                    != i64::try_from(recomputed.writes_count)
+                        .map_err(|_| QuantumRunError::CheckpointConflict)?
+                || row.try_get::<i64, _>("writes_bytes")?
+                    != i64::try_from(recomputed.writes_bytes)
+                        .map_err(|_| QuantumRunError::CheckpointConflict)?
+            {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            match role {
+                ManifestRole::Selected => {
+                    selected.insert(address);
+                }
+                ManifestRole::Dependency => {
+                    dependencies.insert(address);
+                }
+            }
+            entries.push(recomputed);
+        }
+        let expected_selected = frontier
+            .into_iter()
+            .map(|(namespace, checkpoint_id)| RawAddress {
+                namespace,
+                checkpoint_id,
+            })
+            .collect::<BTreeSet<_>>();
+        if selected != expected_selected
+            || !selected.contains(&selection.addressed)
+            || !selected.is_disjoint(&dependencies)
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let checkpoint_bytes_total = checked_total(
+            entries.iter().map(|entry| entry.checkpoint.len()),
+            "checkpoint",
+        )?;
+        let metadata_bytes_total =
+            checked_total(entries.iter().map(|entry| entry.metadata.len()), "metadata")?;
+        let writes_bytes_total = checked_total(
+            entries.iter().map(|entry| entry.writes_bytes),
+            "pending writes",
+        )?;
+        let attempt_ordinal = u64::try_from(header.try_get::<i64, _>("attempt_ordinal")?)
+            .map_err(|_| QuantumRunError::CheckpointConflict)?;
+        let predecessor = receipt
+            .parent
+            .as_ref()
+            .map(|parent| (parent.0.as_str(), parent.1.as_str()));
+        let digest = manifest_digest(ManifestHeader {
+            run_id: &run.id.to_string(),
+            attempt_id: &receipt.attempt_id.to_string(),
+            attempt_ordinal,
+            thread_id: &run.checkpoint_thread_id,
+            receipt_namespace: &receipt.checkpoint_namespace,
+            addressed: &selection.addressed,
+            predecessor,
+            graph_id: run.graph.graph_id(),
+            graph_revision_sha256: run.graph.revision_sha256().as_str(),
+            checkpoint_config_sha256: receipt.checkpoint_config_sha256.as_str(),
+            metadata_sha256: receipt.metadata_sha256.as_str(),
+            observed_event_sequence: receipt.observed_event_sequence,
+            checkpoint_bytes_total,
+            metadata_bytes_total,
+            writes_bytes_total,
+            entries: &entries,
+        });
+        if header.try_get::<String, _>("attempt_id")? != receipt.attempt_id.to_string()
+            || header.try_get::<i64, _>("observed_event_sequence")?
+                != i64::try_from(receipt.observed_event_sequence)
+                    .map_err(|_| QuantumRunError::CheckpointConflict)?
+            || header.try_get::<String, _>("thread_id")? != run.checkpoint_thread_id
+            || header.try_get::<String, _>("raw_checkpoint_namespace")? != raw_namespace
+            || header.try_get::<String, _>("raw_checkpoint_id")? != receipt.checkpoint_id
+            || header.try_get::<Option<String>, _>("parent_checkpoint_namespace")?
+                != receipt.parent.as_ref().map(|parent| parent.0.clone())
+            || header.try_get::<Option<String>, _>("parent_checkpoint_id")?
+                != receipt.parent.as_ref().map(|parent| parent.1.clone())
+            || header.try_get::<String, _>("graph_id")? != run.graph.graph_id()
+            || header.try_get::<String, _>("graph_revision_sha256")?
+                != run.graph.revision_sha256().as_str()
+            || header.try_get::<String, _>("checkpoint_config_sha256")?
+                != receipt.checkpoint_config_sha256.as_str()
+            || header.try_get::<String, _>("metadata_sha256")? != receipt.metadata_sha256.as_str()
+            || header.try_get::<i64, _>("entry_count")?
+                != i64::try_from(entries.len()).map_err(|_| QuantumRunError::CheckpointConflict)?
+            || header.try_get::<String, _>("manifest_sha256")? != digest.as_str()
+            || header.try_get::<i64, _>("checkpoint_bytes_total")?
+                != i64::try_from(checkpoint_bytes_total)
+                    .map_err(|_| QuantumRunError::CheckpointConflict)?
+            || header.try_get::<i64, _>("metadata_bytes_total")?
+                != i64::try_from(metadata_bytes_total)
+                    .map_err(|_| QuantumRunError::CheckpointConflict)?
+            || header.try_get::<i64, _>("writes_bytes_total")?
+                != i64::try_from(writes_bytes_total)
+                    .map_err(|_| QuantumRunError::CheckpointConflict)?
+            || header.try_get::<i64, _>("saver_format_version")? != 1
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        transaction.commit().await?;
+        Ok(VerifiedResumeCheckpoint {
+            prepared: self,
+            receipt: receipt.clone(),
+            selected,
+            dependencies,
+        })
+    }
+
     /// Activation succeeds only after the exact attempt has durably entered `dispatched`.
     pub async fn activate(
         self,
         dispatch: &DispatchedAttempt,
+    ) -> std::result::Result<ActiveQuantumSaver, QuantumRunError> {
+        self.activate_scoped(dispatch, BTreeSet::new(), BTreeSet::new(), None)
+            .await
+    }
+
+    async fn activate_scoped(
+        self,
+        dispatch: &DispatchedAttempt,
+        selected: BTreeSet<RawAddress>,
+        dependencies: BTreeSet<RawAddress>,
+        predecessor: Option<QuantumCheckpointReceipt>,
     ) -> std::result::Result<ActiveQuantumSaver, QuantumRunError> {
         if dispatch.run_id() != &self.run.id || dispatch.revision() != self.run.revision + 2 {
             return Err(QuantumRunError::StaleCapability);
@@ -226,7 +546,7 @@ impl PreparedQuantumSaver {
         let operation = match row.try_get::<String, _>("operation")?.as_str() {
             "start" => QuantumAttemptOperation::Start,
             "retry" => QuantumAttemptOperation::Retry,
-            // Resume is activated by a VerifiedResumeCheckpoint in the next ordered slice.
+            "resume" if predecessor.is_some() => QuantumAttemptOperation::Resume,
             "resume" => return Err(QuantumRunError::CheckpointConflict),
             _ => {
                 return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
@@ -241,8 +561,8 @@ impl PreparedQuantumSaver {
             attempt_id: dispatch.attempt_id().to_string(),
             graph_id: self.run.graph.graph_id().to_owned(),
             graph_revision_sha256: self.run.graph.revision_sha256().as_str().to_owned(),
-            selected: BTreeSet::new(),
-            dependencies: BTreeSet::new(),
+            selected,
+            dependencies,
             state: Mutex::new(ScopeState::default()),
             changed: Notify::new(),
         });
@@ -256,6 +576,7 @@ impl PreparedQuantumSaver {
             #[cfg(test)]
             proxy,
             core,
+            predecessor,
             #[cfg(windows)]
             _path_guards: self._path_guards,
         })
@@ -319,6 +640,7 @@ impl ActiveQuantumSaver {
             run: self.run,
             operation: self.operation,
             core: self.core,
+            predecessor: self.predecessor,
             #[cfg(windows)]
             _path_guards: self._path_guards,
         })
@@ -365,6 +687,62 @@ impl WorkStore {
             #[cfg(windows)]
             _path_guards: path_guards,
         })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn claim_verified_quantum_resume(
+        &self,
+        run_id: &QuantumRunId,
+        expected_revision: u64,
+        request_id: &RunRequestId,
+        verified: VerifiedResumeCheckpoint,
+        resume_value_sha256: Option<&Sha256Digest>,
+        process_id: &ProcessInstanceId,
+        input_sha256: &Sha256Digest,
+    ) -> std::result::Result<VerifiedResumeClaimDecision, QuantumRunError> {
+        if &verified.receipt.run_id != run_id || verified.prepared.run.revision != expected_revision
+        {
+            return Err(QuantumRunError::StaleRevision);
+        }
+        let decision = self
+            .claim_quantum_attempt(
+                run_id,
+                expected_revision,
+                request_id,
+                ClaimOperation::VerifiedResume {
+                    checkpoint: &verified.receipt,
+                    verification: &verified,
+                    resume_value_sha256,
+                },
+                process_id,
+                input_sha256,
+            )
+            .await?;
+        Ok(match decision {
+            ClaimDecision::Claimed(claim) => {
+                VerifiedResumeClaimDecision::Claimed(VerifiedResumeAttemptClaim { claim, verified })
+            }
+            ClaimDecision::Replay(attempt) => VerifiedResumeClaimDecision::Replay(attempt),
+            ClaimDecision::Closed(run) => VerifiedResumeClaimDecision::Closed(run),
+        })
+    }
+
+    pub async fn commit_verified_quantum_resume_dispatch(
+        &self,
+        claim: VerifiedResumeAttemptClaim,
+    ) -> std::result::Result<(DispatchedAttempt, ActiveQuantumSaver), QuantumRunError> {
+        let dispatch = self.commit_quantum_dispatch(&claim.claim).await?;
+        let active = claim.verified.activate(&dispatch).await?;
+        Ok((dispatch, active))
+    }
+
+    pub async fn fail_verified_quantum_resume_before_dispatch(
+        &self,
+        claim: VerifiedResumeAttemptClaim,
+        reason: &str,
+    ) -> std::result::Result<QuantumRun, QuantumRunError> {
+        self.fail_quantum_before_dispatch(&claim.claim, reason)
+            .await
     }
 
     pub async fn attest_quantum_checkpoint(
@@ -466,7 +844,22 @@ impl WorkStore {
             return Err(QuantumRunError::CheckpointConflict);
         }
         for entry in &entries {
-            validate_reserved_metadata(entry, &closed.core)?;
+            let owner_attempt = reserved_metadata_attempt(
+                entry,
+                &closed.core.run_id,
+                &closed.core.graph_id,
+                &closed.core.graph_revision_sha256,
+            )?;
+            let owner_exists: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM quantum_run_attempts WHERE run_id = ? AND id = ?",
+            )
+            .bind(&closed.core.run_id)
+            .bind(owner_attempt)
+            .fetch_one(&mut *transaction)
+            .await?;
+            if owner_exists != 1 {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
         }
         let addressed = entries
             .iter()
@@ -517,6 +910,15 @@ impl WorkStore {
         let metadata_sha256 = Sha256Digest::of_bytes(&addressed.metadata);
         let now = chrono::Utc::now().to_rfc3339();
         let run_id = run.id.to_string();
+        let predecessor = closed.predecessor.as_ref().map(|receipt| {
+            (
+                receipt.checkpoint_namespace.as_str(),
+                receipt.checkpoint_id.as_str(),
+            )
+        });
+        if (closed.operation == QuantumAttemptOperation::Resume) != predecessor.is_some() {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
         let manifest_sha256 = manifest_digest(ManifestHeader {
             run_id: &run_id,
             attempt_id: &dispatch_attempt_id,
@@ -525,7 +927,7 @@ impl WorkStore {
             thread_id: &run.checkpoint_thread_id,
             receipt_namespace: &receipt_namespace,
             addressed: &selection.addressed,
-            predecessor: None,
+            predecessor,
             graph_id: run.graph.graph_id(),
             graph_revision_sha256: run.graph.revision_sha256().as_str(),
             checkpoint_config_sha256: checkpoint_config_sha256.as_str(),
@@ -543,13 +945,15 @@ impl WorkStore {
               parent_checkpoint_namespace, parent_checkpoint_id, saver_kind, \
               checkpoint_map_json, checkpoint_config_sha256, metadata_sha256, \
               observed_event_sequence, attached_at) \
-             VALUES (?, ?, ?, ?, NULL, NULL, 'quantum_sqlite_v1', ?, ?, ?, ?, ?) \
+             VALUES (?, ?, ?, ?, ?, ?, 'quantum_sqlite_v1', ?, ?, ?, ?, ?) \
              ON CONFLICT(run_id, checkpoint_namespace, checkpoint_id) DO NOTHING",
         )
         .bind(run.id.to_string())
         .bind(&receipt_namespace)
         .bind(&selection.addressed.checkpoint_id)
         .bind(dispatch.attempt_id().to_string())
+        .bind(predecessor.map(|value| value.0))
+        .bind(predecessor.map(|value| value.1))
         .bind(&checkpoint_map_json)
         .bind(checkpoint_config_sha256.as_str())
         .bind(metadata_sha256.as_str())
@@ -572,7 +976,7 @@ impl WorkStore {
               graph_revision_sha256, checkpoint_config_sha256, metadata_sha256, entry_count, \
               manifest_sha256, checkpoint_bytes_total, metadata_bytes_total, writes_bytes_total, \
               saver_format_version, attested_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
         )
         .bind(run.id.to_string())
         .bind(&receipt_namespace)
@@ -585,6 +989,8 @@ impl WorkStore {
         .bind(&run.checkpoint_thread_id)
         .bind(&selection.addressed.namespace)
         .bind(&selection.addressed.checkpoint_id)
+        .bind(predecessor.map(|value| value.0))
+        .bind(predecessor.map(|value| value.1))
         .bind(attempt_ordinal)
         .bind(run.graph.graph_id())
         .bind(run.graph.revision_sha256().as_str())
@@ -647,7 +1053,7 @@ impl WorkStore {
             checkpoint_namespace: receipt_namespace,
             checkpoint_id: selection.addressed.checkpoint_id,
             attempt_id: dispatch.attempt_id().clone(),
-            parent: None,
+            parent: predecessor.map(|value| (value.0.to_owned(), value.1.to_owned())),
             saver_kind: "quantum_sqlite_v1".into(),
             checkpoint_map_json,
             checkpoint_config_sha256,
@@ -785,23 +1191,32 @@ async fn read_manifest_entry(
     })
 }
 
-fn validate_reserved_metadata(
+fn reserved_metadata_attempt(
     entry: &ManifestEntry,
-    core: &ProxyCore,
-) -> std::result::Result<(), QuantumRunError> {
+    run_id: &str,
+    graph_id: &str,
+    graph_revision_sha256: &str,
+) -> std::result::Result<String, QuantumRunError> {
     let metadata: Value =
         serde_json::from_slice(&entry.metadata).map_err(|_| QuantumRunError::CheckpointConflict)?;
-    if metadata.get("decepticon")
-        != Some(&json!({
-            "run_id": core.run_id,
-            "attempt_id": core.attempt_id,
-            "graph_id": core.graph_id,
-            "graph_revision_sha256": core.graph_revision_sha256,
-        }))
+    let reserved = metadata
+        .get("decepticon")
+        .and_then(Value::as_object)
+        .ok_or(QuantumRunError::CheckpointConflict)?;
+    let attempt_id = reserved
+        .get("attempt_id")
+        .and_then(Value::as_str)
+        .ok_or(QuantumRunError::CheckpointConflict)?;
+    if reserved.get("run_id").and_then(Value::as_str) != Some(run_id)
+        || reserved.get("graph_id").and_then(Value::as_str) != Some(graph_id)
+        || reserved
+            .get("graph_revision_sha256")
+            .and_then(Value::as_str)
+            != Some(graph_revision_sha256)
     {
         return Err(QuantumRunError::CheckpointConflict);
     }
-    Ok(())
+    Ok(attempt_id.to_owned())
 }
 
 fn checked_total(

@@ -377,10 +377,15 @@ pub struct QuantumCheckpointReceiptInput {
     pub observed_event_sequence: u64,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaimOperation<'a> {
     Start,
     Retry,
+    VerifiedResume {
+        checkpoint: &'a QuantumCheckpointReceipt,
+        verification: &'a super::quantum_saver::VerifiedResumeCheckpoint,
+        resume_value_sha256: Option<&'a Sha256Digest>,
+    },
+    #[cfg(test)]
     Resume {
         checkpoint: &'a QuantumCheckpointReceipt,
         resume_value_sha256: Option<&'a Sha256Digest>,
@@ -771,6 +776,21 @@ fn request_digest(operation: &ClaimOperation<'_>, input: &Sha256Digest) -> Sha25
     match operation {
         ClaimOperation::Start => hasher.update(b"start\0"),
         ClaimOperation::Retry => hasher.update(b"retry\0"),
+        ClaimOperation::VerifiedResume {
+            checkpoint,
+            resume_value_sha256,
+            ..
+        } => {
+            hasher.update(b"resume\0");
+            hasher.update(checkpoint.checkpoint_namespace.as_bytes());
+            hasher.update([0]);
+            hasher.update(checkpoint.checkpoint_id.as_bytes());
+            hasher.update([0]);
+            if let Some(value) = resume_value_sha256 {
+                hasher.update(value.as_str().as_bytes());
+            }
+        }
+        #[cfg(test)]
         ClaimOperation::Resume {
             checkpoint,
             resume_value_sha256,
@@ -807,6 +827,17 @@ fn operation_parts<'a>(
     match operation {
         ClaimOperation::Start => ("start", None, None, None),
         ClaimOperation::Retry => ("retry", None, None, None),
+        ClaimOperation::VerifiedResume {
+            checkpoint,
+            resume_value_sha256,
+            ..
+        } => (
+            "resume",
+            Some(&checkpoint.checkpoint_namespace),
+            Some(&checkpoint.checkpoint_id),
+            *resume_value_sha256,
+        ),
+        #[cfg(test)]
         ClaimOperation::Resume {
             checkpoint,
             resume_value_sha256,
@@ -1011,7 +1042,7 @@ async fn finish_dispatched_attempt(
     .await
 }
 
-async fn load_checkpoint(
+pub(super) async fn load_checkpoint(
     transaction: &mut Transaction<'_, Sqlite>,
     run_id: &QuantumRunId,
     checkpoint_namespace: &str,
@@ -1401,6 +1432,12 @@ fn validate_attempt_lifecycle(
         }
         return Ok(if closed {
             AttemptSuccessor::Forbidden
+        } else if attempt.operation == QuantumAttemptOperation::Resume {
+            AttemptSuccessor::Resume(
+                attempt.resume_checkpoint.clone().ok_or_else(|| {
+                    invalid_lifecycle("resume failure lost its selected checkpoint")
+                })?,
+            )
         } else {
             AttemptSuccessor::Retry
         });
@@ -1891,15 +1928,47 @@ impl WorkStore {
         if run.active_attempt_id.is_some() {
             return Err(QuantumRunError::ActiveAttempt);
         }
-        let valid_operation = matches!(
-            (&operation, run.state),
+        let valid_operation = match (&operation, run.state) {
             (ClaimOperation::Start, QuantumRunState::Ready)
-                | (ClaimOperation::Retry, QuantumRunState::Retryable)
-                | (ClaimOperation::Resume { .. }, QuantumRunState::Paused)
-        );
+            | (ClaimOperation::Retry, QuantumRunState::Retryable)
+            | (ClaimOperation::VerifiedResume { .. }, QuantumRunState::Paused) => true,
+            #[cfg(test)]
+            (ClaimOperation::Resume { .. }, QuantumRunState::Paused) => true,
+            _ => false,
+        };
         if !valid_operation {
             return Err(QuantumRunError::InvalidOperation);
         }
+        if let ClaimOperation::VerifiedResume {
+            checkpoint,
+            verification,
+            ..
+        } = &operation
+        {
+            if verification.receipt() != *checkpoint {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            if checkpoint.run_id != run.id
+                || run.resume_checkpoint.as_ref()
+                    != Some(&(
+                        checkpoint.checkpoint_namespace.clone(),
+                        checkpoint.checkpoint_id.clone(),
+                    ))
+            {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            let stored = load_checkpoint(
+                &mut transaction,
+                &run.id,
+                &checkpoint.checkpoint_namespace,
+                &checkpoint.checkpoint_id,
+            )
+            .await?;
+            if &stored != *checkpoint {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+        }
+        #[cfg(test)]
         if let ClaimOperation::Resume { checkpoint, .. } = &operation {
             if checkpoint.run_id != run.id
                 || run.resume_checkpoint.as_ref()
@@ -2108,6 +2177,25 @@ impl WorkStore {
         {
             return Err(QuantumRunError::StaleCapability);
         }
+        let attempt_operation: (String, Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT operation, resume_checkpoint_namespace, resume_checkpoint_id \
+             FROM quantum_run_attempts WHERE id = ? AND run_id = ?",
+        )
+        .bind(claim.attempt_id.to_string())
+        .bind(claim.run_id.to_string())
+        .fetch_one(&mut *transaction)
+        .await?;
+        let restore_resume = match attempt_operation {
+            (operation, Some(namespace), Some(checkpoint_id)) if operation == "resume" => {
+                Some((namespace, checkpoint_id))
+            }
+            (operation, None, None) if operation != "resume" => None,
+            _ => {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "claimed attempt has invalid resume ownership".into(),
+                )));
+            }
+        };
         let now = chrono::Utc::now().to_rfc3339();
         let changed = sqlx::query(
             "UPDATE quantum_run_attempts SET state = 'failed_before_dispatch', finished_at = ? \
@@ -2136,9 +2224,15 @@ impl WorkStore {
             &mut transaction,
             &run,
             &claim.attempt_id,
-            QuantumRunState::Retryable,
+            if restore_resume.is_some() {
+                QuantumRunState::Paused
+            } else {
+                QuantumRunState::Retryable
+            },
             true,
-            None,
+            restore_resume
+                .as_ref()
+                .map(|checkpoint| (checkpoint.0.as_str(), checkpoint.1.as_str())),
             &now,
         )
         .await?;
@@ -2571,7 +2665,9 @@ impl WorkStore {
     ) -> RunResult<RecoveryReport> {
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let rows = sqlx::query(
-            "SELECT a.id, a.run_id, a.state FROM quantum_run_attempts a \
+            "SELECT a.id, a.run_id, a.state, a.operation, \
+             a.resume_checkpoint_namespace, a.resume_checkpoint_id \
+             FROM quantum_run_attempts a \
              JOIN quantum_runs r ON r.id = a.run_id AND r.active_attempt_id = a.id \
              WHERE a.state IN ('claimed', 'dispatched', 'cancel_requested') \
              AND a.owner_process_id != ? ORDER BY a.run_id",
@@ -2584,6 +2680,24 @@ impl WorkStore {
             let attempt_id: QuantumAttemptId = row.try_get::<String, _>("id")?.parse()?;
             let run_id: QuantumRunId = row.try_get::<String, _>("run_id")?.parse()?;
             let state = QuantumAttemptState::parse(&row.try_get::<String, _>("state")?)?;
+            let operation =
+                QuantumAttemptOperation::parse(&row.try_get::<String, _>("operation")?)?;
+            let resume_checkpoint = match (
+                row.try_get::<Option<String>, _>("resume_checkpoint_namespace")?,
+                row.try_get::<Option<String>, _>("resume_checkpoint_id")?,
+            ) {
+                (Some(namespace), Some(checkpoint_id))
+                    if operation == QuantumAttemptOperation::Resume =>
+                {
+                    Some((namespace, checkpoint_id))
+                }
+                (None, None) if operation != QuantumAttemptOperation::Resume => None,
+                _ => {
+                    return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                        "abandoned attempt has invalid resume ownership".into(),
+                    )));
+                }
+            };
             let run = load_run(&mut transaction, &run_id).await?;
             let now = chrono::Utc::now().to_rfc3339();
             match state {
@@ -2614,9 +2728,15 @@ impl WorkStore {
                         &mut transaction,
                         &run,
                         &attempt_id,
-                        QuantumRunState::Retryable,
+                        if resume_checkpoint.is_some() {
+                            QuantumRunState::Paused
+                        } else {
+                            QuantumRunState::Retryable
+                        },
                         true,
-                        None,
+                        resume_checkpoint
+                            .as_ref()
+                            .map(|checkpoint| (checkpoint.0.as_str(), checkpoint.1.as_str())),
                         &now,
                     )
                     .await?;
