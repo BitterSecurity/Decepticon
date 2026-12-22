@@ -861,3 +861,55 @@ The three native artifact paths listed in the previous checkpoint were absent wh
 review checked them. They are superseded evidence, not retained artifacts. The current publication
 head must produce and hash replacement Windows artifacts after it is reconciled with the latest
 remote `main`.
+
+## Post-rebase publication-head qualification
+
+Head `6f230f0edc850a420a0161f9a7fa8b278720ab08` is based on current `origin/main`
+`224c7cbfec0a271210ebfe9f03a0cdab9dc34187`. The branch is zero commits behind and 43 commits
+ahead. Focused root-interrupt and durable-resume tests passed, the invocation module passed 19/19,
+the Work production composition passed 5/5, the complete Linux package gate passed, all-target
+Linux Clippy passed with warnings denied, and rustfmt plus `git diff --check` passed.
+
+The production live OpenShell gate passed 1/1 against the retained 0.1.12 gateway and the
+digest-pinned sandbox image. It created and attached the admitted Work sandbox, invoked the
+canonical production graph, committed four durable lifecycle and observation events, and removed
+all harness-owned OpenShell resources.
+
+Native Windows Rust 1.100.1 MSVC rebuilt the exact head from the repository lockfile with one job,
+incremental compilation disabled, and debug information disabled. The exact gates passed:
+
+- Work production composition 5/5.
+- Quantum invocation 19/19.
+- Quantum run, saver, migration, cancellation, acknowledgement-loss, reopen, root interrupt, and
+  real-graph cases 68/68.
+- Windows private path, ACL, and hard-link cases 5/5.
+- Non-live execution reconciliation 7/7 with three live OpenShell cases ignored on Windows.
+- All-target Clippy with `-D warnings`.
+
+The retained current-head artifacts are under
+`/home/catow/research/decepticon-rust-performance-20261220/artifacts/unit8-windows-post-rebase/`:
+
+- test library `08099d349907d792`, SHA-256
+  `1B8DFD5A992662DACB2A0DCE2DAF86681E710B062B4F09A153F1DD699384C67F`;
+- Windows private-path test `6d122902b56d0ac8`, SHA-256
+  `7951F4B3E09514305550DD1288637F648CF0EBC09879D8504034FF565A314FFD`;
+- reconciliation test `c73ffac13eff16d1`, SHA-256
+  `14A4464C7190EAAF5F204CCB727160BAA40B7022DB1B5E023034A42E125F7CC2`.
+
+A diagnostic full native Windows library run passed 574 tests, failed 15, and ignored 14 declared
+environment-dependent tests. Every Unit 8 test in that executable passed. The failures are in
+unchanged Windows path, event-log, reference, RoE, reconciliation, summarization, and skill-audit
+code. Issue #1747 records the exact failures and acceptance criteria. The run also reproduced
+Windows Defender removing two tracked offensive-skill files through the WSL UNC path. Both files
+were restored from the exact head and rehashed after all native processes stopped.
+
+The cleanup receipt is
+`~/.local/state/storage-maintenance/decepticon-unit8-windows-cleanup-post-rebase-20261222.md`.
+It records the low-disk failure, exact target retirement, two individual compression passes, and
+actual recovered bytes. The three verified executables remain in WSL evidence. The generated
+Windows target was removed after verification, which recovered 1,839,091,712 actual C: bytes and
+left 6,526,054,400 bytes free.
+
+Independent correctness and no-comments reviews, Entire publication, the ready PR, guarded merge,
+mechanical history, stale-draft disposition, and fresh-main verification remain open. The five
+whole-product exit conditions remain incomplete.

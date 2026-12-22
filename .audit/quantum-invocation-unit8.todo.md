@@ -40,7 +40,11 @@
   as `Paused` with its attested checkpoint.
 - [x] Add the production `QuantumInvoker` root and nested interrupt-resume cases, including
   acknowledgement-loss and durable reopen coverage.
-- [ ] Re-run Linux, live OpenShell, native Windows, and independent publication-head reviews.
+- [x] Re-run focused and full Linux gates on the publication candidate.
+- [x] Re-run the production live OpenShell invocation and owned-resource cleanup gate.
+- [x] Re-run the native Windows invocation, saver, migration, private-path, reconciliation, and
+  all-target Clippy gates.
+- [ ] Independent correctness and no-comments reviews pass on the publication head.
 
 ## Feature playbook
 
