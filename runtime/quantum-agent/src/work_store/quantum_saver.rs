@@ -423,6 +423,89 @@ pub enum VerifiedResumeClaimDecision {
     Closed(QuantumRun),
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PreDispatchFailure {
+    RuntimeAuthorization,
+    GraphResolution,
+}
+
+impl PreDispatchFailure {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::RuntimeAuthorization => "runtime_revalidation_failed",
+            Self::GraphResolution => "graph_resolution_failed",
+        }
+    }
+}
+
+pub(crate) enum PreparedInvocationClaim {
+    Fresh {
+        claim: AttemptClaim,
+        saver: PreparedQuantumSaver,
+    },
+    Resume(Box<VerifiedResumeAttemptClaim>),
+}
+
+pub(crate) struct PendingInvocationDispatch {
+    state: PendingInvocationDispatchState,
+    rejection: Option<PreDispatchFailure>,
+}
+
+enum PendingInvocationDispatchState {
+    FreshClaimed {
+        dispatch: PendingQuantumDispatch,
+        saver: Option<PreparedQuantumSaver>,
+    },
+    FreshDispatched {
+        dispatch: Option<DispatchedAttempt>,
+        saver: Option<PreparedQuantumSaver>,
+    },
+    Resume(PendingVerifiedResumeDispatch),
+    Resolved(InvocationDispatchResolution),
+    Exhausted,
+}
+
+pub(crate) enum InvocationDispatchResolution {
+    Claimed(PreparedInvocationClaim),
+    Dispatched {
+        dispatch: DispatchedAttempt,
+        saver: ActiveQuantumSaver,
+    },
+    Closed(QuantumRun),
+}
+
+impl PreparedInvocationClaim {
+    pub(crate) fn into_pending_dispatch(self) -> PendingInvocationDispatch {
+        let state = match self {
+            Self::Fresh { claim, saver } => PendingInvocationDispatchState::FreshClaimed {
+                dispatch: claim.into_pending_dispatch(),
+                saver: Some(saver),
+            },
+            Self::Resume(claim) => {
+                PendingInvocationDispatchState::Resume(claim.into_pending_dispatch())
+            }
+        };
+        PendingInvocationDispatch {
+            state,
+            rejection: None,
+        }
+    }
+}
+
+impl PendingInvocationDispatch {
+    pub(crate) fn finish(
+        &mut self,
+    ) -> std::result::Result<InvocationDispatchResolution, QuantumRunError> {
+        match std::mem::replace(&mut self.state, PendingInvocationDispatchState::Exhausted) {
+            PendingInvocationDispatchState::Resolved(resolution) => Ok(resolution),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+}
+
 impl VerifiedResumeCheckpoint {
     pub(super) fn receipt(&self) -> &QuantumCheckpointReceipt {
         &self.receipt
@@ -862,6 +945,17 @@ impl PreparedQuantumSaver {
             .await
     }
 
+    async fn activate_retained(
+        prepared: &mut Option<Self>,
+        dispatch: &mut DispatchedAttempt,
+    ) -> std::result::Result<ActiveQuantumSaver, QuantumRunError> {
+        let saver = prepared.as_ref().ok_or(QuantumRunError::StaleCapability)?;
+        let operation = saver.validate_activation(dispatch, false).await?;
+        dispatch.consume_saver_activation()?;
+        let saver = prepared.take().ok_or(QuantumRunError::StaleCapability)?;
+        Ok(saver.build_active(operation, dispatch, BTreeSet::new(), BTreeSet::new(), None))
+    }
+
     async fn activate_scoped(
         self,
         dispatch: &mut DispatchedAttempt,
@@ -1188,6 +1282,188 @@ impl WorkStore {
         Ok(VerifiedResumeDispatchResolution::Dispatched(Box::new(
             resolved,
         )))
+    }
+
+    pub(crate) async fn commit_invocation_dispatch(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+    ) -> std::result::Result<(), QuantumRunError> {
+        match &mut pending.state {
+            PendingInvocationDispatchState::FreshClaimed { dispatch, .. } => {
+                let committed = self.commit_quantum_dispatch(dispatch).await?;
+                let state = std::mem::replace(
+                    &mut pending.state,
+                    PendingInvocationDispatchState::Exhausted,
+                );
+                let PendingInvocationDispatchState::FreshClaimed { saver, .. } = state else {
+                    unreachable!("matched fresh invocation claim")
+                };
+                pending.state = PendingInvocationDispatchState::FreshDispatched {
+                    dispatch: Some(committed),
+                    saver,
+                };
+            }
+            PendingInvocationDispatchState::Resume(resume) => {
+                let (dispatch, saver) =
+                    self.commit_verified_quantum_resume_dispatch(resume).await?;
+                pending.state = PendingInvocationDispatchState::Resolved(
+                    InvocationDispatchResolution::Dispatched { dispatch, saver },
+                );
+                return Ok(());
+            }
+            PendingInvocationDispatchState::FreshDispatched { .. } => {}
+            PendingInvocationDispatchState::Resolved(_)
+            | PendingInvocationDispatchState::Exhausted => {
+                return Err(QuantumRunError::StaleCapability);
+            }
+        }
+        advance_fresh_invocation_activation(pending).await
+    }
+
+    pub(crate) async fn resolve_invocation_dispatch(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+    ) -> std::result::Result<(), QuantumRunError> {
+        match &mut pending.state {
+            PendingInvocationDispatchState::FreshClaimed { dispatch, .. } => {
+                let resolution = self.resolve_quantum_dispatch(dispatch).await?;
+                let state = std::mem::replace(
+                    &mut pending.state,
+                    PendingInvocationDispatchState::Exhausted,
+                );
+                let PendingInvocationDispatchState::FreshClaimed { mut saver, .. } = state else {
+                    unreachable!("matched fresh invocation claim")
+                };
+                match resolution {
+                    QuantumDispatchResolution::Claimed(claim) => {
+                        let saver = saver.take().ok_or(QuantumRunError::StaleCapability)?;
+                        pending.state = PendingInvocationDispatchState::Resolved(
+                            InvocationDispatchResolution::Claimed(PreparedInvocationClaim::Fresh {
+                                claim,
+                                saver,
+                            }),
+                        );
+                        return Ok(());
+                    }
+                    QuantumDispatchResolution::Dispatched(dispatch) => {
+                        pending.state = PendingInvocationDispatchState::FreshDispatched {
+                            dispatch: Some(dispatch),
+                            saver,
+                        };
+                    }
+                    QuantumDispatchResolution::Closed(run) => {
+                        pending.state = PendingInvocationDispatchState::Resolved(
+                            InvocationDispatchResolution::Closed(*run),
+                        );
+                        return Ok(());
+                    }
+                }
+            }
+            PendingInvocationDispatchState::Resume(resume) => {
+                let resolution = self
+                    .resolve_verified_quantum_resume_dispatch(resume)
+                    .await?;
+                pending.state = PendingInvocationDispatchState::Resolved(match resolution {
+                    VerifiedResumeDispatchResolution::Claimed(claim) => {
+                        InvocationDispatchResolution::Claimed(PreparedInvocationClaim::Resume(
+                            claim,
+                        ))
+                    }
+                    VerifiedResumeDispatchResolution::Dispatched(resolved) => {
+                        let (dispatch, saver) = *resolved;
+                        InvocationDispatchResolution::Dispatched { dispatch, saver }
+                    }
+                    VerifiedResumeDispatchResolution::Closed(run) => {
+                        InvocationDispatchResolution::Closed(*run)
+                    }
+                });
+                return Ok(());
+            }
+            PendingInvocationDispatchState::FreshDispatched { .. } => {}
+            PendingInvocationDispatchState::Resolved(_)
+            | PendingInvocationDispatchState::Exhausted => {
+                return Err(QuantumRunError::StaleCapability);
+            }
+        }
+        advance_fresh_invocation_activation(pending).await
+    }
+
+    pub(crate) async fn commit_invocation_rejection(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+        reason: PreDispatchFailure,
+    ) -> std::result::Result<(), QuantumRunError> {
+        match pending.rejection {
+            Some(stored) if stored != reason => return Err(QuantumRunError::RequestConflict),
+            Some(_) => {}
+            None => pending.rejection = Some(reason),
+        }
+        let run = match &mut pending.state {
+            PendingInvocationDispatchState::FreshClaimed { dispatch, .. } => {
+                self.commit_quantum_dispatch_rejection(dispatch, reason.as_str())
+                    .await?
+            }
+            PendingInvocationDispatchState::Resume(resume) => {
+                self.commit_quantum_dispatch_rejection(&mut resume.dispatch, reason.as_str())
+                    .await?
+            }
+            _ => return Err(QuantumRunError::StaleCapability),
+        };
+        pending.state =
+            PendingInvocationDispatchState::Resolved(InvocationDispatchResolution::Closed(run));
+        Ok(())
+    }
+
+    pub(crate) async fn resolve_invocation_rejection(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+    ) -> std::result::Result<(), QuantumRunError> {
+        let reason = pending.rejection.ok_or(QuantumRunError::StaleCapability)?;
+        let resolution = match &mut pending.state {
+            PendingInvocationDispatchState::FreshClaimed { dispatch, .. } => {
+                self.resolve_quantum_dispatch_rejection(dispatch, reason.as_str())
+                    .await?
+            }
+            PendingInvocationDispatchState::Resume(resume) => {
+                self.resolve_quantum_dispatch_rejection(&mut resume.dispatch, reason.as_str())
+                    .await?
+            }
+            _ => return Err(QuantumRunError::StaleCapability),
+        };
+        let state = std::mem::replace(
+            &mut pending.state,
+            PendingInvocationDispatchState::Exhausted,
+        );
+        pending.state = PendingInvocationDispatchState::Resolved(match resolution {
+            QuantumDispatchResolution::Claimed(claim) => match state {
+                PendingInvocationDispatchState::FreshClaimed { mut saver, .. } => {
+                    InvocationDispatchResolution::Claimed(PreparedInvocationClaim::Fresh {
+                        claim,
+                        saver: saver.take().ok_or(QuantumRunError::StaleCapability)?,
+                    })
+                }
+                PendingInvocationDispatchState::Resume(mut resume) => {
+                    let verified = resume
+                        .verified
+                        .take()
+                        .ok_or(QuantumRunError::StaleCapability)?;
+                    InvocationDispatchResolution::Claimed(PreparedInvocationClaim::Resume(
+                        Box::new(VerifiedResumeAttemptClaim {
+                            claim,
+                            verified,
+                            #[cfg(test)]
+                            fail_activation_after_dispatch: resume.fail_activation_after_dispatch,
+                        }),
+                    ))
+                }
+                _ => return Err(QuantumRunError::StaleCapability),
+            },
+            QuantumDispatchResolution::Closed(run) => InvocationDispatchResolution::Closed(*run),
+            QuantumDispatchResolution::Dispatched(_) => {
+                return Err(QuantumRunError::StaleCapability);
+            }
+        });
+        Ok(())
     }
 
     pub async fn fail_verified_quantum_resume_before_dispatch(
@@ -1547,6 +1823,24 @@ impl WorkStore {
     ) -> std::result::Result<(), QuantumRunError> {
         self.advance_quantum_invocation_seal(pending).await
     }
+}
+
+async fn advance_fresh_invocation_activation(
+    pending: &mut PendingInvocationDispatch,
+) -> std::result::Result<(), QuantumRunError> {
+    let PendingInvocationDispatchState::FreshDispatched { dispatch, saver } = &mut pending.state
+    else {
+        return Err(QuantumRunError::StaleCapability);
+    };
+    let dispatch_ref = dispatch.as_mut().ok_or(QuantumRunError::StaleCapability)?;
+    let active = PreparedQuantumSaver::activate_retained(saver, dispatch_ref).await?;
+    let dispatch = dispatch.take().ok_or(QuantumRunError::StaleCapability)?;
+    pending.state =
+        PendingInvocationDispatchState::Resolved(InvocationDispatchResolution::Dispatched {
+            dispatch,
+            saver: active,
+        });
+    Ok(())
 }
 
 async fn resolve_prepared_attestation(

@@ -54,6 +54,10 @@ pub use quantum_saver::{
     QuantumCheckpointSelection, VerifiedResumeCheckpoint, VerifiedResumeClaimDecision,
     VerifiedResumeDispatchResolution,
 };
+pub(crate) use quantum_saver::{
+    InvocationDispatchResolution, PendingInvocationDispatch, PreDispatchFailure,
+    PreparedInvocationClaim,
+};
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
 };

@@ -413,7 +413,7 @@ pub struct PendingQuantumDispatch {
 }
 
 impl PendingQuantumDispatch {
-    fn begin(&mut self) -> RunResult<()> {
+    pub(super) fn begin(&mut self) -> RunResult<()> {
         let state = std::mem::replace(&mut self.state, PendingDispatchState::Exhausted);
         match state {
             PendingDispatchState::Prepared(claim) => {
@@ -427,7 +427,7 @@ impl PendingQuantumDispatch {
         }
     }
 
-    fn claim(&self) -> RunResult<&AttemptClaim> {
+    pub(super) fn claim(&self) -> RunResult<&AttemptClaim> {
         match &self.state {
             PendingDispatchState::Prepared(claim) | PendingDispatchState::Indeterminate(claim) => {
                 Ok(claim)
@@ -436,7 +436,7 @@ impl PendingQuantumDispatch {
         }
     }
 
-    fn take_claim(&mut self) -> RunResult<AttemptClaim> {
+    pub(super) fn take_claim(&mut self) -> RunResult<AttemptClaim> {
         match std::mem::replace(&mut self.state, PendingDispatchState::Exhausted) {
             PendingDispatchState::Prepared(claim) | PendingDispatchState::Indeterminate(claim) => {
                 Ok(claim)
@@ -2806,6 +2806,68 @@ impl WorkStore {
         let updated = load_run(&mut transaction, &run.id).await?;
         transaction.commit().await?;
         Ok(updated)
+    }
+
+    pub(super) async fn commit_quantum_dispatch_rejection(
+        &self,
+        pending: &mut PendingQuantumDispatch,
+        reason: &str,
+    ) -> RunResult<QuantumRun> {
+        pending.begin()?;
+        let run = self
+            .fail_quantum_before_dispatch(pending.claim()?, reason)
+            .await?;
+        pending.take_claim()?;
+        Ok(run)
+    }
+
+    pub(super) async fn resolve_quantum_dispatch_rejection(
+        &self,
+        pending: &mut PendingQuantumDispatch,
+        reason: &str,
+    ) -> RunResult<QuantumDispatchResolution> {
+        validate_reason(reason)?;
+        let claim = pending.claim()?;
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &claim.run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let is_claimed = run.revision == claim.revision
+            && run.state == QuantumRunState::Claimed
+            && run.active_attempt_id.as_ref() == Some(&claim.attempt_id);
+        let is_rejected = run.revision == claim.revision + 1
+            && run.active_attempt_id.is_none()
+            && matches!(
+                run.state,
+                QuantumRunState::Retryable | QuantumRunState::Paused
+            );
+        if !is_claimed && !is_rejected {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        if is_rejected {
+            let expected = canonical_json(&json!({"reason": reason}), MAX_OBSERVATION_BYTES)?.0;
+            let row: Option<(String, String, String)> = sqlx::query_as(
+                "SELECT attempt_id, kind, payload_json FROM quantum_run_events \
+                 WHERE run_id = ? AND sequence = ?",
+            )
+            .bind(claim.run_id.to_string())
+            .bind(
+                i64::try_from(run.next_event_sequence.saturating_sub(1))
+                    .map_err(|_| QuantumRunError::StaleCapability)?,
+            )
+            .fetch_optional(&mut *transaction)
+            .await?;
+            if row
+                != Some((
+                    claim.attempt_id.to_string(),
+                    QuantumEventKind::FailedBeforeDispatch.as_str().to_string(),
+                    expected,
+                ))
+            {
+                return Err(QuantumRunError::RequestConflict);
+            }
+        }
+        transaction.commit().await?;
+        self.resolve_quantum_dispatch(pending).await
     }
 
     pub(crate) async fn commit_quantum_cancel(
