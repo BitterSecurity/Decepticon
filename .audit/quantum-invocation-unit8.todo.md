@@ -6,7 +6,12 @@
 - [x] Pick: select the smallest design with one authority owner.
 - [x] Graft: incorporate only coherent strengths from losing candidates.
 - [x] Verify: independently review the synthesized design before RED implementation.
-- [ ] RED: prove current observation commit, cancellation and final selection gaps.
+- [x] RED: prove current observation commit authority gap.
+  - [x] `157a19a4` fails at the intended boundary with
+    `no such table: quantum_observation_commits`; fixture creation, dispatch, observation and
+    reopen all reached that boundary first.
+  - [ ] Add cancellation and final-selection behavior failures before their corresponding GREEN
+    implementation.
 - [ ] GREEN: implement the accepted invocation and event translation contract.
 - [ ] Qualify: focused/full Linux, native Windows, independent reviews and ready PR.
 
@@ -22,7 +27,9 @@
     read-only while the writer holds it.
   - [x] Smallest safe decomposition. Use one writer because splitting these authority types would
     create two branches that both modify migration, `quantum_run.rs`, and `quantum_saver.rs`.
-- [ ] Delegate code-writing to a subagent with a specific scope and its own worktree.
+- [x] Delegate code-writing to a subagent with a specific scope and its own worktree.
+  - [x] Exclusive writer: `feat/rust-quantum-graph-invocation-writer-20261222` in
+    `/home/catow/GIT/decepticon-rust-quantum-graph-invocation-writer-20261222`.
 - [ ] Verify on the matching surface.
 - [ ] Rebase into small, ordered commits. Stack follow-ups.
 - [ ] If the design is contested, `interrogate` before shipping.
