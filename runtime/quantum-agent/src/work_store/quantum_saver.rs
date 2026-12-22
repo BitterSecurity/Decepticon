@@ -117,7 +117,7 @@ pub struct VerifiedResumeAttemptClaim {
 }
 
 pub enum VerifiedResumeClaimDecision {
-    Claimed(VerifiedResumeAttemptClaim),
+    Claimed(Box<VerifiedResumeAttemptClaim>),
     Replay(QuantumAttempt),
     Closed(QuantumRun),
 }
@@ -730,7 +730,10 @@ impl WorkStore {
             .await?;
         Ok(match decision {
             ClaimDecision::Claimed(claim) => {
-                VerifiedResumeClaimDecision::Claimed(VerifiedResumeAttemptClaim { claim, verified })
+                VerifiedResumeClaimDecision::Claimed(Box::new(VerifiedResumeAttemptClaim {
+                    claim,
+                    verified,
+                }))
             }
             ClaimDecision::Replay(attempt) => VerifiedResumeClaimDecision::Replay(attempt),
             ClaimDecision::Closed(run) => VerifiedResumeClaimDecision::Closed(run),
@@ -739,8 +742,9 @@ impl WorkStore {
 
     pub async fn commit_verified_quantum_resume_dispatch(
         &self,
-        claim: VerifiedResumeAttemptClaim,
+        claim: Box<VerifiedResumeAttemptClaim>,
     ) -> std::result::Result<(DispatchedAttempt, ActiveQuantumSaver), QuantumRunError> {
+        let claim = *claim;
         let dispatch = self.commit_quantum_dispatch(&claim.claim).await?;
         let active = claim.verified.activate(&dispatch).await?;
         Ok((dispatch, active))
@@ -748,9 +752,10 @@ impl WorkStore {
 
     pub async fn fail_verified_quantum_resume_before_dispatch(
         &self,
-        claim: VerifiedResumeAttemptClaim,
+        claim: Box<VerifiedResumeAttemptClaim>,
         reason: &str,
     ) -> std::result::Result<QuantumRun, QuantumRunError> {
+        let claim = *claim;
         self.fail_quantum_before_dispatch(&claim.claim, reason)
             .await
     }
@@ -1611,11 +1616,11 @@ impl OperationGuard {
 impl Drop for OperationGuard {
     fn drop(&mut self) {
         let mut state = self.core.state.lock().unwrap();
-        if !self.successful {
-            if let Some(address) = &self.poison {
-                state.outputs.insert(address.clone(), OutputState::Poisoned);
-                state.mutation_poisoned = true;
-            }
+        if !self.successful
+            && let Some(address) = &self.poison
+        {
+            state.outputs.insert(address.clone(), OutputState::Poisoned);
+            state.mutation_poisoned = true;
         }
         state.in_flight = state
             .in_flight
