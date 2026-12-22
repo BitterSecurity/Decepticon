@@ -3518,6 +3518,91 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn crash_after_receipt_insert_rolls_back_authority_and_reopen_keeps_only_an_orphan() {
+        use super::super::quantum_saver::AttestationTestBarrier;
+        use crate::work_store::QuantumCheckpointSelection;
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"crash-window"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&dispatch).await.unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: "orphan-after-crash".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let result = fixture
+            .store
+            .attest_quantum_checkpoint_with_test_barrier(
+                active,
+                &dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "orphan-after-crash",
+                    BTreeMap::from([("".into(), "orphan-after-crash".into())]),
+                )
+                .unwrap(),
+                2,
+                AttestationTestBarrier::AfterReceiptInsert,
+            )
+            .await;
+        assert!(result.is_err());
+        let counts: (i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT COUNT(*) FROM checkpoints), \
+             (SELECT COUNT(*) FROM quantum_run_checkpoints), \
+             (SELECT COUNT(*) FROM quantum_saver_manifests)",
+        )
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(counts, (1, 0, 0));
+
+        let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
+        let report = reopened
+            .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+            .await
+            .unwrap();
+        assert_eq!(report.outcome_unknown, 1);
+        let recovered = reopened.quantum_run(&run.id).await.unwrap().unwrap();
+        assert_eq!(recovered.state, QuantumRunState::OutcomeUnknown);
+        assert!(recovered.resume_checkpoint.is_none());
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM quantum_run_checkpoints")
+                .fetch_one(&reopened.pool)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+
     async fn restore_event_immutability(store: &WorkStore) {
         sqlx::query(
             "CREATE TRIGGER quantum_events_no_update BEFORE UPDATE ON quantum_run_events \
