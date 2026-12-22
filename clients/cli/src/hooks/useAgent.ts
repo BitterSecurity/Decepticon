@@ -35,6 +35,11 @@ import { assertRedApproved } from "../commands/planMode.js";
 import { readRunControls, runControlInput, runtimeEvent, type RuntimeStatus } from "../utils/runControls.js";
 import { recoverStream } from "../utils/streamRecovery.js";
 import { LiveMessageText } from "../utils/liveMessageText.js";
+import {
+  createTokenUsageAccumulator,
+  recordTokenUsage,
+  snapshotTokenUsage,
+} from "../commands/cost.js";
 
 function workflowSetting(name: string, version = false): string | undefined {
   const value = process.env[name];
@@ -285,6 +290,7 @@ export function useAgent({
   // emission LangGraph fires when the ToolNode re-executes the tool body
   // after Command(resume=...).
   const askedQuestionIds = useRef<Set<string>>(new Set());
+  const tokenUsageRef = useRef(createTokenUsageAccumulator());
   const assistantIdRef = useRef<string>(INITIAL_ASSISTANT_ID);
   const threadAssistantRef = useRef<string>(INITIAL_ASSISTANT_ID);
   const workspaceRef = useRef(runtimeWorkspace());
@@ -428,7 +434,12 @@ export function useAgent({
         const raw = data as unknown as Record<string, unknown>;
         const runtimeType = typeof raw.type === "string" ? raw.type : "";
         if (["runtime_status", "model_fallback_engaged", "compact.start", "compact.end", "summarization_skipped"].includes(runtimeType)) {
-          setRuntimeStatus(current => runtimeEvent(current, runtimeType, raw));
+          setRuntimeStatus(current => {
+            const next = runtimeEvent(current, runtimeType, raw);
+            if (!next) return next;
+            const tokenUsage = snapshotTokenUsage(tokenUsageRef.current);
+            return tokenUsage.models.length > 0 ? { ...next, tokenUsage } : next;
+          });
           if (runtimeType === "summarization_skipped") addSystemEvent("Automatic compaction was skipped; context was not reduced on this turn.");
           return;
         }
@@ -699,15 +710,30 @@ export function useAgent({
             // Extract token usage
             const usage = msg.response_metadata?.token_usage;
             if (usage) {
-              if (typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens) && usage.prompt_tokens >= 0) setRuntimeStatus(current => current ? { ...current, contextTokens: usage.prompt_tokens!, estimated: false } : current);
-              cumTotal += usage.total_tokens ?? 0;
-              cumPrompt += usage.prompt_tokens ?? 0;
-              cumCompletion += usage.completion_tokens ?? 0;
-              setStreamStats((prev) =>
-                prev
-                  ? { ...prev, totalTokens: cumTotal, promptTokens: cumPrompt, completionTokens: cumCompletion }
-                  : prev,
-              );
+              const recorded = recordTokenUsage(tokenUsageRef.current, {
+                messageId: msg.id,
+                model: servedModel,
+                promptTokens: usage.prompt_tokens,
+                completionTokens: usage.completion_tokens,
+                totalTokens: usage.total_tokens,
+              });
+              if (recorded.added) {
+                cumTotal += usage.total_tokens ?? ((usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0));
+                cumPrompt += usage.prompt_tokens ?? 0;
+                cumCompletion += usage.completion_tokens ?? 0;
+                setStreamStats((prev) =>
+                  prev
+                    ? { ...prev, totalTokens: cumTotal, promptTokens: cumPrompt, completionTokens: cumCompletion }
+                    : prev,
+                );
+              }
+              setRuntimeStatus(current => {
+                if (!current) return current;
+                const next = typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens) && usage.prompt_tokens >= 0
+                  ? { ...current, contextTokens: usage.prompt_tokens, estimated: false }
+                  : current;
+                return { ...next, tokenUsage: recorded.summary };
+              });
             }
 
             // Emit AI text content (even when tool_calls are present)

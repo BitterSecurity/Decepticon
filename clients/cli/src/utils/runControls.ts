@@ -42,6 +42,8 @@ export function describeRunControls(value: unknown): string {
   return `fallback ${fallback} · effort ${controls.effort ?? "auto"} · autocompact ${controls.autocompact ?? "auto"}`;
 }
 
+import type { TokenUsageSummary } from "../commands/cost.js";
+
 export interface RuntimeStatus {
   readonly agent: string;
   readonly route: string;
@@ -53,6 +55,7 @@ export interface RuntimeStatus {
   readonly autocompact: string | number;
   readonly fallbackAttempt: number;
   readonly compaction: "not checked" | "checking" | "checked" | "skipped";
+  readonly tokenUsage?: TokenUsageSummary;
 }
 export function runtimeEvent(current: RuntimeStatus | null, type: string, data: Record<string, unknown>): RuntimeStatus | null {
   if (type === "runtime_status") {

@@ -144,8 +144,9 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
       exit,
       openPicker: local.setPicker,
       runLocalCommand: local.runLocalCommand,
+      costUsage: agent.runtimeStatus?.tokenUsage ?? null,
     }),
-    [agent.addSystemEvent, agent.clearEvents, agent.submit, agent.selectAssistant, agent.mutateWorkspace, agent.resume, exit, local.setPicker, local.runLocalCommand, terminal],
+    [agent.addSystemEvent, agent.clearEvents, agent.submit, agent.selectAssistant, agent.mutateWorkspace, agent.resume, agent.runtimeStatus, exit, local.setPicker, local.runLocalCommand, terminal],
   );
 
   const handleSubmit = useCallback(
