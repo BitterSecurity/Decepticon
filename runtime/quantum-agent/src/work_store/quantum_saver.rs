@@ -179,6 +179,35 @@ impl PendingQuantumAttestation {
         }
     }
 
+    pub(super) fn begin_quiescent(
+        saver: QuiescentQuantumSaver,
+        dispatch: DispatchedAttempt,
+        observed_event_sequence: u64,
+    ) -> std::result::Result<Self, QuantumRunError> {
+        let (active, current_outputs) = saver.into_parts();
+        let addressed = current_outputs
+            .get("")
+            .cloned()
+            .ok_or(QuantumRunError::CheckpointConflict)?;
+        let frontier = current_outputs
+            .into_iter()
+            .map(|(namespace, address)| (namespace, address.checkpoint_id))
+            .collect();
+        Ok(Self {
+            dispatch: Some(dispatch),
+            state: PendingAttestationState::Closing(ClosingAttestation {
+                active,
+                selection: Some(QuantumCheckpointSelection {
+                    addressed,
+                    frontier,
+                    #[cfg(test)]
+                    test_barrier: None,
+                }),
+                observed_event_sequence,
+            }),
+        })
+    }
+
     pub fn finish(&mut self) -> std::result::Result<AttestedQuantumAttempt, QuantumRunError> {
         let state = std::mem::replace(&mut self.state, PendingAttestationState::Exhausted);
         let PendingAttestationState::Confirmed(checkpoint) = state else {
@@ -209,6 +238,57 @@ impl PendingQuantumAttestation {
         }
         self.state = PendingAttestationState::Exhausted;
         self.dispatch.take().ok_or(QuantumRunError::StaleCapability)
+    }
+}
+
+pub(crate) struct PendingQuantumInvocationSeal {
+    state: PendingInvocationSealState,
+}
+
+enum PendingInvocationSealState {
+    Prepared {
+        saver: QuiescentQuantumSaver,
+        dispatch: DispatchedAttempt,
+        observed_event_sequence: u64,
+    },
+    Attesting(PendingQuantumAttestation),
+    Confirmed(SealedQuantumInvocation),
+    Exhausted,
+}
+
+pub(crate) enum SealedQuantumInvocation {
+    Checkpointed(AttestedQuantumAttempt),
+    NoCheckpoint(DispatchedAttempt),
+}
+
+impl PendingQuantumInvocationSeal {
+    pub(crate) fn begin(
+        saver: QuiescentQuantumSaver,
+        dispatch: DispatchedAttempt,
+        observed_event_sequence: u64,
+    ) -> std::result::Result<Self, QuantumRunError> {
+        if observed_event_sequence == 0 || observed_event_sequence > 4094 {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        Ok(Self {
+            state: PendingInvocationSealState::Prepared {
+                saver,
+                dispatch,
+                observed_event_sequence,
+            },
+        })
+    }
+
+    pub(crate) fn finish(
+        &mut self,
+    ) -> std::result::Result<SealedQuantumInvocation, QuantumRunError> {
+        match std::mem::replace(&mut self.state, PendingInvocationSealState::Exhausted) {
+            PendingInvocationSealState::Confirmed(sealed) => Ok(sealed),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
     }
 }
 
@@ -458,6 +538,27 @@ pub struct ActiveQuantumSaver {
     predecessor: Option<QuantumCheckpointReceipt>,
     #[cfg(windows)]
     _path_guards: Vec<fs::File>,
+}
+
+pub(crate) struct QuiescentQuantumSaver {
+    active: ActiveQuantumSaver,
+    current_outputs: BTreeMap<String, RawAddress>,
+}
+
+pub(crate) struct QuantumSaverInvocation {
+    pub graph: std::result::Result<(), quantum_agent_harness::prelude::Fail>,
+    pub saver: std::result::Result<QuiescentQuantumSaver, WorkStoreError>,
+}
+
+impl QuiescentQuantumSaver {
+    #[cfg(test)]
+    pub(super) fn current_outputs(&self) -> &BTreeMap<String, RawAddress> {
+        &self.current_outputs
+    }
+
+    fn into_parts(self) -> (ActiveQuantumSaver, BTreeMap<String, RawAddress>) {
+        (self.active, self.current_outputs)
+    }
 }
 
 impl PreparedQuantumSaver {
@@ -874,7 +975,9 @@ impl ActiveQuantumSaver {
         drop(self.saver.take());
     }
 
-    async fn await_attestation_quiescence(&self) -> std::result::Result<(), WorkStoreError> {
+    async fn await_attestation_quiescence(
+        &self,
+    ) -> std::result::Result<BTreeMap<String, RawAddress>, WorkStoreError> {
         loop {
             let notified = self.core.changed.notified();
             if self.core.state.lock().unwrap().in_flight == 0 {
@@ -893,14 +996,45 @@ impl ActiveQuantumSaver {
                 "quantum saver did not reach a quiescent committed state".into(),
             ));
         }
+        let current_outputs = state.latest_outputs.clone();
         drop(state);
-        Ok(())
+        Ok(current_outputs)
     }
 
     #[cfg(test)]
     pub(super) async fn close_for_attestation(mut self) -> std::result::Result<(), WorkStoreError> {
         self.begin_attestation_close();
-        self.await_attestation_quiescence().await
+        self.await_attestation_quiescence().await.map(|_| ())
+    }
+
+    pub(super) async fn invoke_compiled(
+        mut self,
+        graph: Arc<quantum_agent_harness::prelude::Graph>,
+        input: quantum_agent_harness::prelude::Input,
+        opts: quantum_agent_harness::prelude::RunOpts,
+        mut sink: impl FnMut(quantum_agent_harness::quantum_agent::pregel::Event) + Send,
+    ) -> QuantumSaverInvocation {
+        let graph_result = quantum_agent_harness::prelude::invoke(
+            &graph,
+            self.saver.as_ref().expect("active saver handle"),
+            &self.run.checkpoint_thread_id,
+            input,
+            &opts,
+            &mut sink,
+        )
+        .await;
+        self.begin_attestation_close();
+        let saver_result = self
+            .await_attestation_quiescence()
+            .await
+            .map(|current_outputs| QuiescentQuantumSaver {
+                active: self,
+                current_outputs,
+            });
+        QuantumSaverInvocation {
+            graph: graph_result,
+            saver: saver_result,
+        }
     }
 }
 
@@ -1284,6 +1418,99 @@ impl WorkStore {
         pending: &mut PendingQuantumAttestation,
     ) -> std::result::Result<(), QuantumRunError> {
         self.advance_quantum_attestation(pending).await
+    }
+
+    async fn verify_graph_stopped_evidence(
+        &self,
+        dispatch: &DispatchedAttempt,
+        observed_event_sequence: u64,
+    ) -> std::result::Result<(), QuantumRunError> {
+        let row: Option<(String, String, String)> = sqlx::query_as(
+            "SELECT attempt_id, kind, payload_json FROM quantum_run_events \
+             WHERE run_id = ? AND sequence = ?",
+        )
+        .bind(dispatch.run_id().to_string())
+        .bind(
+            i64::try_from(observed_event_sequence)
+                .map_err(|_| QuantumRunError::CheckpointConflict)?,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        let Some((attempt_id, kind, payload_json)) = row else {
+            return Err(QuantumRunError::CheckpointConflict);
+        };
+        let payload: Value =
+            serde_json::from_str(&payload_json).map_err(|_| QuantumRunError::CheckpointConflict)?;
+        if attempt_id != dispatch.attempt_id().to_string()
+            || kind != "observation"
+            || payload.get("kind").and_then(Value::as_str) != Some("graph_stopped")
+        {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        Ok(())
+    }
+
+    async fn advance_quantum_invocation_seal(
+        &self,
+        pending: &mut PendingQuantumInvocationSeal,
+    ) -> std::result::Result<(), QuantumRunError> {
+        if let PendingInvocationSealState::Prepared {
+            dispatch,
+            observed_event_sequence,
+            ..
+        } = &pending.state
+        {
+            self.verify_graph_stopped_evidence(dispatch, *observed_event_sequence)
+                .await?;
+            let state =
+                std::mem::replace(&mut pending.state, PendingInvocationSealState::Exhausted);
+            let PendingInvocationSealState::Prepared {
+                saver,
+                dispatch,
+                observed_event_sequence,
+            } = state
+            else {
+                unreachable!("matched prepared invocation seal")
+            };
+            if saver.current_outputs.is_empty() {
+                pending.state = PendingInvocationSealState::Confirmed(
+                    SealedQuantumInvocation::NoCheckpoint(dispatch),
+                );
+            } else {
+                pending.state = PendingInvocationSealState::Attesting(
+                    PendingQuantumAttestation::begin_quiescent(
+                        saver,
+                        dispatch,
+                        observed_event_sequence,
+                    )?,
+                );
+            }
+        }
+        if let PendingInvocationSealState::Attesting(attestation) = &mut pending.state {
+            self.advance_quantum_attestation(attestation).await?;
+            let sealed = attestation.finish()?;
+            pending.state = PendingInvocationSealState::Confirmed(
+                SealedQuantumInvocation::Checkpointed(sealed),
+            );
+        }
+        match pending.state {
+            PendingInvocationSealState::Confirmed(_) => Ok(()),
+            _ => Err(QuantumRunError::StaleCapability),
+        }
+    }
+
+    pub(crate) async fn commit_quantum_invocation_seal(
+        &self,
+        pending: &mut PendingQuantumInvocationSeal,
+    ) -> std::result::Result<(), QuantumRunError> {
+        self.advance_quantum_invocation_seal(pending).await
+    }
+
+    pub(crate) async fn resolve_quantum_invocation_seal(
+        &self,
+        pending: &mut PendingQuantumInvocationSeal,
+    ) -> std::result::Result<(), QuantumRunError> {
+        self.advance_quantum_invocation_seal(pending).await
     }
 }
 

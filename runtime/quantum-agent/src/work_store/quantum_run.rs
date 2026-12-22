@@ -3642,7 +3642,7 @@ mod tests {
             .ensure_quantum_run(&fixture.authorization, &fixture.graph)
             .await
             .unwrap();
-        let (active, _dispatch) = active_start_saver(&fixture, &run, b"real-graph").await;
+        let (active, dispatch) = active_start_saver(&fixture, &run, b"real-graph").await;
         let graph = build_agent(AgentBuild {
             model: std::sync::Arc::new(GenericFakeChatModel::new([json!("ready")])),
             role: "decepticon".into(),
@@ -3670,6 +3670,33 @@ mod tests {
         assert!(invocation.graph.is_ok());
         let quiescent = invocation.saver.unwrap();
         assert!(!quiescent.current_outputs().is_empty());
+        let dispatch = match commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::GraphStopped {
+                outcome: DurableGraphOutcome::Completed,
+            },
+        )
+        .await
+        .unwrap()
+        {
+            ObservationCommitResolution::Recorded(dispatch) => dispatch,
+            other => panic!("graph stop was not recorded: {other:?}"),
+        };
+        let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
+            quiescent, dispatch, 3,
+        )
+        .unwrap();
+        fixture
+            .store
+            .commit_quantum_invocation_seal(&mut seal)
+            .await
+            .unwrap();
+        assert!(matches!(
+            seal.finish().unwrap(),
+            super::super::quantum_saver::SealedQuantumInvocation::Checkpointed(_)
+        ));
+        assert!(seal.finish().is_err(), "sealed authority extracts once");
     }
 
     #[tokio::test]
