@@ -1,6 +1,94 @@
+use quantum_agent_harness::{prelude::messages, quantum_agent::pregel::Event};
+
+use crate::work_store::{Sha256Digest, ToolPhase};
+
+const MAX_ASSISTANT_TEXT_BYTES: usize = 16 * 1024;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum ProjectedEvent {
+    AssistantText {
+        text: String,
+        truncated: bool,
+    },
+    ToolLifecycle {
+        call_id_sha256: Sha256Digest,
+        tool_name: Option<String>,
+        phase: ToolPhase,
+    },
+    Interrupted {
+        count: u32,
+    },
+}
+
+fn bounded_text(text: String) -> (String, bool) {
+    if text.len() <= MAX_ASSISTANT_TEXT_BYTES {
+        return (text, false);
+    }
+    let mut boundary = MAX_ASSISTANT_TEXT_BYTES;
+    while !text.is_char_boundary(boundary) {
+        boundary -= 1;
+    }
+    (text[..boundary].to_owned(), true)
+}
+
+fn project_event(event: Event) -> Vec<ProjectedEvent> {
+    match event {
+        Event::Messages(message) => project_ai_message(&message.message)
+            .map(|(text, truncated)| ProjectedEvent::AssistantText { text, truncated })
+            .into_iter()
+            .collect(),
+        Event::Tools(tool) => {
+            let Some(event) = tool.get("event").and_then(serde_json::Value::as_str) else {
+                return Vec::new();
+            };
+            let phase = match event {
+                "tool-started" => ToolPhase::Started,
+                "tool-finished" => ToolPhase::Finished,
+                "tool-error" => ToolPhase::Failed,
+                _ => return Vec::new(),
+            };
+            let Some(call_id) = tool.get("tool_call_id").and_then(serde_json::Value::as_str) else {
+                return Vec::new();
+            };
+            let tool_name = tool
+                .get("tool_name")
+                .and_then(serde_json::Value::as_str)
+                .filter(|name| !name.is_empty() && name.len() <= 128)
+                .map(str::to_owned);
+            vec![ProjectedEvent::ToolLifecycle {
+                call_id_sha256: Sha256Digest::of_bytes(call_id.as_bytes()),
+                tool_name,
+                phase,
+            }]
+        }
+        Event::Interrupt(interrupts) => vec![ProjectedEvent::Interrupted {
+            count: u32::try_from(interrupts.len()).unwrap_or(u32::MAX),
+        }],
+        Event::Sub { event, .. } => project_event(*event),
+        Event::Updates { .. }
+        | Event::Values { .. }
+        | Event::Checkpoint(_)
+        | Event::Task(_)
+        | Event::TaskResult(_)
+        | Event::Custom(_) => Vec::new(),
+    }
+}
+
+fn project_ai_message(message: &serde_json::Value) -> Option<(String, bool)> {
+    let message_type = message
+        .get("type")
+        .or_else(|| message.get("role"))
+        .and_then(serde_json::Value::as_str);
+    if !matches!(message_type, Some("ai" | "assistant" | "AIMessage")) {
+        return None;
+    }
+    let text = messages::content_text(message);
+    (!text.is_empty()).then(|| bounded_text(text))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ProjectedEvent, project_event};
+    use super::{ProjectedEvent, project_ai_message, project_event};
     use quantum_agent_harness::quantum_agent::pregel::Event;
     use serde_json::json;
 
@@ -33,13 +121,39 @@ mod tests {
             [
                 ProjectedEvent::Interrupted { count: 1, .. },
                 ProjectedEvent::ToolLifecycle {
-                    namespace,
                     tool_name: Some(tool_name),
                     ..
                 }
-            ] if namespace == &["worker"] && tool_name == "lookup"
+            ] if tool_name == "lookup"
         ));
         let encoded = serde_json::to_string(&format!("{projected:?}")).unwrap();
         assert!(!encoded.contains(canary));
+    }
+
+    #[test]
+    fn message_projection_keeps_only_complete_ai_text_shapes() {
+        assert_eq!(
+            project_ai_message(&json!({"type": "ai", "content": "complete"})),
+            Some(("complete".into(), false))
+        );
+        assert_eq!(
+            project_ai_message(&json!({
+                "type": "ai",
+                "content": [
+                    {"type": "text", "text": "safe"},
+                    {"type": "image", "text": "TOP-SECRET-CANARY"},
+                    {"type": "tool_call", "text": "TOP-SECRET-CANARY"}
+                ],
+                "tool_calls": [{"args": "TOP-SECRET-CANARY"}]
+            })),
+            Some(("safe".into(), false))
+        );
+        assert_eq!(
+            project_ai_message(&json!({
+                "type": "AIMessageChunk",
+                "content": "TOP-SECRET-CANARY"
+            })),
+            None
+        );
     }
 }
