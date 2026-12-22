@@ -1,4 +1,8 @@
-use std::{fmt, num::NonZeroU16, str::FromStr};
+use std::{
+    fmt,
+    num::{NonZeroU16, NonZeroU32},
+    str::FromStr,
+};
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -455,6 +459,8 @@ pub struct DispatchedAttempt {
     attempt_id: QuantumAttemptId,
     token: [u8; 32],
     revision: u64,
+    last_event_sequence: u64,
+    next_observation_ordinal: NonZeroU32,
     saver_activation: Option<SaverActivationPermit>,
 }
 
@@ -479,6 +485,114 @@ impl DispatchedAttempt {
             .take()
             .map(|_| ())
             .ok_or(QuantumRunError::StaleCapability)
+    }
+
+    pub(crate) fn prepare_observation(
+        self,
+        observation: DurableQuantumObservation,
+    ) -> RunResult<PendingQuantumObservation> {
+        if self.next_observation_ordinal.get() > 4095 {
+            return Err(QuantumRunError::EventBudgetExhausted);
+        }
+        let payload = durable_observation_payload(observation)?;
+        let (_, digest) = canonical_json(&payload, MAX_OBSERVATION_BYTES)?;
+        Ok(PendingQuantumObservation {
+            state: PendingObservationState::Prepared {
+                ordinal: QuantumObservationOrdinal(self.next_observation_ordinal),
+                dispatch: self,
+                payload,
+                request_sha256: Sha256Digest(digest),
+            },
+        })
+    }
+}
+
+impl PendingQuantumObservation {
+    fn begin(&mut self) -> RunResult<()> {
+        let state = std::mem::replace(&mut self.state, PendingObservationState::Exhausted);
+        self.state = match state {
+            PendingObservationState::Prepared {
+                dispatch,
+                ordinal,
+                payload,
+                request_sha256,
+            } => PendingObservationState::Indeterminate {
+                dispatch,
+                ordinal,
+                payload,
+                request_sha256,
+            },
+            state => {
+                self.state = state;
+                return Err(QuantumRunError::StaleCapability);
+            }
+        };
+        Ok(())
+    }
+
+    fn pending(
+        &self,
+    ) -> RunResult<(
+        &DispatchedAttempt,
+        QuantumObservationOrdinal,
+        &Value,
+        &Sha256Digest,
+    )> {
+        match &self.state {
+            PendingObservationState::Prepared {
+                dispatch,
+                ordinal,
+                payload,
+                request_sha256,
+            }
+            | PendingObservationState::Indeterminate {
+                dispatch,
+                ordinal,
+                payload,
+                request_sha256,
+            } => Ok((dispatch, *ordinal, payload, request_sha256)),
+            PendingObservationState::Resolved(_) | PendingObservationState::Exhausted => {
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    fn take_pending(
+        &mut self,
+    ) -> RunResult<(
+        DispatchedAttempt,
+        QuantumObservationOrdinal,
+        Value,
+        Sha256Digest,
+    )> {
+        match std::mem::replace(&mut self.state, PendingObservationState::Exhausted) {
+            PendingObservationState::Prepared {
+                dispatch,
+                ordinal,
+                payload,
+                request_sha256,
+            }
+            | PendingObservationState::Indeterminate {
+                dispatch,
+                ordinal,
+                payload,
+                request_sha256,
+            } => Ok((dispatch, ordinal, payload, request_sha256)),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    pub(crate) fn finish(&mut self) -> RunResult<ObservationCommitResolution> {
+        match std::mem::replace(&mut self.state, PendingObservationState::Exhausted) {
+            PendingObservationState::Resolved(resolution) => Ok(resolution),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
     }
 }
 
@@ -534,10 +648,41 @@ pub enum VerifiedCancellationOutcome {
     OutcomeUnknown { reason: String },
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct QuantumObservationOrdinal(NonZeroU32);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ToolPhase {
+    Started,
+    Finished,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DurableGraphOutcome {
+    Completed,
+    Failed,
+    Cancelled,
+    Interrupted,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuantumObservation {
-    pub kind: String,
-    pub body: Value,
+pub(crate) enum DurableQuantumObservation {
+    AssistantText {
+        text: String,
+        truncated: bool,
+    },
+    ToolLifecycle {
+        call_id_sha256: Sha256Digest,
+        tool_name: Option<String>,
+        phase: ToolPhase,
+    },
+    Interrupted {
+        count: u32,
+    },
+    GraphStopped {
+        outcome: DurableGraphOutcome,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -563,9 +708,33 @@ pub struct RecoveryReport {
 }
 
 #[derive(Debug)]
-pub enum ObservationDecision {
+pub(crate) enum ObservationCommitResolution {
+    Absent(DispatchedAttempt),
     Recorded(DispatchedAttempt),
     CancelRequested(CancelRequestedAttempt),
+}
+
+#[derive(Debug)]
+enum PendingObservationState {
+    Prepared {
+        dispatch: DispatchedAttempt,
+        ordinal: QuantumObservationOrdinal,
+        payload: Value,
+        request_sha256: Sha256Digest,
+    },
+    Indeterminate {
+        dispatch: DispatchedAttempt,
+        ordinal: QuantumObservationOrdinal,
+        payload: Value,
+        request_sha256: Sha256Digest,
+    },
+    Resolved(ObservationCommitResolution),
+    Exhausted,
+}
+
+#[derive(Debug)]
+pub(crate) struct PendingQuantumObservation {
+    state: PendingObservationState,
 }
 
 #[derive(Debug)]
@@ -639,6 +808,51 @@ pub(super) fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String,
     }
     let digest = hex_sha256(text.as_bytes());
     Ok((text, digest))
+}
+
+fn durable_observation_payload(observation: DurableQuantumObservation) -> RunResult<Value> {
+    let payload = match observation {
+        DurableQuantumObservation::AssistantText { text, truncated } => {
+            json!({"kind": "assistant_text", "body": {"text": text, "truncated": truncated}})
+        }
+        DurableQuantumObservation::ToolLifecycle {
+            call_id_sha256,
+            tool_name,
+            phase,
+        } => {
+            if tool_name.as_ref().is_some_and(|name| {
+                name.is_empty() || name.len() > 128 || name.chars().any(char::is_control)
+            }) {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                    "invalid quantum tool name",
+                )));
+            }
+            let phase = match phase {
+                ToolPhase::Started => "started",
+                ToolPhase::Finished => "finished",
+                ToolPhase::Failed => "failed",
+            };
+            json!({"kind": "tool_lifecycle", "body": {
+                "call_id_sha256": call_id_sha256.as_str(),
+                "tool_name": tool_name,
+                "phase": phase,
+            }})
+        }
+        DurableQuantumObservation::Interrupted { count } => {
+            json!({"kind": "interrupted", "body": {"count": count}})
+        }
+        DurableQuantumObservation::GraphStopped { outcome } => {
+            let outcome = match outcome {
+                DurableGraphOutcome::Completed => "completed",
+                DurableGraphOutcome::Failed => "failed",
+                DurableGraphOutcome::Cancelled => "cancelled",
+                DurableGraphOutcome::Interrupted => "interrupted",
+            };
+            json!({"kind": "graph_stopped", "body": {"outcome": outcome}})
+        }
+    };
+    canonical_json(&payload, MAX_OBSERVATION_BYTES)?;
+    Ok(payload)
 }
 
 fn claim_token() -> [u8; 32] {
@@ -2161,6 +2375,8 @@ impl WorkStore {
             attempt_id: claim.attempt_id,
             token: claim.token,
             revision: claim.revision + 1,
+            last_event_sequence: run.next_event_sequence,
+            next_observation_ordinal: NonZeroU32::MIN,
             saver_activation: Some(SaverActivationPermit),
         })
     }
@@ -2251,6 +2467,8 @@ impl WorkStore {
                     attempt_id: claim.attempt_id,
                     token: claim.token,
                     revision: claim.revision + 1,
+                    last_event_sequence: run.next_event_sequence - 1,
+                    next_observation_ordinal: NonZeroU32::MIN,
                     saver_activation: Some(SaverActivationPermit),
                 })
             }
@@ -2542,22 +2760,29 @@ impl WorkStore {
         Ok(updated)
     }
 
-    pub async fn append_quantum_observation(
+    pub(crate) async fn commit_quantum_observation(
         &self,
-        dispatch: DispatchedAttempt,
-        observation: QuantumObservation,
-    ) -> RunResult<ObservationDecision> {
-        if observation.kind.is_empty()
-            || observation.kind.len() > 64
-            || observation.kind.chars().any(char::is_control)
-        {
-            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
-                "invalid quantum observation kind",
-            )));
-        }
+        pending: &mut PendingQuantumObservation,
+    ) -> RunResult<()> {
+        pending.begin()?;
+        let (dispatch, ordinal, payload, request_sha256) = pending.pending()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let run = load_run(&mut transaction, &dispatch.run_id).await?;
-        validate_dispatch_capability(&mut transaction, &run, &dispatch).await?;
+        validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+        if run.next_event_sequence != dispatch.last_event_sequence + 1 {
+            return Err(QuantumRunError::StaleCapability);
+        }
+        let committed: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM quantum_observation_commits \
+             WHERE run_id = ? AND attempt_id = ?",
+        )
+        .bind(dispatch.run_id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .fetch_one(&mut *transaction)
+        .await?;
+        if u32::try_from(committed + 1).ok() != Some(ordinal.0.get()) {
+            return Err(QuantumRunError::StaleCapability);
+        }
         let now = chrono::Utc::now().to_rfc3339();
         if run.next_event_sequence <= u64::try_from(LAST_ORDINARY_EVENT_SEQUENCE).unwrap() {
             append_event(
@@ -2565,9 +2790,22 @@ impl WorkStore {
                 &run,
                 &dispatch.attempt_id,
                 QuantumEventKind::Observation,
-                json!({"kind": observation.kind, "body": observation.body}),
+                payload.clone(),
                 &now,
             )
+            .await?;
+            sqlx::query(
+                "INSERT INTO quantum_observation_commits \
+                 (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+                 VALUES (?, ?, ?, ?, ?, 'recorded', ?)",
+            )
+            .bind(dispatch.run_id.to_string())
+            .bind(dispatch.attempt_id.to_string())
+            .bind(i64::from(ordinal.0.get()))
+            .bind(request_sha256.as_str())
+            .bind(i64::try_from(run.next_event_sequence).map_err(|_| QuantumRunError::EventBudgetExhausted)?)
+            .bind(&now)
+            .execute(&mut *transaction)
             .await?;
             update_active_run(
                 &mut transaction,
@@ -2580,13 +2818,13 @@ impl WorkStore {
             )
             .await?;
             transaction.commit().await?;
-            return Ok(ObservationDecision::Recorded(DispatchedAttempt {
-                run_id: dispatch.run_id,
-                attempt_id: dispatch.attempt_id,
-                token: dispatch.token,
-                revision: dispatch.revision + 1,
-                saver_activation: None,
-            }));
+            let (mut dispatch, ordinal, _, _) = pending.take_pending()?;
+            dispatch.revision += 1;
+            dispatch.last_event_sequence += 1;
+            dispatch.next_observation_ordinal = NonZeroU32::new(ordinal.0.get() + 1).unwrap();
+            pending.state =
+                PendingObservationState::Resolved(ObservationCommitResolution::Recorded(dispatch));
+            return Ok(());
         }
         if run.next_event_sequence != u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
             return Err(QuantumRunError::EventBudgetExhausted);
@@ -2613,6 +2851,19 @@ impl WorkStore {
             &now,
         )
         .await?;
+        sqlx::query(
+            "INSERT INTO quantum_observation_commits \
+             (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+             VALUES (?, ?, ?, ?, ?, 'cancel_requested', ?)",
+        )
+        .bind(dispatch.run_id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(i64::from(ordinal.0.get()))
+        .bind(request_sha256.as_str())
+        .bind(FIRST_RESERVED_EVENT_SEQUENCE)
+        .bind(&now)
+        .execute(&mut *transaction)
+        .await?;
         update_active_run(
             &mut transaction,
             &run,
@@ -2624,14 +2875,83 @@ impl WorkStore {
         )
         .await?;
         transaction.commit().await?;
-        Ok(ObservationDecision::CancelRequested(
-            CancelRequestedAttempt {
+        let (dispatch, _, _, _) = pending.take_pending()?;
+        pending.state = PendingObservationState::Resolved(
+            ObservationCommitResolution::CancelRequested(CancelRequestedAttempt {
                 run_id: dispatch.run_id,
                 attempt_id: dispatch.attempt_id,
                 token: dispatch.token,
                 revision: dispatch.revision + 1,
-            },
-        ))
+            }),
+        );
+        Ok(())
+    }
+
+    pub(crate) async fn resolve_quantum_observation(
+        &self,
+        pending: &mut PendingQuantumObservation,
+    ) -> RunResult<()> {
+        let (dispatch, ordinal, _, request_sha256) = pending.pending()?;
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, &dispatch.run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let commit: Option<(String, i64)> = sqlx::query_as(
+            "SELECT decision, event_sequence FROM quantum_observation_commits \
+             WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+        )
+        .bind(dispatch.run_id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(i64::from(ordinal.0.get()))
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let resolution = match commit {
+            None => {
+                validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+                if run.next_event_sequence != dispatch.last_event_sequence + 1 {
+                    return Err(QuantumRunError::StaleCapability);
+                }
+                None
+            }
+            Some((decision, event_sequence)) => {
+                let stored_digest: Option<String> = sqlx::query_scalar(
+                    "SELECT request_sha256 FROM quantum_observation_commits \
+                     WHERE run_id = ? AND attempt_id = ? AND ordinal = ?",
+                )
+                .bind(dispatch.run_id.to_string())
+                .bind(dispatch.attempt_id.to_string())
+                .bind(i64::from(ordinal.0.get()))
+                .fetch_one(&mut *transaction)
+                .await?;
+                if stored_digest.as_deref() != Some(request_sha256.as_str())
+                    || u64::try_from(event_sequence).ok() != Some(dispatch.last_event_sequence + 1)
+                    || run.revision != dispatch.revision + 1
+                {
+                    return Err(QuantumRunError::RequestConflict);
+                }
+                Some(decision)
+            }
+        };
+        transaction.commit().await?;
+        let (mut dispatch, ordinal, _, _) = pending.take_pending()?;
+        pending.state = PendingObservationState::Resolved(match resolution.as_deref() {
+            None => ObservationCommitResolution::Absent(dispatch),
+            Some("recorded") => {
+                dispatch.revision += 1;
+                dispatch.last_event_sequence += 1;
+                dispatch.next_observation_ordinal = NonZeroU32::new(ordinal.0.get() + 1).unwrap();
+                ObservationCommitResolution::Recorded(dispatch)
+            }
+            Some("cancel_requested") => {
+                ObservationCommitResolution::CancelRequested(CancelRequestedAttempt {
+                    run_id: dispatch.run_id,
+                    attempt_id: dispatch.attempt_id,
+                    token: dispatch.token,
+                    revision: dispatch.revision + 1,
+                })
+            }
+            Some(_) => return Err(QuantumRunError::StaleCapability),
+        });
+        Ok(())
     }
 
     pub async fn classify_abandoned_quantum_attempts(
@@ -3010,6 +3330,16 @@ mod tests {
         store.commit_quantum_dispatch(&mut pending).await
     }
 
+    async fn commit_observation(
+        store: &WorkStore,
+        dispatch: DispatchedAttempt,
+        observation: DurableQuantumObservation,
+    ) -> RunResult<ObservationCommitResolution> {
+        let mut pending = dispatch.prepare_observation(observation)?;
+        store.commit_quantum_observation(&mut pending).await?;
+        pending.finish()
+    }
+
     async fn commit_attestation(
         store: &WorkStore,
         active: super::super::quantum_saver::ActiveQuantumSaver,
@@ -3176,6 +3506,72 @@ mod tests {
             panic!("durable dispatch did not resolve to dispatch authority")
         };
         assert_eq!(dispatch.attempt_id(), &attempt_id);
+    }
+
+    #[tokio::test]
+    async fn cancelled_observation_commit_retains_exact_resolution_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancelled-observation"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let mut pending = dispatch
+            .prepare_observation(DurableQuantumObservation::AssistantText {
+                text: "committed".into(),
+                truncated: false,
+            })
+            .unwrap();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(fixture.store.commit_quantum_observation(&mut pending));
+
+        while commit_entered.try_recv().is_err() {
+            assert!(
+                poll_once(commit.as_mut()).await.is_pending(),
+                "observation returned before the SQLite commit barrier"
+            );
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM quantum_observation_commits WHERE run_id = ?",
+            )
+            .bind(run.id.to_string())
+            .fetch_one(&observer.pool)
+            .await
+            .unwrap();
+            if count == 1 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .resolve_quantum_observation(&mut pending)
+            .await
+            .unwrap();
+        assert!(matches!(
+            pending.finish().unwrap(),
+            ObservationCommitResolution::Recorded(_)
+        ));
     }
 
     #[tokio::test]
@@ -4713,6 +5109,7 @@ mod tests {
         let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
 
         for statement in [
+            "DROP TABLE quantum_observation_commits",
             "DROP TABLE quantum_saver_manifest_entries",
             "DROP TABLE quantum_saver_manifests",
             "DROP TABLE writes",
@@ -5397,32 +5794,33 @@ mod tests {
                 .unwrap(),
         );
         let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
-        let dispatch = match fixture
-            .store
-            .append_quantum_observation(
-                dispatch,
-                QuantumObservation {
-                    kind: "nested".into(),
-                    body: json!({"z": 0, "a": {"y": 2, "x": 1}}),
-                },
-            )
-            .await
-            .unwrap()
+        let dispatch = match commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::AssistantText {
+                text: "same".into(),
+                truncated: false,
+            },
+        )
+        .await
+        .unwrap()
         {
-            ObservationDecision::Recorded(dispatch) => dispatch,
-            ObservationDecision::CancelRequested(_) => panic!("event budget was not exhausted"),
+            ObservationCommitResolution::Recorded(dispatch) => dispatch,
+            ObservationCommitResolution::CancelRequested(_) => {
+                panic!("event budget was not exhausted")
+            }
+            ObservationCommitResolution::Absent(_) => panic!("commit was absent"),
         };
-        fixture
-            .store
-            .append_quantum_observation(
-                dispatch,
-                QuantumObservation {
-                    kind: "nested".into(),
-                    body: json!({"a": {"x": 1, "y": 2}, "z": 0}),
-                },
-            )
-            .await
-            .unwrap();
+        commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::AssistantText {
+                text: "same".into(),
+                truncated: false,
+            },
+        )
+        .await
+        .unwrap();
         let stored_events: Vec<(String, String)> = sqlx::query_as(
             "SELECT payload_json, payload_sha256 FROM quantum_run_events \
              WHERE run_id = ? AND sequence IN (3, 4) ORDER BY sequence",
@@ -5435,7 +5833,7 @@ mod tests {
         assert_eq!(stored_events[0], stored_events[1]);
         assert_eq!(
             stored_events[0].0,
-            r#"{"body":{"a":{"x":1,"y":2},"z":0},"kind":"nested"}"#
+            r#"{"body":{"text":"same","truncated":false},"kind":"assistant_text"}"#
         );
         assert_eq!(
             stored_events[0].1,
@@ -5467,24 +5865,16 @@ mod tests {
         );
         let attempt_id = claim.attempt_id.clone();
         let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
-        let observation = QuantumObservation {
-            kind: "assistant_text".into(),
-            body: json!({"text": "durable"}),
+        let observation = DurableQuantumObservation::AssistantText {
+            text: "durable".into(),
+            truncated: false,
         };
         let (payload_json, payload_sha256) = canonical_json(
-            &json!({"kind": observation.kind, "body": observation.body}),
+            &durable_observation_payload(observation.clone()).unwrap(),
             MAX_OBSERVATION_BYTES,
         )
         .unwrap();
-        fixture
-            .store
-            .append_quantum_observation(
-                dispatch,
-                QuantumObservation {
-                    kind: "assistant_text".into(),
-                    body: json!({"text": "durable"}),
-                },
-            )
+        commit_observation(&fixture.store, dispatch, observation)
             .await
             .unwrap();
 
@@ -5502,7 +5892,10 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(payload_json, r#"{"body":{"text":"durable"},"kind":"assistant_text"}"#);
+        assert_eq!(
+            payload_json,
+            r#"{"body":{"text":"durable","truncated":false},"kind":"assistant_text"}"#
+        );
         assert_eq!(rows, vec![(1, payload_sha256, 3, "recorded".into())]);
     }
 
@@ -5613,7 +6006,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
         let payload = json!({"kind": "fill", "body": null});
         let (payload_json, payload_sha256) =
             canonical_json(&payload, MAX_OBSERVATION_BYTES).unwrap();
@@ -5633,25 +6026,41 @@ mod tests {
         .execute(&fixture.store.pool)
         .await
         .unwrap();
+        sqlx::query(
+            "WITH RECURSIVE sequence(value) AS (SELECT 3 UNION ALL SELECT value + 1 \
+             FROM sequence WHERE value < 4094) \
+             INSERT INTO quantum_observation_commits \
+             (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+             SELECT ?, ?, value - 2, ?, value, 'recorded', ? FROM sequence",
+        )
+        .bind(run.id.to_string())
+        .bind(dispatch.attempt_id.to_string())
+        .bind(&payload_sha256)
+        .bind(&now)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
         sqlx::query("UPDATE quantum_runs SET next_event_sequence = 4095 WHERE id = ?")
             .bind(run.id.to_string())
             .execute(&fixture.store.pool)
             .await
             .unwrap();
-        let cancel = match fixture
-            .store
-            .append_quantum_observation(
-                dispatch,
-                QuantumObservation {
-                    kind: "overflow".into(),
-                    body: Value::Null,
-                },
-            )
-            .await
-            .unwrap()
+        dispatch.last_event_sequence = 4094;
+        dispatch.next_observation_ordinal = NonZeroU32::new(4093).unwrap();
+        let cancel = match commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::AssistantText {
+                text: "overflow".into(),
+                truncated: false,
+            },
+        )
+        .await
+        .unwrap()
         {
-            ObservationDecision::CancelRequested(cancel) => cancel,
-            ObservationDecision::Recorded(_) => panic!("reserved event slot was not used"),
+            ObservationCommitResolution::CancelRequested(cancel) => cancel,
+            ObservationCommitResolution::Recorded(_) => panic!("reserved event slot was not used"),
+            ObservationCommitResolution::Absent(_) => panic!("commit was absent"),
         };
         let finished = fixture
             .store
