@@ -1570,6 +1570,67 @@ fn lowercase_hex(value: &[u8]) -> String {
     value.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+#[cfg(test)]
+mod digest_tests {
+    use super::*;
+
+    #[test]
+    fn manifest_transcript_golden_pins_framing_order_and_digest_relations() {
+        let entries = vec![
+            ManifestEntry {
+                role: ManifestRole::Selected,
+                address: RawAddress {
+                    namespace: String::new(),
+                    checkpoint_id: "root".into(),
+                },
+                parent_checkpoint_id: None,
+                checkpoint_type: "msgpack".into(),
+                checkpoint: vec![0x80],
+                metadata: b"{}".to_vec(),
+                writes_sha256: Sha256Digest::of_bytes(b"selected writes"),
+                writes_count: 0,
+                writes_bytes: 0,
+            },
+            ManifestEntry {
+                role: ManifestRole::Dependency,
+                address: RawAddress {
+                    namespace: "nested".into(),
+                    checkpoint_id: "child".into(),
+                },
+                parent_checkpoint_id: Some("parent".into()),
+                checkpoint_type: "json".into(),
+                checkpoint: br#"{"v":1}"#.to_vec(),
+                metadata: br#"{"m":2}"#.to_vec(),
+                writes_sha256: Sha256Digest::of_bytes(b"dependency writes"),
+                writes_count: 2,
+                writes_bytes: 17,
+            },
+        ];
+        let digest = manifest_digest(ManifestHeader {
+            run_id: "00000000-0000-0000-0000-000000000001",
+            attempt_id: "00000000-0000-0000-0000-000000000002",
+            attempt_ordinal: 7,
+            thread_id: "thread",
+            receipt_namespace: "qns_receipt",
+            addressed: &entries[0].address,
+            predecessor: Some(("qns_parent", "parent")),
+            graph_id: "graph",
+            graph_revision_sha256: "1111111111111111111111111111111111111111111111111111111111111111",
+            checkpoint_config_sha256: "2222222222222222222222222222222222222222222222222222222222222222",
+            metadata_sha256: "3333333333333333333333333333333333333333333333333333333333333333",
+            observed_event_sequence: 9,
+            checkpoint_bytes_total: 8,
+            metadata_bytes_total: 9,
+            writes_bytes_total: 17,
+            entries: &entries,
+        });
+        assert_eq!(
+            digest.as_str(),
+            "e3c10e201a4ef6b2765db6ae580527034c981146c7c6cdc601cc443538e8bab1"
+        );
+    }
+}
+
 fn open_saver_connection(path: &Path) -> Result<Connection> {
     let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
         .map_err(database_open_error)?;
