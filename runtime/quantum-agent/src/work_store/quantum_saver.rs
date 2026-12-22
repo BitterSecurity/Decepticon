@@ -138,7 +138,7 @@ pub enum VerifiedResumeDispatchFailure {
     },
     AfterDispatch {
         source: QuantumRunError,
-        dispatch: DispatchedAttempt,
+        dispatch: Box<DispatchedAttempt>,
     },
 }
 
@@ -829,13 +829,16 @@ impl WorkStore {
         if claim.fail_activation_after_dispatch {
             return Err(VerifiedResumeDispatchFailure::AfterDispatch {
                 source: QuantumRunError::StaleCapability,
-                dispatch,
+                dispatch: Box::new(dispatch),
             });
         }
         let active = match claim.verified.activate(&mut dispatch).await {
             Ok(active) => active,
             Err(source) => {
-                return Err(VerifiedResumeDispatchFailure::AfterDispatch { source, dispatch });
+                return Err(VerifiedResumeDispatchFailure::AfterDispatch {
+                    source,
+                    dispatch: Box::new(dispatch),
+                });
             }
         };
         Ok((dispatch, active))
