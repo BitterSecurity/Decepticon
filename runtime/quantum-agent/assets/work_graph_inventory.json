@@ -4,7 +4,7 @@
       { "path": "src/quantum_invocation.rs", "sha256": "8ea7b66e9f29fd5b5f25918e8a82aac839201b1300c33c987725d15994ac580e" },
       { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" },
       { "path": "src/work_service.rs", "sha256": "dc2b9418ed727f2ab73563aed53f168fb340aae2969ae0f8eb238fcf7a0091f8" },
-      { "path": "src/work_store/quantum_run.rs", "sha256": "163c5dda79b3248b0b668aa9fd85497975ae52e4e21286478617227270a32150" },
+      { "path": "src/work_store/quantum_run.rs", "sha256": "eb30710c33c2b950d70e5b60f929b5601014a55ebec8fbab94bdd6b37e94321d" },
       { "path": "src/work_store/quantum_saver.rs", "sha256": "60a7074ffca800d86b04f49397220e6675b00e065f390f3be8f0403aa366e454" }
     ],
     "prompts": [

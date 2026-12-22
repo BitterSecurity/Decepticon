@@ -26,6 +26,22 @@
   - [ ] Independent correctness and no-comments reviews pass on the publication head.
   - [ ] Entire publication and a ready PR are complete.
 
+## Root interrupt correction
+
+- [x] Independent review reproduced the upstream contract: a root `Fail::Interrupt` emits
+  `Event::Interrupt` but returns `Ok(())` from `invoke`.
+- [x] Focused-fix exception applies. Runtime evidence isolates the fault to the official saver
+  invocation boundary, the correction preserves the existing result and durable-state contracts,
+  the regression test is local, and no competing diagnosis remains.
+- [x] RED: the real official saver and durable terminal path reports the root interrupt as
+  successful completion. The focused test fails with `root interrupt did not produce a paused
+  invocation`.
+- [ ] GREEN: preserve the observed root interrupt in the existing graph result and close the run
+  as `Paused` with its attested checkpoint.
+- [ ] Add the production `QuantumInvoker` root and nested interrupt-resume cases, including
+  acknowledgement-loss and durable reopen coverage.
+- [ ] Re-run Linux, live OpenShell, native Windows, and independent publication-head reviews.
+
 ## Feature playbook
 
 - [x] Trace the affected subsystem.

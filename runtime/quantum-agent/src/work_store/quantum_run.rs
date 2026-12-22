@@ -3900,7 +3900,8 @@ pub(crate) mod tests {
         serde::Typed,
     };
     use quantum_agent_harness::prelude::{
-        ChatModel, Fail, GenericFakeChatModel, Input, ModelInfo, RunOpts, StateBackend, messages,
+        ChatModel, CompileOpts, Fail, GenericFakeChatModel, Input, ModelInfo, NodeCtx, NodeOut,
+        Reducer, RunOpts, START, StateBackend, StateGraph, messages, node_fn,
     };
     use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
     use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
@@ -3995,6 +3996,21 @@ pub(crate) mod tests {
             run_controls: None,
         })
         .unwrap()
+    }
+
+    fn interrupting_graph() -> quantum_agent_harness::prelude::Graph {
+        let mut graph = StateGraph::new([("answer", Reducer::Last)]);
+        graph
+            .add_node(
+                "pause",
+                node_fn(|_, context: NodeCtx| async move {
+                    let answer = context.interrupt(json!({"kind": "operator_review"}))?;
+                    Ok(NodeOut::Value(json!({"answer": *answer})))
+                }),
+            )
+            .unwrap();
+        graph.add_edge(START, "pause").unwrap();
+        graph.compile(CompileOpts::default()).unwrap()
     }
 
     pub(crate) async fn fixture() -> Fixture {
@@ -5551,6 +5567,75 @@ pub(crate) mod tests {
         assert_eq!(
             selected_count, 1,
             "seal resolution must preserve one exact selected frontier"
+        );
+    }
+
+    #[tokio::test]
+    async fn root_interrupt_closes_the_durable_run_as_paused() {
+        use crate::quantum_invocation::{
+            GraphCancelOrder, OwnerAuthority, QuantumInvocationResult, QuantumInvocationStatus,
+            finish_graph_invocation,
+        };
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, dispatch) = active_start_saver(&fixture, &run, b"root-interrupt").await;
+        let invocation = active
+            .invoke_compiled(
+                std::sync::Arc::new(interrupting_graph()),
+                Input::Value(json!({})),
+                RunOpts::default(),
+                |_| {},
+            )
+            .await;
+        let (status, _) = tokio::sync::watch::channel(QuantumInvocationStatus::Running {
+            durable_event_sequence: dispatch.last_event_sequence(),
+        });
+
+        let result = finish_graph_invocation(
+            &fixture.store,
+            OwnerAuthority::Running(dispatch),
+            invocation,
+            GraphCancelOrder::ReturnedBeforeCancel,
+            status,
+        )
+        .await
+        .unwrap();
+        let QuantumInvocationResult::Paused {
+            run: paused,
+            checkpoint,
+        } = result
+        else {
+            panic!("root interrupt did not produce a paused invocation")
+        };
+        assert_eq!(paused.state, QuantumRunState::Paused);
+        assert_eq!(
+            paused.resume_checkpoint.as_ref(),
+            Some(&(
+                checkpoint.checkpoint_namespace.clone(),
+                checkpoint.checkpoint_id.clone(),
+            ))
+        );
+
+        let events = fixture
+            .store
+            .quantum_run_events(&run.id, 0, std::num::NonZeroU16::new(16).unwrap())
+            .await
+            .unwrap();
+        assert!(events.events.iter().any(|event| {
+            event.kind == QuantumEventKind::Observation
+                && event.payload["kind"] == "graph_stopped"
+                && event.payload["body"]["outcome"] == "interrupted"
+        }));
+        assert!(
+            events
+                .events
+                .iter()
+                .any(|event| event.kind == QuantumEventKind::AttemptPaused)
         );
     }
 
