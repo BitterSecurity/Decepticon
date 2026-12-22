@@ -4179,6 +4179,52 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn paused_terminal_resolution_requires_the_exact_pending_receipt() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, dispatch) = active_start_saver(&fixture, &run, b"paused-terminal").await;
+        let (dispatch, checkpoint) =
+            attest_root_checkpoint(&fixture, &run, active, dispatch, "pause-1", 2).await;
+        let mut pending = TerminalAuthority::Running(dispatch)
+            .prepare_terminal(TerminalIntent::Paused(checkpoint.receipt().clone()))
+            .unwrap();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(fixture.store.commit_quantum_terminal(&mut pending));
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let stored = observer.quantum_run(&run.id).await.unwrap().unwrap();
+            if stored.state == QuantumRunState::Paused {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        let PendingTerminalState::Indeterminate {
+            intent: TerminalIntent::Paused(receipt),
+            ..
+        } = &mut pending.state
+        else {
+            panic!("terminal commit did not retain indeterminate authority")
+        };
+        receipt.metadata_sha256 = Sha256Digest::of_bytes(b"forged-metadata");
+
+        assert!(matches!(
+            observer.resolve_quantum_terminal(&mut pending).await,
+            Err(QuantumRunError::CheckpointConflict | QuantumRunError::RequestConflict)
+        ));
+    }
+
+    #[tokio::test]
     async fn real_graph_closes_to_current_attempt_quiescent_frontier() {
         let fixture = fixture().await;
         let run = fixture
