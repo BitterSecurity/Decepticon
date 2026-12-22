@@ -610,13 +610,8 @@ jobs:
           path: trivy-${{ matrix.image }}.sarif
           if-no-files-found: ignore
 
-  # Cross-architecture (linux/arm64) smoke build for Raspberry Pi /
-  # Apple Silicon targets. Releases already build multi-arch images, but
-  # we want PR-time signal so an arm64 break doesn't only surface at
-  # release time. Limited to the two images that are smallest under
-  # QEMU (cli + langgraph build in ~3-5 min; sandbox takes 20+ min
-  # under QEMU and would dominate PR CI wall time — they're validated
-  # via the release pipeline only).
+  # Build arm64 images before release; LiteLLM executes its Prisma CLI
+  # during the build. Sandbox is validated in the release pipeline.
   #
   # No Trivy step here: `load: false` means the foreign-arch image stays
   # in the buildx cache and isn't materialized into the host Docker, so
@@ -631,7 +626,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [cli, langgraph]
+        image: [cli, langgraph, litellm]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
