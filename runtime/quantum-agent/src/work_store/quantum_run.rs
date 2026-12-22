@@ -670,6 +670,17 @@ pub(crate) enum DurableGraphOutcome {
     Interrupted,
 }
 
+impl DurableGraphOutcome {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Interrupted => "interrupted",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum DurableQuantumObservation {
     AssistantText {
@@ -846,13 +857,7 @@ fn durable_observation_payload(observation: DurableQuantumObservation) -> RunRes
             json!({"kind": "interrupted", "body": {"count": count}})
         }
         DurableQuantumObservation::GraphStopped { outcome } => {
-            let outcome = match outcome {
-                DurableGraphOutcome::Completed => "completed",
-                DurableGraphOutcome::Failed => "failed",
-                DurableGraphOutcome::Cancelled => "cancelled",
-                DurableGraphOutcome::Interrupted => "interrupted",
-            };
-            json!({"kind": "graph_stopped", "body": {"outcome": outcome}})
+            json!({"kind": "graph_stopped", "body": {"outcome": outcome.as_str()}})
         }
     };
     canonical_json(&payload, MAX_OBSERVATION_BYTES)?;
@@ -3704,7 +3709,10 @@ mod tests {
             other => panic!("graph stop was not recorded: {other:?}"),
         };
         let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
-            quiescent, dispatch, 3,
+            quiescent,
+            dispatch,
+            3,
+            DurableGraphOutcome::Completed,
         )
         .unwrap();
         fixture
@@ -3789,7 +3797,10 @@ mod tests {
         .unwrap();
         restore_observation_commit_immutability(&fixture.store).await;
         let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
-            quiescent, dispatch, 3,
+            quiescent,
+            dispatch,
+            3,
+            DurableGraphOutcome::Completed,
         )
         .unwrap();
 
@@ -3813,9 +3824,9 @@ mod tests {
         let (active, dispatch) = active_start_saver(&fixture, &run, b"stop-body").await;
         let invocation = active
             .invoke_compiled(
-                std::sync::Arc::new(real_graph(std::sync::Arc::new(
-                    GenericFakeChatModel::new([json!("ready")]),
-                ))),
+                std::sync::Arc::new(real_graph(std::sync::Arc::new(GenericFakeChatModel::new(
+                    [json!("ready")],
+                )))),
                 Input::Value(json!({"messages": [messages::human("hello", None)]})),
                 RunOpts::default(),
                 |_| {},
@@ -3865,7 +3876,10 @@ mod tests {
         restore_event_immutability(&fixture.store).await;
         restore_observation_commit_immutability(&fixture.store).await;
         let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
-            quiescent, dispatch, 3,
+            quiescent,
+            dispatch,
+            3,
+            DurableGraphOutcome::Completed,
         )
         .unwrap();
 

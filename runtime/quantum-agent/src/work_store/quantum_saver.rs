@@ -23,10 +23,11 @@ use sqlx::Row;
 use tokio::sync::Notify;
 
 use super::{
-    AttemptClaim, ClaimDecision, ClaimOperation, DispatchedAttempt, PendingQuantumDispatch,
-    ProcessInstanceId, QuantumAttempt, QuantumAttemptOperation, QuantumCheckpointReceipt,
-    QuantumDispatchResolution, QuantumRun, QuantumRunError, QuantumRunId, QuantumRunState, Result,
-    RunRequestId, Sha256Digest, WorkStore, WorkStoreError, quantum_run, server_lease,
+    AttemptClaim, ClaimDecision, ClaimOperation, DispatchedAttempt, DurableGraphOutcome,
+    PendingQuantumDispatch, ProcessInstanceId, QuantumAttempt, QuantumAttemptOperation,
+    QuantumCheckpointReceipt, QuantumDispatchResolution, QuantumRun, QuantumRunError, QuantumRunId,
+    QuantumRunState, Result, RunRequestId, Sha256Digest, WorkStore, WorkStoreError, quantum_run,
+    server_lease,
 };
 
 const MAX_NAMESPACE_BYTES: usize = 512;
@@ -253,6 +254,7 @@ enum PendingInvocationSealState {
         saver: QuiescentQuantumSaver,
         dispatch: DispatchedAttempt,
         observed_event_sequence: u64,
+        expected_outcome: DurableGraphOutcome,
     },
     Attesting(PendingQuantumAttestation),
     Confirmed(SealedQuantumInvocation),
@@ -269,6 +271,7 @@ impl PendingQuantumInvocationSeal {
         saver: QuiescentQuantumSaver,
         dispatch: DispatchedAttempt,
         observed_event_sequence: u64,
+        expected_outcome: DurableGraphOutcome,
     ) -> std::result::Result<Self, QuantumRunError> {
         if observed_event_sequence == 0 || observed_event_sequence > 4094 {
             return Err(QuantumRunError::CheckpointConflict);
@@ -278,6 +281,7 @@ impl PendingQuantumInvocationSeal {
                 saver,
                 dispatch,
                 observed_event_sequence,
+                expected_outcome,
             },
         })
     }
@@ -1429,6 +1433,7 @@ impl WorkStore {
         &self,
         dispatch: &DispatchedAttempt,
         observed_event_sequence: u64,
+        expected_outcome: DurableGraphOutcome,
     ) -> std::result::Result<(), QuantumRunError> {
         if dispatch.last_event_sequence() != observed_event_sequence {
             return Err(QuantumRunError::CheckpointConflict);
@@ -1440,6 +1445,7 @@ impl WorkStore {
             "SELECT e.attempt_id, e.kind, e.payload_json, e.payload_sha256, c.request_sha256 \
              FROM quantum_run_events e JOIN quantum_observation_commits c \
                ON c.run_id = e.run_id AND c.event_sequence = e.sequence \
+               AND c.attempt_id = e.attempt_id \
              WHERE e.run_id = ? AND e.sequence = ? AND c.decision = 'recorded'",
         )
         .bind(dispatch.run_id().to_string())
@@ -1456,12 +1462,16 @@ impl WorkStore {
             serde_json::from_str(&payload_json).map_err(|_| QuantumRunError::CheckpointConflict)?;
         let (canonical, canonical_sha256) =
             quantum_run::canonical_json(&payload, 32 * 1024).map_err(QuantumRunError::Store)?;
+        let expected_payload = json!({
+            "kind": "graph_stopped",
+            "body": {"outcome": expected_outcome.as_str()},
+        });
         if attempt_id != dispatch.attempt_id().to_string()
             || kind != "observation"
             || canonical != payload_json
             || canonical_sha256 != payload_sha256
             || canonical_sha256 != request_sha256
-            || payload.get("kind").and_then(Value::as_str) != Some("graph_stopped")
+            || payload != expected_payload
         {
             return Err(QuantumRunError::CheckpointConflict);
         }
@@ -1476,17 +1486,23 @@ impl WorkStore {
         if let PendingInvocationSealState::Prepared {
             dispatch,
             observed_event_sequence,
+            expected_outcome,
             ..
         } = &pending.state
         {
-            self.verify_graph_stopped_evidence(dispatch, *observed_event_sequence)
-                .await?;
+            self.verify_graph_stopped_evidence(
+                dispatch,
+                *observed_event_sequence,
+                *expected_outcome,
+            )
+            .await?;
             let state =
                 std::mem::replace(&mut pending.state, PendingInvocationSealState::Exhausted);
             let PendingInvocationSealState::Prepared {
                 saver,
                 dispatch,
                 observed_event_sequence,
+                expected_outcome: _,
             } = state
             else {
                 unreachable!("matched prepared invocation seal")
