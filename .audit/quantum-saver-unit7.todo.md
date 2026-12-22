@@ -16,9 +16,9 @@
 - [x] Verify: independently review the accepted design and run current-main focused baselines before code.
 - [x] Adopt: prove the official saver shares the protected WorkStore DB, WAL/SHM and native
   Windows close/reopen lifecycle before production code.
-- [ ] RED: commit failing tests for the chosen boundary.
-- [ ] GREEN: implement the smallest complete durable-saver unit.
+- [x] RED: commit failing tests for the chosen boundary.
+- [x] GREEN: implement the smallest complete durable-saver unit.
 - [ ] Qualify: Linux and native Windows reopen, restart, mismatch, corruption, and process-boundary gates.
 - [ ] Publish: Entire trail, ready PR, protected merge, generated changelog PR, and safe worktree cleanup.
 
-Next: commit the RED behavior contract in the exclusive writer worktree.
+Next: run broader Linux gates, independent code review, and native Windows qualification before publication.

@@ -3,8 +3,8 @@
 - [x] Reproduce it yourself on the matching surface via the driver skill.
 - [x] Binary-search the cause until one mechanism survives.
 - [x] Plan the fix with two concrete architecture shapes and select one.
-- [ ] Verify on the same surface that each original reproduction now passes.
-- [ ] Stage each failing regression before its production fix.
+- [x] Verify on the same surface that each original reproduction now passes.
+- [x] Stage each failing regression before its production fix.
 - [ ] Run Opening a PR after independent re-review and native qualification.
 
 Confirmed mechanisms at `c26ce3a8`:
@@ -15,4 +15,5 @@ Confirmed mechanisms at `c26ce3a8`:
 - `register_put` overwrites `PendingPut` and `Committed` states instead of rejecting re-put.
 - The Resume wrapper consumes the recovery capability before dispatch and activation succeed.
 
-Next: commit one focused failing test unit per behavior, then implement Shape A and official readback.
+Focused result after `ae2adbdb`: 34/34 `work_store::quantum_run::tests::` passed on Linux.
+Independent code review, broader gates, and native Windows qualification remain required before PR publication.

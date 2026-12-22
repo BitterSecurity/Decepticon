@@ -1,14 +1,21 @@
 # Quantum saver Unit 7 synthesis
 
-Status: **architecture and exact native Windows adoption PASS; RED/GREEN implementation is next**.
+Status: **corrected RED/GREEN implementation PASS on the focused Linux surface; broader Linux and
+native Windows qualification remain pending**.
 
 Base: `93f48aac604d658105ca8323c5b0601a24ef29eb`.
 
-Independent review: PASS, followed by an exact-source re-read PASS for reviewed synthesis SHA-256
+Independent design review: PASS, followed by an exact-source re-read PASS for reviewed synthesis SHA-256
 `b7b3d765fc9cafb09d47126ecf146dd5e5982ad393fede0088cbc1a5e198d536`. The review accepted the
 corrected ownership, ancestor closure, lifecycle, proxy state machine, cancellation barrier,
 digest, migration, lock-order and Unit 7/8 boundaries. It explicitly did not count implementation
-qualification as passed.
+qualification as passed. That review covered this design, not the later production implementation;
+the corrected implementation still requires independent code review and native qualification.
+
+The rejected implementation candidate `c26ce3a8` was corrected with failing-first behavioral
+commits `de8efc49` and `b90f2774`, followed by production correction `ae2adbdb`. The focused
+`work_store::quantum_run::tests::` surface passed 34/34 on Linux after the correction. This result
+does not replace the remaining integration, Clippy, process-boundary, or native Windows gates.
 
 ## Decision
 
