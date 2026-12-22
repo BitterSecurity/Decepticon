@@ -46,6 +46,7 @@ class SkillRecord:
     * ``name`` — frontmatter ``name`` field or slug fallback
     * ``description`` — frontmatter ``description`` field or empty string
     * ``source`` — first allowlist source prefix that exposed this record
+    * ``when_to_use`` — frontmatter ``metadata.when_to_use`` text or empty string
     """
 
     id: str
@@ -53,6 +54,7 @@ class SkillRecord:
     name: str
     description: str
     source: str
+    when_to_use: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,12 +144,14 @@ def iter_skill_records(
             slug = parts[-1].removesuffix(".md")
         name = fm.get("name") or slug
         description = fm.get("description", "").strip()
+        when_to_use = fm.get("when_to_use", "").strip()
         yield SkillRecord(
             id=virtual,
             slug=slug,
             name=name,
             description=description,
             source=source_prefix,
+            when_to_use=when_to_use,
         )
 
 
