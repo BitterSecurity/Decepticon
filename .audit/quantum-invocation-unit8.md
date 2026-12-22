@@ -269,6 +269,16 @@ catalog.
    model or tool effect.
 5. HTTP and local routers share the same `WorkQuantumRuntime` and idempotent request digest.
 
+The non-live RED harness may replace the private invocation-runtime backend, but it must not create
+a synthetic `WorkRuntimeBinding`. The production binding keeps non-optional admission source,
+transport, daemon and identity fields; its accessors remain total and do not gain test-driven
+`expect` branches. The private backend exposes the first authorization key and the second
+attach-plus-graph-resolution operation needed by the durable owner. Its production implementation
+alone combines `WorkRuntimeRegistry` with `QuantumGraphCatalog`; a test implementation supplies a
+key sequence and compiled graph while the request still crosses the actual shared router,
+`QuantumInvoker`, `WorkStore` and durable readback. The separate live OpenShell gate proves the
+production backend implementation and exact second-binding behavior.
+
 ## Live authorization sequence
 
 The durable run is identity evidence, not live authorization. The owner must:
