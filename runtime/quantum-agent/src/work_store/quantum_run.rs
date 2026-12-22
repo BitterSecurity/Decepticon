@@ -3842,6 +3842,38 @@ mod tests {
         active.close_for_attestation().await.unwrap();
     }
 
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_official_saver_hardens_inherited_sidecars_and_reopens() {
+        let Fixture {
+            _home,
+            store,
+            authorization,
+            graph,
+        } = fixture().await;
+        let run = store
+            .ensure_quantum_run(&authorization, &graph)
+            .await
+            .unwrap();
+
+        let prepared = store.prepare_quantum_saver(&run).await.unwrap();
+        drop(prepared);
+        let database = _home.path().join("state/engagements/index.sqlite");
+        for suffix in ["-wal", "-shm"] {
+            super::super::windows_security::verify_private_path(
+                &std::path::PathBuf::from(format!("{}{suffix}", database.display())),
+                false,
+            )
+            .unwrap();
+        }
+
+        drop(store);
+        let reopened = WorkStore::open(_home.path()).await.unwrap();
+        let reopened_run = reopened.quantum_run(&run.id).await.unwrap().unwrap();
+        let reopened_saver = reopened.prepare_quantum_saver(&reopened_run).await.unwrap();
+        drop(reopened_saver);
+    }
+
     #[tokio::test]
     async fn cancelled_unpolled_saver_mutation_poison_fails_close_without_hanging() {
         let fixture = fixture().await;
