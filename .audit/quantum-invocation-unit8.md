@@ -224,6 +224,11 @@ and every standard specialist. It does not instantiate the API server's global
 OpsControl client. Those omissions are named in the revision capability manifest and remain
 separate, explicit product units.
 
+The Work graph selects `RuntimeEventsOnly` for every coordinator and specialist. It keeps
+summarization but omits both legacy workspace event writers. The API server explicitly keeps
+`LegacyWorkspaceFile` until its client path migrates. Unit 8's redacted durable event ledger is the
+only observation authority for the Work route.
+
 ### Product route and input ownership
 
 The shared Work router adds one work- and intent-scoped invocation resource. The request contains a
@@ -255,7 +260,7 @@ catalog.
 ### New RED gates
 
 1. A configured production router starts a real fake-model graph through the exact server-selected
-   pin and exposes only redacted durable events.
+   pin, exposes only redacted durable events and creates no legacy workspace event log.
 2. A client-supplied graph, binding, workspace or raw RunOpts has no request shape and is rejected
    as unknown input.
 3. Changing a checked-in behavior manifest revision changes the pin. A syntactically valid stored
