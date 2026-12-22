@@ -13,6 +13,10 @@
   - [ ] Add cancellation and final-selection behavior failures before their corresponding GREEN
     implementation.
 - [ ] GREEN: implement the accepted invocation and event translation contract.
+- [x] Re-open composition: reject unreachable dead-code completion and trace production owners.
+- [x] Sketch two production composition shapes and accept one-owner `WorkQuantumRuntime`.
+- [ ] RED: production route, private pin, exact input, changed-binding and event-read behavior.
+- [ ] GREEN: binding-scoped standard graph catalog and shared Work invocation route.
 - [ ] Qualify: focused/full Linux, native Windows, independent reviews and ready PR.
 
 ## Feature playbook

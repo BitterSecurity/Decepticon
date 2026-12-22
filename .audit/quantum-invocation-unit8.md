@@ -10,8 +10,11 @@ must retain every linear authority across client disconnects and SQLite acknowle
 The public contract is reusable by HTTP, CLI, TUI, MCP, skills, and Tauri. It does not expose a
 graph, saver, dispatch capability, raw stream event, `RunOpts`, or `RunControl`.
 
-This unit does not yet expose the final client route, assemble every Decepticon specialist graph,
-or switch Compose. Those later units must consume this contract rather than build another runtime.
+This unit does not switch Compose. It does expose the first production Work route and assemble the
+standard Decepticon coordinator and specialists, because an invocation implementation with no
+production composition root is unreachable code rather than a completed runtime boundary. Later
+client and default-path units must consume this route and contract rather than build another
+runtime.
 
 ## Decision
 
@@ -126,6 +129,140 @@ impl QuantumInvoker {
 
 The catalog compares the complete graph ID and revision digest. Tool closures receive only the
 exact attached runtime. A request cannot substitute a graph, binding, intent, or sandbox.
+
+## Production composition addendum
+
+Accepted by the root owner on 2026-12-22 after the first implementation reached the all-target
+Clippy gate with no production caller. The implementation commit `0a9bfaa9` remains the reviewed
+invocation core. This addendum expands the same unit instead of hiding the dead boundary with
+visibility changes, lint allowances, or a catalog that rejects every graph.
+
+### Traced systems
+
+- `bin/server.rs` assembles API graphs through a process-wide `LocalBindingResolver`. That resolver
+  selects a workspace from graph state and is not valid for a Work run already pinned to one
+  `WorkRuntimeBinding`.
+- `bin/work_server.rs` owns the `WorkStore`, `WorkRuntimeRegistry`, OpenShell connection, service
+  shutdown token, HTTP router and local router. It is therefore the only composition root that can
+  join the durable run, exact live binding and process-owned invocation owner without IPC.
+- `WorkRuntimeBinding` owns the admitted daemon and immutable four-field runtime key. It is the
+  only authority a Work graph may capture.
+- `model_route::resolve` and `execution_graph::{SpecialistEnvironment, CoordinatorEnvironment}`
+  already own model selection and the standard role topology. The Work composition must reuse
+  these builders and replace only their process-wide tool resolver with a binding-scoped adapter.
+- `WorkStore::ensure_quantum_run` already makes the graph pin immutable. No client may supply that
+  pin or choose a graph.
+
+### Shapes compared
+
+#### A. One Work Quantum runtime owner
+
+```rust
+pub(crate) struct WorkGraphCatalog {
+    pin: RunGraphPin,
+    config: WorkGraphConfig,
+}
+
+pub(crate) struct WorkQuantumRuntime {
+    store: WorkStore,
+    pin: RunGraphPin,
+    invoker: QuantumInvoker,
+}
+
+impl WorkQuantumRuntime {
+    pub(crate) async fn invoke(
+        &self,
+        work_id: &WorkId,
+        intent_id: &str,
+        request_id: RunRequestId,
+        operation: WorkQuantumOperation,
+    ) -> Result<QuantumInvocation, WorkQuantumError>;
+}
+```
+
+The Work server constructs one immutable catalog template at startup. `WorkQuantumRuntime` owns the
+server-selected pin and invoker. Its operation method loads the exact bound authorization, derives
+Start and Retry input from the approved chat transcript, ensures the one run with its private pin,
+and invokes the detached owner. The HTTP and local routers receive only this service. The catalog
+builds a fresh graph from the second live `WorkRuntimeBinding`. It does not cache a graph across
+bindings.
+
+#### B. Route-owned store calls and registry-cached graphs
+
+The handler could load authorization, choose a pin, create a run and call the invoker while
+`WorkRuntimeRegistry` cached a graph beside each binding. This gives the route durable identity
+authority, gives the registry model configuration authority, and leaves graph lifetime coupled to
+an attach cache. A stale cached graph could survive a changed binding or model configuration. It
+also creates a second way to prepare inputs and ensure runs.
+
+Choose A. One service owns graph selection and invocation. The registry continues to own only live
+OpenShell bindings. The route remains an adapter.
+
+### Exact graph revision
+
+`WorkGraphCatalog` reads one checked-in canonical `GraphManifest` for `decepticon-work-v1`. The
+manifest contains the stable graph ID, the state contract version, the prompt revision, the tool
+contract revision, the middleware revision, the standard role-roster revision and the Quantum API
+contract version. Its canonical bytes produce `graph_revision_sha256`.
+
+A build and test gate recomputes each revision from the exact checked-in source or asset inventory
+that the Work graph compiles. The build fails when the manifest is stale. The catalog reports the
+same pin that the builder registers. A valid stored pin remains readable when the current binary no
+longer supports it, but dispatch returns `UnsupportedGraphRevision`. Runtime model credentials,
+secret bytes and client input never affect the graph pin. Supporting resume under a new manifest
+requires a retained exact builder or an explicit compatibility decision. The catalog cannot silently
+substitute its current builder.
+
+### Binding-scoped graph assembly
+
+Add one private `WorkGraphScope` around `Arc<WorkRuntimeBinding>`. It accepts only the sandbox root
+`/workspace`, returns only that binding's daemon, and implements the Harness filesystem transport
+for that daemon. Work-specific backend, bash, verification and browser adapters use this scope.
+The catalog reuses `SpecialistEnvironment` and `CoordinatorEnvironment` to build the coordinator
+and every standard specialist. It does not instantiate the API server's global
+`LocalBindingResolver`, development backend, planning graph, public-web sandbox, KG writer or
+OpsControl client. Those omissions are named in the revision capability manifest and remain
+separate, explicit product units.
+
+### Product route and input ownership
+
+The shared Work router adds one work- and intent-scoped invocation resource. The request contains a
+bounded request ID and one operation only:
+
+```rust
+#[serde(tag = "operation", rename_all = "snake_case")]
+enum WorkQuantumOperation {
+    Start,
+    Retry,
+    Resume { value: serde_json::Value },
+}
+```
+
+Start and Retry never accept graph input from the client. The service rebuilds the chronological
+approved intake context, appends the fixed instruction to read `/workspace/plan/roe.json`, and sets
+`workspace_path` to `/workspace`. It verifies the exact execution intent and completed approved turn
+before and after reading the context. Resume accepts only the bounded canonical JSON value required
+by the verified saver receipt. The route returns a finite view of run ID, durable revision and
+invocation status. A work-scoped GET returns the durable run and redacted event page. It rejects a
+run whose work or intent differs from the path.
+
+`QuantumInvoker::new` receives the shutdown token directly. It must not depend on
+`WorkExecutionRuntime` merely to retrieve that token. `WorkExecutionRuntime` stores an optional
+`Arc<WorkQuantumRuntime>` alongside the existing registry. With no model route or OpenShell
+registry, invocation routes return `execution_not_configured`. They do not construct a reject-all
+catalog.
+
+### New RED gates
+
+1. A configured production router starts a real fake-model graph through the exact server-selected
+   pin and exposes only redacted durable events.
+2. A client-supplied graph, binding, workspace or raw RunOpts has no request shape and is rejected
+   as unknown input.
+3. Changing a checked-in behavior manifest revision changes the pin. A syntactically valid stored
+   pin with no exact builder remains readable but cannot dispatch.
+4. A binding change between first and second attach closes the claim before dispatch and records no
+   model or tool effect.
+5. HTTP and local routers share the same `WorkQuantumRuntime` and idempotent request digest.
 
 ## Live authorization sequence
 
