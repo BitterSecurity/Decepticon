@@ -39,10 +39,10 @@ pub use quantum_run::{
     AttemptClaim, CancelReason, CancelRequestedAttempt, ClaimDecision, ClaimOperation,
     DispatchedAttempt, EventPage, ObservationDecision, PendingQuantumDispatch, ProcessInstanceId,
     QuantumAttempt, QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState,
-    QuantumCheckpointReceipt, QuantumCheckpointReceiptInput, QuantumDispatchResolution,
-    QuantumEvent, QuantumEventKind, QuantumObservation, QuantumRun, QuantumRunError, QuantumRunId,
-    QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId, Sha256Digest, StoredGraphPin,
-    VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
+    QuantumCheckpointReceipt, QuantumDispatchResolution, QuantumEvent, QuantumEventKind,
+    QuantumObservation, QuantumRun, QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport,
+    RunGraphPin, RunRequestId, Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome,
+    VerifiedNonCancelledOutcome,
 };
 pub use quantum_saver::{
     ActiveQuantumSaver, AttestedQuantumAttempt, AttestedQuantumCheckpoint,

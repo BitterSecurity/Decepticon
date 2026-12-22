@@ -395,6 +395,20 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
         .await
         .unwrap();
     for statement in [
+        "DROP TRIGGER quantum_saver_manifest_no_update",
+        "DROP TRIGGER quantum_saver_manifest_no_delete",
+        "DROP TRIGGER quantum_saver_entries_no_update",
+        "DROP TRIGGER quantum_saver_entries_no_delete",
+        "DROP TRIGGER quantum_saver_checkpoint_no_insert",
+        "DROP TRIGGER quantum_saver_checkpoint_no_update",
+        "DROP TRIGGER quantum_saver_checkpoint_no_delete",
+        "DROP TRIGGER quantum_saver_writes_no_insert",
+        "DROP TRIGGER quantum_saver_writes_no_update",
+        "DROP TRIGGER quantum_saver_writes_no_delete",
+        "DROP TABLE quantum_saver_manifest_entries",
+        "DROP TABLE quantum_saver_manifests",
+        "DROP TABLE writes",
+        "DROP TABLE checkpoints",
         "DROP TABLE quantum_run_checkpoints",
         "DROP TABLE quantum_run_events",
         "DROP TABLE quantum_run_attempts",
@@ -461,7 +475,7 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
             .fetch_one(&pool)
             .await
             .unwrap(),
-        8
+        9
     );
 }
 
