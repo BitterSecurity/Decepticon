@@ -28,6 +28,7 @@ pub mod opplan;
 pub mod opscontrol;
 pub mod planning;
 pub mod prompt_injection_shield;
+pub mod quantum_invocation;
 pub mod references;
 pub mod reporting;
 pub mod research;
