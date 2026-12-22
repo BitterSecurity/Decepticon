@@ -4209,6 +4209,12 @@ mod tests {
         }
         drop(commit);
         remove_commit_hook(&fixture.store).await;
+        assert!(matches!(
+            observer
+                .commit_invocation_rejection(&mut pending, PreDispatchFailure::GraphResolution,)
+                .await,
+            Err(QuantumRunError::RequestConflict)
+        ));
         observer
             .resolve_invocation_rejection(&mut pending)
             .await
@@ -4217,6 +4223,76 @@ mod tests {
             panic!("rejection did not retain exact closed run")
         };
         assert_eq!(closed.state, QuantumRunState::Retryable);
+    }
+
+    #[tokio::test]
+    async fn rejection_resolution_never_accepts_dispatched_outcome_unknown() {
+        use crate::work_store::{PreDispatchFailure, PreparedInvocationClaim};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let saver = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let process = ProcessInstanceId::new();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &process,
+                    &Sha256Digest::of_bytes(b"rejection-after-dispatch"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut pending = PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(fixture.store.commit_invocation_dispatch(&mut pending));
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            if observer
+                .quantum_run(&run.id)
+                .await
+                .unwrap()
+                .is_some_and(|stored| stored.state == QuantumRunState::Running)
+            {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .commit_invocation_rejection(
+                    &mut pending,
+                    PreDispatchFailure::RuntimeAuthorization,
+                )
+                .await
+                .is_err()
+        );
+        assert!(
+            observer
+                .resolve_invocation_rejection(&mut pending)
+                .await
+                .is_err(),
+            "post-dispatch outcome unknown is not a pre-dispatch rejection"
+        );
     }
 
     #[tokio::test]
