@@ -4053,6 +4053,173 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn combined_fresh_dispatch_retains_claim_and_saver_after_commit_ack_loss() {
+        use crate::work_store::{InvocationDispatchResolution, PreparedInvocationClaim};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let saver = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"combined-fresh"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut pending = PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(fixture.store.commit_invocation_dispatch(&mut pending));
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            if observer
+                .quantum_run(&run.id)
+                .await
+                .unwrap()
+                .is_some_and(|stored| stored.state == QuantumRunState::Running)
+            {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .resolve_invocation_dispatch(&mut pending)
+            .await
+            .unwrap();
+        let InvocationDispatchResolution::Dispatched {
+            dispatch,
+            saver: _active,
+        } = pending.finish().unwrap()
+        else {
+            panic!("combined resolver did not return dispatch and active saver")
+        };
+        assert_eq!(dispatch.run_id(), &run.id);
+        assert!(
+            pending.finish().is_err(),
+            "combined authority extracts once"
+        );
+    }
+
+    #[tokio::test]
+    async fn combined_resume_dispatch_retains_verified_saver_after_commit_ack_loss() {
+        use crate::work_store::{InvocationDispatchResolution, PreparedInvocationClaim};
+
+        let fixture = fixture().await;
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let claim = verified_resume_claim(&fixture, &paused, &receipt).await;
+        let mut pending = PreparedInvocationClaim::Resume(claim).into_pending_dispatch();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(fixture.store.commit_invocation_dispatch(&mut pending));
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            if observer
+                .quantum_run(&paused.id)
+                .await
+                .unwrap()
+                .is_some_and(|stored| stored.state == QuantumRunState::Running)
+            {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .resolve_invocation_dispatch(&mut pending)
+            .await
+            .unwrap();
+        assert!(matches!(
+            pending.finish().unwrap(),
+            InvocationDispatchResolution::Dispatched { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn combined_rejection_retains_exact_closed_resolution_after_commit_ack_loss() {
+        use crate::work_store::{
+            InvocationDispatchResolution, PreDispatchFailure, PreparedInvocationClaim,
+        };
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let saver = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"combined-rejection"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut pending = PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch();
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit =
+            Box::pin(fixture.store.commit_invocation_rejection(
+                &mut pending,
+                PreDispatchFailure::RuntimeAuthorization,
+            ));
+        while commit_entered.try_recv().is_err() {
+            assert!(poll_once(commit.as_mut()).await.is_pending());
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            if observer
+                .quantum_run(&run.id)
+                .await
+                .unwrap()
+                .is_some_and(|stored| stored.state == QuantumRunState::Retryable)
+            {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+        observer
+            .resolve_invocation_rejection(&mut pending)
+            .await
+            .unwrap();
+        let InvocationDispatchResolution::Closed(closed) = pending.finish().unwrap() else {
+            panic!("rejection did not retain exact closed run")
+        };
+        assert_eq!(closed.state, QuantumRunState::Retryable);
+    }
+
+    #[tokio::test]
     async fn cancelled_observation_commit_retains_exact_resolution_authority() {
         let fixture = fixture().await;
         let run = fixture
