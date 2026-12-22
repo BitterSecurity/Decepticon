@@ -43,6 +43,14 @@ const MAX_MANIFEST_BYTES: usize = 64 * 1024 * 1024;
 pub struct QuantumCheckpointSelection {
     addressed: RawAddress,
     frontier: BTreeMap<String, String>,
+    #[cfg(test)]
+    test_barrier: Option<AttestationTestBarrier>,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum AttestationTestBarrier {
+    AfterReceiptInsert,
 }
 
 impl QuantumCheckpointSelection {
@@ -68,6 +76,8 @@ impl QuantumCheckpointSelection {
         Ok(Self {
             addressed,
             frontier,
+            #[cfg(test)]
+            test_barrier: None,
         })
     }
 }
@@ -968,6 +978,12 @@ impl WorkStore {
         if inserted != 1 {
             return Err(QuantumRunError::CheckpointConflict);
         }
+        #[cfg(test)]
+        if selection.test_barrier == Some(AttestationTestBarrier::AfterReceiptInsert) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "injected crash after quantum receipt insert".into(),
+            )));
+        }
         sqlx::query(
             "INSERT INTO quantum_saver_manifests \
              (run_id, checkpoint_namespace, checkpoint_id, attempt_id, observed_event_sequence, \
@@ -1066,6 +1082,20 @@ impl WorkStore {
             raw_checkpoint_namespace: selection.addressed.namespace,
             manifest_sha256,
         })
+    }
+
+    #[cfg(test)]
+    pub(super) async fn attest_quantum_checkpoint_with_test_barrier(
+        &self,
+        active: ActiveQuantumSaver,
+        dispatch: &DispatchedAttempt,
+        mut selection: QuantumCheckpointSelection,
+        observed_event_sequence: u64,
+        barrier: AttestationTestBarrier,
+    ) -> std::result::Result<AttestedQuantumCheckpoint, QuantumRunError> {
+        selection.test_barrier = Some(barrier);
+        self.attest_quantum_checkpoint(active, dispatch, selection, observed_event_sequence)
+            .await
     }
 }
 
