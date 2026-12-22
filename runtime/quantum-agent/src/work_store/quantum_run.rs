@@ -509,6 +509,15 @@ impl DispatchedAttempt {
             },
         })
     }
+
+    pub(crate) fn prepare_cancel(self, reason: CancelReason) -> RunResult<PendingQuantumCancel> {
+        Ok(PendingQuantumCancel {
+            state: PendingCancelState::Prepared {
+                dispatch: self,
+                reason,
+            },
+        })
+    }
 }
 
 impl PendingQuantumObservation {
@@ -606,6 +615,189 @@ pub struct CancelRequestedAttempt {
     attempt_id: QuantumAttemptId,
     token: [u8; 32],
     revision: u64,
+    last_event_sequence: u64,
+}
+
+#[derive(Debug)]
+pub(crate) enum CancelCommitResolution {
+    Absent(DispatchedAttempt),
+    Requested(CancelRequestedAttempt),
+}
+
+#[derive(Debug)]
+enum PendingCancelState {
+    Prepared {
+        dispatch: DispatchedAttempt,
+        reason: CancelReason,
+    },
+    Indeterminate {
+        dispatch: DispatchedAttempt,
+        reason: CancelReason,
+    },
+    Resolved(CancelCommitResolution),
+    Exhausted,
+}
+
+#[derive(Debug)]
+pub(crate) struct PendingQuantumCancel {
+    state: PendingCancelState,
+}
+
+impl PendingQuantumCancel {
+    fn begin(&mut self) -> RunResult<()> {
+        self.state = match std::mem::replace(&mut self.state, PendingCancelState::Exhausted) {
+            PendingCancelState::Prepared { dispatch, reason } => {
+                PendingCancelState::Indeterminate { dispatch, reason }
+            }
+            state => {
+                self.state = state;
+                return Err(QuantumRunError::StaleCapability);
+            }
+        };
+        Ok(())
+    }
+
+    fn pending(&self) -> RunResult<(&DispatchedAttempt, CancelReason)> {
+        match &self.state {
+            PendingCancelState::Prepared { dispatch, reason }
+            | PendingCancelState::Indeterminate { dispatch, reason } => Ok((dispatch, *reason)),
+            PendingCancelState::Resolved(_) | PendingCancelState::Exhausted => {
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    fn take_pending(&mut self) -> RunResult<(DispatchedAttempt, CancelReason)> {
+        match std::mem::replace(&mut self.state, PendingCancelState::Exhausted) {
+            PendingCancelState::Prepared { dispatch, reason }
+            | PendingCancelState::Indeterminate { dispatch, reason } => Ok((dispatch, reason)),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    pub(crate) fn finish(&mut self) -> RunResult<CancelCommitResolution> {
+        match std::mem::replace(&mut self.state, PendingCancelState::Exhausted) {
+            PendingCancelState::Resolved(resolution) => Ok(resolution),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum TerminalAuthority {
+    Running(DispatchedAttempt),
+    Cancelling(CancelRequestedAttempt),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum TerminalIntent {
+    Completed,
+    Paused(QuantumCheckpointReceipt),
+    Failed { code: String },
+    Cancelled,
+    OutcomeUnknown { reason: String },
+}
+
+#[derive(Debug)]
+pub(crate) enum TerminalCommitResolution {
+    Active(TerminalAuthority),
+    Closed(QuantumRun),
+}
+
+#[derive(Debug)]
+enum PendingTerminalState {
+    Prepared {
+        authority: TerminalAuthority,
+        intent: TerminalIntent,
+    },
+    Indeterminate {
+        authority: TerminalAuthority,
+        intent: TerminalIntent,
+    },
+    Resolved(TerminalCommitResolution),
+    Exhausted,
+}
+
+#[derive(Debug)]
+pub(crate) struct PendingQuantumTerminal {
+    state: PendingTerminalState,
+}
+
+impl TerminalAuthority {
+    pub(crate) fn prepare_terminal(
+        self,
+        intent: TerminalIntent,
+    ) -> RunResult<PendingQuantumTerminal> {
+        match (&self, &intent) {
+            (Self::Running(_), TerminalIntent::Cancelled)
+            | (Self::Cancelling(_), TerminalIntent::Completed)
+            | (Self::Cancelling(_), TerminalIntent::Paused(_))
+            | (Self::Cancelling(_), TerminalIntent::Failed { .. }) => {
+                return Err(QuantumRunError::InvalidOperation);
+            }
+            (_, TerminalIntent::Failed { code }) => validate_reason(code)?,
+            (_, TerminalIntent::OutcomeUnknown { reason }) => validate_reason(reason)?,
+            _ => {}
+        }
+        Ok(PendingQuantumTerminal {
+            state: PendingTerminalState::Prepared {
+                authority: self,
+                intent,
+            },
+        })
+    }
+}
+
+impl PendingQuantumTerminal {
+    fn begin(&mut self) -> RunResult<()> {
+        self.state = match std::mem::replace(&mut self.state, PendingTerminalState::Exhausted) {
+            PendingTerminalState::Prepared { authority, intent } => {
+                PendingTerminalState::Indeterminate { authority, intent }
+            }
+            state => {
+                self.state = state;
+                return Err(QuantumRunError::StaleCapability);
+            }
+        };
+        Ok(())
+    }
+
+    fn pending(&self) -> RunResult<(&TerminalAuthority, &TerminalIntent)> {
+        match &self.state {
+            PendingTerminalState::Prepared { authority, intent }
+            | PendingTerminalState::Indeterminate { authority, intent } => Ok((authority, intent)),
+            PendingTerminalState::Resolved(_) | PendingTerminalState::Exhausted => {
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    fn take_pending(&mut self) -> RunResult<(TerminalAuthority, TerminalIntent)> {
+        match std::mem::replace(&mut self.state, PendingTerminalState::Exhausted) {
+            PendingTerminalState::Prepared { authority, intent }
+            | PendingTerminalState::Indeterminate { authority, intent } => Ok((authority, intent)),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
+
+    pub(crate) fn finish(&mut self) -> RunResult<TerminalCommitResolution> {
+        match std::mem::replace(&mut self.state, PendingTerminalState::Exhausted) {
+            PendingTerminalState::Resolved(resolution) => Ok(resolution),
+            state => {
+                self.state = state;
+                Err(QuantumRunError::StaleCapability)
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -630,26 +822,6 @@ impl CancelReason {
             Self::EventPersistenceFailed => "event_persistence_failed",
         }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum VerifiedNonCancelledOutcome {
-    Completed,
-    Failed {
-        code: String,
-    },
-    Paused {
-        checkpoint: Box<QuantumCheckpointReceipt>,
-    },
-    OutcomeUnknown {
-        reason: String,
-    },
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum VerifiedCancellationOutcome {
-    Cancelled,
-    OutcomeUnknown { reason: String },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1230,6 +1402,32 @@ pub(super) async fn validate_dispatch_capability(
     Ok(())
 }
 
+async fn validate_cancel_capability(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run: &QuantumRun,
+    cancel: &CancelRequestedAttempt,
+) -> RunResult<()> {
+    if run.revision != cancel.revision
+        || run.state != QuantumRunState::CancelRequested
+        || run.active_attempt_id.as_ref() != Some(&cancel.attempt_id)
+    {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM quantum_run_attempts WHERE id = ? AND run_id = ? \
+         AND state = 'cancel_requested' AND claim_token_sha256 = ?",
+    )
+    .bind(cancel.attempt_id.to_string())
+    .bind(cancel.run_id.to_string())
+    .bind(hex_sha256(&cancel.token))
+    .fetch_one(&mut **transaction)
+    .await?;
+    if count != 1 {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    Ok(())
+}
+
 struct FinishedDispatch<'a> {
     attempt_state: QuantumAttemptState,
     run_state: QuantumRunState,
@@ -1280,6 +1478,53 @@ async fn finish_dispatched_attempt(
         true,
         finished.resume_checkpoint,
         finished.now,
+    )
+    .await
+}
+
+async fn finish_cancel_requested_attempt(
+    transaction: &mut Transaction<'_, Sqlite>,
+    run: &QuantumRun,
+    cancel: &CancelRequestedAttempt,
+    attempt_state: QuantumAttemptState,
+    run_state: QuantumRunState,
+    event_kind: QuantumEventKind,
+    payload: Value,
+    now: &str,
+) -> RunResult<()> {
+    let changed = sqlx::query(
+        "UPDATE quantum_run_attempts SET state = ?, finished_at = ? \
+         WHERE id = ? AND run_id = ? AND state = 'cancel_requested' \
+         AND claim_token_sha256 = ?",
+    )
+    .bind(attempt_state.as_str())
+    .bind(now)
+    .bind(cancel.attempt_id.to_string())
+    .bind(cancel.run_id.to_string())
+    .bind(hex_sha256(&cancel.token))
+    .execute(&mut **transaction)
+    .await?
+    .rows_affected();
+    if changed != 1 {
+        return Err(QuantumRunError::StaleCapability);
+    }
+    append_event(
+        transaction,
+        run,
+        &cancel.attempt_id,
+        event_kind,
+        payload,
+        now,
+    )
+    .await?;
+    update_active_run(
+        transaction,
+        run,
+        &cancel.attempt_id,
+        run_state,
+        true,
+        None,
+        now,
     )
     .await
 }
@@ -2563,96 +2808,15 @@ impl WorkStore {
         Ok(updated)
     }
 
-    pub async fn finish_quantum_attempt(
+    pub(crate) async fn commit_quantum_cancel(
         &self,
-        dispatch: &DispatchedAttempt,
-        outcome: VerifiedNonCancelledOutcome,
-    ) -> RunResult<QuantumRun> {
+        pending: &mut PendingQuantumCancel,
+    ) -> RunResult<()> {
+        pending.begin()?;
+        let (dispatch, reason) = pending.pending()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let run = load_run(&mut transaction, &dispatch.run_id).await?;
         validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
-        let (attempt_state, run_state, event_kind, payload, resume_checkpoint) = match &outcome {
-            VerifiedNonCancelledOutcome::Completed => (
-                QuantumAttemptState::Completed,
-                QuantumRunState::Completed,
-                QuantumEventKind::AttemptCompleted,
-                json!({}),
-                None,
-            ),
-            VerifiedNonCancelledOutcome::Failed { code } => {
-                validate_reason(code)?;
-                (
-                    QuantumAttemptState::FailedAfterDispatch,
-                    QuantumRunState::Failed,
-                    QuantumEventKind::AttemptFailed,
-                    json!({"code": code}),
-                    None,
-                )
-            }
-            VerifiedNonCancelledOutcome::Paused { checkpoint } => {
-                let stored = load_checkpoint(
-                    &mut transaction,
-                    &run.id,
-                    &checkpoint.checkpoint_namespace,
-                    &checkpoint.checkpoint_id,
-                )
-                .await?;
-                if stored != **checkpoint || stored.attempt_id != dispatch.attempt_id {
-                    return Err(QuantumRunError::CheckpointConflict);
-                }
-                (
-                    QuantumAttemptState::Paused,
-                    QuantumRunState::Paused,
-                    QuantumEventKind::AttemptPaused,
-                    json!({
-                        "checkpoint_namespace": checkpoint.checkpoint_namespace,
-                        "checkpoint_id": checkpoint.checkpoint_id,
-                    }),
-                    Some((
-                        checkpoint.checkpoint_namespace.as_str(),
-                        checkpoint.checkpoint_id.as_str(),
-                    )),
-                )
-            }
-            VerifiedNonCancelledOutcome::OutcomeUnknown { reason } => {
-                validate_reason(reason)?;
-                (
-                    QuantumAttemptState::OutcomeUnknown,
-                    QuantumRunState::OutcomeUnknown,
-                    QuantumEventKind::OutcomeUnknown,
-                    json!({"reason": reason}),
-                    None,
-                )
-            }
-        };
-        let now = chrono::Utc::now().to_rfc3339();
-        finish_dispatched_attempt(
-            &mut transaction,
-            &run,
-            dispatch,
-            FinishedDispatch {
-                attempt_state,
-                run_state,
-                event_kind,
-                payload,
-                resume_checkpoint,
-                now: &now,
-            },
-        )
-        .await?;
-        let updated = load_run(&mut transaction, &run.id).await?;
-        transaction.commit().await?;
-        Ok(updated)
-    }
-
-    pub async fn request_quantum_cancel(
-        &self,
-        dispatch: DispatchedAttempt,
-        reason: CancelReason,
-    ) -> RunResult<CancelRequestedAttempt> {
-        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let run = load_run(&mut transaction, &dispatch.run_id).await?;
-        validate_dispatch_capability(&mut transaction, &run, &dispatch).await?;
         if run.next_event_sequence > u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
             return Err(QuantumRunError::EventBudgetExhausted);
         }
@@ -2690,83 +2854,332 @@ impl WorkStore {
         )
         .await?;
         transaction.commit().await?;
-        Ok(CancelRequestedAttempt {
-            run_id: dispatch.run_id,
-            attempt_id: dispatch.attempt_id,
-            token: dispatch.token,
-            revision: dispatch.revision + 1,
-        })
+        let (dispatch, _) = pending.take_pending()?;
+        pending.state = PendingCancelState::Resolved(CancelCommitResolution::Requested(
+            CancelRequestedAttempt {
+                run_id: dispatch.run_id,
+                attempt_id: dispatch.attempt_id,
+                token: dispatch.token,
+                revision: dispatch.revision + 1,
+                last_event_sequence: dispatch.last_event_sequence + 1,
+            },
+        ));
+        Ok(())
     }
 
-    pub async fn finish_cancelled_quantum_attempt(
+    pub(crate) async fn resolve_quantum_cancel(
         &self,
-        cancel: &CancelRequestedAttempt,
-        outcome: VerifiedCancellationOutcome,
-    ) -> RunResult<QuantumRun> {
+        pending: &mut PendingQuantumCancel,
+    ) -> RunResult<()> {
+        let (dispatch, reason) = pending.pending()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let run = load_run(&mut transaction, &cancel.run_id).await?;
-        if run.revision != cancel.revision
-            || run.state != QuantumRunState::CancelRequested
-            || run.active_attempt_id.as_ref() != Some(&cancel.attempt_id)
+        let run = load_run(&mut transaction, &dispatch.run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let resolution = if run.revision == dispatch.revision
+            && run.state == QuantumRunState::Running
+            && run.active_attempt_id.as_ref() == Some(&dispatch.attempt_id)
         {
+            validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+            None
+        } else if run.revision == dispatch.revision + 1
+            && run.state == QuantumRunState::CancelRequested
+            && run.active_attempt_id.as_ref() == Some(&dispatch.attempt_id)
+            && run.next_event_sequence == dispatch.last_event_sequence + 2
+        {
+            let row: Option<(String, String, String)> = sqlx::query_as(
+                "SELECT attempt_id, kind, payload_json FROM quantum_run_events \
+                 WHERE run_id = ? AND sequence = ?",
+            )
+            .bind(dispatch.run_id.to_string())
+            .bind(
+                i64::try_from(dispatch.last_event_sequence + 1)
+                    .map_err(|_| QuantumRunError::StaleCapability)?,
+            )
+            .fetch_optional(&mut *transaction)
+            .await?;
+            let expected =
+                canonical_json(&json!({"reason": reason.as_str()}), MAX_OBSERVATION_BYTES)?.0;
+            let count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM quantum_run_attempts WHERE id = ? AND run_id = ? \
+                 AND state = 'cancel_requested' AND claim_token_sha256 = ?",
+            )
+            .bind(dispatch.attempt_id.to_string())
+            .bind(dispatch.run_id.to_string())
+            .bind(hex_sha256(&dispatch.token))
+            .fetch_one(&mut *transaction)
+            .await?;
+            if row
+                != Some((
+                    dispatch.attempt_id.to_string(),
+                    QuantumEventKind::CancelRequested.as_str().to_string(),
+                    expected,
+                ))
+                || count != 1
+            {
+                return Err(QuantumRunError::RequestConflict);
+            }
+            Some(())
+        } else {
             return Err(QuantumRunError::StaleCapability);
+        };
+        transaction.commit().await?;
+        let (dispatch, _) = pending.take_pending()?;
+        pending.state = PendingCancelState::Resolved(match resolution {
+            None => CancelCommitResolution::Absent(dispatch),
+            Some(()) => CancelCommitResolution::Requested(CancelRequestedAttempt {
+                run_id: dispatch.run_id,
+                attempt_id: dispatch.attempt_id,
+                token: dispatch.token,
+                revision: dispatch.revision + 1,
+                last_event_sequence: dispatch.last_event_sequence + 1,
+            }),
+        });
+        Ok(())
+    }
+
+    pub(crate) async fn commit_quantum_terminal(
+        &self,
+        pending: &mut PendingQuantumTerminal,
+    ) -> RunResult<()> {
+        pending.begin()?;
+        let (authority, intent) = pending.pending()?;
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run_id = match authority {
+            TerminalAuthority::Running(dispatch) => &dispatch.run_id,
+            TerminalAuthority::Cancelling(cancel) => &cancel.run_id,
+        };
+        let run = load_run(&mut transaction, run_id).await?;
+        let now = chrono::Utc::now().to_rfc3339();
+        match authority {
+            TerminalAuthority::Running(dispatch) => {
+                validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+                let (attempt_state, run_state, event_kind, payload, resume_checkpoint) =
+                    match intent {
+                        TerminalIntent::Completed => (
+                            QuantumAttemptState::Completed,
+                            QuantumRunState::Completed,
+                            QuantumEventKind::AttemptCompleted,
+                            json!({}),
+                            None,
+                        ),
+                        TerminalIntent::Failed { code } => (
+                            QuantumAttemptState::FailedAfterDispatch,
+                            QuantumRunState::Failed,
+                            QuantumEventKind::AttemptFailed,
+                            json!({"code": code}),
+                            None,
+                        ),
+                        TerminalIntent::Paused(checkpoint) => {
+                            let stored = load_checkpoint(
+                                &mut transaction,
+                                &run.id,
+                                &checkpoint.checkpoint_namespace,
+                                &checkpoint.checkpoint_id,
+                            )
+                            .await?;
+                            if stored != *checkpoint || stored.attempt_id != dispatch.attempt_id {
+                                return Err(QuantumRunError::CheckpointConflict);
+                            }
+                            (
+                                QuantumAttemptState::Paused,
+                                QuantumRunState::Paused,
+                                QuantumEventKind::AttemptPaused,
+                                json!({
+                                    "checkpoint_namespace": checkpoint.checkpoint_namespace,
+                                    "checkpoint_id": checkpoint.checkpoint_id,
+                                }),
+                                Some((
+                                    checkpoint.checkpoint_namespace.as_str(),
+                                    checkpoint.checkpoint_id.as_str(),
+                                )),
+                            )
+                        }
+                        TerminalIntent::OutcomeUnknown { reason } => (
+                            QuantumAttemptState::OutcomeUnknown,
+                            QuantumRunState::OutcomeUnknown,
+                            QuantumEventKind::OutcomeUnknown,
+                            json!({"reason": reason}),
+                            None,
+                        ),
+                        TerminalIntent::Cancelled => {
+                            return Err(QuantumRunError::InvalidOperation);
+                        }
+                    };
+                finish_dispatched_attempt(
+                    &mut transaction,
+                    &run,
+                    dispatch,
+                    FinishedDispatch {
+                        attempt_state,
+                        run_state,
+                        event_kind,
+                        payload,
+                        resume_checkpoint,
+                        now: &now,
+                    },
+                )
+                .await?;
+            }
+            TerminalAuthority::Cancelling(cancel) => {
+                validate_cancel_capability(&mut transaction, &run, cancel).await?;
+                let (attempt_state, run_state, event_kind, payload) = match intent {
+                    TerminalIntent::Cancelled => (
+                        QuantumAttemptState::Cancelled,
+                        QuantumRunState::Cancelled,
+                        QuantumEventKind::AttemptCancelled,
+                        json!({}),
+                    ),
+                    TerminalIntent::OutcomeUnknown { reason } => (
+                        QuantumAttemptState::OutcomeUnknown,
+                        QuantumRunState::OutcomeUnknown,
+                        QuantumEventKind::OutcomeUnknown,
+                        json!({"reason": reason}),
+                    ),
+                    _ => return Err(QuantumRunError::InvalidOperation),
+                };
+                finish_cancel_requested_attempt(
+                    &mut transaction,
+                    &run,
+                    cancel,
+                    attempt_state,
+                    run_state,
+                    event_kind,
+                    payload,
+                    &now,
+                )
+                .await?;
+            }
         }
-        let (attempt_state, run_state, event_kind, payload) = match &outcome {
-            VerifiedCancellationOutcome::Cancelled => (
-                QuantumAttemptState::Cancelled,
+        let updated = load_run(&mut transaction, &run.id).await?;
+        transaction.commit().await?;
+        pending.take_pending()?;
+        pending.state = PendingTerminalState::Resolved(TerminalCommitResolution::Closed(updated));
+        Ok(())
+    }
+
+    pub(crate) async fn resolve_quantum_terminal(
+        &self,
+        pending: &mut PendingQuantumTerminal,
+    ) -> RunResult<()> {
+        let (authority, intent) = pending.pending()?;
+        let (run_id, attempt_id, token, revision, last_event_sequence, active_state) =
+            match authority {
+                TerminalAuthority::Running(dispatch) => (
+                    &dispatch.run_id,
+                    &dispatch.attempt_id,
+                    &dispatch.token,
+                    dispatch.revision,
+                    dispatch.last_event_sequence,
+                    QuantumRunState::Running,
+                ),
+                TerminalAuthority::Cancelling(cancel) => (
+                    &cancel.run_id,
+                    &cancel.attempt_id,
+                    &cancel.token,
+                    cancel.revision,
+                    cancel.last_event_sequence,
+                    QuantumRunState::CancelRequested,
+                ),
+            };
+        let (closed_run_state, closed_attempt_state, event_kind, payload) = match intent {
+            TerminalIntent::Completed => (
+                QuantumRunState::Completed,
+                QuantumAttemptState::Completed,
+                QuantumEventKind::AttemptCompleted,
+                json!({}),
+            ),
+            TerminalIntent::Paused(checkpoint) => (
+                QuantumRunState::Paused,
+                QuantumAttemptState::Paused,
+                QuantumEventKind::AttemptPaused,
+                json!({
+                    "checkpoint_namespace": checkpoint.checkpoint_namespace,
+                    "checkpoint_id": checkpoint.checkpoint_id,
+                }),
+            ),
+            TerminalIntent::Failed { code } => (
+                QuantumRunState::Failed,
+                QuantumAttemptState::FailedAfterDispatch,
+                QuantumEventKind::AttemptFailed,
+                json!({"code": code}),
+            ),
+            TerminalIntent::Cancelled => (
                 QuantumRunState::Cancelled,
+                QuantumAttemptState::Cancelled,
                 QuantumEventKind::AttemptCancelled,
                 json!({}),
             ),
-            VerifiedCancellationOutcome::OutcomeUnknown { reason } => {
-                validate_reason(reason)?;
-                (
-                    QuantumAttemptState::OutcomeUnknown,
-                    QuantumRunState::OutcomeUnknown,
-                    QuantumEventKind::OutcomeUnknown,
-                    json!({"reason": reason}),
-                )
-            }
+            TerminalIntent::OutcomeUnknown { reason } => (
+                QuantumRunState::OutcomeUnknown,
+                QuantumAttemptState::OutcomeUnknown,
+                QuantumEventKind::OutcomeUnknown,
+                json!({"reason": reason}),
+            ),
         };
-        let now = chrono::Utc::now().to_rfc3339();
-        let changed = sqlx::query(
-            "UPDATE quantum_run_attempts SET state = ?, finished_at = ? \
-             WHERE id = ? AND run_id = ? AND state = 'cancel_requested' \
-             AND claim_token_sha256 = ?",
-        )
-        .bind(attempt_state.as_str())
-        .bind(&now)
-        .bind(cancel.attempt_id.to_string())
-        .bind(cancel.run_id.to_string())
-        .bind(hex_sha256(&cancel.token))
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected();
-        if changed != 1 {
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = load_run(&mut transaction, run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let closed = if run.revision == revision
+            && run.state == active_state
+            && run.active_attempt_id.as_ref() == Some(attempt_id)
+        {
+            match authority {
+                TerminalAuthority::Running(dispatch) => {
+                    validate_dispatch_capability(&mut transaction, &run, dispatch).await?
+                }
+                TerminalAuthority::Cancelling(cancel) => {
+                    validate_cancel_capability(&mut transaction, &run, cancel).await?
+                }
+            }
+            false
+        } else if run.revision == revision + 1
+            && run.state == closed_run_state
+            && run.active_attempt_id.is_none()
+            && run.next_event_sequence == last_event_sequence + 2
+        {
+            let expected_payload = canonical_json(&payload, MAX_OBSERVATION_BYTES)?.0;
+            let row: Option<(String, String, String)> = sqlx::query_as(
+                "SELECT attempt_id, kind, payload_json FROM quantum_run_events \
+                 WHERE run_id = ? AND sequence = ?",
+            )
+            .bind(run_id.to_string())
+            .bind(
+                i64::try_from(last_event_sequence + 1)
+                    .map_err(|_| QuantumRunError::StaleCapability)?,
+            )
+            .fetch_optional(&mut *transaction)
+            .await?;
+            let stored_state: Option<String> = sqlx::query_scalar(
+                "SELECT state FROM quantum_run_attempts WHERE id = ? AND run_id = ? \
+                 AND claim_token_sha256 = ?",
+            )
+            .bind(attempt_id.to_string())
+            .bind(run_id.to_string())
+            .bind(hex_sha256(token))
+            .fetch_optional(&mut *transaction)
+            .await?;
+            if row
+                != Some((
+                    attempt_id.to_string(),
+                    event_kind.as_str().to_string(),
+                    expected_payload,
+                ))
+                || stored_state.as_deref() != Some(closed_attempt_state.as_str())
+            {
+                return Err(QuantumRunError::RequestConflict);
+            }
+            true
+        } else {
             return Err(QuantumRunError::StaleCapability);
-        }
-        append_event(
-            &mut transaction,
-            &run,
-            &cancel.attempt_id,
-            event_kind,
-            payload,
-            &now,
-        )
-        .await?;
-        update_active_run(
-            &mut transaction,
-            &run,
-            &cancel.attempt_id,
-            run_state,
-            true,
-            None,
-            &now,
-        )
-        .await?;
-        let updated = load_run(&mut transaction, &run.id).await?;
+        };
         transaction.commit().await?;
-        Ok(updated)
+        let (authority, _) = pending.take_pending()?;
+        pending.state = PendingTerminalState::Resolved(if closed {
+            TerminalCommitResolution::Closed(run)
+        } else {
+            TerminalCommitResolution::Active(authority)
+        });
+        Ok(())
     }
 
     pub(crate) async fn commit_quantum_observation(
@@ -2891,6 +3304,7 @@ impl WorkStore {
                 attempt_id: dispatch.attempt_id,
                 token: dispatch.token,
                 revision: dispatch.revision + 1,
+                last_event_sequence: u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap(),
             }),
         );
         Ok(())
@@ -2956,6 +3370,7 @@ impl WorkStore {
                     attempt_id: dispatch.attempt_id,
                     token: dispatch.token,
                     revision: dispatch.revision + 1,
+                    last_event_sequence: dispatch.last_event_sequence + 1,
                 })
             }
             Some(_) => return Err(QuantumRunError::StaleCapability),
@@ -3381,6 +3796,19 @@ mod tests {
         pending.finish()
     }
 
+    async fn commit_terminal(
+        store: &WorkStore,
+        authority: TerminalAuthority,
+        intent: TerminalIntent,
+    ) -> RunResult<QuantumRun> {
+        let mut pending = authority.prepare_terminal(intent)?;
+        store.commit_quantum_terminal(&mut pending).await?;
+        match pending.finish()? {
+            TerminalCommitResolution::Closed(run) => Ok(run),
+            TerminalCommitResolution::Active(_) => Err(QuantumRunError::StaleCapability),
+        }
+    }
+
     async fn commit_attestation(
         store: &WorkStore,
         active: super::super::quantum_saver::ActiveQuantumSaver,
@@ -3698,11 +4126,7 @@ mod tests {
 
         let mut pending_cancel = dispatch.prepare_cancel(CancelReason::Operator).unwrap();
         let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
-        let mut commit = Box::pin(
-            fixture
-                .store
-                .commit_quantum_cancel(&mut pending_cancel),
-        );
+        let mut commit = Box::pin(fixture.store.commit_quantum_cancel(&mut pending_cancel));
         while commit_entered.try_recv().is_err() {
             assert!(poll_once(commit.as_mut()).await.is_pending());
             tokio::task::yield_now().await;
@@ -3729,11 +4153,7 @@ mod tests {
             .prepare_terminal(TerminalIntent::Cancelled)
             .unwrap();
         let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
-        let mut commit = Box::pin(
-            fixture
-                .store
-                .commit_quantum_terminal(&mut pending_terminal),
-        );
+        let mut commit = Box::pin(fixture.store.commit_quantum_terminal(&mut pending_terminal));
         while commit_entered.try_recv().is_err() {
             assert!(poll_once(commit.as_mut()).await.is_pending());
             tokio::task::yield_now().await;
@@ -4274,16 +4694,13 @@ mod tests {
         let (dispatch, attested) =
             attest_root_checkpoint(fixture, &run, active, dispatch, "resume-fixture", 2).await;
         let receipt = attested.receipt().clone();
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(receipt.clone()),
-                },
-            )
-            .await
-            .unwrap();
+        let paused = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Paused(receipt.clone()),
+        )
+        .await
+        .unwrap();
         (paused, receipt)
     }
 
@@ -4330,16 +4747,13 @@ mod tests {
         .await
         .unwrap();
         let receipt = second.receipt().clone();
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(receipt.clone()),
-                },
-            )
-            .await
-            .unwrap();
+        let paused = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Paused(receipt.clone()),
+        )
+        .await
+        .unwrap();
         (first, receipt, paused)
     }
 
@@ -4466,16 +4880,15 @@ mod tests {
         };
         let (dispatch, active) = *resolved;
         active.close_for_attestation().await.unwrap();
-        let classified = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::OutcomeUnknown {
-                    reason: "activation_failed".into(),
-                },
-            )
-            .await
-            .unwrap();
+        let classified = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::OutcomeUnknown {
+                reason: "activation_failed".into(),
+            },
+        )
+        .await
+        .unwrap();
         assert_eq!(classified.state, QuantumRunState::OutcomeUnknown);
     }
 
@@ -4538,15 +4951,15 @@ mod tests {
             "resolved Resume authority must be exhausted exactly once"
         );
         active.close_for_attestation().await.unwrap();
-        let classified = observer
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::OutcomeUnknown {
-                    reason: "test_complete".into(),
-                },
-            )
-            .await
-            .unwrap();
+        let classified = commit_terminal(
+            &observer,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::OutcomeUnknown {
+                reason: "test_complete".into(),
+            },
+        )
+        .await
+        .unwrap();
         assert_eq!(classified.state, QuantumRunState::OutcomeUnknown);
     }
 
@@ -5245,16 +5658,13 @@ mod tests {
             .is_err(),
             "an UPDATE must not move an unsealed write into a sealed address"
         );
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(attested.receipt().clone()),
-                },
-            )
-            .await
-            .unwrap();
+        let paused = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Paused(attested.receipt().clone()),
+        )
+        .await
+        .unwrap();
         assert_eq!(paused.state, QuantumRunState::Paused);
         let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
         let manifest_count: i64 =
@@ -5334,16 +5744,13 @@ mod tests {
         )
         .await
         .unwrap();
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(first.receipt().clone()),
-                },
-            )
-            .await
-            .unwrap();
+        let paused = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Paused(first.receipt().clone()),
+        )
+        .await
+        .unwrap();
         let prepared = fixture.store.prepare_quantum_saver(&paused).await.unwrap();
         let verified = prepared
             .verify_resume_checkpoint(first.receipt())
@@ -5432,16 +5839,13 @@ mod tests {
             .await
             .is_err()
         );
-        let paused_again = fixture
-            .store
-            .finish_quantum_attempt(
-                &resume_dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(second.receipt().clone()),
-                },
-            )
-            .await
-            .unwrap();
+        let paused_again = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(resume_dispatch),
+            TerminalIntent::Paused(second.receipt().clone()),
+        )
+        .await
+        .unwrap();
         let prepared = fixture
             .store
             .prepare_quantum_saver(&paused_again)
@@ -5857,11 +6261,13 @@ mod tests {
                 QuantumEventKind::AttemptDispatched,
             ]
         );
-        let completed = fixture
-            .store
-            .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
-            .await
-            .unwrap();
+        let completed = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Completed,
+        )
+        .await
+        .unwrap();
         assert_eq!(completed.state, QuantumRunState::Completed);
     }
 
@@ -6099,16 +6505,22 @@ mod tests {
             .await
             .unwrap();
         active.close_for_attestation().await.unwrap();
-        let cancel = fixture
+        let mut pending_cancel = resumed.prepare_cancel(CancelReason::Operator).unwrap();
+        fixture
             .store
-            .request_quantum_cancel(resumed, CancelReason::Operator)
+            .commit_quantum_cancel(&mut pending_cancel)
             .await
             .unwrap();
-        let cancelled = fixture
-            .store
-            .finish_cancelled_quantum_attempt(&cancel, VerifiedCancellationOutcome::Cancelled)
-            .await
-            .unwrap();
+        let CancelCommitResolution::Requested(cancel) = pending_cancel.finish().unwrap() else {
+            panic!("cancel request was not committed")
+        };
+        let cancelled = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Cancelling(cancel),
+            TerminalIntent::Cancelled,
+        )
+        .await
+        .unwrap();
         assert_eq!(cancelled.state, QuantumRunState::Cancelled);
         assert_eq!(cancelled.resume_checkpoint, None);
     }
@@ -6469,16 +6881,13 @@ mod tests {
         )
         .await;
         let receipt = attested.receipt().clone();
-        let paused = fixture
-            .store
-            .finish_quantum_attempt(
-                &dispatch,
-                VerifiedNonCancelledOutcome::Paused {
-                    checkpoint: Box::new(receipt.clone()),
-                },
-            )
-            .await
-            .unwrap();
+        let paused = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Paused(receipt.clone()),
+        )
+        .await
+        .unwrap();
         assert_eq!(paused.next_event_sequence, 4095);
         let verified = fixture
             .store
@@ -6587,16 +6996,15 @@ mod tests {
             ObservationCommitResolution::Recorded(_) => panic!("reserved event slot was not used"),
             ObservationCommitResolution::Absent(_) => panic!("commit was absent"),
         };
-        let finished = fixture
-            .store
-            .finish_cancelled_quantum_attempt(
-                &cancel,
-                VerifiedCancellationOutcome::OutcomeUnknown {
-                    reason: "cancellation acknowledgement unavailable".into(),
-                },
-            )
-            .await
-            .unwrap();
+        let finished = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Cancelling(cancel),
+            TerminalIntent::OutcomeUnknown {
+                reason: "cancellation acknowledgement unavailable".into(),
+            },
+        )
+        .await
+        .unwrap();
         assert_eq!(finished.next_event_sequence, 4097);
         let tail: Vec<(i64, String)> = sqlx::query_as(
             "SELECT sequence, kind FROM quantum_run_events WHERE run_id = ? \
@@ -6691,16 +7099,15 @@ mod tests {
             ObservationCommitResolution::CancelRequested(cancel) => cancel,
             other => panic!("expected budget cancellation, got {other:?}"),
         };
-        fixture
-            .store
-            .finish_cancelled_quantum_attempt(
-                &cancel,
-                VerifiedCancellationOutcome::OutcomeUnknown {
-                    reason: "legacy cancellation acknowledgement unavailable".into(),
-                },
-            )
-            .await
-            .unwrap();
+        commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Cancelling(cancel),
+            TerminalIntent::OutcomeUnknown {
+                reason: "legacy cancellation acknowledgement unavailable".into(),
+            },
+        )
+        .await
+        .unwrap();
         let before: Vec<(i64, String, String, String)> = sqlx::query_as(
             "SELECT sequence, kind, payload_sha256, created_at FROM quantum_run_events \
              WHERE run_id = ? ORDER BY sequence",
@@ -6886,11 +7293,13 @@ mod tests {
                 .unwrap(),
         );
         let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
-        fixture
-            .store
-            .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
-            .await
-            .unwrap();
+        commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Completed,
+        )
+        .await
+        .unwrap();
         sqlx::query("DROP TRIGGER quantum_events_no_update")
             .execute(&fixture.store.pool)
             .await
@@ -7089,11 +7498,14 @@ mod tests {
                 .unwrap(),
         );
         let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
-        fixture
-            .store
-            .finish_quantum_attempt(&dispatch, VerifiedNonCancelledOutcome::Completed)
-            .await
-            .unwrap();
+        let attempt_id = dispatch.attempt_id.clone();
+        commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Completed,
+        )
+        .await
+        .unwrap();
         let created_at: String = sqlx::query_scalar(
             "SELECT created_at FROM quantum_run_events WHERE run_id = ? AND sequence = 3",
         )
@@ -7115,12 +7527,12 @@ mod tests {
                     (?, 5, ?, 'attempt_completed', ?, ?, ?)",
         )
         .bind(run.id.to_string())
-        .bind(dispatch.attempt_id.to_string())
+        .bind(attempt_id.to_string())
         .bind(observation_json)
         .bind(observation_sha256)
         .bind(&created_at)
         .bind(run.id.to_string())
-        .bind(dispatch.attempt_id.to_string())
+        .bind(attempt_id.to_string())
         .bind(terminal_json)
         .bind(terminal_sha256)
         .bind(&created_at)

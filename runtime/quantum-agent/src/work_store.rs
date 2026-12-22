@@ -41,11 +41,12 @@ pub use quantum_run::{
     QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState, QuantumCheckpointReceipt,
     QuantumDispatchResolution, QuantumEvent, QuantumEventKind, QuantumRun, QuantumRunError,
     QuantumRunId, QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId, Sha256Digest,
-    StoredGraphPin, VerifiedCancellationOutcome, VerifiedNonCancelledOutcome,
+    StoredGraphPin,
 };
 pub(crate) use quantum_run::{
-    DurableGraphOutcome, DurableQuantumObservation, ObservationCommitResolution,
-    PendingQuantumObservation, ToolPhase,
+    CancelCommitResolution, DurableGraphOutcome, DurableQuantumObservation,
+    ObservationCommitResolution, PendingQuantumCancel, PendingQuantumObservation,
+    PendingQuantumTerminal, TerminalAuthority, TerminalCommitResolution, TerminalIntent, ToolPhase,
 };
 pub use quantum_saver::{
     ActiveQuantumSaver, AttestedQuantumAttempt, AttestedQuantumCheckpoint,
