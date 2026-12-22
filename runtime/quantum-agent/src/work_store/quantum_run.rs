@@ -3402,6 +3402,26 @@ mod tests {
             .await
             .is_err()
         );
+        sqlx::query(
+            "INSERT INTO writes \
+             (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value) \
+             VALUES (?, 'loose', 'loose', 'move-in', '', 0, 'x', 'json', X'31')",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(
+            sqlx::query(
+                "UPDATE writes SET checkpoint_ns = '', checkpoint_id = 'root-selected' \
+                 WHERE thread_id = ? AND checkpoint_ns = 'loose' AND checkpoint_id = 'loose'",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err(),
+            "an UPDATE must not move an unsealed write into a sealed address"
+        );
         let paused = fixture
             .store
             .finish_quantum_attempt(
