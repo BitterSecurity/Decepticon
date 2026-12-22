@@ -99,7 +99,10 @@ func (b *DockerComposeBackend) hasBHCEInstallation(ctx context.Context) (bool, e
 }
 
 func (b *DockerComposeBackend) runBHCEComposeQuery(ctx context.Context, args []string, sql string) ([]byte, error) {
-	cmd := b.command(ctx, args...)
+	cmd, err := b.command(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
 	cmd.Stdin = strings.NewReader(sql)
 	return cmd.CombinedOutput()
 }
@@ -137,7 +140,11 @@ func (b *DockerComposeBackend) bhceAdminDigest(ctx context.Context) (string, str
 
 func (b *DockerComposeBackend) rejectPersistedBHCERecreate(ctx context.Context) error {
 	args := append(b.baseArgs(), "ps", "-aq", "bhce")
-	out, err := b.command(ctx, args...).Output()
+	psCmd, err := b.command(ctx, args...)
+	if err != nil {
+		return err
+	}
+	out, err := psCmd.Output()
 	if err != nil {
 		return fmt.Errorf("cannot inspect existing BHCE container; refusing ad activation: %w", err)
 	}
@@ -149,7 +156,11 @@ func (b *DockerComposeBackend) rejectPersistedBHCERecreate(ctx context.Context) 
 		return nil
 	}
 	// Keep inspection output in memory. Never include container env in an error.
-	out, err = b.engineCommand(ctx, "inspect", "--format", `{{range .Config.Env}}{{printf "%q\n" .}}{{end}}`, ids[0]).Output()
+	inspectCmd, err := b.engineCommand(ctx, "inspect", "--format", `{{range .Config.Env}}{{printf "%q\n" .}}{{end}}`, ids[0])
+	if err != nil {
+		return err
+	}
+	out, err = inspectCmd.Output()
 	if err != nil {
 		return fmt.Errorf("cannot inspect BHCE reset state; refusing ad activation: %w", err)
 	}

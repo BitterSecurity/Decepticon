@@ -1936,3 +1936,71 @@ def test_search_exhausted_accepts_verifier_attested_candidate(
     )
     result = graph.invoke({"messages": [HumanMessage(content="Close reviewed search")]}, config)
     assert json.loads(result["search_receipt"])["disposition"] == "search_exhausted"
+
+
+def test_finalize_search_goal_met_reports_specific_failed_condition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    report_draft = ArtifactDraft(
+        kind=ArtifactKind.ASSESSMENT_REPORT,
+        title="Assessment Report",
+        slug="assessment-report",
+        body="## Summary\nReport.",
+    )
+    registry = create(ArtifactRegistry(), report_draft, "create-report")
+    report = list_artifacts(registry, ArtifactKind.ASSESSMENT_REPORT)[0]
+    registry = commit(
+        registry,
+        CommitRequest(
+            document_uuid=report.document_uuid,
+            expected_revision=0,
+            operation_key="commit-report",
+            reason="final report",
+        ),
+        ActorContext(actor="parent", role="decepticon"),
+    )
+    registry = persist_artifacts(registry, backend, "/workspace/engagement")
+    session = SearchSession(
+        thread_id="thread-1",
+        run_id="run-1",
+        started_at="2026-12-22T00:00:00Z",
+        reviewed_plan_revision=1,
+        reviewed_task_ids=("run-1:experiment",),
+    )
+    runtime = SimpleNamespace(
+        state={
+            "artifact_registry": registry.model_dump_json(),
+            "search_state": session.model_dump_json(),
+            "search_task_events": {"run-1:experiment": "OBJ-01"},
+            "workspace_path": "/workspace/engagement",
+            "objectives": [
+                {
+                    "id": "OBJ-01",
+                    "phase": "recon",
+                    "title": "Recon",
+                    "description": "Recon",
+                    "acceptance_criteria": ["done"],
+                    "priority": 1,
+                    "status": "completed",
+                }
+            ],
+            "plan_revision": 1,
+        },
+        tool_call_id="finalize-goal-met",
+    )
+    monkeypatch.setattr(search_tools_module, "get_config", lambda: {})
+    finalize = next(tool for tool in build_search_tools(backend) if tool.name == "finalize_search")
+    assert finalize.func is not None
+    result = finalize.func(
+        FinalizeSearchRequest(
+            disposition="goal_met",
+            report_document_uuid=report.document_uuid,
+            plan_revision=1,
+            reason="Verified finding ready",
+        ),
+        runtime,
+    )
+    assert result.update is not None
+    msg = result.update["messages"][0].content
+    assert "no qualifying verified High/Critical finding" in msg

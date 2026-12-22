@@ -114,16 +114,24 @@ func (b *DockerComposeBackend) baseArgs() []string {
 	return args
 }
 
-func (b *DockerComposeBackend) command(ctx context.Context, args ...string) *exec.Cmd {
+func (b *DockerComposeBackend) command(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		return nil, err
+	}
 	cmd := exec.CommandContext(ctx, b.Runtime.Bin, args...)
-	cmd.Env = b.Runtime.Apply(ComposeCommandEnv())
-	return cmd
+	cmd.Env = b.Runtime.Apply(env)
+	return cmd, nil
 }
 
-func (b *DockerComposeBackend) engineCommand(ctx context.Context, args ...string) *exec.Cmd {
+func (b *DockerComposeBackend) engineCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		return nil, err
+	}
 	cmd := exec.CommandContext(ctx, b.Runtime.ContainerBin(), args...)
-	cmd.Env = b.Runtime.Apply(ComposeCommandEnv())
-	return cmd
+	cmd.Env = b.Runtime.Apply(env)
+	return cmd, nil
 }
 
 type workloadRun struct {
@@ -308,7 +316,10 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 		"up", "-d", "--no-build", "--no-recreate", "--wait",
 		"--wait-timeout", fmt.Sprintf("%d", b.WaitTimeoutSeconds),
 	)
-	cmd := b.command(ctx, args...)
+	cmd, err := b.command(ctx, args...)
+	if err != nil {
+		return Handle{}, err
+	}
 	if adminSecret != "" {
 		cmd.Env = append(cmd.Env, "BHCE_DEFAULT_ADMIN_PASSWORD="+adminSecret)
 	}
@@ -360,7 +371,10 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 		"--filter", "label=decepticon.run=" + run.runID,
 		"--filter", "label=decepticon.workload=" + workload,
 	}
-	psCmd := b.engineCommand(ctx, filterArgs...)
+	psCmd, err := b.engineCommand(ctx, filterArgs...)
+	if err != nil {
+		return err
+	}
 	out, err := psCmd.Output()
 	if err != nil {
 		return fmt.Errorf("list workload containers: %w", err)
@@ -370,11 +384,17 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 		b.runs.Delete(workload)
 		return nil
 	}
-	stopCmd := b.engineCommand(ctx, append([]string{"stop"}, containers...)...)
+	stopCmd, err := b.engineCommand(ctx, append([]string{"stop"}, containers...)...)
+	if err != nil {
+		return err
+	}
 	if out, err := stopCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("stop workload containers: %w: %s", err, strings.TrimSpace(string(out)))
 	}
-	rmCmd := b.engineCommand(ctx, append([]string{"rm", "-f"}, containers...)...)
+	rmCmd, err := b.engineCommand(ctx, append([]string{"rm", "-f"}, containers...)...)
+	if err != nil {
+		return err
+	}
 	if out, err := rmCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("remove workload containers: %w: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -411,7 +431,10 @@ func (b *DockerComposeBackend) listServices(ctx context.Context, profile string)
 		args = append(args, "--profile", profile)
 	}
 	args = append(args, "config", "--services")
-	cmd := b.command(ctx, args...)
+	cmd, err := b.command(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		// Include compose stderr: with an invalid user override this

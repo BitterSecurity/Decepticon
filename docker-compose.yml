@@ -17,6 +17,7 @@ services:
     build:
       context: .
       dockerfile: containers/litellm.Dockerfile
+    user: "${DECEPTICON_LITELLM_USER:-10001:10001}"
     # #216: parameterize via DECEPTICON_STACK_NAME. Unset → ``decepticon-litellm``
     # (today's name verbatim). ``DECEPTICON_STACK_NAME=stack2`` →
     # ``decepticon-stack2-litellm``. The ``${VAR:+-${VAR}}`` form emits the
@@ -28,8 +29,8 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-litellm
     volumes:
       - ./config/litellm.yaml:/app/config.yaml:ro
-      - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json
-      - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json
+      - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/claude.credentials.json:ro
+      - ${CODEX_AUTH_VOLUME:-/dev/null}:/run/decepticon/codex.auth.json:ro
     entrypoint: ["python", "/app/litellm_startup.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
@@ -40,7 +41,8 @@ services:
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?LITELLM_SALT_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
-      - CODEX_AUTH_PATH=/root/.codex/auth.json
+      - CLAUDE_CODE_CREDENTIALS_PATH=/run/decepticon/claude.credentials.json
+      - CODEX_AUTH_PATH=/run/decepticon/codex.auth.json
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/litellm
     depends_on:
       postgres:
@@ -554,8 +556,8 @@ services:
       # keeping the sandbox itself isolated from the infra plane.
       - decepticon-net
       - sandbox-net
-    mem_limit: 2g
-    memswap_limit: 4g
+    mem_limit: ${DECEPTICON_LANGGRAPH_MEM_LIMIT:-4g}
+    memswap_limit: ${DECEPTICON_LANGGRAPH_MEMSWAP_LIMIT:-8g}
     restart: unless-stopped
     logging: *default-logging
 
@@ -575,7 +577,7 @@ services:
     networks:
       - decepticon-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://langgraph:2024/ok >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "grep -qa time-window-resume /proc/1/cmdline && curl -fsS http://langgraph:2024/ok >/dev/null 2>&1 || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

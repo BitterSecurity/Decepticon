@@ -2,7 +2,9 @@ package infracontrol
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -88,7 +90,10 @@ func TestComposeProjectName_FallsBackToStackName(t *testing.T) {
 func TestComposeCommandEnv_NormalizesUnsetVars(t *testing.T) {
 	os.Unsetenv("DECEPTICON_STACK_NAME")
 	os.Unsetenv(ComposeProjectEnv)
-	env := ComposeCommandEnv()
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var sawStack, sawProject bool
 	for _, e := range env {
 		if e == "DECEPTICON_STACK_NAME=" {
@@ -103,6 +108,51 @@ func TestComposeCommandEnv_NormalizesUnsetVars(t *testing.T) {
 	}
 	if !sawProject {
 		t.Error("ComposeCommandEnv must inject empty DECEPTICON_COMPOSE_PROJECT for the same reason")
+	}
+}
+
+func TestComposeCommandEnvRefreshesLiteLLMUserFromCurrentConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_LITELLM_USER", "")
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("DECEPTICON_LITELLM_USER=1234:2345\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		config, want string
+		wantErr      bool
+	}{
+		{config: "1234:2345", want: "DECEPTICON_LITELLM_USER=1234:2345"},
+		{config: "3456:4567", want: "DECEPTICON_LITELLM_USER=3456:4567"},
+		{config: "0:0", wantErr: true},
+	} {
+		if err := os.WriteFile(path, []byte("DECEPTICON_LITELLM_USER="+tc.config+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		env, err := ComposeCommandEnv()
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("config %q: error %v, want error %v", tc.config, err, tc.wantErr)
+		}
+		if !tc.wantErr && !slices.Contains(env, tc.want) {
+			t.Fatalf("config %q: missing %q", tc.config, tc.want)
+		}
+	}
+}
+
+func TestComposeCommandEnvWithoutConfigUsesNonRootDefault(t *testing.T) {
+	t.Setenv("DECEPTICON_HOME", t.TempDir())
+	t.Setenv("DECEPTICON_LITELLM_USER", "")
+	env, err := ComposeCommandEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := LiteLLMRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(env, "DECEPTICON_LITELLM_USER="+want) {
+		t.Fatalf("missing non-root default user %q", want)
 	}
 }
 
