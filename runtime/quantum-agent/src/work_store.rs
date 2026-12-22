@@ -46,6 +46,7 @@ pub use quantum_run::{
 pub use quantum_saver::{
     ActiveQuantumSaver, AttestedQuantumCheckpoint, PreparedQuantumSaver,
     QuantumCheckpointSelection, VerifiedResumeCheckpoint, VerifiedResumeClaimDecision,
+    VerifiedResumeDispatchFailure,
 };
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,

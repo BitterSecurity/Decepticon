@@ -412,7 +412,11 @@ pub struct DispatchedAttempt {
     attempt_id: QuantumAttemptId,
     token: [u8; 32],
     revision: u64,
+    saver_activation: Option<SaverActivationPermit>,
 }
+
+#[derive(Debug)]
+struct SaverActivationPermit;
 
 impl DispatchedAttempt {
     pub fn attempt_id(&self) -> &QuantumAttemptId {
@@ -425,6 +429,13 @@ impl DispatchedAttempt {
 
     pub(super) fn revision(&self) -> u64 {
         self.revision
+    }
+
+    pub(super) fn consume_saver_activation(&mut self) -> RunResult<()> {
+        self.saver_activation
+            .take()
+            .map(|_| ())
+            .ok_or(QuantumRunError::StaleCapability)
     }
 }
 
@@ -2160,6 +2171,7 @@ impl WorkStore {
             attempt_id: claim.attempt_id.clone(),
             token: claim.token,
             revision: claim.revision + 1,
+            saver_activation: Some(SaverActivationPermit),
         })
     }
 
@@ -2611,6 +2623,7 @@ impl WorkStore {
                 attempt_id: dispatch.attempt_id,
                 token: dispatch.token,
                 revision: dispatch.revision + 1,
+                saver_activation: None,
             }));
         }
         if run.next_event_sequence != u64::try_from(FIRST_RESERVED_EVENT_SEQUENCE).unwrap() {
@@ -3065,8 +3078,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         active
             .saver()
             .put_checkpoint(
@@ -3145,6 +3158,8 @@ mod tests {
 
     #[tokio::test]
     async fn resume_dispatch_precommit_failure_returns_claim_authority() {
+        use crate::work_store::VerifiedResumeDispatchFailure;
+
         let fixture = fixture().await;
         let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
         let claim = verified_resume_claim(&fixture, &paused, &receipt).await;
@@ -3165,22 +3180,29 @@ mod tests {
             Err(error) => error,
             Ok(_) => panic!("dispatch injection unexpectedly succeeded"),
         };
-        let stored = fixture
-            .store
-            .quantum_run(&paused.id)
+        let recovery = match error {
+            VerifiedResumeDispatchFailure::BeforeDispatch { recovery, .. } => recovery,
+            VerifiedResumeDispatchFailure::AfterDispatch { .. } => {
+                panic!("precommit failure returned dispatch authority")
+            }
+        };
+        sqlx::query("DROP TRIGGER reject_resume_dispatch_event")
+            .execute(&fixture.store.pool)
             .await
-            .unwrap()
             .unwrap();
-        assert_eq!(stored.state, QuantumRunState::Claimed);
-        assert!(
-            std::any::type_name_of_val(&error).ends_with("VerifiedResumeDispatchFailure"),
-            "precommit failure returned no typed claim authority: {}",
-            std::any::type_name_of_val(&error)
-        );
+        let restored = fixture
+            .store
+            .fail_verified_quantum_resume_before_dispatch(recovery, "dispatch rejected")
+            .await
+            .unwrap();
+        assert_eq!(restored.state, QuantumRunState::Paused);
+        assert_eq!(restored.resume_checkpoint, paused.resume_checkpoint);
     }
 
     #[tokio::test]
     async fn resume_dispatch_postcommit_failure_returns_dispatch_authority() {
+        use crate::work_store::VerifiedResumeDispatchFailure;
+
         let fixture = fixture().await;
         let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
         let mut claim = verified_resume_claim(&fixture, &paused, &receipt).await;
@@ -3193,18 +3215,23 @@ mod tests {
             Err(error) => error,
             Ok(_) => panic!("activation injection unexpectedly succeeded"),
         };
-        let stored = fixture
+        let dispatch = match error {
+            VerifiedResumeDispatchFailure::AfterDispatch { dispatch, .. } => dispatch,
+            VerifiedResumeDispatchFailure::BeforeDispatch { .. } => {
+                panic!("postcommit failure returned claim authority")
+            }
+        };
+        let classified = fixture
             .store
-            .quantum_run(&paused.id)
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::OutcomeUnknown {
+                    reason: "activation_failed".into(),
+                },
+            )
             .await
-            .unwrap()
             .unwrap();
-        assert_eq!(stored.state, QuantumRunState::Running);
-        assert!(
-            std::any::type_name_of_val(&error).ends_with("VerifiedResumeDispatchFailure"),
-            "postcommit failure returned no typed dispatch authority: {}",
-            std::any::type_name_of_val(&error)
-        );
+        assert_eq!(classified.state, QuantumRunState::OutcomeUnknown);
     }
 
     #[tokio::test]
@@ -3230,11 +3257,10 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
 
-        // A raw orphan may exist after a crash, but an ID-less scoped read cannot promote it.
         sqlx::query(
             "INSERT INTO checkpoints \
              (thread_id, checkpoint_ns, checkpoint_id, type, checkpoint, metadata) \
@@ -3324,8 +3350,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         let config = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
         let future = active.unpolled_put_for_test(
             config,
@@ -3403,8 +3429,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
 
         active
@@ -3472,11 +3498,11 @@ mod tests {
             &concurrent_metadata,
             &concurrent_versions,
         );
+        let (first_result, second_result) = tokio::join!(first, second);
         assert!(
-            second.await.is_err(),
+            first_result.is_ok() && second_result.is_err(),
             "a pending checkpoint body must have one writer"
         );
-        first.await.unwrap();
         let concurrent = active
             .saver()
             .get_tuple(&CheckpointConfig::new(
@@ -3540,8 +3566,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         active
             .saver()
             .put_checkpoint(
@@ -3617,8 +3643,8 @@ mod tests {
                     .await
                     .unwrap(),
             );
-            let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-            let active = prepared.activate(&dispatch).await.unwrap();
+            let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+            let active = prepared.activate(&mut dispatch).await.unwrap();
             let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
             active
                 .saver()
@@ -3752,8 +3778,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
         let root_ancestor = active
             .saver()
@@ -3933,8 +3959,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&start).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&start).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
         active
             .saver()
@@ -4263,8 +4289,8 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
-        let active = prepared.activate(&dispatch).await.unwrap();
+        let mut dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
         active
             .saver()
             .put_checkpoint(

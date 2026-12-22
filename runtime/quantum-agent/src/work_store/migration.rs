@@ -455,14 +455,6 @@ async fn verify_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
     )
     .fetch_one(&mut **transaction)
     .await?;
-    let missing_manifests: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM quantum_run_checkpoints c \
-         LEFT JOIN quantum_saver_manifests m \
-           USING (run_id, checkpoint_namespace, checkpoint_id) \
-         WHERE c.saver_kind = 'quantum_sqlite_v1' AND m.run_id IS NULL",
-    )
-    .fetch_one(&mut **transaction)
-    .await?;
     let manifest_namespaces = sqlx::query(
         "SELECT checkpoint_namespace, raw_checkpoint_namespace FROM quantum_saver_manifests",
     )
@@ -477,7 +469,7 @@ async fn verify_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
         };
         checkpoint_namespace != super::quantum_saver::receipt_namespace_key(&raw_namespace)
     });
-    if invalid_manifests != 0 || missing_manifests != 0 || invalid_namespace_key {
+    if invalid_manifests != 0 || invalid_namespace_key {
         return Err(WorkStoreError::InvalidStoredState(
             "invalid quantum saver manifest ownership".into(),
         ));
