@@ -395,6 +395,7 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
         .await
         .unwrap();
     for statement in [
+        "DROP TABLE quantum_observation_commits",
         "DROP TRIGGER quantum_saver_manifest_no_update",
         "DROP TRIGGER quantum_saver_manifest_no_delete",
         "DROP TRIGGER quantum_saver_entries_no_update",
@@ -475,7 +476,7 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
             .fetch_one(&pool)
             .await
             .unwrap(),
-        9
+        10
     );
 }
 
