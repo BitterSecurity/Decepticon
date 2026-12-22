@@ -263,7 +263,7 @@ func writeExclusivePrivate(path string, data []byte) (retErr error) {
 }
 
 func rotatePostgresPassword(c *compose.Compose, password string) error {
-	cmd := exec.Command(c.Runtime.Bin, "exec", "-i", compose.ContainerName("postgres"),
+	cmd := exec.Command(c.Runtime.ContainerBin(), "exec", "-i", compose.ContainerName("postgres"),
 		"psql", "-U", "decepticon", "-d", "postgres", "-v", "ON_ERROR_STOP=1")
 	cmd.Stdin = strings.NewReader("ALTER ROLE decepticon WITH PASSWORD '" + password + "';\n")
 	_, err := cmd.CombinedOutput()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +18,9 @@ from decepticon.tools.opplan import (
     OPPLAN_FILE_SCHEMA_VERSION,
     OPPLAN_TOOL_NAMES,
     OPPLAN_VIRTUAL_PATH,
+    _assign_objective_ids,
     _build_opplan_payload,
+    _evidence_error,
     _format_opplan_for_agent,
     _persist_opplan_to_backend,
 )
@@ -336,6 +339,62 @@ def test_commit_opplan_accepts_forward_dependencies_and_rejects_stale_replans(
     assert stale.update["messages"][0].status == "error"
 
 
+def test_commit_opplan_accepts_quoted_new_objective_position(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    rows = [
+        {k: v for k, v in _obj_dict("second", blocked_by=["1"]).items() if k != "id"},
+        {k: v for k, v in _obj_dict("first").items() if k != "id"},
+    ]
+    result = _call(
+        "commit_opplan",
+        {"objectives": rows, "expected_revision": 0, "engagement_name": "demo"},
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert result.update["plan_revision"] == 1
+    assert result.update["objectives"][0]["blocked_by"] == [result.update["objectives"][1]["id"]]
+
+
+def test_commit_opplan_resolves_all_quoted_reference_fields(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    root = {k: v for k, v in _obj_dict("root").items() if k != "id"}
+    child = {k: v for k, v in _obj_dict("child", parent_id="0").items() if k != "id"}
+    later = {
+        k: v
+        for k, v in _obj_dict("later", blocked_by=["0"], any_of=[["0", "1"]]).items()
+        if k != "id"
+    }
+    result = _call(
+        "commit_opplan",
+        {
+            "objectives": [root, child, later],
+            "facts": [{"id": "FACT-001", "producer_id": "0", "summary": "Observed service"}],
+            "expected_revision": 0,
+            "engagement_name": "demo",
+        },
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert result.update.get("plan_revision") == 1, result.update
+    rows = result.update["objectives"]
+    assert rows[1]["parent_id"] == rows[0]["id"]
+    assert rows[2]["blocked_by"] == [rows[0]["id"]]
+    assert rows[2]["any_of"] == [[rows[0]["id"], rows[1]["id"]]]
+    assert result.update["plan_facts"][0]["producer_id"] == rows[0]["id"]
+
+
+def test_quoted_position_preserves_existing_numeric_id_and_rejects_ambiguous_form() -> None:
+    resolved, _, _ = _assign_objective_ids([{"id": "1"}, {"blocked_by": ["1"]}], [], {"1"})
+    assert resolved[1]["blocked_by"] == ["1"]
+
+    with pytest.raises(ValueError, match="Invalid objective position '01'"):
+        _assign_objective_ids([{"blocked_by": ["01"]}], [], set())
+    with pytest.raises(ValueError, match="Objective position 1 is outside"):
+        _assign_objective_ids([{"blocked_by": ["1"]}], [], set())
+    with pytest.raises(ValueError, match="Invalid objective position '-1'"):
+        _assign_objective_ids([{"blocked_by": ["-1"]}], [], set())
+
+
 def test_commit_opplan_rejects_client_issued_id_and_invalid_attack_mapping(tmp_path: Path) -> None:
     backend = _backend(tmp_path)
     state = {"workspace_path": "/workspace"}
@@ -418,6 +477,86 @@ def test_middleware_seeds_and_hydrates_one_versioned_plan(tmp_path: Path) -> Non
         {"workspace_path": "/workspace"}, runtime
     )
     assert hydrated == first
+
+
+def test_middleware_hydrates_workspace_bound_run_without_sandbox_url(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured = _backend(tmp_path / "captured")
+    admitted = _backend(tmp_path / "admitted")
+    _persist_opplan_to_backend(
+        admitted,
+        "/workspace",
+        [_obj_dict("OBJ-001")],
+        engagement_name="demo",
+        threat_profile="stage0",
+        revision=1,
+    )
+    config = {
+        "configurable": {
+            "thread_id": "stage0-thread",
+            "workspace_path": "/workspace",
+        }
+    }
+    resolved: list[dict[str, Any]] = []
+
+    def resolve(run_config: dict[str, Any]):
+        resolved.append(run_config)
+        return admitted
+
+    monkeypatch.setattr("decepticon.backends.build_sandbox_backend", resolve)
+
+    hydrated = OPPLANMiddleware(backend=captured).before_agent(
+        {"workspace_path": "/workspace"}, SimpleNamespace(config=config)
+    )
+
+    assert hydrated is not None
+    assert hydrated["engagement_name"] == "demo"
+    assert hydrated["threat_profile"] == "stage0"
+    assert [row["id"] for row in hydrated["objectives"]] == ["OBJ-001"]
+    assert resolved == [config]
+
+
+def test_middleware_binds_task_evidence_to_workspace_bound_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured = _backend(tmp_path / "captured")
+    admitted_root = tmp_path / "admitted"
+    admitted = _backend(admitted_root)
+    evidence = admitted_root / "workspace" / "plan" / "mission.md"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_text("approved mission\n")
+    config = {
+        "configurable": {
+            "thread_id": "stage0-thread",
+            "workspace_path": "/workspace",
+        }
+    }
+    resolved: list[dict[str, Any]] = []
+
+    def resolve(run_config: dict[str, Any]):
+        resolved.append(run_config)
+        return admitted
+
+    monkeypatch.setattr("decepticon.backends.build_sandbox_backend", resolve)
+    middleware = OPPLANMiddleware(backend=captured)
+    request = SimpleNamespace(
+        tool_call={"name": "task"},
+        runtime=SimpleNamespace(config=config),
+    )
+
+    def handler(_request):
+        return _evidence_error(captured, "/workspace", ["/workspace/plan/mission.md"])
+
+    async def ahandler(_request):
+        return _evidence_error(captured, "/workspace", ["/workspace/plan/mission.md"])
+
+    assert middleware.wrap_tool_call(request, handler) is None
+    assert asyncio.run(middleware.awrap_tool_call(request, ahandler)) is None
+    assert resolved == [config, config]
+    missing = _evidence_error(captured, "/workspace", ["/workspace/plan/mission.md"])
+    assert missing is not None
+    assert missing.startswith("Cannot read evidence")
 
 
 def test_middleware_upgrades_saved_unversioned_plan_without_renaming_ids(tmp_path: Path) -> None:

@@ -264,7 +264,13 @@ def _dispatch_scan_via_sdk(
     import asyncio  # noqa: PLC0415
 
     async def _run() -> dict[str, Any]:
-        thread = await client.threads.create()
+        thread = await client.threads.create(
+            metadata={
+                "engagement_name": engagement_name,
+                "workspace_path": workspace_path,
+                "assistantId": assistant,
+            }
+        )
         events_collected: list[dict[str, Any]] = []
         last_event_kind = ""
         async for chunk in client.runs.stream(

@@ -326,7 +326,7 @@ func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
 			if choice.AssistantID != AssistantDecepticon || choice.Mode != "red" {
 				t.Fatalf("expected Red, got %+v", choice)
 			}
-			if choice.AuthorizationConfirmed != (state != "empty") {
+			if choice.AuthorizationConfirmed != (state == "machine" || state == "legacy") {
 				t.Fatalf("unexpected authorization declaration: %+v", choice)
 			}
 			if choice.WorkspacePath != filepath.Join(home, "workspace", state) {

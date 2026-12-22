@@ -51,7 +51,7 @@ fn fetch_one(root: &Path, entry: &catalog::ReferenceEntry, git: &fetch::Git) -> 
             result["error"] = json!(error);
             return result;
         }
-        hydrate::invalidate_readers();
+        hydrate::invalidate_readers(root, &entry.slug);
     }
     status(root, entry)
 }

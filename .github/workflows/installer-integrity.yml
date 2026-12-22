@@ -1,0 +1,60 @@
+name: Public installer integrity
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/installer-integrity.yml'
+      - 'scripts/maintenance/check_public_installers.py'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Reviewed latest final release tag (defaults to repository variable)
+        type: string
+      install_sha256:
+        description: Reviewed shell installer SHA-256 (defaults to repository variable)
+        type: string
+      install_ps1_sha256:
+        description: Reviewed PowerShell installer SHA-256 (defaults to repository variable)
+        type: string
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Reviewed Decepticon source commit containing the integrity checker
+        type: string
+        required: true
+      release_tag:
+        type: string
+      install_sha256:
+        type: string
+      install_ps1_sha256:
+        type: string
+  schedule:
+    - cron: '17 9 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CHECKOUT_SHA: ${{ github.repository == 'BitterSecurity/Decepticon' && github.sha || inputs.source_sha }}
+    steps:
+      - name: Require a pinned checker revision
+        run: |
+          if [[ ! $CHECKOUT_SHA =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Expected a full Decepticon source SHA for the installer checker.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: BitterSecurity/Decepticon
+          ref: ${{ env.CHECKOUT_SHA }}
+          persist-credentials: false
+      - name: Compare live bytes with independently reviewed pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_RELEASE_TAG: ${{ inputs.release_tag || vars.REVIEWED_RELEASE_TAG }}
+          REVIEWED_INSTALL_SHA256: ${{ inputs.install_sha256 || vars.REVIEWED_INSTALL_SHA256 }}
+          REVIEWED_INSTALL_PS1_SHA256: ${{ inputs.install_ps1_sha256 || vars.REVIEWED_INSTALL_PS1_SHA256 }}
+        run: python3 scripts/maintenance/check_public_installers.py

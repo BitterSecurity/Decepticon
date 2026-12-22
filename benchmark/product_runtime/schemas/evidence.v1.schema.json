@@ -1,0 +1,688 @@
+{
+  "$defs": {
+    "ArtifactRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "ownership",
+            "samples",
+            "events",
+            "log",
+            "environment"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRecord",
+      "type": "object"
+    },
+    "AttemptRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "correctness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CorrectnessEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "eligible": {
+          "title": "Eligible",
+          "type": "boolean"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FailureRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "implementation": {
+          "title": "Implementation",
+          "type": "string"
+        },
+        "ownership": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OwnershipInventory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "phases": {
+          "items": {
+            "$ref": "#/$defs/PhaseMetricRecord"
+          },
+          "title": "Phases",
+          "type": "array"
+        },
+        "replacement_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replacement Of"
+        },
+        "trial_index": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trial Index"
+        },
+        "warmup": {
+          "title": "Warmup",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "implementation",
+        "warmup",
+        "eligible",
+        "phases"
+      ],
+      "title": "AttemptRecord",
+      "type": "object"
+    },
+    "CgroupOwner": {
+      "additionalProperties": false,
+      "properties": {
+        "cgroup_path": {
+          "title": "Cgroup Path",
+          "type": "string"
+        },
+        "container_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Id"
+        },
+        "included": {
+          "title": "Included",
+          "type": "boolean"
+        },
+        "owner_id": {
+          "title": "Owner Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "product",
+            "controlled_external",
+            "driver"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "owner_id",
+        "role",
+        "included",
+        "cgroup_path"
+      ],
+      "title": "CgroupOwner",
+      "type": "object"
+    },
+    "CorrectnessEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "title": "Artifact",
+          "type": "boolean"
+        },
+        "data_integrity": {
+          "title": "Data Integrity",
+          "type": "boolean"
+        },
+        "history": {
+          "title": "History",
+          "type": "boolean"
+        },
+        "interrupt": {
+          "title": "Interrupt",
+          "type": "boolean"
+        },
+        "mcp": {
+          "title": "Mcp",
+          "type": "boolean"
+        },
+        "ownership": {
+          "title": "Ownership",
+          "type": "boolean"
+        },
+        "reattach": {
+          "title": "Reattach",
+          "type": "boolean"
+        },
+        "resume": {
+          "title": "Resume",
+          "type": "boolean"
+        },
+        "resumer": {
+          "title": "Resumer",
+          "type": "boolean"
+        },
+        "shutdown": {
+          "title": "Shutdown",
+          "type": "boolean"
+        },
+        "tool_call": {
+          "title": "Tool Call",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "history",
+        "tool_call",
+        "artifact",
+        "interrupt",
+        "reattach",
+        "resume",
+        "mcp",
+        "resumer",
+        "shutdown",
+        "ownership",
+        "data_integrity"
+      ],
+      "title": "CorrectnessEvidence",
+      "type": "object"
+    },
+    "EnvironmentProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {
+          "title": "Architecture",
+          "type": "string"
+        },
+        "cgroup_version": {
+          "const": "v2",
+          "title": "Cgroup Version",
+          "type": "string"
+        },
+        "docker_compose": {
+          "title": "Docker Compose",
+          "type": "string"
+        },
+        "docker_endpoint": {
+          "title": "Docker Endpoint",
+          "type": "string"
+        },
+        "docker_server": {
+          "title": "Docker Server",
+          "type": "string"
+        },
+        "engine_data_root": {
+          "title": "Engine Data Root",
+          "type": "string"
+        },
+        "engine_mode": {
+          "const": "dedicated_per_attempt",
+          "title": "Engine Mode",
+          "type": "string"
+        },
+        "kernel_release": {
+          "title": "Kernel Release",
+          "type": "string"
+        },
+        "launcher_path": {
+          "title": "Launcher Path",
+          "type": "string"
+        },
+        "launcher_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Launcher Sha256",
+          "type": "string"
+        },
+        "os_name": {
+          "title": "Os Name",
+          "type": "string"
+        },
+        "resolved_images": {
+          "items": {
+            "$ref": "#/$defs/ResolvedImage"
+          },
+          "title": "Resolved Images",
+          "type": "array"
+        }
+      },
+      "required": [
+        "os_name",
+        "kernel_release",
+        "architecture",
+        "docker_server",
+        "docker_compose",
+        "cgroup_version",
+        "launcher_path",
+        "launcher_sha256",
+        "engine_mode",
+        "engine_data_root",
+        "docker_endpoint",
+        "resolved_images"
+      ],
+      "title": "EnvironmentProvenance",
+      "type": "object"
+    },
+    "FailureRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "cleanup_state": {
+          "enum": [
+            "complete",
+            "preserved",
+            "incomplete"
+          ],
+          "title": "Cleanup State",
+          "type": "string"
+        },
+        "code": {
+          "enum": [
+            "PRECONDITION",
+            "HOST_NOISE",
+            "TERMINATED",
+            "PRODUCT_STARTUP",
+            "PRODUCT_BEHAVIOR",
+            "REPLAY_MISMATCH",
+            "OWNERSHIP_INCOMPLETE",
+            "MEASUREMENT_INCOMPLETE",
+            "DATA_INTEGRITY",
+            "CLEANUP_INCOMPLETE",
+            "RUNNER_BUG"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "evidence_ref": {
+          "title": "Evidence Ref",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "string"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "phase",
+        "retryable",
+        "message",
+        "evidence_ref",
+        "cleanup_state"
+      ],
+      "title": "FailureRecord",
+      "type": "object"
+    },
+    "FileBackupSubcheck": {
+      "additionalProperties": false,
+      "properties": {
+        "satisfies_whole_product": {
+          "const": false,
+          "title": "Satisfies Whole Product",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "satisfies_whole_product"
+      ],
+      "title": "FileBackupSubcheck",
+      "type": "object"
+    },
+    "MetricValue": {
+      "additionalProperties": false,
+      "properties": {
+        "reason_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason Code"
+        },
+        "status": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "unit",
+        "value",
+        "reason_code"
+      ],
+      "title": "MetricValue",
+      "type": "object"
+    },
+    "OwnershipInventory": {
+      "additionalProperties": false,
+      "properties": {
+        "cgroups": {
+          "items": {
+            "$ref": "#/$defs/CgroupOwner"
+          },
+          "title": "Cgroups",
+          "type": "array"
+        },
+        "processes": {
+          "items": {
+            "$ref": "#/$defs/ProcessOwner"
+          },
+          "title": "Processes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cgroups",
+        "processes"
+      ],
+      "title": "OwnershipInventory",
+      "type": "object"
+    },
+    "PhaseMetricRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "metrics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MetricValue"
+          },
+          "title": "Metrics",
+          "type": "object"
+        },
+        "phase": {
+          "enum": [
+            "startup",
+            "idle",
+            "existing_data_read",
+            "representative_task",
+            "interrupt_resume",
+            "mcp_resumer_smoke",
+            "shutdown"
+          ],
+          "title": "Phase",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase",
+        "metrics"
+      ],
+      "title": "PhaseMetricRecord",
+      "type": "object"
+    },
+    "ProcessOwner": {
+      "additionalProperties": false,
+      "properties": {
+        "cgroup_id": {
+          "title": "Cgroup Id",
+          "type": "string"
+        },
+        "included": {
+          "title": "Included",
+          "type": "boolean"
+        },
+        "owner_id": {
+          "title": "Owner Id",
+          "type": "string"
+        },
+        "pid": {
+          "exclusiveMinimum": 0,
+          "title": "Pid",
+          "type": "integer"
+        },
+        "pid_start_ticks": {
+          "minimum": 0,
+          "title": "Pid Start Ticks",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "product",
+            "controlled_external",
+            "driver"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "owner_id",
+        "role",
+        "included",
+        "cgroup_id",
+        "pid",
+        "pid_start_ticks"
+      ],
+      "title": "ProcessOwner",
+      "type": "object"
+    },
+    "ResolvedImage": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "digest"
+      ],
+      "title": "ResolvedImage",
+      "type": "object"
+    }
+  },
+  "$id": "https://decepticon.local/schemas/evidence.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRecord"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "attempts": {
+      "items": {
+        "$ref": "#/$defs/AttemptRecord"
+      },
+      "title": "Attempts",
+      "type": "array"
+    },
+    "claim_scope": {
+      "const": "python_langgraph_baseline_only",
+      "default": "python_langgraph_baseline_only",
+      "title": "Claim Scope",
+      "type": "string"
+    },
+    "environment": {
+      "$ref": "#/$defs/EnvironmentProvenance"
+    },
+    "file_backup": {
+      "$ref": "#/$defs/FileBackupSubcheck"
+    },
+    "grounding_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Grounding Commit",
+      "type": "string"
+    },
+    "implementation_id": {
+      "title": "Implementation Id",
+      "type": "string"
+    },
+    "implementation_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Implementation Sha256",
+      "type": "string"
+    },
+    "mode": {
+      "const": "baseline",
+      "default": "baseline",
+      "title": "Mode",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "scenario_id": {
+      "title": "Scenario Id",
+      "type": "string"
+    },
+    "scenario_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Scenario Sha256",
+      "type": "string"
+    },
+    "schema": {
+      "const": "decepticon.product-runtime-evidence/v1",
+      "default": "decepticon.product-runtime-evidence/v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Source Commit",
+      "type": "string"
+    },
+    "source_delta_paths": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Delta Paths",
+      "type": "array"
+    },
+    "source_dirty": {
+      "const": false,
+      "title": "Source Dirty",
+      "type": "boolean"
+    },
+    "whole_product_complete": {
+      "const": false,
+      "title": "Whole Product Complete",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "run_id",
+    "grounding_commit",
+    "source_commit",
+    "source_dirty",
+    "source_delta_paths",
+    "implementation_id",
+    "scenario_id",
+    "implementation_sha256",
+    "scenario_sha256",
+    "environment",
+    "artifacts",
+    "attempts",
+    "file_backup",
+    "whole_product_complete"
+  ],
+  "title": "RunManifest",
+  "type": "object"
+}

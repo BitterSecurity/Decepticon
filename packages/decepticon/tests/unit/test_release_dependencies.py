@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-import yaml
 from packaging.requirements import Requirement
 
 ROOT: Final = Path(__file__).resolve().parents[4]
@@ -26,7 +25,7 @@ ROOT: Final = Path(__file__).resolve().parents[4]
 def test_release_stamp_requires_matching_siblings(
     tmp_path: Path, version: str, dependency: tuple[str, str, str]
 ) -> None:
-    # Given the real workspace manifests and the release workflow's shell step.
+    # Given the real workspace manifests and the release build's stamp script.
     package, extra, sibling = dependency
     manifests = [
         Path("pyproject.toml"),
@@ -36,16 +35,10 @@ def test_release_stamp_requires_matching_siblings(
         destination = tmp_path / manifest
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / manifest, destination)
-    workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
-    stamp = next(
-        step["run"]
-        for step in workflow["jobs"]["publish-pypi"]["steps"]
-        if step.get("name") == "Stamp version from the tag across the workspace"
-    )
 
-    # When GitHub runs the stamp step for this release tag.
+    # When the release build stamps this tag.
     subprocess.run(
-        ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", stamp],
+        ["bash", str(ROOT / "scripts/stamp-python-release.sh")],
         cwd=tmp_path,
         env={**os.environ, "GITHUB_REF_NAME": f"v{version}"},
         check=True,

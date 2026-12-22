@@ -1,0 +1,29 @@
+name: Repository readiness snapshot
+
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  snapshot:
+    if: github.repository == 'BitterSecurity/Decepticon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Record repository metadata, not release approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/maintenance/readiness.py > "$RUNNER_TEMP/readiness.md"
+          cat "$RUNNER_TEMP/readiness.md" >> "$GITHUB_STEP_SUMMARY"

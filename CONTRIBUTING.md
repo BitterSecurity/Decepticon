@@ -13,6 +13,9 @@ We use a vouch system. This exists because AI makes it trivial to generate plaus
    will close automatically.
 5. **Get vouched before opening a PR.** Once vouched, you can submit pull requests.
 
+A request is not approval. There is no guaranteed turnaround. Keep context
+and follow-up questions in the original discussion until a maintainer replies.
+
 **If you are not vouched, any pull request you open will be automatically closed.** The PR and its discussion are preserved. Once vouched, open a new PR (preferred) or reopen the closed one. It cannot be held open or converted to a draft to bypass the check. Org members and collaborators with push access bypass this check. AI-assisted contributions are still welcome (see [Working with AI assistants](#working-with-ai-assistants)), but the vouch request itself must be written by you, the human.
 
 ## Getting Started
@@ -53,10 +56,30 @@ make lint-fix      # Auto-fix lint issues
 
 ### Reporting Bugs
 
-Use the [Bug Report](https://github.com/BitterSecurity/Decepticon/issues/new?template=bug_report.yml) issue template. Include:
-- Steps to reproduce
-- Expected vs actual behavior
-- Docker and Python version info
+Report vulnerabilities [privately](SECURITY.md). For ordinary defects, use
+the [public bug form](https://github.com/BitterSecurity/Decepticon/issues/new?template=bug_report.yml).
+Include the installed version, channel, platform and upgrade history. Use
+synthetic reproduction steps. If available, preview `doctor --share` locally
+and review each field before posting. Never attach raw logs or environment files.
+
+### Maintainer triage
+
+New reports start with `needs-triage`. The triager records the next decision,
+asks a willing owner to accept assignment and adds an area label. Use the
+assignee for ownership, not the reporter by default. Remove `needs-triage`
+only after recording a disposition:
+
+- Priority: `P0` (urgent safety or data loss), `P1` (major disruption),
+  `P2` (ordinary defect), `P3` (improvement).
+- Status: `needs-evidence`, `confirmed`, `blocked` (link the dependency),
+  or `needs-verification`. Replace the previous status as evidence changes.
+- Release: `release-blocker` for an identified candidate, `merged-unreleased`
+  for source only, `released` only with a published version and evidence.
+- Area and platform as applicable: `cli`, `desktop`, `storage`, `privacy`,
+  `github_actions`, `documentation`, `windows`, `macos`, `linux`, `arm64`.
+
+Link a replacement before retiring a draft. A closed PR is not proof of a fix.
+Do not put private incident details into public labels or comments.
 
 ### Suggesting Features
 
@@ -74,9 +97,9 @@ Use the [Feature Request](https://github.com/BitterSecurity/Decepticon/issues/ne
    - `chore:` — maintenance
    - `refactor:` — code restructuring
 5. **Do not edit [CHAGELOG.md](CHAGELOG.md) by hand.** The changelog is
-   generated automatically: when your PR merges, a workflow appends an
-   `[Unreleased]` entry from the PR title and link. Add the `skip-changelog`
-   label to opt a PR out. Maintainers curate entries into a dated section at release.
+   generated from merged PRs by `scripts/changelog/sync.py` in an ordinary
+   sync or release PR. Add `skip-changelog` to opt out. Maintainers curate
+   entries into a dated section at release.
 6. **Open a PR** against `main` with a clear description of what and why.
 
 ## Code Conventions

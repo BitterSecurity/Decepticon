@@ -253,10 +253,21 @@ class TestListSessionRecordingsTool:
         names = sorted(m["session_name"] for m in data["recordings"])
         assert names == ["a", "b"]
 
-    def test_evidence_tools_list_has_four_items(self) -> None:
+    def test_evidence_tools_list_includes_recordings_and_exchange_tools(self) -> None:
         from decepticon.tools.evidence.tools import EVIDENCE_TOOLS
 
-        assert len(EVIDENCE_TOOLS) == 4
+        names = {tool.name for tool in EVIDENCE_TOOLS}
+        assert {
+            "export_session_asciicast",
+            "list_session_recordings",
+            "seal_evidence",
+            "verify_evidence",
+            "capture_http_exchange",
+            "list_http_exchanges",
+            "get_http_exchange",
+            "attach_finding_evidence",
+            "verify_finding_evidence",
+        } <= names
 
 
 # ── cloud/tools.py wrappers ────────────────────────────────────────────────

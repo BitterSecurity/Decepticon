@@ -81,7 +81,7 @@ func (c *Compose) upWithNetworkRecovery(args []string) error {
 				Networks map[string]composeNetwork `json:"networks"`
 			}
 			configArgs := append(c.baseArgs(), args[:slices.Index(args, "up")]...)
-			output, _, configErr := c.networkRecoveryOutput(append(configArgs, "config", "--format", "json"))
+			output, _, configErr := c.networkRecoveryOutput(c.Runtime.Bin, append(configArgs, "config", "--format", "json"))
 			if configErr != nil {
 				return fmt.Errorf("%w; reading Compose networks: %w", err, configErr)
 			}
@@ -110,7 +110,7 @@ func (c *Compose) upWithNetworkRecovery(args []string) error {
 }
 
 func (c *Compose) repairMissingNetwork(id string, networks map[string]composeNetwork) error {
-	output, diagnostics, err := c.networkRecoveryOutput([]string{"network", "inspect", id})
+	output, diagnostics, err := c.networkRecoveryOutput(c.Runtime.ContainerBin(), []string{"network", "inspect", id})
 	if err != nil {
 		match := absentNetwork.FindSubmatch(diagnostics)
 		if match != nil && string(match[1]) == id {
@@ -135,16 +135,16 @@ func (c *Compose) repairMissingNetwork(id string, networks map[string]composeNet
 	if network.ID != id || network.Labels["com.docker.compose.project"] != infracontrol.ComposeProjectName() || !managed || configured.Name != network.Name || network.Containers == nil || len(network.Containers) != 0 {
 		return errUnsafeNetwork
 	}
-	if _, _, err := c.networkRecoveryOutput([]string{"network", "rm", id}); err != nil {
+	if _, _, err := c.networkRecoveryOutput(c.Runtime.ContainerBin(), []string{"network", "rm", id}); err != nil {
 		return fmt.Errorf("remove stale network %s: %w", id, err)
 	}
 	return nil
 }
 
 // Config output can contain interpolated secrets: capture bounded output, never log it.
-func (c *Compose) networkRecoveryOutput(args []string) ([]byte, []byte, error) {
+func (c *Compose) networkRecoveryOutput(bin string, args []string) ([]byte, []byte, error) {
 	stdout, stderr := diagnosticTail{limit: 4 << 20}, diagnosticTail{limit: 64 << 10}
-	cmd := exec.Command(c.Runtime.Bin, args...)
+	cmd := exec.Command(bin, args...)
 	cmd.Env = c.composeEnv()
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()

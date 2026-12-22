@@ -1,0 +1,293 @@
+{
+  "$defs": {
+    "ApiContract": {
+      "additionalProperties": false,
+      "properties": {
+        "graph_id": {
+          "title": "Graph Id",
+          "type": "string"
+        },
+        "port": {
+          "exclusiveMinimum": 0,
+          "maximum": 65535,
+          "title": "Port",
+          "type": "integer"
+        },
+        "service": {
+          "title": "Service",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service",
+        "port",
+        "graph_id"
+      ],
+      "title": "ApiContract",
+      "type": "object"
+    },
+    "ExcludedOwner": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "ExcludedOwner",
+      "type": "object"
+    },
+    "ExecutionOwner": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_executable": {
+          "title": "Expected Executable",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "expected_executable"
+      ],
+      "title": "ExecutionOwner",
+      "type": "object"
+    },
+    "InstallItem": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "runtime_reference": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "runtime_reference": {
+                "minLength": 1,
+                "pattern": ".*\\S.*",
+                "type": "string"
+              }
+            },
+            "required": [
+              "runtime_reference"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "launcher",
+            "configuration",
+            "service",
+            "image"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "runtime_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runtime Reference"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "InstallItem",
+      "type": "object"
+    },
+    "ProductPath": {
+      "additionalProperties": false,
+      "properties": {
+        "entrypoint": {
+          "title": "Entrypoint",
+          "type": "string"
+        },
+        "execution_owner": {
+          "title": "Execution Owner",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "measured": {
+          "title": "Measured",
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "agent_execution",
+            "control_adapter",
+            "support_service",
+            "state_owner",
+            "preview_work_shell"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "entrypoint",
+        "execution_owner",
+        "measured"
+      ],
+      "title": "ProductPath",
+      "type": "object"
+    },
+    "SourceAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "marker": {
+          "title": "Marker",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "marker"
+      ],
+      "title": "SourceAnchor",
+      "type": "object"
+    }
+  },
+  "$id": "https://decepticon.local/schemas/implementation.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "api": {
+      "$ref": "#/$defs/ApiContract"
+    },
+    "compose_files": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Compose Files",
+      "type": "array"
+    },
+    "excluded_owners": {
+      "items": {
+        "$ref": "#/$defs/ExcludedOwner"
+      },
+      "title": "Excluded Owners",
+      "type": "array"
+    },
+    "execution_owner": {
+      "$ref": "#/$defs/ExecutionOwner"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "install_set": {
+      "items": {
+        "$ref": "#/$defs/InstallItem"
+      },
+      "title": "Install Set",
+      "type": "array"
+    },
+    "paths": {
+      "items": {
+        "$ref": "#/$defs/ProductPath"
+      },
+      "title": "Paths",
+      "type": "array"
+    },
+    "profiles": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Profiles",
+      "type": "array"
+    },
+    "required_services": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Required Services",
+      "type": "array"
+    },
+    "schema": {
+      "const": "decepticon.product-runtime-implementation/v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source_anchors": {
+      "items": {
+        "$ref": "#/$defs/SourceAnchor"
+      },
+      "title": "Source Anchors",
+      "type": "array"
+    },
+    "source_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Source Commit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "source_commit",
+    "compose_files",
+    "profiles",
+    "api",
+    "execution_owner",
+    "paths",
+    "required_services",
+    "install_set",
+    "excluded_owners",
+    "source_anchors"
+  ],
+  "title": "ImplementationContract",
+  "type": "object"
+}

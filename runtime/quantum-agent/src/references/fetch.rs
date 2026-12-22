@@ -101,7 +101,7 @@ impl Default for Git {
 }
 
 impl Git {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn at(executable: PathBuf) -> Self {
         Self { executable }
     }

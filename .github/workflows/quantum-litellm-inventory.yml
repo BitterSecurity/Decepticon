@@ -1,0 +1,63 @@
+name: Quantum LiteLLM inventory integration
+
+on:
+  pull_request:
+    paths:
+      - 'runtime/quantum-agent/**'
+      - 'config/litellm.yaml'
+      - 'config/litellm_dynamic_config.py'
+      - 'config/litellm_startup.py'
+      - 'containers/litellm.Dockerfile'
+      - '.github/workflows/quantum-litellm-inventory.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Rust selects Ollama from live LiteLLM inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100 --profile minimal
+      - name: Build LiteLLM image
+        run: docker build -f containers/litellm.Dockerfile -t decepticon-litellm:inventory-ci .
+      - name: Start Ollama-only proxy
+        run: |
+          docker run -d --name decepticon-litellm-inventory-ci \
+            -p 127.0.0.1:4000:4000 \
+            -v "$PWD/config/litellm.yaml:/app/config.yaml:ro" \
+            -e LITELLM_MASTER_KEY=sk-decepticon-inventory-ci \
+            -e OLLAMA_MODEL=qwen2.5:0.5b \
+            -e OLLAMA_API_BASE=http://host.docker.internal:11434 \
+            --entrypoint python decepticon-litellm:inventory-ci \
+            /app/litellm_startup.py --config /app/config.yaml --port 4000
+      - name: Query live proxy and resolve Rust roles
+        working-directory: runtime/quantum-agent
+        env:
+          DECEPTICON_LIVE_MODEL_BASE_URL: http://127.0.0.1:4000/v1
+          DECEPTICON_LIVE_MODEL_KEY: sk-decepticon-inventory-ci
+          OLLAMA_MODEL: qwen2.5:0.5b
+        run: |
+          ready=0
+          for attempt in {1..90}; do
+            if curl -fsS -H "Authorization: Bearer $DECEPTICON_LIVE_MODEL_KEY" \
+              "$DECEPTICON_LIVE_MODEL_BASE_URL/models" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "LiteLLM inventory unavailable after $attempt probes" >&2
+            exit 1
+          fi
+          cargo +1.100 test --locked --test live_model \
+            live_ollama_only_inventory_selects_local_model -- --ignored --exact
+      - name: Proxy logs and cleanup
+        if: always()
+        run: |
+          docker logs decepticon-litellm-inventory-ci || true
+          docker rm -f decepticon-litellm-inventory-ci || true

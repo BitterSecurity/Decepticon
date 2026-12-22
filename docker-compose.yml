@@ -422,15 +422,20 @@ services:
       - sh
       - -c
       - >
+        set --;
         if [ "$${DECEPTICON_ENABLE_BLUE:-0}" = "1" ]; then
+          if [ -z "$${AUTOBOT_MODEL:-}" ] && [ -z "$${DECEPTICON_BLUE_MODEL:-}" ]; then echo "Blue requires DECEPTICON_BLUE_MODEL or AUTOBOT_MODEL" >&2; exit 1; fi;
           echo "blue capability: installing AutoBot (bs-autobot)…";
-          uv pip install --python /app/.venv/bin/python "bs-autobot>=0.1.0" &&
-          export LANGSERVE_GRAPHS="$$(python -m decepticon.graph_registry 2>/dev/null || echo '{}')";
+          uv pip install --python /app/.venv/bin/python "bs-autobot==0.1.1" || exit 1;
+          graphs="$$(python -m decepticon.graph_registry)" || exit 1;
+          printf '%s' "$$graphs" | python -c 'import json, sys; graphs = json.load(sys.stdin); sys.exit(0 if isinstance(graphs, dict) and isinstance(graphs.get("autobot"), str) and graphs["autobot"] else "Blue enabled but AutoBot graph is unavailable")' || exit 1;
+          printf '%s' "$$graphs" | python /app/scripts/render_langgraph_runtime_config.py --require-graph autobot --output /app/langgraph.runtime.json || exit 1;
+          set -- --config /app/langgraph.runtime.json;
         fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
-          exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10 --allow-blocking;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10 --allow-blocking;
         else
-          exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10;
         fi
     build:
       context: .

@@ -1,5 +1,9 @@
 # Getting Started
 
+The installer selects a [published OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest),
+not the source on `main`. Use the guide at your installed version's tag for the
+matching commands. See [version history](../CHAGELOG.md) for unreleased changes.
+
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2
@@ -15,11 +19,16 @@ That's it. Everything else runs inside containers.
 
 ## Install
 
+Download and read the installer, then run the reviewed file:
+
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+less /tmp/decepticon-install.sh
+bash /tmp/decepticon-install.sh
 ```
 
-This installs the `decepticon` CLI to your system.
+This installs the `decepticon` CLI to your system. The shortcut
+`curl -fsSL https://decepticon.red/install | bash` skips that review.
 
 ---
 

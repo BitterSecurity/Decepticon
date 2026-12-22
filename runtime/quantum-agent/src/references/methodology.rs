@@ -180,9 +180,14 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
     chapters
 }
 
-/// Invalidate chapters after hydration updates files without changing the repository directory mtime.
-pub fn invalidate_cache() {
-    CACHE.lock().expect("methodology cache mutex").clear();
+pub(super) fn invalidate_cache_for_root(root: &Path) {
+    if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
+        invalidate_cached_repo(&mut CACHE.lock().expect("methodology cache mutex"), &repo);
+    }
+}
+
+fn invalidate_cached_repo(cache: &mut ChapterCache, repo: &Path) {
+    cache.remove(repo);
 }
 
 pub fn lookup(vuln_class: &str, chapters: &[Chapter], excerpt_chars: usize) -> Vec<ChapterHit> {
@@ -305,8 +310,28 @@ mod tests {
         fs::write(&file, "before").unwrap();
         assert_eq!(load_chapters(Some(root.path()))[0].body, "before");
         fs::write(&file, "after").unwrap();
-        invalidate_cache();
+        invalidate_cache_for_root(root.path());
         assert_eq!(load_chapters(Some(root.path()))[0].body, "after");
+    }
+
+    #[test]
+    fn invalidating_one_repository_preserves_another_cached_repository() {
+        let first = PathBuf::from("/first/all-about-bug-bounty");
+        let second = PathBuf::from("/second/all-about-bug-bounty");
+        let chapter = Chapter {
+            vuln_class: "ssrf".into(),
+            title: "SSRF".into(),
+            path: "SSRF.md".into(),
+            body: "old chapter".into(),
+        };
+        let mut cache = ChapterCache::new();
+        cache.insert(first.clone(), (None, vec![chapter.clone()]));
+        cache.insert(second.clone(), (None, vec![chapter]));
+
+        invalidate_cached_repo(&mut cache, &first);
+
+        assert!(!cache.contains_key(&first));
+        assert_eq!(cache.get(&second).unwrap().1[0].body, "old chapter");
     }
 
     #[test]

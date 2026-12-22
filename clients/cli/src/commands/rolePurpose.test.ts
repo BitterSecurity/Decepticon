@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { rolePurpose } from "./rolePurpose.js";
 
 describe("authoritative role purpose", () => {
-  it.each(["execution", "planning", "observation", "unknown", "unavailable"])("reads %s from the HTTP boundary and fails closed", async (purpose) => {
+  it.each(["execution", "planning", "observation", "intake", "unknown", "unavailable"])("reads %s from the HTTP boundary and fails closed", async (purpose) => {
     // Given an authoritative metadata endpoint.
     const paths: string[] = [];
     const server = createServer((request, response) => {

@@ -27,6 +27,7 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/openshell"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/starprompt"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
@@ -244,16 +245,18 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		os.Unsetenv("DECEPTICON_DESKTOP_API_KEY")
 	}
 
-	ui.Info("[2/5] Check · verifying Docker and Compose")
-	// Verify Docker is available
-	if _, err := exec.LookPath("docker"); err != nil {
-		return fmt.Errorf("Docker is not installed or not in PATH. Install from https://docs.docker.com/get-docker/")
+	ui.Info("[2/5] Check · verifying container runtime and Compose")
+	selectedRuntime, err := containerruntime.Detect()
+	if err != nil {
+		return fmt.Errorf("container runtime unavailable: %w", err)
 	}
-	// Verify Docker Compose V2
-	if err := checkComposeVersion(cmd.Context(), func(ctx context.Context) ([]byte, error) {
-		return exec.CommandContext(ctx, "docker", "compose", "version").CombinedOutput()
+	composeCommand := append(append([]string{}, selectedRuntime.ComposeArgs...), "version")
+	if err := checkComposeVersion(cmd.Context(), selectedRuntime.Name, func(ctx context.Context) ([]byte, error) {
+		probe := exec.CommandContext(ctx, selectedRuntime.Bin, composeCommand...)
+		probe.Env = selectedRuntime.Apply(os.Environ())
+		return probe.CombinedOutput()
 	}); errors.Is(err, errComposeProbeTimeout) {
-		ui.Info("Docker Compose version discovery is slow; checking the actual startup command.")
+		ui.Info("Compose version discovery is slow; checking the actual startup command.")
 	} else if err != nil {
 		return err
 	}
@@ -266,24 +269,16 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		probeOllamaIfSelected(env)
 	}
 
-	// 2.3. Ensure config files exist (docker-compose.yml, litellm.yaml, workspace)
+	// Release launches recover missing files from the exact installed tag.
 	home := config.DecepticonHome()
-	composePath := filepath.Join(home, "docker-compose.yml")
-	if _, err := os.Stat(composePath); os.IsNotExist(err) {
-		// Use installed version tag; fall back to branch for dev builds
-		ref := "v" + version
-		if version == "dev" || version == "" {
-			ref = config.Get(env, "DECEPTICON_BRANCH", "main")
+	if version == "dev" || version == "" {
+		if _, err := os.Stat(filepath.Join(home, "docker-compose.yml")); os.IsNotExist(err) {
+			if err := updater.SyncConfigFiles(config.Get(env, "DECEPTICON_BRANCH", "main"), nil); err != nil {
+				return fmt.Errorf("sync development config: %w", err)
+			}
 		}
-		ui.Info("Downloading configuration files...")
-		// release == nil here: this branch only triggers when compose
-		// files are missing on launch (e.g. user wiped ~/.decepticon), so
-		// we lack the prefetched Release object that ApplyUpdate carries.
-		// SyncConfigFiles falls back to unverified download with a
-		// warning — the install.sh path is the verified-by-default entry.
-		if err := updater.SyncConfigFiles(ref, nil); err != nil {
-			return fmt.Errorf("sync config: %w", err)
-		}
+	} else if err := updater.RecoverReleaseConfig(cmd.Context(), version); err != nil {
+		return fmt.Errorf("restore release config: %w", err)
 	}
 
 	// Ensure workspace directory exists
@@ -425,7 +420,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 
 	// 5. Start services
-	c := compose.New()
+	c := compose.NewWithRuntime(selectedRuntime)
 	if desktopRuntime != nil {
 		overlay, err := writeDesktopRuntimeOverlay(home, desktopRuntime)
 		if err != nil {

@@ -1,0 +1,27 @@
+name: Work attach Windows integration
+
+on:
+  pull_request:
+    paths:
+      - 'runtime/quantum-agent/**'
+      - '.github/workflows/work-attach-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  named-pipe:
+    name: Windows named pipe reopens the same Work service
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: runtime/quantum-agent
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100 --profile minimal
+      - name: Run native named-pipe integration
+        run: cargo +1.100 test --locked --test work_service_local local_named_pipe_reuses_work_routes_without_bearer_token -- --exact --nocapture
+      - name: Reopen independent drafts in the native Work service
+        run: cargo +1.100 test --locked --test work_service_local binary_reopens_independent_work_drafts_without_sending_them -- --exact --nocapture

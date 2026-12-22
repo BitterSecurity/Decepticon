@@ -7,6 +7,10 @@ from pathlib import Path
 
 import pytest
 
+_CONFIG_DIR = Path(__file__).resolve().parents[5] / "config"
+if str(_CONFIG_DIR) not in sys.path:
+    sys.path.insert(0, str(_CONFIG_DIR))
+
 if "litellm" not in sys.modules:
     _litellm_stub = types.ModuleType("litellm")
 

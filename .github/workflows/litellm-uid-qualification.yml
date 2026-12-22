@@ -1,0 +1,127 @@
+name: LiteLLM UID and credential qualification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/litellm-uid-qualification.yml'
+      - 'scripts/maintenance/qualify_litellm_uid.py'
+      - 'containers/litellm.Dockerfile'
+      - 'config/litellm.yaml'
+      - 'config/litellm_startup.py'
+      - 'config/oauth_token_store.py'
+      - 'config/claude_code_handler.py'
+      - 'config/codex_chatgpt_handler.py'
+      - 'config/relocate_prisma_client.py'
+      - 'docker-compose.yml'
+  workflow_dispatch:
+    inputs:
+      candidate_image:
+        description: 'Optional immutable GHCR Decepticon LiteLLM image digest'
+        required: false
+        type: string
+      candidate_source_sha:
+        description: 'Optional exact Decepticon source SHA for a local-only candidate build'
+        required: false
+        type: string
+      candidate_uid:
+        description: 'Expected default UID of optional candidate'
+        required: false
+        default: '10001'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Isolated Postgres and credential mounts (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      CANDIDATE: ${{ inputs.candidate_image }}
+      CANDIDATE_SHA: ${{ inputs.candidate_source_sha }}
+      CANDIDATE_UID: ${{ inputs.candidate_uid }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+      - name: Validate optional qualification inputs
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          if [[ -n $CANDIDATE_SHA ]]; then
+            [[ $CANDIDATE_SHA =~ ^[0-9a-f]{40}$ && -z $CANDIDATE ]]
+          fi
+          if [[ -n $CANDIDATE ]]; then
+            [[ $CANDIDATE =~ ^ghcr\.io/bittersecurity/decepticon-litellm@sha256:[0-9a-f]{64}$ ]]
+          fi
+          if [[ -n $CANDIDATE || -n $CANDIDATE_SHA ]]; then
+            [[ $CANDIDATE_UID =~ ^[1-9][0-9]*$ ]]
+          fi
+      - name: Qualify the released root baseline
+        if: env.CANDIDATE == '' && env.CANDIDATE_SHA == ''
+        run: |
+          set -euo pipefail
+          image=ghcr.io/bittersecurity/decepticon-litellm:2.2.2
+          docker pull "$image"
+          docker image inspect "$image" --format '{{json .RepoDigests}}'
+          id=$(docker image inspect "$image" --format '{{.Id}}')
+          python3 scripts/maintenance/qualify_litellm_uid.py "$id" --expected-uid 0 --expected-arch "$ARCH"
+      - name: Build reviewed Dockerfile
+        if: env.CANDIDATE == '' && env.CANDIDATE_SHA == ''
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: containers/litellm.Dockerfile
+          load: true
+          push: false
+          tags: decepticon-litellm:uid-qualification
+      - name: Qualify reviewed Dockerfile image
+        if: env.CANDIDATE == '' && env.CANDIDATE_SHA == ''
+        run: |
+          set -euo pipefail
+          id=$(docker image inspect decepticon-litellm:uid-qualification --format '{{.Id}}')
+          python3 scripts/maintenance/qualify_litellm_uid.py "$id" --expected-uid 0 --expected-arch "$ARCH"
+      - name: Qualify optional immutable registry candidate
+        if: env.CANDIDATE != ''
+        run: |
+          set -euo pipefail
+          docker pull "$CANDIDATE"
+          id=$(docker image inspect "$CANDIDATE" --format '{{.Id}}')
+          python3 scripts/maintenance/qualify_litellm_uid.py "$id" --expected-uid "$CANDIDATE_UID" \
+            --expected-arch "$ARCH" --credential-layout managed
+      - name: Checkout the exact candidate source
+        if: env.CANDIDATE_SHA != ''
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate-src
+          persist-credentials: false
+      - name: Build the candidate locally, without registry publication
+        if: env.CANDIDATE_SHA != ''
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: candidate-src
+          file: candidate-src/containers/litellm.Dockerfile
+          load: true
+          push: false
+          tags: decepticon-litellm:uid-candidate
+      - name: Qualify the locally built candidate
+        if: env.CANDIDATE_SHA != ''
+        run: |
+          set -euo pipefail
+          [[ $(git -C candidate-src rev-parse HEAD) == "$CANDIDATE_SHA" ]]
+          id=$(docker image inspect decepticon-litellm:uid-candidate --format '{{.Id}}')
+          python3 scripts/maintenance/qualify_litellm_uid.py "$id" --expected-uid "$CANDIDATE_UID" \
+            --expected-arch "$ARCH" --credential-layout managed \
+            --config candidate-src/config/litellm.yaml

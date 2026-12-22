@@ -3,10 +3,13 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 )
 
 type dockerMount struct {
@@ -43,10 +46,10 @@ func validateDesktopSandboxMounts(data []byte, expected string) error {
 			if mountSourceMatchesWorkspace(mount.Source, expected) {
 				return nil
 			}
-			return fmt.Errorf("the OSS sandbox is attached to another engagement; stop it before opening this one in Desktop")
+			return fmt.Errorf("workspace_mount_mismatch: the existing OSS sandbox mount does not match the selected engagement; inspect the selected stack before attaching")
 		}
 	}
-	return fmt.Errorf("the existing OSS sandbox has no engagement workspace mount")
+	return fmt.Errorf("workspace_mount_missing: the existing OSS sandbox has no /workspace mount")
 }
 
 func checkDesktopSandboxMount(stackName, expected string) error {
@@ -55,7 +58,13 @@ func checkDesktopSandboxMount(stackName, expected string) error {
 		container += "-" + stackName
 	}
 	container += "-sandbox"
-	out, err := exec.Command("docker", "inspect", "--type", "container", "--format", "{{json .Mounts}}", container).CombinedOutput()
+	rt, err := containerruntime.Detect()
+	if err != nil {
+		return fmt.Errorf("inspect existing sandbox: %w", err)
+	}
+	cmd := exec.Command(rt.ContainerBin(), "inspect", "--type", "container", "--format", "{{json .Mounts}}", container)
+	cmd.Env = rt.Apply(os.Environ())
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if strings.Contains(string(out), "No such object") || strings.Contains(string(out), "No such container") {
 			return nil

@@ -7,9 +7,9 @@
 
 <h1 align="center">Decepticon — 자율 레드팀 에이전트</h1>
 
-> **프로젝트 상태:** Decepticon 전체를 Rust로 옮기고 있습니다. Windows,
-> Linux, macOS용 데스크톱 앱을 준비 중입니다. 현재 OSS CLI/TUI는
-> Docker Compose를 통해 로컬에서 사용할 수 있습니다.
+> **프로젝트 상태:** 설치 가능한 OSS는 Docker Compose 위의 CLI/TUI입니다.
+> Rust 런타임은 선택적 소스 프리뷰입니다. 데스크톱 앱은 출시되지 않았고,
+> 모바일 앱은 없습니다. 제품 우선순위는 로드맵 섹션에 있습니다.
 
 <p align="center"><i>"또 AI 해킹 툴이야? nmap 돌리고 리포트 쓰는 거 아니야?"</i></p>
 
@@ -75,6 +75,16 @@
 
 ---
 
+## 로드맵
+
+제품 우선순위입니다. 뒤의 항목이 앞의 항목보다 먼저 출시되지 않습니다. 상태는 공개 소스 기준이며, 출시일이 아닙니다.
+
+1. **Decepticon을 Rust로 이식.** 진행 중입니다. 설치 가능한 릴리스는 여전히 Python CLI와 Compose 스택입니다. Rust 런타임은 선택적 소스 프리뷰입니다.
+2. **에이전트 런타임을 Quantum Agent로 이전.** Rust 이식과 같은 컷오버입니다. 두 번째 재작성이 아닙니다. [v3.0.0 동등성 게이트](https://github.com/BitterSecurity/Decepticon/issues/1254)로 추적합니다. 기본 Compose는 여전히 Python LangGraph입니다.
+3. **데스크톱 앱 출시.** `clients/desktop`의 Tauri 워크 셸은 Rust `work_server`에 붙습니다. 인스톨러에 없습니다. 현재 OSS 런타임은 그 셸에서 intake 턴에 응답하거나 실행을 승인하지 않습니다.
+4. **모바일 앱 출시.** 공개 트리에서 시작되지 않았습니다. `clients/mobile`도, 모바일 저장소도 없습니다.
+5. **Decepticon과 AutoBot 통합.** 비인간, AI 네이티브 보안 시스템입니다. 메커니즘은 일회성 보고서가 아니라 지속적인 공방 상호작용입니다. [AutoBot](https://github.com/BitterSecurity/AutoBot)은 별도의 프리릴리스 프로젝트입니다. Rust Quantum 서버는 아직 `autobot`을 등록하지 않습니다 ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
+
 ## 설치
 
 아래 명령은 현재 공개된 OSS 버전을 설치합니다. 런처가 Docker Compose로
@@ -84,16 +94,34 @@
 
 **macOS / Linux / WSL2**
 
+설치 스크립트를 내려받아 읽은 뒤, 확인한 파일을 실행합니다:
+
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+less /tmp/decepticon-install.sh
+bash /tmp/decepticon-install.sh
 decepticon onboard   # 대화형 설정 위자드 (프로바이더, API 키, 모델 프로필)
 decepticon           # 코어 서비스와 터미널 CLI 실행
 ```
 
+`curl -fsSL https://decepticon.red/install | bash`는 검토 없이 원격 스크립트를 실행합니다. 그 주소를 신뢰할 때만 사용하세요.
+
 **Windows (PowerShell)**
 
+설치 스크립트를 파일로 내려받고 실행 전에 내용을 확인합니다:
+
 ```powershell
-irm https://decepticon.red/install.ps1 | iex
+$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
+Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
+$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
+$installerSource
+```
+
+표시된 스크립트를 검토한 뒤 같은 PowerShell 세션에서 동일한 검토
+텍스트를 실행하고 Decepticon을 시작합니다:
+
+```powershell
+& ([scriptblock]::Create($installerSource))
 decepticon onboard
 decepticon
 ```

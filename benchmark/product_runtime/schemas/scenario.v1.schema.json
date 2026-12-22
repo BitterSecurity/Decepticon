@@ -1,0 +1,169 @@
+{
+  "$defs": {
+    "ExpectedWork": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_text": {
+          "title": "Artifact Text",
+          "type": "string"
+        },
+        "bash_calls": {
+          "const": 1,
+          "title": "Bash Calls",
+          "type": "integer"
+        },
+        "final_text": {
+          "title": "Final Text",
+          "type": "string"
+        },
+        "questions": {
+          "const": 1,
+          "title": "Questions",
+          "type": "integer"
+        },
+        "resumes": {
+          "const": 1,
+          "title": "Resumes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bash_calls",
+        "questions",
+        "resumes",
+        "artifact_text",
+        "final_text"
+      ],
+      "title": "ExpectedWork",
+      "type": "object"
+    },
+    "ScenarioTimings": {
+      "additionalProperties": false,
+      "properties": {
+        "idle_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Idle Seconds",
+          "type": "integer"
+        },
+        "maximum_sample_gap_ms": {
+          "exclusiveMinimum": 0,
+          "title": "Maximum Sample Gap Ms",
+          "type": "integer"
+        },
+        "sample_interval_ms": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Sample Interval Ms",
+          "type": "integer"
+        },
+        "stabilize_seconds": {
+          "minimum": 0,
+          "title": "Stabilize Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stabilize_seconds",
+        "idle_seconds",
+        "sample_interval_ms",
+        "maximum_sample_gap_ms"
+      ],
+      "title": "ScenarioTimings",
+      "type": "object"
+    },
+    "TrialPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "const": 5,
+          "title": "Baseline",
+          "type": "integer"
+        },
+        "host_noise_replacements": {
+          "const": 0,
+          "title": "Host Noise Replacements",
+          "type": "integer"
+        },
+        "pair_order": {
+          "const": "alternating",
+          "title": "Pair Order",
+          "type": "string"
+        },
+        "pairs": {
+          "const": 10,
+          "title": "Pairs",
+          "type": "integer"
+        },
+        "warmups": {
+          "const": 1,
+          "title": "Warmups",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "warmups",
+        "baseline",
+        "host_noise_replacements",
+        "pairs",
+        "pair_order"
+      ],
+      "title": "TrialPolicy",
+      "type": "object"
+    }
+  },
+  "$id": "https://decepticon.local/schemas/scenario.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "expected": {
+      "$ref": "#/$defs/ExpectedWork"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "phases": {
+      "items": {
+        "enum": [
+          "startup",
+          "idle",
+          "existing_data_read",
+          "representative_task",
+          "interrupt_resume",
+          "mcp_resumer_smoke",
+          "shutdown"
+        ],
+        "type": "string"
+      },
+      "title": "Phases",
+      "type": "array"
+    },
+    "replay_live_fallback": {
+      "const": false,
+      "title": "Replay Live Fallback",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "decepticon.product-runtime-scenario/v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "timings": {
+      "$ref": "#/$defs/ScenarioTimings"
+    },
+    "trials": {
+      "$ref": "#/$defs/TrialPolicy"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "phases",
+    "timings",
+    "trials",
+    "expected",
+    "replay_live_fallback"
+  ],
+  "title": "ScenarioContract",
+  "type": "object"
+}

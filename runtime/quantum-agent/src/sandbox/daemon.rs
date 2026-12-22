@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 use super::admission::{check_approval_hash, verify_live_runtime};
 use super::policy::compiled_to_proto;
 use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
+use super::transport::OpenShellTransport;
+use crate::work_store::{RuntimeAttachError, RuntimeConflict};
 
 const MANAGED_START: &str =
     "/usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/managed_start.py";
@@ -117,6 +119,65 @@ fn ready_response(stdout: &[u8], pid: u64, start: &str) -> Result<bool, String> 
         return Err("OpenShell session daemon refused readiness authentication".into());
     }
     Ok(false)
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ManagedDaemonIdentity {
+    pub pid: u64,
+    pub start: String,
+}
+
+fn daemon_protocol() -> RuntimeAttachError {
+    RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol)
+}
+
+pub async fn guarded_daemon_health(
+    transport: &OpenShellTransport,
+    identity: &ManagedDaemonIdentity,
+) -> Result<(), RuntimeAttachError> {
+    let response = transport.request_typed("/healthz", json!({}), 3.0).await?;
+    if response == json!({"status": "ok", "pid": identity.pid, "start": identity.start}) {
+        Ok(())
+    } else {
+        Err(daemon_protocol())
+    }
+}
+
+pub async fn start_managed_daemon_in_sandbox(
+    transport: &OpenShellTransport,
+    approved_roe: &[u8],
+    approval_hash: &str,
+) -> Result<ManagedDaemonIdentity, RuntimeAttachError> {
+    let wire = serde_json::to_vec(&json!({
+        "roe_b64": STANDARD.encode(approved_roe),
+        "roe_sha256": approval_hash,
+    }))
+    .map_err(|_| daemon_protocol())?;
+    let started = transport
+        .exec_guarded(
+            vec!["/usr/bin/python3".into(), "-I".into(), MANAGED_START.into()],
+            wire,
+            EXEC_TIMEOUT,
+            MAX_MESSAGE_BYTES,
+        )
+        .await?;
+    if started.exit_code != 0 {
+        return Err(daemon_protocol());
+    }
+    let (pid, start) = startup_identity(&started.stdout).map_err(|_| daemon_protocol())?;
+    let identity = ManagedDaemonIdentity { pid, start };
+    let deadline = tokio::time::Instant::now() + READY_TIMEOUT;
+    loop {
+        match guarded_daemon_health(transport, &identity).await {
+            Ok(()) => return Ok(identity),
+            Err(RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol))
+                if tokio::time::Instant::now() < deadline =>
+            {
+                tokio::time::sleep(READY_POLL).await;
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 /// This bridge belongs to the retained Python sandbox image. Replace it

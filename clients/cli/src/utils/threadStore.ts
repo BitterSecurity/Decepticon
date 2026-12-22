@@ -34,11 +34,14 @@ function entry(thread: { thread_id: string; updated_at: string; metadata?: Recor
   };
 }
 export async function saveThread(threadId: string, assistantId: string, title: string, workspacePath = runtimeWorkspace()): Promise<void> {
-  await getClient().threads.update(threadId, { metadata: {
+  await getClient().threads.update(threadId, { metadata: threadMetadata(assistantId, title, workspacePath) });
+}
+export function threadMetadata(assistantId: string, title: string, workspacePath = runtimeWorkspace()): Record<string, string> {
+  return {
     assistantId, title: title.slice(0, 100), lastUsed: new Date().toISOString(),
     engagement_name: process.env.DECEPTICON_ENGAGEMENT ?? "",
     workspace_path: workspacePath,
-  } });
+  };
 }
 export async function touchThread(threadId: string): Promise<void> {
   await getClient().threads.update(threadId, { metadata: { lastUsed: new Date().toISOString() } });
@@ -71,7 +74,7 @@ export async function validateThread(threadId: string, signal?: AbortSignal): Pr
       (saved.workspacePath && !acceptsRuntimeWorkspace(saved.workspacePath))) {
     throw new SessionScopeError(threadId, "Session belongs to a different engagement or workspace. Open that engagement to resume.");
   }
-  if (!["soundwave", "decepticon", "autobot"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Session assistant metadata is missing or unsupported.");
+  if (!["soundwave", "decepticon", "autobot", "decepticon_intake"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Session assistant metadata is missing or unsupported.");
   return saved;
 }
 

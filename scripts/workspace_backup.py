@@ -1,8 +1,13 @@
 """Preserve the files of a stopped workspace offline.
 
   python3 scripts/workspace_backup.py backup WORKSPACE NEW_BACKUP
+  python3 scripts/workspace_backup.py inspect BACKUP
   python3 scripts/workspace_backup.py validate WORKSPACE BACKUP
   python3 scripts/workspace_backup.py restore BACKUP NEW_WORKSPACE
+
+Inspect verifies the backup without the original workspace and prints a JSON
+summary without file or directory names. Restore reports the file-only result
+after copying to a new directory; it cannot resume a prior session.
 
 Keep the input and its path stable until the command exits. A backup contains
 workspace/ and a SHA-256 manifest. The copy preserves regular file contents,
@@ -30,6 +35,7 @@ import stat
 import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 VERSION = 1
@@ -37,10 +43,27 @@ MANIFEST = "manifest.json"
 WORKSPACE = "workspace"
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+INCLUDED = ("regular_files", "directories", "permission_bits", "modification_times")
+EXCLUDED = {
+    "session_checkpoints": "session checkpoints",
+    "database_snapshots": "database snapshots and service volumes",
+    "live_state": "live runtime state",
+    "ownership": "ownership",
+    "acls": "ACLs",
+    "extended_attributes": "extended attributes",
+}
 
 
 class BackupError(Exception):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class Inventory:
+    manifest: bytes
+    regular_files: int
+    directories: int
+    total_bytes: int
 
 
 @contextmanager
@@ -142,10 +165,12 @@ def file_digest(parent: int, target: int | None, path: PurePosixPath, info: os.s
         return digest.hexdigest()
 
 
-def inventory(source: int, target: int | None = None) -> bytes:
+def inventory(source: int, target: int | None = None) -> Inventory:
     """Inventory the input and optionally copy it to an owned empty directory."""
     entries: dict[str, dict[str, str | int]] = {}
-    device = os.fstat(source).st_dev
+    root = os.fstat(source)
+    device = root.st_dev
+    regular_files = directories = total_bytes = 0
 
     def record(path: PurePosixPath, info: os.stat_result, kind: str, **data: str) -> None:
         entries[str(path)] = {
@@ -156,9 +181,11 @@ def inventory(source: int, target: int | None = None) -> bytes:
         }
 
     def walk(parent: int, output: int | None, path: PurePosixPath, before: os.stat_result) -> None:
+        nonlocal regular_files, directories, total_bytes
         if before.st_mode & (stat.S_ISUID | stat.S_ISGID):
             raise BackupError(f"set-ID directory: {str(path)!r}")
         record(path, before, "directory")
+        directories += 1
         for name in sorted(os.listdir(parent)):
             child = path / name
             info = os.stat(name, dir_fd=parent, follow_symlinks=False)
@@ -175,6 +202,8 @@ def inventory(source: int, target: int | None = None) -> bytes:
                     walk(directory, subdir, child, info)
             elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
                 record(child, info, "file", sha256=file_digest(parent, output, child, info))
+                regular_files += 1
+                total_bytes += info.st_size
             else:
                 raise BackupError(f"unsupported filesystem entry: {str(child)!r}")
         check_unchanged(before, os.fstat(parent), path)
@@ -182,8 +211,11 @@ def inventory(source: int, target: int | None = None) -> bytes:
             preserve_metadata(output, before)
             os.fsync(output)
 
-    walk(source, target, PurePosixPath("."), os.fstat(source))
-    return (json.dumps({"version": VERSION, "entries": entries}, sort_keys=True) + "\n").encode()
+    walk(source, target, PurePosixPath("."), root)
+    manifest = (
+        json.dumps({"version": VERSION, "entries": entries}, sort_keys=True) + "\n"
+    ).encode()
+    return Inventory(manifest, regular_files, directories, total_bytes)
 
 
 def check_manifest(backup: int, actual: bytes) -> None:
@@ -210,6 +242,14 @@ def open_backup(backup: int) -> Iterator[int]:
             raise BackupError("backup workspace crosses a filesystem boundary")
         yield workspace
     check_unchanged(before, os.fstat(backup), PurePosixPath("."))
+
+
+def verify_backup(backup: int, target: int | None = None) -> Inventory:
+    with open_backup(backup) as workspace:
+        actual = inventory(workspace, target)
+        # Compare the canonical manifest from disk; never traverse paths from the manifest.
+        check_manifest(backup, actual.manifest)
+    return actual
 
 
 @contextmanager
@@ -244,7 +284,7 @@ def publish(stage: int, parent: int, name: str) -> None:
         raise OSError(error, os.strerror(error), name)
 
 
-def transfer(action: str, source: int, destination: Path) -> None:
+def transfer(action: str, source: int, destination: Path) -> Inventory:
     with open_directory(destination.parent) as (parent, ancestors):
         if identity(os.fstat(source)) in ancestors:
             raise BackupError("destination is inside the input directory")
@@ -258,23 +298,21 @@ def transfer(action: str, source: int, destination: Path) -> None:
                     if action == "backup":
                         os.mkdir(WORKSPACE, 0o700, dir_fd=result)
                         with open_fd(WORKSPACE, DIR_FLAGS, parent=result) as workspace:
-                            manifest = inventory(source, workspace)
-                            if manifest != inventory(workspace):
+                            copied = inventory(source, workspace)
+                            if copied != inventory(workspace):
                                 raise BackupError("staged workspace differs from the input")
                         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
                         with (
                             open_fd(MANIFEST, flags, parent=result) as fd,
                             os.fdopen(fd, "wb", closefd=False) as file,
                         ):
-                            file.write(manifest)
+                            file.write(copied.manifest)
                             file.flush()
                             os.fsync(fd)
                         os.fsync(result)
                     else:
-                        with open_backup(source) as workspace:
-                            manifest = inventory(workspace, result)
-                            check_manifest(source, manifest)
-                        if manifest != inventory(result):
+                        copied = verify_backup(source, result)
+                        if copied != inventory(result):
                             raise BackupError("staged workspace differs from the backup")
                         mode = stat.S_IMODE(os.fstat(result).st_mode)
                         if not mode & stat.S_IWUSR:
@@ -296,6 +334,7 @@ def transfer(action: str, source: int, destination: Path) -> None:
                     f"but final metadata or durability could not be confirmed: {error}"
                 ) from error
             raise
+        return copied
 
 
 def validate(original: Path, backup: Path) -> None:
@@ -306,35 +345,66 @@ def validate(original: Path, backup: Path) -> None:
                 or identity(os.fstat(bundle)) in source_ancestors
             ):
                 raise BackupError("original and backup directories overlap")
-            with open_backup(bundle) as workspace:
-                actual = inventory(workspace)
-                check_manifest(bundle, actual)
-                if inventory(source) != actual:
-                    raise BackupError("original workspace differs from the backup")
+            if verify_backup(bundle) != inventory(source):
+                raise BackupError("original workspace differs from the backup")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("action", choices=("backup", "validate", "restore"))
+    parser.add_argument("action", choices=("backup", "inspect", "validate", "restore"))
     parser.add_argument("source")
-    parser.add_argument("target")
+    parser.add_argument("target", nargs="?")
     args = parser.parse_args()
+    target_path = args.target
+    if args.action == "inspect" and target_path is not None:
+        parser.error("inspect takes only a backup path")
+    if args.action != "inspect" and target_path is None:
+        parser.error(f"{args.action} requires a target path")
+    if sys.platform not in {"linux", "darwin"}:
+        parser.exit(1, f"{parser.prog}: this utility requires Linux or macOS\n")
     try:
-        if sys.platform not in {"linux", "darwin"}:
-            raise BackupError("this utility requires Linux or macOS")
-        source, target = absolute_path(args.source), absolute_path(args.target)
+        source = absolute_path(args.source)
+        if target_path is None:
+            with open_directory(source) as (fd, _):
+                verified = verify_backup(fd)
+            summary = {
+                "status": "verified",
+                "manifest_version": VERSION,
+                "regular_files": verified.regular_files,
+                "directories": verified.directories,
+                "total_bytes": verified.total_bytes,
+                "coverage": {"included": INCLUDED, "excluded": list(EXCLUDED)},
+            }
+            print(json.dumps(summary, sort_keys=True))
+            return 0
+
+        target = absolute_path(target_path)
         if args.action == "validate":
             validate(source, target)
-        else:
-            with open_directory(source) as (fd, _):
-                transfer(args.action, fd, target)
+            print(f"validate complete: {str(target)!r}")
+            return 0
+        with open_directory(source) as (fd, _):
+            copied = transfer(args.action, fd, target)
     except (BackupError, OSError, RecursionError) as error:
+        if args.action == "inspect":
+            # Do not expose workspace names in inspection diagnostics either.
+            parser.exit(
+                1,
+                f"{parser.prog}: could not verify backup; check its path, permissions, and integrity\n",
+            )
         parser.exit(1, f"{parser.prog}: {error}\n")
     except KeyboardInterrupt:
         parser.exit(130, f"{parser.prog}: interrupted\n")
     print(f"{args.action} complete: {str(target)!r}")
+    if args.action == "restore":
+        print(
+            f"Restored regular files: {copied.regular_files} ({copied.total_bytes} bytes); "
+            f"directories: {copied.directories} (including the workspace root). "
+            "Preserved permission bits and modification times."
+        )
+        print(f"Not restored: {', '.join(EXCLUDED.values())}.")
     return 0
 
 

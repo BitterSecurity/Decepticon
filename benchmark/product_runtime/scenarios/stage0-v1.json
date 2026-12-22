@@ -1,0 +1,34 @@
+{
+  "schema": "decepticon.product-runtime-scenario/v1",
+  "id": "stage0-v1",
+  "phases": [
+    "startup",
+    "idle",
+    "existing_data_read",
+    "representative_task",
+    "interrupt_resume",
+    "mcp_resumer_smoke",
+    "shutdown"
+  ],
+  "timings": {
+    "stabilize_seconds": 30,
+    "idle_seconds": 60,
+    "sample_interval_ms": 100,
+    "maximum_sample_gap_ms": 200
+  },
+  "trials": {
+    "warmups": 1,
+    "baseline": 5,
+    "host_noise_replacements": 0,
+    "pairs": 10,
+    "pair_order": "alternating"
+  },
+  "expected": {
+    "bash_calls": 1,
+    "questions": 1,
+    "resumes": 1,
+    "artifact_text": "stage0-v1\n",
+    "final_text": "STAGE0-COMPLETE"
+  },
+  "replay_live_fallback": false
+}

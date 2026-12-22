@@ -6,18 +6,153 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Add each PR under **Unreleased** before opening it and retain its actual
-verification and release status. Avoid duplicate entries when the
-`changelog-append` workflow runs after merge. Only dated release sections
-describe shipped work; at release, maintainers move merged entries into a dated
-version section and add a comparison link.
+Do not hand-edit this file in feature PRs. Generate missing **Unreleased**
+entries from merged PR metadata with `python3 scripts/changelog/sync.py` in an
+ordinary changelog sync or release PR. Existing entries and dated release
+history are preserved; at release, move merged entries into a dated version
+section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed ScopeBench Lite adapter ([PR #1387](https://github.com/BitterSecurity/Decepticon/pull/1387)): run the upstream raw/scoped tasks with Decepticon's dedicated bash agent, preserve the official Docker tasks, ATIF trajectory, verifier, scoped judge and metrics, and offer a pinned two-trial smoke or the full 60-trial Lite set. The runner needs Debian package-network access to install tmux in each agent container. This measures the dedicated adapter rather than the multi-agent product graph or the paper's frozen pilot. No OSS release or benchmark score. [Local verification and limits](docs/verification/scopebench-lite-adapter-20261216.md).
-
+- feat\(runtime\): own durable Quantum saver checkpoints ([PR #1736](https://github.com/BitterSecurity/Decepticon/pull/1736)).
+- feat\(runtime\): own exact Quantum runs durably ([PR #1727](https://github.com/BitterSecurity/Decepticon/pull/1727)).
+- feat\(runtime\): attach exact Work bindings to guarded daemons ([PR #1725](https://github.com/BitterSecurity/Decepticon/pull/1725)).
+- fix\(telemetry\): preserve event schema version in PostHog ([PR #1723](https://github.com/BitterSecurity/Decepticon/pull/1723)).
+- feat\(runtime\): expose durable OpenShell admission ([PR #1720](https://github.com/BitterSecurity/Decepticon/pull/1720)).
+- feat\(runtime\): reconcile execution intents with OpenShell ([PR #1718](https://github.com/BitterSecurity/Decepticon/pull/1718)).
+- feat\(runtime\): expose execution intent HTTP contract ([PR #1715](https://github.com/BitterSecurity/Decepticon/pull/1715)).
+- feat\(runtime\): persist execution intent before sandbox admission ([PR #1713](https://github.com/BitterSecurity/Decepticon/pull/1713)).
+- feat\(runtime\): add durable RoE v5 approval ledger ([PR #1710](https://github.com/BitterSecurity/Decepticon/pull/1710)).
+- docs: clarify Windows download warnings and safe inspection ([PR #1708](https://github.com/BitterSecurity/Decepticon/pull/1708)).
+- feat\(quantum\): activate admitted vulnresearch graphs ([PR #1706](https://github.com/BitterSecurity/Decepticon/pull/1706)).
+- test\(benchmark\): establish whole-product Stage 0 baseline ([PR #1704](https://github.com/BitterSecurity/Decepticon/pull/1704)).
+- fix\(cli\): keep restored question closed after resume ([PR #1702](https://github.com/BitterSecurity/Decepticon/pull/1702)).
+- fix\(opplan\): bind admitted OpenShell runs ([PR #1700](https://github.com/BitterSecurity/Decepticon/pull/1700)).
+- feat\(backup\): add Rust offline inspect parity ([PR #1698](https://github.com/BitterSecurity/Decepticon/pull/1698)).
+- docs\(desktop\): restore Manul as base visual reference ([PR #1696](https://github.com/BitterSecurity/Decepticon/pull/1696)).
+- docs\(desktop\): make SaaS workspace the visual target ([PR #1694](https://github.com/BitterSecurity/Decepticon/pull/1694)).
+- test\(backup\): verify all four V1 restore combinations ([PR #1690](https://github.com/BitterSecurity/Decepticon/pull/1690)).
+- feat\(quantum\): record artifact mutations in the coordinator checkpoint ([PR #1676](https://github.com/BitterSecurity/Decepticon/pull/1676)).
+- fix\(launcher\): reject authorization claims without enforced scope ([PR #1686](https://github.com/BitterSecurity/Decepticon/pull/1686)).
+- fix\(desktop\): show compact theme labels in forced colors ([PR #1685](https://github.com/BitterSecurity/Decepticon/pull/1685)).
+- Record the desktop SQLite rollback rehearsal ([PR #1681](https://github.com/BitterSecurity/Decepticon/pull/1681)).
+- Record Linux qualification for Rust workspace backup ([PR #1680](https://github.com/BitterSecurity/Decepticon/pull/1680)).
+- Reject Quantum schema drift during legacy checkpoint audits ([PR #1678](https://github.com/BitterSecurity/Decepticon/pull/1678)).
+- feat\(traces\): add searchable cross-agent trace store ([PR #1674](https://github.com/BitterSecurity/Decepticon/pull/1674)).
+- feat\(evidence\): capture HTTP exchanges and verify verbatim quotes ([PR #1671](https://github.com/BitterSecurity/Decepticon/pull/1671)).
+- fix\(step-budget\): warn from real graph supersteps before hard stop ([PR #1675](https://github.com/BitterSecurity/Decepticon/pull/1675)).
+- feat\(noise\): add per-host pacing profiles and request slots ([PR #1673](https://github.com/BitterSecurity/Decepticon/pull/1673)).
+- feat\(reporting\): add finding retest lifecycle with required controls ([PR #1672](https://github.com/BitterSecurity/Decepticon/pull/1672)).
+- feat\(coverage\): add seeded frontier cells, waivers, and finish gate ([PR #1670](https://github.com/BitterSecurity/Decepticon/pull/1670)).
+- feat\(cli\): add local engagement viewer subcommand ([PR #1669](https://github.com/BitterSecurity/Decepticon/pull/1669)).
+- fix\(quantum\): reject mismatched identities during checkpoint inventory ([PR #1667](https://github.com/BitterSecurity/Decepticon/pull/1667)).
+- Align the README with the product priority order ([PR #1668](https://github.com/BitterSecurity/Decepticon/pull/1668)).
+- fix\(litellm\): preserve Claude CLI credential format on refresh ([PR #1666](https://github.com/BitterSecurity/Decepticon/pull/1666)).
+- fix\(middleware\): tag search guard rejections with a stable reason ([PR #1662](https://github.com/BitterSecurity/Decepticon/pull/1662)).
+- fix\(middleware\): drop orphaned tool results before model dispatch ([PR #1661](https://github.com/BitterSecurity/Decepticon/pull/1661)).
+- fix\(telemetry\): emit finding.created from workspace verification ([PR #1657](https://github.com/BitterSecurity/Decepticon/pull/1657)).
+- fix\(work\): reject invalid legacy intake before committing a migration ([PR #1663](https://github.com/BitterSecurity/Decepticon/pull/1663)).
+- test\(openshell\): qualify loopback-published management networking ([PR #1664](https://github.com/BitterSecurity/Decepticon/pull/1664)).
+- test\(litellm\): qualify UID, Prisma and synthetic credential mounts ([PR #1665](https://github.com/BitterSecurity/Decepticon/pull/1665)).
+- fix\(desktop\): observe tool-free Intake readiness and saved replies ([PR #1656](https://github.com/BitterSecurity/Decepticon/pull/1656)).
+- fix\(ci\): authenticate installer release metadata reads ([PR #1660](https://github.com/BitterSecurity/Decepticon/pull/1660)).
+- Verify release provenance and add private evidence review ([PR #1659](https://github.com/BitterSecurity/Decepticon/pull/1659)).
+- feat\(backup\): add Rust workspace file backup and restore ([PR #1493](https://github.com/BitterSecurity/Decepticon/pull/1493)).
+- feat\(work\): run tool-free Intake through native local attach ([PR #1641](https://github.com/BitterSecurity/Decepticon/pull/1641)).
+- fix\(quantum\): share validated model route selection ([PR #1643](https://github.com/BitterSecurity/Decepticon/pull/1643)).
+- refactor\(quantum\): share graph construction on current main ([PR #1638](https://github.com/BitterSecurity/Decepticon/pull/1638)).
+- feat\(desktop\): add native Windows caption to lake shell ([PR #1637](https://github.com/BitterSecurity/Decepticon/pull/1637)).
+- feat\(desktop\): adapt SaaS lake shell to native Work ([PR #1635](https://github.com/BitterSecurity/Decepticon/pull/1635)).
+- feat\(work\): persist independent composer drafts on current main ([PR #1633](https://github.com/BitterSecurity/Decepticon/pull/1633)).
+- fix\(havoc\): qualify private non-root teamserver startup ([PR #1630](https://github.com/BitterSecurity/Decepticon/pull/1630)).
+- feat\(desktop\): add native Work shell with protected service attach ([PR #1629](https://github.com/BitterSecurity/Decepticon/pull/1629)).
+- feat\(work\): add protected local attach on current main ([PR #1627](https://github.com/BitterSecurity/Decepticon/pull/1627)).
+- fix\(havoc\): pin archived source and smoke packaged CLI ([PR #1623](https://github.com/BitterSecurity/Decepticon/pull/1623)).
+- fix\(runtime\): pin installs and verify live Blue startup ([PR #1620](https://github.com/BitterSecurity/Decepticon/pull/1620)).
+- docs\(desktop\): define native workspace screen composition ([PR #1618](https://github.com/BitterSecurity/Decepticon/pull/1618)).
+- fix\(quantum\): resolve models from authenticated LiteLLM routes ([PR #1616](https://github.com/BitterSecurity/Decepticon/pull/1616)).
+- fix\(litellm\): advertise configured runtime routes only ([PR #1614](https://github.com/BitterSecurity/Decepticon/pull/1614)).
+- fix\(config\): reject placeholder provider settings across runtimes ([PR #1494](https://github.com/BitterSecurity/Decepticon/pull/1494)).
+- test\(mcp\): assert structured status content before reading findings ([PR #1612](https://github.com/BitterSecurity/Decepticon/pull/1612)).
+- fix\(step-budget\): preserve final answers before graph recursion cap ([PR #1516](https://github.com/BitterSecurity/Decepticon/pull/1516)).
+- fix\(work\): serialize SQLite WAL initialization ([PR #1523](https://github.com/BitterSecurity/Decepticon/pull/1523)).
+- fix\(work\): keep Windows WorkStore paths owned by current user ([PR #1610](https://github.com/BitterSecurity/Decepticon/pull/1610)).
+- ci\(work-store\): verify an exact commit on native Windows ([PR #1605](https://github.com/BitterSecurity/Decepticon/pull/1605)).
+- Compare one saved conversation across local upgrades in the Rust checkpoint audit ([PR #1444](https://github.com/BitterSecurity/Decepticon/pull/1444)).
+- docs\(storage\): record superseded Blue review retirement ([PR #1602](https://github.com/BitterSecurity/Decepticon/pull/1602)).
+- docs\(storage\): record further worktree retirements ([PR #1599](https://github.com/BitterSecurity/Decepticon/pull/1599)).
+- docs\(storage\): record measured cleanup and worktree retirement ([PR #1597](https://github.com/BitterSecurity/Decepticon/pull/1597)).
+- docs\(prs\): refresh open disposition queue ([PR #1594](https://github.com/BitterSecurity/Decepticon/pull/1594)).
+- chore\(maintenance\): report blocked reviews and release evidence daily ([PR #1588](https://github.com/BitterSecurity/Decepticon/pull/1588)).
+- fix\(release\): guard stable image promotion with reviewed incident holds ([PR #1586](https://github.com/BitterSecurity/Decepticon/pull/1586)).
+- chore\(changelog\): prepare one daily review batch and detect qualification drift ([PR #1587](https://github.com/BitterSecurity/Decepticon/pull/1587)).
+- feat\(blue\): add a local incident inbox and bookmarks ([PR #1581](https://github.com/BitterSecurity/Decepticon/pull/1581)).
+- chore\(community\): collect sanitized bug reports and flag triage and vouch requirements ([PR #1584](https://github.com/BitterSecurity/Decepticon/pull/1584)).
+- docs\(prs\): refresh open disposition queue ([PR #1583](https://github.com/BitterSecurity/Decepticon/pull/1583)).
+- feat\(evidence\): export reviewed offline evidence packs ([PR #1579](https://github.com/BitterSecurity/Decepticon/pull/1579)).
+- feat\(backup\): inspect and report workspace-only recovery ([PR #1578](https://github.com/BitterSecurity/Decepticon/pull/1578)).
+- feat\(doctor\): preview shareable support diagnostics ([PR #1577](https://github.com/BitterSecurity/Decepticon/pull/1577)).
+- fix\(release\): require approval of built OSS artifacts ([PR #1573](https://github.com/BitterSecurity/Decepticon/pull/1573)).
+- docs\(work\): define one cross-client Work owner ([PR #1574](https://github.com/BitterSecurity/Decepticon/pull/1574)).
+- docs: distinguish installed releases from source previews ([PR #1572](https://github.com/BitterSecurity/Decepticon/pull/1572)).
+- docs\(oss\): refresh open PR disposition queue ([PR #1568](https://github.com/BitterSecurity/Decepticon/pull/1568)).
+- fix\(session\): bind thread scope at creation ([PR #1564](https://github.com/BitterSecurity/Decepticon/pull/1564)).
+- docs\(work\): define OpenShell sandbox storage contract ([PR #1562](https://github.com/BitterSecurity/Decepticon/pull/1562)).
+- docs: refresh open PR disposition queue ([PR #1560](https://github.com/BitterSecurity/Decepticon/pull/1560)).
+- docs\(desktop\): record SaaS conversational intake authorization ([PR #1553](https://github.com/BitterSecurity/Decepticon/pull/1553)).
+- fix\(ci\): block critical Trivy filesystem and config findings ([PR #1547](https://github.com/BitterSecurity/Decepticon/pull/1547)).
+- fix\(ci\): pin actionlint runner image ([PR #1549](https://github.com/BitterSecurity/Decepticon/pull/1549)).
+- fix\(ci\): detect all Docker image inputs and Compose variants ([PR #1544](https://github.com/BitterSecurity/Decepticon/pull/1544)).
+- fix\(opplan\): resolve quoted objective positions in both runtimes ([PR #1509](https://github.com/BitterSecurity/Decepticon/pull/1509)).
+- fix\(references\): scope cache invalidation to updated source ([PR #1501](https://github.com/BitterSecurity/Decepticon/pull/1501)).
+- docs: record disposition of 65 open PRs ([PR #1538](https://github.com/BitterSecurity/Decepticon/pull/1538)).
+- docs\(design\): define work-owned OpenShell admission ([PR #1533](https://github.com/BitterSecurity/Decepticon/pull/1533)).
+- fix\(launcher\): use selected container runtime across Podman paths ([PR #1369](https://github.com/BitterSecurity/Decepticon/pull/1369)).
+- feat\(work\): persist bounded intake timeline ([PR #1521](https://github.com/BitterSecurity/Decepticon/pull/1521)).
+- docs: map desktop and Quantum stack integration ([PR #1519](https://github.com/BitterSecurity/Decepticon/pull/1519)).
+- fix\(ci\): validate scripts and config changes in Python lane ([PR #1517](https://github.com/BitterSecurity/Decepticon/pull/1517)).
+- fix\(deps\): update Vite and telemetry audit lockfiles ([PR #1518](https://github.com/BitterSecurity/Decepticon/pull/1518)).
+- fix\(opplan\): persist failed specialist dispatch outcomes ([PR #1513](https://github.com/BitterSecurity/Decepticon/pull/1513)).
+- fix\(search\): require verifier provenance for candidate closure ([PR #1511](https://github.com/BitterSecurity/Decepticon/pull/1511)).
+- fix\(search\): explain exhausted candidate status repairs ([PR #1508](https://github.com/BitterSecurity/Decepticon/pull/1508)).
+- style\(changelog\): restore Ruff format gate ([PR #1506](https://github.com/BitterSecurity/Decepticon/pull/1506)).
+- docs\(readme\): remove sponsor banner ([PR #1504](https://github.com/BitterSecurity/Decepticon/pull/1504)).
+- fix\(changelog\): paginate merged PR metadata ([PR #1498](https://github.com/BitterSecurity/Decepticon/pull/1498)).
+- fix\(tests\): scope LLM httpx stubs to handler imports ([PR #1496](https://github.com/BitterSecurity/Decepticon/pull/1496)).
+- feat\(cli\): add guarded intake conversation mode ([PR #1490](https://github.com/BitterSecurity/Decepticon/pull/1490)).
+- feat\(intake\): register tool-free Decepticon interview graph ([PR #1489](https://github.com/BitterSecurity/Decepticon/pull/1489)).
+- docs\(design\): reconcile chat-first desktop architecture with current source ([PR #1487](https://github.com/BitterSecurity/Decepticon/pull/1487)).
+- fix\(ci\): require Rust validation for Quantum changes ([PR #1485](https://github.com/BitterSecurity/Decepticon/pull/1485)).
+- fix\(quantum-local\): accept additive protocol capabilities ([PR #1484](https://github.com/BitterSecurity/Decepticon/pull/1484)).
+- feat\(work\): keep one local work server per home ([PR #1481](https://github.com/BitterSecurity/Decepticon/pull/1481)).
+- feat\(work\): add private local chat work service ([PR #1480](https://github.com/BitterSecurity/Decepticon/pull/1480)).
+- fix\(changelog\): skip mechanical sync PRs by title ([PR #1479](https://github.com/BitterSecurity/Decepticon/pull/1479)).
+- feat\(work-store\): publish Windows work paths without replacement ([PR #1477](https://github.com/BitterSecurity/Decepticon/pull/1477)).
+- feat\(work-store\): protect native Windows host state on current store ([PR #1476](https://github.com/BitterSecurity/Decepticon/pull/1476)).
+- feat\(blue\): add bounded observation pages and loopback API ([PR #1474](https://github.com/BitterSecurity/Decepticon/pull/1474)).
+- feat\(engagement\): transition verified work paths to interviewing ([PR #1473](https://github.com/BitterSecurity/Decepticon/pull/1473)).
+- Remove unapproved Refuseless sponsor banner ([PR #1472](https://github.com/BitterSecurity/Decepticon/pull/1472)).
+- Add bounded Rust Blue observer status CLI ([PR #1469](https://github.com/BitterSecurity/Decepticon/pull/1469)).
+- Publish Linux work paths with held no-follow handles ([PR #1470](https://github.com/BitterSecurity/Decepticon/pull/1470)).
+- Migrate host work index before path provisioning ([PR #1386](https://github.com/BitterSecurity/Decepticon/pull/1386)).
+- Expose safe work metadata rename and path references ([PR #1468](https://github.com/BitterSecurity/Decepticon/pull/1468)).
+- Persist chat work identity and first message atomically ([PR #1380](https://github.com/BitterSecurity/Decepticon/pull/1380)).
+- Preflight executable RoE for chat-first local work ([PR #1378](https://github.com/BitterSecurity/Decepticon/pull/1378)).
+- Port engagement target normalization to Rust ([PR #1376](https://github.com/BitterSecurity/Decepticon/pull/1376)).
+- fix\(roe\): fail closed when machine RoE is absent or empty ([PR #1458](https://github.com/BitterSecurity/Decepticon/pull/1458)).
+- feat\(quantum\): guide eligible coordinator search turns ([PR #1465](https://github.com/BitterSecurity/Decepticon/pull/1465)).
+- style\(benchmark\): restore Ruff format gate for SVG renderer ([PR #1462](https://github.com/BitterSecurity/Decepticon/pull/1462)).
+- docs: add Refuseless sponsor banner below the CLI demo ([PR #1461](https://github.com/BitterSecurity/Decepticon/pull/1461)).
+- fix\(mcp\): summarize canonical findings/\*.md artifacts; graph.json was never written ([PR #1363](https://github.com/BitterSecurity/Decepticon/pull/1363)).
+- fix: load findings graph via model\_validate\_json; drop stale ROE\_CONFIG\_MISSING doc ([PR #1362](https://github.com/BitterSecurity/Decepticon/pull/1362)).
+- refactor\(engagement\): converge workspace resolution on run-state \(Python\) ([PR #1360](https://github.com/BitterSecurity/Decepticon/pull/1360)).
+- Merged desktop work instrument architecture ([PR #1445](https://github.com/BitterSecurity/Decepticon/pull/1445)): keep optional Browser, Ghidra and BloodHound processes and display inside one OpenShell sandbox per work; separate saved operator selection, observed runtime readiness, view-only frames and input grants. This design does not activate a tool or publish a desktop build. [Design](docs/design/desktop-work-instruments.md).
+- Merged README benchmark graphic update ([PR #1388](https://github.com/BitterSecurity/Decepticon/pull/1388)): show the existing XBOW cycle-4 final scores in a transparent, theme-aware ring chart generated under `benchmark/visualization/`. Scores and evaluation method are unchanged. No runtime or OSS release change.
+- Merged README badge update ([PR #1388](https://github.com/BitterSecurity/Decepticon/pull/1388)): add the Trendshift weekly Python badge and render all existing English README badges with system theme variants, including Trendshift, Shields.io, language and sponsor badges. No runtime or OSS release change.
+- Merged Rust Quantum development workspace isolation fix ([PR #1400](https://github.com/BitterSecurity/Decepticon/pull/1400), [issue #1398](https://github.com/BitterSecurity/Decepticon/issues/1398)): apply the engagement path boundary to the state backend used when no OpenShell endpoint is configured. Development checkpoint files use a separate opaque namespace for each validated run workspace, including nested workspaces; older unscoped file keys remain in their checkpoints but are not automatically assigned to a work. The workspace path supplied by a development run is a claim, not authentication. The default Python service and admitted OpenShell backend are unchanged. No OSS release or deployment.
+- Merged Rust Quantum file-transfer integrity fix ([PR #1395](https://github.com/BitterSecurity/Decepticon/pull/1395), [issue #1393](https://github.com/BitterSecurity/Decepticon/issues/1393)): reject backing upload and download batches whose response count, order or real paths differ from the admitted requests. Failed downloads discard returned content, and neither direction reports a misrouted transfer as successful. A matched backing transfer failure returns a stable generic error instead of untrusted backend text that may disclose paths, except that the exact `file_not_found` download code remains available for missing-file handling; detailed backend transfer errors require typed error codes before exposure. Uploads that failed after a backend write may still need operator review. Scoped input and unsupported-upload errors remain specific. No OSS release or deployment.
 - Launcher user-override fix ([PR #1354](https://github.com/BitterSecurity/Decepticon/pull/1354)): merge the documented `$DECEPTICON_HOME/docker-compose.override.yml` in both the launcher and the opscontrol daemon. Explicit `-f` flags previously disabled Compose override auto-discovery, so user settings such as sandbox network isolation were silently ignored. The user override merges over the base file; launcher and daemon overlays keep final precedence.
-- Proposed Rust Quantum read-only artifact inspection ([PR #1338](https://github.com/BitterSecurity/Decepticon/pull/1338), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): expose `inspect_artifacts` only to eligible coordinator search sessions, read the protected registry, and preserve the Python list, selected document, and information-log response shapes. Artifact creation, editing, publication recovery, other search tools, and the default Python service remain unchanged. No OSS release. [Local verification](docs/verification/rust-search-inspect-artifacts-20261213.md).
+- Merged Rust Quantum read-only artifact inspection ([PR #1338](https://github.com/BitterSecurity/Decepticon/pull/1338), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): expose `inspect_artifacts` only to eligible coordinator search sessions, read the protected registry, and preserve the Python list, selected document, and information-log response shapes. Artifact creation, editing, publication recovery, other search tools, and the default Python service remain unchanged. No OSS release. [Local verification](docs/verification/rust-search-inspect-artifacts-20261213.md).
 - Merged Rust Quantum search session bootstrap ([PR #1337](https://github.com/BitterSecurity/Decepticon/pull/1337), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): create and resume protected coordinator search sessions from workflow and runtime selection, keep conversational turns inactive, and preserve completed receipts until a new explicit search. This covers session lifecycle only; artifact/search tools, publication recovery, and the default Python service are unchanged. No OSS release. [Local verification](docs/verification/rust-search-session-lifecycle-20261213.md).
 - Merged GPT-6 Responses API request policy ([PR #1335](https://github.com/BitterSecurity/Decepticon/pull/1335), [issue #1262](https://github.com/BitterSecurity/Decepticon/issues/1262)): route `openai/gpt-6-*` and `openai/gpt-6.1-*` aliases through the Responses API without temperature for role defaults, per-run overrides, and fallbacks. Other aliases retain their configured request policy. The default Python service is unchanged; no OSS release. [Verification status](docs/verification/rust-gpt6-request-policy-20261213.md).
 - Merged Rust Quantum single-session status lookup ([PR #1336](https://github.com/BitterSecurity/Decepticon/pull/1336)): add a read-only `quantum_local session` command that checks the selected thread, engagement and workspace before showing its role, thread status and update time. The output omits checkpoint values and private metadata. This does not authenticate the local server or permit session control; no OSS release. [Design](docs/design/quantum-local-session-status.md) and [local verification](docs/verification/rust-quantum-local-session-status-20261213.md).
@@ -25,7 +160,7 @@ version section and add a comparison link.
 - Merged Rust Quantum local CLI ([PR #1331](https://github.com/BitterSecurity/Decepticon/pull/1331)): add a read-only `quantum_local` binary for the versioned Rust operator protocol and bundle inventory. It requires an explicit HTTP loopback IP and port, rejects unsupported metadata, and makes no engagement or session access claim. The Python CLI and default service remain unchanged; no OSS release. [Local verification](docs/verification/rust-quantum-local-cli-20261213.md).
 - Merged Rust coordinator search checkpoint channels ([PR #1332](https://github.com/BitterSecurity/Decepticon/pull/1332), [issue #1309](https://github.com/BitterSecurity/Decepticon/issues/1309)): register Python-compatible protected artifact and search state fields in the Quantum coordinator graph. Parallel task receipts reject conflicting task IDs, and recovery receipts retain the latest per-task status. The search middleware, artifact tools, OpenShell publication, checkpoint migration, and default Python service are unchanged; no OSS release.
 - Version-history maintenance ([PR #1330](https://github.com/BitterSecurity/Decepticon/pull/1330)): correct the integration status of the Rust worktree build cache; no runtime behavior or OSS release.
-- Proposed ([PR #1347](https://github.com/BitterSecurity/Decepticon/pull/1347), [issue #1301](https://github.com/BitterSecurity/Decepticon/issues/1301)). If a saved Blue session fails to reopen at startup or from the picker with no active conversation, the CLI blocks prompts until you restore a session, start fresh or explicitly select a mode. Selecting the current mode again also clears the block. A failed picker restore leaves an existing conversation usable. Blue prompts and answers still require AutoBot to have the observation role.
+- Merged ([PR #1347](https://github.com/BitterSecurity/Decepticon/pull/1347), [issue #1301](https://github.com/BitterSecurity/Decepticon/issues/1301)). If a saved Blue session fails to reopen at startup or from the picker with no active conversation, the CLI blocks prompts until you restore a session, start fresh or explicitly select a mode. Selecting the current mode again also clears the block. A failed picker restore leaves an existing conversation usable. Blue prompts and answers still require AutoBot to have the observation role.
 - Merged safe Rust worktree build cache ([PR #1329](https://github.com/BitterSecurity/Decepticon/pull/1329), [issue #1327](https://github.com/BitterSecurity/Decepticon/issues/1327)): keep one shared Cargo target while refreshing the current worktree's Rust sources inside the build lock before each compilation command. Cargo then rebuilds the local crate instead of reusing another worktree's stale test or Clippy result; shared dependencies are reused. Noncompiling Cargo commands do not refresh sources. Direct Cargo commands against the shared target remain unsupported; use `scripts/dev-rust.sh`. No OSS release. [Measured regression and limits](docs/verification/rust-worktree-build-cache-20261213.md).
 - Merged Rust bundle inventory ([PR #1328](https://github.com/BitterSecurity/Decepticon/pull/1328), [issue #1267](https://github.com/BitterSecurity/Decepticon/issues/1267)): expose `GET /_decepticon/bundles` from the Quantum API's registered graph IDs and advertise `bundle-inventory` in the local protocol. The standard bundle reports enabled only when all 21 graph IDs are registered; the six absent plugin graphs report disabled. Rust declares `toggle_supported: false`, so CLI `/plugins` shows read-only guidance and blocks enable/disable before POST; Python responses without this field retain their live-toggle behavior. Session diagnostics can read the shared inventory shape. Live Rust enable/disable still needs Quantum Agent graph activation and the plugin graphs. The default Python service is unchanged. No OSS release.
 - Merged Rust Quantum local protocol metadata ([PR #1326](https://github.com/BitterSecurity/Decepticon/pull/1326)): expose a read-only, versioned operator metadata response for local clients, advertising the implemented role-purpose and RoE validation routes. The reply does not establish service ownership, session access or execution authority. Existing clients and the default Python service/CLI routing are unchanged; no OSS release or deployment. [Contract](docs/design/quantum-local-protocol.md) and [local verification](docs/verification/rust-local-protocol-20261213.md).

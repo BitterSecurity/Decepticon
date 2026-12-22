@@ -122,6 +122,13 @@ def test_dispatch_scan_happy_path_non_interactive(capsys: pytest.CaptureFixture)
     assert result["thread_id"] == "thread-abc"
     assert result["event_count"] == 2
     assert result["last_event"] == "updates"
+    mock_client.threads.create.assert_awaited_once_with(
+        metadata={
+            "engagement_name": "test-eng",
+            "workspace_path": "/workspace/test-eng",
+            "assistantId": "decepticon",
+        }
+    )
     # non_interactive=True should have printed JSONL
     out = capsys.readouterr().out
     lines = [line for line in out.strip().splitlines() if line.strip()]
@@ -168,7 +175,7 @@ def test_dispatch_scan_propagates_asyncio_timeout() -> None:
 
     mock_client = MagicMock()
 
-    async def _slow_create():
+    async def _slow_create(**_kwargs: Any):
         await asyncio.sleep(9999)
 
     mock_client.threads.create = _slow_create

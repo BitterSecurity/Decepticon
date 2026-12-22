@@ -1,208 +1,34 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 #[cfg(unix)]
 use decepticon_quantum_runtime::opscontrol::{self, OpsClient, OpsNotificationMiddleware};
 use decepticon_quantum_runtime::{
     AgentBuild,
-    agent::prompt,
+    agent::{intake, prompt},
     bash::admitted_bash_tools,
     browser::admitted_browser_tools,
-    budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
-    build_delegated_agent_with_kg,
-    kg_context::KgContextMiddleware,
-    model_override::ModelOverrideMiddleware,
-    operator_api, planning,
-    research::{
-        kg_ingest_tool,
-        kg_record::{self, Neo4jObservationStore},
+    build_agent, build_autohunt_agent,
+    engagement_backend::EngagementBackend,
+    execution_graph::{
+        BudgetEnvironment, CoordinatorEnvironment, GraphBackend, SpecialistEnvironment,
+        claude_compat_enabled, kg_graph_services, optional_kg, role_model, system_prompt,
     },
-    role_models::{RoleModelAssignment, RoleModelCatalog},
-    roles,
+    model_override::ModelOverrideMiddleware,
+    model_route, operator_api, planning, roles,
     run_controls::RunControlsMiddleware,
+    runtime_bundles::selected_runtime_bundles,
     sandbox::{
         backend::admitted_engagement_backend, local::LocalBindingResolver,
         public_web::PublicWebSandbox, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
-    slots, step_budget, verification,
+    step_budget, verification,
     web::public_web_tools,
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
 use quantum_agent_api::launch::Setup;
 use quantum_agent_harness::agents::MiddlewareRef;
 use quantum_agent_harness::prelude::*;
-
-#[derive(Clone)]
-struct SpecialistEnvironment {
-    assignments: Arc<BTreeMap<String, RoleModelAssignment>>,
-    model_template: OpenAiConfig,
-    language: String,
-    backend: BackendRef,
-    admitted_backend: Option<BackendRef>,
-    bash_tools: Vec<ToolRef>,
-    web_tools: Vec<ToolRef>,
-    verification_tool: Option<ToolRef>,
-    browser_tools: Vec<ToolRef>,
-    sandbox_notification: Option<MiddlewareRef>,
-
-    kg: Option<Arc<KgGraphServices>>,
-    budget: BudgetEnvironment,
-}
-
-struct KgGraphServices {
-    context: MiddlewareRef,
-    writer: Arc<Neo4jObservationStore>,
-}
-
-fn has_kg_slot(role: &str) -> bool {
-    slots::builtin_slot_contract()
-        .for_role(role)
-        .is_some_and(|role_slots| role_slots.iter().any(|slot| slot == "kg"))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum KgToolKind {
-    Record,
-    Ingest,
-}
-
-fn kg_tool_manifest(
-    role: &str,
-    kg_configured: bool,
-    admitted_backend: bool,
-) -> &'static [KgToolKind] {
-    if !has_kg_slot(role) || !kg_configured {
-        &[]
-    } else if admitted_backend {
-        &[KgToolKind::Record, KgToolKind::Ingest]
-    } else {
-        &[KgToolKind::Record]
-    }
-}
-
-fn kg_prompt_notice(
-    role: &str,
-    kg_configured: bool,
-    admitted_backend: bool,
-) -> Option<&'static str> {
-    if !has_kg_slot(role) {
-        None
-    } else if !kg_configured {
-        Some(
-            "<RUNTIME_TOOL_AVAILABILITY>KG context, kg_record, and kg_ingest are unavailable because Neo4j is unavailable. Do not claim that graph observations were saved.</RUNTIME_TOOL_AVAILABILITY>",
-        )
-    } else if !admitted_backend {
-        Some(
-            "<RUNTIME_TOOL_AVAILABILITY>kg_record is available. kg_ingest is unavailable because no admitted OpenShell workspace backend is configured. Do not claim that scanner artifacts were ingested.</RUNTIME_TOOL_AVAILABILITY>",
-        )
-    } else {
-        None
-    }
-}
-
-fn kg_graph_services() -> Result<Option<Arc<KgGraphServices>>, String> {
-    let configured = [
-        "DECEPTICON_NEO4J_URI",
-        "DECEPTICON_NEO4J_USER",
-        "DECEPTICON_NEO4J_PASSWORD",
-        "DECEPTICON_NEO4J_DATABASE",
-    ]
-    .iter()
-    .any(|name| std::env::var_os(name).is_some());
-    if !configured {
-        return Ok(None);
-    }
-    tokio::task::block_in_place(|| {
-        tokio::runtime::Handle::current().block_on(async {
-            let writer = Arc::new(Neo4jObservationStore::from_env().await?);
-            let context = Arc::new(KgContextMiddleware::from_env().await?);
-            Ok(Some(Arc::new(KgGraphServices { context, writer })))
-        })
-    })
-}
-
-fn optional_kg<T>(result: Result<Option<T>, String>) -> Option<T> {
-    match result {
-        Ok(kg) => kg,
-        Err(error) => {
-            let reason = match error.as_str() {
-                "missing required DECEPTICON_NEO4J_URI" => "DECEPTICON_NEO4J_URI is missing",
-                "missing required DECEPTICON_NEO4J_USER" => "DECEPTICON_NEO4J_USER is missing",
-                "missing required DECEPTICON_NEO4J_PASSWORD" => {
-                    "DECEPTICON_NEO4J_PASSWORD is missing"
-                }
-                _ => "Neo4j initialization failed",
-            };
-            eprintln!("KG slot skipped: {reason}");
-            None
-        }
-    }
-}
-
-#[derive(Clone)]
-struct BudgetEnvironment {
-    limits: BudgetLimits,
-    proxy: Option<Arc<ProxyBudgetClient>>,
-}
-
-impl BudgetEnvironment {
-    fn new(model_base_url: &str, key_file: &str) -> Result<Self, String> {
-        let limits = BudgetLimits::from_env();
-        let proxy = limits
-            .enabled()
-            .then(|| ProxyBudgetClient::new(model_base_url, key_file.into()))
-            .transpose()?;
-        Ok(Self { limits, proxy })
-    }
-
-    fn for_role(
-        &self,
-        role: &str,
-        primary: String,
-        default_fallbacks: Vec<String>,
-    ) -> Option<MiddlewareRef> {
-        self.proxy.as_ref().map(|proxy| {
-            Arc::new(BudgetMiddleware::new(
-                self.limits,
-                role.into(),
-                primary,
-                default_fallbacks,
-                proxy.spend_reader(),
-                proxy.pricing_verifier(),
-            )) as MiddlewareRef
-        })
-    }
-}
-
-fn role_model(
-    assignments: &BTreeMap<String, RoleModelAssignment>,
-    template: &OpenAiConfig,
-    role: &str,
-) -> Result<
-    (
-        Arc<ChatOpenAi>,
-        ModelInfo,
-        OpenAiConfig,
-        RoleModelAssignment,
-    ),
-    String,
-> {
-    let assignment = assignments
-        .get(role)
-        .ok_or_else(|| format!("no model assignment for role {role}"))?
-        .clone();
-    let mut config = template.clone();
-    config.model = assignment.primary.clone();
-    config.temperature = Some(assignment.temperature);
-    let (model, info) = decepticon_quantum_runtime::model_override::instantiate_openai(
-        &config,
-        &assignment.primary,
-    )
-    .map_err(|error| error.to_string())?;
-    let model = Arc::new(model);
-    Ok((model, info, config, assignment))
-}
 
 struct OpenShellGraphTools {
     backend: BackendRef,
@@ -211,149 +37,11 @@ struct OpenShellGraphTools {
     verification: ToolRef,
     browser: Vec<ToolRef>,
     notification: MiddlewareRef,
+    binding: Arc<LocalBindingResolver>,
 }
 
-impl SpecialistEnvironment {
-    fn build(&self, name: &str) -> Result<Graph, Fail> {
-        self.build_with_mode(name, false)
-    }
-
-    fn build_delegated(&self, name: &str) -> Result<Graph, Fail> {
-        self.build_with_mode(name, true)
-    }
-
-    fn build_with_mode(&self, name: &str, delegated: bool) -> Result<Graph, Fail> {
-        let role = roles::graph_role(name);
-        let (model, model_info, model_config, assignment) =
-            role_model(&self.assignments, &self.model_template, role)
-                .map_err(|error| Fail::Py("ValueError", error))?;
-        let has_bash = roles::has_bash(name) && !self.bash_tools.is_empty();
-        let mut specialist_prompt = prompt::render_at(
-            name,
-            has_bash,
-            chrono::Utc::now(),
-            &self.language,
-            &assignment.primary,
-            claude_compat_enabled(),
-        )
-        .map_err(|error| Fail::Py("ValueError", error))?;
-
-        if let Some(notice) =
-            kg_prompt_notice(role, self.kg.is_some(), self.admitted_backend.is_some())
-        {
-            specialist_prompt.push_str("\n\n");
-            specialist_prompt.push_str(notice);
-        }
-        let mut tools = Vec::new();
-        if roles::has_workspace_verification(name) {
-            tools.extend(self.verification_tool.clone());
-        }
-        tools.extend(roles::tools_for_role(
-            name,
-            &self.bash_tools,
-            &self.web_tools,
-            &self.browser_tools,
-            &self.backend,
-        ));
-        let kg_context = if let Some(kg) = &self.kg {
-            let manifest = kg_tool_manifest(role, true, self.admitted_backend.is_some());
-            for kind in manifest {
-                let tool = match kind {
-                    KgToolKind::Record => kg_record::neo4j_tool(kg.writer.clone(), role.to_owned()),
-                    KgToolKind::Ingest => kg_ingest_tool::neo4j_tool(
-                        self.admitted_backend
-                            .clone()
-                            .expect("ingest manifest requires admitted backend"),
-                        kg.writer.clone(),
-                        role.to_owned(),
-                    ),
-                }
-                .map_err(|error| Fail::Py("ValueError", error))?;
-                tools.push(tool);
-            }
-            if manifest.is_empty() {
-                None
-            } else {
-                Some(kg.context.clone())
-            }
-        } else {
-            None
-        };
-
-        let budget = self.budget.for_role(
-            role,
-            assignment.primary.clone(),
-            assignment.fallbacks.clone(),
-        );
-
-        let options = AgentBuild {
-            model,
-            role: role.into(),
-            system_prompt: specialist_prompt,
-            backend: self.backend.clone(),
-            subagents: vec![],
-            tools,
-            model_info,
-            step_budget: roles::default_step_budget(name),
-            budget,
-            sandbox_notification: if name == "detector" {
-                None
-            } else {
-                self.sandbox_notification.clone()
-            },
-            model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                role.into(),
-                model_config.clone(),
-            ))),
-            run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                role.into(),
-                model_config,
-                assignment.fallbacks,
-            ))),
-        };
-        if delegated {
-            build_delegated_agent_with_kg(options, name, kg_context)
-        } else {
-            build_agent_with_kg(options, kg_context)
-        }
-    }
-}
-
-fn claude_compat_enabled() -> bool {
-    !std::env::var("DECEPTICON_CLAUDE4_COMPAT")
-        .ok()
-        .is_some_and(|value| {
-            matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "0" | "false" | "off" | "no"
-            )
-        })
-}
-
-fn system_prompt(model_name: &str) -> Result<String, String> {
-    if let Some(path) = std::env::var("DECEPTICON_QUANTUM_PROMPT_FILE")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-    {
-        return std::fs::read_to_string(&path)
-            .map_err(|error| format!("cannot read {path}: {error}"));
-    }
-    let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
-    prompt::render_at(
-        "decepticon",
-        false,
-        chrono::Utc::now(),
-        &language,
-        model_name,
-        claude_compat_enabled(),
-    )
-}
-
-fn required(name: &str) -> Result<String, String> {
-    std::env::var(name)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| format!("{name} must be set"))
+fn development_state_backend() -> BackendRef {
+    Arc::new(EngagementBackend::development_state())
 }
 
 fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
@@ -421,7 +109,8 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
             &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
         ),
 
-        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver)),
+        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver.clone())),
+        binding: resolver,
     }))
 }
 
@@ -436,40 +125,29 @@ fn main() {
             step_budget::effective_recursion_limit(step_limit).to_string(),
         );
     }
-    quantum_agent_api::launch::main_with(|setup: &mut Setup| {
-        let base_url = required("DECEPTICON_QUANTUM_MODEL_BASE_URL")?;
-        let key_file = required("DECEPTICON_QUANTUM_MODEL_KEY_FILE")?;
-        if std::fs::read_to_string(&key_file)
-            .ok()
-            .is_none_or(|key| key.trim().is_empty())
-        {
-            return Err(format!(
-                "DECEPTICON_QUANTUM_MODEL_KEY_FILE is missing, unreadable or empty: {key_file}"
-            ));
-        }
-        if [
-            "DECEPTICON_FORCED_MODEL",
-            "DECEPTICON_DESKTOP_MODEL",
-            "DECEPTICON_QUANTUM_MODEL",
-        ]
-        .iter()
-        .all(|key| {
-            std::env::var(key)
-                .ok()
-                .is_none_or(|model| model.trim().is_empty())
-        }) && std::env::var("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE").as_deref() != Ok("litellm")
-        {
-            return Err("role profile aliases require DECEPTICON_QUANTUM_MODEL_ROUTE_MODE=litellm with a LiteLLM proxy endpoint and registered routes".into());
-        }
-        let assignments =
-            Arc::new(RoleModelCatalog::builtin().resolve(&|key| std::env::var(key).ok())?);
+    let healthcheck = std::env::args().nth(1).as_deref() == Some("healthcheck");
+    let route = (|| {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| "model route runtime is unavailable".to_owned())?;
+        runtime.block_on(model_route::resolve(
+            &|key| std::env::var(key).ok(),
+            healthcheck,
+        ))
+    })();
+    quantum_agent_api::launch::main_with(move |setup: &mut Setup| {
+        let selected = selected_runtime_bundles()?;
+        let route = route?;
+        let base_url = route.base_url;
+        let key_file = route.key_file;
+        let assignments = Arc::new(route.assignments);
         let budget = BudgetEnvironment::new(&base_url, &key_file)?;
         let template = OpenAiConfig::new(base_url, "unused-template-model").api_key_file(key_file);
         let (model, model_info, model_config, coordinator_assignment) =
             role_model(&assignments, &template, "decepticon")?;
         let prompt = system_prompt(&coordinator_assignment.primary)?;
         let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
-
         #[cfg(unix)]
         let opscontrol = OpsClient::from_env()
             .map_err(|error| format!("cannot configure opscontrol socket: {error}"))?;
@@ -477,47 +155,57 @@ fn main() {
         let opscontrol = opscontrol.map(Arc::new);
         let (
             backend,
-            admitted_backend,
             specialist_bash_tools,
             specialist_web_tools,
             verification_tool,
             specialist_browser_tools,
             sandbox_notification,
+            scanner_binding,
         ) = openshell_graph_tools()?
             .map(|tools| {
                 (
-                    tools.backend.clone(),
-                    Some(tools.backend),
+                    GraphBackend::Admitted(tools.backend),
                     tools.bash,
                     tools.web,
                     Some(tools.verification),
                     tools.browser,
                     Some(tools.notification),
+                    Some(tools.binding),
                 )
             })
             .unwrap_or_else(|| {
                 (
-                    Arc::new(StateBackend),
-                    None,
+                    GraphBackend::Development(development_state_backend()),
                     Vec::new(),
                     Vec::new(),
                     None,
                     Vec::new(),
+                    None,
                     None,
                 )
             });
+        let selected = selected.require_admitted_plugins(scanner_binding.is_some())?;
+        let intake_model = model.clone();
+        let intake_model_info = model_info.clone();
+        setup.graph(intake::GRAPH_ID, move || {
+            intake::build_intake_agent(intake_model.clone(), intake_model_info.clone())
+        })?;
+        setup.describe(
+            intake::GRAPH_ID,
+            "Decepticon engagement intake without execution tools",
+        );
         let kg = optional_kg(kg_graph_services());
         let specialist_environment = SpecialistEnvironment {
             assignments: assignments.clone(),
             model_template: template.clone(),
             language: language.clone(),
-            backend: backend.clone(),
-            admitted_backend,
+            backend,
             bash_tools: specialist_bash_tools,
             web_tools: specialist_web_tools,
             verification_tool,
             browser_tools: specialist_browser_tools,
             sandbox_notification: sandbox_notification.clone(),
+            scanner_binding,
             kg,
             budget: budget.clone(),
         };
@@ -579,27 +267,24 @@ fn main() {
                 build_agent(options)
             }
         };
-        let autohunt_graph = planning_graph.clone();
-        setup.graph("soundwave", move || planning_graph("soundwave"))?;
-        setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
         let roster = roles::builtin_roster();
-        for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
-            let graph_id = spec.name.clone();
-            let role_name = graph_id.clone();
-            let environment = specialist_environment.clone();
-            setup.graph(&graph_id, move || environment.build(&role_name))?;
-            setup.describe(&graph_id, &spec.description);
-        }
-        #[cfg(unix)]
-        let ops_notification = opscontrol.as_ref().map(|client| {
-            Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
-        });
-        #[cfg(not(unix))]
-        let ops_notification: Option<MiddlewareRef> = None;
-        setup.graph("decepticon", move || {
-            let subagents = roles::compile_standard_subagents(|spec| {
-                specialist_environment.build_delegated(&spec.name)
-            })?;
+        if selected.standard {
+            let autohunt_graph = planning_graph.clone();
+            setup.graph("soundwave", move || planning_graph("soundwave"))?;
+            setup.graph("autohunt", move || autohunt_graph("autohunt"))?;
+            for spec in roles::for_parent(&roster.specs, "decepticon", &["standard"]) {
+                let graph_id = spec.name.clone();
+                let role_name = graph_id.clone();
+                let environment = specialist_environment.clone();
+                setup.graph(&graph_id, move || environment.build(&role_name))?;
+                setup.describe(&graph_id, &spec.description);
+            }
+            #[cfg(unix)]
+            let ops_notification = opscontrol.as_ref().map(|client| {
+                Arc::new(OpsNotificationMiddleware::new(client.clone())) as MiddlewareRef
+            });
+            #[cfg(not(unix))]
+            let ops_notification: Option<MiddlewareRef> = None;
             #[cfg(unix)]
             let ops_tools = opscontrol
                 .as_ref()
@@ -607,39 +292,30 @@ fn main() {
                 .unwrap_or_default();
             #[cfg(not(unix))]
             let ops_tools = Vec::new();
-            let mut coordinator_tools =
-                decepticon_quantum_runtime::attack_lookup::tools_for_role("decepticon");
-            coordinator_tools.extend(ops_tools);
-            let coordinator_budget = budget.for_role(
-                "decepticon",
-                coordinator_assignment.primary.clone(),
-                coordinator_assignment.fallbacks.clone(),
-            );
-            build_agent_with_ops(
-                AgentBuild {
-                    model: model.clone(),
-                    role: "decepticon".into(),
-                    system_prompt: prompt.clone(),
-                    backend: backend.clone(),
-                    subagents,
-                    tools: coordinator_tools,
-                    model_info: model_info.clone(),
-                    step_budget: Some(step_limit),
-                    budget: coordinator_budget,
-                    sandbox_notification: sandbox_notification.clone(),
-                    model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                        "decepticon".into(),
-                        model_config.clone(),
-                    ))),
-                    run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                        "decepticon".into(),
-                        model_config.clone(),
-                        coordinator_assignment.fallbacks.clone(),
-                    ))),
-                },
-                ops_notification.clone(),
-            )
-        })?;
+            let coordinator = CoordinatorEnvironment {
+                specialists: specialist_environment.clone(),
+                model,
+                model_info,
+                model_config,
+                assignment: coordinator_assignment,
+                prompt,
+                step_limit,
+                ops_tools,
+                ops_notification,
+            };
+            setup.graph("decepticon", move || coordinator.build())?;
+        }
+        if selected.plugins {
+            for spec in roles::for_parent(&roster.specs, "vulnresearch", &["plugins"]) {
+                let graph_id = spec.name.clone();
+                let role_name = graph_id.clone();
+                let environment = specialist_environment.clone();
+                setup.graph(&graph_id, move || environment.build(&role_name))?;
+                setup.describe(&graph_id, &spec.description);
+            }
+            let environment = specialist_environment.clone();
+            setup.graph("vulnresearch", move || environment.build_vulnresearch())?;
+        }
         setup.routes(operator_api::routes(setup.graphs.ids()));
         Ok(())
     });
@@ -647,7 +323,205 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, optional_kg};
+    use super::development_state_backend;
+    use decepticon_quantum_runtime::execution_graph::{
+        KgToolKind, has_kg_slot, kg_prompt_notice, kg_tool_manifest, optional_kg,
+    };
+    use quantum_agent_harness::backends::BackendCx;
+    use quantum_agent_harness::prelude::{BackendRef, StateBackend};
+    use serde_json::json;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn development_state_files_are_scoped_to_each_work() {
+        let backend = development_state_backend();
+        let mut first = BackendCx::new(&json!({"workspace_path": "/workspace/run-a"}), None, None);
+        let written = backend
+            .write(&mut first, "/workspace/plan/note.txt", "first")
+            .await;
+        assert!(written.error.is_none());
+        assert_eq!(written.path.as_deref(), Some("/workspace/plan/note.txt"));
+        let first_key = first
+            .pending
+            .keys()
+            .find(|key| key.ends_with("/plan/note.txt"))
+            .expect("first work file key")
+            .clone();
+        assert!(first_key.starts_with("/workspace/.decepticon-dev-state/"));
+        assert!(!first.pending.contains_key("/workspace/plan/note.txt"));
+
+        let mut second = BackendCx::new(
+            &json!({"workspace_path": "/workspace/run-b", "files": first.pending}),
+            None,
+            None,
+        );
+        let other = backend
+            .read(&mut second, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("second work read");
+        assert!(other.content.is_none());
+        assert!(other.error.is_some());
+        assert!(
+            backend
+                .write(&mut second, "/workspace/plan/note.txt", "second")
+                .await
+                .error
+                .is_none()
+        );
+        let second_key = second
+            .pending
+            .keys()
+            .find(|key| key.ends_with("/plan/note.txt"))
+            .expect("second work file key")
+            .clone();
+        assert!(second_key.starts_with("/workspace/.decepticon-dev-state/"));
+        assert_ne!(first_key, second_key);
+        let own = backend
+            .read(&mut second, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("own read");
+        assert_eq!(own.content.as_deref(), Some("second"));
+        assert!(second.files.contains_key(&first_key));
+        assert!(second.files.contains_key(&second_key));
+        let mut resumed_first = BackendCx::new(
+            &json!({"workspace_path": "/workspace/run-a", "files": second.files}),
+            None,
+            None,
+        );
+        let original = backend
+            .read(&mut resumed_first, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("resumed first read");
+        assert_eq!(original.content.as_deref(), Some("first"));
+        let listing = backend
+            .ls(&mut resumed_first, "/workspace/plan")
+            .await
+            .expect("first listing");
+        assert!(listing.error.is_none());
+        let entries = listing.entries.expect("first plan entries");
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.path == "/workspace/plan/note.txt")
+        );
+        assert!(entries.iter().all(|entry| {
+            entry.path.starts_with("/workspace/plan/") && !entry.path.contains("/workspace/run-b/")
+        }));
+    }
+
+    #[tokio::test]
+    async fn development_state_does_not_claim_legacy_unscoped_files() {
+        let backend = development_state_backend();
+        let raw: BackendRef = Arc::new(StateBackend);
+        let mut old = BackendCx::new(&json!({"workspace_path": "/workspace/run-a"}), None, None);
+        let written = raw
+            .write(&mut old, "/workspace/plan/old.txt", "legacy")
+            .await;
+        assert!(written.error.is_none());
+        assert!(old.pending.contains_key("/workspace/plan/old.txt"));
+        let mut cx = BackendCx::new(
+            &json!({"workspace_path": "/workspace/run-a", "files": old.pending}),
+            None,
+            None,
+        );
+        let read = backend
+            .read(&mut cx, "/workspace/plan/old.txt", 0, 2000)
+            .await
+            .expect("legacy read");
+        assert!(read.content.is_none());
+        assert!(read.error.is_some());
+    }
+
+    #[tokio::test]
+    async fn development_state_parent_work_cannot_read_nested_work() {
+        let backend = development_state_backend();
+        let mut child = BackendCx::new(&json!({"workspace_path": "/workspace/a/b"}), None, None);
+        assert!(
+            backend
+                .write(&mut child, "/workspace/plan/secret.txt", "child")
+                .await
+                .error
+                .is_none()
+        );
+        let mut parent = BackendCx::new(
+            &json!({"workspace_path": "/workspace/a", "files": child.pending}),
+            None,
+            None,
+        );
+        let read = backend
+            .read(&mut parent, "/workspace/b/plan/secret.txt", 0, 2000)
+            .await
+            .expect("parent read");
+        assert!(
+            read.content.is_none(),
+            "parent read a nested work's content"
+        );
+        assert!(read.error.is_some());
+        let child_key = child
+            .files
+            .keys()
+            .find(|key| key.ends_with("/plan/secret.txt"))
+            .expect("child storage key")
+            .clone();
+        let direct_probe = backend
+            .read(&mut parent, &child_key, 0, 2000)
+            .await
+            .expect("direct storage key probe");
+        assert!(direct_probe.content.is_none());
+        assert!(direct_probe.error.is_some());
+    }
+
+    #[tokio::test]
+    async fn development_state_shared_root_cannot_read_nested_work() {
+        let backend = development_state_backend();
+        let mut child = BackendCx::new(&json!({"workspace_path": "/workspace/a"}), None, None);
+        assert!(
+            backend
+                .write(&mut child, "/workspace/plan/secret.txt", "child")
+                .await
+                .error
+                .is_none()
+        );
+        let mut root = BackendCx::new(
+            &json!({"workspace_path": "/workspace", "files": child.pending}),
+            None,
+            None,
+        );
+        let read = backend
+            .read(&mut root, "/workspace/a/plan/secret.txt", 0, 2000)
+            .await
+            .expect("root read");
+        assert!(read.content.is_none(), "root read a nested work's content");
+        assert!(read.error.is_some());
+    }
+
+    #[tokio::test]
+    async fn development_state_rejects_missing_work_identity() {
+        let backend = development_state_backend();
+        let mut cx = BackendCx::new(&json!({}), None, None);
+        let written = backend
+            .write(&mut cx, "/workspace/plan/note.txt", "unbound")
+            .await;
+        assert!(
+            written
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("No engagement workspace")
+        );
+        assert!(cx.pending.is_empty());
+        let read = backend
+            .read(&mut cx, "/workspace/plan/note.txt", 0, 2000)
+            .await
+            .expect("unbound read");
+        assert!(read.content.is_none());
+        assert!(
+            read.error
+                .as_deref()
+                .unwrap()
+                .contains("No engagement workspace")
+        );
+    }
 
     #[test]
     fn only_standard_kg_roles_receive_the_slot() {

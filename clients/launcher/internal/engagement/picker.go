@@ -632,7 +632,7 @@ func ResolveExistingAt(home, slug, documentRoot string) (Choice, error) {
 		return Choice{}, fmt.Errorf("engagement %q is not a regular directory", slug)
 	}
 	summary := readScopeSummary(dir)
-	return Choice{AssistantID: AssistantDecepticon, Engagement: slug, WorkspacePath: dir, Mode: "red", Target: summary.Target, AuthorizationConfirmed: summary.Target != ""}, nil
+	return Choice{AssistantID: AssistantDecepticon, Engagement: slug, WorkspacePath: dir, Mode: "red", Target: summary.Target, AuthorizationConfirmed: summary.Enforced && summary.Target != ""}, nil
 }
 
 func choiceForEngagement(home, slug string) Choice {
@@ -644,7 +644,7 @@ func choiceForEngagement(home, slug string) Choice {
 		WorkspacePath:          workspace,
 		Mode:                   "red",
 		Target:                 summary.Target,
-		AuthorizationConfirmed: summary.Target != "",
+		AuthorizationConfirmed: summary.Enforced && summary.Target != "",
 	}
 }
 
