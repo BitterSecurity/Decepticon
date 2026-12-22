@@ -805,5 +805,39 @@ by the test harness left zero owned OpenShell resources. The exact ignored test 
 existing non-live reconciliation suite passed 7/7 with five live gates explicitly ignored, and
 focused Clippy with warnings denied, rustfmt, and `git diff --check` passed.
 
-Native Windows, independent correctness and final no-comments reviews, Entire publication, ready
-PR, and guarded merge remain open.
+## Native Windows qualification checkpoint
+
+The shared native target was
+`C:\Users\catow\AppData\Local\decepticon-quantum-target` with Rust/Cargo 1.100.1.
+The production composition gate passed 5/5. The invocation owner passed 18/18, durable run,
+migration, cancellation, acknowledgement-loss, reopen, and real-graph cases passed 66/66, the
+Windows private-path/ACL/hard-link suite passed 5/5, and non-live execution reconciliation passed
+7/7 with three OpenShell live gates explicitly ignored on Windows. All-target native Windows
+Clippy with `-D warnings` passed.
+
+The first reconciliation link failed with `LNK1318 FILE_SYSTEM(3)` after the package-per-target
+test build reduced C: from 5,845,188,608 bytes free to 111,362,048 bytes. It was not treated as a
+code failure. Under both build and cleanup locks, the recovery removed only generated incremental
+compiler state, an incomplete link directory, and package-binary side effects that had retained
+same-target replacement generations. Source, shared dependencies, and the current verified test
+artifacts remained. The exact retry used `CARGO_INCREMENTAL=0`, passed 7/7, and the same setting
+kept the native Clippy gate bounded. The cleanup and byte measurements are recorded in
+`~/.local/state/storage-maintenance/decepticon-unit8-windows-cleanup-20261222.md`.
+
+Retained evidence artifacts are:
+
+- Unit 8 test library `5867cfe8704e94e7`, SHA-256
+  `9E11747F2CA8CA93EC8D5B4965C700151B00F94EB1F2A42749C0A08126136D7A`.
+- Windows private-path test `cad98b5c01bdf088`, SHA-256
+  `F3751279A471824927B8819E8CC5874AF860B825FAC7F6F57A1C05788DAE4D87`.
+- Reconciliation test `725c0e4301107526`, SHA-256
+  `6DBC51E742E5E7CC9D68150209B25A57B93EB0F06E9A54DFE959A0766F0B5399`.
+
+Post-Clippy C: readback was 6,996,045,824 bytes free. Two unrelated tracked skill-file
+deletions appeared while native verification was running. Their deletion diff is preserved in
+stash `8d4d07d5a184ffb9abbaf480edf62125e658f924`; no Rust build or build-script deletion path was
+found, and both files were restored from the exact HEAD before publication work continued. The
+deletions are excluded from this unit.
+
+Independent correctness and final no-comments reviews, Entire publication, the ready PR, guarded
+merge, mechanical history PR, and fresh-main verification remain open.
