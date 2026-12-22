@@ -199,6 +199,28 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.budgetUsage).toEqual({ spent: 0.5, cap: 1, pct: 50 });
   });
 
+  it("exposes per-model token totals and counts a replayed message id once", async () => {
+    const stream = mockState.client!.runs.stream as Mock;
+    const first = { id: "ai-1", type: "ai", content: "one", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } } };
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [
+        first,
+        { ...first },
+        { id: "ai-2", type: "ai", content: "two", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: 50, completion_tokens: 10, total_tokens: 60 } } },
+      ] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage).toEqual({
+      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180 }],
+      promptTokens: 150,
+      completionTokens: 30,
+      totalTokens: 180,
+    });
+  });
+
   it("disconnects the client stream without cancelling server work when the CLI unmounts", async () => {
     // Given an attached stream
     const client = mockState.client;

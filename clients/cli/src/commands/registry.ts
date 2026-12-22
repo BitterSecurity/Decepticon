@@ -14,6 +14,7 @@ import quit from "./quit.js";
 import { terminalCommands } from "./terminal.js";
 import resume from "./resume.js";
 import model from "./model.js";
+import cost from "./cost.js";
 import plugins from "./plugins.js";
 import agent from "./agent.js";
 import blue from "./blue.js";
@@ -22,7 +23,7 @@ import { scope } from "./scope.js";
 import { convenienceCommands } from "./convenience.js";
 
 /** All registered commands. Add new commands here. */
-const COMMANDS: Command[] = [help, clear, file, quit, resume, model, plugins, mode, scope, agent, blue, ...localCommands, ...convenienceCommands, ...terminalCommands];
+const COMMANDS: Command[] = [help, clear, file, quit, resume, model, cost, plugins, mode, scope, agent, blue, ...localCommands, ...convenienceCommands, ...terminalCommands];
 
 /** Get all registered commands. */
 export function getCommands(): Command[] {
