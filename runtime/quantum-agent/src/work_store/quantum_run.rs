@@ -3140,8 +3140,10 @@ mod tests {
         serde::Typed,
     };
     use quantum_agent_harness::prelude::{
-        GenericFakeChatModel, Input, ModelInfo, RunOpts, StateBackend, messages,
+        ChatModel, Fail, GenericFakeChatModel, Input, ModelInfo, RunOpts, StateBackend, messages,
     };
+    use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+    use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
     use std::{collections::BTreeMap, future::Future, pin::Pin, task::Poll};
 
     struct Fixture {
@@ -3149,6 +3151,32 @@ mod tests {
         store: WorkStore,
         authorization: BoundSandboxAuthorization,
         graph: RunGraphPin,
+    }
+
+    struct FailingChatModel;
+
+    impl ChatModel for FailingChatModel {
+        fn invoke(&self, _request: ModelRequest) -> BoxFut<std::result::Result<Value, Fail>> {
+            Box::pin(async { Err(Fail::Py("RuntimeError", "expected graph failure".into())) })
+        }
+    }
+
+    fn real_graph(model: std::sync::Arc<dyn ChatModel>) -> quantum_agent_harness::prelude::Graph {
+        build_agent(AgentBuild {
+            model,
+            role: "decepticon".into(),
+            system_prompt: "Quiescent saver test".into(),
+            backend: std::sync::Arc::new(StateBackend),
+            subagents: vec![],
+            tools: vec![],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap()
     }
 
     async fn fixture() -> Fixture {
@@ -3643,21 +3671,9 @@ mod tests {
             .await
             .unwrap();
         let (active, dispatch) = active_start_saver(&fixture, &run, b"real-graph").await;
-        let graph = build_agent(AgentBuild {
-            model: std::sync::Arc::new(GenericFakeChatModel::new([json!("ready")])),
-            role: "decepticon".into(),
-            system_prompt: "Quiescent saver test".into(),
-            backend: std::sync::Arc::new(StateBackend),
-            subagents: vec![],
-            tools: vec![],
-            model_info: ModelInfo::default(),
-            step_budget: None,
-            budget: None,
-            sandbox_notification: None,
-            model_override: None,
-            run_controls: None,
-        })
-        .unwrap();
+        let graph = real_graph(std::sync::Arc::new(GenericFakeChatModel::new([json!(
+            "ready"
+        )])));
         let invocation = active
             .invoke_compiled(
                 std::sync::Arc::new(graph),
@@ -3697,6 +3713,89 @@ mod tests {
             super::super::quantum_saver::SealedQuantumInvocation::Checkpointed(_)
         ));
         assert!(seal.finish().is_err(), "sealed authority extracts once");
+    }
+
+    #[tokio::test]
+    async fn clean_graph_error_still_closes_to_a_quiescent_saver() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, _dispatch) = active_start_saver(&fixture, &run, b"failing-graph").await;
+        let invocation = active
+            .invoke_compiled(
+                std::sync::Arc::new(real_graph(std::sync::Arc::new(FailingChatModel))),
+                Input::Value(json!({"messages": [messages::human("fail", None)]})),
+                RunOpts::default(),
+                |_| {},
+            )
+            .await;
+
+        assert!(invocation.graph.is_err());
+        assert!(
+            invocation.saver.is_ok(),
+            "a clean flushed graph error retains quiescent saver authority"
+        );
+    }
+
+    #[tokio::test]
+    async fn invocation_seal_rejects_a_stop_marker_with_conflicting_commit_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let (active, dispatch) = active_start_saver(&fixture, &run, b"stop-authority").await;
+        let invocation = active
+            .invoke_compiled(
+                std::sync::Arc::new(real_graph(std::sync::Arc::new(GenericFakeChatModel::new(
+                    [json!("ready")],
+                )))),
+                Input::Value(json!({"messages": [messages::human("hello", None)]})),
+                RunOpts::default(),
+                |_| {},
+            )
+            .await;
+        let quiescent = invocation.saver.unwrap();
+        let dispatch = match commit_observation(
+            &fixture.store,
+            dispatch,
+            DurableQuantumObservation::GraphStopped {
+                outcome: DurableGraphOutcome::Completed,
+            },
+        )
+        .await
+        .unwrap()
+        {
+            ObservationCommitResolution::Recorded(dispatch) => dispatch,
+            other => panic!("graph stop was not recorded: {other:?}"),
+        };
+        allow_observation_commit_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_observation_commits SET request_sha256 = ? \
+             WHERE run_id = ? AND event_sequence = 3",
+        )
+        .bind("ab".repeat(32))
+        .bind(run.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        restore_observation_commit_immutability(&fixture.store).await;
+        let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
+            quiescent, dispatch, 3,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            fixture
+                .store
+                .commit_quantum_invocation_seal(&mut seal)
+                .await,
+            Err(QuantumRunError::CheckpointConflict)
+        ));
     }
 
     #[tokio::test]
