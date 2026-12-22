@@ -20,8 +20,9 @@ def _command_with_exit_marker(command: str, marker: str) -> str:
 
 
 class HarborSandboxAdapter:
-    def __init__(self, environment: BaseEnvironment) -> None:
+    def __init__(self, environment: BaseEnvironment, benchmark: str = "terminal-bench-2.1") -> None:
         self._environment = environment
+        self._benchmark = benchmark
         self._sessions: dict[str, TmuxSession] = {}
         self._background_markers: dict[str, str] = {}
         self._jobs = BackgroundJobTracker()
@@ -55,7 +56,7 @@ class HarborSandboxAdapter:
 
     @property
     def _environment_env(self) -> dict[str, str]:
-        return {"DECEPTICON_BENCHMARK": "terminal-bench-2.1"}
+        return {"DECEPTICON_BENCHMARK": self._benchmark}
 
     async def execute_tmux_async(
         self,
