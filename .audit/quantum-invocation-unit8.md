@@ -279,6 +279,16 @@ key sequence and compiled graph while the request still crosses the actual share
 `QuantumInvoker`, `WorkStore` and durable readback. The separate live OpenShell gate proves the
 production backend implementation and exact second-binding behavior.
 
+Strengthened RED commit `c650f620` applies that boundary. Its five cases create an approved Work
+and exact sandbox binding in the real `WorkStore`, submit through the authenticated HTTP and local
+Axum routers, use the actual `QuantumInvoker`, and read the durable run and redacted event page
+back. A scripted private backend supplies only the two authorization keys and compiled graph. It
+cannot bypass the invoker, store, route or terminal transitions. A changed second key rejects before
+catalog resolution, and an unsupported pin is persisted, reopened and rejected by an actual route
+dispatch with no model effect. The focused compile reaches these fixtures and fails only because the
+production graph manifest, runtime observation policy, Work runtime owner and route attachment do
+not exist yet.
+
 ## Live authorization sequence
 
 The durable run is identity evidence, not live authorization. The owner must:
