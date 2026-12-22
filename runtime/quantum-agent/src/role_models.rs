@@ -593,6 +593,18 @@ mod tests {
     }
 
     #[test]
+    fn google_api_accepts_ai_studio_auth_keys() {
+        let catalog: Catalog =
+            serde_json::from_str(include_str!("../role_model_catalog.json")).unwrap();
+        let prefixes = &catalog.methods["google_api"].prefixes;
+        assert!(prefixes.iter().any(|prefix| prefix == "AIza"));
+        assert!(prefixes.iter().any(|prefix| prefix == "AQ."));
+        let auth_key = format!("AQ.{}", "c".repeat(50));
+        assert!(real_key(&auth_key, prefixes));
+        assert!(!real_key(&format!("sk-{}", "c".repeat(40)), prefixes));
+    }
+
+    #[test]
     fn proxy_inventory_selects_profile_without_provider_secrets() {
         let routes = [
             "anthropic/claude-opus-4-8",

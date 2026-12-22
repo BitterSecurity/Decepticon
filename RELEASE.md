@@ -41,6 +41,12 @@ versions; do not make unrelated version-bump commits. The three PyPI packages
 (`decepticon-core`, `decepticon`, `decepticon-sdk`) ship in lockstep with the OSS
 launcher and versioned images; sibling dependency pins are stamped by CI.
 
+From 2.3.0 on, publication also requires the keyless Sigstore bundles
+`checksums.txt.bundle`, `config-checksums.txt.bundle`, and
+`agent-skill-checksums.txt.bundle` on the release. The installer refuses a
+2.3.0+ tag that does not publish them. Do not tag 2.3.0 until those signing
+steps have succeeded on the candidate.
+
 Select an exact merged `main` SHA and record it. A tag is immutable: never delete,
 move or reuse it, and never overwrite a published version's binaries, packages or
 versioned image contents. Code corrections require a new PR and version. A retry

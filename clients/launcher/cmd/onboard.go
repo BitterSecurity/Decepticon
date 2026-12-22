@@ -346,7 +346,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 						huh.NewOption("Anthropic API Key — sk-ant-...", methodAnthropicAPI),
 						huh.NewOption("ChatGPT OAuth     — ChatGPT Pro/Plus/Team subscription via `codex login` (auth/gpt-*)", methodOpenAIOAuth),
 						huh.NewOption("OpenAI API Key    — sk-...", methodOpenAIAPI),
-						huh.NewOption("Google API Key    — AIza... (Gemini)", methodGoogleAPI),
+						huh.NewOption("Google API Key    — AIza... or AQ... (Gemini)", methodGoogleAPI),
 						huh.NewOption("MiniMax API Key   — eyJ...", methodMiniMaxAPI),
 						huh.NewOption("DeepSeek API Key  — sk-...", methodDeepSeekAPI),
 						huh.NewOption("xAI API Key       — xai-... (Grok)", methodXAIAPI),
@@ -445,10 +445,10 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				huh.NewInput().
 					Title("Google (Gemini) API Key").
-					Placeholder("AIza...").
+					Placeholder("AIza... or AQ....").
 					EchoMode(huh.EchoModePassword).
 					Value(&geminiKey).
-					Validate(nonPlaceholder("GEMINI_API_KEY", "paste a real Google AI Studio API key (AIza...)")),
+					Validate(nonPlaceholder("GEMINI_API_KEY", "paste a real Google AI Studio API key (AIza... or AQ....)")),
 			).Title("2 / 5  ·  Google API").
 				WithHideFunc(func() bool { return !contains(methods, methodGoogleAPI) }),
 

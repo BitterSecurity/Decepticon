@@ -118,6 +118,31 @@ jobs:
           # asset instead of erroring.
           gh release upload "${GITHUB_REF_NAME}" config-checksums.txt agent-skill-checksums.txt --clobber
 
+      - name: Install cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+
+      # Keyless signatures over the checksum files. The installer verifies
+      # these bundles before trusting SHA-256. A missing bundle on 2.3.0+
+      # is a failed install, so this step must not be skipped.
+      - name: Sign checksum manifests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signed"
+          gh release download "${GITHUB_REF_NAME}" --pattern checksums.txt --clobber --dir "$RUNNER_TEMP/signed"
+          sign() {
+            cosign sign-blob --yes --bundle "$1.bundle" "$1"
+          }
+          sign "$RUNNER_TEMP/signed/checksums.txt"
+          sign config-checksums.txt
+          sign agent-skill-checksums.txt
+          gh release upload "${GITHUB_REF_NAME}" \
+            "$RUNNER_TEMP/signed/checksums.txt.bundle" \
+            config-checksums.txt.bundle \
+            agent-skill-checksums.txt.bundle \
+            --clobber
+
   # Multi-arch images that build well under QEMU (Python wheels, simple
   # binaries). Sandbox + c2-sliver are split out (docker-heavy) because
   # their Kali base + ~25-package apt layers are too slow under QEMU.

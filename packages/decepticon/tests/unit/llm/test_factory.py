@@ -76,6 +76,13 @@ class TestIsRealKey:
         google_key = "AIzaSyDeadBeefDeadBeefDeadBeefDeadBeef0"
         assert _is_real_key(google_key, AuthMethod.GOOGLE_API) is True
 
+    def test_accepts_gemini_ai_studio_auth_key(self) -> None:
+        # New AI Studio keys start with AQ. and are about 53 characters.
+        auth_key = "AQ." + ("a" * 50)
+        assert _is_real_key(auth_key, AuthMethod.GOOGLE_API) is True
+        assert _is_real_key("AQ.short", AuthMethod.GOOGLE_API) is False
+        assert _is_real_key("sk-" + ("a" * 40), AuthMethod.GOOGLE_API) is False
+
 
 class TestOAuthCredentialsPresent:
     """OAuth detection requires the credential file alongside the boolean.
