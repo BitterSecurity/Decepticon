@@ -1,0 +1,90 @@
+# Quantum saver Unit 7 commit-recovery correction
+
+Status: caller-owned pending-handle architecture accepted for candidate based on `93a4346d`.
+
+## Failed premise
+
+The rejected correction assumed that failure to observe a successful `Transaction::commit` means
+the transaction did not commit. SQLite can commit the transaction while SQLx loses the
+acknowledgement.
+The same premise affects Resume dispatch and the final receipt-plus-manifest attestation commit.
+Returning the pre-commit claim or a bare error after either boundary can therefore discard the only
+authority that matches durable state.
+
+The installed SQLx SQLite 0.9.1 worker confirms the cancellation mechanism in
+`sqlx-sqlite-0.9.1/src/connection/worker.rs`: a successful COMMIT whose acknowledgement receiver is
+gone sets `ignore_next_start_rollback`. A resolver returned only as an error value is insufficient,
+because cancelling the future drops that value before the caller can receive it.
+
+## Required outcomes
+
+- A dispatch transition owns exactly one of a claim, an indeterminate resolution, or a dispatched
+  capability. It never leaves the old claim live beside a returned dispatch capability.
+- Resolution under `BEGIN IMMEDIATE` checks the exact run, attempt, token hash, revision, run state,
+  attempt state, and dispatch event. It returns a claim when storage is still claimed, a fresh unique
+  dispatch capability when storage committed dispatch, or the closed run when recovery already
+  classified the attempt.
+- A resolver read failure returns the same non-clone resolution capability for retry. It does not
+  guess which side of the commit boundary won.
+- An ambiguous attestation commit retains the immutable selection and manifest transcript. A
+  resolver distinguishes no committed rows from an exact atomic receipt and manifest, reopens the
+  official saver, repeats exact decoder readback, locks and compares the raw snapshot, and returns
+  attested authority only after exact replay verification.
+- Missing, partial, foreign, or mismatched durable rows fail closed. Resolution never inserts or
+  repairs rows and never invokes the graph.
+
+## Shape A: consumptive transitions with typed resolvers
+
+`AttemptClaim` is synchronously converted into a non-clone `PendingQuantumDispatch` before the async
+commit starts. The caller owns that handle while the commit future only borrows it mutably. The handle
+enters an indeterminate state before the first await and is exhausted synchronously only after the
+commit future observes success. Cancellation therefore returns control to a caller that still owns
+the resolver. Its resolver consumes the pending handle and returns one of `Claimed(AttemptClaim)`,
+`Dispatched(DispatchedAttempt)`, or `Closed(QuantumRun)`. A failed resolver keeps the same pending
+handle available for retry.
+
+The verified Resume wrapper combines `IndeterminateDispatch` with the prepared verified saver. Its
+resolver first resolves durable dispatch, then either restores the verified claim, activates the
+verified saver with the unique dispatch permit, or returns the closed run.
+
+Attestation follows the same owner pattern. The caller synchronously moves `ActiveQuantumSaver`, the
+dispatch capability, and the selection into a non-clone `PendingQuantumAttestation`. It also closes
+admission to new saver operations before returning. Async quiescence, verification, and commit borrow
+that handle. The handle retains the active or immutable connection-free snapshot across cancellation
+and is exhausted only after exact success. Its resolver accepts any reopened `WorkStore`, reopens the
+official saver from the protected database, repeats decoder and locked raw-snapshot verification, and
+either commits the frozen plan when no rows exist or returns the exact already committed
+`AttestedQuantumCheckpoint`. It preserves the pending handle after resolver failure. Successful
+extraction returns both the dispatch capability and attested checkpoint.
+
+This shape changes transition signatures but adds no schema and makes the compiler enforce one
+owner for each authority.
+
+## Shape B: durable operation-outcome rows
+
+Add dispatch and attestation operation IDs with durable outcome rows. Callers query the operation ID
+after a failed commit. This still needs a typed in-memory authority to reconstruct a claim or dispatch
+permit, adds a schema version and migration, and duplicates state already encoded by the run,
+attempt, receipt, and manifest rows. It also creates another atomicity contract without removing the
+ambiguous COMMIT boundary.
+
+Choose Shape A. Independent architecture review confirmed that cancellation makes a returned error
+object insufficient and that the existing exact rows can resolve every supported state without a
+schema change. An OS process crash still does not reconstruct secret capabilities. Existing startup
+recovery classifies the abandoned claimed or dispatched attempt.
+
+## Failing-first evidence required
+
+1. Persist dispatch but surface an error. The old verified claim must not be returned as definitely
+   pre-dispatch. Resolution must produce one dispatch capability and one active saver.
+2. Cancel the dispatch future after SQLite processes COMMIT but before acknowledgement. The caller
+   must retain the pending handle and resolve one exact dispatch capability.
+3. Fail the first resolution read, then retry the retained resolver and obtain the same exact result.
+4. Persist attestation but surface an error. Resolution through a reopened `WorkStore` must return
+   the exact attested receipt after official decode and raw snapshot verification.
+5. Cancel attestation after SQLite processes the final COMMIT. The caller-owned pending handle must
+   still resolve the exact attested receipt.
+6. Surface an attestation failure before the final commit. Resolution must report absent and must not
+   create receipt or manifest rows.
+7. Tamper with committed receipt, manifest, entry, or raw saver bytes. Resolution must fail closed
+   without returning attested authority.
