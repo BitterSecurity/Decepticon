@@ -5444,6 +5444,69 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn observation_commit_survives_reopen_with_dense_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"observation-commit"),
+                )
+                .await
+                .unwrap(),
+        );
+        let attempt_id = claim.attempt_id.clone();
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let observation = QuantumObservation {
+            kind: "assistant_text".into(),
+            body: json!({"text": "durable"}),
+        };
+        let (payload_json, payload_sha256) = canonical_json(
+            &json!({"kind": observation.kind, "body": observation.body}),
+            MAX_OBSERVATION_BYTES,
+        )
+        .unwrap();
+        fixture
+            .store
+            .append_quantum_observation(
+                dispatch,
+                QuantumObservation {
+                    kind: "assistant_text".into(),
+                    body: json!({"text": "durable"}),
+                },
+            )
+            .await
+            .unwrap();
+
+        let home = fixture._home.path().to_path_buf();
+        drop(fixture.store);
+        let reopened = WorkStore::open(&home).await.unwrap();
+        let rows: Vec<(i64, String, i64, String)> = sqlx::query_as(
+            "SELECT ordinal, request_sha256, event_sequence, decision \
+             FROM quantum_observation_commits WHERE run_id = ? AND attempt_id = ? \
+             ORDER BY ordinal",
+        )
+        .bind(run.id.to_string())
+        .bind(attempt_id.to_string())
+        .fetch_all(&reopened.pool)
+        .await
+        .unwrap();
+
+        assert_eq!(payload_json, r#"{"body":{"text":"durable"},"kind":"assistant_text"}"#);
+        assert_eq!(rows, vec![(1, payload_sha256, 3, "recorded".into())]);
+    }
+
+    #[tokio::test]
     async fn paused_run_without_resume_event_capacity_closes_durably() {
         use crate::work_store::VerifiedResumeClaimDecision;
 
