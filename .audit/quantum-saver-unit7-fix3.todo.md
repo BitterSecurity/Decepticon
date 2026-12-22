@@ -29,4 +29,3 @@ VerifiedResumeAttemptClaim
 The pending handles are non-clone owners. Async commit and resolution borrow them mutably. A failed
 commit or resolver leaves the same handle retryable. A successful extraction exhausts it
 synchronously.
-
