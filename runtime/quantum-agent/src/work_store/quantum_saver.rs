@@ -771,6 +771,20 @@ impl WorkStore {
         if self.home != closed.store.home || dispatch.run_id() != &closed.run.id {
             return Err(QuantumRunError::StaleCapability);
         }
+        {
+            let state = closed.core.state.lock().unwrap();
+            for (namespace, checkpoint_id) in &selection.frontier {
+                let address = RawAddress {
+                    namespace: namespace.clone(),
+                    checkpoint_id: checkpoint_id.clone(),
+                };
+                if !closed.core.selected.contains(&address)
+                    && state.outputs.get(&address) != Some(&OutputState::Committed)
+                {
+                    return Err(QuantumRunError::CheckpointConflict);
+                }
+            }
+        }
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let run = quantum_run::load_run(&mut transaction, dispatch.run_id()).await?;
         quantum_run::validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
@@ -1561,7 +1575,7 @@ impl ProxyCore {
         }
     }
 
-    fn resolve_latest(
+    fn resolve_idless(
         &self,
         namespace: &str,
     ) -> std::result::Result<Option<RawAddress>, SaverError> {
@@ -1649,7 +1663,7 @@ impl BaseCheckpointSaver for ScopedSaverProxy {
                 .transpose()
                 .and_then(|address| match address {
                     Some(address) => Ok(Some(address)),
-                    None => core.resolve_latest(&config.checkpoint_ns),
+                    None => core.resolve_idless(&config.checkpoint_ns),
                 })
         });
         Box::pin(async move {
@@ -1741,6 +1755,12 @@ impl BaseCheckpointSaver for ScopedSaverProxy {
         let prepared = (|| {
             validate_config(&core, &config)?;
             validate_checkpoint(&checkpoint, &metadata, &new_versions)?;
+            if let Some(parent_id) = &config.checkpoint_id {
+                let parent = RawAddress::new(&config.checkpoint_ns, parent_id)?;
+                if core.authorize_exact(&parent)? != OutputState::Committed {
+                    return Err(scope_error("checkpoint parent body is not committed"));
+                }
+            }
             let address = RawAddress::new(&config.checkpoint_ns, &checkpoint.id)?;
             let guard = core.register_put(&address)?;
             let stored_config = CheckpointConfig::new(
