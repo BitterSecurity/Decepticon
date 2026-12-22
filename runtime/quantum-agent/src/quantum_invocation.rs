@@ -75,14 +75,30 @@ fn project_event(event: Event) -> Vec<ProjectedEvent> {
 }
 
 fn project_ai_message(message: &serde_json::Value) -> Option<(String, bool)> {
-    let message_type = message
-        .get("type")
-        .or_else(|| message.get("role"))
-        .and_then(serde_json::Value::as_str);
-    if !matches!(message_type, Some("ai" | "assistant" | "AIMessage")) {
+    if !messages::is_ai(message)
+        || message
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|kind| kind.ends_with("Chunk"))
+    {
         return None;
     }
-    let text = messages::content_text(message);
+    let text = match message.get("content") {
+        Some(serde_json::Value::String(text)) => text.clone(),
+        Some(serde_json::Value::Array(parts)) => parts
+            .iter()
+            .filter_map(|part| match part {
+                serde_json::Value::String(text) => Some(text.as_str()),
+                serde_json::Value::Object(object)
+                    if object.get("type").and_then(serde_json::Value::as_str) == Some("text") =>
+                {
+                    object.get("text").and_then(serde_json::Value::as_str)
+                }
+                _ => None,
+            })
+            .collect(),
+        _ => String::new(),
+    };
     (!text.is_empty()).then(|| bounded_text(text))
 }
 
