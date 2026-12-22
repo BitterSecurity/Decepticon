@@ -503,7 +503,7 @@ async fn actual_v7_upgrade_preserves_work_intent_and_binding_rows() {
         .fetch_one(&mut verified)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     let run_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM quantum_runs")
         .fetch_one(&mut verified)
         .await
@@ -918,7 +918,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -1094,14 +1094,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 9")
+    sqlx::query("PRAGMA user_version = 10")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(9))
+        Err(WorkStoreError::UnsupportedSchema(10))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -1110,7 +1110,7 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
 }
 
 #[tokio::test]
@@ -1214,7 +1214,7 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     let rows: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM roe_candidates), \
          (SELECT COUNT(*) FROM roe_approvals), \
