@@ -54,7 +54,7 @@ pub(super) enum AttestationTestBarrier {
     AfterReceiptInsert,
     BeforeFinalCommit {
         entered: std::sync::mpsc::Sender<()>,
-        release: std::sync::mpsc::Receiver<()>,
+        release: Arc<std::sync::Mutex<std::sync::mpsc::Receiver<()>>>,
     },
 }
 
@@ -92,7 +92,10 @@ impl QuantumCheckpointSelection {
         entered: std::sync::mpsc::Sender<()>,
         release: std::sync::mpsc::Receiver<()>,
     ) {
-        self.test_barrier = Some(AttestationTestBarrier::BeforeFinalCommit { entered, release });
+        self.test_barrier = Some(AttestationTestBarrier::BeforeFinalCommit {
+            entered,
+            release: Arc::new(std::sync::Mutex::new(release)),
+        });
     }
 
     #[cfg(test)]
@@ -1108,7 +1111,7 @@ impl ActiveQuantumSaver {
         self.await_attestation_quiescence().await.map(|_| ())
     }
 
-    pub(super) async fn invoke_compiled(
+    pub(crate) async fn invoke_compiled(
         mut self,
         graph: Arc<quantum_agent_harness::prelude::Graph>,
         input: quantum_agent_harness::prelude::Input,
@@ -1489,13 +1492,15 @@ impl WorkStore {
             .selection
             .as_ref()
             .ok_or(QuantumRunError::StaleCapability)?;
+        let addressed_selection = selection.addressed.clone();
+        let frontier = selection.frontier.clone();
         let observed_event_sequence = closing.observed_event_sequence;
         if self.home != active.store.home || dispatch.run_id() != &active.run.id {
             return Err(QuantumRunError::StaleCapability);
         }
         {
             let state = active.core.state.lock().unwrap();
-            for (namespace, checkpoint_id) in &selection.frontier {
+            for (namespace, checkpoint_id) in &frontier {
                 let address = RawAddress {
                     namespace: namespace.clone(),
                     checkpoint_id: checkpoint_id.clone(),
@@ -1544,7 +1549,7 @@ impl WorkStore {
         }
 
         let entries =
-            read_manifest_entries(&mut transaction, &run.checkpoint_thread_id, selection).await?;
+            read_manifest_entries(&mut transaction, &run.checkpoint_thread_id, &frontier).await?;
         for entry in &entries {
             let owner_attempt = reserved_metadata_attempt(
                 entry,
@@ -1565,7 +1570,7 @@ impl WorkStore {
         }
         let addressed = entries
             .iter()
-            .find(|entry| entry.address == selection.addressed)
+            .find(|entry| entry.address == addressed_selection)
             .ok_or(QuantumRunError::CheckpointConflict)?;
         if addressed.role != ManifestRole::Selected {
             return Err(QuantumRunError::CheckpointConflict);
@@ -1574,10 +1579,9 @@ impl WorkStore {
             checked_total(entries.iter().map(|entry| entry.checkpoint.len()))?;
         let metadata_bytes_total = checked_total(entries.iter().map(|entry| entry.metadata.len()))?;
         let writes_bytes_total = checked_total(entries.iter().map(|entry| entry.writes_bytes))?;
-        let receipt_namespace = receipt_namespace_key(&selection.addressed.namespace);
+        let receipt_namespace = receipt_namespace_key(&addressed_selection.namespace);
         let checkpoint_map = Value::Object(
-            selection
-                .frontier
+            frontier
                 .iter()
                 .map(|(namespace, checkpoint_id)| {
                     (namespace.clone(), Value::String(checkpoint_id.clone()))
@@ -1588,10 +1592,10 @@ impl WorkStore {
             "configurable": {
                 "thread_id": run.checkpoint_thread_id,
                 "checkpoint_ns": receipt_namespace,
-                "checkpoint_id": selection.addressed.checkpoint_id,
+                "checkpoint_id": addressed_selection.checkpoint_id,
             },
             "decepticon": {
-                "raw_checkpoint_namespace": selection.addressed.namespace,
+                "raw_checkpoint_namespace": addressed_selection.namespace,
                 "checkpoint_map": checkpoint_map,
             },
         });
@@ -1600,7 +1604,7 @@ impl WorkStore {
         let checkpoint_config_sha256 = quantum_run::checkpoint_config_digest(
             &run,
             &receipt_namespace,
-            &selection.addressed.checkpoint_id,
+            &addressed_selection.checkpoint_id,
             &checkpoint_map_json,
         );
         let metadata_sha256 = Sha256Digest::of_bytes(&addressed.metadata);
@@ -1622,7 +1626,7 @@ impl WorkStore {
                 .map_err(|_| QuantumRunError::CheckpointConflict)?,
             thread_id: &run.checkpoint_thread_id,
             receipt_namespace: &receipt_namespace,
-            addressed: &selection.addressed,
+            addressed: &addressed_selection,
             predecessor,
             graph_id: run.graph.graph_id(),
             graph_revision_sha256: run.graph.revision_sha256().as_str(),
@@ -1814,7 +1818,16 @@ impl WorkStore {
         &self,
         pending: &mut PendingQuantumInvocationSeal,
     ) -> std::result::Result<(), QuantumRunError> {
-        self.advance_quantum_invocation_seal(pending).await
+        self.advance_quantum_invocation_seal(pending).await?;
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::Seal) {
+            return Err(QuantumRunError::Store(
+                super::WorkStoreError::InvalidStoredState(
+                    "injected invocation-seal acknowledgement loss".into(),
+                ),
+            ));
+        }
+        Ok(())
     }
 
     pub(crate) async fn resolve_quantum_invocation_seal(
@@ -1883,7 +1896,7 @@ async fn resolve_prepared_attestation(
     let locked_entries = read_manifest_entries(
         &mut transaction,
         &locked_run.checkpoint_thread_id,
-        &prepared.selection,
+        &prepared.selection.frontier,
     )
     .await?;
     let dispatch_attempt_id = dispatch.attempt_id().to_string();
@@ -1969,7 +1982,7 @@ async fn resolve_prepared_attestation(
             .await?
             .set_commit_hook(move || {
                 entered.send(()).unwrap();
-                release.recv().unwrap();
+                release.lock().unwrap().recv().unwrap();
                 true
             });
     }
@@ -2392,10 +2405,10 @@ async fn read_manifest_entry(
 async fn read_manifest_entries(
     transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     thread_id: &str,
-    selection: &QuantumCheckpointSelection,
+    frontier: &BTreeMap<String, String>,
 ) -> std::result::Result<Vec<ManifestEntry>, QuantumRunError> {
     let mut entries = BTreeMap::<RawAddress, ManifestEntry>::new();
-    for (namespace, checkpoint_id) in &selection.frontier {
+    for (namespace, checkpoint_id) in frontier {
         let selected = RawAddress {
             namespace: namespace.clone(),
             checkpoint_id: checkpoint_id.clone(),
@@ -2407,8 +2420,7 @@ async fn read_manifest_entries(
                 return Err(QuantumRunError::CheckpointConflict);
             }
             let mut entry = read_manifest_entry(transaction, thread_id, &address).await?;
-            entry.role = if selection
-                .frontier
+            entry.role = if frontier
                 .get(&address.namespace)
                 .is_some_and(|id| id == &address.checkpoint_id)
             {

@@ -14,7 +14,7 @@ use super::{BoundSandboxAuthorization, Result, WorkId, WorkStore, WorkStoreError
 const LAST_ORDINARY_EVENT_SEQUENCE: i64 = 4094;
 const FIRST_RESERVED_EVENT_SEQUENCE: i64 = 4095;
 const FINAL_RESERVED_EVENT_SEQUENCE: i64 = 4096;
-const MAX_OBSERVATION_BYTES: usize = 32 * 1024;
+pub(crate) const MAX_OBSERVATION_BYTES: usize = 32 * 1024;
 const MAX_CHECKPOINT_MAP_BYTES: usize = 64 * 1024;
 
 macro_rules! uuid_id {
@@ -480,7 +480,7 @@ impl DispatchedAttempt {
         self.revision
     }
 
-    pub(super) fn last_event_sequence(&self) -> u64 {
+    pub(crate) fn last_event_sequence(&self) -> u64 {
         self.last_event_sequence
     }
 
@@ -811,14 +811,16 @@ pub enum ClaimDecision {
 pub enum CancelReason {
     Operator,
     EventBudgetExhausted,
+    ObservationQueueSaturated,
     EventPersistenceFailed,
 }
 
 impl CancelReason {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Operator => "operator",
             Self::EventBudgetExhausted => "event_budget_exhausted",
+            Self::ObservationQueueSaturated => "observation_queue_saturated",
             Self::EventPersistenceFailed => "event_persistence_failed",
         }
     }
@@ -838,7 +840,6 @@ pub(crate) enum ToolPhase {
 pub(crate) enum DurableGraphOutcome {
     Completed,
     Failed,
-    Cancelled,
     Interrupted,
 }
 
@@ -847,7 +848,6 @@ impl DurableGraphOutcome {
         match self {
             Self::Completed => "completed",
             Self::Failed => "failed",
-            Self::Cancelled => "cancelled",
             Self::Interrupted => "interrupted",
         }
     }
@@ -880,6 +880,13 @@ pub struct QuantumEvent {
     pub kind: QuantumEventKind,
     pub payload: Value,
     pub created_at: String,
+}
+
+pub(crate) struct DurableQuantumRequestReplay {
+    pub run: QuantumRun,
+    pub attempt: QuantumAttempt,
+    pub terminal_event: QuantumEvent,
+    pub checkpoint: Option<QuantumCheckpointReceipt>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1220,20 +1227,23 @@ fn stored_timestamp(value: &str, label: &str) -> Result<chrono::DateTime<chrono:
     Ok(parsed)
 }
 
-fn request_digest(operation: &ClaimOperation<'_>, input: &Sha256Digest) -> Sha256Digest {
+fn request_digest_components(
+    operation: QuantumAttemptOperation,
+    resume_checkpoint: Option<(&str, &str)>,
+    resume_value_sha256: Option<&Sha256Digest>,
+    input: &Sha256Digest,
+) -> RunResult<Sha256Digest> {
     let mut hasher = Sha256::new();
     match operation {
-        ClaimOperation::Start => hasher.update(b"start\0"),
-        ClaimOperation::Retry => hasher.update(b"retry\0"),
-        ClaimOperation::VerifiedResume {
-            checkpoint,
-            resume_value_sha256,
-            ..
-        } => {
+        QuantumAttemptOperation::Start => hasher.update(b"start\0"),
+        QuantumAttemptOperation::Retry => hasher.update(b"retry\0"),
+        QuantumAttemptOperation::Resume => {
+            let (namespace, checkpoint_id) =
+                resume_checkpoint.ok_or(QuantumRunError::CheckpointConflict)?;
             hasher.update(b"resume\0");
-            hasher.update(checkpoint.checkpoint_namespace.as_bytes());
+            hasher.update(namespace.as_bytes());
             hasher.update([0]);
-            hasher.update(checkpoint.checkpoint_id.as_bytes());
+            hasher.update(checkpoint_id.as_bytes());
             hasher.update([0]);
             if let Some(value) = resume_value_sha256 {
                 hasher.update(value.as_str().as_bytes());
@@ -1242,13 +1252,60 @@ fn request_digest(operation: &ClaimOperation<'_>, input: &Sha256Digest) -> Sha25
     }
     hasher.update([0]);
     hasher.update(input.as_str().as_bytes());
-    Sha256Digest(
+    Ok(Sha256Digest(
         hasher
             .finalize()
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect(),
-    )
+    ))
+}
+
+fn request_digest(operation: &ClaimOperation<'_>, input: &Sha256Digest) -> Sha256Digest {
+    let (operation, checkpoint, resume_value_sha256) = match operation {
+        ClaimOperation::Start => (QuantumAttemptOperation::Start, None, None),
+        ClaimOperation::Retry => (QuantumAttemptOperation::Retry, None, None),
+        ClaimOperation::VerifiedResume {
+            checkpoint,
+            resume_value_sha256,
+            ..
+        } => (
+            QuantumAttemptOperation::Resume,
+            Some((
+                checkpoint.checkpoint_namespace.as_str(),
+                checkpoint.checkpoint_id.as_str(),
+            )),
+            *resume_value_sha256,
+        ),
+    };
+    request_digest_components(operation, checkpoint, resume_value_sha256, input)
+        .expect("verified resume claims always contain checkpoint coordinates")
+}
+
+fn validate_replay_request(
+    attempt: &QuantumAttempt,
+    input_sha256: &Sha256Digest,
+    operation: QuantumAttemptOperation,
+    resume_value_sha256: Option<&Sha256Digest>,
+) -> RunResult<()> {
+    if attempt.operation != operation || attempt.resume_value_sha256.as_ref() != resume_value_sha256
+    {
+        return Err(QuantumRunError::RequestConflict);
+    }
+    let checkpoint = attempt
+        .resume_checkpoint
+        .as_ref()
+        .map(|(namespace, checkpoint_id)| (namespace.as_str(), checkpoint_id.as_str()));
+    let expected = request_digest_components(
+        attempt.operation,
+        checkpoint,
+        attempt.resume_value_sha256.as_ref(),
+        input_sha256,
+    )?;
+    if attempt.request_sha256 != expected {
+        return Err(QuantumRunError::RequestConflict);
+    }
+    Ok(())
 }
 
 fn operation_parts<'a>(
@@ -1486,19 +1543,15 @@ async fn finish_cancel_requested_attempt(
     transaction: &mut Transaction<'_, Sqlite>,
     run: &QuantumRun,
     cancel: &CancelRequestedAttempt,
-    attempt_state: QuantumAttemptState,
-    run_state: QuantumRunState,
-    event_kind: QuantumEventKind,
-    payload: Value,
-    now: &str,
+    finished: FinishedDispatch<'_>,
 ) -> RunResult<()> {
     let changed = sqlx::query(
         "UPDATE quantum_run_attempts SET state = ?, finished_at = ? \
          WHERE id = ? AND run_id = ? AND state = 'cancel_requested' \
          AND claim_token_sha256 = ?",
     )
-    .bind(attempt_state.as_str())
-    .bind(now)
+    .bind(finished.attempt_state.as_str())
+    .bind(finished.now)
     .bind(cancel.attempt_id.to_string())
     .bind(cancel.run_id.to_string())
     .bind(hex_sha256(&cancel.token))
@@ -1512,19 +1565,19 @@ async fn finish_cancel_requested_attempt(
         transaction,
         run,
         &cancel.attempt_id,
-        event_kind,
-        payload,
-        now,
+        finished.event_kind,
+        finished.payload,
+        finished.now,
     )
     .await?;
     update_active_run(
         transaction,
         run,
         &cancel.attempt_id,
-        run_state,
+        finished.run_state,
         true,
         None,
-        now,
+        finished.now,
     )
     .await
 }
@@ -1842,7 +1895,10 @@ fn take_cancel_marker<'a>(
             let reason = event.payload["reason"].as_str().unwrap();
             if !matches!(
                 reason,
-                "operator" | "event_budget_exhausted" | "event_persistence_failed"
+                "operator"
+                    | "event_budget_exhausted"
+                    | "observation_queue_saturated"
+                    | "event_persistence_failed"
             ) {
                 return Err(invalid_lifecycle("quantum cancellation reason is invalid"));
             }
@@ -2304,6 +2360,87 @@ impl WorkStore {
             .map_err(Into::into)
     }
 
+    pub(crate) async fn quantum_request_replay_snapshot(
+        &self,
+        run_id: &QuantumRunId,
+        request_id: &RunRequestId,
+        input_sha256: &Sha256Digest,
+        operation: QuantumAttemptOperation,
+        resume_value_sha256: Option<&Sha256Digest>,
+    ) -> RunResult<Option<DurableQuantumRequestReplay>> {
+        let mut transaction = self.pool.begin().await?;
+        let run = load_run(&mut transaction, run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let row = sqlx::query(
+            "SELECT id, run_id, ordinal, operation, request_id, request_sha256, owner_process_id, \
+             resume_checkpoint_namespace, resume_checkpoint_id, resume_value_sha256, state, \
+             claimed_at, dispatched_at, finished_at FROM quantum_run_attempts \
+             WHERE run_id = ? AND request_id = ?",
+        )
+        .bind(run_id.to_string())
+        .bind(request_id.to_string())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(row) = row else {
+            transaction.commit().await?;
+            return Ok(None);
+        };
+        let attempt = attempt_from_row(&row)?;
+        validate_replay_request(&attempt, input_sha256, operation, resume_value_sha256)?;
+        let row = sqlx::query(
+            "SELECT run_id, sequence, attempt_id, kind, payload_json, payload_sha256, created_at \
+             FROM quantum_run_events WHERE run_id = ? AND attempt_id = ? \
+             ORDER BY sequence DESC LIMIT 1",
+        )
+        .bind(attempt.run_id.to_string())
+        .bind(attempt.id.to_string())
+        .fetch_one(&mut *transaction)
+        .await?;
+        let terminal_event = event_from_row(&row)?;
+        let checkpoint = if attempt.state == QuantumAttemptState::Paused {
+            let namespace = terminal_event.payload["checkpoint_namespace"]
+                .as_str()
+                .ok_or(QuantumRunError::CheckpointConflict)?;
+            let checkpoint_id = terminal_event.payload["checkpoint_id"]
+                .as_str()
+                .ok_or(QuantumRunError::CheckpointConflict)?;
+            let checkpoint =
+                load_checkpoint(&mut transaction, &attempt.run_id, namespace, checkpoint_id)
+                    .await?;
+            if checkpoint.attempt_id != attempt.id {
+                return Err(QuantumRunError::CheckpointConflict);
+            }
+            Some(checkpoint)
+        } else {
+            None
+        };
+        transaction.commit().await?;
+        Ok(Some(DurableQuantumRequestReplay {
+            run,
+            attempt,
+            terminal_event,
+            checkpoint,
+        }))
+    }
+
+    pub(crate) async fn quantum_resume_checkpoint(
+        &self,
+        run: &QuantumRun,
+    ) -> RunResult<QuantumCheckpointReceipt> {
+        let (namespace, checkpoint_id) = run
+            .resume_checkpoint
+            .as_ref()
+            .ok_or(QuantumRunError::CheckpointConflict)?;
+        let mut transaction = self.pool.begin().await?;
+        let stored_run = load_run(&mut transaction, &run.id).await?;
+        if stored_run != *run {
+            return Err(QuantumRunError::StaleRevision);
+        }
+        let receipt = load_checkpoint(&mut transaction, &run.id, namespace, checkpoint_id).await?;
+        transaction.commit().await?;
+        Ok(receipt)
+    }
+
     pub async fn ensure_quantum_run(
         &self,
         authorization: &BoundSandboxAuthorization,
@@ -2574,6 +2711,12 @@ impl WorkStore {
         &self,
         pending: &mut PendingQuantumDispatch,
     ) -> RunResult<DispatchedAttempt> {
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::DispatchPreCommit) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "injected pre-commit dispatch failure",
+            )));
+        }
         pending.begin()?;
         let claim = pending.claim()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -2623,6 +2766,12 @@ impl WorkStore {
         )
         .await?;
         transaction.commit().await?;
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::Dispatch) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "injected dispatch acknowledgement loss".into(),
+            )));
+        }
         let claim = pending.take_claim()?;
         Ok(DispatchedAttempt {
             run_id: claim.run_id,
@@ -2735,6 +2884,12 @@ impl WorkStore {
         claim: &AttemptClaim,
         reason: &str,
     ) -> RunResult<QuantumRun> {
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::RejectionPreCommit) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "injected pre-commit rejection failure",
+            )));
+        }
         validate_reason(reason)?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let run = load_run(&mut transaction, &claim.run_id).await?;
@@ -2805,6 +2960,12 @@ impl WorkStore {
         .await?;
         let updated = load_run(&mut transaction, &run.id).await?;
         transaction.commit().await?;
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::Rejection) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "injected rejection acknowledgement loss".into(),
+            )));
+        }
         Ok(updated)
     }
 
@@ -2874,6 +3035,12 @@ impl WorkStore {
         &self,
         pending: &mut PendingQuantumCancel,
     ) -> RunResult<()> {
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::CancelPreCommit) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "injected pre-commit cancel failure",
+            )));
+        }
         pending.begin()?;
         let (dispatch, reason) = pending.pending()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -2916,6 +3083,12 @@ impl WorkStore {
         )
         .await?;
         transaction.commit().await?;
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::Cancel) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "injected cancel acknowledgement loss".into(),
+            )));
+        }
         let (dispatch, _) = pending.take_pending()?;
         pending.state = PendingCancelState::Resolved(CancelCommitResolution::Requested(
             CancelRequestedAttempt {
@@ -3003,6 +3176,12 @@ impl WorkStore {
         &self,
         pending: &mut PendingQuantumTerminal,
     ) -> RunResult<()> {
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::TerminalPreCommit) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "injected pre-commit terminal failure",
+            )));
+        }
         pending.begin()?;
         let (authority, intent) = pending.pending()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -3103,17 +3282,26 @@ impl WorkStore {
                     &mut transaction,
                     &run,
                     cancel,
-                    attempt_state,
-                    run_state,
-                    event_kind,
-                    payload,
-                    &now,
+                    FinishedDispatch {
+                        attempt_state,
+                        run_state,
+                        event_kind,
+                        payload,
+                        resume_checkpoint: None,
+                        now: &now,
+                    },
                 )
                 .await?;
             }
         }
         let updated = load_run(&mut transaction, &run.id).await?;
         transaction.commit().await?;
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::Terminal) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "injected terminal acknowledgement loss".into(),
+            )));
+        }
         pending.take_pending()?;
         pending.state = PendingTerminalState::Resolved(TerminalCommitResolution::Closed(updated));
         Ok(())
@@ -3267,6 +3455,12 @@ impl WorkStore {
         &self,
         pending: &mut PendingQuantumObservation,
     ) -> RunResult<()> {
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::ObservationPreCommit) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "injected pre-commit observation failure",
+            )));
+        }
         pending.begin()?;
         let (dispatch, ordinal, payload, request_sha256) = pending.pending()?;
         let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -3321,6 +3515,12 @@ impl WorkStore {
             )
             .await?;
             transaction.commit().await?;
+            #[cfg(test)]
+            if self.take_quantum_ack_loss(super::QuantumAckLoss::Observation) {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                    "injected observation acknowledgement loss".into(),
+                )));
+            }
             let (mut dispatch, ordinal, _, _) = pending.take_pending()?;
             dispatch.revision += 1;
             dispatch.last_event_sequence += 1;
@@ -3378,6 +3578,12 @@ impl WorkStore {
         )
         .await?;
         transaction.commit().await?;
+        #[cfg(test)]
+        if self.take_quantum_ack_loss(super::QuantumAckLoss::Observation) {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
+                "injected observation acknowledgement loss".into(),
+            )));
+        }
         let (dispatch, _, _, _) = pending.take_pending()?;
         pending.state = PendingObservationState::Resolved(
             ObservationCommitResolution::CancelRequested(CancelRequestedAttempt {
@@ -3634,7 +3840,7 @@ impl WorkStore {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::agent::{AgentBuild, build_agent};
     use crate::work_store::{ExecutionIntent, PinnedSandboxImage, SandboxBinding};
@@ -3651,11 +3857,69 @@ mod tests {
     use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
     use std::{collections::BTreeMap, future::Future, pin::Pin, task::Poll};
 
-    struct Fixture {
-        _home: tempfile::TempDir,
-        store: WorkStore,
-        authorization: BoundSandboxAuthorization,
-        graph: RunGraphPin,
+    #[test]
+    fn claim_and_replay_share_exact_request_digest_bytes_for_every_operation() {
+        let input = Sha256Digest::of_bytes(b"exact invocation request bytes");
+        let resume_value = Sha256Digest::of_bytes(b"resume value");
+        let cases = [
+            (QuantumAttemptOperation::Start, None, None),
+            (QuantumAttemptOperation::Retry, None, None),
+            (
+                QuantumAttemptOperation::Resume,
+                Some(("worker".to_owned(), "checkpoint-7".to_owned())),
+                Some(resume_value),
+            ),
+        ];
+        for (operation, checkpoint, resume_value_sha256) in cases {
+            let checkpoint_ref = checkpoint
+                .as_ref()
+                .map(|(namespace, id)| (namespace.as_str(), id.as_str()));
+            let digest = request_digest_components(
+                operation,
+                checkpoint_ref,
+                resume_value_sha256.as_ref(),
+                &input,
+            )
+            .unwrap();
+            let attempt = QuantumAttempt {
+                id: QuantumAttemptId::new(),
+                run_id: QuantumRunId::new(),
+                ordinal: 1,
+                operation,
+                request_id: RunRequestId::new(),
+                request_sha256: digest,
+                owner_process_id: ProcessInstanceId::new(),
+                resume_checkpoint: checkpoint,
+                resume_value_sha256,
+                state: QuantumAttemptState::Claimed,
+                claimed_at: chrono::Utc::now().to_rfc3339(),
+                dispatched_at: None,
+                finished_at: None,
+            };
+            validate_replay_request(
+                &attempt,
+                &input,
+                operation,
+                attempt.resume_value_sha256.as_ref(),
+            )
+            .unwrap();
+            assert!(matches!(
+                validate_replay_request(
+                    &attempt,
+                    &Sha256Digest::of_bytes(b"different request bytes"),
+                    operation,
+                    attempt.resume_value_sha256.as_ref(),
+                ),
+                Err(QuantumRunError::RequestConflict)
+            ));
+        }
+    }
+
+    pub(crate) struct Fixture {
+        pub(crate) _home: tempfile::TempDir,
+        pub(crate) store: WorkStore,
+        pub(crate) authorization: BoundSandboxAuthorization,
+        pub(crate) graph: RunGraphPin,
     }
 
     struct FailingChatModel;
@@ -3684,7 +3948,7 @@ mod tests {
         .unwrap()
     }
 
-    async fn fixture() -> Fixture {
+    pub(crate) async fn fixture() -> Fixture {
         let home = tempfile::tempdir().unwrap();
         let store = WorkStore::open(home.path()).await.unwrap();
         let work = store
@@ -3888,6 +4152,97 @@ mod tests {
             TerminalCommitResolution::Closed(run) => Ok(run),
             TerminalCommitResolution::Active(_) => Err(QuantumRunError::StaleCapability),
         }
+    }
+
+    #[tokio::test]
+    async fn durable_request_replay_is_one_verified_terminal_snapshot() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let request_id = RunRequestId::new();
+        let request_bytes = Sha256Digest::of_bytes(b"completed request bytes");
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &request_id,
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &request_bytes,
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let completed = commit_terminal(
+            &fixture.store,
+            TerminalAuthority::Running(dispatch),
+            TerminalIntent::Completed,
+        )
+        .await
+        .unwrap();
+
+        let replay = fixture
+            .store
+            .quantum_request_replay_snapshot(
+                &run.id,
+                &request_id,
+                &request_bytes,
+                QuantumAttemptOperation::Start,
+                None,
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(replay.run, completed);
+        assert_eq!(replay.attempt.state, QuantumAttemptState::Completed);
+        assert_eq!(
+            replay.terminal_event.kind,
+            QuantumEventKind::AttemptCompleted
+        );
+        assert!(replay.checkpoint.is_none());
+        assert!(matches!(
+            fixture
+                .store
+                .quantum_request_replay_snapshot(
+                    &run.id,
+                    &request_id,
+                    &Sha256Digest::of_bytes(b"conflicting request bytes"),
+                    QuantumAttemptOperation::Start,
+                    None,
+                )
+                .await,
+            Err(QuantumRunError::RequestConflict)
+        ));
+        allow_event_mutation(&fixture.store).await;
+        sqlx::query(
+            "UPDATE quantum_run_events SET payload_json = '{\"corrupt\":true}' \
+             WHERE run_id = ? AND attempt_id = ? AND kind = 'attempt_completed'",
+        )
+        .bind(run.id.to_string())
+        .bind(replay.attempt.id.to_string())
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert!(
+            fixture
+                .store
+                .quantum_request_replay_snapshot(
+                    &run.id,
+                    &request_id,
+                    &request_bytes,
+                    QuantumAttemptOperation::Start,
+                    None,
+                )
+                .await
+                .is_err(),
+            "durable replay must reject a corrupted ledger snapshot"
+        );
     }
 
     async fn commit_attestation(
@@ -4551,6 +4906,468 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancel_commit_barrier_precedes_the_graph_return_marker() {
+        use crate::quantum_invocation::{GraphCancelOrder, OwnerAuthority, request_cancel};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancel-return-order"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let order = std::sync::Arc::new(tokio::sync::Mutex::new(GraphCancelOrder::Running));
+        let owner_order = order.clone();
+        let store = fixture.store.clone();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let owner = tokio::spawn(async move {
+            let mut marker = owner_order.lock().await;
+            let authority = request_cancel(
+                &store,
+                OwnerAuthority::Running(dispatch),
+                CancelReason::Operator,
+            )
+            .await
+            .unwrap();
+            if *marker == GraphCancelOrder::Running {
+                *marker = GraphCancelOrder::CancelCommittedBeforeReturn;
+            }
+            authority
+        });
+        while commit_entered.try_recv().is_err() {
+            tokio::task::yield_now().await;
+        }
+        let runner_order = order.clone();
+        let mut runner = tokio::spawn(async move {
+            let mut marker = runner_order.lock().await;
+            if *marker == GraphCancelOrder::Running {
+                *marker = GraphCancelOrder::ReturnedBeforeCancel;
+            }
+            *marker
+        });
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(20), &mut runner)
+                .await
+                .is_err(),
+            "graph return marker crossed an unresolved cancel COMMIT"
+        );
+        release_commit.send(()).unwrap();
+        assert!(matches!(
+            owner.await.unwrap(),
+            OwnerAuthority::Cancelling(_)
+        ));
+        assert_eq!(
+            runner.await.unwrap(),
+            GraphCancelOrder::CancelCommittedBeforeReturn
+        );
+        remove_commit_hook(&fixture.store).await;
+    }
+
+    #[tokio::test]
+    async fn saver_failure_closes_unknown_without_graph_stop_or_manifest() {
+        use crate::quantum_invocation::{
+            GraphCancelOrder, OwnerAuthority, QuantumInvocationResult, finish_graph_invocation,
+        };
+        use crate::work_store::QuantumSaverInvocation;
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"saver-failure-no-stop"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let (status, _) = tokio::sync::watch::channel(
+            crate::quantum_invocation::QuantumInvocationStatus::Running {
+                durable_event_sequence: dispatch.last_event_sequence(),
+            },
+        );
+        let result = finish_graph_invocation(
+            &fixture.store,
+            OwnerAuthority::Running(dispatch),
+            QuantumSaverInvocation {
+                graph: Ok(()),
+                saver: Err(WorkStoreError::InvalidStoredState(
+                    "injected saver poison".into(),
+                )),
+            },
+            GraphCancelOrder::ReturnedBeforeCancel,
+            status,
+        )
+        .await
+        .unwrap();
+        assert!(matches!(
+            result,
+            QuantumInvocationResult::OutcomeUnknown { .. }
+        ));
+        let events = fixture
+            .store
+            .quantum_run_events(&run.id, 0, NonZeroU16::new(10).unwrap())
+            .await
+            .unwrap();
+        assert!(!events.events.iter().any(|event| {
+            event.kind == QuantumEventKind::Observation
+                && event.payload.get("kind").and_then(Value::as_str) == Some("graph_stopped")
+        }));
+        let manifests: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM quantum_saver_manifests WHERE run_id = ?")
+                .bind(run.id.to_string())
+                .fetch_one(&fixture.store.pool)
+                .await
+                .unwrap();
+        assert_eq!(manifests, 0);
+    }
+
+    #[tokio::test]
+    async fn invocation_wrappers_resolve_every_injected_commit_ack_loss() {
+        use crate::quantum_invocation::{
+            OwnerAuthority, ProjectedEvent, close_terminal, commit_graph_stop, commit_projection,
+            dispatch_claim, reject_claim, request_cancel,
+        };
+        use crate::work_store::{PreDispatchFailure, PreparedInvocationClaim};
+
+        let primary_fixture = fixture().await;
+        let run = primary_fixture
+            .store
+            .ensure_quantum_run(&primary_fixture.authorization, &primary_fixture.graph)
+            .await
+            .unwrap();
+        let saver = primary_fixture
+            .store
+            .prepare_quantum_saver(&run)
+            .await
+            .unwrap();
+        let claim = claimed(
+            primary_fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"wrapper-ack-loss"),
+                )
+                .await
+                .unwrap(),
+        );
+        primary_fixture
+            .store
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Dispatch);
+        let (dispatch, active) = dispatch_claim(
+            &primary_fixture.store,
+            PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch(),
+        )
+        .await
+        .unwrap();
+        active.close_for_attestation().await.unwrap();
+
+        primary_fixture
+            .store
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Observation);
+        let authority = commit_projection(
+            &primary_fixture.store,
+            dispatch,
+            ProjectedEvent::Interrupted { count: 1 },
+        )
+        .await
+        .unwrap();
+        let OwnerAuthority::Running(dispatch) = authority else {
+            panic!("ordinary projection unexpectedly cancelled")
+        };
+        primary_fixture
+            .store
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Cancel);
+        let authority = request_cancel(
+            &primary_fixture.store,
+            OwnerAuthority::Running(dispatch),
+            CancelReason::Operator,
+        )
+        .await
+        .unwrap();
+        let OwnerAuthority::Cancelling(cancel) = authority else {
+            panic!("cancel acknowledgement did not resolve")
+        };
+        primary_fixture
+            .store
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Terminal);
+        let closed = close_terminal(
+            &primary_fixture.store,
+            TerminalAuthority::Cancelling(cancel),
+            TerminalIntent::OutcomeUnknown {
+                reason: "ack_loss_test".into(),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(closed.state, QuantumRunState::OutcomeUnknown);
+
+        let stop_fixture = fixture().await;
+        let stop_run = stop_fixture
+            .store
+            .ensure_quantum_run(&stop_fixture.authorization, &stop_fixture.graph)
+            .await
+            .unwrap();
+        let stop_claim = claimed(
+            stop_fixture
+                .store
+                .claim_quantum_attempt(
+                    &stop_run.id,
+                    stop_run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"graph-stop-ack-loss"),
+                )
+                .await
+                .unwrap(),
+        );
+        let stop_dispatch = commit_dispatch(&stop_fixture.store, stop_claim)
+            .await
+            .unwrap();
+        stop_fixture
+            .store
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Observation);
+        assert!(matches!(
+            commit_graph_stop(
+                &stop_fixture.store,
+                stop_dispatch,
+                DurableGraphOutcome::Completed,
+            )
+            .await,
+            Ok(ObservationCommitResolution::Recorded(_))
+        ));
+
+        let reject_fixture = fixture().await;
+        let reject_run = reject_fixture
+            .store
+            .ensure_quantum_run(&reject_fixture.authorization, &reject_fixture.graph)
+            .await
+            .unwrap();
+        let reject_saver = reject_fixture
+            .store
+            .prepare_quantum_saver(&reject_run)
+            .await
+            .unwrap();
+        let reject = claimed(
+            reject_fixture
+                .store
+                .claim_quantum_attempt(
+                    &reject_run.id,
+                    reject_run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"rejection-ack-loss"),
+                )
+                .await
+                .unwrap(),
+        );
+        reject_fixture
+            .store
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Rejection);
+        reject_claim(
+            &reject_fixture.store,
+            PreparedInvocationClaim::Fresh {
+                claim: reject,
+                saver: reject_saver,
+            }
+            .into_pending_dispatch(),
+            PreDispatchFailure::GraphResolution,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            reject_fixture
+                .store
+                .quantum_run(&reject_run.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .state,
+            QuantumRunState::Retryable
+        );
+    }
+
+    #[tokio::test]
+    async fn invocation_wrappers_bound_persistent_precommit_absence() {
+        use crate::quantum_invocation::{
+            OwnerAuthority, close_terminal, commit_graph_stop, dispatch_claim, reject_claim,
+            request_cancel,
+        };
+        use crate::work_store::{PreDispatchFailure, PreparedInvocationClaim};
+
+        async fn before_deadline<T>(future: impl std::future::Future<Output = T>) -> T {
+            tokio::time::timeout(std::time::Duration::from_secs(5), future)
+                .await
+                .expect("persistent pre-commit absence exceeded the retry deadline")
+        }
+
+        async fn fresh_claim(fixture: &Fixture, run: &QuantumRun, label: &[u8]) -> AttemptClaim {
+            claimed(
+                fixture
+                    .store
+                    .claim_quantum_attempt(
+                        &run.id,
+                        run.revision,
+                        &RunRequestId::new(),
+                        ClaimOperation::Start,
+                        &ProcessInstanceId::new(),
+                        &Sha256Digest::of_bytes(label),
+                    )
+                    .await
+                    .unwrap(),
+            )
+        }
+
+        let dispatch_fixture = fixture().await;
+        let dispatch_run = dispatch_fixture
+            .store
+            .ensure_quantum_run(&dispatch_fixture.authorization, &dispatch_fixture.graph)
+            .await
+            .unwrap();
+        let dispatch_saver = dispatch_fixture
+            .store
+            .prepare_quantum_saver(&dispatch_run)
+            .await
+            .unwrap();
+        let dispatch_claimed =
+            fresh_claim(&dispatch_fixture, &dispatch_run, b"bounded-dispatch").await;
+        for _ in 0..3 {
+            dispatch_fixture
+                .store
+                .arm_quantum_ack_loss(super::super::QuantumAckLoss::DispatchPreCommit);
+        }
+        assert!(matches!(
+            before_deadline(dispatch_claim(
+                &dispatch_fixture.store,
+                PreparedInvocationClaim::Fresh {
+                    claim: dispatch_claimed,
+                    saver: dispatch_saver,
+                }
+                .into_pending_dispatch(),
+            ))
+            .await,
+            Err(crate::quantum_invocation::QuantumInvocationError::DurableState)
+        ));
+
+        let reject_fixture = fixture().await;
+        let reject_run = reject_fixture
+            .store
+            .ensure_quantum_run(&reject_fixture.authorization, &reject_fixture.graph)
+            .await
+            .unwrap();
+        let reject_saver = reject_fixture
+            .store
+            .prepare_quantum_saver(&reject_run)
+            .await
+            .unwrap();
+        let reject_claimed = fresh_claim(&reject_fixture, &reject_run, b"bounded-reject").await;
+        for _ in 0..3 {
+            reject_fixture
+                .store
+                .arm_quantum_ack_loss(super::super::QuantumAckLoss::RejectionPreCommit);
+        }
+        assert!(matches!(
+            before_deadline(reject_claim(
+                &reject_fixture.store,
+                PreparedInvocationClaim::Fresh {
+                    claim: reject_claimed,
+                    saver: reject_saver,
+                }
+                .into_pending_dispatch(),
+                PreDispatchFailure::GraphResolution,
+            ))
+            .await,
+            Err(crate::quantum_invocation::QuantumInvocationError::DurableState)
+        ));
+
+        for (label, transition) in [
+            (
+                b"bounded-cancel".as_slice(),
+                super::super::QuantumAckLoss::CancelPreCommit,
+            ),
+            (
+                b"bounded-terminal".as_slice(),
+                super::super::QuantumAckLoss::TerminalPreCommit,
+            ),
+            (
+                b"bounded-stop".as_slice(),
+                super::super::QuantumAckLoss::ObservationPreCommit,
+            ),
+        ] {
+            let fixture = fixture().await;
+            let run = fixture
+                .store
+                .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+                .await
+                .unwrap();
+            let claim = fresh_claim(&fixture, &run, label).await;
+            let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+            for _ in 0..3 {
+                fixture.store.arm_quantum_ack_loss(transition);
+            }
+            let result = before_deadline(async {
+                match transition {
+                    super::super::QuantumAckLoss::CancelPreCommit => request_cancel(
+                        &fixture.store,
+                        OwnerAuthority::Running(dispatch),
+                        CancelReason::Operator,
+                    )
+                    .await
+                    .map(|_| ()),
+                    super::super::QuantumAckLoss::TerminalPreCommit => close_terminal(
+                        &fixture.store,
+                        TerminalAuthority::Running(dispatch),
+                        TerminalIntent::Completed,
+                    )
+                    .await
+                    .map(|_| ()),
+                    super::super::QuantumAckLoss::ObservationPreCommit => {
+                        commit_graph_stop(&fixture.store, dispatch, DurableGraphOutcome::Completed)
+                            .await
+                            .map(|_| ())
+                    }
+                    _ => unreachable!(),
+                }
+            })
+            .await;
+            assert!(matches!(
+                result,
+                Err(crate::quantum_invocation::QuantumInvocationError::DurableState)
+            ));
+        }
+    }
+
+    #[tokio::test]
     async fn paused_terminal_resolution_requires_the_exact_pending_receipt() {
         let fixture = fixture().await;
         let run = fixture
@@ -4597,7 +5414,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn real_graph_closes_to_current_attempt_quiescent_frontier() {
+    async fn real_graph_seal_ack_loss_resolves_one_current_attempt_frontier() {
         let fixture = fixture().await;
         let run = fixture
             .store
@@ -4633,23 +5450,40 @@ mod tests {
             ObservationCommitResolution::Recorded(dispatch) => dispatch,
             other => panic!("graph stop was not recorded: {other:?}"),
         };
-        let mut seal = super::super::quantum_saver::PendingQuantumInvocationSeal::begin(
-            quiescent,
-            dispatch,
-            3,
-            DurableGraphOutcome::Completed,
-        )
-        .unwrap();
         fixture
             .store
-            .commit_quantum_invocation_seal(&mut seal)
-            .await
-            .unwrap();
+            .arm_quantum_ack_loss(super::super::QuantumAckLoss::Seal);
+        let sealed = crate::quantum_invocation::seal_invocation(
+            &fixture.store,
+            quiescent,
+            dispatch,
+            DurableGraphOutcome::Completed,
+        )
+        .await
+        .unwrap();
         assert!(matches!(
-            seal.finish().unwrap(),
+            sealed,
             super::super::quantum_saver::SealedQuantumInvocation::Checkpointed(_)
         ));
-        assert!(seal.finish().is_err(), "sealed authority extracts once");
+        let (manifest_count, selected_count): (i64, i64) = sqlx::query_as(
+            "SELECT \
+             (SELECT COUNT(*) FROM quantum_saver_manifests WHERE run_id = ?), \
+             (SELECT COUNT(*) FROM quantum_saver_manifest_entries \
+              WHERE run_id = ? AND role = 'selected')",
+        )
+        .bind(run.id.to_string())
+        .bind(run.id.to_string())
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            manifest_count, 1,
+            "seal resolution must not duplicate a manifest"
+        );
+        assert_eq!(
+            selected_count, 1,
+            "seal resolution must preserve one exact selected frontier"
+        );
     }
 
     #[tokio::test]
@@ -5120,6 +5954,47 @@ mod tests {
         .await
         .unwrap();
         (paused, receipt)
+    }
+
+    #[tokio::test]
+    async fn old_paused_request_snapshot_never_uses_the_successor_pointer() {
+        let fixture = fixture().await;
+        let (paused, first) = paused_with_attested_checkpoint(&fixture).await;
+        let old_request_id: String = sqlx::query_scalar(
+            "SELECT request_id FROM quantum_run_attempts WHERE run_id = ? AND ordinal = 1",
+        )
+        .bind(paused.id.to_string())
+        .fetch_one(&fixture.store.pool)
+        .await
+        .unwrap();
+        let claim = verified_resume_claim(&fixture, &paused, &first).await;
+        let successor = fixture
+            .store
+            .quantum_run(&paused.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(successor.state, QuantumRunState::Claimed);
+        assert_eq!(successor.latest_attempt_ordinal, 2);
+
+        let replay = fixture
+            .store
+            .quantum_request_replay_snapshot(
+                &paused.id,
+                &RunRequestId::from_str(&old_request_id).unwrap(),
+                &Sha256Digest::of_bytes(b"resume-fixture"),
+                QuantumAttemptOperation::Start,
+                None,
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(replay.attempt.ordinal, 1);
+        assert_eq!(replay.attempt.state, QuantumAttemptState::Paused);
+        assert_eq!(replay.checkpoint.as_ref(), Some(&first));
+        assert_eq!(replay.run, successor);
+        assert_ne!(replay.run.latest_attempt_ordinal, replay.attempt.ordinal);
+        drop(claim);
     }
 
     async fn paused_twice_with_attested_checkpoints(
@@ -7338,6 +8213,8 @@ mod tests {
 
     #[tokio::test]
     async fn event_budget_uses_two_reserved_slots_for_cancel_and_final_outcome() {
+        use crate::quantum_invocation::signal_durable_cancel;
+
         let fixture = fixture().await;
         let run = fixture
             .store
@@ -7414,6 +8291,19 @@ mod tests {
             ObservationCommitResolution::Recorded(_) => panic!("reserved event slot was not used"),
             ObservationCommitResolution::Absent(_) => panic!("commit was absent"),
         };
+        let control = quantum_agent_harness::quantum_agent::runtime::RunControl::default();
+        let mut durable_reason = None;
+        signal_durable_cancel(
+            &control,
+            &mut durable_reason,
+            CancelReason::EventBudgetExhausted,
+        );
+        signal_durable_cancel(&control, &mut durable_reason, CancelReason::Operator);
+        assert_eq!(durable_reason, Some(CancelReason::EventBudgetExhausted));
+        assert_eq!(
+            control.cancel_reason().as_deref(),
+            Some("event_budget_exhausted")
+        );
         let finished = commit_terminal(
             &fixture.store,
             TerminalAuthority::Cancelling(cancel),

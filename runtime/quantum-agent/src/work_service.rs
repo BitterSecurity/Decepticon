@@ -13,6 +13,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
+use tokio::sync::watch;
 
 use crate::sandbox::work_reconciliation::ReconcileOutcome;
 pub use crate::sandbox::work_reconciliation::ReconciliationRunner;
@@ -31,6 +32,59 @@ const HEADER: &str = "x-decepticon-work-auth";
 const MAX_BODY_BYTES: usize = 6 * 1_048_576 + 1_024;
 const MAX_PAGE_SIZE: u32 = 100;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WorkServiceShutdownReason {
+    QuantumOwnerFailed,
+}
+
+impl std::fmt::Display for WorkServiceShutdownReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::QuantumOwnerFailed => "quantum invocation owner failed",
+        })
+    }
+}
+
+#[derive(Clone)]
+pub struct WorkServiceShutdown {
+    requested: watch::Sender<Option<WorkServiceShutdownReason>>,
+}
+
+impl WorkServiceShutdown {
+    pub fn new() -> Self {
+        let (requested, _) = watch::channel(None);
+        Self { requested }
+    }
+
+    pub fn request(&self, reason: WorkServiceShutdownReason) {
+        if self.requested.borrow().is_none() {
+            self.requested.send_replace(Some(reason));
+        }
+    }
+
+    pub fn subscribe(&self) -> watch::Receiver<Option<WorkServiceShutdownReason>> {
+        self.requested.subscribe()
+    }
+
+    pub async fn requested(&self) -> WorkServiceShutdownReason {
+        let mut requested = self.subscribe();
+        loop {
+            if let Some(reason) = *requested.borrow_and_update() {
+                return reason;
+            }
+            if requested.changed().await.is_err() {
+                panic!("work service shutdown sender dropped without a fatal reason");
+            }
+        }
+    }
+}
+
+impl Default for WorkServiceShutdown {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Clone)]
 struct ServiceState {
     store: WorkStore,
@@ -43,6 +97,7 @@ pub struct WorkExecutionRuntime {
     sandbox_image: Option<PinnedSandboxImage>,
     reconciliation_runner: Option<ReconciliationRunner>,
     runtime_registry: Option<Arc<WorkRuntimeRegistry>>,
+    service_shutdown: Option<WorkServiceShutdown>,
 }
 
 impl WorkExecutionRuntime {
@@ -54,12 +109,22 @@ impl WorkExecutionRuntime {
             sandbox_image,
             reconciliation_runner,
             runtime_registry: None,
+            service_shutdown: None,
         }
     }
 
     pub fn with_runtime_registry(mut self, registry: Arc<WorkRuntimeRegistry>) -> Self {
         self.runtime_registry = Some(registry);
         self
+    }
+
+    pub fn with_service_shutdown(mut self, shutdown: WorkServiceShutdown) -> Self {
+        self.service_shutdown = Some(shutdown);
+        self
+    }
+
+    pub(crate) fn service_shutdown(&self) -> Option<&WorkServiceShutdown> {
+        self.service_shutdown.as_ref()
     }
 }
 
@@ -969,6 +1034,28 @@ fn routes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn execution_runtime_shares_the_server_shutdown_token() {
+        let server_shutdown = WorkServiceShutdown::new();
+        let execution =
+            WorkExecutionRuntime::default().with_service_shutdown(server_shutdown.clone());
+        let server_wait = tokio::spawn({
+            let server_shutdown = server_shutdown.clone();
+            async move { server_shutdown.requested().await }
+        });
+
+        execution
+            .service_shutdown()
+            .unwrap()
+            .request(WorkServiceShutdownReason::QuantumOwnerFailed);
+
+        let reason = tokio::time::timeout(std::time::Duration::from_secs(1), server_wait)
+            .await
+            .expect("work server observes the shared shutdown token")
+            .unwrap();
+        assert_eq!(reason, WorkServiceShutdownReason::QuantumOwnerFailed);
+    }
 
     #[test]
     fn runtime_errors_have_a_complete_bounded_http_mapping() {
