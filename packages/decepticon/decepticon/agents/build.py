@@ -29,8 +29,10 @@ Safety: a small allowlist of slots and tools are flagged
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
@@ -509,6 +511,7 @@ def build_tools(
     standard_tools: dict[str, Any] | list[Any] | None = None,
     overrides: dict[str, Any] | None = None,
     disabled_tools: set[str] | None = None,
+    extra_tools: list[Any] | None = None,
 ) -> list[Any]:
     """Build the tools list for ``role``.
 
@@ -522,6 +525,10 @@ def build_tools(
             additive tool contributions with the same name.
         disabled_tools: tool names to drop from the baseline and additive
             plugin contributions. Host-policy tool selection stays host-owned.
+        extra_tools: optional tools appended after baseline and plugin tools.
+            Tools whose name is disabled, replaced, or already present (the
+            baseline wins on collision) are skipped. When ``None``, configured
+            MCP server tools are loaded once per process and used here.
 
     Returns:
         list of tools ready for ``create_agent(..., tools=...)``.
@@ -533,6 +540,8 @@ def build_tools(
         base = dict(standard_tools)
     else:
         base = {_tool_name(t): t for t in standard_tools}
+
+    resolved_extra = _resolve_extra_tools(role=role, extra_tools=extra_tools)
 
     from decepticon_core.contracts.host_integration import get_host_integration
 
@@ -549,7 +558,9 @@ def build_tools(
             base.pop(name, None)
         base.update(overrides or {})
         extra = list(host.policy_tools(role))
-        return [*_yield_browser_surface(base, extra).values(), *extra]
+        result = [*_yield_browser_surface(base, extra).values(), *extra]
+        _append_extra_tools(result, resolved_extra, set(disabled_tools or ()))
+        return result
 
     resolved = _resolve_overrides(
         role=role,
@@ -579,7 +590,68 @@ def build_tools(
     ]
     result = list(_yield_browser_surface(base, plugin_tools).values())
     result.extend(plugin_tools)
+    _append_extra_tools(result, resolved_extra, suppressed)
     return result
+
+
+# Roles whose tool surface is deliberately restricted (Soundwave Plan mode)
+# must never receive auto-loaded MCP tools.
+_MCP_EXCLUDED_ROLES: frozenset[str] = frozenset({"soundwave"})
+
+# Cached MCP tools (loaded once per process). ``None`` = not loaded yet.
+_MCP_TOOLS_CACHE: list[Any] | None = None
+
+
+def _load_mcp_tools_sync() -> list[Any]:
+    """Load configured MCP tools once, synchronously, without killing startup."""
+    global _MCP_TOOLS_CACHE
+    if _MCP_TOOLS_CACHE is not None:
+        return list(_MCP_TOOLS_CACHE)
+    from decepticon.tools.mcp.client import load_mcp_tools, mcp_servers_configured
+
+    if not mcp_servers_configured():
+        _MCP_TOOLS_CACHE = []
+        return []
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+    else:
+        logger.warning("MCP tools skipped: agent construction runs inside a running event loop")
+        return []
+    started = time.monotonic()
+    try:
+        tools = asyncio.run(load_mcp_tools())
+    except Exception as exc:  # noqa: BLE001 — startup must survive any loader failure
+        logger.warning(
+            "MCP tool loading failed; continuing without MCP tools (%s: %s)",
+            type(exc).__name__,
+            exc,
+        )
+        _MCP_TOOLS_CACHE = []
+        return []
+    logger.info("loaded %d MCP tool(s) in %.2fs", len(tools), time.monotonic() - started)
+    _MCP_TOOLS_CACHE = list(tools)
+    return list(_MCP_TOOLS_CACHE)
+
+
+def _resolve_extra_tools(*, role: str, extra_tools: list[Any] | None) -> list[Any]:
+    if extra_tools is not None:
+        return list(extra_tools)
+    if role in _MCP_EXCLUDED_ROLES:
+        return []
+    return _load_mcp_tools_sync()
+
+
+def _append_extra_tools(result: list[Any], extra_tools: list[Any], suppressed: set[str]) -> None:
+    """Append extra tools, dropping disabled/duplicate names (baseline wins)."""
+    present = {_tool_name(tool) for tool in result}
+    for tool in extra_tools:
+        name = _tool_name(tool)
+        if name in suppressed or name in present:
+            continue
+        result.append(tool)
+        present.add(name)
 
 
 def _yield_browser_surface(base: dict[str, Any], extra_tools: list[Any]) -> dict[str, Any]:
