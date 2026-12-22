@@ -134,6 +134,7 @@ enum PendingAttestationState {
 
 struct ClosingAttestation {
     active: ActiveQuantumSaver,
+    quiescent_outputs: Option<BTreeMap<String, RawAddress>>,
     selection: Option<QuantumCheckpointSelection>,
     observed_event_sequence: u64,
 }
@@ -173,6 +174,7 @@ impl PendingQuantumAttestation {
             dispatch: Some(dispatch),
             state: PendingAttestationState::Closing(ClosingAttestation {
                 active,
+                quiescent_outputs: None,
                 selection: Some(selection),
                 observed_event_sequence,
             }),
@@ -190,13 +192,14 @@ impl PendingQuantumAttestation {
             .cloned()
             .ok_or(QuantumRunError::CheckpointConflict)?;
         let frontier = current_outputs
-            .into_iter()
-            .map(|(namespace, address)| (namespace, address.checkpoint_id))
+            .iter()
+            .map(|(namespace, address)| (namespace.clone(), address.checkpoint_id.clone()))
             .collect();
         Ok(Self {
             dispatch: Some(dispatch),
             state: PendingAttestationState::Closing(ClosingAttestation {
                 active,
+                quiescent_outputs: Some(current_outputs),
                 selection: Some(QuantumCheckpointSelection {
                     addressed,
                     frontier,
@@ -1198,7 +1201,9 @@ impl WorkStore {
         closing: &mut ClosingAttestation,
         dispatch: &DispatchedAttempt,
     ) -> std::result::Result<PreparedAttestation, QuantumRunError> {
-        closing.active.await_attestation_quiescence().await?;
+        if closing.quiescent_outputs.is_none() {
+            closing.quiescent_outputs = Some(closing.active.await_attestation_quiescence().await?);
+        }
         let active = &closing.active;
         let selection = closing
             .selection
@@ -1425,28 +1430,42 @@ impl WorkStore {
         dispatch: &DispatchedAttempt,
         observed_event_sequence: u64,
     ) -> std::result::Result<(), QuantumRunError> {
-        let row: Option<(String, String, String)> = sqlx::query_as(
-            "SELECT attempt_id, kind, payload_json FROM quantum_run_events \
-             WHERE run_id = ? AND sequence = ?",
+        if dispatch.last_event_sequence() != observed_event_sequence {
+            return Err(QuantumRunError::CheckpointConflict);
+        }
+        let mut transaction = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let run = quantum_run::load_run(&mut transaction, dispatch.run_id()).await?;
+        quantum_run::validate_dispatch_capability(&mut transaction, &run, dispatch).await?;
+        let row: Option<(String, String, String, String, String)> = sqlx::query_as(
+            "SELECT e.attempt_id, e.kind, e.payload_json, e.payload_sha256, c.request_sha256 \
+             FROM quantum_run_events e JOIN quantum_observation_commits c \
+               ON c.run_id = e.run_id AND c.event_sequence = e.sequence \
+             WHERE e.run_id = ? AND e.sequence = ? AND c.decision = 'recorded'",
         )
         .bind(dispatch.run_id().to_string())
         .bind(
             i64::try_from(observed_event_sequence)
                 .map_err(|_| QuantumRunError::CheckpointConflict)?,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await?;
-        let Some((attempt_id, kind, payload_json)) = row else {
+        let Some((attempt_id, kind, payload_json, payload_sha256, request_sha256)) = row else {
             return Err(QuantumRunError::CheckpointConflict);
         };
         let payload: Value =
             serde_json::from_str(&payload_json).map_err(|_| QuantumRunError::CheckpointConflict)?;
+        let (canonical, canonical_sha256) =
+            quantum_run::canonical_json(&payload, 32 * 1024).map_err(QuantumRunError::Store)?;
         if attempt_id != dispatch.attempt_id().to_string()
             || kind != "observation"
+            || canonical != payload_json
+            || canonical_sha256 != payload_sha256
+            || canonical_sha256 != request_sha256
             || payload.get("kind").and_then(Value::as_str) != Some("graph_stopped")
         {
             return Err(QuantumRunError::CheckpointConflict);
         }
+        transaction.commit().await?;
         Ok(())
     }
 

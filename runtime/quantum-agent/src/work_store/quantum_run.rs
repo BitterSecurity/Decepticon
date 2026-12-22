@@ -480,6 +480,10 @@ impl DispatchedAttempt {
         self.revision
     }
 
+    pub(super) fn last_event_sequence(&self) -> u64 {
+        self.last_event_sequence
+    }
+
     pub(super) fn consume_saver_activation(&mut self) -> RunResult<()> {
         self.saver_activation
             .take()
