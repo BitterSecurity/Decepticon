@@ -1,0 +1,611 @@
+# Quantum invocation Unit 8 accepted design
+
+Base: `origin/main@8288852eccf66c452fcf8a6d42bcc7d042b25ce4`
+
+## Goal and boundary
+
+Run the graph pinned by a durable `QuantumRun` through Quantum Agent 0.0.1, the exact live
+`WorkRuntimeBinding`, the official Unit 7 saver, and the Unit 6 run ledger. One detached owner
+must retain every linear authority across client disconnects and SQLite acknowledgement loss.
+The public contract is reusable by HTTP, CLI, TUI, MCP, skills, and Tauri. It does not expose a
+graph, saver, dispatch capability, raw stream event, `RunOpts`, or `RunControl`.
+
+This unit does not yet expose the final client route, assemble every Decepticon specialist graph,
+or switch Compose. Those later units must consume this contract rather than build another runtime.
+
+## Decision
+
+Add one `QuantumInvoker`. Its synchronous `invoke` method installs a process-owned registry entry
+and spawns the detached owner before returning a handle. Dropping every handle cannot abort the
+owner. Explicit cancellation is the only client cancellation operation.
+
+The owner has three internal actors with separated authority:
+
+1. The owner/ledger loop alone owns the `DispatchedAttempt` or its retained pending successor.
+2. The graph runner alone owns the non-cloneable `ActiveQuantumSaver` and returns only a typed
+   `QuiescentQuantumSaver` after Quantum Agent has flushed saves and the saver has no in-flight or
+   poisoned work.
+3. The synchronous event sink owns no durable authority. It projects a bounded non-secret event
+   and uses `try_send` into one bounded FIFO queue.
+
+Every SQLite transition that could lose its acknowledgement uses a caller-owned pending type and
+an exact resolver. The unsafe by-value observation and cancellation APIs are removed after their
+callers and tests migrate.
+
+## Public product contract
+
+```rust
+#[derive(Clone)]
+pub struct QuantumInvoker {
+    inner: Arc<InvokerInner>,
+}
+
+#[derive(Clone, Debug)]
+pub struct QuantumInvocationRequest {
+    pub run_id: QuantumRunId,
+    pub expected_revision: u64,
+    pub request_id: RunRequestId,
+    pub operation: QuantumInvocationOperation,
+}
+
+#[derive(Clone, Debug)]
+pub enum QuantumInvocationOperation {
+    Start { input: serde_json::Value },
+    Retry { input: serde_json::Value },
+    Resume { value: serde_json::Value },
+}
+
+pub struct QuantumInvocation {
+    run_id: QuantumRunId,
+    status: tokio::sync::watch::Receiver<QuantumInvocationStatus>,
+    commands: tokio::sync::mpsc::Sender<InvocationCommand>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum QuantumInvocationStatus {
+    Preparing,
+    Running { durable_event_sequence: u64 },
+    Cancelling,
+    Completed,
+    Paused,
+    Failed { code: String },
+    Cancelled,
+    OutcomeUnknown { reason: String },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum QuantumInvocationResult {
+    Completed { run: QuantumRun },
+    Paused { run: QuantumRun, checkpoint: QuantumCheckpointReceipt },
+    Failed { run: QuantumRun, code: String },
+    Cancelled { run: QuantumRun },
+    OutcomeUnknown { run: QuantumRun, reason: String },
+}
+
+impl QuantumInvoker {
+    pub fn invoke(
+        &self,
+        request: QuantumInvocationRequest,
+    ) -> Result<QuantumInvocation, QuantumInvocationError>;
+}
+
+impl QuantumInvocation {
+    pub fn run_id(&self) -> &QuantumRunId;
+    pub fn status(&self) -> QuantumInvocationStatus;
+    pub async fn changed(&mut self) -> Result<QuantumInvocationStatus, QuantumInvocationError>;
+    pub async fn request_cancel(&self) -> Result<(), QuantumInvocationError>;
+    pub async fn wait(self) -> Result<QuantumInvocationResult, QuantumInvocationError>;
+}
+```
+
+The in-process registry is keyed by `(run_id, request_id)` and stores a canonical request digest.
+An identical request attaches to the same owner. A different digest with the same request ID is a
+conflict. A different request for the same active run is rejected. After restart, a new owner may
+inspect and reconcile the durable request but must never re-invoke an already dispatched attempt.
+
+The composition boundary supplies both live runtime authority and graph construction:
+
+```rust
+pub(crate) trait QuantumGraphCatalog: Send + Sync + 'static {
+    fn resolve(
+        &self,
+        pin: &StoredGraphPin,
+        runtime: Arc<WorkRuntimeBinding>,
+    ) -> Result<Arc<quantum_agent_harness::prelude::Graph>, QuantumInvocationError>;
+}
+
+impl QuantumInvoker {
+    pub(crate) fn new(
+        store: WorkStore,
+        process_id: ProcessInstanceId,
+        runtimes: Arc<WorkRuntimeRegistry>,
+        graphs: Arc<dyn QuantumGraphCatalog>,
+    ) -> Self;
+}
+```
+
+The catalog compares the complete graph ID and revision digest. Tool closures receive only the
+exact attached runtime. A request cannot substitute a graph, binding, intent, or sandbox.
+
+## Live authorization sequence
+
+The durable run is identity evidence, not live authorization. The owner must:
+
+1. Load the run and compare `expected_revision`.
+2. Call `WorkRuntimeRegistry::attach(run.work_id, run.intent_id)` before claim.
+3. Compare all four `WorkRuntimeKey` fields with the run's work, intent, binding digest, and runtime
+   generation.
+4. Prepare the official saver. Do not resolve or capture the graph from the first binding.
+5. Claim Start, Retry, or verified Resume.
+6. Call `attach` again immediately before dispatch. It performs the current A-observe-B admission
+   and daemon health check. Require the same complete key.
+7. Resolve the exact graph against the second binding. The graph captures only that fresh binding.
+8. If revalidation or graph resolution fails, close the claim through a retained pre-dispatch
+   failure resolver. If both succeed, dispatch and activate the saver exactly once.
+
+No model or tool effect occurs before step 8. The bound transport continues to revalidate admission
+on tool calls after dispatch.
+
+## Linear work-store types
+
+### Dispatch, activation, and pre-dispatch failure
+
+```rust
+pub(crate) enum PreparedInvocationClaim {
+    Fresh { claim: AttemptClaim, saver: PreparedQuantumSaver },
+    Resume(Box<VerifiedResumeAttemptClaim>),
+}
+
+pub(crate) struct PendingInvocationDispatch { /* claim, saver, commit phase */ }
+
+pub(crate) enum InvocationDispatchResolution {
+    Claimed(PreparedInvocationClaim),
+    Dispatched { dispatch: DispatchedAttempt, saver: ActiveQuantumSaver },
+    Closed(QuantumRun),
+}
+
+impl WorkStore {
+    pub(crate) async fn commit_invocation_dispatch(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+    ) -> Result<(), QuantumRunError>;
+    pub(crate) async fn resolve_invocation_dispatch(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+    ) -> Result<(), QuantumRunError>;
+    pub(crate) async fn commit_invocation_rejection(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+        reason: PreDispatchFailure,
+    ) -> Result<(), QuantumRunError>;
+    pub(crate) async fn resolve_invocation_rejection(
+        &self,
+        pending: &mut PendingInvocationDispatch,
+    ) -> Result<(), QuantumRunError>;
+}
+
+impl PendingInvocationDispatch {
+    pub(crate) fn finish(
+        &mut self,
+    ) -> Result<InvocationDispatchResolution, QuantumRunError>;
+}
+```
+
+The pending object retains the prepared saver and claim until either exact dispatch activation or
+exact pre-dispatch closure is known. Fresh and verified-resume paths share this one contract.
+
+### Observation commit
+
+```rust
+pub(crate) struct QuantumObservationOrdinal(NonZeroU32);
+
+pub(crate) enum DurableQuantumObservation {
+    AssistantText { text: String, truncated: bool },
+    ToolLifecycle {
+        call_id_sha256: Sha256Digest,
+        tool_name: Option<String>,
+        phase: ToolPhase,
+    },
+    Interrupted { count: u32 },
+    GraphStopped { outcome: DurableGraphOutcome },
+}
+
+pub(crate) struct PendingQuantumObservation { /* dispatch, ordinal, digest, phase */ }
+
+pub(crate) enum ObservationCommitResolution {
+    Absent(DispatchedAttempt),
+    Recorded(DispatchedAttempt),
+    CancelRequested(CancelRequestedAttempt),
+}
+
+impl DispatchedAttempt {
+    pub(crate) fn prepare_observation(
+        self,
+        observation: DurableQuantumObservation,
+    ) -> Result<PendingQuantumObservation, QuantumRunError>;
+}
+
+impl WorkStore {
+    pub(crate) async fn commit_quantum_observation(
+        &self,
+        pending: &mut PendingQuantumObservation,
+    ) -> Result<(), QuantumRunError>;
+    pub(crate) async fn resolve_quantum_observation(
+        &self,
+        pending: &mut PendingQuantumObservation,
+    ) -> Result<(), QuantumRunError>;
+}
+
+impl PendingQuantumObservation {
+    pub(crate) fn finish(
+        &mut self,
+    ) -> Result<ObservationCommitResolution, QuantumRunError>;
+}
+```
+
+`DispatchedAttempt` privately tracks the last durable event sequence and next observation ordinal.
+Only a resolved commit advances them. The old public
+`append_quantum_observation(DispatchedAttempt, ...)` is deleted in the same unit.
+
+### Cancellation and terminal commit
+
+```rust
+pub(crate) struct PendingQuantumCancel { /* dispatch, reason, phase */ }
+pub(crate) enum CancelCommitResolution {
+    Absent(DispatchedAttempt),
+    Requested(CancelRequestedAttempt),
+}
+
+pub(crate) enum TerminalAuthority {
+    Running(DispatchedAttempt),
+    Cancelling(CancelRequestedAttempt),
+}
+
+pub(crate) enum TerminalIntent {
+    Completed,
+    Paused(QuantumCheckpointReceipt),
+    Failed { code: BoundedFailureCode },
+    Cancelled,
+    OutcomeUnknown { reason: BoundedOutcomeReason },
+}
+
+pub(crate) struct PendingQuantumTerminal { /* authority, intent, phase */ }
+pub(crate) enum TerminalCommitResolution {
+    Active(TerminalAuthority),
+    Closed(QuantumRun),
+}
+
+impl PendingQuantumCancel {
+    pub(crate) fn finish(
+        &mut self,
+    ) -> Result<CancelCommitResolution, QuantumRunError>;
+}
+
+impl PendingQuantumTerminal {
+    pub(crate) fn finish(
+        &mut self,
+    ) -> Result<TerminalCommitResolution, QuantumRunError>;
+}
+```
+
+Cancel and terminal commits have `commit`, `resolve`, and `finish` operations matching the pending
+observation shape. Exact immutable lifecycle rows are sufficient, so they require no second table.
+Raw Quantum failure text is never durable.
+
+## Official saver and quiescent typestate
+
+`Saver` stays private to `quantum_saver.rs`.
+
+```rust
+pub(super) struct QuiescentQuantumSaver {
+    active: ActiveQuantumSaver,
+    current_outputs: BTreeMap<String, RawAddress>,
+}
+
+pub(super) struct QuantumSaverInvocation {
+    pub graph: Result<(), quantum_agent_harness::prelude::Fail>,
+    pub saver: Result<QuiescentQuantumSaver, WorkStoreError>,
+}
+
+impl ActiveQuantumSaver {
+    pub(super) async fn invoke_compiled(
+        self,
+        graph: Arc<quantum_agent_harness::prelude::Graph>,
+        input: quantum_agent_harness::prelude::Input,
+        opts: quantum_agent_harness::prelude::RunOpts,
+        sink: impl FnMut(quantum_agent_harness::quantum_agent::pregel::Event) + Send,
+    ) -> QuantumSaverInvocation;
+}
+```
+
+Quantum Agent may return `Ok` or `Err(Fail)`. In either case, it awaits submitted saver work before
+returning. Zero in-flight saver work, no saver poison, and a final read of `latest_outputs` construct
+`QuiescentQuantumSaver` independently of the graph result. A clean flushed graph error may have
+checkpointed output and may be sealed. Saver poison, a saver flush failure, or an unprovable close
+cannot construct the typestate and leads to OutcomeUnknown. Resume predecessor selections remain
+read scope and ancestry only. They never seed the new attempt's selected frontier. The invocation
+seal selects current-attempt outputs only, requires a committed root for Completed or Paused, and
+includes the exact dependency and ancestor closure.
+
+The seal uses the final durable `GraphStopped` event sequence:
+
+```rust
+pub(crate) struct PendingQuantumInvocationSeal {
+    state: PendingInvocationSealState,
+}
+
+enum PendingInvocationSealState {
+    Prepared {
+        saver: QuiescentQuantumSaver,
+        dispatch: DispatchedAttempt,
+        observed_event_sequence: u64,
+    },
+    Attesting(PendingQuantumAttestation),
+    Confirmed(SealedQuantumInvocation),
+    Exhausted,
+}
+
+pub(crate) enum SealedQuantumInvocation {
+    Checkpointed(AttestedQuantumAttempt),
+    NoCheckpoint(DispatchedAttempt),
+}
+
+impl PendingQuantumInvocationSeal {
+    pub(crate) fn begin(
+        saver: QuiescentQuantumSaver,
+        dispatch: DispatchedAttempt,
+        observed_event_sequence: u64,
+    ) -> Result<Self, QuantumRunError>;
+
+    pub(crate) fn finish(
+        &mut self,
+    ) -> Result<SealedQuantumInvocation, QuantumRunError>;
+}
+
+impl WorkStore {
+    pub(crate) async fn commit_quantum_invocation_seal(
+        &self,
+        pending: &mut PendingQuantumInvocationSeal,
+    ) -> Result<(), QuantumRunError>;
+
+    pub(crate) async fn resolve_quantum_invocation_seal(
+        &self,
+        pending: &mut PendingQuantumInvocationSeal,
+    ) -> Result<(), QuantumRunError>;
+}
+
+impl PendingQuantumAttestation {
+    pub(super) fn begin_quiescent(
+        saver: QuiescentQuantumSaver,
+        dispatch: DispatchedAttempt,
+        observed_event_sequence: u64,
+    ) -> Result<Self, QuantumRunError>;
+}
+```
+
+`begin_quiescent` derives the current-output selection and enters attestation after the close phase.
+It never calls `begin_attestation_close` and never closes the saver twice. `commit` changes Prepared
+to either an inner caller-owned attestation or confirmed NoCheckpoint. `resolve` advances the same
+state after an uncertain acknowledgement. Only `finish` extracts the dispatch or attested attempt,
+and it succeeds once.
+
+Completed and Paused require `Checkpointed`. Failed may be checkpointed or `NoCheckpoint`.
+Cancellation closes the active saver after Quantum cancellation flush but creates no resumable
+receipt. A successful graph without a committed root is `OutcomeUnknown`, never Completed.
+
+The owner builds `RunOpts`. A client cannot provide it. The owner uses `Durability::Sync`, its
+`RunControl`, Updates, Messages, and Tools stream modes with subgraphs enabled, and the attempt ID
+as `run_id`. Resume enables strict resume and derives `checkpoint_id`, `checkpoint_ns`, and the full
+checkpoint map only from the verified receipt held by the active saver. Start and Retry use
+`Input::Value`. Resume uses `Input::Resume`. The canonical request digest covers the operation and
+input bytes. The durable observation ledger does not copy the input bytes.
+
+## Projection and bounded queue
+
+The pure projector is exhaustive over Quantum Agent 0.0.1 `Event`:
+
+- `Messages` retains only complete AI text. String and text content parts are accepted. Chunks,
+  metadata, usage, tool calls, and arbitrary blocks are discarded. UTF-8 text is capped at 16 KiB.
+- `Tools` retains only a SHA-256 call ID, optional bounded tool name, and Started, Finished, or
+  Failed phase. Input, output, delta, and error message are discarded.
+- `Interrupt` retains only a bounded count.
+- `Sub` recursively applies the same rules without persisting the namespace or values.
+- `Updates`, `Values`, `Checkpoint`, `Task`, `TaskResult`, and `Custom` are discarded.
+
+The queue capacity is 128. The callback uses `try_send` and never awaits SQL. On `Full`, an atomic
+gate records the first saturation and rejects later projections. The owner drains the accepted
+prefix, durably commits `cancel_requested(observation_queue_saturated)`, and only then signals
+`RunControl`. On `Closed`, it follows the same fail-closed path.
+
+The owner is the sole ledger writer and holds at most one `PendingQuantumObservation`. It never
+starts ordinal N+1 while N is indeterminate. A definite pre-commit absence returns the original
+dispatch and begins persistence-failure cancellation. An indeterminate database failure retains the
+pending authority and requests an emergency cooperative stop. It does not fabricate a terminal
+state. Restart then classifies the dispatched attempt as outcome unknown if exact evidence cannot be
+recovered.
+
+If event-budget exhaustion or queue pressure commits after the runner has already returned, the
+owner cannot claim that cancellation stopped the graph. It closes the saver and commits
+`OutcomeUnknown`. It records `Cancelled` only when Quantum returns its cancellation result after the
+durable cancel request and the owner proves saver quiescence.
+
+## Graph stop evidence and exact order
+
+After `invoke` returns, the runner first proves saver quiescence. The owner closes the projection
+gate, drains the accepted FIFO prefix, then appends one internal `GraphStopped` observation. Its
+outcome is a closed enum and contains no raw error. It distinguishes Completed, Paused,
+FailedNoCheckpoint, FailedCheckpointed, and the bounded failure code.
+
+The marker alone never blesses saver bytes. Completed, Paused, or FailedCheckpointed recovery also
+requires one exact Unit 7 manifest whose attempt and `observed_event_sequence` match the stop marker.
+The owner sequence is:
+
+1. Attach the live runtime and compare the exact key.
+2. Prepare the saver.
+3. Claim the attempt.
+4. Attach the live runtime again and compare the exact key.
+5. Resolve the graph against the second binding.
+6. Commit or resolve dispatch and activate one saver.
+7. Run the graph while one ledger loop drains projected observations.
+8. For explicit cancellation, close intake, drain, commit or resolve cancel, then signal control.
+9. Await Quantum return, saver flush, and quiescence.
+10. Close intake and drain every accepted observation.
+11. Commit or resolve the typed GraphStopped marker for non-cancelled outcomes.
+12. Seal and attest current saver outputs against that marker sequence.
+13. Commit or resolve the exact terminal state.
+
+Dropping request futures or handles changes none of these steps.
+
+The process supervisor retains every owner `JoinHandle`. If an owner panics or its task is aborted,
+the supervisor marks the invoker unavailable and starts the normal service shutdown. It never starts
+a replacement owner in the same process because the lost task may have crossed an external-effect or
+SQLite boundary. The next process uses the durable recovery table. It records OutcomeUnknown when no
+stronger stop and manifest evidence exists.
+
+## Schema v10
+
+Add an immutable idempotency table without rewriting `quantum_run_events`:
+
+```sql
+CREATE TABLE quantum_observation_commits (
+  run_id TEXT NOT NULL,
+  attempt_id TEXT NOT NULL,
+  ordinal INTEGER NOT NULL CHECK (ordinal BETWEEN 1 AND 4095),
+  request_sha256 TEXT
+    CHECK (request_sha256 IS NULL OR
+      (length(request_sha256) = 64
+       AND request_sha256 NOT GLOB '*[^0-9a-f]*')),
+  event_sequence INTEGER NOT NULL CHECK (event_sequence BETWEEN 1 AND 4095),
+  decision TEXT NOT NULL CHECK (decision IN
+    ('recorded', 'cancel_requested', 'legacy_cancel_requested')),
+  committed_at TEXT NOT NULL,
+  PRIMARY KEY (run_id, attempt_id, ordinal),
+  UNIQUE (run_id, event_sequence),
+  FOREIGN KEY (run_id, attempt_id)
+    REFERENCES quantum_run_attempts(run_id, id),
+  FOREIGN KEY (run_id, event_sequence)
+    REFERENCES quantum_run_events(run_id, sequence),
+  CHECK ((decision = 'legacy_cancel_requested') = (request_sha256 IS NULL))
+);
+```
+
+Add the attempt index plus no-update and no-delete triggers. A `recorded` row points to an
+`observation` event whose canonical payload digest equals `request_sha256`. A new
+`cancel_requested` row points to the reserved `event_budget_exhausted` event and retains the
+attempted request digest for idempotency. `legacy_cancel_requested` represents only a v9 budget
+event whose attempted observation bytes were never stored. A new commit cannot create that decision,
+and a resolver cannot treat it as a replay of an in-memory pending observation.
+
+The v9-to-v10 migration deterministically backfills every existing observation by attempt and event
+sequence. The ordinal is the dense row number for that attempt, `request_sha256` is the existing
+immutable event payload digest, `event_sequence` and `committed_at` are preserved, and the decision
+is `recorded`. If the next event for that attempt is the one valid v9 `event_budget_exhausted`
+closure, migration assigns the next ordinal, preserves its sequence and timestamp, stores a null
+request digest, and uses `legacy_cancel_requested`. Before setting `user_version = 10`, verify the
+canonical JSON digest, attempt ownership, dense ordinals, the exact allowed final budget event,
+foreign keys, and exact DDL. Reject malformed history. Do not reject valid v9 observations or invent
+the missing attempted bytes.
+
+## Restart reconciliation
+
+Startup holds the process lease, migrates and verifies schema v10, then reconciles abandoned
+attempts before publishing the invoker.
+
+- Claimed before dispatch closes as the existing failed-before-dispatch recovery and restores
+  Retryable or the prior Paused receipt.
+- Dispatched without a final stop marker becomes OutcomeUnknown. It is never invoked again.
+- A Completed or Paused marker closes exactly only with one matching verified manifest.
+- FailedCheckpointed closes exactly only with one matching verified manifest.
+- If a marker requires a manifest and no manifest exists, the process crashed before attestation.
+  Reconciliation records OutcomeUnknown. A partial or conflicting manifest is InvalidStoredState.
+- FailedNoCheckpoint may close from its exact marker.
+- CancelRequested without a committed terminal event becomes OutcomeUnknown. Cancellation is never
+  inferred from a signal or task disappearance.
+- A conflicting marker, manifest, ordinal, digest, or lifecycle tuple is InvalidStoredState and
+  startup refuses to guess.
+
+Reconciliation is idempotent. It compares current state before each mutation and never reconstructs
+a lost in-memory claim token to re-run work.
+
+## RED-first behavior tests
+
+1. Observation COMMIT acknowledgement loss resolves to one event, one commit row, one revision, and
+   one successor authority.
+2. Pre-commit failure resolves absent with no row or event.
+3. Same ordinal with different bytes is a conflict and never advances authority.
+4. v9 with valid observations and a valid final budget-exhausted closure migrates byte-preservingly
+   to dense verified v10 rows without inventing the missing request digest.
+5. Orphan, gap, wrong attempt, wrong kind, and digest corruption fail reopen verification.
+6. A real two-node graph runs only through the active official saver and reaches Completed.
+7. Root and subgraph interrupt derive the exact current saver frontier and resume once without
+   caller-supplied checkpoint coordinates.
+8. Resume with no current output cannot re-attest predecessor bytes.
+9. Success without a committed current root becomes OutcomeUnknown.
+10. Projection canaries in tool input, output, delta, error, state, task, custom event, and message
+    chunk never appear in the SQLite bytes or ledger.
+11. FIFO projection order is exact across root and subgraph events.
+12. Queue saturation never blocks the sink and durably records cancellation before node abort.
+13. Operator cancellation is durable before `RunControl` and reaches Cancelled only after saver
+    quiescence.
+14. Cancelling observation, cancel, attestation, and terminal commit futures resolves exact state.
+15. Dropping every client handle does not abort the owner.
+16. Runtime authorization revoked before claim or between claim and dispatch produces no model/tool
+    effect and closes the claim exactly.
+17. A different binding digest or runtime generation cannot dispatch the stored run.
+18. Restart cutpoints after claim, dispatch, observation, stop marker, attestation, cancel request,
+    and terminal commit produce only the tabled exact state and never duplicate a tool effect.
+19. The same request attaches. Conflicting request bytes reject without a second claim.
+20. An owner panic makes the invoker unavailable, starts service shutdown, and never creates a
+    replacement owner in the same process.
+
+## Qualification
+
+Linux qualification uses `scripts/dev-rust.sh --focused` for the new invocation suite, existing run
+and saver suites, reconciliation tests, all-target Clippy, rustfmt, and then the full runtime package
+test gate. The real-graph cases use compiled Quantum Agent 0.0.1 graphs, the exact live runtime test
+boundary, and the official SQLite saver in the protected WorkStore file. Mocks and compile-only
+results do not qualify invocation.
+
+Native Windows runs the same invocation, run, saver, migration, cancellation, restart/reopen, path
+security, and real graph cases against NTFS with Rust 1.100. It records the shared native target,
+exit results, current executable/artifact, and C: headroom. WSL or cross-compilation does not prove
+Windows handle, ACL, WAL/SHM, cancellation, or reopen behavior.
+
+An independent architecture review gates RED implementation. After GREEN, independent correctness
+and no-comments reviews gate Entire publication and a ready PR. Client UI verification is deferred
+because this unit adds no route or rendered screen.
+
+## Rejected alternatives
+
+- Blocking the synchronous event sink on SQLite, using `blocking_send`, or using an unbounded queue.
+- Dropping projections on pressure while allowing the graph to complete.
+- One SQL task per event or cloning the dispatch capability.
+- Writing events only after invocation or deriving the checkpoint from stream payloads.
+- Exposing `Saver`, `RunOpts`, or `RunControl` to adapters.
+- Treating client disconnect as cancellation or signalling ordinary cancellation before its durable
+  transition.
+- Seeding a resume attempt's final frontier from predecessor selection.
+- Completing from a stop marker without exact quiescence and, where required, an exact manifest.
+- Persisting raw tool data, state snapshots, token chunks, or Quantum failure display strings.
+- Retaining the old by-value observation/cancellation APIs beside the safe contract.
+- Automatically retrying a dispatched attempt after process restart.
+
+## Principles that changed the design
+
+- Foundational Thinking separated graph, ledger, and callback ownership before logic was added.
+- Redesign From First Principles changed observation, cancel, saver seal, terminal, and restart
+  boundaries together instead of wrapping the unsafe append API.
+- Model the Domain created typed pending capabilities, durable outcomes, and quiescent saver state.
+- Boundary Discipline put live OpenShell authorization and raw Quantum event projection at the two
+  external boundaries.
+- Type System Discipline made pre-quiescent attestation and caller-chosen checkpoint selection
+  unrepresentable.
+- Make Operations Idempotent required v10 commit keys, deterministic v9 backfill, and exact restart
+  reconciliation.
+- Separate Before Serializing Shared State gave the ledger one writer because it is genuinely one
+  ordered object while isolating the graph and callback actors.
+- Test Behavior, Not Implementation requires public invocation, durable readback, real graph/saver,
+  live authorization, and crash-cutpoint assertions.
+- Sequence Work into Verifiable Units requires migration and authority RED commits before graph
+  invocation, followed by Linux, native Windows, and independent review.
+- Prove It Works rejects mocks, compilation, and hosted checks as substitutes for the real artifact.

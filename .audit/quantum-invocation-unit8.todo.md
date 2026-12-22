@@ -1,0 +1,38 @@
+# Quantum invocation Unit 8
+
+- [x] Frame: inspect current run/saver/Quantum contracts and relevant Draft PRs.
+- [x] Fan out: produce at least two independent architecture candidates.
+- [x] Cross-judge: score candidates against the six grounding criteria.
+- [x] Pick: select the smallest design with one authority owner.
+- [x] Graft: incorporate only coherent strengths from losing candidates.
+- [x] Verify: independently review the synthesized design before RED implementation.
+- [ ] RED: prove current observation commit, cancellation and final selection gaps.
+- [ ] GREEN: implement the accepted invocation and event translation contract.
+- [ ] Qualify: focused/full Linux, native Windows, independent reviews and ready PR.
+
+## Feature playbook
+
+- [x] Trace the affected subsystem.
+- [x] `architect` for the shape.
+- [x] Write the throughput checkpoint as four todo items.
+  - [x] Blocking first steps. Gate implementation on independent architecture PASS.
+  - [x] Independent workstreams. `n/a: migration, run authority, saver typestate, and invocation
+    owner form one code-coupled state machine. Reviews remain independent.`
+  - [x] Shared mutable state. Give the writer one exclusive worktree and keep the design worktree
+    read-only while the writer holds it.
+  - [x] Smallest safe decomposition. Use one writer because splitting these authority types would
+    create two branches that both modify migration, `quantum_run.rs`, and `quantum_saver.rs`.
+- [ ] Delegate code-writing to a subagent with a specific scope and its own worktree.
+- [ ] Verify on the matching surface.
+- [ ] Rebase into small, ordered commits. Stack follow-ups.
+- [ ] If the design is contested, `interrogate` before shipping.
+- [ ] Run Opening a PR.
+
+## Autonomous run predicate
+
+- [ ] Unit 8 exact-head tests pass on focused and full Linux.
+- [ ] The native Windows invocation, migration, cancellation, restart, path, and real-graph gates
+  pass against the shared native target.
+- [ ] Independent correctness and no-comments reviews pass on the publication head.
+- [ ] The ready feature PR and its generated changelog PR merge under exact-head guards.
+- [ ] Fresh remote `main` contains both reviewed trees and the next unit starts from that commit.
