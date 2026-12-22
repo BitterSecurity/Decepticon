@@ -15,6 +15,7 @@ from langchain_core.tools import tool
 
 from decepticon.tools.defense import conops as conops_mod
 from decepticon.tools.defense import edr, elastic, sentinel, splunk
+from decepticon.tools.defense.rule_draft import draft_detection_rule
 
 
 def _coerce_sigma(rule: dict[str, Any] | str) -> dict[str, Any]:
@@ -205,4 +206,5 @@ DEFENSE_TOOLS = [
     sigma_to_elastic_detection_rule,
     yara_to_defender_xdr_custom_detection,
     yara_to_crowdstrike_ioa,
+    draft_detection_rule,
 ]

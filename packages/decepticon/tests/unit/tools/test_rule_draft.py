@@ -1,0 +1,194 @@
+"""Tests for drafting Sigma detection rules from findings."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+import yaml
+
+from decepticon.tools.defense import elastic, sentinel, splunk
+from decepticon.tools.defense.rule_draft import build_rule_draft, draft_detection_rule
+from decepticon.tools.defense.tools import (
+    DEFENSE_TOOLS,
+    _coerce_sigma,
+    sigma_to_splunk_savedsearch,
+)
+from decepticon_core.types.kg import Edge, EdgeKind, KnowledgeGraph, Node, NodeKind
+
+
+def _graph_with_finding(label: str, **props: Any) -> tuple[KnowledgeGraph, Node]:
+    graph = KnowledgeGraph()
+    finding = Node.make(NodeKind.FINDING, label, **props)
+    graph.upsert_node(finding)
+    return graph, finding
+
+
+def _indicators_finding(**props: Any) -> tuple[KnowledgeGraph, Node]:
+    defaults: dict[str, Any] = {
+        "key": "FIND-RULE-1",
+        "severity": "high",
+        "technique": "T1059.001",
+        "description": "PowerShell download cradle executed from the login host.",
+        "indicators": {
+            "Image|endswith": "\\powershell.exe",
+            "CommandLine|contains": "Invoke-WebRequest",
+        },
+        "validated": True,
+    }
+    defaults.update(props)
+    return _graph_with_finding("PowerShell download cradle", **defaults)
+
+
+def test_drafts_sigma_yaml_with_lineage_and_round_trips_converters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph, finding = _indicators_finding()
+    monkeypatch.setattr(
+        "decepticon.tools.defense.rule_draft._load",
+        lambda: (graph, None),
+    )
+
+    text = draft_detection_rule.func(finding.id)
+
+    lines = text.splitlines()
+    assert lines[0].startswith("# lineage:")
+    assert finding.id in lines[0]
+    assert json.loads(lines[0].split("lineage:", 1)[1])["finding_id"] == finding.id
+
+    rule = yaml.safe_load(text)
+    assert rule["title"] == "PowerShell download cradle"
+    assert rule["logsource"] == {"product": "windows", "category": "process_creation"}
+    assert rule["detection"]["condition"] == "selection"
+    assert rule["detection"]["selection"]["Image|endswith"] == "\\powershell.exe"
+    assert rule["detection"]["selection"]["CommandLine|contains"] == "Invoke-WebRequest"
+    assert rule["tags"] == ["attack.t1059.001"]
+    assert rule["level"] == "high"
+
+    # Reuses the existing coercion helper and all three Sigma converters.
+    coerced = _coerce_sigma(text)
+    assert coerced == rule
+    assert "Image" in splunk.sigma_to_spl(coerced)
+    assert "SecurityEvent" in sentinel.sigma_to_kql(coerced)
+    assert "Image" in elastic.sigma_to_lucene(coerced)
+
+
+def test_drafted_rule_feeds_splunk_savedsearch_wrapper(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph, finding = _indicators_finding()
+    monkeypatch.setattr(
+        "decepticon.tools.defense.rule_draft._load",
+        lambda: (graph, None),
+    )
+    captured: dict[str, Any] = {}
+
+    def _fake_push(**kwargs: Any) -> dict[str, Any]:
+        captured.update(kwargs)
+        return {"status": "pushed", "saved_search": kwargs["title"]}
+
+    monkeypatch.setattr("decepticon.tools.defense.tools.splunk.push_savedsearch", _fake_push)
+    text = draft_detection_rule.func(finding.id)
+
+    payload = json.loads(
+        sigma_to_splunk_savedsearch.func(
+            sigma_rule=text,
+            title="PowerShell download cradle",
+            severity="high",
+            technique_id="T1059.001",
+        )
+    )
+
+    assert payload["status"] == "pushed"
+    assert "Image" in captured["spl_query"]
+    assert "Invoke-WebRequest" in captured["spl_query"]
+
+
+def test_finding_without_indicators_returns_cannot_draft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph, finding = _graph_with_finding(
+        "Finding with only prose",
+        summary="Observed a suspicious login, but no request artifact was recorded.",
+        severity="high",
+        technique="T1059.001",
+    )
+    monkeypatch.setattr(
+        "decepticon.tools.defense.rule_draft._load",
+        lambda: (graph, None),
+    )
+
+    result = build_rule_draft(graph, finding.id)
+    assert result["error"] == "cannot_draft"
+    assert any("no evidence indicators" in reason for reason in result["reasons"])
+
+    payload = json.loads(draft_detection_rule.func(finding.id))
+    assert payload["error"] == "cannot_draft"
+    assert payload["status"] == "cannot_draft"
+    assert "reasons" in payload
+    assert "detection" not in payload
+
+
+def test_unknown_logsource_service_is_used_without_technique_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph, finding = _indicators_finding(
+        technique="T9999",
+        key="FIND-RULE-2",
+    )
+    monkeypatch.setattr(
+        "decepticon.tools.defense.rule_draft._load",
+        lambda: (graph, None),
+    )
+
+    result = build_rule_draft(graph, finding.id, logsource_service="security")
+    assert result["status"] == "drafted"
+    assert result["rule"]["logsource"] == {"service": "security"}
+
+    no_service = build_rule_draft(graph, finding.id)
+    assert no_service["error"] == "cannot_draft"
+    assert any("logsource" in reason for reason in no_service["reasons"])
+
+
+def test_unvalidated_finding_returns_cannot_draft() -> None:
+    graph, finding = _indicators_finding(validated=False)
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["error"] == "cannot_draft"
+    assert "finding is not validated" in result["reasons"]
+
+
+def test_linked_vulnerability_indicators_are_used() -> None:
+    graph = KnowledgeGraph()
+    vuln = Node.make(
+        NodeKind.VULNERABILITY,
+        "Process creation evidence",
+        technique="T1059.001",
+        severity="medium",
+        indicators={"CommandLine|contains": "certutil -urlcache"},
+    )
+    finding = Node.make(NodeKind.FINDING, "Validated certutil download", key="FIND-RULE-3")
+    graph.upsert_node(vuln)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.VALIDATES))
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["status"] == "drafted"
+    selection = result["rule"]["detection"]["selection"]
+    assert selection["CommandLine|contains"] == "certutil -urlcache"
+    assert result["rule"]["level"] == "medium"
+
+
+def test_unknown_finding_returns_cannot_draft() -> None:
+    result = build_rule_draft(KnowledgeGraph(), "missing-id")
+
+    assert result["error"] == "finding not found"
+    assert result["status"] == "cannot_draft"
+
+
+def test_draft_detection_rule_is_registered_in_defense_tools() -> None:
+    names = {getattr(item, "name", "") for item in DEFENSE_TOOLS}
+    assert "draft_detection_rule" in names
