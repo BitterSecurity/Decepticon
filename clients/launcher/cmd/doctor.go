@@ -55,35 +55,43 @@ Nothing is modified. The command exits non-zero when a required check
 fails; optional checks are reported but do not affect the exit code.`,
 		Example: `  decepticon doctor           Run all diagnostics and print a report
   decepticon doctor --json    Print a machine-readable report for CI
+  decepticon doctor --share   Preview a report suitable for sharing
   decepticon doctor --deep    Also run the in-container runtime diagnostics`,
 		Args: cobra.NoArgs,
 	}
 	command.Flags().Bool("json", false, "Print a machine-readable report")
+	command.Flags().Bool("share", false, "Preview a redacted support report; do not save or upload it")
 	command.Flags().Bool("deep", false, "Also run read-only runtime diagnostics inside the langgraph container (requires the stack)")
 	command.Flags().String("engagement", "", "Scope deep KG revision and node counts to this engagement")
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		engagement, _ := cmd.Flags().GetString("engagement")
+		share, _ := cmd.Flags().GetBool("share")
+		deep, _ := cmd.Flags().GetBool("deep")
+		if share && (deep || engagement != "") {
+			return fmt.Errorf("--share cannot be combined with --deep or --engagement")
+		}
 		if engagement != "" {
 			valid, _ := regexp.MatchString(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`, engagement)
 			if !valid {
 				return fmt.Errorf("invalid engagement slug")
 			}
-			deep, _ := cmd.Flags().GetBool("deep")
 			if !deep {
 				return fmt.Errorf("--engagement requires --deep")
 			}
 		}
-		report := diagnose(cmd.Context())
-		if deep, err := cmd.Flags().GetBool("deep"); err != nil {
-			return err
-		} else if deep {
+		report, rt := diagnose(cmd.Context())
+		if deep {
 			addDeepRuntimeChecksForEngagement(cmd.Context(), &report, engagement)
 		}
 		jsonOutput, err := cmd.Flags().GetBool("json")
 		if err != nil {
 			return err
 		}
-		if jsonOutput {
+		if share {
+			if err := printDoctorShare(cmd, report, rt, jsonOutput); err != nil {
+				return err
+			}
+		} else if jsonOutput {
 			if err := json.NewEncoder(cmd.OutOrStdout()).Encode(report); err != nil {
 				return fmt.Errorf("write doctor report: %w", err)
 			}
@@ -110,7 +118,7 @@ fails; optional checks are reported but do not affect the exit code.`,
 	rootCmd.AddCommand(command)
 }
 
-func diagnose(ctx context.Context) doctorReport {
+func diagnose(ctx context.Context) (doctorReport, containerruntime.Runtime) {
 	report := doctorReport{OK: true}
 	add := func(name string, required, ok bool, detail, recovery string) {
 		if ok {
@@ -169,7 +177,7 @@ func diagnose(ctx context.Context) doctorReport {
 		}
 		add(component.name, false, ok, detail, "Run `decepticon logs`; configure a host-reachable "+component.key+" and retry `decepticon doctor`")
 	}
-	return report
+	return report, rt
 }
 
 func doctorExec(ctx context.Context, rt containerruntime.Runtime, args ...string) error {

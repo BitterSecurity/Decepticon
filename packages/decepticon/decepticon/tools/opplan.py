@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import posixpath
+import re
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from functools import partial
@@ -146,6 +147,25 @@ def _assign_objective_ids(
                 raise ValueError(f"Objective position {reference} is outside this DAG submission")
             return ids[reference]
         if isinstance(reference, str):
+            if reference in existing_ids:
+                return reference
+            if re.fullmatch(r"(?:0|[1-9][0-9]*)", reference):
+                if len(reference) > len(str(len(ids))):
+                    raise ValueError(
+                        f"Objective position {reference} is outside this DAG submission"
+                    )
+                position = int(reference)
+                if position >= len(ids):
+                    raise ValueError(
+                        f"Objective position {reference} is outside this DAG submission"
+                    )
+                return ids[position]
+            candidate = reference.strip()
+            if re.fullmatch(r"[+-]?[0-9]+", candidate):
+                raise ValueError(
+                    f"Invalid objective position {reference!r}; use a zero-based decimal "
+                    "without signs, whitespace, or leading zeros"
+                )
             return reference
         raise ValueError(f"Invalid objective reference {reference!r}; use an ID or array position")
 

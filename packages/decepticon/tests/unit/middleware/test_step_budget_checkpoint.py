@@ -47,6 +47,32 @@ def work() -> str:
     return "local fixture"
 
 
+def test_graph_superstep_guard_stops_sync_tool_loop_before_runtime_limit():
+    graph = create_agent(
+        ToolLoopModel(),
+        tools=[work],
+        middleware=[StepBudgetMiddleware(total_steps=1000)],
+    )
+    result = graph.invoke(
+        {"messages": [HumanMessage(content="bounded work")]}, {"recursion_limit": 12}
+    )
+    assert len([message for message in result["messages"] if isinstance(message, ToolMessage)]) == 4
+    assert result["messages"][-1].content == "finished"
+
+
+async def test_graph_superstep_guard_stops_async_tool_loop_before_runtime_limit():
+    graph = create_agent(
+        ToolLoopModel(),
+        tools=[work],
+        middleware=[StepBudgetMiddleware(total_steps=1000)],
+    )
+    result = await graph.ainvoke(
+        {"messages": [HumanMessage(content="bounded work")]}, {"recursion_limit": 12}
+    )
+    assert len([message for message in result["messages"] if isinstance(message, ToolMessage)]) == 4
+    assert result["messages"][-1].content == "finished"
+
+
 async def test_checkpoint_followup_can_work_after_the_previous_turn_exhausted_its_budget():
     graph = create_agent(
         ToolLoopModel(),

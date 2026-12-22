@@ -330,6 +330,21 @@ class SearchRuntimeMiddleware(AgentMiddleware):
     async def aafter_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
         return self.after_model(state, runtime)
 
+    @staticmethod
+    def _guard_error(tool_call_id: str, reason: str, message: str) -> ToolMessage:
+        """Return a machine-readable sequencing rejection.
+
+        The orchestrator must distinguish its own guard/sequencing mistake
+        from a real sandbox or provider failure, so every rejection carries a
+        stable ``[SEARCH_GUARD:<reason>]`` prefix.
+        """
+        return ToolMessage(
+            content=f"[SEARCH_GUARD:{reason}] {message}",
+            tool_call_id=tool_call_id,
+            status="error",
+            additional_kwargs={"search_guard": {"reason": reason}},
+        )
+
     def _guard(self, request: ToolCallRequest) -> ToolMessage | None:
         calls = next(
             (
@@ -341,20 +356,20 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         )
         mutations = [call for call in calls if call["name"] in _MUTATIONS]
         if mutations and (len(mutations) > 1 or any(call["name"] == "task" for call in calls)):
-            return ToolMessage(
-                content="Serialize document/search mutations separately from task dispatch.",
-                tool_call_id=request.tool_call["id"],
-                status="error",
+            return self._guard_error(
+                request.tool_call["id"],
+                "serialize_mutation",
+                "Serialize document/search mutations separately from task dispatch.",
             )
         if request.tool_call["name"] == "task":
             if (
                 request.tool_call["args"].get("subagent_type") in _VERIFIER_WRITERS
                 and len(calls) > 1
             ):
-                return ToolMessage(
-                    content="Serialize verifier tasks separately from all other tool calls.",
-                    tool_call_id=request.tool_call["id"],
-                    status="error",
+                return self._guard_error(
+                    request.tool_call["id"],
+                    "serialize_verifier",
+                    "Serialize verifier tasks separately from all other tool calls.",
                 )
             session = SearchSession.model_validate_json(request.state["search_state"])
             recovery = request.state.get("search_recovery_events", {})
@@ -362,44 +377,45 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                 key.startswith(session.run_id + ":") and not resolved
                 for key, resolved in recovery.items()
             ):
-                return ToolMessage(
-                    content="Document restoration pending; retry publish_artifacts before task dispatch.",
-                    tool_call_id=request.tool_call["id"],
-                    status="error",
+                return self._guard_error(
+                    request.tool_call["id"],
+                    "restoration_pending",
+                    "Document restoration pending; retry publish_artifacts before task dispatch.",
                 )
             registry_raw = request.state.get("artifact_registry")
             if registry_raw:
                 registry = registry_from_state(registry_raw)
                 if registry.artifacts and not registry.materialized:
-                    return ToolMessage(
-                        content="Document publication pending; retry publish_artifacts before task dispatch.",
-                        tool_call_id=request.tool_call["id"],
-                        status="error",
+                    return self._guard_error(
+                        request.tool_call["id"],
+                        "publication_pending",
+                        "Document publication pending; retry publish_artifacts before task dispatch.",
                     )
             events = current_events(session, request.state.get("search_task_events", {}))
             if set(events) - set(session.reviewed_task_ids):
-                return ToolMessage(
-                    content="Review returned results and revise OPPLAN through review_search before the next task.",
-                    tool_call_id=request.tool_call["id"],
-                    status="error",
+                return self._guard_error(
+                    request.tool_call["id"],
+                    "review_required",
+                    "Review returned results and revise OPPLAN through review_search before the next task.",
                 )
             count = sum(call["name"] == "task" for call in calls)
             if count > 1 and any(
                 call["name"] == "task" and call["args"].get("subagent_type") in _DOCUMENT_WRITERS
                 for call in calls
             ):
-                return ToolMessage(
-                    content="Serialize verifier/reporter tasks because they commit shared document revisions.",
-                    tool_call_id=request.tool_call["id"],
-                    status="error",
+                return self._guard_error(
+                    request.tool_call["id"],
+                    "serialize_writer",
+                    "Serialize verifier/reporter tasks because they commit shared document revisions.",
                 )
             if session.disposition or (
                 session.max_dispatches is not None and len(events) + count > session.max_dispatches
             ):
-                return ToolMessage(
-                    content="Search is terminal or its runtime dispatch budget is exhausted.",
-                    tool_call_id=request.tool_call["id"],
-                    status="error",
+                reason = "terminal" if session.disposition else "dispatch_budget_exhausted"
+                return self._guard_error(
+                    request.tool_call["id"],
+                    reason,
+                    "Search is terminal or its runtime dispatch budget is exhausted.",
                 )
         return None
 

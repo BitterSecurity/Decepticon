@@ -68,6 +68,45 @@ decepticon logs neo4j       # Neo4j graph database
 decepticon logs sandbox     # Kali Linux sandbox
 ```
 
+### Offline workspace file recovery
+
+From a source checkout, use `scripts/workspace_backup.py` with Python 3.11+
+on Linux or macOS. Stop the workspace before backing it up and keep input
+paths stable while the utility runs. Pass physical paths without symlink
+components or `..`. Use a trusted, existing parent directory for each new
+destination on a filesystem that supports exclusive directory rename.
+
+```bash
+python3 scripts/workspace_backup.py backup ./workspace ./workspace-backup
+python3 scripts/workspace_backup.py inspect ./workspace-backup
+python3 scripts/workspace_backup.py restore ./workspace-backup ./recovered-workspace
+```
+
+`inspect` compares the complete backup tree, including each file's SHA-256,
+permissions and modification time, with its version 1 manifest. It does not
+need the original workspace. On success it prints one JSON object with
+`status: "verified"`, `manifest_version`, `regular_files`, `directories`
+(including the workspace root), `total_bytes` (the sum of regular file lengths),
+and `coverage` with `included` and `excluded` lists. The output contains no
+workspace paths, names, or hashes. A failed inspection returns nonzero
+without printing a summary. This checks consistency, not who made the backup.
+Use `validate WORKSPACE BACKUP` if you also want to compare with the original.
+
+Restore verifies the backup again, then publishes to a fresh directory; it
+never merges with or overwrites an existing path. Its report names the
+destination and gives the number of files, directories, and bytes restored.
+Only regular files, directories, permission bits, and modification times are
+preserved. This is not session recovery or runtime migration: it does not
+restore session checkpoints, database snapshots or service volumes, or live
+runtime state. Ownership, ACLs, and extended attributes are not preserved
+either. Files inside the backed-up workspace are copied as bytes, not imported
+into a database or opened by an application. Keep the backup itself private:
+unlike the inspection summary, it contains the workspace files and names.
+
+This utility uses its own `workspace/` and `manifest.json` bundle. A plain
+workspace copy from `decepticon remove --preserve-workspace` is not such a
+bundle; use it as the input to `backup` first if you want a verified copy.
+
 ---
 
 ## Interactive Terminal UI
@@ -208,6 +247,20 @@ bounded timeouts and print recovery commands; they never start, stop or reset a
 service, rotate credentials, or print secret values. Authentication presence does
 not establish that a remote provider login remains valid. A failed required check
 returns a nonzero exit status; optional unavailable components do not.
+
+Run `decepticon doctor --share` to preview a support report, or add `--json`
+for its structured form. Neither saves nor uploads the report. Both omit
+probe messages, recovery commands, paths, endpoints, credentials, and
+engagement or session data. The report lists check outcomes and observable
+core container states, image identifiers, architecture, OOM exits, and configured
+memory limits for the selected stack. The report includes the SHA-256 fingerprints
+of the local Compose and LiteLLM configuration files, and flags official image
+version tags that differ from the launcher. A fingerprint identifies local bytes;
+it is not a signature or proof that the file matches a release. The sandbox mount
+status does not disclose its source or check which engagement owns it. A rejected
+attach distinguishes a missing mount from a mount that does not match the selected
+engagement. Model configuration presence is separate from provider response, which
+is not tested. `--share` cannot be combined with `--deep` or `--engagement`.
 
 The `langgraph` check verifies host-side `GET /ok` and then
 `POST /assistants/search` for an exact `graph_id: decepticon` registration.

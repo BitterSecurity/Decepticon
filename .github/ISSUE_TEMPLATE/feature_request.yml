@@ -1,11 +1,12 @@
 name: Feature Request
 description: Suggest a new feature or improvement
-labels: ["enhancement"]
+labels: ["enhancement", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        We appreciate feature suggestions! Please describe what you'd like to see.
+        Use synthetic examples. Do not share secrets, private workspaces or target details.
+        Planning to contribute? Read the [first-time contributor policy](https://github.com/BitterSecurity/Decepticon/blob/main/CONTRIBUTING.md#first-time-contributors) before starting work.
 
   - type: textarea
     id: problem

@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,30 @@ def row(number, merged="2026-12-16T12:00:00Z", title="Fix [scope]", labels=()):
         "url": f"https://github.com/BitterSecurity/Decepticon/pull/{number}",
         "labels": [{"name": label} for label in labels],
     }
+
+
+def test_before_qualification_requires_clean_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    history = tmp_path / "CHAGELOG.md"
+    original = "## [Unreleased]\n\n- Proposed work ([PR #2](url)).\n"
+    history.write_text(original)
+    source = tmp_path / "merged.json"
+    monkeypatch.setattr(sync, "__file__", str(tmp_path / "scripts/changelog/sync.py"))
+    args = ["sync.py", "--input", str(source)]
+    for pending in ([row(2)], [row(3)]):
+        source.write_text(json.dumps(pending))
+        monkeypatch.setattr(sys, "argv", [*args, "--check"])
+        sync.main()
+        monkeypatch.setattr(sys, "argv", [*args, "--require-current"])
+        with pytest.raises(SystemExit, match="before qualifying"):
+            sync.main()
+        assert history.read_text() == original
+    monkeypatch.setattr(sys, "argv", args)
+    sync.main()
+    assert "[PR #3]" in history.read_text()
+    monkeypatch.setattr(sys, "argv", [*args, "--require-current"])
+    sync.main()
 
 
 def test_merged_prs_fetches_every_page_and_preserves_metadata(monkeypatch):

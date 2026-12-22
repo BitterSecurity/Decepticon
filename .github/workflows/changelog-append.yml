@@ -1,25 +1,65 @@
-# Protected main requires a PR and CI. This event records a reminder;
-# scripts/changelog/sync.py produces the change in a reviewable sync PR.
-name: Changelog Sync Reminder
+name: Changelog review batch
 
 on:
-  pull_request_target:
-    types: [closed]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [CHAGELOG.md]
 
 permissions:
   contents: read
+  pull-requests: read
+
+concurrency:
+  group: changelog-batch-${{ github.event.pull_request.number || 'daily' }}
+  cancel-in-progress: false
 
 jobs:
-  remind:
-    name: Report pending changelog sync
-    if: >-
-      github.event.pull_request.merged == true &&
-      !contains(github.event.pull_request.labels.*.name, 'skip-changelog')
+  batch:
+    if: github.repository == 'BitterSecurity/Decepticon' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Report safe sync command
+      - name: Find existing sync reviews
+        id: queue
         env:
-          PR_NUM: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "PR #${PR_NUM} is eligible for the next changelog sync PR."
-          echo "Run python3 scripts/changelog/sync.py from a task worktree based on latest main."
+          set -euo pipefail
+          mapfile_json=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --base main --limit 10000 \
+            --json number,title,isCrossRepository)
+          open=$(jq -er 'if length >= 10000 then error("truncated PR list") else
+            [.[] | select(.isCrossRepository == false and (.title | test("^docs\\(changelog\\): sync(\\s|$)"; "i"))) | .number] end' <<< "$mapfile_json")
+          count=$(jq length <<< "$open")
+          echo "Open changelog PRs: $(jq -c . <<< "$open")" >> "$GITHUB_STEP_SUMMARY"
+          if (( count > 1 )); then
+            echo '::error::Consolidate the open changelog reviews before generating another batch.'
+            exit 1
+          fi
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        if: github.event_name != 'pull_request' && steps.queue.outputs.count == '0'
+        with:
+          persist-credentials: false
+      - name: Generate the pending batch without pushing a branch
+        id: generate
+        if: github.event_name != 'pull_request' && steps.queue.outputs.count == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/changelog/sync.py >> "$GITHUB_STEP_SUMMARY"
+          git diff -- CHAGELOG.md > changelog.patch
+          if [[ -s changelog.patch ]]; then
+            echo 'pending=true' >> "$GITHUB_OUTPUT"
+            echo 'Review the patch and regenerate from latest main in one dedicated sync PR.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.generate.outputs.pending == 'true'
+        with:
+          name: changelog-review-${{ github.sha }}
+          path: changelog.patch
+          retention-days: 7
+          if-no-files-found: error

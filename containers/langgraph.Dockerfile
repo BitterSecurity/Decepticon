@@ -37,6 +37,8 @@ RUN sed -i 's/^version = "[^"]*"/version = "'"$VERSION"'"/' \
 
 RUN uv sync --no-dev --frozen --extra neo4j --extra mcp --extra openshell
 COPY scripts/verify_json_backend.py scripts/verify_json_backend.py
+COPY scripts/render_langgraph_runtime_config.py scripts/render_langgraph_runtime_config.py
+COPY scripts/blue_autobot_graph.py scripts/blue_autobot_graph.py
 RUN .venv/bin/python scripts/verify_json_backend.py
 
 # uv sync creates /app/.venv but does NOT modify PATH. Prepend

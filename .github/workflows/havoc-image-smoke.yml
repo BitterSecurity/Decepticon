@@ -1,0 +1,75 @@
+name: Havoc image smoke
+
+on:
+  pull_request:
+    paths:
+      - 'containers/c2-havoc.Dockerfile'
+      - 'containers/c2-havoc-entrypoint.sh'
+      - '.github/workflows/havoc-image-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  image-smoke:
+    name: Pinned Havoc image starts without host exposure
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Build the pinned runtime image
+        run: docker build -f containers/c2-havoc.Dockerfile -t decepticon-havoc:pin-ci .
+      - name: Run the packaged CLI without network or listeners
+        run: |
+          docker run --rm --network none \
+            --entrypoint /opt/havoc/teamserver decepticon-havoc:pin-ci --help \
+            > /tmp/decepticon-havoc-help.txt
+          grep -q 'Havoc Framework' /tmp/decepticon-havoc-help.txt
+          grep -q 'server' /tmp/decepticon-havoc-help.txt
+          docker run --rm --network none --entrypoint /bin/sh decepticon-havoc:pin-ci \
+            -c 'test "$(id -u)" -ne 0 && test -x /opt/havoc/teamserver'
+      - name: Check optional Compose stays cold and uses the tested health probe
+        run: |
+          docker compose -f docker-compose.havoc.yml --profile c2-havoc config --format json > /tmp/havoc-compose.json
+          python3 -c 'import json; s=json.load(open("/tmp/havoc-compose.json"))["services"]["c2-havoc"]; assert s["profiles"] == ["c2-havoc"]; assert not s.get("ports"); assert s["healthcheck"]["test"][:3] == ["CMD", "curl", "-ksS"]'
+      - name: Refuse first start without an operator password
+        run: |
+          if docker run --rm --network none decepticon-havoc:pin-ci > /tmp/havoc-no-secret.log 2>&1; then
+            echo 'Havoc started without an operator password' >&2
+            exit 1
+          fi
+          grep -q 'Supply a readable HAVOC_OPERATOR_PASSWORD_FILE' /tmp/havoc-no-secret.log
+      - name: Start private teamserver with an ephemeral operator password
+        run: |
+          set -euo pipefail
+          secret_file="$RUNNER_TEMP/havoc-operator-password"
+          openssl rand -hex 24 > "$secret_file"
+          chmod 0444 "$secret_file"
+          trap 'docker rm -f havoc-runtime-smoke >/dev/null 2>&1 || true; rm -f "$secret_file"' EXIT
+          docker run -d --network none --name havoc-runtime-smoke \
+            --mount "type=bind,src=$secret_file,dst=/run/secrets/havoc_operator_password,readonly" \
+            decepticon-havoc:pin-ci > /dev/null
+          ready=0
+          for ((attempt = 0; attempt < 30; attempt++)); do
+            if [ "$(docker inspect havoc-runtime-smoke --format '{{.State.Running}}')" != true ]; then
+              docker logs havoc-runtime-smoke
+              exit 1
+            fi
+            if docker exec havoc-runtime-smoke curl -ksS --output /dev/null \
+              --connect-timeout 2 https://127.0.0.1:40056/; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs havoc-runtime-smoke | tail -60
+            exit 1
+          fi
+          docker exec havoc-runtime-smoke /bin/sh -c \
+            'test "$(id -u)" -ne 0 && test -s /opt/havoc/profiles/havoc.yaotl && test "$(stat -c %a /opt/havoc/profiles/havoc.yaotl)" = 600 && grep -q "^Demon {" /opt/havoc/profiles/havoc.yaotl'
+          test "$(docker inspect havoc-runtime-smoke --format '{{len .HostConfig.PortBindings}}')" = 0
+          if docker logs havoc-runtime-smoke 2>&1 | grep -Fq "$(cat "$secret_file")"; then
+            echo 'Operator password appeared in logs' >&2
+            exit 1
+          fi

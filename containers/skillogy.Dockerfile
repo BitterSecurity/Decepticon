@@ -29,11 +29,11 @@ COPY packages/decepticon/decepticon/skills/.graph/skills.cypher /app/skills.cyph
 RUN touch ./decepticon/__init__.py
 
 RUN pip install --no-cache-dir \
-    "fastapi>=0.115.0" \
-    "uvicorn[standard]>=0.30.0" \
-    "pydantic>=2.0.0" \
-    "neo4j>=5.24" \
-    "httpx>=0.27.0"
+    "fastapi==0.136.1" \
+    "uvicorn[standard]==0.47.0" \
+    "pydantic==2.13.4" \
+    "neo4j==6.2.0" \
+    "httpx==0.28.1"
 
 RUN groupadd -r skillogy && useradd -r -g skillogy -d /app -s /sbin/nologin skillogy \
     && chown -R skillogy:skillogy /app

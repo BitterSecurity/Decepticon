@@ -44,6 +44,12 @@ func Registry() []Step {
 			Apply:       applyEnvBackfill,
 		},
 		{
+			ID:          "neutralize-stock-local-placeholders",
+			Description: "Comment out exact stock LM Studio / custom OpenAI placeholder lines left in an existing .env",
+			Interactive: false,
+			Apply:       applyNeutralizeStockLocalPlaceholders,
+		},
+		{
 			ID:          TelemetryPolicyID,
 			Description: "Re-ask telemetry consent after the opt-out policy change",
 			Interactive: true,
@@ -140,4 +146,101 @@ func truthy(v string) bool {
 		return true
 	}
 	return false
+}
+
+// stockLocalPlaceholderGroups are the exact values older env.example
+// templates shipped as ACTIVE lines. Updating the binary does not
+// rewrite an existing ~/.decepticon/.env (backfill only adds new keys),
+// so these lines survive upgrades. Runtime placeholder checks already
+// exclude them from the model chain; this step additionally comments
+// the exact stock lines out so the file itself stops claiming a
+// provider the user never chose. Only exact stock values are touched:
+// a group is neutralized only when its placeholder marker is present
+// verbatim, and within the group only lines still holding the exact
+// stock value are commented. Any value the user actually set — a real
+// model, a custom base URL, a real key — is never modified.
+var stockLocalPlaceholderGroups = []struct {
+	markerKey   string
+	markerValue string
+	stock       map[string]string
+}{
+	{
+		markerKey:   "LMSTUDIO_MODEL",
+		markerValue: "your-lmstudio-model-here",
+		stock: map[string]string{
+			"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+			"LMSTUDIO_MODEL":    "your-lmstudio-model-here",
+			"LMSTUDIO_API_KEY":  "lm-studio",
+		},
+	},
+	{
+		markerKey:   "CUSTOM_OPENAI_MODEL",
+		markerValue: "your-custom-openai-model-here",
+		stock: map[string]string{
+			"CUSTOM_OPENAI_API_BASE": "your-custom-openai-base-here",
+			"CUSTOM_OPENAI_API_KEY":  "your-custom-openai-key-here",
+			"CUSTOM_OPENAI_MODEL":    "your-custom-openai-model-here",
+		},
+	},
+}
+
+func applyNeutralizeStockLocalPlaceholders(c *Ctx) (string, error) {
+	data, err := os.ReadFile(c.EnvPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	lines := strings.Split(string(data), "\n")
+	// First pass: which groups still carry their exact stock marker?
+	active := map[string]string{} // key -> exact stock value to comment out
+	for _, group := range stockLocalPlaceholderGroups {
+		if c.Env[group.markerKey] != group.markerValue {
+			continue
+		}
+		for k, v := range group.stock {
+			if c.Env[k] == v {
+				active[k] = v
+			}
+		}
+	}
+	if len(active) == 0 {
+		return "", nil
+	}
+	changed := []string{}
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(trimmed, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.Trim(strings.TrimSpace(value), `"'`)
+		if stock, hit := active[key]; hit && value == stock {
+			lines[i] = "# " + trimmed + "  # neutralized: stock placeholder, run `decepticon onboard` to configure"
+			changed = append(changed, key)
+			delete(c.Env, key)
+		}
+	}
+	if len(changed) == 0 {
+		return "", nil
+	}
+	backupPath := c.EnvPath + ".pre-placeholder-migration.bak"
+	if _, statErr := os.Stat(backupPath); os.IsNotExist(statErr) {
+		if err := os.WriteFile(backupPath, data, 0o600); err != nil {
+			return "", fmt.Errorf("write backup %s: %w", backupPath, err)
+		}
+	}
+	if err := os.WriteFile(c.EnvPath, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(
+		"Neutralized %d stock placeholder line(s) in .env (%s); backup at %s. "+
+			"Run `decepticon onboard` to configure a provider.",
+		len(changed), strings.Join(changed, ", "), backupPath,
+	), nil
 }

@@ -206,6 +206,15 @@ publishes health on 28081 to avoid the BHCE default host port.
   so the failure is a probe/policy artifact, not topology), the Podman engine
   (no Podman on the test host), and rootless Docker loopback publishing.
 
+## Loopback publication qualification fixture
+
+The [management topology workflow](../../.github/workflows/openshell-management-qualification.yml)
+checks a loopback-published HTTP fixture with Docker and rootless Podman. It
+checks host loopback, a host-network client, a management bridge client, and
+denial from a separate internal bridge. It does not start OpenShell, mount a
+daemon socket, or qualify the real supervisor or host firewall. Passing this
+fixture does not authorize changing the shipped gateway topology.
+
 ## Historical live verification and current limit
 
 Both engines were run end-to-end on a real host (gateway image

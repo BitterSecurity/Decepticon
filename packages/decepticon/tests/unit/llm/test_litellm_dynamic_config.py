@@ -112,6 +112,50 @@ def test_current_api_models_have_proxy_routes(
         ]
 
 
+def test_runtime_inventory_excludes_unconfigured_static_routes(tmp_path: Path) -> None:
+    source = _MODULE_PATH.parent / "litellm.yaml"
+    env = {
+        "OLLAMA_MODEL": "qwen2.5:0.5b",
+        "OLLAMA_API_BASE": "http://host.docker.internal:11434",
+    }
+    with patch.dict(os.environ, env, clear=True):
+        output = write_dynamic_config(source, tmp_path / "runtime.yaml")
+    generated = yaml.safe_load(output.read_text())
+    assert [route["model_name"] for route in generated["model_list"]] == [
+        "ollama_chat/qwen2.5:0.5b"
+    ]
+    assert generated["router_settings"]["fallbacks"] == []
+
+
+def test_runtime_inventory_admits_configured_routes_without_writing_keys(
+    tmp_path: Path,
+) -> None:
+    source = _MODULE_PATH.parent / "litellm.yaml"
+    env = {
+        "ANTHROPIC_API_KEY": "sk-ant-test-key",
+        "DECEPTICON_AUTH_CLAUDE_CODE": "true",
+        "DECEPTICON_AUTH_PRIORITY": "bedrock_api,anthropic_api",
+    }
+    with patch.dict(os.environ, env, clear=True):
+        output = write_dynamic_config(source, tmp_path / "runtime.yaml")
+    text = output.read_text()
+    generated = yaml.safe_load(text)
+    names = {route["model_name"] for route in generated["model_list"]}
+    assert "anthropic/claude-opus-4-8" in names
+    assert "auth/claude-opus-4-8" in names
+    assert "bedrock/anthropic.claude-opus-4-7" in names
+    assert "openai/gpt-6-sol" not in names
+    assert "sk-ant-test-key" not in text
+    assert {"auth/claude-opus-4-8": ["auth/claude-opus-4-7"]} in generated["router_settings"][
+        "fallbacks"
+    ]
+    assert all(
+        source in names and all(target in names for target in targets)
+        for fallback in generated["router_settings"]["fallbacks"]
+        for source, targets in fallback.items()
+    )
+
+
 def test_collect_requested_models_includes_global_and_role_overrides() -> None:
     env = {
         "DECEPTICON_MODEL": "openrouter/anthropic/claude-3.7-sonnet",
@@ -1163,7 +1207,7 @@ def test_compat_gateway_default_off_registers_no_models() -> None:
 def test_compat_gateway_placeholder_key_stays_off() -> None:
     models = collect_requested_models(
         {
-            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
             "OPENAI_COMPAT_GATEWAY_API_KEY": "your-openai-compat-gateway-key-here",
             "OPENAI_COMPAT_GATEWAY_MODEL": "gpt-4o-mini",
         }
@@ -1174,7 +1218,7 @@ def test_compat_gateway_placeholder_key_stays_off() -> None:
 def test_compat_gateway_opt_in_registers_model_routes() -> None:
     models = collect_requested_models(
         {
-            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+            "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
             "OPENAI_COMPAT_GATEWAY_API_KEY": "sk-compat-" + "a" * 24,
             "OPENAI_COMPAT_GATEWAY_MODEL": "gpt-4o-mini",
         }
@@ -1185,7 +1229,7 @@ def test_compat_gateway_opt_in_registers_model_routes() -> None:
 def test_compat_gateway_per_tier_models(tmp_path: Path) -> None:
     """Per-tier model envs produce distinct compat/* routes in generated config."""
     env = {
-        "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.example.com/v1",
+        "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gateway.internal.corp/v1",
         "OPENAI_COMPAT_GATEWAY_API_KEY": "sk-compat-" + "a" * 24,
         "OPENAI_COMPAT_GATEWAY_MODEL_HIGH": "big-model",
         "OPENAI_COMPAT_GATEWAY_MODEL_MID": "mid-model",
@@ -1220,7 +1264,7 @@ def test_compat_gateway_key_only_resolves_end_to_end(monkeypatch: pytest.MonkeyP
     )
 
     monkeypatch.setenv("DECEPTICON_AUTH_PRIORITY", "openai_compat_gateway_api")
-    monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.example.com/v1")
+    monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_BASE", "https://gateway.internal.corp/v1")
     monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_API_KEY", "sk-compat-" + "a" * 24)
     monkeypatch.setenv("OPENAI_COMPAT_GATEWAY_MODEL", "gpt-4o-mini")
 

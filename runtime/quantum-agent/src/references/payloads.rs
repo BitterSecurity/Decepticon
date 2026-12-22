@@ -224,8 +224,10 @@ pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
     rows
 }
 
-pub fn invalidate_cache() {
-    CACHE.lock().expect("payload cache mutex").clear();
+pub(super) fn invalidate_cache_for_root(root: &Path) {
+    if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
+        CACHE.lock().expect("payload cache mutex").remove(&repo);
+    }
 }
 
 pub fn search(

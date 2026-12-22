@@ -3,8 +3,8 @@
 The checked-in ``config/litellm.yaml`` contains the default Decepticon routes.
 Operators can additionally set ``DECEPTICON_MODEL`` / per-role overrides to any
 LiteLLM model string (for example ``openrouter/anthropic/claude-3.7-sonnet`` or
-``ollama_chat/qwen3-coder:30b``).  This module appends only those requested routes
-at container startup so the proxy accepts the same model names the agents use.
+``ollama_chat/qwen3-coder:30b``). This module appends requested routes and filters
+unconfigured static routes so the proxy advertises only configured model names.
 
 For Ollama only the ``ollama_chat/`` provider is accepted — the legacy
 ``ollama/`` (``/api/generate``) lacks tool calling per LiteLLM's own
@@ -29,9 +29,41 @@ import yaml
 _CURRENT_MODEL_CATALOG = Path(__file__).with_name("litellm_prod_catalog.json")
 
 
+_PLACEHOLDER_TOKENS = (
+    "placeholder",
+    "not-used",
+    "not_used",
+    "dummy",
+    "fake",
+    "example",
+    "changeme",
+    "replace-me",
+    "replace_me",
+)
+
+
+def _is_placeholder_value(value: str | None) -> bool:
+    """Mirror decepticon_core.types.llm.is_placeholder_value.
+
+    This module runs inside the LiteLLM container without the
+    decepticon packages importable, so the predicate is duplicated
+    here; keep the two in sync.
+    """
+    text = (value or "").strip()
+    lower = text.lower()
+    if lower in {"", "none", "null", "-", "n/a", "na", "todo"}:
+        return True
+    if lower.startswith("your-") or lower.endswith("-here"):
+        return True
+    if text.startswith("__") and text.endswith("__") and len(text) > 4:
+        return True
+    if text.startswith("<") and text.endswith(">"):
+        return True
+    return any(token in lower for token in _PLACEHOLDER_TOKENS)
+
+
 def _configured_credential(value: str | None) -> bool:
-    candidate = (value or "").strip()
-    return bool(candidate and not candidate.startswith(("your-", "YOUR-")))
+    return not _is_placeholder_value(value)
 
 
 def current_model_routes(env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
@@ -397,7 +429,12 @@ def _clean_model(value: str | None) -> str | None:
     if value is None:
         return None
     cleaned = value.strip()
-    if cleaned.lower() in {"", "none", "null", "-"}:
+    # Placeholder values (stock-template leftovers) never register a
+    # route: a real base URL next to a placeholder model must not opt
+    # the provider in. Check the slug too so lm_studio/your-…-here and
+    # __MODEL__ sentinels are rejected in qualified form as well.
+    slug = cleaned.split("/", 1)[1] if "/" in cleaned else cleaned
+    if _is_placeholder_value(cleaned) or _is_placeholder_value(slug):
         return None
     return cleaned
 
@@ -442,6 +479,8 @@ def _ollama_model_from_env(source: Mapping[str, str]) -> str | None:
     """
     base = _clean_model(source.get("OLLAMA_API_BASE"))
     model = _clean_model(source.get("OLLAMA_MODEL"))
+    if (source.get("OLLAMA_MODEL") or "").strip() and model is None:
+        return None  # explicit placeholder model disqualifies the provider
     if base is None and model is None:
         return None
     if model is None:
@@ -504,7 +543,7 @@ def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
 def _clean_compat_gateway_model(value: str | None) -> str | None:
     model = (value or "").strip()
     slug = model.split("/", 1)[1] if model.lower().startswith("compat/") else model
-    if slug.lower() in {"", "none", "null", "-"} or any(c.isspace() for c in slug):
+    if _is_placeholder_value(slug) or any(c.isspace() for c in slug):
         return None
     return model if model.lower().startswith("compat/") else f"compat/{model}"
 
@@ -1153,8 +1192,69 @@ def merge_dynamic_models(
     return merged
 
 
+def _configured_runtime_routes(
+    routes: list[dict[str, Any]], env: Mapping[str, str]
+) -> list[dict[str, Any]]:
+    priority = {
+        method.strip().lower() for method in env.get("DECEPTICON_AUTH_PRIORITY", "").split(",")
+    }
+    bedrock_configured = (
+        "bedrock_api" in priority
+        or _configured_credential(env.get("AWS_PROFILE"))
+        or (
+            _configured_credential(env.get("AWS_ACCESS_KEY_ID"))
+            and _configured_credential(env.get("AWS_SECRET_ACCESS_KEY"))
+        )
+        or (
+            _configured_credential(env.get("AWS_ROLE_ARN"))
+            and _configured_credential(env.get("AWS_WEB_IDENTITY_TOKEN_FILE"))
+        )
+        or _configured_credential(env.get("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"))
+        or _configured_credential(env.get("AWS_CONTAINER_CREDENTIALS_FULL_URI"))
+    )
+    enabled = []
+    for route in routes:
+        name = route.get("model_name", "")
+        if name.startswith("auth/claude-") and not _is_truthy(
+            env.get("DECEPTICON_AUTH_CLAUDE_CODE", "")
+        ):
+            continue
+        if name.startswith("bedrock/") and not bedrock_configured:
+            continue
+        params = route.get("litellm_params", {})
+        required = (
+            value.removeprefix("os.environ/")
+            for value in params.values()
+            if isinstance(value, str) and value.startswith("os.environ/")
+        )
+        if all(_configured_credential(env.get(name)) for name in required):
+            enabled.append(route)
+    return enabled
+
+
+def _configured_fallbacks(settings: Any, names: set[str]) -> None:
+    if not isinstance(settings, MutableMapping):
+        return
+    fallbacks = settings.get("fallbacks")
+    if not isinstance(fallbacks, list):
+        return
+    retained = []
+    for fallback in fallbacks:
+        if not isinstance(fallback, Mapping):
+            raise ValueError("LiteLLM fallbacks must contain model mappings")
+        for source, targets in fallback.items():
+            if not isinstance(targets, list):
+                raise ValueError(f"LiteLLM fallbacks for {source} must be a list")
+            if source not in names:
+                continue
+            available = [target for target in targets if target in names]
+            if available:
+                retained.append({source: available})
+    settings["fallbacks"] = retained
+
+
 def write_dynamic_config(config_path: str | Path, output_path: str | Path) -> Path:
-    """Read a LiteLLM YAML config, append requested models, and write a copy."""
+    """Write a LiteLLM runtime config with configured routes and fallbacks."""
     source_path = Path(config_path)
     target_path = Path(output_path)
 
@@ -1175,6 +1275,10 @@ def write_dynamic_config(config_path: str | Path, output_path: str | Path) -> Pa
         )
 
     merged = merge_dynamic_models(config, os.environ)
+    merged["model_list"] = _configured_runtime_routes(merged["model_list"], os.environ)
+    names = {route["model_name"] for route in merged["model_list"]}
+    _configured_fallbacks(merged.get("router_settings"), names)
+    _configured_fallbacks(merged.get("litellm_settings"), names)
 
     target_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     os.chmod(target_path.parent, 0o700)

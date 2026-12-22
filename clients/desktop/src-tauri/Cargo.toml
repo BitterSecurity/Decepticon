@@ -1,0 +1,25 @@
+[package]
+name = "decepticon-oss-desktop"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[build-dependencies]
+tauri-build = "2.7"
+
+[dependencies]
+data-encoding = "2"
+dirs = "7"
+getrandom = "0.3.4"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2.12"
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-single-instance = "2.4.5"
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile = "3"

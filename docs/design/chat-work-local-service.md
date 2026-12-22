@@ -17,11 +17,28 @@ secret bytes from stdin before listening. The host must close stdin after
 writing the secret and keep the resulting process and token private. Successful
 startup writes one bounded JSON line such as `{"port":49152}` to stdout after
 the store opens and the listener binds, then flushes it. Port 0 lets the
-service claim its own port without a reserve-and-release race. Every
+service claim its own port without a reserve-and-release race. Every loopback
 request supplies the lowercase hex secret as `x-decepticon-work-auth`; the
 service compares it in constant time. No secret enters an argument, URL,
 environment variable, response or log. The protocol is private to the host,
 not an agent tool or a browser-facing public API.
+
+On Linux and Windows, the same routes also listen on the OS-protected local
+attach endpoint. `work_server --attach-endpoint --home ABSOLUTE_PATH` prints a
+JSON endpoint without reading a secret or opening the work index. The Tauri
+host probes that endpoint before spawning a server. If another service wins
+the home lease during startup, it retries the protected endpoint for a bounded
+interval. It sends no bearer token over this transport; Unix peer UID checks
+or the Windows current-user pipe ACL provide its local admission boundary.
+Only a Tauri-owned child uses the loopback token. An attached connection never
+owns or terminates the existing server. Transport or malformed-response loss
+discards the connection without replaying a write; the next operator action
+reconnects, and request IDs preserve explicit retry semantics.
+On Linux and Windows, a server started by Tauri stays available after the
+window exits. Tauri requires a responsive protected attach endpoint before it
+returns from startup. If that endpoint is unavailable, it stops and reaps the
+new child rather than leaving a service that other clients cannot reach. A
+cancelled startup also terminates its child before the endpoint is ready.
 
 `POST /v1/works` accepts `{request_id, first_message}` and returns a
 `WorkView`. Repeating the same ID and bytes returns the same work; changing
@@ -44,12 +61,62 @@ ordered turn after `after_sequence` (default `0`), or an empty page. The
 existing first message is the first timeline turn, including for upgraded v0
 and v1 work indexes. One turn per page bounds escaped 1 MiB messages. The
 timeline is stored under trusted host state and survives service restarts.
-These routes require the same private service secret as every work route.
+The loopback routes require the same private service secret as every work route.
 
-This stage records pending turns. It does not call a model, claim a turn, or
-write a model reply. A later intake worker must make a durable claim before
-invocation and mark interrupted execution uncertain instead of replaying it
+### Saved composer for an existing work
+
+The native client uses the same Tauri-owned `work_server` child as for
+`work_get` and `work_timeline`. For an existing Work ID, the private draft
+contract is:
+
+| Request | Response |
+| --- | --- |
+| `GET /v1/works/{id}/draft` | `200` with `{"work_id":"…","content":"…","request_id":null,"revision":0}` (an untouched composer has empty content and revision zero). |
+| `PUT /v1/works/{id}/draft` | Takes the same JSON shape with the last observed revision. On success `200` returns the next revision. Send `content: ""` and `request_id: null` to clear; clearing also increments the revision. |
+
+The URL and body must contain the same canonical Work ID or the write returns
+`400 invalid_input`. A well-formed but unknown Work ID returns `404 not_found`.
+A stale revision returns `409` with `{"code":"draft_conflict","current_revision":N}`.
+On conflict, fetch the current draft and keep the local unsaved text for the
+operator to reconcile; do not silently retry with the newer revision.
+Content is stored verbatim, including spacing and line breaks, and must
+occupy at most 1,048,576 UTF-8 bytes. An optional request ID uses the same
+1–128 byte limit and no-control-character rule as intake submission. A blank
+or whitespace-only draft cannot carry a request ID. The existing wire-body
+cap and host-only authentication header apply to both draft routes.
+
+For [#1525](https://github.com/BitterSecurity/Decepticon/pull/1525), the host
+seam is `clients/desktop/src-tauri/src/work.rs`: implement native
+`work_draft_get(id)` and `work_draft_save(id, content, request_id, revision)` through
+`WorkRuntime::request`, using `work_path(&id, "/draft")` and duplicating the
+captured ID into the PUT body. Register the commands in the existing Tauri
+invoke handler; expose them through `clients/desktop/src/work-api.ts` as
+`invoke<WorkDraft>("work_draft_get", { id })` and
+`invoke<WorkDraft>("work_draft_save", { id, content, requestId, revision })`, where
+`WorkDraft` uses the JSON field names above. The `requestId` invoke argument
+maps to `request_id` in the private HTTP body.
+The renderer must bind saves and responses to the captured Work ID, not
+whatever row is selected when a request completes. Keep writes ordered per
+work, discard stale load results, and clear only the draft that was sent,
+not edits made since. Save a stable request ID before attempting a send;
+after an interrupted send, retry the same Work ID, request ID, and submitted
+bytes (the preview trims composer text for submission). The service stores
+drafts independently of submitted turns: it never submits or clears them
 automatically.
+
+Only existing works use these routes. The unsaved **New work** composer and
+browser preview are outside this contract. The native Tauri package uses these endpoints through the same-user local
+transport. The database upgrades to schema v4 in place, preserving works,
+turns, and v3 work drafts; older binaries cannot open the upgraded index.
+
+When the owned `work_server` has a configured Decepticon model, provisioning
+or submitting a turn schedules the tool-free intake graph. The worker claims
+the turn before invocation, stores the assistant reply with `completed`, and
+marks interrupted claimed turns `uncertain` at startup. A model setup error
+leaves the turn pending. Uncertain or blocked turns stop automatic dispatch;
+the service never silently retries a possibly completed call. The graph reads
+the bounded saved work transcript and cannot approve RoE or create a sandbox.
+The native host still needs to present model setup and turn status clearly.
 
 This service does not set RoE, approve a target, start an agent, create an
 OpenShell sandbox, or grant tool execution. A later desktop host integration

@@ -44,8 +44,8 @@ OSS install targets and what we test against:
 | **Linux amd64** (Ubuntu, Debian, Fedora, Kali) | `linux/amd64` | Native. |
 | **Linux arm64** (Raspberry Pi 5, Ampere, AWS Graviton, Asahi) | `linux/arm64` | Native — same multi-arch images as Apple Silicon. |
 | **WSL2** (Windows + Ubuntu/Kali on WSL2) | `linux/amd64` | Use Docker Desktop with the WSL2 backend, or install Docker natively inside the WSL distro. See [WSL2 notes](#wsl2-notes) below. |
-| **Windows amd64** (Windows 10/11, native) | `windows/amd64` | Native. Install via `irm https://decepticon.red/install.ps1 \| iex` in PowerShell. Requires Docker Desktop. |
-| **Windows arm64** (Surface Pro X, ARM laptops) | `windows/arm64` | Native. Same PowerShell installer. |
+| **Windows amd64** (Windows 10/11, native) | `windows/amd64` | Native. Requires Docker Desktop. See [Windows security warnings and artifact verification](#windows-security-warnings-inspect-before-running). |
+| **Windows arm64** (Surface Pro X, ARM laptops) | `windows/arm64` | Native. Uses the Windows PowerShell installer. See [Windows security warnings and artifact verification](#windows-security-warnings-inspect-before-running). |
 
 Native Windows is supported alongside WSL2 — choose whichever fits your toolchain. The Go launcher detects the OS during `decepticon onboard` and adapts its remediation hints (Docker Desktop install URL, daemon-not-running fix, missing Compose v2).
 
@@ -271,7 +271,7 @@ OPENAI_API_KEY=sk-proj-...
 | Anthropic | `ANTHROPIC_API_KEY` | `sk-ant-...` | [console.anthropic.com](https://console.anthropic.com) |
 | OpenAI | `OPENAI_API_KEY` | `sk-proj-...` | [platform.openai.com](https://platform.openai.com) |
 | DeepSeek | `DEEPSEEK_API_KEY` | `sk-...` | [platform.deepseek.com](https://platform.deepseek.com) |
-| Google | `GEMINI_API_KEY` | `AIza...` | [aistudio.google.com](https://aistudio.google.com) |
+| Google | `GEMINI_API_KEY` | `AIza...` or `AQ.` | [aistudio.google.com](https://aistudio.google.com) |
 | xAI | `XAI_API_KEY` | `xai-...` | [console.x.ai](https://console.x.ai) |
 | Mistral | `MISTRAL_API_KEY` | `...` | [console.mistral.ai](https://console.mistral.ai) |
 | Cohere | `COHERE_API_KEY` | `...` | [dashboard.cohere.com](https://dashboard.cohere.com) |
@@ -290,6 +290,17 @@ OPENAI_API_KEY=sk-proj-...
 | GitHub Models | `GITHUB_TOKEN` | `github_pat_...` | [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) |
 
 If `api.z.ai` rejects the LiteLLM container's egress IP, you can try `ZAI_API_BASE=https://open.bigmodel.cn/api/paas/v4` in the `.env` file used by the LiteLLM service. Set `ZAI_API_KEY` to a key authorized for that endpoint, then restart the container. LiteLLM [documents separate credentials](https://docs.litellm.ai/docs/providers/bigmodel) for its international Z.AI and domestic BigModel platforms, so the same key might not work on both.
+
+Placeholder values (`your-…-here` and friends) never count as
+configuration, for any provider: a provider whose base, model, or key is
+still a template placeholder is treated as unconfigured and stays out of
+the model chain. This also applies to `.env` files written by older
+releases — updating excludes leftover stock placeholders at runtime (and
+the launcher comments the exact stock lines out, after a backup), without
+touching real values you set. Onboarding requires at least one valid
+provider before it finishes, and `decepticon-cli auth doctor` fails fast
+when no usable provider is configured or a selected local model is not
+loaded on its server.
 
 **Cloud platform providers:**
 
@@ -993,6 +1004,62 @@ DECEPTICON_DEBUG=true
 ---
 
 ## Troubleshooting
+
+### Windows security warnings: inspect before running
+
+Keep Windows security protections enabled. If Windows or endpoint protection
+warns about or quarantines a file, stop and record what was detected before
+taking any further action. Do not infer which component triggered the warning
+from the product name alone.
+
+- A SmartScreen publisher or reputation warning is not the same as a Microsoft
+  Defender threat detection. An unsigned launcher may show a publisher warning.
+- Script scanning can flag downloaded PowerShell. Inspect scripts as text
+  before considering any execution. Do not pipe downloaded content directly
+  into an interpreter or run it to see whether the warning repeats.
+- A scanner can classify security-testing components in container images as
+  `HackTool` or potentially unwanted applications (`PUA`). That classification
+  may be intentional. It does not show that the launcher itself was detected.
+  Do not dismiss it as a false positive.
+
+If Windows still permits read access to a launcher file, compare its
+SHA-256 digest to the entry for that exact filename in `checksums.txt` on the
+[matching official GitHub release](https://github.com/BitterSecurity/Decepticon/releases).
+Choose the exact release filename for the host architecture. On Windows amd64:
+
+```powershell
+$launcher = '.\decepticon-windows-amd64.exe'
+```
+
+On Windows arm64:
+
+```powershell
+$launcher = '.\decepticon-windows-arm64.exe'
+```
+
+These Windows PowerShell commands only read the selected file:
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath $launcher
+Get-AuthenticodeSignature -LiteralPath $launcher |
+  Select-Object Status, StatusMessage
+```
+
+If the hash differs, no matching checksum is available, or a detection is still
+unresolved, do not run the file. A checksum match shows that the bytes match the
+published digest; it does not authenticate the publisher or override a security
+decision. Report the security product, exact warning or detection name, affected
+filename and SHA-256 if available, and release version. State when the warning
+appeared: during download, script scan, launch, or container extraction. Redact
+private paths, credentials, and screenshots before posting.
+
+For release triage, record the detection details and artifact identity before
+classifying a warning as a product error. Microsoft provides an
+[official file analysis portal](https://www.microsoft.com/en-us/wdsi/filesubmission)
+for reviewer-led classification checks when the exact detected item is known.
+Do not automatically submit bundled security tools or private files as false
+positives. Keep the report open until the detection is identified or the vendor
+provides a finding.
 
 ### Authentication Issues
 

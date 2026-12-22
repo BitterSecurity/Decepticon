@@ -1,11 +1,11 @@
-//! Private loopback work protocol. No agent or sandbox execution is reachable here.
+//! Authenticated Work state, OpenShell admission, and guarded runtime attachment.
 
 use std::{str::FromStr, sync::Arc};
 
 use axum::{
     Json, Router,
-    body::{Body, to_bytes},
-    extract::{DefaultBodyLimit, Path, Query, State},
+    body::{Body, Bytes, to_bytes},
+    extract::{DefaultBodyLimit, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode},
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response},
@@ -14,8 +14,16 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
+use crate::sandbox::work_reconciliation::ReconcileOutcome;
+pub use crate::sandbox::work_reconciliation::ReconciliationRunner;
+pub use crate::sandbox::work_runtime::WorkRuntimeRegistry;
+use crate::work_intake::IntakeEngine;
 use crate::work_store::{
-    FirstMessage, IntakeTurn, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
+    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict,
+    RuntimeMissing, SandboxReconciliation, SandboxReconciliationClaimOutcome,
+    SandboxReconciliationState, ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore,
+    WorkStoreError,
 };
 
 const HEADER: &str = "x-decepticon-work-auth";
@@ -27,6 +35,32 @@ const MAX_PAGE_SIZE: u32 = 100;
 struct ServiceState {
     store: WorkStore,
     token: [u8; 64],
+    intake: Option<IntakeEngine>,
+    execution: WorkExecutionRuntime,
+}
+#[derive(Clone, Default)]
+pub struct WorkExecutionRuntime {
+    sandbox_image: Option<PinnedSandboxImage>,
+    reconciliation_runner: Option<ReconciliationRunner>,
+    runtime_registry: Option<Arc<WorkRuntimeRegistry>>,
+}
+
+impl WorkExecutionRuntime {
+    pub fn new(
+        sandbox_image: Option<PinnedSandboxImage>,
+        reconciliation_runner: Option<ReconciliationRunner>,
+    ) -> Self {
+        Self {
+            sandbox_image,
+            reconciliation_runner,
+            runtime_registry: None,
+        }
+    }
+
+    pub fn with_runtime_registry(mut self, registry: Arc<WorkRuntimeRegistry>) -> Self {
+        self.runtime_registry = Some(registry);
+        self
+    }
 }
 
 #[derive(Deserialize)]
@@ -49,6 +83,8 @@ impl From<Work> for WorkView {
         let state = match work.state {
             WorkState::Provisioning => "provisioning",
             WorkState::Interviewing => "interviewing",
+            WorkState::ApprovalPending => "approval_pending",
+            WorkState::Approved => "approved",
             WorkState::NeedsAttention => "needs_attention",
         };
         Self {
@@ -67,6 +103,14 @@ pub struct FirstMessageView {
     pub request_id: String,
     pub content: String,
     pub created_at: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct WorkRuntimeView {
+    pub work_id: String,
+    pub intent_id: String,
+    pub binding_digest: String,
+    pub state: String,
 }
 
 impl From<FirstMessage> for FirstMessageView {
@@ -93,6 +137,11 @@ pub struct IntakeTurnView {
     pub created_at: String,
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct IntakeStatusView {
+    pub configured: bool,
+}
+
 impl From<IntakeTurn> for IntakeTurnView {
     fn from(turn: IntakeTurn) -> Self {
         Self {
@@ -106,6 +155,142 @@ impl From<IntakeTurn> for IntakeTurnView {
             created_at: turn.created_at,
         }
     }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WorkDraftView {
+    pub work_id: String,
+    pub content: String,
+    pub request_id: Option<String>,
+    pub revision: i64,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct RoeCandidateView {
+    pub id: String,
+    pub work_id: String,
+    pub version: i64,
+    pub turn_id: String,
+    pub turn_sequence: i64,
+    pub document_base64: String,
+    pub document_sha256: String,
+    pub policy_sha256: String,
+}
+
+impl From<RoeCandidate> for RoeCandidateView {
+    fn from(candidate: RoeCandidate) -> Self {
+        Self {
+            id: candidate.id,
+            work_id: candidate.work_id.as_str().to_owned(),
+            version: candidate.version,
+            turn_id: candidate.turn_id,
+            turn_sequence: candidate.turn_sequence,
+            document_base64: data_encoding::BASE64.encode(&candidate.document),
+            document_sha256: candidate.document_sha256,
+            policy_sha256: candidate.policy_sha256,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct RoeApprovalView {
+    pub preview: ApprovalPreview,
+    pub publication_state: String,
+    pub operator_id: String,
+    pub operator_action_id: String,
+    pub approved_at: String,
+}
+
+impl From<RoeApproval> for RoeApprovalView {
+    fn from(approval: RoeApproval) -> Self {
+        Self {
+            preview: approval.preview,
+            publication_state: approval.publication_state,
+            operator_id: approval.operator_id,
+            operator_action_id: approval.operator_action_id,
+            approved_at: approval.approved_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct ExecutionIntentView {
+    pub id: String,
+    pub work_id: String,
+    pub client_request_id: String,
+    pub candidate_id: String,
+    pub candidate_version: i64,
+    pub turn_id: String,
+    pub turn_sequence: i64,
+    pub operator_action_id: String,
+    pub roe_sha256: String,
+    pub policy_sha256: String,
+    pub sandbox_image: String,
+    pub created_at: String,
+}
+
+impl From<ExecutionIntent> for ExecutionIntentView {
+    fn from(intent: ExecutionIntent) -> Self {
+        Self {
+            id: intent.id,
+            work_id: intent.work_id.as_str().to_owned(),
+            client_request_id: intent.client_request_id,
+            candidate_id: intent.candidate_id,
+            candidate_version: intent.candidate_version,
+            turn_id: intent.turn_id,
+            turn_sequence: intent.turn_sequence,
+            operator_action_id: intent.operator_action_id,
+            roe_sha256: intent.roe_sha256,
+            policy_sha256: intent.policy_sha256,
+            sandbox_image: intent.sandbox_image.as_str().to_owned(),
+            created_at: intent.created_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct SandboxAdmissionView {
+    pub work_id: String,
+    pub intent_id: String,
+    pub state: String,
+    pub reason_code: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<SandboxReconciliation> for SandboxAdmissionView {
+    fn from(reconciliation: SandboxReconciliation) -> Self {
+        let state = match reconciliation.state {
+            SandboxReconciliationState::Pending => "pending",
+            SandboxReconciliationState::Reconciling => "reconciling",
+            SandboxReconciliationState::Admitted => "admitted",
+            SandboxReconciliationState::NeedsAttention => "needs_attention",
+        };
+        Self {
+            work_id: reconciliation.work_id.as_str().to_owned(),
+            intent_id: reconciliation.intent_id,
+            state: state.into(),
+            reason_code: reconciliation.reason_code,
+            created_at: reconciliation.created_at,
+            updated_at: reconciliation.updated_at,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateRoeCandidateRequest {
+    scope: ScopeDraft,
+    expected_turn: ExpectedTurn,
+    expected_candidate: Option<ExpectedCandidate>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ApproveRoeRequest {
+    preview: ApprovalPreview,
+    operator_action_id: String,
 }
 
 #[derive(Deserialize)]
@@ -128,18 +313,32 @@ struct SubmitIntakeTurnRequest {
 #[derive(Serialize)]
 struct ErrorView {
     code: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    current_revision: Option<i64>,
 }
 
 type ApiResult<T> = Result<T, (StatusCode, Json<ErrorView>)>;
 
 fn error(status: StatusCode, code: &'static str) -> (StatusCode, Json<ErrorView>) {
-    (status, Json(ErrorView { code }))
+    (
+        status,
+        Json(ErrorView {
+            code,
+            current_revision: None,
+        }),
+    )
 }
 
 fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
     match error_value {
         WorkStoreError::InvalidInput(_) => error(StatusCode::BAD_REQUEST, "invalid_input"),
+        WorkStoreError::InvalidProposal(_) => {
+            error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_proposal")
+        }
         WorkStoreError::RequestConflict => error(StatusCode::CONFLICT, "request_conflict"),
+        WorkStoreError::AuthorizationNotLive => {
+            error(StatusCode::PRECONDITION_FAILED, "authorization_not_live")
+        }
         WorkStoreError::NeedsAttention | WorkStoreError::UnsafePath(_) => {
             error(StatusCode::CONFLICT, "needs_attention")
         }
@@ -147,6 +346,39 @@ fn store_error(error_value: WorkStoreError) -> (StatusCode, Json<ErrorView>) {
             eprintln!("work service storage error: {other}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error")
         }
+    }
+}
+
+fn runtime_error(error_value: RuntimeAttachError) -> (StatusCode, Json<ErrorView>) {
+    match error_value {
+        RuntimeAttachError::Missing(
+            RuntimeMissing::Work | RuntimeMissing::Intent | RuntimeMissing::Binding,
+        ) => error(StatusCode::NOT_FOUND, "not_found"),
+        RuntimeAttachError::Conflict(
+            RuntimeConflict::PathIntent
+            | RuntimeConflict::BindingIdentity
+            | RuntimeConflict::GatewayIdentity
+            | RuntimeConflict::Image
+            | RuntimeConflict::Policy
+            | RuntimeConflict::RuntimePhase
+            | RuntimeConflict::DaemonProtocol,
+        ) => error(StatusCode::CONFLICT, "needs_attention"),
+        RuntimeAttachError::AuthorizationNotLive => {
+            error(StatusCode::PRECONDITION_FAILED, "authorization_not_live")
+        }
+        RuntimeAttachError::GatewayUnavailable => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "gateway_unavailable")
+        }
+        RuntimeAttachError::AmbiguousExecOutcome => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "execution_outcome_unknown")
+        }
+        RuntimeAttachError::StorageUnavailable => {
+            error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error")
+        }
+        RuntimeAttachError::NotConfigured => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured")
+        }
+        RuntimeAttachError::NotAttached => error(StatusCode::NOT_FOUND, "runtime_not_attached"),
     }
 }
 
@@ -240,21 +472,74 @@ async fn first_message(
     ))
 }
 
+async fn draft(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<WorkDraftView>> {
+    let draft = found(
+        state
+            .store
+            .draft(&parse_id(&id)?)
+            .await
+            .map_err(store_error)?,
+    )?;
+    Ok(Json(WorkDraftView {
+        work_id: id,
+        content: draft.content,
+        request_id: draft.request_id,
+        revision: draft.revision,
+    }))
+}
+
+async fn save_draft(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<WorkDraftView>,
+) -> ApiResult<Json<WorkDraftView>> {
+    let work_id = parse_id(&id)?;
+    if body.work_id != id {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    match state
+        .store
+        .save_draft(
+            &work_id,
+            &body.content,
+            body.request_id.as_deref(),
+            body.revision,
+        )
+        .await
+        .map_err(store_error)?
+    {
+        DraftSave::Saved(revision) => Ok(Json(WorkDraftView { revision, ..body })),
+        DraftSave::Missing => Err(error(StatusCode::NOT_FOUND, "not_found")),
+        DraftSave::Conflict(current_revision) => Err((
+            StatusCode::CONFLICT,
+            Json(ErrorView {
+                code: "draft_conflict",
+                current_revision: Some(current_revision),
+            }),
+        )),
+    }
+}
+
 async fn submit_intake_turn(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
     Json(body): Json<SubmitIntakeTurnRequest>,
 ) -> ApiResult<Json<IntakeTurnView>> {
-    Ok(Json(
-        found(
-            state
-                .store
-                .submit_intake_turn(&parse_id(&id)?, &body.request_id, &body.content)
-                .await
-                .map_err(store_error)?,
-        )?
-        .into(),
-    ))
+    let work_id = parse_id(&id)?;
+    let turn = found(
+        state
+            .store
+            .submit_intake_turn(&work_id, &body.request_id, &body.content)
+            .await
+            .map_err(store_error)?,
+    )?;
+    if let Some(intake) = &state.intake {
+        intake.dispatch(work_id);
+    }
+    Ok(Json(turn.into()))
 }
 
 async fn intake_timeline(
@@ -276,15 +561,53 @@ async fn intake_timeline(
     ))
 }
 
+async fn intake_status(State(state): State<Arc<ServiceState>>) -> Json<IntakeStatusView> {
+    Json(IntakeStatusView {
+        configured: state.intake.as_ref().is_some_and(IntakeEngine::configured),
+    })
+}
+
 async fn provision(
     State(state): State<Arc<ServiceState>>,
     Path(id): Path<String>,
 ) -> ApiResult<Json<WorkView>> {
+    let work_id = parse_id(&id)?;
+    let work = found(state.store.provision(&work_id).await.map_err(store_error)?)?;
+    if work.state == WorkState::Interviewing
+        && let Some(intake) = &state.intake
+    {
+        intake.dispatch(work_id);
+    }
+    Ok(Json(work.into()))
+}
+
+async fn create_roe_candidate(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<CreateRoeCandidateRequest>,
+) -> ApiResult<(StatusCode, Json<RoeCandidateView>)> {
+    let candidate = state
+        .store
+        .propose_roe_draft(
+            &parse_id(&id)?,
+            &body.scope,
+            &body.expected_turn,
+            body.expected_candidate.as_ref(),
+        )
+        .await
+        .map_err(store_error)?;
+    Ok((StatusCode::CREATED, Json(candidate.into())))
+}
+
+async fn latest_roe_candidate(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<RoeCandidateView>> {
     Ok(Json(
         found(
             state
                 .store
-                .provision(&parse_id(&id)?)
+                .latest_roe_candidate(&parse_id(&id)?)
                 .await
                 .map_err(store_error)?,
         )?
@@ -292,22 +615,451 @@ async fn provision(
     ))
 }
 
+async fn approve_roe(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    Json(body): Json<ApproveRoeRequest>,
+) -> ApiResult<Json<RoeApprovalView>> {
+    Ok(Json(
+        state
+            .store
+            .approve_roe(&parse_id(&id)?, &body.preview, &body.operator_action_id)
+            .await
+            .map_err(store_error)?
+            .into(),
+    ))
+}
+
+async fn roe_approval(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<RoeApprovalView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .roe_approval(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
+async fn create_execution_intent(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+    body: Result<Json<StartExecution>, JsonRejection>,
+) -> ApiResult<Json<ExecutionIntentView>> {
+    let Json(body) = body.map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_input"))?;
+    let work_id = parse_id(&id)?;
+    found(state.store.get(&work_id).await.map_err(store_error)?)?;
+    let sandbox_image = state
+        .execution
+        .sandbox_image
+        .as_ref()
+        .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured"))?;
+    Ok(Json(
+        state
+            .store
+            .claim_execution_intent(&work_id, &body, sandbox_image)
+            .await
+            .map_err(store_error)?
+            .into(),
+    ))
+}
+
+async fn current_execution_intent(
+    State(state): State<Arc<ServiceState>>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<ExecutionIntentView>> {
+    Ok(Json(
+        found(
+            state
+                .store
+                .execution_intent(&parse_id(&id)?)
+                .await
+                .map_err(store_error)?,
+        )?
+        .into(),
+    ))
+}
+
+async fn exact_reconciliation(
+    state: &ServiceState,
+    work: &str,
+    intent: &str,
+) -> ApiResult<SandboxReconciliation> {
+    let work_id = parse_id(work)?;
+    found(state.store.get(&work_id).await.map_err(store_error)?)?;
+    let current_intent = found(
+        state
+            .store
+            .execution_intent(&work_id)
+            .await
+            .map_err(store_error)?,
+    )?;
+    if current_intent.id != intent {
+        return Err(error(StatusCode::CONFLICT, "request_conflict"));
+    }
+    let reconciliation = found(
+        state
+            .store
+            .sandbox_reconciliation(&work_id)
+            .await
+            .map_err(store_error)?,
+    )?;
+    if reconciliation.intent_id != intent {
+        return Err(error(StatusCode::CONFLICT, "request_conflict"));
+    }
+    Ok(reconciliation)
+}
+
+async fn execution_admission(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+    body: Bytes,
+) -> ApiResult<Response> {
+    if !body.is_empty() {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    let reconciliation = exact_reconciliation(&state, &work, &intent).await?;
+    match reconciliation.state {
+        SandboxReconciliationState::Admitted => {
+            return Ok((
+                StatusCode::OK,
+                Json(SandboxAdmissionView::from(reconciliation)),
+            )
+                .into_response());
+        }
+        SandboxReconciliationState::NeedsAttention => {
+            return Ok((
+                StatusCode::CONFLICT,
+                Json(SandboxAdmissionView::from(reconciliation)),
+            )
+                .into_response());
+        }
+        SandboxReconciliationState::Pending | SandboxReconciliationState::Reconciling => {}
+    }
+    let runner = state
+        .execution
+        .reconciliation_runner
+        .as_ref()
+        .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured"))?;
+    let work_id = parse_id(&work)?;
+    let claim = match state
+        .store
+        .claim_sandbox_reconciliation(&work_id)
+        .await
+        .map_err(store_error)?
+    {
+        SandboxReconciliationClaimOutcome::Admitted(_) => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            return Ok((StatusCode::OK, Json(SandboxAdmissionView::from(current))).into_response());
+        }
+        SandboxReconciliationClaimOutcome::Claimed(claim) => claim,
+    };
+    if claim.intent.id != intent {
+        return Err(error(StatusCode::CONFLICT, "request_conflict"));
+    }
+    let outcome = match runner(state.store.clone(), claim).await {
+        Ok(outcome) => outcome,
+        Err(WorkStoreError::NeedsAttention) => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            return Ok((
+                StatusCode::CONFLICT,
+                Json(SandboxAdmissionView::from(current)),
+            )
+                .into_response());
+        }
+        Err(other) => return Err(store_error(other)),
+    };
+    match outcome {
+        ReconcileOutcome::Bound(_) => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            Ok((StatusCode::OK, Json(SandboxAdmissionView::from(current))).into_response())
+        }
+        ReconcileOutcome::Retryable(reason) if reason.is_progress() => {
+            let current = exact_reconciliation(&state, &work, &intent).await?;
+            Ok((
+                StatusCode::ACCEPTED,
+                Json(SandboxAdmissionView::from(current)),
+            )
+                .into_response())
+        }
+        ReconcileOutcome::Retryable(_) => Err(error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "gateway_unavailable",
+        )),
+    }
+}
+
+async fn current_execution_admission(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+) -> ApiResult<Json<SandboxAdmissionView>> {
+    Ok(Json(
+        exact_reconciliation(&state, &work, &intent).await?.into(),
+    ))
+}
+
+fn runtime_view(
+    binding: &crate::sandbox::work_runtime::WorkRuntimeBinding,
+    state: &str,
+) -> WorkRuntimeView {
+    WorkRuntimeView {
+        work_id: binding.key().work_id.as_str().to_owned(),
+        intent_id: binding.key().intent_id.clone(),
+        binding_digest: binding.key().binding_digest.clone(),
+        state: state.to_owned(),
+    }
+}
+
+async fn attach_execution_runtime(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+    body: Bytes,
+) -> ApiResult<Json<WorkRuntimeView>> {
+    if !body.is_empty() {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid_input"));
+    }
+    let registry = state
+        .execution
+        .runtime_registry
+        .as_ref()
+        .ok_or_else(|| runtime_error(RuntimeAttachError::NotConfigured))?;
+    let binding = registry
+        .attach(&parse_id(&work)?, &intent)
+        .await
+        .map_err(runtime_error)?;
+    Ok(Json(runtime_view(&binding, "ready")))
+}
+
+async fn current_execution_runtime(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+) -> ApiResult<Json<WorkRuntimeView>> {
+    let registry = state
+        .execution
+        .runtime_registry
+        .as_ref()
+        .ok_or_else(|| runtime_error(RuntimeAttachError::NotAttached))?;
+    let binding = registry
+        .attached(&parse_id(&work)?, &intent)
+        .await
+        .map_err(runtime_error)?;
+    Ok(Json(runtime_view(&binding, "attached")))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
+    authenticated_router(store, secret, None, WorkExecutionRuntime::default())
+}
+
+pub fn router_with_execution_image(
+    store: WorkStore,
+    secret: [u8; 32],
+    sandbox_image: PinnedSandboxImage,
+) -> Router {
+    authenticated_router(
+        store,
+        secret,
+        None,
+        WorkExecutionRuntime::new(Some(sandbox_image), None),
+    )
+}
+
+pub fn router_with_execution_runtime(
+    store: WorkStore,
+    secret: [u8; 32],
+    execution: WorkExecutionRuntime,
+) -> Router {
+    authenticated_router(store, secret, None, execution)
+}
+
+fn authenticated_router(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: Option<IntakeEngine>,
+    execution: WorkExecutionRuntime,
+) -> Router {
+    let (routes, state) = routes(store, secret, intake, execution);
+    routes
+        .layer(from_fn_with_state(state.clone(), authorize))
+        .with_state(state)
+}
+
+pub fn router_with_intake(store: WorkStore, secret: [u8; 32], intake: IntakeEngine) -> Router {
+    authenticated_router(store, secret, Some(intake), WorkExecutionRuntime::default())
+}
+
+pub fn router_with_intake_and_execution_runtime(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: IntakeEngine,
+    execution: WorkExecutionRuntime,
+) -> Router {
+    authenticated_router(store, secret, Some(intake), execution)
+}
+
+pub(crate) fn local_router(
+    store: WorkStore,
+    intake: Option<IntakeEngine>,
+    execution: WorkExecutionRuntime,
+) -> Router {
+    let (routes, state) = routes(store, [0; 32], intake, execution);
+    routes.with_state(state)
+}
+
+fn routes(
+    store: WorkStore,
+    secret: [u8; 32],
+    intake: Option<IntakeEngine>,
+    execution: WorkExecutionRuntime,
+) -> (Router<Arc<ServiceState>>, Arc<ServiceState>) {
     let mut token = [0; 64];
     data_encoding::HEXLOWER.encode_mut(&secret, &mut token);
-    let state = Arc::new(ServiceState { store, token });
-    Router::new()
+    let state = Arc::new(ServiceState {
+        store,
+        token,
+        intake,
+        execution,
+    });
+    let routes = Router::new()
+        .route("/v1/intake-status", get(intake_status))
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))
+        .route("/v1/works/{id}/draft", get(draft).put(save_draft))
         .route(
             "/v1/works/{id}/intake-turns",
             post(submit_intake_turn).get(intake_timeline),
         )
         .route("/v1/works/{id}/provision", post(provision))
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .layer(from_fn_with_state(state.clone(), authorize))
-        .with_state(state)
+        .route("/v1/works/{id}/roe-candidates", post(create_roe_candidate))
+        .route(
+            "/v1/works/{id}/roe-candidates/latest",
+            get(latest_roe_candidate),
+        )
+        .route(
+            "/v1/works/{id}/roe-approval",
+            post(approve_roe).get(roe_approval),
+        )
+        .route(
+            "/v1/works/{id}/execution-intents",
+            post(create_execution_intent),
+        )
+        .route(
+            "/v1/works/{id}/execution-intents/current",
+            get(current_execution_intent),
+        )
+        .route(
+            "/v1/works/{work}/execution-intents/{intent}/admission",
+            post(execution_admission).get(current_execution_admission),
+        )
+        .route(
+            "/v1/works/{work}/execution-intents/{intent}/runtime",
+            post(attach_execution_runtime).get(current_execution_runtime),
+        )
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
+    (routes, state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_errors_have_a_complete_bounded_http_mapping() {
+        let cases = [
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Work),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Intent),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Missing(RuntimeMissing::Binding),
+                StatusCode::NOT_FOUND,
+                "not_found",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::PathIntent),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::BindingIdentity),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::GatewayIdentity),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::Image),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::Policy),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::RuntimePhase),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol),
+                StatusCode::CONFLICT,
+                "needs_attention",
+            ),
+            (
+                RuntimeAttachError::AuthorizationNotLive,
+                StatusCode::PRECONDITION_FAILED,
+                "authorization_not_live",
+            ),
+            (
+                RuntimeAttachError::GatewayUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "gateway_unavailable",
+            ),
+            (
+                RuntimeAttachError::AmbiguousExecOutcome,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "execution_outcome_unknown",
+            ),
+            (
+                RuntimeAttachError::StorageUnavailable,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "storage_error",
+            ),
+            (
+                RuntimeAttachError::NotConfigured,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "execution_not_configured",
+            ),
+            (
+                RuntimeAttachError::NotAttached,
+                StatusCode::NOT_FOUND,
+                "runtime_not_attached",
+            ),
+        ];
+
+        for (input, expected_status, expected_code) in cases {
+            let (status, Json(body)) = runtime_error(input);
+            assert_eq!(status, expected_status);
+            assert_eq!(body.code, expected_code);
+            assert_eq!(body.current_revision, None);
+        }
+    }
 }

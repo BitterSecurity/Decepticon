@@ -1,0 +1,39 @@
+name: Release proxy qualification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-proxy-qualification.yml'
+      - 'containers/litellm.Dockerfile'
+      - 'config/litellm.yaml'
+      - 'config/litellm_dynamic_config.py'
+      - 'config/litellm_startup.py'
+      - 'config/relocate_prisma_client.py'
+      - 'scripts/maintenance/qualify_proxy.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proxy:
+    name: LiteLLM first response from an isolated fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+      - uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: containers/litellm.Dockerfile
+          load: true
+          push: false
+          tags: decepticon-litellm:qualification
+      - name: Verify custom route and reject placeholder providers
+        run: |
+          set -euo pipefail
+          id=$(docker image inspect --format '{{.Id}}' decepticon-litellm:qualification)
+          python3 scripts/maintenance/qualify_proxy.py "$id"

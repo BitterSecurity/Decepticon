@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { Command, CommandContext } from "./types.js";
 import { setAssistantOverride } from "./assistantOverride.js";
+import { blueDisplayText } from "../utils/blueText.js";
 
 interface SensorMetrics {
   latest_seq: number;
@@ -184,15 +185,37 @@ export async function blueMonitorReady(): Promise<boolean> {
 
 async function query<T>(path: string): Promise<T> {
   const response = await fetch(`${sensorUrl()}${path}`, {
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(5000), redirect: "error",
   });
   if (!response.ok) throw new Error(`Blue receiver HTTP ${response.status}`);
   return (await response.json()) as T;
 }
 
+export interface BlueSensorState {
+  readonly sensor: "connected" | "unavailable";
+  readonly collector: "ready" | "unavailable" | "unknown";
+}
+
+export async function readBlueSensorState(): Promise<BlueSensorState> {
+  try {
+    const metrics = await query<SensorMetrics>("/metrics");
+    if (!Number.isSafeInteger(metrics?.latest_seq) || metrics.latest_seq < 0) {
+      return { sensor: "unavailable", collector: "unknown" };
+    }
+    return { sensor: "connected", collector: metrics.collector_available === true ? "ready"
+      : metrics.collector_available === false ? "unavailable" : "unknown" };
+  } catch {
+    return { sensor: "unavailable", collector: "unknown" };
+  }
+}
+
+export function formatBlueSensorState({ sensor, collector }: BlueSensorState): string {
+  return `Sensor: ${sensor} · Collector: ${collector}`;
+}
+
 async function queryMonitor<T>(path: string): Promise<T> {
   const response = await fetch(`${monitorUrl()}${path}`, {
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(5000), redirect: "error",
   });
   if (!response.ok) throw new Error(`Blue monitor HTTP ${response.status}`);
   return (await response.json()) as T;
@@ -335,17 +358,22 @@ export async function blueUp(args: string, context: CommandContext): Promise<voi
 
 const blue: Command = {
   name: "blue",
-  description: "Run the always-on local Blue Cell sensor and incident monitor",
-  argumentHint: "<up|engagement|status|verify|sources|events|incidents|metrics|analyze|stop> [local port] [--logs /host/path]",
+  description: "Review Blue incidents and manage the local sensor",
+  argumentHint: "<inbox|bookmarks|bookmark|unbookmark|status|verify|sources|events|incidents|metrics|up|engagement|analyze|stop>",
   complete: (args) =>
     args.includes(" ")
       ? []
-      : ["up", "engagement", "status", "verify", "sources", "events", "incidents", "metrics", "analyze", "stop"].filter(
+      : ["inbox", "bookmarks", "bookmark", "unbookmark", "status", "verify", "sources", "events", "incidents", "metrics", "up", "engagement", "analyze", "stop"].filter(
           (choice) => choice.startsWith(args),
         ),
   async execute(args, context: CommandContext) {
     const [action = "status", value = ""] = args.trim().split(/\s+/);
     try {
+      if (action === "inbox" || action === "bookmarks" || action === "bookmark" || action === "unbookmark") {
+        if (!context.runLocalCommand) throw new Error("The Blue incident inbox is available in the interactive TUI.");
+        await context.runLocalCommand("blue-inbox", args.trim());
+        return;
+      }
       if (action === "up") {
         await blueUp(args, context);
         return;
@@ -430,10 +458,16 @@ const blue: Command = {
         if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
           throw new Error("Incident count must be between 1 and 100");
         }
-        const page = await queryMonitor<{ incidents: BlueIncident[] }>(`/incidents?limit=${parsed}`);
-        context.addSystemEvent(page.incidents.length
-          ? page.incidents.map((incident) => `${incident.id} ${incident.severity} ${incident.rule_id} event=${incident.event_seq} analysis=${incident.analysis_state}`).join("\n")
-          : "No Blue incidents yet. The monitor is watching the target continuously.");
+        const [page, sensor] = await Promise.all([
+          queryMonitor<{ incidents: BlueIncident[] }>(`/incidents?limit=${parsed}`),
+          readBlueSensorState(),
+        ]);
+        context.addSystemEvent([
+          `Blue monitor: connected · ${formatBlueSensorState(sensor)}`,
+          page.incidents.length
+            ? page.incidents.slice(0, parsed).map((incident) => `${blueDisplayText(incident.id, 128)} ${blueDisplayText(incident.severity, 24)} ${blueDisplayText(incident.rule_id, 80)} event=${incident.event_seq} analysis=${blueDisplayText(incident.analysis_state, 48)}`).join("\n")
+            : "No stored Blue incidents returned. This does not establish observation coverage.",
+        ].join("\n"));
         return;
       }
       if (action === "events") {
@@ -457,7 +491,7 @@ const blue: Command = {
         context.submit("Inspect the latest local target telemetry with blue_sensor_scan, investigate noteworthy events with blue_sensor_body when useful, and report evidence, uncertainty, and immediate defensive actions.");
         return;
       }
-      throw new Error("Usage: /blue up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop");
+      throw new Error("Usage: /blue inbox [incident-id] | bookmarks | bookmark <incident-id> | unbookmark <incident-id> | up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop");
     } catch (error) {
       context.addSystemEvent(`Blue sensor: ${error instanceof Error ? error.message : String(error)}`);
     }

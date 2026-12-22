@@ -1,4 +1,4 @@
-//! Private loopback process for durable desktop work identity and first-turn storage.
+//! Private loopback process for durable desktop work, messages, and drafts.
 
 use std::{
     io::{Read, Write},
@@ -6,11 +6,104 @@ use std::{
     path::PathBuf,
 };
 
-use decepticon_quantum_runtime::{work_service, work_store::WorkStore};
+#[cfg(any(target_os = "linux", windows))]
+use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local_with_execution_runtime};
+use decepticon_quantum_runtime::{
+    sandbox::work_reconciliation::openshell_reconciliation_runner,
+    work_intake::IntakeEngine,
+    work_service::{self, WorkExecutionRuntime, WorkRuntimeRegistry},
+    work_store::{PinnedSandboxImage, ProcessInstanceId, WorkStore},
+};
+use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
+
+fn sandbox_image_from_env() -> Result<Option<PinnedSandboxImage>, Box<dyn std::error::Error>> {
+    match std::env::var("DECEPTICON_OPENSHELL_IMAGE") {
+        Ok(value) if value.is_empty() => Ok(None),
+        Ok(value) => PinnedSandboxImage::parse(&value)
+            .map(Some)
+            .map_err(|_| "invalid DECEPTICON_OPENSHELL_IMAGE; expected a pinned OCI digest".into()),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err("DECEPTICON_OPENSHELL_IMAGE must be valid UTF-8".into())
+        }
+    }
+}
+
+fn openshell_endpoint_from_env() -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let endpoint = match std::env::var("DECEPTICON_OPENSHELL_ENDPOINT") {
+        Ok(value) => value.trim().to_owned(),
+        Err(std::env::VarError::NotPresent) => return Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            return Err("DECEPTICON_OPENSHELL_ENDPOINT must be valid UTF-8".into());
+        }
+    };
+    if endpoint.is_empty() {
+        return Ok(None);
+    }
+    let endpoint = if endpoint.contains("://") {
+        endpoint
+    } else {
+        format!("http://{endpoint}")
+    };
+    url::Url::parse(&endpoint)
+        .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
+    Ok(Some(endpoint))
+}
+
+async fn execution_client(
+    sandbox_image: Option<PinnedSandboxImage>,
+    endpoint: Option<String>,
+) -> Result<(Option<PinnedSandboxImage>, Option<OpenShellClient>), Box<dyn std::error::Error>> {
+    let Some(endpoint) = endpoint else {
+        return Ok((sandbox_image, None));
+    };
+    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        .await
+        .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
+    let health = client
+        .health()
+        .await
+        .map_err(|error| format!("OpenShell gateway health request failed: {error}"))?;
+    if health.status != ServiceStatus::Healthy {
+        return Err(format!("OpenShell gateway is not healthy: {:?}", health.status).into());
+    }
+    Ok((sandbox_image, Some(client)))
+}
+
+fn execution_runtime(
+    store: WorkStore,
+    sandbox_image: Option<PinnedSandboxImage>,
+    client: Option<OpenShellClient>,
+) -> WorkExecutionRuntime {
+    let Some(client) = client else {
+        return WorkExecutionRuntime::new(sandbox_image, None);
+    };
+    let registry = WorkRuntimeRegistry::new(store, client.clone());
+    WorkExecutionRuntime::new(sandbox_image, Some(openshell_reconciliation_runner(client)))
+        .with_runtime_registry(registry)
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
+    let mut args = std::env::args_os().skip(1).peekable();
+    #[cfg(any(target_os = "linux", windows))]
+    if args.next_if(|arg| arg == "--attach-endpoint").is_some() {
+        let home = match (args.next(), args.next(), args.next()) {
+            (Some(flag), Some(path), None) if flag == "--home" => PathBuf::from(path),
+            _ => return Err("usage: work_server --attach-endpoint --home ABSOLUTE_PATH".into()),
+        };
+        if !home.is_absolute() {
+            return Err("absolute home required".into());
+        }
+        #[cfg(target_os = "linux")]
+        let endpoint = decepticon_quantum_runtime::local_attach::linux_endpoint(&home)?
+            .to_string_lossy()
+            .into_owned();
+        #[cfg(windows)]
+        let endpoint = decepticon_quantum_runtime::local_attach::windows_endpoint(&home)?;
+        println!("{}", serde_json::json!({"endpoint": endpoint}));
+        return Ok(());
+    }
     let home = match (args.next(), args.next()) {
         (Some(flag), Some(path)) if flag == "--home" => PathBuf::from(path),
         _ => return Err("usage: work_server --home ABSOLUTE_PATH --port PORT".into()),
@@ -24,6 +117,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !home.is_absolute() {
         return Err("absolute home required".into());
     }
+    let sandbox_image = sandbox_image_from_env()?;
+    let openshell_endpoint = openshell_endpoint_from_env()?;
     let mut secret = [0u8; 32];
     let mut stdin = std::io::stdin().lock();
     stdin.read_exact(&mut secret)?;
@@ -33,9 +128,65 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let store = WorkStore::open(&home).await?;
     let _lease = store.acquire_server_lease()?;
+    store
+        .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+        .await?;
+    let (sandbox_image, openshell_client) =
+        execution_client(sandbox_image, openshell_endpoint).await?;
+    let execution = execution_runtime(store.clone(), sandbox_image, openshell_client);
+    store.mark_interrupted_intake().await?;
+    let intake = IntakeEngine::from_env(store.clone()).await;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
+    #[cfg(any(target_os = "linux", windows))]
+    let local = match LocalListener::bind(&home.canonicalize()?).await {
+        Ok(listener) => Some(listener),
+        Err(error) => {
+            eprintln!("local Work attach unavailable: {error}");
+            None
+        }
+    };
     println!("{{\"port\":{}}}", listener.local_addr()?.port());
     std::io::stdout().flush()?;
-    axum::serve(listener, work_service::router(store, secret)).await?;
+    intake.resume_pending().await;
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        if let Some(local) = local {
+            let local_store = store.clone();
+            tokio::try_join!(
+                axum::serve(
+                    listener,
+                    work_service::router_with_intake_and_execution_runtime(
+                        store,
+                        secret,
+                        intake.clone(),
+                        execution.clone(),
+                    )
+                ),
+                serve_local_with_execution_runtime(
+                    local,
+                    local_store,
+                    Some(intake.clone()),
+                    execution,
+                ),
+            )?;
+        } else {
+            axum::serve(
+                listener,
+                work_service::router_with_intake_and_execution_runtime(
+                    store,
+                    secret,
+                    intake.clone(),
+                    execution,
+                ),
+            )
+            .await?;
+        }
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    axum::serve(
+        listener,
+        work_service::router_with_intake_and_execution_runtime(store, secret, intake, execution),
+    )
+    .await?;
     Ok(())
 }

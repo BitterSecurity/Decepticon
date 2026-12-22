@@ -10,13 +10,18 @@ services:
       - sandbox-net
     volumes:
       - havoc-data:/opt/havoc/data
+      - havoc-profiles:/opt/havoc/profiles
+      - type: bind
+        source: ${HAVOC_OPERATOR_PASSWORD_FILE:-/dev/null}
+        target: /run/secrets/havoc_operator_password
+        read_only: true
     environment:
-      - HAVOC_PROFILE=/opt/havoc/profiles/havoc.yaotl
+      - HAVOC_OPERATOR_PASSWORD_FILE=/run/secrets/havoc_operator_password
     labels:
       - "decepticon.workload=c2-havoc"
       - "decepticon.dynamic=true"
     healthcheck:
-      test: ["CMD", "curl", "-fsk", "https://localhost:40056/"]
+      test: ["CMD", "curl", "-ksS", "--output", "/dev/null", "--connect-timeout", "3", "https://127.0.0.1:40056/"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -29,6 +34,7 @@ services:
 
 volumes:
   havoc-data:
+  havoc-profiles:
 
 networks:
   sandbox-net:

@@ -19,6 +19,39 @@ const DIRECTORY_FLAGS: OFlags = OFlags::RDONLY
     .union(OFlags::DIRECTORY)
     .union(OFlags::NOFOLLOW);
 
+struct PendingStage<'a> {
+    parent: &'a File,
+    name: String,
+    active: bool,
+}
+
+impl PendingStage<'_> {
+    fn remove(&mut self) -> Result<()> {
+        if self.active {
+            match unlinkat(self.parent, self.name.as_str(), AtFlags::empty()) {
+                Ok(()) | Err(Errno::NOENT) => {}
+                Err(error) => return Err(to_io(error)),
+            }
+            self.parent.sync_all()?;
+            self.active = false;
+        }
+        Ok(())
+    }
+
+    fn disarm(&mut self) {
+        self.active = false;
+    }
+}
+
+impl Drop for PendingStage<'_> {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = unlinkat(self.parent, self.name.as_str(), AtFlags::empty());
+            let _ = self.parent.sync_all();
+        }
+    }
+}
+
 pub(super) struct PublishedWorkPaths {
     home: File,
     workspace_parent: File,
@@ -29,6 +62,58 @@ pub(super) struct PublishedWorkPaths {
 }
 
 impl PublishedWorkPaths {
+    pub(super) fn verify_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        let plan = open_child_directory(&self.workspace, "plan", Path::new("plan"))?;
+        check_parent(&plan, Path::new("plan"))?;
+        verify_roe(&plan, bytes)
+    }
+
+    pub(super) fn publish_roe(&self, _paths: &WorkPaths, bytes: &[u8]) -> Result<()> {
+        match mkdirat(&self.workspace, "plan", Mode::from_raw_mode(0o700)) {
+            Ok(()) => self.workspace.sync_all()?,
+            Err(Errno::EXIST) => {}
+            Err(error) => return Err(to_io(error)),
+        }
+        let plan = open_child_directory(&self.workspace, "plan", Path::new("plan"))?;
+        check_parent(&plan, Path::new("plan"))?;
+        let stage_name = format!(".roe-{}", Uuid::new_v4());
+        let stage_fd = openat(
+            &plan,
+            stage_name.as_str(),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
+            Mode::from_raw_mode(0o600),
+        )
+        .map_err(to_io)?;
+        let mut stage = PendingStage {
+            parent: &plan,
+            name: stage_name,
+            active: true,
+        };
+        fchmod(&stage_fd, Mode::from_raw_mode(0o600)).map_err(to_io)?;
+        let mut file = File::from(stage_fd);
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        plan.sync_all()?;
+        match renameat_with(
+            &plan,
+            stage.name.as_str(),
+            &plan,
+            "roe.json",
+            RenameFlags::NOREPLACE,
+        ) {
+            Ok(()) => {
+                stage.disarm();
+                plan.sync_all()?;
+            }
+            Err(Errno::EXIST) => stage.remove()?,
+            Err(Errno::NOSYS | Errno::INVAL) => {
+                return Err(WorkStoreError::UnsupportedPublication);
+            }
+            Err(error) => return Err(to_io(error)),
+        }
+        verify_roe(&plan, bytes)
+    }
+
     pub(super) fn recheck(
         &self,
         home_path: &Path,
@@ -61,6 +146,32 @@ impl PublishedWorkPaths {
         same_directory(&self.trusted_state, &fresh_trusted, &paths.trusted_state)?;
         Ok(())
     }
+}
+
+fn verify_roe(plan: &File, bytes: &[u8]) -> Result<()> {
+    let fd = openat(
+        plan,
+        "roe.json",
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+        Mode::empty(),
+    )
+    .map_err(|_| WorkStoreError::NeedsAttention)?;
+    let file = File::from(fd);
+    let metadata = file.metadata()?;
+    if !metadata.is_file()
+        || metadata.uid() != rustix::process::geteuid().as_raw()
+        || metadata.mode() & 0o7777 != 0o600
+        || metadata.len() != bytes.len() as u64
+    {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    let mut actual = Vec::new();
+    file.take((bytes.len() as u64).saturating_add(1))
+        .read_to_end(&mut actual)?;
+    if actual != bytes {
+        return Err(WorkStoreError::NeedsAttention);
+    }
+    Ok(())
 }
 
 pub(super) fn provision_filesystem(

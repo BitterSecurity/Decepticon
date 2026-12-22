@@ -1,10 +1,9 @@
 # Moves the GHCR :stable channel tag to the newest FINAL release that has
 # "baked" on the latest channel for at least the soak window (Claude-Code-
-# style soak model — see docs/update-channels.md). The on-tag release
-# workflow only moves :latest (immediately); :stable lags by the soak.
+# style soak model — see docs/update-channels.md). The release
+# publication workflow moves :latest after approval; :stable lags by the soak.
 #
-# Runs daily and on demand. Idempotent: re-pointing :stable to the same
-# version is a no-op cost-wise.
+# A reviewed approval on main is required independently of the soak window.
 name: Promote stable channel
 
 on:
@@ -31,19 +30,12 @@ concurrency:
 jobs:
   promote-stable:
     name: Promote :stable to the newest soaked final
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read # gh api reads the release list; no checkout in this job
       packages: write # retag :stable in GHCR
     steps:
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
-
       - name: Resolve newest soaked final release
         id: resolve
         env:
@@ -57,14 +49,13 @@ jobs:
           # evaluation — `SOAK_DAYS=$'PATH[$(cmd)]'` runs cmd, and `set -euo
           # pipefail` does not stop it because the command runs before the
           # arithmetic error. Digits only, no sign, no expression.
-          if [[ ! "${SOAK_DAYS_INPUT}" =~ ^[0-9]+$ ]]; then
-            echo "::error::soak_days must be a whole number of days."
+          if [[ ! "${SOAK_DAYS_INPUT}" =~ ^[0-9]{1,8}$ ]]; then
+            echo "::error::soak_days must be a whole number of days (up to eight digits)."
             exit 1
           fi
           # Floor at 7. Lengthening the soak is a safe direction; shortening
-          # it would let one dispatch hand :stable a release that has not
-          # baked, and :stable is the channel OSS users auto-update from.
-          soak_days="${SOAK_DAYS_INPUT}"
+          # it would let one dispatch promote an insufficiently soaked image.
+          soak_days=$((10#$SOAK_DAYS_INPUT))
           if (( soak_days < 7 )); then
             echo "::notice::soak_days=${soak_days} is below the 7-day floor; using 7."
             soak_days=7
@@ -90,8 +81,45 @@ jobs:
             echo "version=${version}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Promote :<version> → :stable
+      - name: Require reviewed stable approval
+        id: approval
         if: steps.resolve.outputs.promote == 'true'
+        env:
+          VERSION: ${{ steps.resolve.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          # A rerun must observe holds merged after the original run.
+          policy=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/stable-approval.json?ref=main")
+          decision=$(jq -ser --arg version "$VERSION" --arg repo "$GITHUB_REPOSITORY" '
+            if length != 1 then error("expected one stable decision")
+            elif .[0].status == "hold" then "hold"
+            elif .[0].status == "approved" and .[0].version == $version
+              and (.[0].evidence | startswith("https://github.com/" + $repo + "/"))
+              and (.[0].evidence | test("/(pull|issues|actions/runs)/[1-9][0-9]*$"))
+            then "approved"
+            elif .[0].status == "approved" and .[0].version != $version then "unapproved"
+            else error("invalid stable approval") end
+          ' <<<"$policy")
+          echo "Stable decision for $VERSION: $decision" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$decision" == approved ]]; then
+            echo 'approved=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        if: steps.approval.outputs.approved == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+        if: steps.approval.outputs.approved == 'true'
+
+      - name: Promote :<version> → :stable
+        if: steps.approval.outputs.approved == 'true'
         env:
           VERSION: ${{ steps.resolve.outputs.version }}
         run: |

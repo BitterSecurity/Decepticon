@@ -74,6 +74,7 @@ pub fn has_bash(name: &str) -> bool {
     matches!(
         name,
         "recon"
+            | "scanner"
             | "osint_operator"
             | "phisher"
             | "exploit"
@@ -115,7 +116,8 @@ pub fn default_step_budget(name: &str) -> Option<usize> {
         | "forensicator" => 250,
         "osint_operator" | "wireless_operator" => 200,
         "finding_reporter" => 150,
-        "finding_verifier" | "verifier" | "detector" | "patcher" | "exploiter" => 2000,
+        "finding_verifier" | "vulnresearch" | "verifier" | "scanner" | "detector" | "patcher"
+        | "exploiter" => 2000,
         _ => return None,
     })
 }
@@ -223,7 +225,16 @@ pub fn compile_standard_subagents(
     mut compile: impl FnMut(&SubagentSpec) -> Result<Graph, Fail>,
 ) -> Result<Vec<CompiledSubAgent>, Fail> {
     let roster = builtin_roster();
-    for_parent(&roster.specs, "decepticon", &["standard"])
+    compile_subagents_for_parent(&roster, "decepticon", "standard", &mut compile)
+}
+
+pub fn compile_subagents_for_parent(
+    roster: &Roster,
+    parent: &str,
+    bundle: &str,
+    mut compile: impl FnMut(&SubagentSpec) -> Result<Graph, Fail>,
+) -> Result<Vec<CompiledSubAgent>, Fail> {
+    for_parent(&roster.specs, parent, &[bundle])
         .into_iter()
         .map(|spec| {
             let graph = compile(spec)?;
