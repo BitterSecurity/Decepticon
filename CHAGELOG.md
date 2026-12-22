@@ -14,6 +14,7 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- feat\(runtime\): own durable Quantum saver checkpoints ([PR #1736](https://github.com/BitterSecurity/Decepticon/pull/1736)).
 - feat\(runtime\): own exact Quantum runs durably ([PR #1727](https://github.com/BitterSecurity/Decepticon/pull/1727)).
 - feat\(runtime\): attach exact Work bindings to guarded daemons ([PR #1725](https://github.com/BitterSecurity/Decepticon/pull/1725)).
 - fix\(telemetry\): preserve event schema version in PostHog ([PR #1723](https://github.com/BitterSecurity/Decepticon/pull/1723)).
