@@ -316,6 +316,11 @@ audit-skills:
 audit-skills-strict:
 	uv run python -m decepticon.skill_audit --mode strict
 
+## Offline skill-retrieval regression harness (deterministic, no LLM/network).
+.PHONY: audit-skills-retrieval
+audit-skills-retrieval:
+	uv run pytest packages/decepticon/tests/unit/skill_audit/test_retrieval_regression.py -q
+
 ## Download and verify the immutable MITRE STIX bundle required by the
 ## Skillogy graph builder. The builder itself remains offline-only.
 .PHONY: bootstrap-skill-graph

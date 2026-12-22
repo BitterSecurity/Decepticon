@@ -1,0 +1,74 @@
+# Offline skill-retrieval regression fixtures.
+# Each query maps to a slug that must exist in packages/decepticon/decepticon/skills.
+# Keep queries natural and keyword-bearing; the harness scores name, description
+# and metadata.when_to_use text only.
+queries:
+  # Active Directory (6)
+  - query: "kerberoasting SPN service ticket hashcat"
+    expected: kerberoasting
+  - query: "dcsync replication rights secretsdump krbtgt nt hash dump"
+    expected: dcsync
+  - query: "asrep as-rep roasting kerberos pre-auth dontreqpreauth"
+    expected: asrep-roasting
+  - query: "petitpotam printerbug coercer authentication coercion"
+    expected: coercer
+  - query: "ntlmrelayx ntlm relay smb signing impacket"
+    expected: ntlm-relay
+  - query: "bloodhound sharphound zip ingest attack paths"
+    expected: bloodhound-bhce
+
+  # Web exploitation (6)
+  - query: "sqli sqlmap union select blind boolean sql"
+    expected: sqli
+  - query: "ssti template injection jinja2 twig freemarker"
+    expected: ssti
+  - query: "ssrf server side request forgery url fetch cloud metadata"
+    expected: ssrf
+  - query: "xxe xml external entity soap dtd"
+    expected: xxe
+  - query: "jwt json web token alg=none kid jwks"
+    expected: jwt
+  - query: "mass assignment strong params permit attributes is_admin"
+    expected: mass-assignment
+
+  # Cloud (6)
+  - query: "aws iam passrole assumerole privilege escalation lambda"
+    expected: aws-iam-passrole-chain
+  - query: "kubernetes k8s pod escape hostpath privileged hostpid"
+    expected: k8s-pod-escape
+  - query: "gcp service account impersonation actAs roles iam"
+    expected: gcp-svc-account-impersonation
+  - query: "terraform state leak secrets tfstate"
+    expected: terraform-state-leak
+  - query: "azure managed identity msi imds keyvault"
+    expected: azure-managed-identity
+  - query: "s3 bucket takeover dangling cname"
+    expected: s3-takeover
+
+  # Reverse engineering (6)
+  - query: "firmware extraction router iot binwalk nested filesystem"
+    expected: firmware
+  - query: "fuzz fuzzing afl afl++ libfuzzer harness crash triage"
+    expected: fuzzing
+  - query: "ransomware encrypted files ransom note decrypt recovery"
+    expected: ransomware-analysis
+  - query: "packer unpack upx aspack themida vmprotect"
+    expected: packer-unpacking
+  - query: "rootkit bootkit uefi kernel driver hidden process"
+    expected: rootkit-analysis
+  - query: "anti debug bypass ptrace isdebuggerpresent timing"
+    expected: anti-debug-bypass
+
+  # Planning / Soundwave (6)
+  - query: "create CONOPS design operation threat model plan attack"
+    expected: conops-template
+  - query: "create deconfliction plan red-team identifiers SOC notification"
+    expected: deconfliction-template
+  - query: "create cleanup plan artifact inventory post-engagement teardown"
+    expected: cleanup-template
+  - query: "interview the operator ask a yes/no pick engagement type"
+    expected: structured-questions
+  - query: "threat modeling adversary emulation APT simulation threat actor selection"
+    expected: threat-profile
+  - query: "create data handling plan evidence retention chain-of-custody"
+    expected: data-handling-template
