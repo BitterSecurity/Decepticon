@@ -3137,6 +3137,25 @@ impl WorkStore {
             && run.active_attempt_id.is_none()
             && run.next_event_sequence == last_event_sequence + 2
         {
+            if let TerminalIntent::Paused(checkpoint) = intent {
+                let stored = load_checkpoint(
+                    &mut transaction,
+                    &run.id,
+                    &checkpoint.checkpoint_namespace,
+                    &checkpoint.checkpoint_id,
+                )
+                .await?;
+                if stored != *checkpoint
+                    || stored.attempt_id != *attempt_id
+                    || run.resume_checkpoint.as_ref()
+                        != Some(&(
+                            checkpoint.checkpoint_namespace.clone(),
+                            checkpoint.checkpoint_id.clone(),
+                        ))
+                {
+                    return Err(QuantumRunError::CheckpointConflict);
+                }
+            }
             let expected_payload = canonical_json(&payload, MAX_OBSERVATION_BYTES)?.0;
             let row: Option<(String, String, String)> = sqlx::query_as(
                 "SELECT attempt_id, kind, payload_json FROM quantum_run_events \
