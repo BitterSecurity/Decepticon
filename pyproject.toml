@@ -126,6 +126,7 @@ known-first-party = ["decepticon", "decepticon_core", "decepticon_sdk"]
 # on langchain / langgraph / deepagents / httpx / fastapi.
 "packages/decepticon/**" = ["TID251"]
 "packages/decepticon-sdk/**" = ["TID251"]
+"examples/**" = ["TID251"]
 "benchmark/**" = ["TID251"]
 "clients/**" = ["TID251"]
 "scripts/**" = ["TID251"]
