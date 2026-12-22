@@ -36,9 +36,9 @@
 - [x] RED: the real official saver and durable terminal path reports the root interrupt as
   successful completion. The focused test fails with `root interrupt did not produce a paused
   invocation`.
-- [ ] GREEN: preserve the observed root interrupt in the existing graph result and close the run
+- [x] GREEN: preserve the observed root interrupt in the existing graph result and close the run
   as `Paused` with its attested checkpoint.
-- [ ] Add the production `QuantumInvoker` root and nested interrupt-resume cases, including
+- [x] Add the production `QuantumInvoker` root and nested interrupt-resume cases, including
   acknowledgement-loss and durable reopen coverage.
 - [ ] Re-run Linux, live OpenShell, native Windows, and independent publication-head reviews.
 

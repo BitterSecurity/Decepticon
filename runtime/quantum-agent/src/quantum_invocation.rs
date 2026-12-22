@@ -1831,12 +1831,89 @@ mod tests {
         request_cancel, stop_runner_and_fail,
     };
     use crate::work_store::{QuantumRunId, RunRequestId};
-    use quantum_agent_harness::quantum_agent::pregel::Event;
+    use quantum_agent_harness::{
+        prelude::{CompileOpts, NodeCtx, NodeOut, Reducer, START, StateGraph, node_fn},
+        quantum_agent::pregel::Event,
+    };
     use serde_json::json;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+
+    struct FixedRuntime {
+        key: crate::sandbox::work_runtime::WorkRuntimeKey,
+        graph: Arc<quantum_agent_harness::prelude::Graph>,
+        resolves: Arc<AtomicUsize>,
+    }
+
+    impl super::QuantumRuntimeBackend for FixedRuntime {
+        fn authorize<'a>(
+            &'a self,
+            _work_id: &'a crate::work_store::WorkId,
+            _intent_id: &'a str,
+        ) -> futures::future::BoxFuture<
+            'a,
+            Result<crate::sandbox::work_runtime::WorkRuntimeKey, QuantumInvocationError>,
+        > {
+            Box::pin(async { Ok(self.key.clone()) })
+        }
+
+        fn resolve<'a>(
+            &'a self,
+            _pin: &'a crate::work_store::StoredGraphPin,
+            _expected: &'a crate::sandbox::work_runtime::WorkRuntimeKey,
+            _work_id: &'a crate::work_store::WorkId,
+            _intent_id: &'a str,
+        ) -> futures::future::BoxFuture<
+            'a,
+            Result<
+                (
+                    crate::sandbox::work_runtime::WorkRuntimeKey,
+                    Arc<quantum_agent_harness::prelude::Graph>,
+                ),
+                QuantumInvocationError,
+            >,
+        > {
+            self.resolves.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Ok((self.key.clone(), self.graph.clone())) })
+        }
+    }
+
+    fn interrupting_graph(nested: bool) -> Arc<quantum_agent_harness::prelude::Graph> {
+        let mut child = StateGraph::new([("answer", Reducer::Last)]);
+        child
+            .add_node(
+                "pause",
+                node_fn(|_, context: NodeCtx| async move {
+                    let answer = context.interrupt(json!({"kind": "operator_review"}))?;
+                    Ok(NodeOut::Value(json!({"answer": *answer})))
+                }),
+            )
+            .unwrap();
+        child.add_edge(START, "pause").unwrap();
+        let child = Arc::new(child.compile(CompileOpts::default()).unwrap());
+        if !nested {
+            return child;
+        }
+
+        let subgraph = child.clone();
+        let mut parent = StateGraph::new([("answer", Reducer::Last)]);
+        parent
+            .add_node(
+                "delegate",
+                node_fn(move |_, context: NodeCtx| {
+                    let subgraph = subgraph.clone();
+                    async move {
+                        let result = context.invoke_subgraph(&subgraph, json!({})).await?;
+                        Ok(NodeOut::Value(json!({"answer": result["answer"]})))
+                    }
+                }),
+            )
+            .unwrap();
+        parent.add_edge(START, "delegate").unwrap();
+        Arc::new(parent.compile(CompileOpts::default()).unwrap())
+    }
 
     #[test]
     fn projection_discards_raw_canaries_and_preserves_subgraph_fifo() {
@@ -2233,6 +2310,117 @@ mod tests {
             Err(QuantumInvocationError::RequestConflict)
         ));
         assert_eq!(starts.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn durable_invoker_resumes_root_and_nested_interrupts_once() {
+        for nested in [false, true] {
+            let fixture = crate::work_store::quantum_run_fixture().await;
+            let run = fixture
+                .store
+                .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+                .await
+                .unwrap();
+            let resolves = Arc::new(AtomicUsize::new(0));
+            let runtime = Arc::new(FixedRuntime {
+                key: crate::sandbox::work_runtime::WorkRuntimeKey {
+                    work_id: fixture.authorization.intent.work_id.clone(),
+                    intent_id: fixture.authorization.intent.id.clone(),
+                    binding_digest: fixture.authorization.binding.binding_digest.clone(),
+                    runtime_generation: fixture.authorization.binding.runtime_generation.clone(),
+                },
+                graph: interrupting_graph(nested),
+                resolves: resolves.clone(),
+            });
+            let invoker = QuantumInvoker::new(
+                fixture.store.clone(),
+                crate::work_store::ProcessInstanceId::new(),
+                runtime.clone(),
+                crate::work_service::WorkServiceShutdown::new(),
+            )
+            .unwrap();
+            let start = QuantumInvocationRequest {
+                run_id: run.id.clone(),
+                expected_revision: run.revision,
+                request_id: RunRequestId::new(),
+                operation: QuantumInvocationOperation::Start { input: json!({}) },
+            };
+            fixture
+                .store
+                .arm_quantum_ack_loss(crate::work_store::QuantumAckLoss::Terminal);
+            let first = invoker.invoke(start.clone()).unwrap().wait().await.unwrap();
+            let QuantumInvocationResult::Paused { run: paused, .. } = first else {
+                panic!("durable invoker did not pause an interrupting graph")
+            };
+
+            let reopened = crate::work_store::WorkStore::open(fixture._home.path())
+                .await
+                .unwrap();
+            let restarted = QuantumInvoker::new(
+                reopened.clone(),
+                crate::work_store::ProcessInstanceId::new(),
+                runtime,
+                crate::work_service::WorkServiceShutdown::new(),
+            )
+            .unwrap();
+            let replay = restarted.invoke(start).unwrap().wait().await.unwrap();
+            let QuantumInvocationResult::Paused { run: replayed, .. } = replay else {
+                panic!("durable restart did not replay the paused result")
+            };
+            assert_eq!(replayed, paused);
+            assert_eq!(resolves.load(Ordering::SeqCst), 1);
+
+            let completed = restarted
+                .invoke(QuantumInvocationRequest {
+                    run_id: replayed.id.clone(),
+                    expected_revision: replayed.revision,
+                    request_id: RunRequestId::new(),
+                    operation: QuantumInvocationOperation::Resume {
+                        value: json!("approved"),
+                    },
+                })
+                .unwrap()
+                .wait()
+                .await
+                .unwrap();
+            assert!(matches!(
+                completed,
+                QuantumInvocationResult::Completed { .. }
+            ));
+            assert_eq!(resolves.load(Ordering::SeqCst), 2);
+
+            let events = reopened
+                .quantum_run_events(&run.id, 0, std::num::NonZeroU16::new(32).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                events
+                    .events
+                    .iter()
+                    .filter(|event| {
+                        event.kind == crate::work_store::QuantumEventKind::AttemptPaused
+                    })
+                    .count(),
+                1
+            );
+            assert_eq!(
+                events
+                    .events
+                    .iter()
+                    .filter(|event| {
+                        event.kind == crate::work_store::QuantumEventKind::AttemptCompleted
+                    })
+                    .count(),
+                1
+            );
+            let outcomes = events
+                .events
+                .iter()
+                .filter(|event| event.payload["kind"] == "graph_stopped")
+                .map(|event| event.payload["body"]["outcome"].as_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(outcomes, ["interrupted", "completed"]);
+        }
     }
 
     #[tokio::test]

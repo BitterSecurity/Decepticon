@@ -1118,15 +1118,29 @@ impl ActiveQuantumSaver {
         opts: quantum_agent_harness::prelude::RunOpts,
         mut sink: impl FnMut(quantum_agent_harness::quantum_agent::pregel::Event) + Send,
     ) -> QuantumSaverInvocation {
+        let mut interrupt = None;
         let graph_result = quantum_agent_harness::prelude::invoke(
             &graph,
             self.saver.as_ref().expect("active saver handle"),
             &self.run.checkpoint_thread_id,
             input,
             &opts,
-            &mut sink,
+            &mut |event| {
+                if let quantum_agent_harness::quantum_agent::pregel::Event::Interrupt(observed) =
+                    &event
+                {
+                    interrupt = Some(observed.clone());
+                }
+                sink(event);
+            },
         )
         .await;
+        let graph_result = match (graph_result, interrupt) {
+            (Ok(()), Some(interrupt)) => {
+                Err(quantum_agent_harness::prelude::Fail::Interrupt(interrupt))
+            }
+            (result, _) => result,
+        };
         self.begin_attestation_close();
         let saver_result = self
             .await_attestation_quiescence()

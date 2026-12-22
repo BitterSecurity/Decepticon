@@ -841,3 +841,23 @@ deletions are excluded from this unit.
 
 Independent correctness and final no-comments reviews, Entire publication, the ready PR, guarded
 merge, mechanical history PR, and fresh-main verification remain open.
+
+## Root interrupt correction
+
+Independent correctness review held head `1af6eb9b` because Quantum Agent 0.0.1 emits a root
+`Event::Interrupt` and then suppresses the corresponding `Fail::Interrupt` into `Ok(())`.
+`finish_graph_invocation` therefore sealed a resumable checkpoint as `Completed`. The RED commit
+`50c83b55` drove a real compiled interrupt through the official saver and durable terminal path. It
+failed with `root interrupt did not produce a paused invocation`.
+
+The saver boundary now preserves an observed root or nested interrupt when the upstream result is
+`Ok(())`. It leaves other graph failures unchanged. The focused RED passed 1/1 after the fix. The
+production `QuantumInvoker` test passed root and nested interrupt cases with injected pause-terminal
+acknowledgement loss, process reopen, exact paused replay without a second graph resolution, one
+resume, and durable `interrupted` then `completed` stop outcomes. The invocation module passed
+19/19.
+
+The three native artifact paths listed in the previous checkpoint were absent when the independent
+review checked them. They are superseded evidence, not retained artifacts. The current publication
+head must produce and hash replacement Windows artifacts after it is reconciled with the latest
+remote `main`.
