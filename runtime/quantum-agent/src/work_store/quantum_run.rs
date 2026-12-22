@@ -3184,6 +3184,29 @@ mod tests {
     async fn attestation_seals_the_composite_frontier_and_ancestor_closure_atomically() {
         use crate::work_store::QuantumCheckpointSelection;
 
+        const REOPEN_CHILD_HOME: &str = "DECEPTICON_QUANTUM_SAVER_REOPEN_CHILD_HOME";
+        const REOPEN_CHILD_RUN: &str = "DECEPTICON_QUANTUM_SAVER_REOPEN_CHILD_RUN";
+        const TEST_NAME: &str = "work_store::quantum_run::tests::attestation_seals_the_composite_frontier_and_ancestor_closure_atomically";
+        if let (Ok(home), Ok(run_id)) = (
+            std::env::var(REOPEN_CHILD_HOME),
+            std::env::var(REOPEN_CHILD_RUN),
+        ) {
+            let reopened = WorkStore::open(std::path::Path::new(&home)).await.unwrap();
+            let run_id = run_id.parse::<QuantumRunId>().unwrap();
+            let run = reopened.quantum_run(&run_id).await.unwrap().unwrap();
+            let _official_saver = reopened.prepare_quantum_saver(&run).await.unwrap();
+            let counts: (i64, i64, i64) = sqlx::query_as(
+                "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints), \
+                 (SELECT COUNT(*) FROM quantum_saver_manifests), \
+                 (SELECT COUNT(*) FROM quantum_saver_manifest_entries)",
+            )
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap();
+            assert_eq!(counts, (1, 1, 3));
+            return;
+        }
+
         let fixture = fixture().await;
         let run = fixture
             .store
@@ -3379,6 +3402,17 @@ mod tests {
             .await
             .is_err()
         );
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(attested.receipt().clone()),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(paused.state, QuantumRunState::Paused);
         let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
         let manifest_count: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM quantum_saver_manifests")
@@ -3386,6 +3420,20 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(manifest_count, 1);
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--exact")
+            .arg(TEST_NAME)
+            .arg("--nocapture")
+            .env(REOPEN_CHILD_HOME, fixture._home.path())
+            .env(REOPEN_CHILD_RUN, run.id.to_string())
+            .output()
+            .unwrap();
+        assert!(
+            child.status.success(),
+            "separate-process saver reopen failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&child.stdout),
+            String::from_utf8_lossy(&child.stderr)
+        );
     }
 
     #[tokio::test]
