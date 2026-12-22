@@ -1,6 +1,12 @@
 import type { SessionDoctor } from "./sessionDoctor.js";
 import type { BudgetUsage } from "../components/BudgetFooter.js";
 
+export interface PluginResolutionSummary {
+  readonly source: string;
+  readonly value?: string | null;
+  readonly enabled: readonly string[];
+}
+
 export interface DoctorReportInput {
   readonly live?: SessionDoctor;
   readonly version: string;
@@ -18,10 +24,21 @@ export interface DoctorReportInput {
   readonly threadId?: string;
   readonly connection: string;
   readonly budgetUsage: BudgetUsage | null;
+  readonly pluginResolution?: PluginResolutionSummary;
 }
 
 function workflowPin(id?: string, version?: string): string {
   return id ? `${id}@${version || "latest"}` : "default (no pin)";
+}
+
+function pluginResolutionLine(resolution: PluginResolutionSummary): string {
+  const enabled = resolution.enabled.length > 0
+    ? resolution.enabled.join(", ")
+    : "all bundles (wildcard)";
+  const source = resolution.value
+    ? `${resolution.source} (${resolution.value})`
+    : resolution.source;
+  return `Plugins:    ${enabled} · source ${source}`;
 }
 
 /** Render the read-only in-session diagnostics report as a single block. */
@@ -51,6 +68,7 @@ export function formatDoctorReport(input: DoctorReportInput): string {
     `Model:      ${input.modelOverride || "automatic provider routing (no session override)"}`,
     `Session:    ${input.threadId || "not started"} · LangGraph ${input.connection}`,
     `Budget:     ${budget}`,
+    ...(input.pluginResolution ? [pluginResolutionLine(input.pluginResolution)] : []),
     "",
     "Host runtime details (middleware slot matrix, KG, Skillogy, MCP auth):",
     `decepticon doctor --deep${input.engagement ? ` --engagement ${input.engagement}` : ""}`,
