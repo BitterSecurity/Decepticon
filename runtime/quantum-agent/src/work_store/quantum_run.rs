@@ -3191,6 +3191,7 @@ mod tests {
             .await
             .unwrap();
         let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let replay_prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
         let claim = claimed(
             fixture
                 .store
@@ -3207,6 +3208,7 @@ mod tests {
         );
         let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
         let active = prepared.activate(&dispatch).await.unwrap();
+        let replay_active = replay_prepared.activate(&dispatch).await.unwrap();
         let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
         let root_ancestor = active
             .saver()
@@ -3258,6 +3260,55 @@ mod tests {
             )
             .await
             .unwrap();
+        let replay_root_ancestor = replay_active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "root-ancestor".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let replay_root_selected = replay_active
+            .saver()
+            .put_checkpoint(
+                &replay_root_ancestor,
+                Checkpoint {
+                    id: "root-selected".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        replay_active
+            .saver()
+            .put_writes_typed(
+                &replay_root_selected,
+                &[("pending".into(), Typed::new("json", b"1".to_vec()))],
+                "task",
+                "path",
+            )
+            .await
+            .unwrap();
+        replay_active
+            .saver()
+            .put_checkpoint(
+                &nested,
+                Checkpoint {
+                    id: "nested-selected".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
         let selection = QuantumCheckpointSelection::new(
             "",
             "root-selected",
@@ -3279,6 +3330,26 @@ mod tests {
             "qns_bf8e25e1fe102fda1f05672968419eb17254a02f310ee2f120d4c4f8b7ed61a2"
         );
         assert_eq!(attested.raw_checkpoint_namespace(), "");
+        let replayed = fixture
+            .store
+            .attest_quantum_checkpoint(
+                replay_active,
+                &dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "root-selected",
+                    BTreeMap::from([
+                        ("".to_owned(), "root-selected".to_owned()),
+                        ("nested".to_owned(), "nested-selected".to_owned()),
+                    ]),
+                )
+                .unwrap(),
+                2,
+            )
+            .await
+            .unwrap();
+        assert_eq!(replayed.receipt(), attested.receipt());
+        assert_eq!(replayed.manifest_sha256(), attested.manifest_sha256());
 
         let entries: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT role, raw_checkpoint_namespace, raw_checkpoint_id \
