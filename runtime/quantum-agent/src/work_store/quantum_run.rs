@@ -1947,12 +1947,15 @@ impl WorkStore {
         if run.active_attempt_id.is_some() {
             return Err(QuantumRunError::ActiveAttempt);
         }
-        let valid_operation = match (&operation, run.state) {
+        let valid_operation = matches!(
+            (&operation, run.state),
             (ClaimOperation::Start, QuantumRunState::Ready)
-            | (ClaimOperation::Retry, QuantumRunState::Retryable)
-            | (ClaimOperation::VerifiedResume { .. }, QuantumRunState::Paused) => true,
-            _ => false,
-        };
+                | (ClaimOperation::Retry, QuantumRunState::Retryable)
+                | (
+                    ClaimOperation::VerifiedResume { .. },
+                    QuantumRunState::Paused
+                )
+        );
         if !valid_operation {
             return Err(QuantumRunError::InvalidOperation);
         }
