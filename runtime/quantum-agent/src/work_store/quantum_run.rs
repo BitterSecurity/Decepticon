@@ -4503,6 +4503,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn queue_saturation_has_a_distinct_durable_cancel_reason() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"queue-saturation-reason"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let mut pending = dispatch
+            .prepare_cancel(CancelReason::ObservationQueueSaturated)
+            .unwrap();
+        fixture
+            .store
+            .commit_quantum_cancel(&mut pending)
+            .await
+            .unwrap();
+        assert!(matches!(
+            pending.finish().unwrap(),
+            CancelCommitResolution::Requested(_)
+        ));
+        let events = fixture
+            .store
+            .quantum_run_events(&run.id, 0, NonZeroU16::new(10).unwrap())
+            .await
+            .unwrap();
+        let cancel = events.events.last().unwrap();
+        assert_eq!(cancel.kind, QuantumEventKind::CancelRequested);
+        assert_eq!(
+            cancel.payload,
+            json!({"reason": "observation_queue_saturated"})
+        );
+    }
+
+    #[tokio::test]
     async fn paused_terminal_resolution_requires_the_exact_pending_receipt() {
         let fixture = fixture().await;
         let run = fixture
