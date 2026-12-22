@@ -44,7 +44,33 @@ Per-server fields:
 Malformed JSON, unknown transports, or unreachable servers are
 **logged and skipped** — they never crash the agent process.
 
-## 3. Programmatic use
+## 3. Automatic wiring into agent graphs
+
+When `DECEPTICON_MCP__SERVERS` is set and the adapter is installed, agent
+graphs load the MCP tools automatically. The loader runs once per process
+during graph construction and logs the time taken. The tools are appended
+after the baseline and plugin tools for each role.
+
+- A tool whose name matches a built-in or plugin tool is skipped; the
+  built-in tool wins.
+- `disabled_tools` naming an MCP tool drops it.
+- Soundwave stays planning-only and does not receive MCP tools.
+- An unreachable server is logged and skipped; other servers' tools stay
+  available and agent startup still succeeds.
+
+Library callers can pass tools explicitly instead:
+
+```python
+from decepticon.agents.build import build_tools
+
+tools = build_tools(
+    role="recon",
+    standard_tools=my_tools,
+    extra_tools=[my_mcp_tool],
+)
+```
+
+## 4. Programmatic use
 
 ```python
 from decepticon.tools.mcp import load_mcp_tools, mcp_servers_configured
@@ -52,6 +78,3 @@ from decepticon.tools.mcp import load_mcp_tools, mcp_servers_configured
 if mcp_servers_configured():
     tools = await load_mcp_tools()
 ```
-
-Auto-wiring these tools into the live agent graphs is a planned
-follow-up; for now the loader is the seam.
