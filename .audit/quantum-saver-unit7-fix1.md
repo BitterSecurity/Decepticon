@@ -72,6 +72,10 @@ Exact pre-fix head `19460193` plus the regression tests produced these intended 
 - `attestation_rejects_wrong_saver_type_and_embedded_checkpoint_id`: the wrong saver type was attested.
 - `v8_reserved_saver_kind_remains_readable_history_only`: reopen returned
   `InvalidStoredState("invalid quantum saver manifest ownership")`.
+- `resume_dispatch_precommit_failure_returns_claim_authority`: the error type was bare
+  `QuantumRunError`, while the stored attempt remained `claimed` and its claim authority was lost.
+- `resume_dispatch_postcommit_failure_returns_dispatch_authority`: the error type was bare
+  `QuantumRunError`, while the stored attempt remained `running` and its dispatch authority was lost.
 
 Each command ran through `scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime` and
 failed at its behavioral assertion after successful compilation.

@@ -114,6 +114,15 @@ pub struct VerifiedResumeCheckpoint {
 pub struct VerifiedResumeAttemptClaim {
     claim: AttemptClaim,
     verified: VerifiedResumeCheckpoint,
+    #[cfg(test)]
+    fail_activation_after_dispatch: bool,
+}
+
+#[cfg(test)]
+impl VerifiedResumeAttemptClaim {
+    pub(super) fn fail_activation_after_dispatch_for_test(&mut self) {
+        self.fail_activation_after_dispatch = true;
+    }
 }
 
 pub enum VerifiedResumeClaimDecision {
@@ -733,6 +742,8 @@ impl WorkStore {
                 VerifiedResumeClaimDecision::Claimed(Box::new(VerifiedResumeAttemptClaim {
                     claim,
                     verified,
+                    #[cfg(test)]
+                    fail_activation_after_dispatch: false,
                 }))
             }
             ClaimDecision::Replay(attempt) => VerifiedResumeClaimDecision::Replay(attempt),
@@ -746,6 +757,10 @@ impl WorkStore {
     ) -> std::result::Result<(DispatchedAttempt, ActiveQuantumSaver), QuantumRunError> {
         let claim = *claim;
         let dispatch = self.commit_quantum_dispatch(&claim.claim).await?;
+        #[cfg(test)]
+        if claim.fail_activation_after_dispatch {
+            return Err(QuantumRunError::StaleCapability);
+        }
         let active = claim.verified.activate(&dispatch).await?;
         Ok((dispatch, active))
     }

@@ -3040,6 +3040,173 @@ mod tests {
             .unwrap();
     }
 
+    async fn paused_with_attested_checkpoint(
+        fixture: &Fixture,
+    ) -> (QuantumRun, QuantumCheckpointReceipt) {
+        use crate::work_store::QuantumCheckpointSelection;
+
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"resume-fixture"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&dispatch).await.unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: "resume-fixture".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let attested = fixture
+            .store
+            .attest_quantum_checkpoint(
+                active,
+                &dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "resume-fixture",
+                    BTreeMap::from([("".into(), "resume-fixture".into())]),
+                )
+                .unwrap(),
+                2,
+            )
+            .await
+            .unwrap();
+        let receipt = attested.receipt().clone();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(receipt.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        (paused, receipt)
+    }
+
+    async fn verified_resume_claim(
+        fixture: &Fixture,
+        paused: &QuantumRun,
+        receipt: &QuantumCheckpointReceipt,
+    ) -> Box<super::super::quantum_saver::VerifiedResumeAttemptClaim> {
+        use crate::work_store::VerifiedResumeClaimDecision;
+
+        let verified = fixture
+            .store
+            .prepare_quantum_saver(paused)
+            .await
+            .unwrap()
+            .verify_resume_checkpoint(receipt)
+            .await
+            .unwrap();
+        match fixture
+            .store
+            .claim_verified_quantum_resume(
+                &paused.id,
+                paused.revision,
+                &RunRequestId::new(),
+                verified,
+                None,
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume-dispatch"),
+            )
+            .await
+            .unwrap()
+        {
+            VerifiedResumeClaimDecision::Claimed(claim) => claim,
+            _ => panic!("expected verified resume claim"),
+        }
+    }
+
+    #[tokio::test]
+    async fn resume_dispatch_precommit_failure_returns_claim_authority() {
+        let fixture = fixture().await;
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let claim = verified_resume_claim(&fixture, &paused, &receipt).await;
+        sqlx::query(
+            "CREATE TRIGGER reject_resume_dispatch_event \
+             BEFORE INSERT ON quantum_run_events \
+             WHEN NEW.kind = 'attempt_dispatched' \
+             BEGIN SELECT RAISE(ABORT, 'reject resume dispatch'); END",
+        )
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+        let error = match fixture
+            .store
+            .commit_verified_quantum_resume_dispatch(claim)
+            .await
+        {
+            Err(error) => error,
+            Ok(_) => panic!("dispatch injection unexpectedly succeeded"),
+        };
+        let stored = fixture
+            .store
+            .quantum_run(&paused.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.state, QuantumRunState::Claimed);
+        assert!(
+            std::any::type_name_of_val(&error).ends_with("VerifiedResumeDispatchFailure"),
+            "precommit failure returned no typed claim authority: {}",
+            std::any::type_name_of_val(&error)
+        );
+    }
+
+    #[tokio::test]
+    async fn resume_dispatch_postcommit_failure_returns_dispatch_authority() {
+        let fixture = fixture().await;
+        let (paused, receipt) = paused_with_attested_checkpoint(&fixture).await;
+        let mut claim = verified_resume_claim(&fixture, &paused, &receipt).await;
+        claim.fail_activation_after_dispatch_for_test();
+        let error = match fixture
+            .store
+            .commit_verified_quantum_resume_dispatch(claim)
+            .await
+        {
+            Err(error) => error,
+            Ok(_) => panic!("activation injection unexpectedly succeeded"),
+        };
+        let stored = fixture
+            .store
+            .quantum_run(&paused.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.state, QuantumRunState::Running);
+        assert!(
+            std::any::type_name_of_val(&error).ends_with("VerifiedResumeDispatchFailure"),
+            "postcommit failure returned no typed dispatch authority: {}",
+            std::any::type_name_of_val(&error)
+        );
+    }
+
     #[tokio::test]
     async fn prepared_saver_activates_only_after_dispatch_and_scopes_the_official_backend() {
         let fixture = fixture().await;
