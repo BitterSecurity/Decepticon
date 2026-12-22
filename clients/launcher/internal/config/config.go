@@ -292,7 +292,8 @@ var keyFormatRules = map[string]struct {
 }{
 	"ANTHROPIC_API_KEY":   {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
 	"OPENAI_API_KEY":      {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
-	"GEMINI_API_KEY":      {Prefix: "AIza", Hint: "Gemini keys start with 'AIza'"},
+	// Prefix is checked in validateKeyFormat: standard AIza and AI Studio AQ.
+	"GEMINI_API_KEY":      {Prefix: "", Hint: ""},
 	"OPENROUTER_API_KEY":  {Prefix: "sk-or-", Hint: "OpenRouter keys start with 'sk-or-'"},
 	"NVIDIA_API_KEY":      {Prefix: "nvapi-", Hint: "NVIDIA keys start with 'nvapi-'"},
 	"DEEPSEEK_API_KEY":    {Prefix: "sk-", Hint: "DeepSeek keys start with 'sk-'"},
@@ -330,6 +331,12 @@ func validateKeyFormat(name, val string) string {
 	}
 	if len(val) < 20 {
 		return "value is too short to be a valid API key"
+	}
+	if name == "GEMINI_API_KEY" {
+		if strings.HasPrefix(val, "AIza") || strings.HasPrefix(val, "AQ.") {
+			return ""
+		}
+		return "Gemini keys start with 'AIza' or 'AQ.'"
 	}
 	if rule, ok := keyFormatRules[name]; ok {
 		// Empty Prefix → provider has no fixed prefix, length floor is the

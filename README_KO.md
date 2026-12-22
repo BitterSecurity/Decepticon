@@ -94,11 +94,17 @@
 
 **macOS / Linux / WSL2**
 
+설치 스크립트를 내려받아 읽은 뒤, 확인한 파일을 실행합니다:
+
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+less /tmp/decepticon-install.sh
+bash /tmp/decepticon-install.sh
 decepticon onboard   # 대화형 설정 위자드 (프로바이더, API 키, 모델 프로필)
 decepticon           # 코어 서비스와 터미널 CLI 실행
 ```
+
+`curl -fsSL https://decepticon.red/install | bash`는 검토 없이 원격 스크립트를 실행합니다. 그 주소를 신뢰할 때만 사용하세요.
 
 **Windows (PowerShell)**
 

@@ -224,6 +224,8 @@ func TestValidateAPIKeys_AcceptsAllProviders(t *testing.T) {
 	}{
 		{"openrouter", map[string]string{"OPENROUTER_API_KEY": "sk-or-realkeythatislongenough"}},
 		{"nvidia", map[string]string{"NVIDIA_API_KEY": "nvapi-realkeythatislongenough"}},
+		{"gemini standard", map[string]string{"GEMINI_API_KEY": "AIzaSyrealkeythatislongenough"}},
+		{"gemini auth", map[string]string{"GEMINI_API_KEY": "AQ." + "abcdefghijklmnopqrstuvwxyz0123456789abcd"}},
 		{"deepseek", map[string]string{"DEEPSEEK_API_KEY": "sk-realkeythatislongenough"}},
 		{"xai", map[string]string{"XAI_API_KEY": "xai-realkeythatislongenough"}},
 		{"mistral_no_prefix", map[string]string{"MISTRAL_API_KEY": "any-shape-key-of-sufficient-length"}},

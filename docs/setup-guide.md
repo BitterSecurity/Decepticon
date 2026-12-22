@@ -271,7 +271,7 @@ OPENAI_API_KEY=sk-proj-...
 | Anthropic | `ANTHROPIC_API_KEY` | `sk-ant-...` | [console.anthropic.com](https://console.anthropic.com) |
 | OpenAI | `OPENAI_API_KEY` | `sk-proj-...` | [platform.openai.com](https://platform.openai.com) |
 | DeepSeek | `DEEPSEEK_API_KEY` | `sk-...` | [platform.deepseek.com](https://platform.deepseek.com) |
-| Google | `GEMINI_API_KEY` | `AIza...` | [aistudio.google.com](https://aistudio.google.com) |
+| Google | `GEMINI_API_KEY` | `AIza...` or `AQ.` | [aistudio.google.com](https://aistudio.google.com) |
 | xAI | `XAI_API_KEY` | `xai-...` | [console.x.ai](https://console.x.ai) |
 | Mistral | `MISTRAL_API_KEY` | `...` | [console.mistral.ai](https://console.mistral.ai) |
 | Cohere | `COHERE_API_KEY` | `...` | [dashboard.cohere.com](https://dashboard.cohere.com) |

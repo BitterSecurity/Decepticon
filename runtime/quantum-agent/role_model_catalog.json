@@ -109,7 +109,8 @@
       "key_env": "GEMINI_API_KEY",
       "oauth_flag": null,
       "prefixes": [
-        "AIza"
+        "AIza",
+        "AQ."
       ],
       "oauth_paths": [],
       "oauth_env": []

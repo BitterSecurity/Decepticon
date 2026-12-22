@@ -2,7 +2,12 @@
 # ─────────────────────────────────────────────────────────────────────
 # Decepticon — One-line installer
 #
-# Usage:
+# Preferred: download, read, then run the reviewed file.
+#   curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+#   # read /tmp/decepticon-install.sh
+#   bash /tmp/decepticon-install.sh
+#
+# Shortcut, only after you trust the endpoint:
 #   curl -fsSL https://decepticon.red/install | bash
 #
 # Environment variables:
@@ -121,6 +126,99 @@ sha256_of() {
     fi
 }
 
+# True when the caller explicitly opted out of integrity checks.
+skip_verify() {
+    [[ "${DECEPTICON_SKIP_VERIFY:-}" == "1" ]]
+}
+
+# Printed every time verification is skipped. Never silent.
+announce_skip() {
+    warn "DECEPTICON_SKIP_VERIFY=1 is set."
+    warn "Checksum and signature checks are off for this install."
+    warn "A compromised release or download can then execute as your user."
+    warn "Unset it unless you reviewed this script and the files it downloads."
+}
+
+# $1 >= $2 for dotted numeric versions. Pre-release suffixes are ignored.
+version_at_least() {
+    local IFS=.
+    local -a actual minimum
+    read -r -a actual <<< "${1%%-*}"
+    read -r -a minimum <<< "${2%%-*}"
+    local i av bv
+    for i in 0 1 2; do
+        av="${actual[$i]:-0}"
+        bv="${minimum[$i]:-0}"
+        av="${av//[^0-9]/}"
+        bv="${bv//[^0-9]/}"
+        av="${av:-0}"
+        bv="${bv:-0}"
+        if ((10#$av > 10#$bv)); then
+            return 0
+        fi
+        if ((10#$av < 10#$bv)); then
+            return 1
+        fi
+    done
+    return 0
+}
+
+UNSIGNED_WARNED=0
+warn_unsigned_once() {
+    local name="$1"
+    if [[ "$UNSIGNED_WARNED" == "1" ]]; then
+        return
+    fi
+    UNSIGNED_WARNED=1
+    warn "v${DECEPTICON_VERSION} has no Sigstore bundle for ${name}."
+    warn "SHA-256 still runs. It detects corruption, not a release signed by the same account that published the checksum."
+}
+
+# Verify a release asset's Sigstore bundle when one is published.
+# Releases at or after 2.3.0 must publish one. Older releases warn once.
+verify_asset_signature() {
+    local name="$1" dest="$2"
+    local bundle bundle_url
+    bundle="$(mktemp)"
+    bundle_url="$RELEASE_BASE/v${DECEPTICON_VERSION}/${name}.bundle"
+    if curl -fsSL "$bundle_url" -o "$bundle"; then
+        if ! command -v cosign >/dev/null 2>&1; then
+            rm -f "$bundle"
+            error "v${DECEPTICON_VERSION} publishes a Sigstore bundle for ${name}, but cosign is not on PATH."
+            error "Install cosign: https://docs.sigstore.dev/cosign/system_config/installation/"
+            error "Or set DECEPTICON_SKIP_VERIFY=1 after accepting an unverified install."
+            if skip_verify; then
+                announce_skip
+                return 0
+            fi
+            exit 1
+        fi
+        if ! cosign verify-blob --yes \
+            --bundle "$bundle" \
+            --certificate-identity-regexp '^https://github.com/BitterSecurity/Decepticon/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+            "$dest"; then
+            rm -f "$bundle"
+            error "Sigstore verification failed for ${name}. Refusing to continue."
+            exit 1
+        fi
+        rm -f "$bundle"
+        info "Verified Sigstore bundle for ${name}."
+        return 0
+    fi
+    rm -f "$bundle"
+    if version_at_least "$DECEPTICON_VERSION" "2.3.0"; then
+        error "v${DECEPTICON_VERSION} must publish ${name}.bundle. Refusing an unsigned release."
+        error "Set DECEPTICON_SKIP_VERIFY=1 only after you have reviewed the files yourself."
+        if skip_verify; then
+            announce_skip
+            return 0
+        fi
+        exit 1
+    fi
+    warn_unsigned_once "$name"
+}
+
 # Verify a single file against an "<expected_hash>  <ignored_filename>"
 # manifest line. Aborts the installer on mismatch.
 assert_sha256() {
@@ -130,9 +228,11 @@ assert_sha256() {
         error "The release at v${DECEPTICON_VERSION} predates checksum verification."
         error "Either install a newer release (>=1.0.27) or set"
         error "  DECEPTICON_SKIP_VERIFY=1   to explicitly opt out (NOT recommended)."
-        [[ "${DECEPTICON_SKIP_VERIFY:-}" == "1" ]] || exit 1
-        warn "  → skipping verification because DECEPTICON_SKIP_VERIFY=1."
-        return
+        if skip_verify; then
+            announce_skip
+            return
+        fi
+        exit 1
     fi
     local actual
     actual=$(sha256_of "$file")
@@ -292,10 +392,14 @@ verify_config_manifest() {
         error "  url: $manifest_url"
         error "Release predates checksum verification (<1.0.27) — refusing to install."
         error "Either install a newer release, or opt out with DECEPTICON_SKIP_VERIFY=1."
-        [[ "${DECEPTICON_SKIP_VERIFY:-}" == "1" ]] || exit 1
-        warn "Skipping config manifest verification (DECEPTICON_SKIP_VERIFY=1)."
+        if skip_verify; then
+            announce_skip
+        else
+            exit 1
+        fi
         return
     fi
+    verify_asset_signature "config-checksums.txt" "$manifest"
     info "Verifying configuration files against release manifest..."
     while IFS=' ' read -r expected _ path; do
         [[ -z "$expected" || -z "$path" ]] && continue
@@ -374,10 +478,13 @@ verify_launcher_binary() {
         error "Failed to download checksums.txt from release v${DECEPTICON_VERSION}."
         error "Release predates checksum verification (<1.0.27) — refusing to install."
         error "Either install a newer release, or opt out with DECEPTICON_SKIP_VERIFY=1."
-        [[ "${DECEPTICON_SKIP_VERIFY:-}" == "1" ]] || exit 1
-        warn "Skipping launcher binary verification (DECEPTICON_SKIP_VERIFY=1)."
-        return
+        if skip_verify; then
+            announce_skip
+            return
+        fi
+        exit 1
     fi
+    verify_asset_signature "checksums.txt" "$tmp"
     local expected
     expected=$(awk -v name="$binary_name" '$2 == name {print $1; exit}' "$tmp")
     rm -f "$tmp"

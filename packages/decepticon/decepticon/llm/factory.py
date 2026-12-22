@@ -397,7 +397,8 @@ _OAUTH_METHOD_ENV: dict[AuthMethod, str] = {
 _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
     AuthMethod.ANTHROPIC_API: ("sk-ant-",),
     AuthMethod.OPENAI_API: ("sk-",),
-    AuthMethod.GOOGLE_API: ("AIza",),
+    # AIza: standard keys. AQ.: AI Studio auth keys issued since 2026-05-28.
+    AuthMethod.GOOGLE_API: ("AIza", "AQ."),
     AuthMethod.XAI_API: ("xai-",),
     AuthMethod.GROQ_API: ("gsk_",),
     AuthMethod.OPENROUTER_API: ("sk-or-",),
@@ -415,7 +416,8 @@ _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
 
 # Minimum length for any value that should be treated as a real key. All
 # vendor-issued keys exceed this — Anthropic ``sk-ant-api03-…`` ≈ 100 chars,
-# OpenAI ``sk-…`` ≥ 48 chars, Google ``AIza…`` 39 chars. 24 leaves headroom
+# OpenAI ``sk-…`` ≥ 48 chars, Google ``AIza…`` 39 chars, ``AQ.`` auth keys
+# about 53 chars. 24 leaves headroom
 # for vendors with shorter formats (Mistral, etc.) without admitting
 # obviously-junk values.
 _KEY_MIN_LENGTH = 24
