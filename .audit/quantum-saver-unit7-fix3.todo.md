@@ -9,8 +9,8 @@
 
 The focused-fix exception does not apply because the correction changes capability ownership,
 function signatures, concurrency semantics, and transaction recovery. The accepted architecture is
-Shape A in `quantum-saver-unit7-fix2.md`. This writer owns only the dispatch half. Attestation is a
-later unit.
+Shape A in `quantum-saver-unit7-fix2.md`. This checklist began with the dispatch half. The integrated
+Unit 7 implementation later added the attestation half and its cancellation-safe resolver.
 
 Data shape:
 

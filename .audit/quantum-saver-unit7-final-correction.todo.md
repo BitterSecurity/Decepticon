@@ -13,8 +13,12 @@
   - Migrate tests to official attestation and verified Resume helpers, then delete the legacy API in the same wave.
   - Reconstruct the v6 fixture by dropping newer saver objects before removing later run-schema objects.
   - Skip `architect`: the authoritative product interface and state model stay unchanged. This removes a test-only compatibility surface and repairs a test fixture.
-- [ ] Verify on the same surface.
-- [ ] Stage the commits so the failing repro lands before the fix in git history.
+- [x] Verify on the same surface.
+  - `work_store::quantum_run::tests::` passed 37/37.
+  - `v6_legacy_hex_binding_is_preserved_by_v7_upgrade` passed 1/1.
+  - All-target Clippy passed with warnings denied.
+  - Full package, native Windows, and independent rereview remain parent-owned gates.
+- [x] Stage the commits so the failing repro lands before the fix in git history.
   - The fixture failure is already executable on the exact base. For source-only dead API removal, the closest regression is the affected runtime test surface plus a source search proving no legacy symbols remain.
-- [ ] Run Opening a PR.
+- [x] Run Opening a PR.
   - Skip publication in this writer. Parent owns integration, independent review, Entire and PR lifecycle.

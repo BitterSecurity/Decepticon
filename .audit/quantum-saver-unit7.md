@@ -1,7 +1,7 @@
 # Quantum saver Unit 7 synthesis
 
-Status: **corrected RED/GREEN implementation PASS on the focused Linux surface; broader Linux and
-native Windows qualification remain pending**.
+Status: **final correction code `965c459c` PASS on the focused Linux surface; full Linux, native
+Windows, and final independent review remain pending**.
 
 Base: `93f48aac604d658105ca8323c5b0601a24ef29eb`.
 
@@ -13,9 +13,15 @@ qualification as passed. That review covered this design, not the later producti
 the corrected implementation still requires independent code review and native qualification.
 
 The rejected implementation candidate `c26ce3a8` was corrected with failing-first behavioral
-commits `de8efc49` and `b90f2774`, followed by production correction `ae2adbdb`. The focused
-`work_store::quantum_run::tests::` surface passed 34/34 on Linux after the correction. This result
-does not replace the remaining integration, Clippy, process-boundary, or native Windows gates.
+commits `de8efc49` and `b90f2774`, followed by production correction `ae2adbdb`. Later corrections
+added caller-owned recovery for ambiguous dispatch and attestation commits. Final review then found
+that tests still used the deleted pre-attestation checkpoint attachment path and that the synthetic
+v6 upgrade fixture retained v9 saver objects. Code commit `83088ad7` migrates those tests to the
+official attestation and verified Resume path, deletes the legacy test API, and reconstructs an
+actual v6 fixture. Follow-up commit `965c459c` uses the direct `matches!` form required by the
+all-target Clippy gate. The focused `work_store::quantum_run::tests::` surface passed 37/37. The
+exact v6 upgrade test passed 1/1. All-target Clippy passed with warnings denied. These results do
+not replace the remaining full-package, native Windows, or final review gates.
 
 ## Decision
 
@@ -258,9 +264,9 @@ containing the derived receipt key and exact raw composite map. Parsed metadata 
 the exact reserved run, attempt and graph fields before any raw digest is trusted. Golden transcript
 tests pin empty/optional framing, entry order, official write order, and all digest relations.
 
-The current raw `attach_quantum_checkpoint` API becomes private. The reserved saver kind can only
-be created by composite attestation. Tests and historical non-production saver kinds remain
-readable but cannot construct `VerifiedResumeCheckpoint`.
+The raw test-only `attach_quantum_checkpoint` API is deleted. Composite attestation is the only
+path that creates the reserved saver kind. Historical non-production saver kinds remain readable
+but cannot construct `VerifiedResumeCheckpoint`.
 
 ## Mutation policy
 
