@@ -104,9 +104,17 @@ fn project_ai_message(message: &serde_json::Value) -> Option<(String, bool)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProjectedEvent, project_ai_message, project_event};
+    use super::{
+        ProjectedEvent, QuantumInvocationError, QuantumInvocationOperation,
+        QuantumInvocationRequest, QuantumInvoker, project_ai_message, project_event,
+    };
+    use crate::work_store::{QuantumRunId, RunRequestId};
     use quantum_agent_harness::quantum_agent::pregel::Event;
     use serde_json::json;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
 
     #[test]
     fn projection_discards_raw_canaries_and_preserves_subgraph_fifo() {
@@ -171,5 +179,39 @@ mod tests {
             })),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn public_invoke_survives_client_drop_and_attaches_only_exact_request_bytes() {
+        let starts = Arc::new(AtomicUsize::new(0));
+        let counted = starts.clone();
+        let invoker = QuantumInvoker::new_for_test(Arc::new(move |_request| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Box::pin(std::future::pending())
+        }));
+        let request = QuantumInvocationRequest {
+            run_id: QuantumRunId::new(),
+            expected_revision: 7,
+            request_id: RunRequestId::new(),
+            operation: QuantumInvocationOperation::Start {
+                input: json!({"messages": ["same"]}),
+            },
+        };
+
+        drop(invoker.invoke(request.clone()).unwrap());
+        tokio::task::yield_now().await;
+        let attached = invoker.invoke(request.clone()).unwrap();
+        assert_eq!(attached.run_id(), &request.run_id);
+        assert_eq!(starts.load(Ordering::SeqCst), 1);
+
+        let mut conflict = request;
+        conflict.operation = QuantumInvocationOperation::Start {
+            input: json!({"messages": ["different"]}),
+        };
+        assert!(matches!(
+            invoker.invoke(conflict),
+            Err(QuantumInvocationError::RequestConflict)
+        ));
+        assert_eq!(starts.load(Ordering::SeqCst), 1);
     }
 }
