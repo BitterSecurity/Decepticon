@@ -19,4 +19,5 @@ Historical focused result after `ae2adbdb`: 34/34 `work_store::quantum_run::test
 Later commit-recovery and legacy-API corrections increased the exact final focused surface to 37/37.
 At `f0969409`, the full Linux package passed with 542 library tests, 16 declared ignores, and no
 failed target; all-target Clippy, formatting, diff checks, and independent correctness review also
-passed. Native Windows qualification remains required before PR publication.
+passed. The later sidecar correction closed native Windows qualification and final independent
+review at `b41b1495`; publication remains parent-owned.

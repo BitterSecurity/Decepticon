@@ -60,7 +60,8 @@ unchanged.
 - Resume dispatch failure returns the claim before commit or a dispatch capability after commit.
 
 The independent correctness reviewer proposed both shapes and selected Shape A. Root accepted it before
-production edits. Implementation qualification and the independent code re-review remain open.
+production edits. Implementation qualification and the independent code re-review were open at
+this correction stage and later closed at `b41b1495`.
 
 ## RED evidence
 

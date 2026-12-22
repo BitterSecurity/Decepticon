@@ -21,7 +21,9 @@
   - The exact Windows regression passed 1/1 after `e8ef6d64`.
   - Native Windows Quantum run tests passed 38/38, including all 20 prior saver failures.
   - Native `work_store_private_windows` passed 5/5; the exact hard-linked-sidecar test passed 1/1.
-  - Linux Quantum run tests passed 37/37. All-target Clippy, rustfmt and diff checks passed.
+  - Linux Quantum run tests passed 37/37. Linux and native Windows all-target Clippy, rustfmt and
+    diff checks passed. Independent security correctness and no-comments reviews passed exact
+    code head `b41b1495`.
 - [x] Stage the commits so the failing repro lands before the fix in git history.
   - `0af949a4` is the RED regression and design record; `e8ef6d64` is the GREEN production fix.
 - [x] Run Opening a PR. skip: parent owns Entire, publication, independent review and PR lifecycle.

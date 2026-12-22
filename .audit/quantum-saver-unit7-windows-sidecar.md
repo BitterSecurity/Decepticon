@@ -26,4 +26,6 @@ The RED regression failed 0/1 on native Windows at `0af949a4` with
 `Store(UnsafePath(...index.sqlite-wal))`. After `e8ef6d64`, it passed 1/1. The complete native
 Quantum run surface passed 38/38, the Windows private WorkStore integration passed 5/5, and the
 exact hard-linked-sidecar rejection passed 1/1. Linux retained 37/37 Quantum run tests and passed
-all-target Clippy with warnings denied, rustfmt and diff checks.
+all-target Clippy with warnings denied, rustfmt and diff checks. Native Windows all-target Clippy
+also passed with warnings denied in 10 minutes 1 second. Independent security correctness and
+no-comments reviews passed exact code head `b41b1495`.
