@@ -88,3 +88,42 @@ recovery classifies the abandoned claimed or dispatched attempt.
    create receipt or manifest rows.
 7. Tamper with committed receipt, manifest, entry, or raw saver bytes. Resolution must fail closed
    without returning attested authority.
+
+## Dispatch-only implementation unit
+
+This writer owns the dispatch half only. The accepted concrete data shape is:
+
+```text
+AttemptClaim
+  -> PendingQuantumDispatch { exact claim, Prepared | Indeterminate }
+  -> Claimed(AttemptClaim) | Dispatched(DispatchedAttempt) | Closed(QuantumRun)
+
+VerifiedResumeAttemptClaim
+  -> PendingVerifiedResumeDispatch { pending dispatch, verified saver }
+  -> Claimed(original verified claim)
+     | Dispatched(DispatchedAttempt, ActiveQuantumSaver)
+     | Closed(QuantumRun)
+```
+
+Both pending handles are non-clone caller-owned values. Commit and resolution borrow them mutably.
+The claim becomes indeterminate before the first await. A failed commit or resolver preserves the
+same handle. A successful acknowledged commit or exact resolver extraction exhausts it
+synchronously. Attestation recovery remains a separate implementation unit.
+
+## Dispatch RED evidence
+
+At `503755f7` plus the failing behavioral test, this command:
+
+```text
+bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime \
+  cancelled_dispatch_commit_retains_exact_resolution_authority -- --nocapture
+```
+
+used a real SQLx SQLite commit hook to pause COMMIT, left the borrowed future pending, released
+SQLite, observed `running` through a separately reopened `WorkStore`, and dropped the future before
+its acknowledgement was polled. The assertion then failed exactly as predicted:
+
+```text
+a cancelled acknowledgement lost the only dispatch resolver: Err(StaleCapability)
+test result: FAILED. 0 passed; 1 failed; 555 filtered out
+```

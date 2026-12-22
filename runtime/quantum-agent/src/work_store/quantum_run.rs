@@ -2856,7 +2856,7 @@ mod tests {
         indexmap::IndexMap,
         serde::Typed,
     };
-    use std::collections::BTreeMap;
+    use std::{collections::BTreeMap, future::Future, pin::Pin, task::Poll};
 
     struct Fixture {
         _home: tempfile::TempDir,
@@ -3038,6 +3038,85 @@ mod tests {
             ClaimDecision::Claimed(claim) => claim,
             other => panic!("expected claim, got {other:?}"),
         }
+    }
+
+    async fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
+        std::future::poll_fn(|context| Poll::Ready(future.as_mut().poll(context))).await
+    }
+
+    async fn block_next_commit(
+        store: &WorkStore,
+    ) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
+        let (entered_sender, entered_receiver) = std::sync::mpsc::channel();
+        let (release_sender, release_receiver) = std::sync::mpsc::channel();
+        let mut connection = store.pool.acquire().await.unwrap();
+        connection
+            .lock_handle()
+            .await
+            .unwrap()
+            .set_commit_hook(move || {
+                entered_sender.send(()).unwrap();
+                release_receiver.recv().unwrap();
+                true
+            });
+        drop(connection);
+        (entered_receiver, release_sender)
+    }
+
+    async fn remove_commit_hook(store: &WorkStore) {
+        let mut connection = store.pool.acquire().await.unwrap();
+        connection.lock_handle().await.unwrap().remove_commit_hook();
+    }
+
+    #[tokio::test]
+    async fn cancelled_dispatch_commit_retains_exact_resolution_authority() {
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancelled-dispatch"),
+                )
+                .await
+                .unwrap(),
+        );
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
+        let mut commit = Box::pin(fixture.store.commit_quantum_dispatch(&claim));
+
+        while commit_entered.try_recv().is_err() {
+            assert!(
+                poll_once(commit.as_mut()).await.is_pending(),
+                "dispatch returned before the SQLite commit barrier"
+            );
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let stored = observer.quantum_run(&run.id).await.unwrap().unwrap();
+            if stored.state == QuantumRunState::Running {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+
+        let resolved = fixture.store.commit_quantum_dispatch(&claim).await;
+        assert!(
+            resolved.is_ok(),
+            "a cancelled acknowledgement lost the only dispatch resolver: {resolved:?}"
+        );
     }
 
     async fn reopen_accepts(fixture: Fixture) -> bool {
