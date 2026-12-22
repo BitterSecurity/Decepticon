@@ -97,6 +97,63 @@ def _normalize_bundles_value(value: Any) -> frozenset[str] | None:
     return None
 
 
+@dataclass(frozen=True)
+class PluginResolution:
+    """Which bundle-activation tier won, and what it resolved to.
+
+    ``source`` is one of ``"env"``, ``"local_toml"``, ``"pyproject"``, or
+    ``"default"``. ``value`` is the raw setting as text (for lists, joined
+    with commas; wildcard ``"*"`` stays ``"*"``) or ``None`` for the
+    default tier. ``enabled`` is the resolved allowlist; an empty frozenset
+    means the wildcard (every bundle enabled), matching ``_WILDCARD``.
+    """
+
+    source: str
+    value: str | None
+    enabled: frozenset[str]
+
+
+def _bundle_value_text(value: Any) -> str:
+    """Render a raw config/env value as the displayed resolution text."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (list, tuple)):
+        return ",".join(str(v).strip() for v in value if str(v).strip())
+    return str(value)
+
+
+def _local_toml_bundles() -> tuple[Any, frozenset[str]] | None:
+    """Tier 2: ``.decepticon.toml`` ``[plugins] enabled = [...]`` in CWD."""
+    decepticon_toml = Path.cwd() / ".decepticon.toml"
+    if decepticon_toml.is_file():
+        try:
+            data = tomllib.loads(decepticon_toml.read_text(encoding="utf-8"))
+            value = data.get("plugins", {}).get("enabled")
+            if value is not None:
+                normalized = _normalize_bundles_value(value)
+                if normalized is not None:
+                    return value, normalized
+        except Exception:
+            logger.exception("failed to read %s", decepticon_toml)
+    return None
+
+
+def _pyproject_bundles() -> tuple[Any, frozenset[str]] | None:
+    """Tier 3: ``pyproject.toml`` ``[tool.decepticon.plugins] enabled`` in CWD."""
+    pyproject = Path.cwd() / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+            value = data.get("tool", {}).get("decepticon", {}).get("plugins", {}).get("enabled")
+            if value is not None:
+                normalized = _normalize_bundles_value(value)
+                if normalized is not None:
+                    return value, normalized
+        except Exception:
+            logger.exception("failed to read %s", pyproject)
+    return None
+
+
 def _config_file_bundles() -> frozenset[str] | None:
     """Resolve bundles from config files in CWD. Returns None if neither set.
 
@@ -108,33 +165,48 @@ def _config_file_bundles() -> frozenset[str] | None:
     config file never blocks the loader — the next tier provides a
     fallback.
     """
-    cwd = Path.cwd()
-
-    decepticon_toml = cwd / ".decepticon.toml"
-    if decepticon_toml.is_file():
-        try:
-            data = tomllib.loads(decepticon_toml.read_text(encoding="utf-8"))
-            value = data.get("plugins", {}).get("enabled")
-            if value is not None:
-                normalized = _normalize_bundles_value(value)
-                if normalized is not None:
-                    return normalized
-        except Exception:
-            logger.exception("failed to read %s", decepticon_toml)
-
-    pyproject = cwd / "pyproject.toml"
-    if pyproject.is_file():
-        try:
-            data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-            value = data.get("tool", {}).get("decepticon", {}).get("plugins", {}).get("enabled")
-            if value is not None:
-                normalized = _normalize_bundles_value(value)
-                if normalized is not None:
-                    return normalized
-        except Exception:
-            logger.exception("failed to read %s", pyproject)
-
+    local = _local_toml_bundles()
+    if local is not None:
+        return local[1]
+    pyproject = _pyproject_bundles()
+    if pyproject is not None:
+        return pyproject[1]
     return None
+
+
+def explain_enabled_bundles() -> PluginResolution:
+    """Resolve active bundles and report which tier won.
+
+    Read at call time so tests and multi-process workers see env / config
+    changes without restarting.
+    """
+    # Tier 1: env var override
+    raw = os.environ.get(PLUGINS_ENV_VAR, "").strip()
+    if raw:
+        if raw == "*":
+            enabled = _WILDCARD
+        else:
+            enabled = frozenset(name.strip() for name in raw.split(",") if name.strip())
+        return PluginResolution(source="env", value=raw, enabled=enabled)
+
+    # Tier 2: .decepticon.toml in CWD
+    local = _local_toml_bundles()
+    if local is not None:
+        value, enabled = local
+        return PluginResolution(
+            source="local_toml", value=_bundle_value_text(value), enabled=enabled
+        )
+
+    # Tier 3: pyproject.toml in CWD
+    pyproject = _pyproject_bundles()
+    if pyproject is not None:
+        value, enabled = pyproject
+        return PluginResolution(
+            source="pyproject", value=_bundle_value_text(value), enabled=enabled
+        )
+
+    # Tier 4: hardcoded default
+    return PluginResolution(source="default", value=None, enabled=DEFAULT_BUNDLES)
 
 
 def _enabled_bundles() -> frozenset[str]:
@@ -143,20 +215,7 @@ def _enabled_bundles() -> frozenset[str]:
     See module-level comment for tier order. Read at call time so tests
     and multi-process workers see env / config changes without restarting.
     """
-    # Tier 1: env var override
-    raw = os.environ.get(PLUGINS_ENV_VAR, "").strip()
-    if raw:
-        if raw == "*":
-            return _WILDCARD
-        return frozenset(name.strip() for name in raw.split(",") if name.strip())
-
-    # Tier 2-3: config files in CWD
-    file_value = _config_file_bundles()
-    if file_value is not None:
-        return file_value
-
-    # Tier 4: hardcoded default
-    return DEFAULT_BUNDLES
+    return explain_enabled_bundles().enabled
 
 
 def is_bundle_enabled(bundle: str | None) -> bool:
