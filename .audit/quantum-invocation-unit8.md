@@ -771,3 +771,24 @@ because this unit adds no route or rendered screen.
 - Sequence Work into Verifiable Units requires migration and authority RED commits before graph
   invocation, followed by Linux, native Windows, and independent review.
 - Prove It Works rejects mocks, compilation, and hosted checks as substitutes for the real artifact.
+
+## Linux qualification checkpoint
+
+Exact head `48e63b4b26e935af3698f1208e9fe882ab6335f1` passed the focused production
+composition, detached invocation owner, acknowledgement-loss recovery, exact Work sandbox scope,
+model configuration, and work-server shutdown gates. The cold parallel composition gate initially
+timed out only when its two graph tests used Tokio's single-thread test runtime; matching the
+production multi-thread runtime removed the starvation without increasing the timeout.
+
+The first full all-target run exposed two historical-schema fixtures that claimed v5 or v6 while
+retaining the new v10 observation table. The corrected fixtures now remove post-version objects,
+expect schema v10, verify the new table is empty after migration, and use v11 for the future-schema
+rejection case. The final all-target run passed 749 tests, ignored 25 explicitly environment-gated
+live cases, and failed none. All-target Clippy with warnings denied, rustfmt, `git diff --check`,
+source inventory, group revisions, and graph pin `7124d329e5613d7752b17c6aa8385821369b5cb4371938a2945e5a21153d0a43`
+also passed. Independent no-comments review passed on the exact head after deleting one redundant
+module comment and replacing a dead closed-run payload with a unit terminal resolution plus durable
+readback.
+
+Live OpenShell, native Windows, independent correctness review, Entire publication, ready PR, and
+guarded merge remain open and are not implied by this Linux checkpoint.

@@ -10,13 +10,13 @@
   - [x] `157a19a4` fails at the intended boundary with
     `no such table: quantum_observation_commits`; fixture creation, dispatch, observation and
     reopen all reached that boundary first.
-  - [ ] Add cancellation and final-selection behavior failures before their corresponding GREEN
+  - [x] Add cancellation and final-selection behavior failures before their corresponding GREEN
     implementation.
-- [ ] GREEN: implement the accepted invocation and event translation contract.
+- [x] GREEN: implement the accepted invocation and event translation contract.
 - [x] Re-open composition: reject unreachable dead-code completion and trace production owners.
 - [x] Sketch two production composition shapes and accept one-owner `WorkQuantumRuntime`.
-- [ ] RED: production route, private pin, exact input, changed-binding and event-read behavior.
-- [ ] GREEN: binding-scoped standard graph catalog and shared Work invocation route.
+- [x] RED: production route, private pin, exact input, changed-binding and event-read behavior.
+- [x] GREEN: binding-scoped standard graph catalog and shared Work invocation route.
 - [ ] Qualify: focused/full Linux, native Windows, independent reviews and ready PR.
 
 ## Feature playbook
@@ -35,13 +35,13 @@
   - [x] Exclusive writer: `feat/rust-quantum-graph-invocation-writer-20261222` in
     `/home/catow/GIT/decepticon-rust-quantum-graph-invocation-writer-20261222`.
 - [ ] Verify on the matching surface.
-- [ ] Rebase into small, ordered commits. Stack follow-ups.
+- [x] Rebase into small, ordered commits. Stack follow-ups.
 - [ ] If the design is contested, `interrogate` before shipping.
 - [ ] Run Opening a PR.
 
 ## Autonomous run predicate
 
-- [ ] Unit 8 exact-head tests pass on focused and full Linux.
+- [x] Unit 8 exact-head tests pass on focused and full Linux.
 - [ ] The native Windows invocation, migration, cancellation, restart, path, and real-graph gates
   pass against the shared native target.
 - [ ] Independent correctness and no-comments reviews pass on the publication head.
