@@ -61,3 +61,17 @@ unchanged.
 
 The independent correctness reviewer proposed both shapes and selected Shape A. Root accepted it before
 production edits. Implementation qualification and the independent code re-review remain open.
+
+## RED evidence
+
+Exact pre-fix head `19460193` plus the regression tests produced these intended failures:
+
+- `one_dispatch_cannot_activate_two_prepared_savers`: second activation returned `Ok`.
+- `committed_or_pending_checkpoint_body_cannot_be_rewritten`: the committed body replacement returned `Ok`.
+- `attestation_rejects_bytes_the_official_saver_cannot_decode`: malformed MessagePack was attested.
+- `attestation_rejects_wrong_saver_type_and_embedded_checkpoint_id`: the wrong saver type was attested.
+- `v8_reserved_saver_kind_remains_readable_history_only`: reopen returned
+  `InvalidStoredState("invalid quantum saver manifest ownership")`.
+
+Each command ran through `scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime` and
+failed at its behavioral assertion after successful compilation.
