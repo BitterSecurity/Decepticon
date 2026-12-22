@@ -13,8 +13,15 @@ import (
 var version = "dev"
 
 var rootCmd = &cobra.Command{
-	Use:   "decepticon",
-	Args:  cobra.ArbitraryArgs,
+	Use:  "decepticon",
+	Args: cobra.ArbitraryArgs,
+	// Heal missing BHCE secrets on upgraded installs before ANY command
+	// resolves the Compose model (stop, update's pull, logs, doctor...),
+	// not just on `start`. Quiet and best-effort; see ensureBHCEForCommand.
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		ensureBHCEForCommand(cmd)
+		return nil
+	},
 	Short: "Decepticon — Autonomous Hacking Agent for Red Team",
 	Long: ui.RenderBanner() + "\n" + ui.Dim.Render("Autonomous Hacking Agent for Red Team") + `
 

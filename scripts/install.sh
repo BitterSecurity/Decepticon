@@ -593,12 +593,23 @@ pull_images() {
 
     echo ""
     info "Pulling Docker images (this may take a few minutes)..."
-    # No --env-file: .env doesn't exist yet (onboard hasn't run). All
-    # ${VAR} interpolations in docker-compose.yml have :-defaults, and we
-    # inject DECEPTICON_VERSION/HOME explicitly so the image tags resolve.
+    # No --env-file: .env doesn't exist yet (onboard hasn't run). The
+    # installation secrets are required ${VAR:?…} interpolations, so
+    # supply render-only placeholders for this pull ONLY — they are
+    # never persisted and never start a service; `decepticon onboard`
+    # generates the real secrets before anything runs. We also inject
+    # DECEPTICON_VERSION/HOME explicitly so the image tags resolve.
     (cd "$install_dir" && \
         DECEPTICON_VERSION="$DECEPTICON_VERSION" \
         DECEPTICON_HOME="$install_dir" \
+        LITELLM_MASTER_KEY="decepticon-render-only-placeholder" \
+        LITELLM_SALT_KEY="decepticon-render-only-placeholder" \
+        POSTGRES_PASSWORD="decepticon-render-only-placeholder" \
+        NEO4J_PASSWORD="decepticon-render-only-placeholder" \
+        BHCE_POSTGRES_PASSWORD="decepticon-render-only-placeholder" \
+        BHCE_NEO4J_PASSWORD="decepticon-render-only-placeholder" \
+        BHCE_DEFAULT_ADMIN_PASSWORD="decepticon-render-only-placeholder" \
+        BHCE_JWT_SIGNING_KEY="decepticon-render-only-placeholder" \
         docker compose --profile cli pull) || {
         warn "Warning: Failed to pull some images."
         info "You can pull them manually later: decepticon update"

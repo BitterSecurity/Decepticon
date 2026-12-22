@@ -178,6 +178,22 @@ function Assert-Sha256 {
     }
 }
 
+function Invoke-ComposePullWithRenderOnlySecrets {
+    $secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
+    $previous = @{}
+    try {
+        foreach ($key in $secrets) {
+            $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+            [Environment]::SetEnvironmentVariable($key, 'decepticon-render-only-placeholder', 'Process')
+        }
+        docker compose --profile cli pull
+    } finally {
+        foreach ($key in $previous.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process')
+        }
+    }
+}
+
 # ── Main ─────────────────────────────────────────────────────────────
 function Main {
     Write-Host ''
@@ -275,8 +291,15 @@ function Main {
         Push-Location $installDir
         $env:DECEPTICON_VERSION = $version
         $env:DECEPTICON_HOME    = $installDir
-        try { docker compose --profile cli pull } catch { Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.' }
-        Pop-Location
+        # Required Compose secrets are placeholders until onboarding. Scope
+        # them to pull so irm | iex cannot leave them in the caller's shell.
+        try {
+            Invoke-ComposePullWithRenderOnlySecrets
+        } catch {
+            Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.'
+        } finally {
+            Pop-Location
+        }
     }
 
     Write-Host ''

@@ -533,3 +533,33 @@ def test_actual_sdk_authenticated_loopback_policy_rpc(tmp_path, corrupt):
     finally:
         client.close()
         server.stop(0).wait()
+
+
+def test_client_passes_bearer_token_when_env_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A gateway configured with user auth (e.g. OIDC) is reachable by
+    passing DECEPTICON_OPENSHELL_BEARER_TOKEN through to SandboxClient;
+    without the env var the client stays tokenless (loopback opt-in)."""
+    import sys
+    import types
+
+    calls: list[tuple[tuple, dict]] = []
+
+    class _RecordingClient:
+        def __init__(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+            calls.append((args, kwargs))
+
+    fake = types.ModuleType("openshell")
+    fake.SandboxClient = _RecordingClient  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "openshell", fake)
+    monkeypatch.setenv("DECEPTICON_OPENSHELL_ENDPOINT", "openshell-gateway:8080")
+    monkeypatch.setenv("DECEPTICON_OPENSHELL_BEARER_TOKEN", "test-token-123")
+
+    openshell_local._client()
+    assert calls == [
+        (("openshell-gateway:8080",), {"timeout": 30.0, "bearer_token": "test-token-123"})
+    ]
+
+    calls.clear()
+    monkeypatch.delenv("DECEPTICON_OPENSHELL_BEARER_TOKEN")
+    openshell_local._client()
+    assert calls == [(("openshell-gateway:8080",), {"timeout": 30.0})]

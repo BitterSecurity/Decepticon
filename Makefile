@@ -44,6 +44,27 @@ endef
 # here before any subprocess inherits the env.
 export DECEPTICON_HOME ?= $(HOME)/.decepticon
 
+# `make smoke` has no launcher-managed .env with generated secrets, and
+# docker-compose.yml requires every installation secret (${VAR:?…}).
+# Generate ephemeral credentials once for this invocation only: they live
+# solely in the exported environment, are never persisted to .env, and the
+# user's .env is untouched (smoke purges volumes first, so a fresh ephemeral
+# set per run is consistent within the run). Goal-guarded so dev/infra
+# targets keep using the persisted .env values against existing volumes.
+# `filter` (not firstword) so `make clean smoke` also gets the ephemeral
+# set; the smoke target tears its stack+volumes down at the end so the
+# ephemeral credentials never mismatch a later `decepticon start`.
+ifneq (,$(filter smoke,$(MAKECMDGOALS)))
+export LITELLM_MASTER_KEY := sk-$(shell openssl rand -hex 32)
+export LITELLM_SALT_KEY := sk-$(shell openssl rand -hex 32)
+export POSTGRES_PASSWORD := $(shell openssl rand -hex 24)
+export NEO4J_PASSWORD := $(shell openssl rand -hex 32)
+export BHCE_POSTGRES_PASSWORD := $(shell openssl rand -hex 24)
+export BHCE_NEO4J_PASSWORD := $(shell openssl rand -hex 32)
+export BHCE_DEFAULT_ADMIN_PASSWORD := Bhce-$(shell openssl rand -hex 16)-9!
+export BHCE_JWT_SIGNING_KEY := $(shell openssl rand -hex 32)
+endif
+
 # Mirror the launcher's start.go credential mount logic so `make dev` (and any
 # other target that calls `docker compose`) populates the litellm container's
 # Claude Code + Codex CLI OAuth tokens without requiring users to run
@@ -119,7 +140,20 @@ dogfood: launcher
 	@ln -sfn $(CURDIR)/.env.example        $(DOGFOOD_HOME)/.env.example
 	@echo ""
 	@echo "[dogfood] Building images from local code (tag :dev)..."
-	DECEPTICON_VERSION=dev $(COMPOSE) --profile cli --profile openshell build
+	# Render-only placeholders: no .env exists until the launcher onboards
+	# into .dogfood, and Compose requires every installation secret even
+	# for build. Never persisted and never starts a service (same pattern
+	# as the installers' pre-onboard pull).
+	DECEPTICON_VERSION=dev \
+	LITELLM_MASTER_KEY=decepticon-render-only-placeholder \
+	LITELLM_SALT_KEY=decepticon-render-only-placeholder \
+	POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+	NEO4J_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_NEO4J_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_DEFAULT_ADMIN_PASSWORD=decepticon-render-only-placeholder \
+	BHCE_JWT_SIGNING_KEY=decepticon-render-only-placeholder \
+	$(COMPOSE) --profile cli --profile openshell build
 	@echo ""
 	@echo "[dogfood] Launching ./$(LAUNCHER_BIN) (DECEPTICON_HOME=$(DOGFOOD_HOME))"
 	@echo ""
@@ -142,24 +176,26 @@ launcher:
 smoke:
 	@echo "=== Decepticon pre-release smoke (compose-only, no launcher) ==="
 	@echo ""
-	@echo "[1/4] Clean state (purging containers + volumes)..."
+	@echo "[1/5] Clean state (purging containers + volumes)..."
 	$(CLEAN_LAUNCHER_STACK)
 	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
 	@echo ""
-	@echo "[2/4] Building images from local code..."
+	@echo "[2/5] Building images from local code..."
 	$(COMPOSE) --profile cli build
 	@echo ""
-	@echo "[3/4] Starting services (--no-build --wait, OSS launcher flow)..."
+	@echo "[3/5] Starting services (--no-build --wait, OSS launcher flow)..."
 	$(COMPOSE) --profile cli up -d --no-build --wait \
 		--wait-timeout $${DECEPTICON_STARTUP_TIMEOUT_SECONDS:-600}
 	@echo ""
-	@echo "[4/4] Health checks..."
+	@echo "[4/5] Health checks..."
 	@$(MAKE) -s health
 	@echo ""
-	@echo "=== smoke OK — stack mirrors OSS user state ==="
-	@echo "  LangGraph:    http://localhost:$${LANGGRAPH_PORT:-2024}"
+	@echo "[5/5] Teardown (ephemeral smoke credentials are not persisted)..."
+	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
+	@echo ""
+	@echo "=== smoke OK — stack mirrors OSS user state (torn down) ==="
+	@echo "  LangGraph was: http://localhost:$${LANGGRAPH_PORT:-2024}"
 	@echo "  Run dogfood:  make dogfood"
-	@echo "  Teardown:     make clean"
 
 # ── OpenShell gateway (standing compute boundary) ────────────────
 ## Bring the stack up WITH the standing OpenShell gateway (profile: openshell),
@@ -179,8 +215,9 @@ ifeq ($(ENGINE),podman)
 	[ -S "$$sock" ] || { echo "podman user socket not found at $$sock (systemctl --user start podman.socket)"; exit 1; }; \
 	data="$${OPENSHELL_DATA_DIR:-$$HOME/.decepticon/openshell}"; \
 	mkdir -p "$$data/tls"; \
-	sed "s#@DATA@#$$data#g" containers/openshell/gateway.podman.toml > "$$data/gateway.toml"; \
-	echo "[openshell] ENGINE=podman  socket=$$sock  data=$$data"; \
+	auth=false; [ "$${DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED:-}" = "1" ] && auth=true; \
+	sed -e "s#@DATA@#$$data#g" -e "s#allow_unauthenticated_users = false#allow_unauthenticated_users = $$auth#" containers/openshell/gateway.podman.toml > "$$data/gateway.toml"; \
+	echo "[openshell] ENGINE=podman  socket=$$sock  data=$$data  unauthenticated=$$auth"; \
 	DOCKER_HOST="unix://$$sock" \
 	OPENSHELL_COMPUTE_SOCK="$$sock" \
 	OPENSHELL_PODMAN_SOCKET="$$sock" \
@@ -188,11 +225,17 @@ ifeq ($(ENGINE),podman)
 	OPENSHELL_GATEWAY_USER="$$(id -u):$$(id -g)" \
 	OPENSHELL_GATEWAY_USERNS="keep-id" \
 	OPENSHELL_DATA_DIR="$$data" \
-	DECEPTICON_OPENSHELL_ENDPOINT="host.containers.internal:8080" \
+	DECEPTICON_OPENSHELL_ENDPOINT="openshell-gateway:8080" \
 	$(COMPOSE) --profile openshell up -d
 else
 	@echo "[openshell] ENGINE=docker  (gateway holds the Docker socket — run the daemon rootless or use ENGINE=podman; see docs/deploy/openshell-gateway.md)"
-	DECEPTICON_OPENSHELL_ENDPOINT="host.docker.internal:8080" \
+	@auth=false; [ "$${DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED:-}" = "1" ] && auth=true; \
+	toml="$$HOME/.decepticon/openshell/gateway.docker.toml"; \
+	mkdir -p "$$(dirname "$$toml")"; \
+	sed "s#allow_unauthenticated_users = false#allow_unauthenticated_users = $$auth#" containers/openshell/gateway.docker.toml > "$$toml"; \
+	echo "[openshell] ENGINE=docker  unauthenticated=$$auth  toml=$$toml"; \
+	OPENSHELL_GATEWAY_TOML="$$toml" \
+	DECEPTICON_OPENSHELL_ENDPOINT="openshell-gateway:8080" \
 	$(COMPOSE) --profile openshell up -d
 
 endif
@@ -357,7 +400,7 @@ logs:
 health:
 	@$(COMPOSE) exec -T langgraph python -m decepticon.tools.research.health >/dev/null 2>&1 \
 		&& echo "kg:    OK" || (echo "kg:    FAIL" && exit 1)
-	@$(COMPOSE) exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:-decepticon-graph}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
+	@$(COMPOSE) exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (or export it)}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
 		&& echo "neo4j: OK" || (echo "neo4j: FAIL" && exit 1)
 
 ## Full teardown: containers + volumes + .dogfood/. Destructive — also

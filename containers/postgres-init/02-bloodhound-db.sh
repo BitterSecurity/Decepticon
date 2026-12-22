@@ -24,7 +24,7 @@ set -euo pipefail
 
 BHCE_DB_NAME="${BHCE_POSTGRES_DB:-bloodhound}"
 BHCE_DB_USER="${BHCE_POSTGRES_USER:-bloodhound}"
-BHCE_DB_PASSWORD="${BHCE_POSTGRES_PASSWORD:-bhce-decepticon-local}"
+BHCE_DB_PASSWORD="${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required}"
 
 psql -v ON_ERROR_STOP=1 \
     --username "${POSTGRES_USER}" \

@@ -15,6 +15,19 @@ COMPOSE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
 def _rendered_services(tmp_path: Path, env: dict[str, str]) -> dict:
     if shutil.which("docker") is None:
         pytest.skip("Docker CLI is unavailable")
+    # Fixture values for the required (${VAR:?…}) secret interpolations.
+    # Preserves the caller-provided env (incl. the startup-budget override).
+    env = {
+        **env,
+        "LITELLM_MASTER_KEY": "test-fixture-master-key",
+        "LITELLM_SALT_KEY": "test-fixture-salt-key",
+        "POSTGRES_PASSWORD": "test-fixture-postgres",
+        "NEO4J_PASSWORD": "test-fixture-neo4j",
+        "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
+        "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
+        "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
+        "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
+    }
     dotenv = tmp_path / ".env"
     dotenv.write_text("")
     result = subprocess.run(
