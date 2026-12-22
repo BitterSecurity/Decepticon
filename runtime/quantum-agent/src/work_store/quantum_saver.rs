@@ -911,7 +911,7 @@ impl WorkStore {
         let _init_lock = server_lease::acquire_init(&self.home).await?;
         let database = self.home.join("state/engagements/index.sqlite");
         #[cfg(windows)]
-        let path_guards = verify_windows_saver_paths(&database)?;
+        let path_guards = secure_windows_saver_paths(&database)?;
         #[cfg(not(windows))]
         secure_unix_saver_paths(&database)?;
         let connection = open_saver_connection(&database)?;
@@ -2165,13 +2165,13 @@ fn saver_files(database: &Path) -> impl Iterator<Item = PathBuf> {
 }
 
 #[cfg(windows)]
-fn verify_windows_saver_paths(database: &Path) -> Result<Vec<fs::File>> {
+fn secure_windows_saver_paths(database: &Path) -> Result<Vec<fs::File>> {
     let mut guards = vec![super::windows_security::verify_private_path(
         database, false,
     )?];
     for path in saver_files(database).skip(1) {
         match fs::symlink_metadata(&path) {
-            Ok(_) => guards.push(super::windows_security::verify_private_path(&path, false)?),
+            Ok(_) => guards.push(super::windows_security::protect_path(&path, false)?),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
         }
