@@ -3203,6 +3203,26 @@ mod tests {
         store.commit_quantum_dispatch(&mut pending).await
     }
 
+    async fn commit_attestation(
+        store: &WorkStore,
+        active: super::super::quantum_saver::ActiveQuantumSaver,
+        dispatch: DispatchedAttempt,
+        selection: super::super::quantum_saver::QuantumCheckpointSelection,
+        observed_event_sequence: u64,
+    ) -> RunResult<(
+        DispatchedAttempt,
+        super::super::quantum_saver::AttestedQuantumCheckpoint,
+    )> {
+        let mut pending = super::super::quantum_saver::PendingQuantumAttestation::begin(
+            active,
+            dispatch,
+            selection,
+            observed_event_sequence,
+        );
+        store.commit_quantum_attestation(&mut pending).await?;
+        Ok(pending.finish()?.into_parts())
+    }
+
     async fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
         std::future::poll_fn(|context| Poll::Ready(future.as_mut().poll(context))).await
     }
@@ -3276,7 +3296,6 @@ mod tests {
         }
         drop(commit);
         remove_commit_hook(&fixture.store).await;
-
         let resolved = observer.resolve_quantum_dispatch(&mut pending).await;
         let QuantumDispatchResolution::Dispatched(dispatch) = resolved.unwrap() else {
             panic!("durable dispatch did not resolve to dispatch authority")
@@ -3365,6 +3384,180 @@ mod tests {
         }
         drop(commit);
         remove_commit_hook(&fixture.store).await;
+        assert!(
+            pending.abort().is_err(),
+            "dispatch must not escape after an ambiguous final commit"
+        );
+
+        let foreign = self::fixture().await;
+        assert!(
+            foreign
+                .store
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err(),
+            "a foreign WorkStore must not resolve attestation authority"
+        );
+        fixture.store.pool.close().await;
+        assert!(
+            fixture
+                .store
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err(),
+            "a resolver read failure must retain pending authority"
+        );
+
+        for statement in [
+            "DROP TRIGGER quantum_checkpoints_no_update",
+            "DROP TRIGGER quantum_saver_manifest_no_update",
+            "DROP TRIGGER quantum_saver_entries_no_update",
+            "DROP TRIGGER quantum_saver_entries_no_delete",
+            "DROP TRIGGER quantum_saver_checkpoint_no_update",
+        ] {
+            sqlx::query(statement)
+                .execute(&observer.pool)
+                .await
+                .unwrap();
+        }
+        let original_receipt_digest: String = sqlx::query_scalar(
+            "SELECT metadata_sha256 FROM quantum_run_checkpoints WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_run_checkpoints SET metadata_sha256 = ? WHERE run_id = ?")
+            .bind("aa".repeat(32))
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE quantum_run_checkpoints SET metadata_sha256 = ? WHERE run_id = ?")
+            .bind(original_receipt_digest)
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        let original_manifest_digest: String = sqlx::query_scalar(
+            "SELECT manifest_sha256 FROM quantum_saver_manifests WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE quantum_saver_manifests SET manifest_sha256 = ? WHERE run_id = ?")
+            .bind("bb".repeat(32))
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE quantum_saver_manifests SET manifest_sha256 = ? WHERE run_id = ?")
+            .bind(original_manifest_digest)
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        let original_entry_digest: String = sqlx::query_scalar(
+            "SELECT checkpoint_sha256 FROM quantum_saver_manifest_entries WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE quantum_saver_manifest_entries SET checkpoint_sha256 = ? WHERE run_id = ?",
+        )
+        .bind("cc".repeat(32))
+        .bind(run.id.to_string())
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query(
+            "UPDATE quantum_saver_manifest_entries SET checkpoint_sha256 = ? WHERE run_id = ?",
+        )
+        .bind(original_entry_digest)
+        .bind(run.id.to_string())
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+
+        let original_checkpoint: Vec<u8> = sqlx::query_scalar(
+            "SELECT checkpoint FROM checkpoints WHERE thread_id = ? AND checkpoint_id = ?",
+        )
+        .bind(&run.checkpoint_thread_id)
+        .bind("cancelled-attestation")
+        .fetch_one(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE checkpoints SET checkpoint = X'ff' WHERE thread_id = ?")
+            .bind(&run.checkpoint_thread_id)
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE checkpoints SET checkpoint = ? WHERE thread_id = ?")
+            .bind(original_checkpoint)
+            .bind(&run.checkpoint_thread_id)
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+
+        sqlx::query(
+            "CREATE TABLE attestation_entry_backup AS \
+             SELECT * FROM quantum_saver_manifest_entries WHERE run_id = ?",
+        )
+        .bind(run.id.to_string())
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("DELETE FROM quantum_saver_manifest_entries WHERE run_id = ?")
+            .bind(run.id.to_string())
+            .execute(&observer.pool)
+            .await
+            .unwrap();
+        assert!(
+            observer
+                .resolve_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
+        sqlx::query(
+            "INSERT INTO quantum_saver_manifest_entries \
+             SELECT * FROM attestation_entry_backup",
+        )
+        .execute(&observer.pool)
+        .await
+        .unwrap();
+        sqlx::query("DROP TABLE attestation_entry_backup")
+            .execute(&observer.pool)
+            .await
+            .unwrap();
 
         observer
             .resolve_quantum_attestation(&mut pending)
@@ -3374,6 +3567,10 @@ mod tests {
         assert_eq!(resolved_dispatch.attempt_id(), &attempt_id);
         assert_eq!(checkpoint.receipt().attempt_id, attempt_id);
         assert_eq!(checkpoint.raw_checkpoint_namespace(), "");
+        assert!(
+            pending.finish().is_err(),
+            "attested authority extracts once"
+        );
     }
 
     async fn reopen_accepts(fixture: Fixture) -> bool {
@@ -3429,21 +3626,20 @@ mod tests {
             )
             .await
             .unwrap();
-        let attested = fixture
-            .store
-            .attest_quantum_checkpoint(
-                active,
-                &dispatch,
-                QuantumCheckpointSelection::new(
-                    "",
-                    "resume-fixture",
-                    BTreeMap::from([("".into(), "resume-fixture".into())]),
-                )
-                .unwrap(),
-                2,
+        let (dispatch, attested) = commit_attestation(
+            &fixture.store,
+            active,
+            dispatch,
+            QuantumCheckpointSelection::new(
+                "",
+                "resume-fixture",
+                BTreeMap::from([("".into(), "resume-fixture".into())]),
             )
-            .await
-            .unwrap();
+            .unwrap(),
+            2,
+        )
+        .await
+        .unwrap();
         let receipt = attested.receipt().clone();
         let paused = fixture
             .store
@@ -4021,21 +4217,20 @@ mod tests {
         .await
         .unwrap();
         assert!(
-            fixture
-                .store
-                .attest_quantum_checkpoint(
-                    active,
-                    &dispatch,
-                    QuantumCheckpointSelection::new(
-                        "",
-                        "corrupt",
-                        BTreeMap::from([("".into(), "corrupt".into())]),
-                    )
-                    .unwrap(),
-                    2,
+            commit_attestation(
+                &fixture.store,
+                active,
+                dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "corrupt",
+                    BTreeMap::from([("".into(), "corrupt".into())]),
                 )
-                .await
-                .is_err(),
+                .unwrap(),
+                2,
+            )
+            .await
+            .is_err(),
             "opaque hashes must not authorize undecodable saver bytes"
         );
         let counts: (i64, i64) = sqlx::query_as(
@@ -4129,21 +4324,20 @@ mod tests {
                 .unwrap();
             }
             assert!(
-                fixture
-                    .store
-                    .attest_quantum_checkpoint(
-                        active,
-                        &dispatch,
-                        QuantumCheckpointSelection::new(
-                            "",
-                            "selected",
-                            BTreeMap::from([("".into(), "selected".into())]),
-                        )
-                        .unwrap(),
-                        2,
+                commit_attestation(
+                    &fixture.store,
+                    active,
+                    dispatch,
+                    QuantumCheckpointSelection::new(
+                        "",
+                        "selected",
+                        BTreeMap::from([("".into(), "selected".into())]),
                     )
-                    .await
-                    .is_err(),
+                    .unwrap(),
+                    2,
+                )
+                .await
+                .is_err(),
                 "{corruption} must fail official saver readback"
             );
         }
@@ -4271,11 +4465,10 @@ mod tests {
             ]),
         )
         .unwrap();
-        let attested = fixture
-            .store
-            .attest_quantum_checkpoint(active, &dispatch, selection, 2)
-            .await
-            .unwrap();
+        let (dispatch, attested) =
+            commit_attestation(&fixture.store, active, dispatch, selection, 2)
+                .await
+                .unwrap();
         assert_eq!(attested.receipt().saver_kind, "quantum_sqlite_v1");
         assert!(attested.receipt().checkpoint_namespace.starts_with("qns_"));
         assert_eq!(
@@ -4406,21 +4599,20 @@ mod tests {
             )
             .await
             .unwrap();
-        let first = fixture
-            .store
-            .attest_quantum_checkpoint(
-                active,
-                &dispatch,
-                QuantumCheckpointSelection::new(
-                    "",
-                    "paused-root",
-                    BTreeMap::from([("".into(), "paused-root".into())]),
-                )
-                .unwrap(),
-                2,
+        let (dispatch, first) = commit_attestation(
+            &fixture.store,
+            active,
+            dispatch,
+            QuantumCheckpointSelection::new(
+                "",
+                "paused-root",
+                BTreeMap::from([("".into(), "paused-root".into())]),
             )
-            .await
-            .unwrap();
+            .unwrap(),
+            2,
+        )
+        .await
+        .unwrap();
         let paused = fixture
             .store
             .finish_quantum_attempt(
@@ -4494,21 +4686,20 @@ mod tests {
             )
             .await
             .unwrap();
-        let second = fixture
-            .store
-            .attest_quantum_checkpoint(
-                resume_active,
-                &resume_dispatch,
-                QuantumCheckpointSelection::new(
-                    "",
-                    "resumed-child",
-                    BTreeMap::from([("".into(), "resumed-child".into())]),
-                )
-                .unwrap(),
-                5,
+        let (resume_dispatch, second) = commit_attestation(
+            &fixture.store,
+            resume_active,
+            resume_dispatch,
+            QuantumCheckpointSelection::new(
+                "",
+                "resumed-child",
+                BTreeMap::from([("".into(), "resumed-child".into())]),
             )
-            .await
-            .unwrap();
+            .unwrap(),
+            5,
+        )
+        .await
+        .unwrap();
         assert!(
             sqlx::query(
                 "INSERT INTO writes \
@@ -4696,9 +4887,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn crash_after_receipt_insert_rolls_back_authority_and_reopen_keeps_only_an_orphan() {
-        use super::super::quantum_saver::AttestationTestBarrier;
-        use crate::work_store::QuantumCheckpointSelection;
+    async fn precommit_failure_retains_pending_and_reopen_inserts_exact_attestation_once() {
+        use crate::work_store::{PendingQuantumAttestation, QuantumCheckpointSelection};
 
         let fixture = fixture().await;
         let run = fixture
@@ -4736,22 +4926,21 @@ mod tests {
             )
             .await
             .unwrap();
-        let result = fixture
-            .store
-            .attest_quantum_checkpoint_with_test_barrier(
-                active,
-                &dispatch,
-                QuantumCheckpointSelection::new(
-                    "",
-                    "orphan-after-crash",
-                    BTreeMap::from([("".into(), "orphan-after-crash".into())]),
-                )
-                .unwrap(),
-                2,
-                AttestationTestBarrier::AfterReceiptInsert,
-            )
-            .await;
-        assert!(result.is_err());
+        let mut selection = QuantumCheckpointSelection::new(
+            "",
+            "orphan-after-crash",
+            BTreeMap::from([("".into(), "orphan-after-crash".into())]),
+        )
+        .unwrap();
+        selection.fail_after_receipt_insert_for_test();
+        let mut pending = PendingQuantumAttestation::begin(active, dispatch, selection, 2);
+        assert!(
+            fixture
+                .store
+                .commit_quantum_attestation(&mut pending)
+                .await
+                .is_err()
+        );
         let counts: (i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT COUNT(*) FROM checkpoints), \
              (SELECT COUNT(*) FROM quantum_run_checkpoints), \
@@ -4763,20 +4952,22 @@ mod tests {
         assert_eq!(counts, (1, 0, 0));
 
         let reopened = WorkStore::open(fixture._home.path()).await.unwrap();
-        let report = reopened
-            .classify_abandoned_quantum_attempts(&ProcessInstanceId::new())
+        reopened
+            .resolve_quantum_attestation(&mut pending)
             .await
             .unwrap();
-        assert_eq!(report.outcome_unknown, 1);
-        let recovered = reopened.quantum_run(&run.id).await.unwrap().unwrap();
-        assert_eq!(recovered.state, QuantumRunState::OutcomeUnknown);
-        assert!(recovered.resume_checkpoint.is_none());
+        let (dispatch, attested) = pending.finish().unwrap().into_parts();
+        assert_eq!(dispatch.attempt_id(), &attested.receipt().attempt_id);
         assert_eq!(
-            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM quantum_run_checkpoints")
-                .fetch_one(&reopened.pool)
-                .await
-                .unwrap(),
-            0
+            sqlx::query_scalar::<_, i64>(
+                "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints) + \
+                        (SELECT COUNT(*) FROM quantum_saver_manifests) + \
+                        (SELECT COUNT(*) FROM quantum_saver_manifest_entries)"
+            )
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap(),
+            3
         );
     }
 

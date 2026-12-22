@@ -163,16 +163,16 @@ qualification remain for the next Unit 7 implementation unit.
 
 ## Attestation implementation checklist
 
-- [ ] Reproduce lost attestation acknowledgement with a real SQLx SQLite COMMIT barrier.
-- [ ] Commit the failing behavioral test before the implementation.
-- [ ] Begin synchronously closes saver admission and owns dispatch, selection, and event sequence.
-- [ ] Borrowed preparation leaves cancellation in `Closing` and freezes a connection-free plan.
-- [ ] Borrowed commit leaves ambiguous cancellation in retryable `Prepared`.
-- [ ] Reopened-store resolution repeats official saver decode and locked raw-snapshot validation.
-- [ ] Exact replay confirms, absence inserts once, and partial or conflicting rows fail closed.
-- [ ] Resolver failure retains the same pending authority for retry.
-- [ ] Synchronous finish extracts one dispatch plus one attested checkpoint exactly once.
-- [ ] Focused tests, adjacent tests, all-target Clippy, formatting, and diff checks pass.
+- [x] Reproduce lost attestation acknowledgement with a real SQLx SQLite COMMIT barrier.
+- [x] Commit the failing behavioral test before the implementation.
+- [x] Begin synchronously closes saver admission and owns dispatch, selection, and event sequence.
+- [x] Borrowed preparation leaves cancellation in `Closing` and freezes a connection-free plan.
+- [x] Borrowed commit leaves ambiguous cancellation in retryable `Prepared`.
+- [x] Reopened-store resolution repeats official saver decode and locked raw-snapshot validation.
+- [x] Exact replay confirms, absence inserts once, and partial or conflicting rows fail closed.
+- [x] Resolver failure retains the same pending authority for retry.
+- [x] Synchronous finish extracts one dispatch plus one attested checkpoint exactly once.
+- [x] Focused tests, adjacent tests, all-target Clippy, formatting, and diff checks pass.
 
 The selected state shape is `Closing -> Prepared -> Confirmed -> Exhausted`. `Closing` owns the
 active saver after admission has closed. `Prepared` owns an immutable connection-free receipt and
@@ -195,4 +195,28 @@ bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime \
 
 a cancelled acknowledgement lost the attestation resolver: StaleCapability
 test result: FAILED. 0 passed; 1 failed; 557 filtered out
+```
+
+## Attestation GREEN evidence
+
+The caller-owned handle now moves through `Closing`, `Prepared`, `Confirmed`, and `Exhausted`.
+Preparation freezes the exact timestamp, receipt, manifest entries, totals, digests, selection, run,
+graph, thread, operation, predecessor, and event sequence without retaining a SQL connection.
+Resolution through a separately reopened exact `WorkStore` opens the official saver under the init
+lock, repeats decoder readback, and revalidates dispatch plus the raw snapshot under
+`BEGIN IMMEDIATE`. Exact rows confirm, no rows insert the frozen plan once, and partial or conflicting
+rows fail closed. Foreign-store, closed-pool, receipt, manifest, entry, raw-byte, and partial-entry
+failures all preserve the pending handle for retry. Abort fails after the ambiguous COMMIT begins,
+and synchronous finish extracts the dispatch plus attested checkpoint once.
+
+```text
+bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime attestation -- --nocapture
+test result: ok. 5 passed; 0 failed; 553 filtered out
+
+bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime \
+  work_store::quantum_run::tests -- --nocapture
+test result: ok. 37 passed; 0 failed; 521 filtered out
+
+bash scripts/dev-rust.sh clippy -p decepticon-quantum-runtime --all-targets -- -D warnings
+Finished `dev` profile [unoptimized + debuginfo]
 ```
