@@ -3284,6 +3284,98 @@ mod tests {
         assert_eq!(dispatch.attempt_id(), &attempt_id);
     }
 
+    #[tokio::test]
+    async fn cancelled_attestation_commit_retains_exact_resolution_authority() {
+        use crate::work_store::{PendingQuantumAttestation, QuantumCheckpointSelection};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"cancelled-attestation"),
+                )
+                .await
+                .unwrap(),
+        );
+        let mut dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
+        let attempt_id = dispatch.attempt_id().clone();
+        let active = prepared.activate(&mut dispatch).await.unwrap();
+        active
+            .saver()
+            .put_checkpoint(
+                &CheckpointConfig::new(&run.checkpoint_thread_id, "", None),
+                Checkpoint {
+                    id: "cancelled-attestation".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let mut selection = QuantumCheckpointSelection::new(
+            "",
+            "cancelled-attestation",
+            BTreeMap::from([("".into(), "cancelled-attestation".into())]),
+        )
+        .unwrap();
+        let (entered_sender, commit_entered) = std::sync::mpsc::channel();
+        let (release_commit, release_receiver) = std::sync::mpsc::channel();
+        selection.block_final_commit_for_test(entered_sender, release_receiver);
+        let mut pending = PendingQuantumAttestation::begin(active, dispatch, selection, 2);
+        let observer = WorkStore::open(fixture._home.path()).await.unwrap();
+        let mut commit = Box::pin(fixture.store.commit_quantum_attestation(&mut pending));
+
+        while commit_entered.try_recv().is_err() {
+            assert!(
+                poll_once(commit.as_mut()).await.is_pending(),
+                "attestation returned before the final SQLite commit barrier"
+            );
+            tokio::task::yield_now().await;
+        }
+        release_commit.send(()).unwrap();
+        loop {
+            let counts: (i64, i64, i64) = sqlx::query_as(
+                "SELECT (SELECT COUNT(*) FROM quantum_run_checkpoints WHERE run_id = ?), \
+                        (SELECT COUNT(*) FROM quantum_saver_manifests WHERE run_id = ?), \
+                        (SELECT COUNT(*) FROM quantum_saver_manifest_entries WHERE run_id = ?)",
+            )
+            .bind(run.id.to_string())
+            .bind(run.id.to_string())
+            .bind(run.id.to_string())
+            .fetch_one(&observer.pool)
+            .await
+            .unwrap();
+            if counts == (1, 1, 1) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        drop(commit);
+        remove_commit_hook(&fixture.store).await;
+
+        observer
+            .resolve_quantum_attestation(&mut pending)
+            .await
+            .expect("a cancelled acknowledgement lost the attestation resolver");
+        let (resolved_dispatch, checkpoint) = pending.finish().unwrap().into_parts();
+        assert_eq!(resolved_dispatch.attempt_id(), &attempt_id);
+        assert_eq!(checkpoint.receipt().attempt_id, attempt_id);
+        assert_eq!(checkpoint.raw_checkpoint_namespace(), "");
+    }
+
     async fn reopen_accepts(fixture: Fixture) -> bool {
         let home = fixture._home.path().to_path_buf();
         drop(fixture.store);

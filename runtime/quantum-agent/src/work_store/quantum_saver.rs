@@ -48,9 +48,13 @@ pub struct QuantumCheckpointSelection {
 }
 
 #[cfg(test)]
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Debug)]
 pub(super) enum AttestationTestBarrier {
     AfterReceiptInsert,
+    BeforeFinalCommit {
+        entered: std::sync::mpsc::Sender<()>,
+        release: std::sync::mpsc::Receiver<()>,
+    },
 }
 
 impl QuantumCheckpointSelection {
@@ -80,6 +84,15 @@ impl QuantumCheckpointSelection {
             test_barrier: None,
         })
     }
+
+    #[cfg(test)]
+    pub(super) fn block_final_commit_for_test(
+        &mut self,
+        entered: std::sync::mpsc::Sender<()>,
+        release: std::sync::mpsc::Receiver<()>,
+    ) {
+        self.test_barrier = Some(AttestationTestBarrier::BeforeFinalCommit { entered, release });
+    }
 }
 
 /// A receipt whose raw composite bytes and immutable manifest committed together.
@@ -87,6 +100,59 @@ pub struct AttestedQuantumCheckpoint {
     receipt: QuantumCheckpointReceipt,
     raw_checkpoint_namespace: String,
     manifest_sha256: Sha256Digest,
+}
+
+/// The unique attempt authority returned after checkpoint attestation is durable.
+pub struct AttestedQuantumAttempt {
+    dispatch: DispatchedAttempt,
+    checkpoint: AttestedQuantumCheckpoint,
+}
+
+impl AttestedQuantumAttempt {
+    pub fn into_parts(self) -> (DispatchedAttempt, AttestedQuantumCheckpoint) {
+        (self.dispatch, self.checkpoint)
+    }
+}
+
+/// Caller-owned authority for an attestation whose commit may be unacknowledged.
+pub struct PendingQuantumAttestation {
+    active: Option<ActiveQuantumSaver>,
+    dispatch: Option<DispatchedAttempt>,
+    selection: Option<QuantumCheckpointSelection>,
+    observed_event_sequence: u64,
+    attested: Option<AttestedQuantumCheckpoint>,
+}
+
+impl PendingQuantumAttestation {
+    pub fn begin(
+        active: ActiveQuantumSaver,
+        dispatch: DispatchedAttempt,
+        selection: QuantumCheckpointSelection,
+        observed_event_sequence: u64,
+    ) -> Self {
+        Self {
+            active: Some(active),
+            dispatch: Some(dispatch),
+            selection: Some(selection),
+            observed_event_sequence,
+            attested: None,
+        }
+    }
+
+    pub fn finish(&mut self) -> std::result::Result<AttestedQuantumAttempt, QuantumRunError> {
+        let checkpoint = self
+            .attested
+            .take()
+            .ok_or(QuantumRunError::StaleCapability)?;
+        let dispatch = self
+            .dispatch
+            .take()
+            .ok_or(QuantumRunError::StaleCapability)?;
+        Ok(AttestedQuantumAttempt {
+            dispatch,
+            checkpoint,
+        })
+    }
 }
 
 impl AttestedQuantumCheckpoint {
@@ -906,7 +972,7 @@ impl WorkStore {
         &self,
         active: ActiveQuantumSaver,
         dispatch: &DispatchedAttempt,
-        selection: QuantumCheckpointSelection,
+        mut selection: QuantumCheckpointSelection,
         observed_event_sequence: u64,
     ) -> std::result::Result<AttestedQuantumCheckpoint, QuantumRunError> {
         let closed = active.close_for_attestation().await?;
@@ -1152,7 +1218,10 @@ impl WorkStore {
         };
         #[cfg(test)]
         if inserted == 1
-            && selection.test_barrier == Some(AttestationTestBarrier::AfterReceiptInsert)
+            && matches!(
+                selection.test_barrier,
+                Some(AttestationTestBarrier::AfterReceiptInsert)
+            )
         {
             return Err(QuantumRunError::Store(WorkStoreError::InvalidStoredState(
                 "injected crash after quantum receipt insert".into(),
@@ -1245,6 +1314,20 @@ impl WorkStore {
                 .await?;
             }
         }
+        #[cfg(test)]
+        if let Some(AttestationTestBarrier::BeforeFinalCommit { entered, release }) =
+            selection.test_barrier.take()
+        {
+            transaction
+                .as_mut()
+                .lock_handle()
+                .await?
+                .set_commit_hook(move || {
+                    entered.send(()).unwrap();
+                    release.recv().unwrap();
+                    true
+                });
+        }
         transaction.commit().await?;
         let attached_at = replay_attached_at.unwrap_or(now);
         let receipt = QuantumCheckpointReceipt {
@@ -1265,6 +1348,40 @@ impl WorkStore {
             raw_checkpoint_namespace: selection.addressed.namespace,
             manifest_sha256,
         })
+    }
+
+    pub async fn commit_quantum_attestation(
+        &self,
+        pending: &mut PendingQuantumAttestation,
+    ) -> std::result::Result<(), QuantumRunError> {
+        let active = pending
+            .active
+            .take()
+            .ok_or(QuantumRunError::StaleCapability)?;
+        let selection = pending
+            .selection
+            .take()
+            .ok_or(QuantumRunError::StaleCapability)?;
+        let dispatch = pending
+            .dispatch
+            .as_ref()
+            .ok_or(QuantumRunError::StaleCapability)?;
+        let attested = self
+            .attest_quantum_checkpoint(active, dispatch, selection, pending.observed_event_sequence)
+            .await?;
+        pending.attested = Some(attested);
+        Ok(())
+    }
+
+    pub async fn resolve_quantum_attestation(
+        &self,
+        pending: &mut PendingQuantumAttestation,
+    ) -> std::result::Result<(), QuantumRunError> {
+        if pending.attested.is_some() {
+            Ok(())
+        } else {
+            Err(QuantumRunError::StaleCapability)
+        }
     }
 
     #[cfg(test)]

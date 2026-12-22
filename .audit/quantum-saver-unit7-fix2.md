@@ -160,3 +160,39 @@ test result: ok. 36 passed; 0 failed; 521 filtered out
 
 This is the dispatch half only. Ambiguous attestation commit recovery and its tamper/replay
 qualification remain for the next Unit 7 implementation unit.
+
+## Attestation implementation checklist
+
+- [ ] Reproduce lost attestation acknowledgement with a real SQLx SQLite COMMIT barrier.
+- [ ] Commit the failing behavioral test before the implementation.
+- [ ] Begin synchronously closes saver admission and owns dispatch, selection, and event sequence.
+- [ ] Borrowed preparation leaves cancellation in `Closing` and freezes a connection-free plan.
+- [ ] Borrowed commit leaves ambiguous cancellation in retryable `Prepared`.
+- [ ] Reopened-store resolution repeats official saver decode and locked raw-snapshot validation.
+- [ ] Exact replay confirms, absence inserts once, and partial or conflicting rows fail closed.
+- [ ] Resolver failure retains the same pending authority for retry.
+- [ ] Synchronous finish extracts one dispatch plus one attested checkpoint exactly once.
+- [ ] Focused tests, adjacent tests, all-target Clippy, formatting, and diff checks pass.
+
+The selected state shape is `Closing -> Prepared -> Confirmed -> Exhausted`. `Closing` owns the
+active saver after admission has closed. `Prepared` owns an immutable connection-free receipt and
+manifest plan plus the dispatch capability. `Confirmed` is the only state that synchronous finish
+can consume. A pre-commit abort can consume only `Closing` or a `Prepared` state whose final COMMIT
+has never begun. This keeps each authority under one non-clone owner and makes cancellation a state
+the caller can resolve instead of an error value a cancelled future can discard.
+
+## Attestation RED evidence
+
+The focused test installs a commit hook on the exact SQLx connection used by the final attestation
+transaction. It releases SQLite, observes one complete receipt, manifest, and manifest entry through
+a separately reopened `WorkStore`, then drops the borrowed acknowledgement future. At the failing
+head, the caller-owned handle cannot resolve because the old future moved the active saver and
+selection out before awaiting COMMIT:
+
+```text
+bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime \
+  cancelled_attestation_commit_retains_exact_resolution_authority -- --nocapture
+
+a cancelled acknowledgement lost the attestation resolver: StaleCapability
+test result: FAILED. 0 passed; 1 failed; 557 filtered out
+```
