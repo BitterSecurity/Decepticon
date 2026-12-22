@@ -2721,6 +2721,7 @@ mod tests {
         indexmap::IndexMap,
         serde::Typed,
     };
+    use std::collections::BTreeMap;
 
     struct Fixture {
         _home: tempfile::TempDir,
@@ -3054,6 +3055,132 @@ mod tests {
         assert!(
             closed.unwrap().is_err(),
             "cancelled mutation must poison attestation"
+        );
+    }
+
+    #[tokio::test]
+    async fn attestation_seals_the_composite_frontier_and_ancestor_closure_atomically() {
+        use crate::work_store::QuantumCheckpointSelection;
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let claim = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"attest"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&claim).await.unwrap();
+        let active = prepared.activate(&dispatch).await.unwrap();
+        let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+        let root_ancestor = active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "root-ancestor".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let root_selected = active
+            .saver()
+            .put_checkpoint(
+                &root_ancestor,
+                Checkpoint {
+                    id: "root-selected".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        active
+            .saver()
+            .put_writes_typed(
+                &root_selected,
+                &[("pending".into(), Typed::new("json", b"1".to_vec()))],
+                "task",
+                "path",
+            )
+            .await
+            .unwrap();
+        let nested = CheckpointConfig::new(&run.checkpoint_thread_id, "nested", None);
+        active
+            .saver()
+            .put_checkpoint(
+                &nested,
+                Checkpoint {
+                    id: "nested-selected".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let selection = QuantumCheckpointSelection::new(
+            "",
+            "root-selected",
+            BTreeMap::from([
+                ("".to_owned(), "root-selected".to_owned()),
+                ("nested".to_owned(), "nested-selected".to_owned()),
+            ]),
+        )
+        .unwrap();
+        let attested = fixture
+            .store
+            .attest_quantum_checkpoint(active, &dispatch, selection, 2)
+            .await
+            .unwrap();
+        assert_eq!(attested.receipt().saver_kind, "quantum_sqlite_v1");
+        assert!(attested.receipt().checkpoint_namespace.starts_with("qns_"));
+        assert_eq!(attested.raw_checkpoint_namespace(), "");
+
+        let entries: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT role, raw_checkpoint_namespace, raw_checkpoint_id \
+             FROM quantum_saver_manifest_entries WHERE run_id = ? \
+             ORDER BY ordinal",
+        )
+        .bind(run.id.to_string())
+        .fetch_all(&fixture.store.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            entries,
+            vec![
+                ("selected".into(), "".into(), "root-selected".into()),
+                ("selected".into(), "nested".into(), "nested-selected".into()),
+                ("dependency".into(), "".into(), "root-ancestor".into()),
+            ]
+        );
+        assert!(
+            sqlx::query(
+                "INSERT OR REPLACE INTO checkpoints \
+                 (thread_id, checkpoint_ns, checkpoint_id, type, checkpoint, metadata) \
+                 VALUES (?, '', 'root-selected', 'msgpack', X'80', X'7b7d')",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err()
         );
     }
 
