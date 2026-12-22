@@ -3193,6 +3193,211 @@ mod tests {
         assert_eq!(manifest_count, 1);
     }
 
+    #[tokio::test]
+    async fn verified_resume_opens_only_its_dispatch_write_window_and_reseals_dependencies() {
+        use crate::work_store::{QuantumCheckpointSelection, VerifiedResumeClaimDecision};
+
+        let fixture = fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&run).await.unwrap();
+        let start = claimed(
+            fixture
+                .store
+                .claim_quantum_attempt(
+                    &run.id,
+                    run.revision,
+                    &RunRequestId::new(),
+                    ClaimOperation::Start,
+                    &ProcessInstanceId::new(),
+                    &Sha256Digest::of_bytes(b"start-attested"),
+                )
+                .await
+                .unwrap(),
+        );
+        let dispatch = fixture.store.commit_quantum_dispatch(&start).await.unwrap();
+        let active = prepared.activate(&dispatch).await.unwrap();
+        let root = CheckpointConfig::new(&run.checkpoint_thread_id, "", None);
+        active
+            .saver()
+            .put_checkpoint(
+                &root,
+                Checkpoint {
+                    id: "paused-root".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let first = fixture
+            .store
+            .attest_quantum_checkpoint(
+                active,
+                &dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "paused-root",
+                    BTreeMap::from([("".into(), "paused-root".into())]),
+                )
+                .unwrap(),
+                2,
+            )
+            .await
+            .unwrap();
+        let paused = fixture
+            .store
+            .finish_quantum_attempt(
+                &dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(first.receipt().clone()),
+                },
+            )
+            .await
+            .unwrap();
+        let prepared = fixture.store.prepare_quantum_saver(&paused).await.unwrap();
+        let verified = prepared
+            .verify_resume_checkpoint(first.receipt())
+            .await
+            .unwrap();
+        let resume = fixture
+            .store
+            .claim_verified_quantum_resume(
+                &paused.id,
+                paused.revision,
+                &RunRequestId::new(),
+                verified,
+                None,
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume"),
+            )
+            .await
+            .unwrap();
+        let resume = match resume {
+            VerifiedResumeClaimDecision::Claimed(claim) => claim,
+            _ => panic!("expected verified resume claim"),
+        };
+        assert!(
+            sqlx::query(
+                "INSERT INTO writes \
+                 (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value) \
+                 VALUES (?, '', 'paused-root', 'pre-dispatch', '', 0, 'x', 'json', X'31')",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err()
+        );
+        let (resume_dispatch, resume_active) = fixture
+            .store
+            .commit_verified_quantum_resume_dispatch(resume)
+            .await
+            .unwrap();
+        let selected = CheckpointConfig::new(&run.checkpoint_thread_id, "", Some("paused-root"));
+        resume_active
+            .saver()
+            .put_writes_typed(
+                &selected,
+                &[("__resume__".into(), Typed::new("json", b"1".to_vec()))],
+                "resume-task",
+                "",
+            )
+            .await
+            .unwrap();
+        resume_active
+            .saver()
+            .put_checkpoint(
+                &selected,
+                Checkpoint {
+                    id: "resumed-child".into(),
+                    ..Default::default()
+                },
+                &json!({}),
+                &IndexMap::new(),
+            )
+            .await
+            .unwrap();
+        let second = fixture
+            .store
+            .attest_quantum_checkpoint(
+                resume_active,
+                &resume_dispatch,
+                QuantumCheckpointSelection::new(
+                    "",
+                    "resumed-child",
+                    BTreeMap::from([("".into(), "resumed-child".into())]),
+                )
+                .unwrap(),
+                5,
+            )
+            .await
+            .unwrap();
+        assert!(
+            sqlx::query(
+                "INSERT INTO writes \
+                 (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value) \
+                 VALUES (?, '', 'paused-root', 'post-seal', '', 0, 'x', 'json', X'31')",
+            )
+            .bind(&run.checkpoint_thread_id)
+            .execute(&fixture.store.pool)
+            .await
+            .is_err()
+        );
+        let paused_again = fixture
+            .store
+            .finish_quantum_attempt(
+                &resume_dispatch,
+                VerifiedNonCancelledOutcome::Paused {
+                    checkpoint: Box::new(second.receipt().clone()),
+                },
+            )
+            .await
+            .unwrap();
+        let prepared = fixture
+            .store
+            .prepare_quantum_saver(&paused_again)
+            .await
+            .unwrap();
+        let verified = prepared
+            .verify_resume_checkpoint(second.receipt())
+            .await
+            .unwrap();
+        let claim = fixture
+            .store
+            .claim_verified_quantum_resume(
+                &paused_again.id,
+                paused_again.revision,
+                &RunRequestId::new(),
+                verified,
+                None,
+                &ProcessInstanceId::new(),
+                &Sha256Digest::of_bytes(b"resume-fail"),
+            )
+            .await
+            .unwrap();
+        let claim = match claim {
+            VerifiedResumeClaimDecision::Claimed(claim) => claim,
+            _ => panic!("expected verified resume claim"),
+        };
+        let restored = fixture
+            .store
+            .fail_verified_quantum_resume_before_dispatch(claim, "saver setup failed")
+            .await
+            .unwrap();
+        assert_eq!(restored.state, QuantumRunState::Paused);
+        assert_eq!(
+            restored.resume_checkpoint,
+            Some((
+                second.receipt().checkpoint_namespace.clone(),
+                second.receipt().checkpoint_id.clone(),
+            ))
+        );
+    }
+
     async fn restore_event_immutability(store: &WorkStore) {
         sqlx::query(
             "CREATE TRIGGER quantum_events_no_update BEFORE UPDATE ON quantum_run_events \
