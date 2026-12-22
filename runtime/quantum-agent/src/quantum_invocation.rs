@@ -187,6 +187,8 @@ impl QuantumInvoker {
         if self.inner.unavailable.load(Ordering::Acquire) {
             return Err(QuantumInvocationError::InvokerUnavailable);
         }
+        let runtime = tokio::runtime::Handle::try_current()
+            .map_err(|_| QuantumInvocationError::InvokerUnavailable)?;
         let digest = request.digest()?;
         let key = (request.run_id.clone(), request.request_id.clone());
         let mut registry = self
@@ -194,6 +196,9 @@ impl QuantumInvoker {
             .registry
             .lock()
             .map_err(|_| QuantumInvocationError::InvokerUnavailable)?;
+        if self.inner.unavailable.load(Ordering::Acquire) {
+            return Err(QuantumInvocationError::InvokerUnavailable);
+        }
         if let Some(entry) = registry.entries.get(&key) {
             if entry.digest != digest {
                 return Err(QuantumInvocationError::RequestConflict);
@@ -223,9 +228,7 @@ impl QuantumInvoker {
         let owner_request = request.clone();
         let run_id = request.run_id.clone();
         let request_id = request.request_id.clone();
-        let spawn = tokio::runtime::Handle::try_current()
-            .map_err(|_| QuantumInvocationError::InvokerUnavailable)?;
-        spawn.spawn(async move {
+        runtime.spawn(async move {
             let outcome = AssertUnwindSafe((owner)(owner_request))
                 .catch_unwind()
                 .await;
