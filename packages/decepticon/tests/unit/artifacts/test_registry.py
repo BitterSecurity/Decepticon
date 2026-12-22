@@ -448,3 +448,83 @@ def test_renaming_back_preserves_current_view_when_alias_matches(tmp_path: Path)
     # Then the live view is Markdown rather than a redirect to itself.
     assert (tmp_path / artifact.current_path).read_text().startswith("---\n")
     assert artifact.current_path not in list_artifacts(registry)[0].aliases
+
+
+def test_non_verifier_cannot_write_verification_seal_fields() -> None:
+    # create() must reject pre-filled seal fields
+    for field, value in (
+        ("verified_evidence_hashes", {"proof.http": "abc123"}),
+        ("verified_scope_digest", "fake-scope"),
+    ):
+        forged = draft().model_copy(update={"metadata": {**draft().metadata, field: value}})
+        with pytest.raises(ArtifactError, match="verification seal"):
+            create(ArtifactRegistry(), forged, f"create-{field}")
+
+    # Orchestrator / decepticon cannot forge seal fields via update_draft()
+    registry = committed(initial())
+    artifact = list_artifacts(registry)[0]
+    forged_draft = artifact.draft.model_copy(
+        update={
+            "metadata": {
+                **artifact.draft.metadata,
+                "verified_evidence_hashes": {"proof.http": "forged"},
+            }
+        }
+    )
+    with pytest.raises(ArtifactError, match="verification seal"):
+        update_draft(
+            registry,
+            DraftUpdate(
+                document_uuid=artifact.document_uuid,
+                expected_draft_version=artifact.draft_version,
+                draft=forged_draft,
+            ),
+            ActorContext(actor="parent", role="decepticon"),
+        )
+
+    # Verifier role IS allowed to write seal fields
+    sealed_registry = update_draft(
+        registry,
+        DraftUpdate(
+            document_uuid=artifact.document_uuid,
+            expected_draft_version=artifact.draft_version,
+            draft=forged_draft,
+        ),
+        ActorContext(actor="run:verifier-1", role="finding_verifier"),
+    )
+    sealed_artifact = get_artifact(sealed_registry, artifact.document_uuid)
+    assert sealed_artifact.draft.metadata["verified_evidence_hashes"] == {"proof.http": "forged"}
+    sealed_registry = commit(
+        sealed_registry,
+        CommitRequest(
+            document_uuid=sealed_artifact.document_uuid,
+            expected_revision=sealed_artifact.revision,
+            operation_key="commit-verifier-seal",
+            reason="verifier seal",
+        ),
+        ActorContext(actor="run:verifier-1", role="finding_verifier"),
+    )
+
+    # Reporter editing other metadata silently preserves the verifier's seal fields
+    committed_sealed = get_artifact(sealed_registry, artifact.document_uuid)
+    reporter_draft = committed_sealed.draft.model_copy(
+        update={
+            "metadata": {
+                **committed_sealed.draft.metadata,
+                "verified_evidence_hashes": {"tampered": "nope"},
+                "report_status": "complete",
+            }
+        }
+    )
+    reported_registry = update_draft(
+        sealed_registry,
+        DraftUpdate(
+            document_uuid=committed_sealed.document_uuid,
+            expected_draft_version=committed_sealed.draft_version,
+            draft=reporter_draft,
+        ),
+        ActorContext(actor="run:reporter-1", role="finding_reporter"),
+    )
+    reported_artifact = get_artifact(reported_registry, artifact.document_uuid)
+    assert reported_artifact.draft.metadata["verified_evidence_hashes"] == {"proof.http": "forged"}
+    assert reported_artifact.draft.metadata["report_status"] == "complete"
