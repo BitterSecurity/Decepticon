@@ -85,6 +85,13 @@
 </a>
 </div>
 
+<div align="center">
+  <a href="https://tally.so/r/6DxRLJ?utm_source=github">
+    <img src="https://img.shields.io/badge/Desktop-Join%20Waitlist-30363d?style=for-the-badge" alt="Join the Decepticon Desktop waitlist"/>
+  </a>
+  <p>Decepticon Desktop is coming soon.</p>
+</div>
+
 <br/>
 
 <div align="center">
