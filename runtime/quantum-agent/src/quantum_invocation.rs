@@ -255,7 +255,7 @@ pub enum QuantumInvocationResult {
     },
     Paused {
         run: QuantumRun,
-        checkpoint: QuantumCheckpointReceipt,
+        checkpoint: Box<QuantumCheckpointReceipt>,
     },
     Failed {
         run: QuantumRun,
@@ -281,6 +281,7 @@ pub enum QuantumInvocationError {
     RuntimeAuthorization,
     DurableState,
     GraphResolution,
+    UnsupportedGraphRevision,
 }
 
 impl fmt::Display for QuantumInvocationError {
@@ -295,6 +296,7 @@ impl fmt::Display for QuantumInvocationError {
             Self::RuntimeAuthorization => "quantum runtime authorization is not live",
             Self::DurableState => "quantum durable state transition failed",
             Self::GraphResolution => "quantum graph resolution failed",
+            Self::UnsupportedGraphRevision => "quantum graph revision is not supported",
         })
     }
 }
@@ -344,10 +346,12 @@ impl InvocationOwner for DurableInvocationOwner {
     }
 }
 
+#[cfg(test)]
 struct TestInvocationOwner {
     run: Arc<dyn Fn(QuantumInvocationRequest) -> OwnerFuture + Send + Sync + 'static>,
 }
 
+#[cfg(test)]
 impl InvocationOwner for TestInvocationOwner {
     fn run(
         &self,
@@ -449,6 +453,7 @@ impl QuantumInvoker {
         }
     }
 
+    #[cfg(test)]
     fn shutdown_signal(&self) -> watch::Receiver<Option<WorkServiceShutdownReason>> {
         self.inner.shutdown.subscribe()
     }
@@ -646,7 +651,10 @@ pub(crate) async fn reject_claim(
             .finish()
             .map_err(|_| QuantumInvocationError::DurableState)?
         {
-            InvocationDispatchResolution::Closed(_) => return Ok(()),
+            InvocationDispatchResolution::Closed(run) => {
+                let _closed_revision = run.revision;
+                return Ok(());
+            }
             InvocationDispatchResolution::Claimed(claim) => {
                 if attempt + 1 == AUTHORITY_RETRY_LIMIT {
                     return Err(QuantumInvocationError::DurableState);
@@ -689,7 +697,7 @@ pub(crate) async fn dispatch_claim(
             .map_err(|_| QuantumInvocationError::DurableState)?
         {
             InvocationDispatchResolution::Dispatched { dispatch, saver } => {
-                return Ok((dispatch, saver));
+                return Ok((dispatch, *saver));
             }
             InvocationDispatchResolution::Claimed(claim) => {
                 if retry + 1 == AUTHORITY_RETRY_LIMIT {
@@ -751,7 +759,7 @@ async fn run_durable_owner(
                 ClaimDecision::Claimed(claim) => InvocationLaunch {
                     pending: PreparedInvocationClaim::Fresh {
                         claim,
-                        saver: prepared,
+                        saver: Box::new(prepared),
                     }
                     .into_pending_dispatch(),
                     input: Input::Value(input),
@@ -778,7 +786,7 @@ async fn run_durable_owner(
                 ClaimDecision::Claimed(claim) => InvocationLaunch {
                     pending: PreparedInvocationClaim::Fresh {
                         claim,
-                        saver: prepared,
+                        saver: Box::new(prepared),
                     }
                     .into_pending_dispatch(),
                     input: Input::Value(input),
@@ -948,7 +956,7 @@ pub(crate) async fn durable_request_replay(
             let _ = status.send(QuantumInvocationStatus::Paused);
             QuantumInvocationResult::Paused {
                 run: replay.run.clone(),
-                checkpoint,
+                checkpoint: Box::new(checkpoint),
             }
         }
         (
@@ -1160,7 +1168,7 @@ pub(crate) async fn close_terminal(
             .finish()
             .map_err(|_| QuantumInvocationError::DurableState)?
         {
-            TerminalCommitResolution::Closed(run) => return Ok(run),
+            TerminalCommitResolution::Closed(run) => return Ok(*run),
             TerminalCommitResolution::Active(retry) => {
                 if attempt + 1 == AUTHORITY_RETRY_LIMIT {
                     return Err(QuantumInvocationError::DurableState);
@@ -1338,7 +1346,7 @@ pub(crate) async fn finish_graph_invocation(
                     QuantumInvocationStatus::Completed,
                 ),
                 (DurableGraphOutcome::Interrupted, Some(checkpoint)) => (
-                    TerminalIntent::Paused(checkpoint.receipt().clone()),
+                    TerminalIntent::Paused(Box::new(checkpoint.receipt().clone())),
                     QuantumInvocationStatus::Paused,
                 ),
                 (DurableGraphOutcome::Failed, _) => (
@@ -1365,7 +1373,7 @@ pub(crate) async fn finish_graph_invocation(
                 QuantumInvocationStatus::Completed => QuantumInvocationResult::Completed { run },
                 QuantumInvocationStatus::Paused => QuantumInvocationResult::Paused {
                     run,
-                    checkpoint: receipt.expect("paused seal has checkpoint"),
+                    checkpoint: Box::new(receipt.expect("paused seal has checkpoint")),
                 },
                 QuantumInvocationStatus::Failed { code } => {
                     QuantumInvocationResult::Failed { run, code }

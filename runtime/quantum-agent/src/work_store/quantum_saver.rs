@@ -265,7 +265,7 @@ enum PendingInvocationSealState {
 }
 
 pub(crate) enum SealedQuantumInvocation {
-    Checkpointed(AttestedQuantumAttempt),
+    Checkpointed(Box<AttestedQuantumAttempt>),
     NoCheckpoint(DispatchedAttempt),
 }
 
@@ -444,7 +444,7 @@ impl PreDispatchFailure {
 pub(crate) enum PreparedInvocationClaim {
     Fresh {
         claim: AttemptClaim,
-        saver: PreparedQuantumSaver,
+        saver: Box<PreparedQuantumSaver>,
     },
     Resume(Box<VerifiedResumeAttemptClaim>),
 }
@@ -463,7 +463,7 @@ enum PendingInvocationDispatchState {
         dispatch: Option<DispatchedAttempt>,
         saver: Option<PreparedQuantumSaver>,
     },
-    Resume(PendingVerifiedResumeDispatch),
+    Resume(Box<PendingVerifiedResumeDispatch>),
     Resolved(InvocationDispatchResolution),
     Exhausted,
 }
@@ -472,9 +472,9 @@ pub(crate) enum InvocationDispatchResolution {
     Claimed(PreparedInvocationClaim),
     Dispatched {
         dispatch: DispatchedAttempt,
-        saver: ActiveQuantumSaver,
+        saver: Box<ActiveQuantumSaver>,
     },
-    Closed(QuantumRun),
+    Closed(Box<QuantumRun>),
 }
 
 impl PreparedInvocationClaim {
@@ -482,10 +482,10 @@ impl PreparedInvocationClaim {
         let state = match self {
             Self::Fresh { claim, saver } => PendingInvocationDispatchState::FreshClaimed {
                 dispatch: claim.into_pending_dispatch(),
-                saver: Some(saver),
+                saver: Some(*saver),
             },
             Self::Resume(claim) => {
-                PendingInvocationDispatchState::Resume(claim.into_pending_dispatch())
+                PendingInvocationDispatchState::Resume(Box::new(claim.into_pending_dispatch()))
             }
         };
         PendingInvocationDispatch {
@@ -1310,7 +1310,10 @@ impl WorkStore {
                 let (dispatch, saver) =
                     self.commit_verified_quantum_resume_dispatch(resume).await?;
                 pending.state = PendingInvocationDispatchState::Resolved(
-                    InvocationDispatchResolution::Dispatched { dispatch, saver },
+                    InvocationDispatchResolution::Dispatched {
+                        dispatch,
+                        saver: Box::new(saver),
+                    },
                 );
                 return Ok(());
             }
@@ -1343,7 +1346,7 @@ impl WorkStore {
                         pending.state = PendingInvocationDispatchState::Resolved(
                             InvocationDispatchResolution::Claimed(PreparedInvocationClaim::Fresh {
                                 claim,
-                                saver,
+                                saver: Box::new(saver),
                             }),
                         );
                         return Ok(());
@@ -1356,7 +1359,7 @@ impl WorkStore {
                     }
                     QuantumDispatchResolution::Closed(run) => {
                         pending.state = PendingInvocationDispatchState::Resolved(
-                            InvocationDispatchResolution::Closed(*run),
+                            InvocationDispatchResolution::Closed(run),
                         );
                         return Ok(());
                     }
@@ -1374,10 +1377,13 @@ impl WorkStore {
                     }
                     VerifiedResumeDispatchResolution::Dispatched(resolved) => {
                         let (dispatch, saver) = *resolved;
-                        InvocationDispatchResolution::Dispatched { dispatch, saver }
+                        InvocationDispatchResolution::Dispatched {
+                            dispatch,
+                            saver: Box::new(saver),
+                        }
                     }
                     VerifiedResumeDispatchResolution::Closed(run) => {
-                        InvocationDispatchResolution::Closed(*run)
+                        InvocationDispatchResolution::Closed(run)
                     }
                 });
                 return Ok(());
@@ -1412,8 +1418,9 @@ impl WorkStore {
             }
             _ => return Err(QuantumRunError::StaleCapability),
         };
-        pending.state =
-            PendingInvocationDispatchState::Resolved(InvocationDispatchResolution::Closed(run));
+        pending.state = PendingInvocationDispatchState::Resolved(
+            InvocationDispatchResolution::Closed(Box::new(run)),
+        );
         Ok(())
     }
 
@@ -1442,7 +1449,7 @@ impl WorkStore {
                 PendingInvocationDispatchState::FreshClaimed { mut saver, .. } => {
                     InvocationDispatchResolution::Claimed(PreparedInvocationClaim::Fresh {
                         claim,
-                        saver: saver.take().ok_or(QuantumRunError::StaleCapability)?,
+                        saver: Box::new(saver.take().ok_or(QuantumRunError::StaleCapability)?),
                     })
                 }
                 PendingInvocationDispatchState::Resume(mut resume) => {
@@ -1461,7 +1468,7 @@ impl WorkStore {
                 }
                 _ => return Err(QuantumRunError::StaleCapability),
             },
-            QuantumDispatchResolution::Closed(run) => InvocationDispatchResolution::Closed(*run),
+            QuantumDispatchResolution::Closed(run) => InvocationDispatchResolution::Closed(run),
             QuantumDispatchResolution::Dispatched(_) => {
                 return Err(QuantumRunError::StaleCapability);
             }
@@ -1805,7 +1812,7 @@ impl WorkStore {
             self.advance_quantum_attestation(attestation).await?;
             let sealed = attestation.finish()?;
             pending.state = PendingInvocationSealState::Confirmed(
-                SealedQuantumInvocation::Checkpointed(sealed),
+                SealedQuantumInvocation::Checkpointed(Box::new(sealed)),
             );
         }
         match pending.state {
@@ -1851,7 +1858,7 @@ async fn advance_fresh_invocation_activation(
     pending.state =
         PendingInvocationDispatchState::Resolved(InvocationDispatchResolution::Dispatched {
             dispatch,
-            saver: active,
+            saver: Box::new(active),
         });
     Ok(())
 }

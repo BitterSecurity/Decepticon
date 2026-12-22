@@ -698,7 +698,7 @@ pub(crate) enum TerminalAuthority {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum TerminalIntent {
     Completed,
-    Paused(QuantumCheckpointReceipt),
+    Paused(Box<QuantumCheckpointReceipt>),
     Failed { code: String },
     Cancelled,
     OutcomeUnknown { reason: String },
@@ -707,7 +707,7 @@ pub(crate) enum TerminalIntent {
 #[derive(Debug)]
 pub(crate) enum TerminalCommitResolution {
     Active(TerminalAuthority),
-    Closed(QuantumRun),
+    Closed(Box<QuantumRun>),
 }
 
 #[derive(Debug)]
@@ -2343,6 +2343,54 @@ async fn verify_quantum_run_ledger(
 }
 
 impl WorkStore {
+    pub async fn quantum_run_for_work(&self, work_id: &WorkId) -> RunResult<Option<QuantumRun>> {
+        let mut transaction = self.pool.begin().await?;
+        let row = sqlx::query(
+            "SELECT id, work_id, intent_id, binding_digest, runtime_generation, \
+             checkpoint_thread_id, graph_id, graph_revision_sha256, state, active_attempt_id, \
+             latest_attempt_ordinal, next_event_sequence, resume_checkpoint_namespace, \
+             resume_checkpoint_id, revision, created_at, updated_at \
+             FROM quantum_runs WHERE work_id = ?",
+        )
+        .bind(work_id.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let run = row.as_ref().map(run_from_row).transpose()?;
+        if let Some(run) = &run {
+            verify_quantum_run_ledger(&mut transaction, run).await?;
+        }
+        transaction.commit().await?;
+        Ok(run)
+    }
+
+    pub(crate) async fn quantum_request_expected_revision(
+        &self,
+        run_id: &QuantumRunId,
+        request_id: &RunRequestId,
+    ) -> RunResult<Option<u64>> {
+        let mut transaction = self.pool.begin().await?;
+        let run = load_run(&mut transaction, run_id).await?;
+        verify_quantum_run_ledger(&mut transaction, &run).await?;
+        let sequence: Option<i64> = sqlx::query_scalar(
+            "SELECT e.sequence FROM quantum_run_attempts a \
+             JOIN quantum_run_events e ON e.run_id = a.run_id AND e.attempt_id = a.id \
+             WHERE a.run_id = ? AND a.request_id = ? AND e.kind = 'attempt_claimed'",
+        )
+        .bind(run_id.to_string())
+        .bind(request_id.to_string())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(sequence
+            .map(|sequence| {
+                u64::try_from(sequence)
+                    .ok()
+                    .and_then(|sequence| sequence.checked_sub(1))
+                    .ok_or_else(|| invalid_lifecycle("quantum claim event sequence is invalid"))
+            })
+            .transpose()?)
+    }
+
     pub async fn quantum_run(&self, run_id: &QuantumRunId) -> RunResult<Option<QuantumRun>> {
         let row = sqlx::query(
             "SELECT id, work_id, intent_id, binding_digest, runtime_generation, \
@@ -3218,7 +3266,7 @@ impl WorkStore {
                                 &checkpoint.checkpoint_id,
                             )
                             .await?;
-                            if stored != *checkpoint || stored.attempt_id != dispatch.attempt_id {
+                            if stored != **checkpoint || stored.attempt_id != dispatch.attempt_id {
                                 return Err(QuantumRunError::CheckpointConflict);
                             }
                             (
@@ -3303,7 +3351,8 @@ impl WorkStore {
             )));
         }
         pending.take_pending()?;
-        pending.state = PendingTerminalState::Resolved(TerminalCommitResolution::Closed(updated));
+        pending.state =
+            PendingTerminalState::Resolved(TerminalCommitResolution::Closed(Box::new(updated)));
         Ok(())
     }
 
@@ -3395,7 +3444,7 @@ impl WorkStore {
                     &checkpoint.checkpoint_id,
                 )
                 .await?;
-                if stored != *checkpoint
+                if stored != **checkpoint
                     || stored.attempt_id != *attempt_id
                     || run.resume_checkpoint.as_ref()
                         != Some(&(
@@ -3444,7 +3493,7 @@ impl WorkStore {
         transaction.commit().await?;
         let (authority, _) = pending.take_pending()?;
         pending.state = PendingTerminalState::Resolved(if closed {
-            TerminalCommitResolution::Closed(run)
+            TerminalCommitResolution::Closed(Box::new(run))
         } else {
             TerminalCommitResolution::Active(authority)
         });
@@ -4149,7 +4198,7 @@ pub(crate) mod tests {
         let mut pending = authority.prepare_terminal(intent)?;
         store.commit_quantum_terminal(&mut pending).await?;
         match pending.finish()? {
-            TerminalCommitResolution::Closed(run) => Ok(run),
+            TerminalCommitResolution::Closed(run) => Ok(*run),
             TerminalCommitResolution::Active(_) => Err(QuantumRunError::StaleCapability),
         }
     }
@@ -4494,7 +4543,11 @@ pub(crate) mod tests {
                 .await
                 .unwrap(),
         );
-        let mut pending = PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch();
+        let mut pending = PreparedInvocationClaim::Fresh {
+            claim,
+            saver: Box::new(saver),
+        }
+        .into_pending_dispatch();
         let observer = WorkStore::open(fixture._home.path()).await.unwrap();
         let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
         let mut commit = Box::pin(fixture.store.commit_invocation_dispatch(&mut pending));
@@ -4600,7 +4653,11 @@ pub(crate) mod tests {
                 .await
                 .unwrap(),
         );
-        let mut pending = PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch();
+        let mut pending = PreparedInvocationClaim::Fresh {
+            claim,
+            saver: Box::new(saver),
+        }
+        .into_pending_dispatch();
         let observer = WorkStore::open(fixture._home.path()).await.unwrap();
         let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
         let mut commit =
@@ -4668,7 +4725,11 @@ pub(crate) mod tests {
                 .await
                 .unwrap(),
         );
-        let mut pending = PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch();
+        let mut pending = PreparedInvocationClaim::Fresh {
+            claim,
+            saver: Box::new(saver),
+        }
+        .into_pending_dispatch();
         let observer = WorkStore::open(fixture._home.path()).await.unwrap();
         let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
         let mut commit = Box::pin(fixture.store.commit_invocation_dispatch(&mut pending));
@@ -5084,7 +5145,11 @@ pub(crate) mod tests {
             .arm_quantum_ack_loss(super::super::QuantumAckLoss::Dispatch);
         let (dispatch, active) = dispatch_claim(
             &primary_fixture.store,
-            PreparedInvocationClaim::Fresh { claim, saver }.into_pending_dispatch(),
+            PreparedInvocationClaim::Fresh {
+                claim,
+                saver: Box::new(saver),
+            }
+            .into_pending_dispatch(),
         )
         .await
         .unwrap();
@@ -5198,7 +5263,7 @@ pub(crate) mod tests {
             &reject_fixture.store,
             PreparedInvocationClaim::Fresh {
                 claim: reject,
-                saver: reject_saver,
+                saver: Box::new(reject_saver),
             }
             .into_pending_dispatch(),
             PreDispatchFailure::GraphResolution,
@@ -5271,7 +5336,7 @@ pub(crate) mod tests {
                 &dispatch_fixture.store,
                 PreparedInvocationClaim::Fresh {
                     claim: dispatch_claimed,
-                    saver: dispatch_saver,
+                    saver: Box::new(dispatch_saver),
                 }
                 .into_pending_dispatch(),
             ))
@@ -5301,7 +5366,7 @@ pub(crate) mod tests {
                 &reject_fixture.store,
                 PreparedInvocationClaim::Fresh {
                     claim: reject_claimed,
-                    saver: reject_saver,
+                    saver: Box::new(reject_saver),
                 }
                 .into_pending_dispatch(),
                 PreDispatchFailure::GraphResolution,
@@ -5379,7 +5444,9 @@ pub(crate) mod tests {
         let (dispatch, checkpoint) =
             attest_root_checkpoint(&fixture, &run, active, dispatch, "pause-1", 2).await;
         let mut pending = TerminalAuthority::Running(dispatch)
-            .prepare_terminal(TerminalIntent::Paused(checkpoint.receipt().clone()))
+            .prepare_terminal(TerminalIntent::Paused(Box::new(
+                checkpoint.receipt().clone(),
+            )))
             .unwrap();
         let observer = WorkStore::open(fixture._home.path()).await.unwrap();
         let (commit_entered, release_commit) = block_next_commit(&fixture.store).await;
@@ -5949,7 +6016,7 @@ pub(crate) mod tests {
         let paused = commit_terminal(
             &fixture.store,
             TerminalAuthority::Running(dispatch),
-            TerminalIntent::Paused(receipt.clone()),
+            TerminalIntent::Paused(Box::new(receipt.clone())),
         )
         .await
         .unwrap();
@@ -6043,7 +6110,7 @@ pub(crate) mod tests {
         let paused = commit_terminal(
             &fixture.store,
             TerminalAuthority::Running(dispatch),
-            TerminalIntent::Paused(receipt.clone()),
+            TerminalIntent::Paused(Box::new(receipt.clone())),
         )
         .await
         .unwrap();
@@ -6954,7 +7021,7 @@ pub(crate) mod tests {
         let paused = commit_terminal(
             &fixture.store,
             TerminalAuthority::Running(dispatch),
-            TerminalIntent::Paused(attested.receipt().clone()),
+            TerminalIntent::Paused(Box::new(attested.receipt().clone())),
         )
         .await
         .unwrap();
@@ -7040,7 +7107,7 @@ pub(crate) mod tests {
         let paused = commit_terminal(
             &fixture.store,
             TerminalAuthority::Running(dispatch),
-            TerminalIntent::Paused(first.receipt().clone()),
+            TerminalIntent::Paused(Box::new(first.receipt().clone())),
         )
         .await
         .unwrap();
@@ -7135,7 +7202,7 @@ pub(crate) mod tests {
         let paused_again = commit_terminal(
             &fixture.store,
             TerminalAuthority::Running(resume_dispatch),
-            TerminalIntent::Paused(second.receipt().clone()),
+            TerminalIntent::Paused(Box::new(second.receipt().clone())),
         )
         .await
         .unwrap();
@@ -8177,7 +8244,7 @@ pub(crate) mod tests {
         let paused = commit_terminal(
             &fixture.store,
             TerminalAuthority::Running(dispatch),
-            TerminalIntent::Paused(receipt.clone()),
+            TerminalIntent::Paused(Box::new(receipt.clone())),
         )
         .await
         .unwrap();

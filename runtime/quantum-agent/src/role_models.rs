@@ -266,6 +266,23 @@ fn oauth_file_exists(path: &str) -> bool {
 }
 
 impl RoleModelCatalog {
+    pub fn selector_env_names(&self) -> Vec<String> {
+        let mut names = vec![
+            "DECEPTICON_FORCED_MODEL".into(),
+            "DECEPTICON_DESKTOP_MODEL".into(),
+            "DECEPTICON_QUANTUM_MODEL".into(),
+            "DECEPTICON_MODEL_PROFILE".into(),
+            "DECEPTICON_AUTH_PRIORITY".into(),
+        ];
+        names.extend(self.catalog.roles.keys().map(|role| {
+            format!(
+                "DECEPTICON_MODEL_{}",
+                role.to_ascii_uppercase().replace('-', "_")
+            )
+        }));
+        names
+    }
+
     pub fn builtin() -> Self {
         Self {
             catalog: serde_json::from_str(include_str!("../role_model_catalog.json"))
