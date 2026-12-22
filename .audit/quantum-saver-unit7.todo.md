@@ -18,7 +18,8 @@
   Windows close/reopen lifecycle before production code.
 - [x] RED: commit failing tests for the chosen boundary.
 - [x] GREEN: implement the smallest complete durable-saver unit.
-- [ ] Qualify: Linux and native Windows reopen, restart, mismatch, corruption, and process-boundary gates.
+- [ ] Qualify: Linux full-package, focused recovery, migration, corruption, and independent code
+  review gates passed at `f0969409`; native Windows qualification remains in progress.
 - [ ] Publish: Entire trail, ready PR, protected merge, generated changelog PR, and safe worktree cleanup.
 
-Next: run broader Linux gates, independent code review, and native Windows qualification before publication.
+Next: complete native Windows qualification, then publish through Entire and the protected PR flow.

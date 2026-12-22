@@ -15,5 +15,8 @@ Confirmed mechanisms at `c26ce3a8`:
 - `register_put` overwrites `PendingPut` and `Committed` states instead of rejecting re-put.
 - The Resume wrapper consumes the recovery capability before dispatch and activation succeed.
 
-Focused result after `ae2adbdb`: 34/34 `work_store::quantum_run::tests::` passed on Linux.
-Independent code review, broader gates, and native Windows qualification remain required before PR publication.
+Historical focused result after `ae2adbdb`: 34/34 `work_store::quantum_run::tests::` passed on Linux.
+Later commit-recovery and legacy-API corrections increased the exact final focused surface to 37/37.
+At `f0969409`, the full Linux package passed with 542 library tests, 16 declared ignores, and no
+failed target; all-target Clippy, formatting, diff checks, and independent correctness review also
+passed. Native Windows qualification remains required before PR publication.
