@@ -514,6 +514,68 @@ mod tests {
         assert_eq!(starts.load(Ordering::SeqCst), 1);
     }
 
+    #[tokio::test]
+    async fn owner_panic_and_abort_fire_shutdown_and_make_invoker_unavailable() {
+        for abort in [false, true] {
+            let invoker = QuantumInvoker::new_for_test(Arc::new(move |_request| {
+                if abort {
+                    Box::pin(std::future::pending())
+                } else {
+                    Box::pin(async { panic!("owner panic") })
+                }
+            }));
+            let mut shutdown = invoker.shutdown_signal();
+            let request = QuantumInvocationRequest {
+                run_id: QuantumRunId::new(),
+                expected_revision: 1,
+                request_id: RunRequestId::new(),
+                operation: QuantumInvocationOperation::Start {
+                    input: json!({"messages": ["hello"]}),
+                },
+            };
+            let invocation = invoker.invoke(request.clone()).unwrap();
+            if abort {
+                invoker.abort_owner(&request.run_id, &request.request_id);
+            }
+            shutdown.changed().await.unwrap();
+            assert!(*shutdown.borrow());
+            assert!(matches!(
+                invocation.wait().await,
+                Err(QuantumInvocationError::InvokerUnavailable)
+            ));
+            assert!(matches!(
+                invoker.invoke(QuantumInvocationRequest {
+                    request_id: RunRequestId::new(),
+                    ..request
+                }),
+                Err(QuantumInvocationError::InvokerUnavailable)
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn process_registry_retains_the_owner_supervisor_handle() {
+        let invoker = QuantumInvoker::new_for_test(Arc::new(|_request| {
+            Box::pin(std::future::pending())
+        }));
+        let request = QuantumInvocationRequest {
+            run_id: QuantumRunId::new(),
+            expected_revision: 1,
+            request_id: RunRequestId::new(),
+            operation: QuantumInvocationOperation::Start {
+                input: json!({"messages": ["hello"]}),
+            },
+        };
+        drop(invoker.invoke(request.clone()).unwrap());
+        let registry = invoker.inner.registry.lock().unwrap();
+        let entry = registry
+            .entries
+            .get(&(request.run_id, request.request_id))
+            .unwrap();
+        let supervisor = entry.supervisor.lock().unwrap();
+        assert!(supervisor.as_ref().is_some_and(|handle| !handle.is_finished()));
+    }
+
     #[test]
     fn invoke_without_tokio_runtime_leaves_no_ghost_registry_owner() {
         let starts = Arc::new(AtomicUsize::new(0));
