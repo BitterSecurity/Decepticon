@@ -112,6 +112,7 @@ def write_atif_trajectory(
     session_id: str | None,
     metrics: RunMetrics,
     system_prompt: str | None = None,
+    agent_name: str = AGENT_NAME,
 ) -> Path:
     source_messages = (
         [SystemMessage(content=system_prompt), *messages] if system_prompt else messages
@@ -120,7 +121,7 @@ def write_atif_trajectory(
     trajectory = Trajectory(
         session_id=session_id,
         agent=Agent(
-            name=AGENT_NAME,
+            name=agent_name,
             version=__version__,
             model_name=model_name,
             tool_definitions=_tool_definitions(),
