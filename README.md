@@ -10,6 +10,50 @@
     <img src="https://img.shields.io/badge/Language-한국어-red?style=for-the-badge" alt="한국어"/>
   </picture>
 </a>
+<a href="https://zdoc.app/de/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge" alt="Deutsch"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/es/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Español-D97706?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Español-D97706?style=for-the-badge" alt="Español"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/fr/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Français-0055A4?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Français-0055A4?style=for-the-badge" alt="Français"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/ja/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-日本語-BC002D?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-日本語-BC002D?style=for-the-badge" alt="日本語"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/pt/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Português-00843D?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Português-00843D?style=for-the-badge" alt="Português"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/ru/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Русский-3B6EA5?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Русский-3B6EA5?style=for-the-badge" alt="Русский"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/zh/BitterSecurity/Decepticon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-简体中文-C8102E?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-简体中文-C8102E?style=for-the-badge" alt="简体中文"/>
+  </picture>
+</a>
+<br/>
+<sub><i>Deutsch, Español, Français, 日本語, Português, Русский, and 简体中文 are externally hosted, auto-translated versions.</i></sub>
 
 <div align="center">
   <img src="assets/logo_banner.png" alt="Decepticon Logo">
