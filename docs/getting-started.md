@@ -19,6 +19,11 @@ That's it. Everything else runs inside containers.
 
 ## Install
 
+> **Windows:** If SmartScreen warns you or Microsoft Defender flags a file or
+> script, stop and record the exact message and filename. Keep protections
+> enabled and leave quarantined files in place. See the
+> [Windows warning and verification guide](setup-guide.md#windows-security-warnings-inspect-before-running).
+
 Download and read the installer, then run the reviewed file:
 
 ```bash
@@ -29,6 +34,26 @@ bash /tmp/decepticon-install.sh
 
 This installs the `decepticon` CLI to your system. The shortcut
 `curl -fsSL https://decepticon.red/install | bash` skips that review.
+
+### Windows (PowerShell, native)
+
+Download and inspect the installer before running it:
+
+```powershell
+$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
+Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
+$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
+$installerSource
+```
+
+After reviewing the displayed script, keep the same PowerShell session open
+and run that same reviewed script text:
+
+```powershell
+& ([scriptblock]::Create($installerSource))
+decepticon onboard
+decepticon
+```
 
 ---
 
