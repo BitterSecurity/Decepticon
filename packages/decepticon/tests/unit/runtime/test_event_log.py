@@ -7,6 +7,8 @@ import json
 import time
 from pathlib import Path
 
+import pytest
+
 from decepticon.runtime.event_log import (
     EngagementEvent,
     EventLog,
@@ -154,3 +156,17 @@ def test_for_workspace_defaults_engagement_id_to_empty(tmp_path: Path) -> None:
     log = EventLog.for_workspace(tmp_path)
     assert log.engagement_id == ""
     assert log.path == tmp_path / "events.jsonl"
+
+
+def test_append_refuses_symlinked_event_log(tmp_path: Path) -> None:
+    target = tmp_path / "outside.txt"
+    target.write_text("keep\n", encoding="utf-8")
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "events.jsonl").symlink_to(target)
+
+    log = EventLog.for_workspace(workspace, "eng-symlink")
+    with pytest.raises(OSError):
+        log.append(EventType.ENGAGEMENT_START, {"name": "demo"})
+
+    assert target.read_text(encoding="utf-8") == "keep\n"
