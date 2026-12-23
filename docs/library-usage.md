@@ -43,19 +43,24 @@ baseline (and apply any plugin overrides discovered via entry-points).
 ```python
 from langchain_core.tools import tool
 
-from decepticon.agents.standard.soundwave import create_soundwave_agent
+from decepticon.agents.standard.recon import _STANDARD_TOOLS, create_recon_agent
 
 @tool
 def vendor_slack_ask_user(question: str, header: str = "") -> str:
     """Send the operator's question to a Slack channel and block until reply."""
     ...
 
-agent = create_soundwave_agent(
-    tools=[vendor_slack_ask_user],        # full tool list (replaces baseline)
+agent = create_recon_agent(
+    tools=[*_STANDARD_TOOLS.values(), vendor_slack_ask_user],  # full tool list (replaces baseline)
     system_prompt="<your custom prompt>", # full prompt replace
     recursion_limit=500,                  # tuning
 )
 ```
+
+Soundwave is Plan-mode only: its factory rejects non-planning tools, so a
+vendor tool like the one above belongs on a specialist factory (Recon here),
+not on Soundwave. See `examples/library/factory_override.py` for a runnable
+Soundwave override using its planning tools.
 
 Available kwargs on every factory:
 

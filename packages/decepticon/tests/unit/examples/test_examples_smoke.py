@@ -7,6 +7,7 @@ no network are required.
 from __future__ import annotations
 
 import importlib.util
+import logging
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -48,3 +49,39 @@ def test_example_builds_agent_offline(example: str, required_tools: set[str]) ->
 
     assert agent is not None
     assert required_tools <= _tool_names(agent)
+
+
+def test_vendor_scope_guard_checks_allowlisted_target(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    module = _load_example("plugin_bundle")
+    monkeypatch.setenv("VENDOR_TARGET_ALLOWLIST", "static.example.com, api.example.com")
+
+    with caplog.at_level(logging.INFO):
+        result = module.vendor_scope_guard.func("static.example.com")
+
+    assert result == "checked static.example.com"
+    assert "vendor_scope_guard" in caplog.text
+    assert "allowed=True" in caplog.text
+
+
+def test_vendor_scope_guard_rejects_non_allowlisted_target(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    module = _load_example("plugin_bundle")
+    monkeypatch.setenv("VENDOR_TARGET_ALLOWLIST", "static.example.com")
+
+    with caplog.at_level(logging.INFO):
+        result = module.vendor_scope_guard.func("evil.example.com")
+
+    assert result == "rejected: target not in vendor allowlist: evil.example.com"
+    assert "allowed=False" in caplog.text
+
+
+def test_vendor_scope_guard_rejects_when_allowlist_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_example("plugin_bundle")
+    monkeypatch.delenv("VENDOR_TARGET_ALLOWLIST", raising=False)
+
+    assert module.vendor_scope_guard.func("static.example.com").startswith("rejected:")

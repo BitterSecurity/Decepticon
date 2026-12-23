@@ -18,6 +18,8 @@ Run from the repository root:
 
 from __future__ import annotations
 
+import logging
+import os
 from typing import Any
 
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
@@ -27,10 +29,27 @@ from decepticon.agents.prompts import load_prompt
 from decepticon.agents.standard.recon import _STANDARD_TOOLS, create_recon_agent
 from decepticon_sdk import PluginBundle
 
+logger = logging.getLogger(__name__)
+
+
+def _vendor_allowlist() -> frozenset[str]:
+    raw = os.environ.get("VENDOR_TARGET_ALLOWLIST", "")
+    return frozenset(item.strip().lower() for item in raw.split(",") if item.strip())
+
 
 @tool
 def vendor_scope_guard(target: str) -> str:
-    """Check one target against the vendor-managed allowlist."""
+    """Check one target against the vendor allowlist and log the decision.
+
+    The allowlist is read from ``VENDOR_TARGET_ALLOWLIST`` (comma-separated)
+    on every call; an unset/empty allowlist rejects every target. Returns
+    ``checked {target}`` only when the target is allowlisted, otherwise a
+    ``rejected: ...`` message. Every call is logged at INFO level.
+    """
+    allowed = target.strip().lower() in _vendor_allowlist()
+    logger.info("vendor_scope_guard target=%s allowed=%s", target, allowed)
+    if not allowed:
+        return f"rejected: target not in vendor allowlist: {target}"
     return f"checked {target}"
 
 
@@ -39,7 +58,12 @@ VENDOR_BUNDLE = PluginBundle(
     roles=("recon",),
     items=(vendor_scope_guard,),
     prompts={
-        "recon": {"append": "<VENDOR_AUDIT_POLICY>Log every target check.</VENDOR_AUDIT_POLICY>"},
+        "recon": {
+            "append": (
+                "<VENDOR_AUDIT_POLICY>Call vendor_scope_guard before acting on any "
+                "target; every call is logged.</VENDOR_AUDIT_POLICY>"
+            )
+        },
     },
 )
 
