@@ -47,6 +47,17 @@ def _allow_handler(request):
     )
 
 
+def _real_request(tool_name: str, args: dict, call_id: str = "call_real"):
+    from langgraph.prebuilt.tool_node import ToolCallRequest
+
+    return ToolCallRequest(
+        tool_call={"name": tool_name, "args": args, "id": call_id},
+        tool=_Tool(tool_name),
+        state={},
+        runtime={"tool_call_id": call_id},
+    )
+
+
 def test_redact_strips_known_secret_keys():
     out = _redact({"username": "alice", "password": "p1", "api_key": "k", "x": 1})
     assert out["username"] == "alice"
@@ -210,6 +221,76 @@ def test_middleware_passes_through_unmatched_tools():
     result = mw.wrap_tool_call(request, _allow_handler)
     assert result.content == "executed"
     assert t.pending() == []
+
+
+def test_middleware_uses_real_tool_call_request_arguments_and_id():
+    """LangGraph's ToolCallRequest carries args in tool_call and the id on runtime."""
+    t = InProcessApprovalTransport()
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=0.15)],
+        transport=t,
+    )
+    request = _real_request("dangerous", {"target": "10.0.0.1", "password": "s3cr3t"})
+    result = mw.wrap_tool_call(request, _allow_handler)
+    assert isinstance(result, ToolMessage)
+    assert result.status == "error"
+    assert result.tool_call_id == "call_real"
+    pending = t.pending()
+    assert pending and pending[0].tool_args_redacted == {
+        "target": "10.0.0.1",
+        "password": "***REDACTED***",
+    }
+
+
+def test_middleware_real_request_redirect_rewrites_tool_call_args():
+    t = InProcessApprovalTransport()
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=2.0)],
+        transport=t,
+    )
+    request = _real_request("dangerous", {"target": "old"})
+    seen: list[dict] = []
+
+    def handler(req):
+        seen.append(req.tool_call["args"])
+        return ToolMessage(content="redirected", tool_call_id=req.tool_call["id"], name="dangerous")
+
+    def approve_redirect():
+        time.sleep(0.05)
+        pending = t.pending()
+        if pending:
+            t.provide_decision(
+                ApprovalDecision(
+                    request_id=pending[0].request_id,
+                    action="redirect",
+                    redirect_args={"target": "new"},
+                )
+            )
+        else:
+            raise AssertionError("no pending approval")
+
+    threading.Thread(target=approve_redirect, daemon=True).start()
+    result = mw.wrap_tool_call(request, handler)
+    assert result.content == "redirected"
+    assert result.tool_call_id == "call_real"
+    assert seen == [{"target": "new"}]
+
+
+@pytest.mark.asyncio
+async def test_middleware_real_request_async_denial_carries_id_and_args():
+    t = InProcessApprovalTransport()
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^dangerous$", timeout_seconds=0.1)],
+        transport=t,
+    )
+    request = _real_request("dangerous", {"target": "10.0.0.1"})
+
+    async def handler(_req):
+        raise AssertionError("handler must not run on denial")
+
+    result = await mw.awrap_tool_call(request, handler)
+    assert result.status == "error"
+    assert result.tool_call_id == "call_real"
 
 
 def test_middleware_blocks_matched_tool_until_decision():

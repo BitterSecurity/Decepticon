@@ -33,7 +33,9 @@ agent's role as `agent_name`.
 
 With `transport=None`, the middleware resolves a transport **per
 request** from `state["workspace_path"]` (falling back to
-`DECEPTICON_WORKSPACE_PATH`, then `/workspace`). The resolved transport is
+`DECEPTICON_WORKSPACE_PATH`, then `/workspace`). The request's
+`engagement_name` state also takes precedence over the build-time
+`DECEPTICON_ENGAGEMENT_ID` fallback. The resolved transport is
 a [`FileBackedApprovalTransport`](#transports) writing
 `<workspace>/approvals/requests.jsonl` and
 `<workspace>/approvals/decisions.jsonl` — a contract shared with the web
