@@ -77,19 +77,18 @@ ROLES_GROUP = "decepticon.roles"  # Spec §7.2 Principle 4 — custom agent role
 
 PLUGINS_ENV_VAR = "DECEPTICON_PLUGINS"
 DEFAULT_BUNDLES: frozenset[str] = frozenset({"standard"})
-_WILDCARD: frozenset[str] = frozenset()  # empty frozenset sentinel — "all"
+_WILDCARD: frozenset[str] = frozenset({"*"})  # explicit wildcard sentinel — "all"
 
 
 def _normalize_bundles_value(value: Any) -> frozenset[str] | None:
     """Convert a config-file value to a bundles frozenset.
 
     Accepts ``"*"`` (wildcard sentinel), ``["*"]``, comma-separated string,
-    or list/tuple of strings. Returns None if the shape is invalid so the
-    caller can fall through to the next tier rather than silently
-    accepting garbage.
+    or list/tuple of strings. An explicit empty string/list stays an empty
+    allowlist rather than becoming a wildcard. Returns None if the shape is
+    invalid so the caller can fall through to the next tier rather than
+    silently accepting garbage.
     """
-    if value == "*" or value == ["*"]:
-        return _WILDCARD
     if isinstance(value, str):
         return frozenset(name.strip() for name in value.split(",") if name.strip())
     if isinstance(value, (list, tuple)):
@@ -169,7 +168,7 @@ def is_bundle_enabled(bundle: str | None) -> bool:
     - Otherwise: True iff ``bundle`` is in the active allowlist.
     """
     enabled = _enabled_bundles()
-    if not enabled:
+    if "*" in enabled:
         return True
     if bundle is None:
         return True
