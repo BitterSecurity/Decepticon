@@ -30,6 +30,7 @@ def test_complete_finding_populates_all_fields() -> None:
         technique="T1190",
         summary="Boolean-based SQL injection in the login POST handler allows auth bypass.",
         evidence_refs=["evidence/login-request.txt", "evidence/login-response.txt"],
+        verification_status="verified",
     )
 
     brief = build_remediation_brief(graph, finding.id)
@@ -42,6 +43,10 @@ def test_complete_finding_populates_all_fields() -> None:
     assert brief["priority"] == "immediate"
     assert "record_finding_retest" in brief["verify_instructions"]
     assert finding.id in brief["verify_instructions"]
+    assert "authorization" in brief["verify_instructions"]
+    assert "scope" in brief["verify_instructions"]
+    assert brief["verification_status"] == "verified"
+    assert brief["evidence_status"] == "verified"
     assert brief["evidence_refs"] == ["evidence/login-request.txt", "evidence/login-response.txt"]
     assert brief["unknowns"] == []
 
@@ -61,6 +66,9 @@ def test_missing_evidence_fields_become_explicit_unknowns(
     assert "what_was_exploited" in brief["unknowns"]
     assert "evidence_refs" in brief["unknowns"]
     assert "technique" in brief["unknowns"]
+    assert brief["verification_status"] == "unknown"
+    assert brief["evidence_status"] == "unverified"
+    assert "verification_status" in brief["unknowns"]
     assert all(
         value not in ("", None)
         for key, value in brief.items()
@@ -111,6 +119,49 @@ def test_linked_vulnerability_enriches_missing_finding_fields() -> None:
     assert brief["what_was_exploited"] == "Reflected XSS in search"
     assert any("PowerShell" in item for item in brief["recommended_mitigations"])
     assert "severity" not in brief["unknowns"]
+
+
+def test_mixed_techniques_report_unsupported_technique_in_unknowns() -> None:
+    graph, finding = _graph_with_finding(
+        "Mixed technique exploit",
+        severity="high",
+        technique=["T1190", "T9999"],
+        summary="Exploit mapped to one templated and one untemplated technique.",
+        evidence_refs="evidence/mixed.txt",
+        verification_status="verified",
+    )
+
+    brief = build_remediation_brief(graph, finding.id)
+
+    assert any("mitigation_template" in item and "T9999" in item for item in brief["unknowns"])
+    assert not any("T1190" in item for item in brief["unknowns"])
+    assert any("vendor patch" in item for item in brief["recommended_mitigations"])
+
+
+def test_unrelated_linked_node_is_ignored() -> None:
+    graph = KnowledgeGraph()
+    host = Node.make(
+        NodeKind.HOST,
+        "unrelated-host",
+        severity="critical",
+        mitre=["T1059.001"],
+        summary="Host summary that must not enrich the brief.",
+    )
+    finding = Node.make(
+        NodeKind.FINDING,
+        "Bare finding linked to a host",
+        key="FIND-003",
+        verification_status="verified",
+    )
+    graph.upsert_node(host)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, host.id, EdgeKind.VALIDATES))
+
+    brief = build_remediation_brief(graph, finding.id)
+
+    assert brief["severity"] == "unknown"
+    assert "technique" in brief["unknowns"]
+    assert not any("PowerShell" in item for item in brief["recommended_mitigations"])
 
 
 def test_unknown_finding_returns_structured_error_without_exception(

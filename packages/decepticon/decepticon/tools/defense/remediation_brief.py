@@ -99,7 +99,9 @@ _PRIORITY_BY_SEVERITY: dict[Severity, str] = {
 def _prop_sources(graph: KnowledgeGraph, finding: Node) -> Iterator[dict[str, Any]]:
     yield finding.props
     for edge, neighbor in graph.neighbors(finding.id, direction="out"):
-        if edge.kind in (EdgeKind.VALIDATES, EdgeKind.MAPS_TO):
+        if edge.kind in (EdgeKind.VALIDATES, EdgeKind.MAPS_TO) and (
+            neighbor.kind == NodeKind.VULNERABILITY
+        ):
             yield neighbor.props
 
 
@@ -108,6 +110,7 @@ def _linked_nodes(graph: KnowledgeGraph, finding: Node) -> list[Node]:
         neighbor
         for edge, neighbor in graph.neighbors(finding.id, direction="out")
         if edge.kind in (EdgeKind.VALIDATES, EdgeKind.MAPS_TO)
+        and neighbor.kind == NodeKind.VULNERABILITY
     ]
 
 
@@ -230,11 +233,20 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
     if not evidence_refs:
         unknowns.append("evidence_refs")
 
+    raw_status = finding.props.get("verification_status")
+    verification_status = raw_status if raw_status == "verified" else "unknown"
+    if verification_status != "verified":
+        unknowns.append("verification_status")
+    evidence_status = (
+        "verified" if verification_status == "verified" and evidence_refs else "unverified"
+    )
+
     mitigations: list[str] = []
     for technique in techniques:
         mitigations.extend(_MITIGATION_TEMPLATES.get(technique, []))
-    if techniques and not any(t in _MITIGATION_TEMPLATES for t in techniques):
-        unknowns.append(f"mitigation_template: no template for {', '.join(techniques)}")
+    for technique in techniques:
+        if technique not in _MITIGATION_TEMPLATES:
+            unknowns.append(f"mitigation_template: no template for {technique}")
     if not mitigations:
         mitigations = list(_SEVERITY_MITIGATIONS.get(severity_text, _GENERIC_MITIGATIONS))
 
@@ -245,7 +257,10 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
         priority = _PRIORITY_BY_SEVERITY[severity]
 
     verify_instructions = (
-        "Re-run the same exploit vector against the affected target, then record the result with "
+        "Only re-run the exploit vector if the retest is within the confirmed RoE scope "
+        "and you have explicit operator authorization for it; otherwise verify by "
+        "configuration or log review instead of re-exploiting. When authorized, re-run "
+        "the same exploit vector against the affected target, then record the result with "
         f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={finding.id!r}). "
         "Use verdict 'fixed' only with a comparable environment, a working negative control, "
         "and evidence; otherwise record 'reproduced' or 'inconclusive'."
@@ -260,6 +275,8 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
         "priority": priority,
         "verify_instructions": verify_instructions,
         "evidence_refs": evidence_refs,
+        "verification_status": verification_status,
+        "evidence_status": evidence_status,
         "unknowns": _dedupe(unknowns),
     }
 
@@ -271,7 +288,11 @@ def remediation_brief(finding_id: str) -> str:
     Reads the ``FINDING`` node (and linked vulnerability details) and returns
     deterministic fields: ``finding_id``, ``title``, ``severity``,
     ``what_was_exploited``, ``recommended_mitigations``, ``priority``,
-    ``verify_instructions``, ``evidence_refs`` and ``unknowns``.
+    ``verify_instructions``, ``evidence_refs``, ``verification_status``,
+    ``evidence_status`` and ``unknowns``. Only linked ``VULNERABILITY``
+    nodes enrich the brief; unverified findings are marked
+    ``evidence_status="unverified"`` so generic template advice is
+    distinguishable from advice backed by verified evidence.
 
     Missing fields are returned as explicit ``unknown`` values (or empty
     ``evidence_refs``) and named in ``unknowns`` — the brief never invents
