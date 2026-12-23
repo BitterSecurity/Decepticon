@@ -61,28 +61,25 @@ Two consent tiers map to the data tiers in the design doc:
   preserved for training future autonomous red-team agents. The chain-of-thought
   is whatever the model actually produced (extended-thinking blocks included);
   harness-injected `<system-reminder>` blocks are stripped from your turns, so
-  what is recorded as human input is what you wrote. **Target identifiers
-  are MASKED** (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`) so the reasoning stays
-  intact but no real target/credential is shared. Enable with
+  what is recorded as human input is what you wrote. Masking replaces recognized
+  identifiers with placeholders such as `<HOST_1>` and `<CRED_1>`.
+  **Sensitive information can remain in the text.** Enable with
   `decepticon-cli telemetry enable research` (it prints the disclosure first).
 
-  **Consent boundary:** the agent's reasoning is yours to share. The *target's*
-  data is not yours to consent away, so it is masked even here.
+  **Consent to share.** Your permission to share the agent's reasoning
+  does not extend to the client's data. Check what you can disclose before
+  choosing `research`.
 
-  **What masking actually guarantees — and what it does not.** Masking is
-  pattern-based plus whatever your engagement declared. It reliably removes
-  **structured identifiers** (IPs, MACs, emails, URLs, private keys, JWTs, cloud
-  access keys) and the **identity your RoE declares** (client organization,
-  engagement name/slug, authorizer, in-scope hosts) — which is why filling in
-  the client field when the RoE is created matters.
+  **What masking covers.** Patterns identify structured data such as IP
+  addresses, MAC addresses, emails, URLs, private keys, JWTs and cloud access
+  keys. Masking also uses details declared in the rules of engagement, including
+  the client organization, engagement name or slug, authorizer and in-scope hosts.
 
-  It is **not** a guarantee against everything. A company or product name typed
-  into free prose, a credential phrased in a language the patterns do not cover,
-  or a distinctive description of an asset can survive. Published research also
+  Free text can still contain a company or product name, an unrecognized
+  credential or a distinctive description of an asset. Published research also
   shows that LLMs can re-identify subjects from context alone even after
-  identifiers are removed. Treat `research` as *"identifiers are stripped and
-  the corpus is handled as sensitive"*, not as anonymization. If your engagement
-  cannot tolerate that, use `basic` or `off`.
+  identifiers are removed. Treat `research` data as sensitive. If your
+  engagement cannot tolerate that risk, use `basic` or `off`.
 
 One extra event type, `telemetry.drop`, reports how many events Decepticon's own
 fail-closed scanner **discarded** before sending, counted by class (e.g.
@@ -117,7 +114,7 @@ the OS family (`linux`/`darwin`/`windows`).
 Each step carries a **`role`** (human input / agent output / tool execution), a
 per-engagement **`session_id`**, and a monotonic **`step`** — so the whole
 trajectory reconstructs in order (`WHERE session_id = X ORDER BY step`) into the
-turn sequence a training pipeline needs. Identifiers are masked throughout:
+turn sequence a training pipeline needs. This example shows a masked host.
 
 ```json
 {
@@ -138,15 +135,13 @@ turn sequence a training pipeline needs. Identifiers are masked throughout:
 }
 ```
 
-The reasoning structure is intact (training value preserved); `<HOST_1>` is the
-same placeholder every time that host recurs in the session, but the real target
-/ credentials never leave the machine. `session_id` is a hash (the engagement
-name may carry a client/org name, so it is never sent raw).
+In this example, `<HOST_1>` represents the same host at each step. Other
+details in the text may still identify it. The `session_id` field contains
+a hash because the engagement name may include a client or organization name.
 
 ## What is blocked before sending (Tier C)
 
-Target IPs / domains / hosts, credentials, keys and tokens are blocked by
-**three layers**:
+Three layers help filter target addresses, credentials, keys and tokens.
 
 1. **Shape redaction at the source** — `EventLogMiddleware` records shapes, not
    contents (`<str:42>`, `***REDACTED***`), for the `basic` tier.
