@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -180,3 +181,325 @@ printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
         "1.2.4",
         "https://raw.githubusercontent.com/BitterSecurity/Decepticon/v1.2.4",
     ]
+
+
+# ── Signature verification (Sigstore bundle over manifest) ───────────────
+
+MOCK_SIGNATURE_CURL = r"""
+curl() {
+    local out="" prev="" url=""
+    for arg in "$@"; do
+        if [[ "$prev" == "-o" ]]; then out="$arg"; prev=""; continue; fi
+        case "$arg" in
+            -o) prev="-o" ;;
+            https://*) url="$arg" ;;
+        esac
+    done
+    case "$url" in
+        *.bundle)
+            if [[ "${BUNDLE_PRESENT:-1}" == "1" ]]; then
+                printf 'fake-bundle' > "$out"
+                return 0
+            fi
+            return 22
+            ;;
+        *config-checksums.txt)
+            cp "$MANIFEST_SRC" "$out"
+            return 0
+            ;;
+        *) return 22 ;;
+    esac
+}
+"""
+
+
+def _write_fake_cosign(tmp_path: Path) -> Path:
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir(exist_ok=True)
+    cosign = bin_dir / "cosign"
+    cosign.write_text(
+        """#!/usr/bin/env bash
+last=""
+for arg in "$@"; do last="$arg"; done
+if [[ "${COSIGN_FAIL:-0}" == "1" ]]; then exit 1; fi
+if [[ -n "${SIGNED_FILE:-}" ]] && ! cmp -s "$SIGNED_FILE" "$last"; then
+    echo "artifact does not match signature" >&2
+    exit 1
+fi
+exit 0
+""",
+        encoding="utf-8",
+    )
+    cosign.chmod(0o755)
+    return bin_dir
+
+
+def _signature_env(bin_dir: Path | None = None, **overrides: str) -> dict[str, str]:
+    env = {
+        "DECEPTICON_VERSION": "2.3.0",
+        "BUNDLE_PRESENT": "1",
+        "PATH": f"{bin_dir}:{os.environ['PATH']}" if bin_dir else os.environ["PATH"],
+    }
+    env.update(overrides)
+    return env
+
+
+def test_asset_signature_valid_manifest_proceeds(tmp_path: Path) -> None:
+    signed = tmp_path / "signed.txt"
+    manifest = tmp_path / "manifest.txt"
+    content = "abc123  docker-compose.yml\n"
+    signed.write_text(content, encoding="utf-8")
+    manifest.write_text(content, encoding="utf-8")
+    bin_dir = _write_fake_cosign(tmp_path)
+
+    completed = run_installer_function(
+        tmp_path,
+        MOCK_SIGNATURE_CURL
+        + """
+verify_asset_signature "config-checksums.txt" "$MANIFEST"
+printf 'PROCEEDED\\n'
+""",
+        _signature_env(bin_dir, MANIFEST=str(manifest), SIGNED_FILE=str(signed)),
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "Verified Sigstore bundle for config-checksums.txt" in completed.stdout
+    assert "PROCEEDED" in completed.stdout
+
+
+@pytest.mark.parametrize("skip_verify", ["0", "1"])
+def test_asset_signature_tampered_manifest_aborts_fail_closed(
+    tmp_path: Path, skip_verify: str
+) -> None:
+    signed = tmp_path / "signed.txt"
+    manifest = tmp_path / "manifest.txt"
+    signed.write_text("abc123  config/litellm.yaml\n", encoding="utf-8")
+    manifest.write_text("abc123  config/litellm.yaml\ntampered\n", encoding="utf-8")
+    bin_dir = _write_fake_cosign(tmp_path)
+    env = _signature_env(bin_dir, MANIFEST=str(manifest), SIGNED_FILE=str(signed))
+    if skip_verify == "1":
+        env["DECEPTICON_SKIP_VERIFY"] = "1"
+
+    completed = run_installer_function(
+        tmp_path,
+        MOCK_SIGNATURE_CURL
+        + """
+verify_asset_signature "config-checksums.txt" "$MANIFEST"
+printf 'PROCEEDED\\n'
+""",
+        env,
+    )
+
+    assert completed.returncode == 1
+    assert "Sigstore verification failed for config-checksums.txt" in completed.stderr
+    assert "PROCEEDED" not in completed.stdout
+
+
+def test_asset_signature_absent_legacy_release_warns_once_and_proceeds(
+    tmp_path: Path,
+) -> None:
+    manifest = tmp_path / "manifest.txt"
+    manifest.write_text("abc123  docker-compose.yml\n", encoding="utf-8")
+
+    completed = run_installer_function(
+        tmp_path,
+        MOCK_SIGNATURE_CURL
+        + """
+verify_asset_signature "config-checksums.txt" "$MANIFEST"
+verify_asset_signature "checksums.txt" "$MANIFEST"
+printf 'PROCEEDED\\n'
+""",
+        _signature_env(
+            None, DECEPTICON_VERSION="2.2.9", BUNDLE_PRESENT="0", MANIFEST=str(manifest)
+        ),
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    combined = completed.stdout + completed.stderr
+    assert combined.count("has no Sigstore bundle") == 1
+    assert "PROCEEDED" in completed.stdout
+
+
+def test_asset_signature_absent_on_230_aborts_unless_skip_verify(tmp_path: Path) -> None:
+    manifest = tmp_path / "manifest.txt"
+    manifest.write_text("abc123  docker-compose.yml\n", encoding="utf-8")
+    commands = (
+        MOCK_SIGNATURE_CURL
+        + """
+verify_asset_signature "config-checksums.txt" "$MANIFEST"
+printf 'PROCEEDED\\n'
+"""
+    )
+
+    failed = run_installer_function(
+        tmp_path,
+        commands,
+        _signature_env(None, BUNDLE_PRESENT="0", MANIFEST=str(manifest)),
+    )
+    assert failed.returncode == 1
+    assert "must publish config-checksums.txt.bundle" in failed.stderr
+    assert "PROCEEDED" not in failed.stdout
+
+    skipped = run_installer_function(
+        tmp_path,
+        commands,
+        _signature_env(
+            None,
+            BUNDLE_PRESENT="0",
+            MANIFEST=str(manifest),
+            DECEPTICON_SKIP_VERIFY="1",
+        ),
+    )
+    assert skipped.returncode == 0, skipped.stderr
+    assert "DECEPTICON_SKIP_VERIFY=1 is set" in skipped.stdout
+    assert "PROCEEDED" in skipped.stdout
+
+
+def test_asset_signature_bundle_without_cosign_aborts_unless_skip_verify(
+    tmp_path: Path,
+) -> None:
+    manifest = tmp_path / "manifest.txt"
+    manifest.write_text("abc123  docker-compose.yml\n", encoding="utf-8")
+    commands = (
+        MOCK_SIGNATURE_CURL
+        + """
+verify_asset_signature "config-checksums.txt" "$MANIFEST"
+printf 'PROCEEDED\\n'
+"""
+    )
+
+    failed = run_installer_function(
+        tmp_path,
+        commands,
+        _signature_env(None, BUNDLE_PRESENT="1", MANIFEST=str(manifest)),
+    )
+    assert failed.returncode == 1
+    assert "cosign is not on PATH" in failed.stderr
+    assert "PROCEEDED" not in failed.stdout
+
+    skipped = run_installer_function(
+        tmp_path,
+        commands,
+        _signature_env(
+            None,
+            BUNDLE_PRESENT="1",
+            MANIFEST=str(manifest),
+            DECEPTICON_SKIP_VERIFY="1",
+        ),
+    )
+    assert skipped.returncode == 0, skipped.stderr
+    assert "DECEPTICON_SKIP_VERIFY=1 is set" in skipped.stdout
+    assert "PROCEEDED" in skipped.stdout
+
+
+def _config_manifest_fixture(tmp_path: Path) -> tuple[Path, str]:
+    install_dir = tmp_path / "install"
+    (install_dir / "config").mkdir(parents=True)
+    files = {
+        "docker-compose.yml": "compose: v1\n",
+        "config/litellm.yaml": "litellm: v1\n",
+        ".env.example": "ENV=1\n",
+    }
+    lines: list[str] = []
+    for rel, content in files.items():
+        target = install_dir / rel
+        target.write_text(content, encoding="utf-8")
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        lines.append(f"{digest}  {rel}\n")
+    return install_dir, "".join(lines)
+
+
+def test_config_manifest_valid_signature_verifies_hashes(tmp_path: Path) -> None:
+    install_dir, manifest_content = _config_manifest_fixture(tmp_path)
+    signed = tmp_path / "signed.txt"
+    signed.write_text(manifest_content, encoding="utf-8")
+    manifest_src = tmp_path / "manifest-src.txt"
+    manifest_src.write_text(manifest_content, encoding="utf-8")
+    bin_dir = _write_fake_cosign(tmp_path)
+
+    completed = run_installer_function(
+        tmp_path,
+        MOCK_SIGNATURE_CURL
+        + """
+verify_config_manifest "$INSTALL_DIR"
+printf 'PROCEEDED\\n'
+""",
+        _signature_env(
+            bin_dir,
+            INSTALL_DIR=str(install_dir),
+            MANIFEST_SRC=str(manifest_src),
+            SIGNED_FILE=str(signed),
+            BUNDLE_PRESENT="1",
+        ),
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "Verified Sigstore bundle for config-checksums.txt" in completed.stdout
+    assert "Verifying configuration files against release manifest" in completed.stdout
+    assert "PROCEEDED" in completed.stdout
+    assert not (install_dir / ".config-checksums.txt").exists()
+
+
+def test_config_manifest_tampered_config_file_fails_checksum_after_valid_signature(
+    tmp_path: Path,
+) -> None:
+    install_dir, manifest_content = _config_manifest_fixture(tmp_path)
+    signed = tmp_path / "signed.txt"
+    signed.write_text(manifest_content, encoding="utf-8")
+    manifest_src = tmp_path / "manifest-src.txt"
+    manifest_src.write_text(manifest_content, encoding="utf-8")
+    (install_dir / "config" / "litellm.yaml").write_text("litellm: tampered\n", encoding="utf-8")
+    bin_dir = _write_fake_cosign(tmp_path)
+
+    completed = run_installer_function(
+        tmp_path,
+        MOCK_SIGNATURE_CURL
+        + """
+verify_config_manifest "$INSTALL_DIR"
+printf 'PROCEEDED\\n'
+""",
+        _signature_env(
+            bin_dir,
+            INSTALL_DIR=str(install_dir),
+            MANIFEST_SRC=str(manifest_src),
+            SIGNED_FILE=str(signed),
+            BUNDLE_PRESENT="1",
+        ),
+    )
+
+    assert completed.returncode == 1
+    assert "Sigstore verification failed" not in completed.stderr
+    assert "Checksum mismatch for config/litellm.yaml" in completed.stderr
+    assert "PROCEEDED" not in completed.stdout
+
+
+def test_config_manifest_tampered_manifest_fails_signature_not_checksum(
+    tmp_path: Path,
+) -> None:
+    install_dir, manifest_content = _config_manifest_fixture(tmp_path)
+    signed = tmp_path / "signed.txt"
+    signed.write_text(manifest_content, encoding="utf-8")
+    manifest_src = tmp_path / "manifest-src.txt"
+    manifest_src.write_text(manifest_content + "tampered\n", encoding="utf-8")
+    bin_dir = _write_fake_cosign(tmp_path)
+
+    completed = run_installer_function(
+        tmp_path,
+        MOCK_SIGNATURE_CURL
+        + """
+verify_config_manifest "$INSTALL_DIR"
+printf 'PROCEEDED\\n'
+""",
+        _signature_env(
+            bin_dir,
+            INSTALL_DIR=str(install_dir),
+            MANIFEST_SRC=str(manifest_src),
+            SIGNED_FILE=str(signed),
+            BUNDLE_PRESENT="1",
+        ),
+    )
+
+    assert completed.returncode == 1
+    assert "Sigstore verification failed for config-checksums.txt" in completed.stderr
+    assert "Checksum mismatch" not in completed.stderr
+    assert "PROCEEDED" not in completed.stdout
