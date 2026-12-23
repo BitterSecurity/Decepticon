@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from decepticon_core import plugin_loader
 
 
@@ -304,10 +306,10 @@ def test_enabled_bundles_env_overrides_default(monkeypatch, tmp_path):
 
 
 def test_enabled_bundles_env_wildcard(monkeypatch, tmp_path):
-    """``*`` returns wildcard sentinel (empty frozenset)."""
+    """``*`` returns the explicit wildcard sentinel."""
     monkeypatch.setenv(plugin_loader.PLUGINS_ENV_VAR, "*")
     monkeypatch.chdir(tmp_path)
-    assert plugin_loader._enabled_bundles() == frozenset()
+    assert plugin_loader._enabled_bundles() == frozenset({"*"})
 
 
 def test_enabled_bundles_env_strips_whitespace(monkeypatch, tmp_path):
@@ -365,7 +367,7 @@ def test_enabled_bundles_config_wildcard(monkeypatch, tmp_path):
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
-    assert plugin_loader._enabled_bundles() == frozenset()
+    assert plugin_loader._enabled_bundles() == frozenset({"*"})
 
 
 def test_enabled_bundles_broken_config_falls_through(monkeypatch, tmp_path):
@@ -402,6 +404,29 @@ def test_is_bundle_enabled_wildcard_passes_everything(monkeypatch, tmp_path):
     assert plugin_loader.is_bundle_enabled("standard") is True
     assert plugin_loader.is_bundle_enabled("anything") is True
     assert plugin_loader.is_bundle_enabled(None) is True
+
+
+@pytest.mark.parametrize("raw", [",", " , ", ",,,"])
+def test_empty_env_allowlist_disables_labelled_bundles(monkeypatch, tmp_path, raw):
+    monkeypatch.setenv(plugin_loader.PLUGINS_ENV_VAR, raw)
+    monkeypatch.chdir(tmp_path)
+    assert plugin_loader._enabled_bundles() == frozenset()
+    assert plugin_loader.is_bundle_enabled("standard") is False
+    assert plugin_loader.is_bundle_enabled("vendor") is False
+    assert plugin_loader.is_bundle_enabled(None) is True
+
+
+@pytest.mark.parametrize("enabled", ["[]", '[""]', '", "'])
+def test_empty_config_allowlist_disables_labelled_bundles(monkeypatch, tmp_path, enabled):
+    monkeypatch.delenv(plugin_loader.PLUGINS_ENV_VAR, raising=False)
+    (tmp_path / ".decepticon.toml").write_text(
+        f"[plugins]\nenabled = {enabled}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    assert plugin_loader._enabled_bundles() == frozenset()
+    assert plugin_loader.is_bundle_enabled("standard") is False
+    assert plugin_loader.is_bundle_enabled("vendor") is False
 
 
 # ---------------------------------------------------------------------------
