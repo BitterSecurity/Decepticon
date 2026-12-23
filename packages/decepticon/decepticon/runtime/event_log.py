@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import stat
 import sys
 import threading
 import time
@@ -255,8 +256,15 @@ class EventLog:
         )
         line = event.to_json_line() + "\n"
         with self._lock:
-            with open(self._path, "ab") as fh:
-                fd = fh.fileno()
+            fd = os.open(
+                self._path,
+                os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0),
+                0o666,
+            )
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                os.close(fd)
+                raise OSError(f"event log path is not a regular file: {self._path}")
+            with os.fdopen(fd, "ab") as fh:
                 _acquire_lock(fd)
                 try:
                     fh.write(line.encode("utf-8"))
