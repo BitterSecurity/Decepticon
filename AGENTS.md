@@ -6,7 +6,7 @@ limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-Do not hand-edit `CHAGELOG.md` in feature, fix, documentation or maintenance
+Do not hand-edit `CHANGELOG.md` in feature, fix, documentation or maintenance
 PRs. Run `python3 scripts/changelog/sync.py` in a dedicated changelog sync or
 release worktree to generate Unreleased entries from merged PR metadata. The
 sync PR follows ordinary review and branch protections. Preserve the single
