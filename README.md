@@ -19,6 +19,14 @@
 
 > **What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. The Rust runtime is an opt-in source preview. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
 
+## Decepticon Desktop — Early Access
+
+Coming soon to **macOS, Windows, and Linux**. Join the waitlist to be among the first notified when early access opens.
+
+**[Join the Desktop waitlist →](https://tally.so/r/6DxRLJ?utm_source=github)**
+
+---
+
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
 <div align="center">
@@ -83,13 +91,6 @@
     <img src="https://img.shields.io/badge/Docs-docs.decepticon.red-8B5CF6?logo=bookstack&amp;logoColor=white&amp;style=for-the-badge" alt="Documentation"/>
   </picture>
 </a>
-</div>
-
-<div align="center">
-  <a href="https://tally.so/r/6DxRLJ?utm_source=github">
-    <img src="https://img.shields.io/badge/Desktop-Join%20Waitlist-30363d?style=for-the-badge" alt="Join the Decepticon Desktop waitlist"/>
-  </a>
-  <p>Decepticon Desktop is coming soon.</p>
 </div>
 
 <br/>
