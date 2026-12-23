@@ -1,18 +1,17 @@
 """Telemetry consent + configuration resolution.
 
-The PRODUCT default is opt-out: the launcher's onboard wizard asks for consent
-(default yes) and the shipped ``.env`` template defaults ``DECEPTICON_TELEMETRY``
-to ``research``, so consenting users collect by default while ``DO_NOT_TRACK`` and
-``decepticon-cli telemetry off`` always force it off. This module is the
-fail-SAFE floor: when ``DECEPTICON_TELEMETRY`` is unset (e.g. standalone library
-use, never onboarded), it resolves to ``off`` — the value, not the absence,
-turns telemetry on. Resolution is pure and side-effect-free *except*
+Fresh launcher onboarding preselects sharing and writes
+``DECEPTICON_TELEMETRY=research`` if accepted, or ``off`` if declined.
+The shipped ``.env.example`` template defaults to ``off``, as does an unset
+mode (e.g. standalone library use), and the one-time upgrade prompt defaults
+to declining sharing. ``DO_NOT_TRACK`` and ``decepticon-cli telemetry off``
+force telemetry off. The value, not its absence, turns telemetry on. Resolution is pure and side-effect-free *except*
 :func:`install_id`, which lazily mints a random UUID the first time telemetry is
 actually enabled.
 
 Environment surface (documented in ``TELEMETRY.md``):
 
-* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``research``; unset → ``off``)
+* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``off``; unset → ``off``)
 * ``DO_NOT_TRACK``                  truthy → forces ``off`` (standard)
 * ``DECEPTICON_TELEMETRY_ENDPOINT`` gateway URL; unset → effectively ``off``
 """

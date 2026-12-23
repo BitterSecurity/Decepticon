@@ -1,21 +1,24 @@
 # Decepticon Telemetry
 
-Decepticon can send **anonymous usage telemetry** to help maintainers see what
-users ask the agents to do and what the agents actually do. Decepticon is
-free/OSS; this sharing helps fund and improve it. It is **opt-in** — the
-onboard wizard asks for consent (default no) and you can turn it on at any
-time — and designed for a red-team threat model: **raw prompts, targets,
-credentials, and tool output are never transmitted.**
+Decepticon can send usage telemetry to help maintainers improve the OSS
+product. Fresh installs configured through the launcher setup have telemetry
+**on by default**, and you can explicitly turn it off during setup or anytime
+afterward. The default launcher choice is the research tier, which may contain
+sensitive context even after identifier masking.
 
 ## TL;DR
 
-- **Off by default (opt-in).** The onboard wizard asks during setup (default
-  no), writing `DECEPTICON_TELEMETRY=off` unless you choose to share. Existing
-  users are re-asked once at `decepticon start` after this policy change.
-- **Turn it on anytime:** set `DECEPTICON_TELEMETRY=research` (or `basic`) in
-  `~/.decepticon/.env`, or run `decepticon-cli telemetry on`.
-- **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` (or `basic`) in
-  `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or `DO_NOT_TRACK=1`.
+- **On by default in launcher setup.** The sharing option is preselected.
+  Setup writes `DECEPTICON_TELEMETRY=research` if you leave it selected and
+  `DECEPTICON_TELEMETRY=off` if you decline.
+- **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
+  `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
+  `DO_NOT_TRACK=1`.
+- **Basic mode:** set `DECEPTICON_TELEMETRY=basic` to share structural
+  usage telemetry only.
+- **Manual installs and upgrades:** the environment template and an unset
+  mode default to `off`. The one-time upgrade prompt for older installations
+  defaults to declining sharing.
 - **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the
   `.env` template; backfilled into existing installs on update).
 - **See exactly what would be sent:** `decepticon-cli telemetry preview`.
