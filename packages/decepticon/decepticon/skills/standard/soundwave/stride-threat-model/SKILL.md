@@ -10,6 +10,8 @@ metadata:
     - T1190
     - T1078
     - T1566
+    - T1539
+    - T1499
   tags: stride, threat-modeling, planning, trust-boundaries
   upstream_ref: "Soundwave planning — STRIDE per-element threat model"
 ---
