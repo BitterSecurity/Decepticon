@@ -245,9 +245,7 @@ def build_rule_draft(
             "error": "cannot_draft",
             "status": "cannot_draft",
             "finding_id": finding.id,
-            "reasons": [
-                "finding is not verified: verification_status must be exactly 'verified'"
-            ],
+            "reasons": ["finding is not verified: verification_status must be exactly 'verified'"],
         }
 
     sources = list(_prop_sources(graph, finding))
