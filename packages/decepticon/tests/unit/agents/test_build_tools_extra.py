@@ -44,7 +44,7 @@ class _FakeMCPClient:
 
 @pytest.fixture(autouse=True)
 def _reset_mcp_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(build_module, "_MCP_TOOLS_CACHE", None)
+    build_module._MCP_CACHE.clear()
     _FakeMCPClient.instances = []
     _FakeMCPClient.fail_names = set()
 
@@ -241,3 +241,47 @@ def test_mcp_loader_crash_is_logged_and_skipped(
 
     assert "bash" in _tool_names(result)
     assert any("MCP tool loading failed" in record.getMessage() for record in caplog.records)
+
+
+def _install_fake_host() -> None:
+    from decepticon_core.contracts.host_integration import (
+        NullHostIntegration,
+        set_host_integration,
+    )
+
+    class _FakeHost(NullHostIntegration):
+        def read_policy(self) -> object:
+            return {"revision": 1}
+
+        def policy_tools(self, role: str) -> list[Any]:
+            return [SimpleNamespace(name="host_approved_tool")]
+
+    set_host_integration(_FakeHost())
+
+
+def test_policy_backed_build_excludes_auto_loaded_mcp_tools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from decepticon_core.contracts.host_integration import set_host_integration
+
+    _install_fake_mcp(monkeypatch)
+    _install_fake_host()
+    monkeypatch.setenv(
+        "DECEPTICON_MCP__SERVERS",
+        '{"kali": {"url": "http://localhost:8000/mcp", "transport": "streamable_http"}}',
+    )
+    try:
+        result = build_tools(role="recon", standard_tools={"bash": SimpleNamespace(name="bash")})
+        explicit = build_tools(
+            role="recon",
+            standard_tools={"bash": SimpleNamespace(name="bash")},
+            extra_tools=[SimpleNamespace(name="caller_tool")],
+        )
+    finally:
+        set_host_integration(None)
+
+    names = _tool_names(result)
+    assert "host_approved_tool" in names
+    assert "bash" in names
+    assert "mcp_kali_scan" not in names
+    assert "caller_tool" in _tool_names(explicit)

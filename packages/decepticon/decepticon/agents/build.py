@@ -541,8 +541,6 @@ def build_tools(
     else:
         base = {_tool_name(t): t for t in standard_tools}
 
-    resolved_extra = _resolve_extra_tools(role=role, extra_tools=extra_tools)
-
     from decepticon_core.contracts.host_integration import get_host_integration
 
     host = get_host_integration()
@@ -559,7 +557,10 @@ def build_tools(
         base.update(overrides or {})
         extra = list(host.policy_tools(role))
         result = [*_yield_browser_surface(base, extra).values(), *extra]
-        _append_extra_tools(result, resolved_extra, set(disabled_tools or ()))
+        # Policy-backed builds: only caller-explicit extra_tools may be
+        # appended. Auto-loaded MCP tools are host-unapproved external
+        # tools and must go through host.policy_tools(role) instead.
+        _append_extra_tools(result, list(extra_tools or []), set(disabled_tools or ()))
         return result
 
     resolved = _resolve_overrides(
@@ -590,6 +591,7 @@ def build_tools(
     ]
     result = list(_yield_browser_surface(base, plugin_tools).values())
     result.extend(plugin_tools)
+    resolved_extra = _resolve_extra_tools(role=role, extra_tools=extra_tools)
     _append_extra_tools(result, resolved_extra, suppressed)
     return result
 
@@ -598,19 +600,19 @@ def build_tools(
 # must never receive auto-loaded MCP tools.
 _MCP_EXCLUDED_ROLES: frozenset[str] = frozenset({"soundwave"})
 
-# Cached MCP tools (loaded once per process). ``None`` = not loaded yet.
-_MCP_TOOLS_CACHE: list[Any] | None = None
+# Cached MCP tools (loaded once per process, keyed holder so the
+# loader mutates instead of rebinding a module global).
+_MCP_CACHE: dict[str, list[Any]] = {}
 
 
 def _load_mcp_tools_sync() -> list[Any]:
     """Load configured MCP tools once, synchronously, without killing startup."""
-    global _MCP_TOOLS_CACHE
-    if _MCP_TOOLS_CACHE is not None:
-        return list(_MCP_TOOLS_CACHE)
+    if "tools" in _MCP_CACHE:
+        return list(_MCP_CACHE["tools"])
     from decepticon.tools.mcp.client import load_mcp_tools, mcp_servers_configured
 
     if not mcp_servers_configured():
-        _MCP_TOOLS_CACHE = []
+        _MCP_CACHE["tools"] = []
         return []
     try:
         asyncio.get_running_loop()
@@ -628,11 +630,11 @@ def _load_mcp_tools_sync() -> list[Any]:
             type(exc).__name__,
             exc,
         )
-        _MCP_TOOLS_CACHE = []
+        _MCP_CACHE["tools"] = []
         return []
     logger.info("loaded %d MCP tool(s) in %.2fs", len(tools), time.monotonic() - started)
-    _MCP_TOOLS_CACHE = list(tools)
-    return list(_MCP_TOOLS_CACHE)
+    _MCP_CACHE["tools"] = list(tools)
+    return list(_MCP_CACHE["tools"])
 
 
 def _resolve_extra_tools(*, role: str, extra_tools: list[Any] | None) -> list[Any]:

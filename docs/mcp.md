@@ -55,6 +55,10 @@ after the baseline and plugin tools for each role.
   built-in tool wins.
 - `disabled_tools` naming an MCP tool drops it.
 - Soundwave stays planning-only and does not receive MCP tools.
+- Policy-backed builds (an active host integration policy) never receive
+  auto-loaded MCP tools; external tools there must be approved and supplied
+  by the host via `policy_tools(role)` (caller-explicit `extra_tools` still
+  append as usual).
 - An unreachable server is logged and skipped; other servers' tools stay
   available and agent startup still succeeds.
 
