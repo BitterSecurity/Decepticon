@@ -2,9 +2,12 @@
 
 Generation is deterministic and template-filled: every selection clause comes
 from evidence fields recorded on the finding (directly or on a linked
-``VULNERABILITY`` node). Missing indicators, an unknown logsource, or an
-unvalidated finding returns a structured ``cannot_draft`` error with reasons —
-the draft never invents indicators or extra evidence.
+``VULNERABILITY`` node — other linked node kinds are ignored). Only a finding
+whose canonical ``verification_status`` is exactly ``"verified"`` drafts;
+missing, null, or malformed values return ``cannot_draft``. Missing
+indicators or an unknown logsource likewise return a structured
+``cannot_draft`` error with reasons — the draft never invents indicators or
+extra evidence.
 """
 
 from __future__ import annotations
@@ -63,7 +66,9 @@ _LEVEL_BY_SEVERITY: dict[Severity, str] = {
 def _prop_sources(graph: KnowledgeGraph, finding: Node) -> Iterator[dict[str, Any]]:
     yield finding.props
     for edge, neighbor in graph.neighbors(finding.id, direction="out"):
-        if edge.kind in (EdgeKind.VALIDATES, EdgeKind.MAPS_TO):
+        if edge.kind in (EdgeKind.VALIDATES, EdgeKind.MAPS_TO) and (
+            neighbor.kind == NodeKind.VULNERABILITY
+        ):
             yield neighbor.props
 
 
@@ -235,12 +240,14 @@ def build_rule_draft(
             "reasons": [f"finding not found: {finding_id}"],
         }
 
-    if finding.props.get("validated") is False:
+    if finding.props.get("verification_status") != "verified":
         return {
             "error": "cannot_draft",
             "status": "cannot_draft",
             "finding_id": finding.id,
-            "reasons": ["finding is not validated"],
+            "reasons": [
+                "finding is not verified: verification_status must be exactly 'verified'"
+            ],
         }
 
     sources = list(_prop_sources(graph, finding))
@@ -284,7 +291,11 @@ def build_rule_draft(
     if severity is not None:
         rule["level"] = _LEVEL_BY_SEVERITY[severity]
 
-    lineage: dict[str, Any] = {"finding_id": finding.id}
+    lineage: dict[str, Any] = {
+        "finding_id": finding.id,
+        "verification_status": "verified",
+        "evidence_source": "finding or linked VULNERABILITY nodes only",
+    }
     if techniques:
         lineage["techniques"] = techniques
     header = f"# lineage: {json.dumps(lineage, sort_keys=True)}"
@@ -330,7 +341,8 @@ def draft_detection_rule(finding_id: str, logsource_service: str = "") -> str:
     ``process_name``, ``url``, ``domain``, ``ip``, ``sha256`` and ``user`` may
     be used.
 
-    Missing indicators, an unvalidated finding, or an unknown logsource
+    Missing indicators, a finding whose verification_status is not exactly
+    'verified', or an unknown logsource
     returns a structured ``cannot_draft`` JSON error with ``reasons``; no
     indicators are fabricated.
 

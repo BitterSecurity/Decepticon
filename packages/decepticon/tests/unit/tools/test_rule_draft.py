@@ -35,7 +35,7 @@ def _indicators_finding(**props: Any) -> tuple[KnowledgeGraph, Node]:
             "Image|endswith": "\\powershell.exe",
             "CommandLine|contains": "Invoke-WebRequest",
         },
-        "validated": True,
+        "verification_status": "verified",
     }
     defaults.update(props)
     return _graph_with_finding("PowerShell download cradle", **defaults)
@@ -113,6 +113,7 @@ def test_finding_without_indicators_returns_cannot_draft(
         summary="Observed a suspicious login, but no request artifact was recorded.",
         severity="high",
         technique="T1059.001",
+        verification_status="verified",
     )
     monkeypatch.setattr(
         "decepticon.tools.defense.rule_draft._load",
@@ -151,13 +152,44 @@ def test_unknown_logsource_service_is_used_without_technique_default(
     assert any("logsource" in reason for reason in no_service["reasons"])
 
 
-def test_unvalidated_finding_returns_cannot_draft() -> None:
-    graph, finding = _indicators_finding(validated=False)
+@pytest.mark.parametrize(
+    "status",
+    ["absent", None, "", "yes", "unverified", "false_positive", 123, True],
+)
+def test_unverified_finding_returns_cannot_draft(status: Any) -> None:
+    props: dict[str, Any] = {} if status == "absent" else {"verification_status": status}
+    graph, finding = _indicators_finding(**props)
+    if status == "absent":
+        finding.props.pop("verification_status", None)
 
     result = build_rule_draft(graph, finding.id)
 
     assert result["error"] == "cannot_draft"
-    assert "finding is not validated" in result["reasons"]
+    assert any("verification_status" in reason for reason in result["reasons"])
+
+
+def test_unrelated_linked_node_indicators_are_not_used() -> None:
+    graph = KnowledgeGraph()
+    host = Node.make(
+        NodeKind.HOST,
+        "login-host",
+        indicators={"CommandLine|contains": "unrelated-host-evidence"},
+    )
+    finding = Node.make(
+        NodeKind.FINDING,
+        "Verified finding without own indicators",
+        key="FIND-RULE-4",
+        verification_status="verified",
+        technique="T1059.001",
+    )
+    graph.upsert_node(host)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, host.id, EdgeKind.VALIDATES))
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["error"] == "cannot_draft"
+    assert any("no evidence indicators" in reason for reason in result["reasons"])
 
 
 def test_linked_vulnerability_indicators_are_used() -> None:
@@ -169,7 +201,12 @@ def test_linked_vulnerability_indicators_are_used() -> None:
         severity="medium",
         indicators={"CommandLine|contains": "certutil -urlcache"},
     )
-    finding = Node.make(NodeKind.FINDING, "Validated certutil download", key="FIND-RULE-3")
+    finding = Node.make(
+        NodeKind.FINDING,
+        "Validated certutil download",
+        key="FIND-RULE-3",
+        verification_status="verified",
+    )
     graph.upsert_node(vuln)
     graph.upsert_node(finding)
     graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.VALIDATES))
