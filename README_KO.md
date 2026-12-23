@@ -269,7 +269,7 @@ make cli     # 인터랙티브 CLI 열기 (별도 터미널)
 
 ## 커뮤니티
 
-[Discord](https://discord.gg/TZUYsZgrRG)에서 질문하고, 인게이지먼트 로그를 공유하고, 기술을 토론하세요.
+[Discord](https://discord.gg/TZUYsZgrRG)에서 질문하고 기술을 토론하세요.
 
 ---
 

@@ -405,7 +405,9 @@ make dev      # Backend hot-reload (compose watch) — daily dev loop
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) — ask questions, share engagement logs, discuss techniques.
+Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions and discuss techniques.
+Use synthetic examples and keep raw logs private.
+See [how to report bugs and vulnerabilities](CONTRIBUTING.md#reporting-bugs).
 
 ---
 
