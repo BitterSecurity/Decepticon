@@ -61,6 +61,10 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/clients/shared/streaming/package.json ./clients/shared/streaming/package.json
 COPY --from=builder /app/clients/shared/streaming/dist ./clients/shared/streaming/dist
 COPY --from=builder /app/clients/cli/dist ./dist
+# /cost prices models from the catalog at runtime (clients/cli/src/commands/cost.ts
+# searches <cwd>/model-catalog/catalog.json upward); without this copy the
+# shipped image finds no catalog and every model reports as unpriced.
+COPY model-catalog/catalog.json ./model-catalog/catalog.json
 # The blue sensor stack moved to BitterSecurity/AutoBot (migration stage 2c).
 # The /blue CLI surfaces expect the sensor compose files at /app/blue-sensor;
 # deployments source them from the AutoBot repository checkout (or a future

@@ -39,6 +39,7 @@ import {
   createTokenUsageAccumulator,
   recordTokenUsage,
   snapshotTokenUsage,
+  type TokenUsageAccumulator,
 } from "../commands/cost.js";
 
 function workflowSetting(name: string, version = false): string | undefined {
@@ -291,6 +292,28 @@ export function useAgent({
   // after Command(resume=...).
   const askedQuestionIds = useRef<Set<string>>(new Set());
   const tokenUsageRef = useRef(createTokenUsageAccumulator());
+  // Token usage is scoped to the active thread: switching threads must not
+  // carry the previous thread's accumulator, and restoring a thread seeds
+  // the accumulator from its history so /cost covers the whole thread.
+  const resetTokenUsage = useCallback(() => {
+    tokenUsageRef.current = createTokenUsageAccumulator();
+  }, []);
+  const seedTokenUsageFromMessages = useCallback((messages: LangChainMessage[]) => {
+    tokenUsageRef.current = createTokenUsageAccumulator();
+    for (const msg of messages) {
+      if (msg.type !== "ai") continue;
+      const usage = (msg as { usage_metadata?: typeof msg.response_metadata extends { token_usage?: infer U } ? U : never }).usage_metadata
+        ?? msg.response_metadata?.token_usage;
+      if (!usage) continue;
+      recordTokenUsage(tokenUsageRef.current, {
+        messageId: msg.id,
+        model: msg.response_metadata?.model_name ?? msg.response_metadata?.model,
+        promptTokens: usage.prompt_tokens,
+        completionTokens: usage.completion_tokens,
+        totalTokens: usage.total_tokens,
+      });
+    }
+  }, []);
   const assistantIdRef = useRef<string>(INITIAL_ASSISTANT_ID);
   const threadAssistantRef = useRef<string>(INITIAL_ASSISTANT_ID);
   const workspaceRef = useRef(runtimeWorkspace());
@@ -304,6 +327,7 @@ export function useAgent({
     question: ActiveQuestion | null;
     askedIds: Set<string>;
     queued: string[];
+    tokenUsage: TokenUsageAccumulator;
   }>());
 
   // Derived for backward compatibility
@@ -328,6 +352,7 @@ export function useAgent({
         const state = await clientRef.current.threads.getState(candidate);
         if (stopped) return;
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
+        seedTokenUsageFromMessages(messages);
         lastCountRef.current = messages.length;
         eventsRef.current = messages.flatMap((message): AgentEvent[] => {
           if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
@@ -348,6 +373,7 @@ export function useAgent({
       } catch (error) {
         if (stopped) return;
         threadIdRef.current = null;
+        resetTokenUsage();
         setError(`${SESSION_RESTORE_ERROR_PREFIX}${error instanceof Error ? error.message : String(error)}`);
       } finally { if (!stopped) { restoringRef.current = false; setRestoring(false); } }
     };
@@ -1000,6 +1026,7 @@ export function useAgent({
     eventsRef.current = [];
     setEvents([]);
     threadIdRef.current = null;
+    resetTokenUsage();
     blueRestoreBlockedRef.current = false;
     workspaceRef.current = runtimeWorkspace();
     lastCountRef.current = 0;
@@ -1054,16 +1081,19 @@ export function useAgent({
         question: activeQuestionRef.current,
         askedIds: new Set(askedQuestionIds.current),
         queued: queuedMessageRef.current,
+        tokenUsage: tokenUsageRef.current,
       });
       const saved = modeSessionsRef.current.get(next);
       const previous = !saved && resumeThread ? (await listThreads({ assistantId: next, limit: 1 }))[0] : undefined;
       let previousEvents: AgentEvent[] = [];
       let previousCount = 0;
       let previousQuestion: ActiveQuestion | null = null;
+      let previousMessages: LangChainMessage[] = [];
       if (previous) {
         await validateThread(previous.threadId);
         const state = await clientRef.current.threads.getState(previous.threadId);
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
+        previousMessages = messages;
         previousCount = messages.length;
         previousQuestion = restoredQuestion(state);
         previousEvents = messages.flatMap((message): AgentEvent[] => {
@@ -1073,6 +1103,9 @@ export function useAgent({
         });
       }
       threadIdRef.current = saved?.threadId ?? previous?.threadId ?? null;
+      if (saved?.tokenUsage) tokenUsageRef.current = saved.tokenUsage;
+      else if (previous) seedTokenUsageFromMessages(previousMessages);
+      else resetTokenUsage();
       workspaceRef.current = saved?.workspacePath ?? previous?.workspacePath ?? runtimeWorkspace();
       lastCountRef.current = saved?.lastCount ?? previousCount;
       eventsRef.current = [...(saved?.events ?? previousEvents)];
@@ -1121,6 +1154,7 @@ export function useAgent({
       const selectedAssistant = getAssistantOverride() || assistantIdRef.current;
       if (threadIdRef.current && selectedAssistant !== threadAssistantRef.current) {
         threadIdRef.current = null;
+        resetTokenUsage();
         lastCountRef.current = 0;
         askedQuestionIds.current.clear();
       }
@@ -1465,6 +1499,7 @@ export function useAgent({
           clearBlueRestoreBlock();
           await touchThread(value).catch((error: unknown) => addSystemEvent(`Session timestamp could not be saved: ${error instanceof Error ? error.message : String(error)}`));
           const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
+          seedTokenUsageFromMessages(msgs);
           lastCountRef.current = msgs.length;
 
           for (const msg of msgs) {

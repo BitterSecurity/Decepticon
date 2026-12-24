@@ -221,6 +221,57 @@ describe("useAgent — engagement handoff lifecycle", () => {
     });
   });
 
+  it("scopes token usage to the active thread after clearEvents", async () => {
+    const stream = mockState.client!.runs.stream as Mock;
+    const usageEvent = (id: string, total: number) => ({ id, type: "ai", content: "x", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: total - 20, completion_tokens: 20, total_tokens: total } } });
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [usageEvent("ai-1", 120)] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(120);
+
+    act(() => result.current.clearEvents());
+
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [usageEvent("ai-2", 60)] } },
+    ]));
+    act(() => result.current.submit("again"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(60);
+  });
+
+  it("seeds token usage from a restored thread history", async () => {
+    const client = mockState.client;
+    if (!client) throw new TypeError("Missing fixture");
+    const stream = client.runs.stream as Mock;
+    const usageMsg = (id: string, total: number) => ({ id, type: "ai", content: "x", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: total - 20, completion_tokens: 20, total_tokens: total } } });
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [usageMsg("ai-1", 120)] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(120);
+
+    // Restore another saved session whose history already used 100 tokens.
+    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous" }, usageMsg("ai-hist", 100)] }, tasks: [] });
+    act(() => result.current.resume("other-thread", true));
+    await act(async () => { await vi.runAllTimersAsync(); });
+
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [{ type: "human", content: "previous" }, usageMsg("ai-hist", 100), usageMsg("ai-new", 60)] } },
+    ]));
+    act(() => result.current.submit("continue"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(160);
+  });
+
   it("disconnects the client stream without cancelling server work when the CLI unmounts", async () => {
     // Given an attached stream
     const client = mockState.client;
