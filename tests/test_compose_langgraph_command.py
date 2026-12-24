@@ -70,13 +70,19 @@ def _rendered_langgraph_command() -> list[str] | str:
 def test_default_command_includes_allow_blocking(tmp_path: Path):
     result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False)
     assert result.returncode == 0, result.stderr
-    assert "--allow-blocking" in marker.read_text()
+    argv = marker.read_text()
+    assert "--allow-blocking" in argv
+    # Shipped server must not hot-reload: agent file writes under the watched
+    # tree repeatedly reload (and can wedge) the dev server mid-engagement (#1809).
+    assert "--no-reload" in argv
 
 
 def test_strict_async_removes_allow_blocking(tmp_path: Path):
     result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False, strict_async=True)
     assert result.returncode == 0, result.stderr
-    assert "--allow-blocking" not in marker.read_text()
+    argv = marker.read_text()
+    assert "--allow-blocking" not in argv
+    assert "--no-reload" in argv
 
 
 def _run_langgraph_shell(

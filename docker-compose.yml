@@ -449,9 +449,9 @@ services:
           set -- --config /app/langgraph.runtime.json;
         fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
-          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10 --allow-blocking;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --no-reload --n-jobs-per-worker 10 --allow-blocking;
         else
-          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --no-reload --n-jobs-per-worker 10;
         fi
     build:
       context: .
