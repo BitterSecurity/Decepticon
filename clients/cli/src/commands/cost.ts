@@ -20,6 +20,8 @@ export interface ModelTokenCounts {
   readonly promptTokens: number;
   readonly completionTokens: number;
   readonly totalTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheCreationTokens: number;
 }
 
 export interface ModelTokenUsage extends ModelTokenCounts {
@@ -31,6 +33,8 @@ export interface TokenUsageSummary {
   readonly promptTokens: number;
   readonly completionTokens: number;
   readonly totalTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheCreationTokens: number;
 }
 
 export interface TokenUsageAccumulator {
@@ -44,6 +48,8 @@ export interface TokenUsageEntry {
   readonly promptTokens?: number;
   readonly completionTokens?: number;
   readonly totalTokens?: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheCreationTokens?: number;
 }
 
 export interface RecordTokenUsageResult {
@@ -54,6 +60,8 @@ export interface RecordTokenUsageResult {
 export interface ModelPrice {
   readonly inputPerToken: number;
   readonly outputPerToken: number;
+  readonly cacheReadPerToken?: number;
+  readonly cacheCreationPerToken?: number;
 }
 
 export type PriceTable = ReadonlyMap<string, ModelPrice>;
@@ -94,6 +102,8 @@ export function snapshotTokenUsage(acc: TokenUsageAccumulator): TokenUsageSummar
     promptTokens: models.reduce((sum, item) => sum + item.promptTokens, 0),
     completionTokens: models.reduce((sum, item) => sum + item.completionTokens, 0),
     totalTokens: models.reduce((sum, item) => sum + item.totalTokens, 0),
+    cacheReadTokens: models.reduce((sum, item) => sum + item.cacheReadTokens, 0),
+    cacheCreationTokens: models.reduce((sum, item) => sum + item.cacheCreationTokens, 0),
   };
 }
 
@@ -120,11 +130,15 @@ export function recordTokenUsage(
   const model = typeof entry.model === "string" && entry.model.trim()
     ? entry.model.trim()
     : "unknown";
-  const current = acc.byModel.get(model) ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  const current = acc.byModel.get(model) ?? {
+    promptTokens: 0, completionTokens: 0, totalTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0,
+  };
   acc.byModel.set(model, {
     promptTokens: current.promptTokens + promptTokens,
     completionTokens: current.completionTokens + completionTokens,
     totalTokens: current.totalTokens + totalTokens,
+    cacheReadTokens: current.cacheReadTokens + tokenCount(entry.cacheReadTokens),
+    cacheCreationTokens: current.cacheCreationTokens + tokenCount(entry.cacheCreationTokens),
   });
   return { summary: snapshotTokenUsage(acc), added: true };
 }
@@ -147,6 +161,16 @@ function findCatalogPath(): string | null {
     // import.meta.url unavailable in a bundled runtime; cwd lookup still runs.
   }
   return candidates.find((path) => existsSync(path)) ?? null;
+}
+
+/** Catalog rates arrive as numbers or numeric strings (e.g. "3e-7"); normalize both. */
+function numericRate(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  return null;
 }
 
 let cachedPriceTable: PriceTable | null = null;
@@ -173,13 +197,17 @@ export function loadPriceTable(catalogPath?: string): PriceTable {
         const info = (item as { info?: unknown }).info;
         if (typeof id !== "string" || !info || typeof info !== "object") continue;
         const record = info as Record<string, unknown>;
-        const input = record.input_cost_per_token;
-        const output = record.output_cost_per_token;
-        if (
-          typeof input === "number" && Number.isFinite(input) && input >= 0
-          && typeof output === "number" && Number.isFinite(output) && output >= 0
-        ) {
-          table.set(id, { inputPerToken: input, outputPerToken: output });
+        const input = numericRate(record.input_cost_per_token);
+        const output = numericRate(record.output_cost_per_token);
+        if (input !== null && output !== null) {
+          const cacheRead = numericRate(record.cache_read_input_token_cost);
+          const cacheCreation = numericRate(record.cache_creation_input_token_cost);
+          table.set(id, {
+            inputPerToken: input,
+            outputPerToken: output,
+            ...(cacheRead !== null ? { cacheReadPerToken: cacheRead } : {}),
+            ...(cacheCreation !== null ? { cacheCreationPerToken: cacheCreation } : {}),
+          });
         }
       }
     }
@@ -199,12 +227,23 @@ export function buildCostReport(
     promptTokens: 0,
     completionTokens: 0,
     totalTokens: 0,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
   };
   const models: CostReportModel[] = source.models.map((item) => {
     const price = prices.get(item.model);
-    const estimatedUsd = price
-      ? item.promptTokens * price.inputPerToken + item.completionTokens * price.outputPerToken
-      : null;
+    let estimatedUsd: number | null = null;
+    if (price) {
+      // Prompt totals include cache-read/creation tokens; price those at
+      // their catalog cache rates (falling back to the input rate).
+      const cacheRead = Math.min(item.cacheReadTokens ?? 0, item.promptTokens);
+      const cacheCreation = Math.min(item.cacheCreationTokens ?? 0, Math.max(0, item.promptTokens - cacheRead));
+      const plainPrompt = Math.max(0, item.promptTokens - cacheRead - cacheCreation);
+      estimatedUsd = plainPrompt * price.inputPerToken
+        + cacheRead * (price.cacheReadPerToken ?? price.inputPerToken)
+        + cacheCreation * (price.cacheCreationPerToken ?? price.inputPerToken)
+        + item.completionTokens * price.outputPerToken;
+    }
     return { ...item, priced: price !== undefined, estimatedUsd };
   });
   const unpricedModels = models.filter((item) => !item.priced).map((item) => item.model);
@@ -251,6 +290,7 @@ export function renderCostReport(
     `Total: ${formatCount(totals.promptTokens)} prompt + ${formatCount(totals.completionTokens)} completion`
     + ` = ${formatCount(totals.totalTokens)} tokens · estimated ${formatUsd(totals.estimatedUsd)}${unpriced}`,
   );
+  lines.push("Note: counts parent-graph messages only; delegated subagent (task) usage is not included.");
   return lines.join("\n");
 }
 

@@ -214,10 +214,12 @@ describe("useAgent — engagement handoff lifecycle", () => {
     act(() => result.current.submit("start"));
     await act(async () => { await vi.runAllTimersAsync(); });
     expect(result.current.runtimeStatus?.tokenUsage).toEqual({
-      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180 }],
+      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180, cacheReadTokens: 0, cacheCreationTokens: 0 }],
       promptTokens: 150,
       completionTokens: 30,
       totalTokens: 180,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
     });
   });
 
@@ -259,13 +261,16 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(120);
 
     // Restore another saved session whose history already used 100 tokens.
-    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous" }, usageMsg("ai-hist", 100)] }, tasks: [] });
+    // Restored LangSmith/LangChain history uses usage_metadata field names
+    // (input_tokens/output_tokens), unlike streamed token_usage metadata.
+    const histMsg = { id: "ai-hist", type: "ai", content: "x", response_metadata: { model_name: "anthropic/claude-sonnet-5" }, usage_metadata: { input_tokens: 80, output_tokens: 20, total_tokens: 100 } };
+    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous" }, histMsg] }, tasks: [] });
     act(() => result.current.resume("other-thread", true));
     await act(async () => { await vi.runAllTimersAsync(); });
 
     stream.mockReturnValueOnce(createMockStream([
       { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
-      { event: "values", data: { messages: [{ type: "human", content: "previous" }, usageMsg("ai-hist", 100), usageMsg("ai-new", 60)] } },
+      { event: "values", data: { messages: [{ type: "human", content: "previous" }, histMsg, usageMsg("ai-new", 60)] } },
     ]));
     act(() => result.current.submit("continue"));
     await act(async () => { await vi.runAllTimersAsync(); });

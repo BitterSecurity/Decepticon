@@ -196,7 +196,7 @@ remain available through `/blue incidents` and the monitor's APIs.
 | `/agent` | Inspect or select an orchestrator |
 | `/plugins` | List or toggle agent bundles |
 | `/status` | Inspect the session, routing override and connections |
-| `/cost [--json]` | Show session token usage and estimated spend per model |
+| `/cost [--json]` | Show session token usage and estimated spend per model (parent-graph messages only; delegated subagent usage is not included; cache-read/creation tokens are priced at catalog cache rates) |
 | `/queue [clear]` | Manage waiting messages; `/queue edit N <message>` edits one |
 | `/alerts [incident-id]` | Inspect retained Blue incidents and full investigation details |
 | `/export [markdown \| json] [path]` | Write the current conversation to a new private file |

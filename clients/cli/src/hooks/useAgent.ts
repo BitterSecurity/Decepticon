@@ -111,6 +111,39 @@ interface LangChainMessage {
   };
 }
 
+interface NormalizedTokenUsage {
+  readonly promptTokens?: number;
+  readonly completionTokens?: number;
+  readonly totalTokens?: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheCreationTokens?: number;
+}
+
+/**
+ * Normalize token usage from either wire shape: streamed AI messages carry
+ * ``response_metadata.token_usage`` (prompt_tokens/completion_tokens),
+ * while restored LangChain messages carry ``usage_metadata``
+ * (input_tokens/output_tokens, cache counts under input_tokens_details).
+ */
+function extractTokenUsage(msg: LangChainMessage): NormalizedTokenUsage | null {
+  const raw = (msg as LangChainMessage & { usage_metadata?: Record<string, unknown> }).usage_metadata
+    ?? msg.response_metadata?.token_usage;
+  if (!raw) return null;
+  const record = raw as Record<string, unknown>;
+  const details = (record.input_tokens_details && typeof record.input_tokens_details === "object")
+    ? record.input_tokens_details as Record<string, unknown>
+    : {};
+  const num = (value: unknown): number | undefined =>
+    (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
+  return {
+    promptTokens: num(record.prompt_tokens) ?? num(record.input_tokens),
+    completionTokens: num(record.completion_tokens) ?? num(record.output_tokens),
+    totalTokens: num(record.total_tokens),
+    cacheReadTokens: num(record.cache_read_input_tokens) ?? num(record.cache_read_tokens) ?? num(details.cache_read),
+    cacheCreationTokens: num(record.cache_creation_input_tokens) ?? num(record.cache_creation_tokens) ?? num(details.cache_creation),
+  };
+}
+
 interface UseAgentOptions {
   apiUrl?: string;
   /** Load the previous thread from disk (--resume flag). */
@@ -302,15 +335,16 @@ export function useAgent({
     tokenUsageRef.current = createTokenUsageAccumulator();
     for (const msg of messages) {
       if (msg.type !== "ai") continue;
-      const usage = (msg as { usage_metadata?: typeof msg.response_metadata extends { token_usage?: infer U } ? U : never }).usage_metadata
-        ?? msg.response_metadata?.token_usage;
+      const usage = extractTokenUsage(msg);
       if (!usage) continue;
       recordTokenUsage(tokenUsageRef.current, {
         messageId: msg.id,
         model: msg.response_metadata?.model_name ?? msg.response_metadata?.model,
-        promptTokens: usage.prompt_tokens,
-        completionTokens: usage.completion_tokens,
-        totalTokens: usage.total_tokens,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        totalTokens: usage.totalTokens,
+        cacheReadTokens: usage.cacheReadTokens,
+        cacheCreationTokens: usage.cacheCreationTokens,
       });
     }
   }, []);
@@ -734,19 +768,21 @@ export function useAgent({
             const servedModel = msg.response_metadata?.model_name ?? msg.response_metadata?.model;
             if (servedModel && /^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,255}$/.test(servedModel)) setRuntimeStatus(current => current ? { ...current, servedModel } : current);
             // Extract token usage
-            const usage = msg.response_metadata?.token_usage;
+            const usage = extractTokenUsage(msg);
             if (usage) {
               const recorded = recordTokenUsage(tokenUsageRef.current, {
                 messageId: msg.id,
                 model: servedModel,
-                promptTokens: usage.prompt_tokens,
-                completionTokens: usage.completion_tokens,
-                totalTokens: usage.total_tokens,
+                promptTokens: usage.promptTokens,
+                completionTokens: usage.completionTokens,
+                totalTokens: usage.totalTokens,
+                cacheReadTokens: usage.cacheReadTokens,
+                cacheCreationTokens: usage.cacheCreationTokens,
               });
               if (recorded.added) {
-                cumTotal += usage.total_tokens ?? ((usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0));
-                cumPrompt += usage.prompt_tokens ?? 0;
-                cumCompletion += usage.completion_tokens ?? 0;
+                cumTotal += usage.totalTokens ?? ((usage.promptTokens ?? 0) + (usage.completionTokens ?? 0));
+                cumPrompt += usage.promptTokens ?? 0;
+                cumCompletion += usage.completionTokens ?? 0;
                 setStreamStats((prev) =>
                   prev
                     ? { ...prev, totalTokens: cumTotal, promptTokens: cumPrompt, completionTokens: cumCompletion }
@@ -755,8 +791,8 @@ export function useAgent({
               }
               setRuntimeStatus(current => {
                 if (!current) return current;
-                const next = typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens) && usage.prompt_tokens >= 0
-                  ? { ...current, contextTokens: usage.prompt_tokens, estimated: false }
+                const next = typeof usage.promptTokens === "number" && Number.isFinite(usage.promptTokens) && usage.promptTokens >= 0
+                  ? { ...current, contextTokens: usage.promptTokens, estimated: false }
                   : current;
                 return { ...next, tokenUsage: recorded.summary };
               });
