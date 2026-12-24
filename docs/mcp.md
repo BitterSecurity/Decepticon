@@ -59,6 +59,13 @@ after the baseline and plugin tools for each role.
   auto-loaded MCP tools; external tools there must be approved and supplied
   by the host via `policy_tools(role)` (caller-explicit `extra_tools` still
   append as usual).
+- **Security:** on the non-policy path, configuring `DECEPTICON_MCP__SERVERS`
+  is the operator's explicit opt-in to auto-wiring (a warning lists the
+  wired tool names at startup). MCP calls execute outside the per-run
+  sandbox and are not checked by the RoE command-target middleware that
+  guards bash tools, so only configure servers whose tools are safe for
+  the intended engagement scope; use `disabled_tools` to drop individual
+  auto-loaded tools by name.
 - An unreachable server is logged and skipped; other servers' tools stay
   available and agent startup still succeeds.
 

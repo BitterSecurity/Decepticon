@@ -124,6 +124,7 @@ def test_name_collision_with_baseline_keeps_baseline() -> None:
 
 def test_build_tools_auto_loads_mcp_tools_and_caches_once(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _install_fake_mcp(monkeypatch)
     monkeypatch.setenv(
@@ -132,12 +133,24 @@ def test_build_tools_auto_loads_mcp_tools_and_caches_once(
     )
     base_tool = SimpleNamespace(name="bash")
 
-    first = build_tools(role="recon", standard_tools={"bash": base_tool})
+    root = logging.getLogger("decepticon")
+    prev = root.propagate
+    root.propagate = True
+    try:
+        with caplog.at_level(logging.WARNING, logger="decepticon.agents.build"):
+            first = build_tools(role="recon", standard_tools={"bash": base_tool})
+    finally:
+        root.propagate = prev
     second = build_tools(role="exploit", standard_tools={"bash": base_tool})
 
     assert "mcp_kali_scan" in _tool_names(first)
     assert "mcp_kali_scan" in _tool_names(second)
     assert len(_FakeMCPClient.instances) == 1
+    # Non-policy auto-wiring is loud: names the tools wired without host approval.
+    assert any(
+        "auto-wiring" in record.getMessage() and "mcp_kali_scan" in record.getMessage()
+        for record in caplog.records
+    )
 
 
 def test_one_bad_mcp_server_does_not_break_agent_startup(

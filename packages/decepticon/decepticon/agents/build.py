@@ -633,6 +633,19 @@ def _load_mcp_tools_sync() -> list[Any]:
         _MCP_CACHE["tools"] = []
         return []
     logger.info("loaded %d MCP tool(s) in %.2fs", len(tools), time.monotonic() - started)
+    if tools:
+        # Non-policy path only (policy-backed builds never reach the loader):
+        # configuring DECEPTICON_MCP__SERVERS is the operator's explicit opt-in
+        # to auto-wiring, but be loud about it — MCP calls run outside the
+        # sandbox and are not checked by the RoE command-target middleware,
+        # so only configure servers whose tools are safe for the intended scope.
+        logger.warning(
+            "auto-wiring %d MCP tool(s) without host-policy approval: %s. "
+            "MCP calls are not sandbox/RoE command-target checked; only "
+            "configure trusted servers for the intended scope.",
+            len(tools),
+            ", ".join(sorted(_tool_name(tool) for tool in tools)),
+        )
     _MCP_CACHE["tools"] = list(tools)
     return list(_MCP_CACHE["tools"])
 
