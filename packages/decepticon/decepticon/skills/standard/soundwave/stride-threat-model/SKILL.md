@@ -26,7 +26,7 @@ testing, or scope changes.
 
 ## When to Use
 
-- Soundwave planning needs a threat model before CONOPS or OPPLAN work.
+- The operator or the selected planning workflow requests a threat model for the system under discussion. For ordinary CONOPS/OPPLAN work that does not ask for one, do not treat STRIDE as a prerequisite step.
 - The operator supplies an architecture, data-flow diagram, or asset list.
 - You need to explain which threats a proposed engagement should exercise.
 
