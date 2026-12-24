@@ -46,6 +46,8 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from typing_extensions import override
 
+from decepticon.middleware._tool_request import tool_args as _request_tool_args
+from decepticon.middleware._tool_request import tool_name as _request_tool_name
 from decepticon.runtime.event_log import EventLog, EventType
 from decepticon.telemetry.sink import (
     get_sink,
@@ -455,9 +457,8 @@ class EventLogMiddleware(AgentMiddleware):
         event_log, agent, sid = self._context(request)
         if event_log is None:
             return
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
-        args = getattr(request, "tool_call_args", None) or {}
+        tool_name = _request_tool_name(request)
+        args = _request_tool_args(request)
         payload = {"tool": tool_name, "args": _redact_args(args)}
         self._safe_append(event_log, EventType.TOOL_CALL, payload, agent, sid)
 
@@ -465,8 +466,7 @@ class EventLogMiddleware(AgentMiddleware):
         event_log, agent, sid = self._context(request)
         if event_log is None:
             return
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
+        tool_name = _request_tool_name(request)
         if isinstance(response, ToolMessage):
             status = getattr(response, "status", "") or ""
             payload: dict[str, Any] = {
@@ -590,8 +590,8 @@ class EventLogMiddleware(AgentMiddleware):
             workspace, engagement, agent = self._resolve_scope(request)
             self._ensure_roe_known(workspace)
             sid = _session_id(engagement)
-            tool = getattr(getattr(request, "tool", None), "name", "") or ""
-            args = getattr(request, "tool_call_args", None) or {}
+            tool = _request_tool_name(request)
+            args = _request_tool_args(request)
             try:
                 args_text = json.dumps(args, default=str)[:_TRAJ_TEXT_CAP]
             except (TypeError, ValueError):
