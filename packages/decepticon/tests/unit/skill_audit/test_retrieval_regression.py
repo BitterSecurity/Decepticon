@@ -8,86 +8,24 @@ tie-breaking pinned by record id.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
-from decepticon.tools.skills_registry import SkillRecord, iter_skill_records
+from decepticon.tools.skills_registry import SkillRecord, iter_skill_records, rank_skill_records
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
 SKILLS_ROOT = REPO_ROOT / "packages" / "decepticon" / "decepticon" / "skills"
 FIXTURES_PATH = Path(__file__).with_name("retrieval_fixtures.yaml")
 
-_STOPWORDS = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "at",
-        "by",
-        "do",
-        "for",
-        "from",
-        "how",
-        "i",
-        "in",
-        "is",
-        "my",
-        "of",
-        "on",
-        "or",
-        "the",
-        "to",
-        "use",
-        "using",
-        "via",
-        "what",
-        "with",
-    }
-)
-_TOKEN = re.compile(r"[a-z0-9]+")
-
-
-def _tokens(text: str) -> list[str]:
-    out: list[str] = []
-    for token in _TOKEN.findall(text.lower()):
-        if len(token) < 2 or token in _STOPWORDS:
-            continue
-        out.append(token)
-    return out
-
-
-def _record_tokens(record: SkillRecord) -> tuple[set[str], set[str], set[str]]:
-    name_tokens = set(_tokens(record.name.replace("-", " ").replace("_", " ")))
-    name_tokens |= set(_tokens(record.slug.replace("-", " ").replace("_", " ")))
-    when_tokens = set(_tokens(record.when_to_use))
-    description_tokens = set(_tokens(record.description))
-    return name_tokens, when_tokens, description_tokens
-
-
-def _score_record(record: SkillRecord, query_tokens: list[str]) -> int:
-    name_tokens, when_tokens, description_tokens = _record_tokens(record)
-    score = 0
-    for token in set(query_tokens):
-        if token in name_tokens:
-            score += 3
-        if token in when_tokens:
-            score += 2
-        if token in description_tokens:
-            score += 1
-    return score
-
-
-def rank_skills(query: str, records: list[SkillRecord]) -> list[SkillRecord]:
-    """Rank records for ``query``, highest score first; ties by id."""
-    query_tokens = _tokens(query)
-    scored = [(_score_record(record, query_tokens), record) for record in records]
-    hits = [(score, record) for score, record in scored if score > 0]
-    hits.sort(key=lambda item: (-item[0], item[1].id))
-    return [record for _score, record in hits]
+# The scorer lives in production code (decepticon.tools.skills_registry)
+# so this harness exercises a shared offline ranking path. The shipped
+# /v1/skills:find path (Neo4jBackend.find_skill) additionally searches body
+# text lexically and fuses optional semantic retrieval; those legs need a
+# live Neo4j/embedding stack and stay covered by the skillogy server tests.
+rank_skills = rank_skill_records
 
 
 def _load_fixtures() -> list[dict[str, Any]]:
@@ -116,19 +54,32 @@ def test_retrieval_regression() -> None:
         )
         ranked = rank_skills(query, records)
         ranked_slugs = [record.slug for record in ranked]
-        top3 = ranked_slugs[:3]
-        top10 = ranked_slugs[:10]
-        if expected in top3:
+        expected_id = fixture.get("expected_id")
+        if expected_id:
+            # Duplicate-slug fixtures pin the canonical record id so the
+            # wrong variant cannot count as a hit (e.g. ssti/ssrf/xxe exist
+            # under both standard/analyst and standard/exploit/web).
+            assert expected_id in {record.id for record in records}, (
+                f"fixture expects missing skill id {expected_id!r} for query {query!r}"
+            )
+            ranked_targets = [record.id for record in ranked]
+            target = str(expected_id)
+        else:
+            ranked_targets = ranked_slugs
+            target = expected
+        top3 = ranked_targets[:3]
+        top10 = ranked_targets[:10]
+        if target in top3:
             top3_hits += 1
         else:
             top3_failures.append(
-                f"query={query!r} expected={expected} actual_top3={top3} actual_top10={top10}"
+                f"query={query!r} expected={target} actual_top3={top3} actual_top10={top10}"
             )
-        if expected in top10:
+        if target in top10:
             top10_hits += 1
         else:
             top10_failures.append(
-                f"query={query!r} expected={expected} actual_top3={top3} actual_top10={top10}"
+                f"query={query!r} expected={target} actual_top3={top3} actual_top10={top10}"
             )
 
     total = len(fixtures)

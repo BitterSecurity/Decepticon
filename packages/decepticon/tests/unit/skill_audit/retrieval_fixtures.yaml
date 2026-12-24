@@ -22,10 +22,13 @@ queries:
     expected: sqli
   - query: "ssti template injection jinja2 twig freemarker"
     expected: ssti
+    expected_id: /skills/standard/analyst/ssti/SKILL.md
   - query: "ssrf server side request forgery url fetch cloud metadata"
     expected: ssrf
+    expected_id: /skills/standard/exploit/web/ssrf/SKILL.md
   - query: "xxe xml external entity soap dtd"
     expected: xxe
+    expected_id: /skills/standard/exploit/web/xxe/SKILL.md
   - query: "jwt json web token alg=none kid jwks"
     expected: jwt
   - query: "mass assignment strong params permit attributes is_admin"
