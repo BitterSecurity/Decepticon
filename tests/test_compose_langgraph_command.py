@@ -85,6 +85,41 @@ def test_strict_async_removes_allow_blocking(tmp_path: Path):
     assert "--no-reload" in argv
 
 
+def test_reload_env_restores_hot_reload(tmp_path: Path):
+    result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False, reload=True)
+    assert result.returncode == 0, result.stderr
+    assert "--no-reload" not in marker.read_text()
+
+
+def test_dev_override_enables_reload():
+    if shutil.which("docker") is None:
+        pytest.skip("docker CLI not available")
+    env = {**os.environ, **_REQUIRED_SECRET_FIXTURES}
+    result = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(COMPOSE),
+            "-f",
+            str(REPO_ROOT / "docker-compose.dev.yml"),
+            "config",
+        ],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    rendered = yaml.safe_load(result.stdout)
+    environment = (rendered.get("services") or {}).get("langgraph", {}).get("environment")
+    if isinstance(environment, dict):
+        assert environment.get("DECEPTICON_LANGGRAPH_RELOAD") == "1"
+    else:
+        assert "DECEPTICON_LANGGRAPH_RELOAD=1" in (environment or [])
+
+
 def _run_langgraph_shell(
     tmp_path: Path,
     *,
@@ -96,6 +131,7 @@ def _run_langgraph_shell(
     autobot_model: str = "ollama/qwen2.5:0.5b",
     gateway_model: str = "",
     strict_async: bool = False,
+    reload: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     command = _rendered_langgraph_command()
     assert isinstance(command, list) and command[:2] == ["sh", "-c"]
@@ -130,6 +166,7 @@ def _run_langgraph_shell(
         "AUTOBOT_MODEL": autobot_model,
         "DECEPTICON_BLUE_MODEL": gateway_model,
         "LANGGRAPH_STRICT_ASYNC": "1" if strict_async else "",
+        "DECEPTICON_LANGGRAPH_RELOAD": "1" if reload else "",
         "INSTALL_EXIT": str(install_exit),
         "REGISTRY_EXIT": str(registry_exit),
         "CONFIG_EXIT": str(config_exit),

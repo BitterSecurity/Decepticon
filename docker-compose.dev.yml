@@ -24,8 +24,9 @@
 # See also: docs/proposals/156-compose-architecture.md.
 
 services:
-  # No langgraph overrides currently needed — skills hot-reload via the
-  # ./packages/decepticon/decepticon watch sync (docker-compose.watch.yml). Kept as a merge
-  # target so the COMPOSE_DEV/COMPOSE_WATCH `-f` chains stay valid and
-  # future dev-only overrides have a home.
-  langgraph: {}
+  langgraph:
+    # Dev stacks restore langgraph hot-reload (the shipped stack pins
+    # --no-reload, #1809): watch syncs source edits in and the dev server
+    # must pick them up without a manual restart.
+    environment:
+      - DECEPTICON_LANGGRAPH_RELOAD=1

@@ -448,10 +448,12 @@ services:
           printf '%s' "$$graphs" | python /app/scripts/render_langgraph_runtime_config.py --require-graph autobot --output /app/langgraph.runtime.json || exit 1;
           set -- --config /app/langgraph.runtime.json;
         fi;
+        reload_flag="--no-reload";
+        if [ "$${DECEPTICON_LANGGRAPH_RELOAD:-0}" = "1" ]; then reload_flag=""; fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
-          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --no-reload --n-jobs-per-worker 10 --allow-blocking;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser $$reload_flag --n-jobs-per-worker 10 --allow-blocking;
         else
-          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --no-reload --n-jobs-per-worker 10;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser $$reload_flag --n-jobs-per-worker 10;
         fi
     build:
       context: .
