@@ -88,7 +88,7 @@ def _find_finding(graph: KnowledgeGraph, finding_id: str) -> Node | None:
 def _techniques(sources: list[dict[str, Any]]) -> list[str]:
     found: list[str] = []
     for props in sources:
-        for key in ("technique", "mitre", "mitre_attack"):
+        for key in ("technique_id", "technique", "mitre", "mitre_techniques", "mitre_attack"):
             raw = props.get(key)
             if isinstance(raw, str):
                 values = [raw]

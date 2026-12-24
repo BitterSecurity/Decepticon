@@ -131,6 +131,27 @@ def test_finding_without_indicators_returns_cannot_draft(
     assert "detection" not in payload
 
 
+def test_technique_id_and_mitre_techniques_spellings_are_read() -> None:
+    graph, finding = _indicators_finding(
+        technique=None,
+        technique_id="T1059.001",
+        key="FIND-RULE-TECHID",
+    )
+    result = build_rule_draft(graph, finding.id)
+    assert result["status"] == "drafted"
+    assert result["rule"]["tags"] == ["attack.t1059.001"]
+    assert result["rule"]["logsource"] == {"product": "windows", "category": "process_creation"}
+
+    graph2, finding2 = _indicators_finding(
+        technique=None,
+        mitre_techniques=["T1078"],
+        key="FIND-RULE-MITRETECH",
+    )
+    result2 = build_rule_draft(graph2, finding2.id)
+    assert result2["status"] == "drafted"
+    assert result2["rule"]["tags"] == ["attack.t1078"]
+
+
 def test_unknown_logsource_service_is_used_without_technique_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
