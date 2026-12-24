@@ -47,6 +47,11 @@ export async function forwardToPostHog(
         arch: batch.client.arch,
         py: batch.client.py,
         tier: batch.tier,
+        // Hub-project slicing: telemetry shares the Bitter Security
+        // PostHog project with landing/docs/SaaS events, so every event
+        // carries its source. Set after ...props so a client cannot
+        // spoof another source.
+        source: "telemetry",
         // Privacy hardening — no IP, no geo enrichment.
         $geoip_disable: true,
         $process_person_profile: false,
