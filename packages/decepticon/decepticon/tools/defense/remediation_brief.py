@@ -234,7 +234,16 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
         unknowns.append("evidence_refs")
 
     raw_status = finding.props.get("verification_status")
-    verification_status = raw_status if raw_status == "verified" else "unknown"
+    # PoC-written findings (research/poc.py::_persist_result) record the
+    # outcome in the boolean ``validated`` prop instead of the canonical
+    # verification_status string; derive from it so failed validations are
+    # distinguishable from records with no validation result at all.
+    if raw_status == "verified" or finding.props.get("validated") is True:
+        verification_status = "verified"
+    elif finding.props.get("validated") is False:
+        verification_status = "unverified"
+    else:
+        verification_status = "unknown"
     if verification_status != "verified":
         unknowns.append("verification_status")
     evidence_status = (

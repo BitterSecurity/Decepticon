@@ -121,6 +121,34 @@ def test_linked_vulnerability_enriches_missing_finding_fields() -> None:
     assert "severity" not in brief["unknowns"]
 
 
+def test_validated_flag_from_poc_derives_verification_status() -> None:
+    graph, finding = _graph_with_finding(
+        "PoC validated finding",
+        severity="high",
+        technique="T1190",
+        summary="PoC succeeded against the login handler.",
+        evidence_refs="evidence/poc.txt",
+        validated=True,
+    )
+    brief = build_remediation_brief(graph, finding.id)
+    assert brief["verification_status"] == "verified"
+    assert brief["evidence_status"] == "verified"
+    assert "verification_status" not in brief["unknowns"]
+
+    graph2, finding2 = _graph_with_finding(
+        "PoC failed finding",
+        severity="high",
+        technique="T1190",
+        summary="PoC did not succeed.",
+        evidence_refs="evidence/poc-fail.txt",
+        validated=False,
+    )
+    brief2 = build_remediation_brief(graph2, finding2.id)
+    assert brief2["verification_status"] == "unverified"
+    assert brief2["evidence_status"] == "unverified"
+    assert "verification_status" in brief2["unknowns"]
+
+
 def test_mixed_techniques_report_unsupported_technique_in_unknowns() -> None:
     graph, finding = _graph_with_finding(
         "Mixed technique exploit",
