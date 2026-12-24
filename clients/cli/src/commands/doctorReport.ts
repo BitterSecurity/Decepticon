@@ -32,9 +32,13 @@ function workflowPin(id?: string, version?: string): string {
 }
 
 function pluginResolutionLine(resolution: PluginResolutionSummary): string {
-  const enabled = resolution.enabled.length > 0
-    ? resolution.enabled.join(", ")
-    : "all bundles (wildcard)";
+  // #1801 semantics: the wildcard sentinel is the "*" token; an empty
+  // allowlist fails closed (no bundles), it does not mean "all bundles".
+  const enabled = resolution.enabled.includes("*")
+    ? "all bundles (wildcard)"
+    : resolution.enabled.length > 0
+      ? resolution.enabled.join(", ")
+      : "none (empty allowlist)";
   const source = resolution.value
     ? `${resolution.source} (${resolution.value})`
     : resolution.source;

@@ -60,6 +60,21 @@ describe("formatDoctorReport", () => {
     expect(report).toContain("source local_toml (standard,vendor)");
   });
 
+  it("renders the #1801 wildcard sentinel and fail-closed empty allowlist", () => {
+    const wildcard = formatDoctorReport({
+      ...base,
+      pluginResolution: { source: "env", value: "*", enabled: ["*"] },
+    });
+    expect(wildcard).toContain("all bundles (wildcard)");
+
+    const empty = formatDoctorReport({
+      ...base,
+      pluginResolution: { source: "env", value: ",", enabled: [] },
+    });
+    expect(empty).toContain("none (empty allowlist)");
+    expect(empty).not.toContain("all bundles (wildcard)");
+  });
+
   it("names the winning tier when the default applies", () => {
     const report = formatDoctorReport({
       ...base,
