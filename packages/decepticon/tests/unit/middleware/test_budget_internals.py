@@ -123,6 +123,29 @@ def test_scope_keys_ultimate_defaults(monkeypatch: pytest.MonkeyPatch):
     assert agent == "default-agent"
 
 
+def test_role_binds_agent_scope_without_runtime_agent_name():
+    """Real LangGraph runtimes do not expose agent_name; the slot role must scope the cap."""
+    mw = BudgetEnforcementMiddleware(
+        engagement_cap_usd=100.0,
+        per_agent_cap_usd=10.0,
+        spend_provider=lambda _k: 0.0,
+        role="recon",
+    )
+    assert mw._scope_keys(_Req(state={"engagement_name": "eng-7"}, runtime=None)) == (
+        "eng-7",
+        "recon",
+    )
+
+
+def test_distinct_roles_use_distinct_spend_scopes():
+    recon = BudgetEnforcementMiddleware(engagement_cap_usd=100.0, role="recon")
+    exploit = BudgetEnforcementMiddleware(engagement_cap_usd=100.0, role="exploit")
+    assert recon._scope_keys(_Req(state={"engagement_name": "eng-7"}, runtime=None))[1] == "recon"
+    assert (
+        exploit._scope_keys(_Req(state={"engagement_name": "eng-7"}, runtime=None))[1] == "exploit"
+    )
+
+
 # ---------------------------------------------------------------- concurrency
 
 

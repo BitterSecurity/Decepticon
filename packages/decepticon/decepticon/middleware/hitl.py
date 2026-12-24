@@ -74,6 +74,19 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from typing_extensions import override
 
+from decepticon.middleware._tool_request import (
+    override_tool_args,
+)
+from decepticon.middleware._tool_request import (
+    tool_args as _request_tool_args,
+)
+from decepticon.middleware._tool_request import (
+    tool_call_id as _request_tool_call_id,
+)
+from decepticon.middleware._tool_request import (
+    tool_name as _request_tool_name,
+)
+
 log = logging.getLogger(__name__)
 
 
@@ -354,11 +367,13 @@ class HITLApprovalMiddleware(AgentMiddleware):
         return None
 
     def _engagement(self, request: Any) -> str:
-        if self._engagement_name:
-            return self._engagement_name
         state = getattr(request, "state", None) or {}
         get = state.get if hasattr(state, "get") else (lambda _k, _d=None: None)
-        return get("engagement_name", "") or os.environ.get("DECEPTICON_ENGAGEMENT_ID", "")
+        return (
+            get("engagement_name", "")
+            or self._engagement_name
+            or os.environ.get("DECEPTICON_ENGAGEMENT_ID", "")
+        )
 
     def _technique_tag(self, request: Any) -> str | None:
         state = getattr(request, "state", None) or {}
@@ -407,13 +422,12 @@ class HITLApprovalMiddleware(AgentMiddleware):
             action = decision.action
             note = decision.operator_note
 
-        tool_call_id = getattr(request, "tool_call_id", "") or ""
-        tool_name = getattr(getattr(request, "tool", None), "name", "") if request else ""
+        tool_call_id = _request_tool_call_id(request) if request else ""
+        tool_name = _request_tool_name(request) if request else ""
         if action == "allow":
             return handler(request)
         if action == "redirect" and decision and decision.redirect_args is not None:
-            redirected = request.override(tool_call_args=decision.redirect_args)
-            return handler(redirected)
+            return handler(override_tool_args(request, decision.redirect_args))
         denial_text = f"HITL gate denied tool call ``{tool_name}``" + (f": {note}" if note else "")
         return ToolMessage(
             content=denial_text,
@@ -439,13 +453,12 @@ class HITLApprovalMiddleware(AgentMiddleware):
             action = decision.action
             note = decision.operator_note
 
-        tool_call_id = getattr(request, "tool_call_id", "") or ""
-        tool_name = getattr(getattr(request, "tool", None), "name", "") if request else ""
+        tool_call_id = _request_tool_call_id(request) if request else ""
+        tool_name = _request_tool_name(request) if request else ""
         if action == "allow":
             return await handler(request)
         if action == "redirect" and decision and decision.redirect_args is not None:
-            redirected = request.override(tool_call_args=decision.redirect_args)
-            return await handler(redirected)
+            return await handler(override_tool_args(request, decision.redirect_args))
         denial_text = f"HITL gate denied tool call ``{tool_name}``" + (f": {note}" if note else "")
         return ToolMessage(
             content=denial_text,
@@ -456,9 +469,8 @@ class HITLApprovalMiddleware(AgentMiddleware):
 
     @override
     def wrap_tool_call(self, request, handler) -> ToolMessage | Command:
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
-        tool_args = getattr(request, "tool_call_args", {}) or {}
+        tool_name = _request_tool_name(request)
+        tool_args = _request_tool_args(request)
         rule = self._match_rule(tool_name, self._technique_tag(request))
         if rule is None:
             return handler(request)
@@ -470,9 +482,8 @@ class HITLApprovalMiddleware(AgentMiddleware):
 
     @override
     async def awrap_tool_call(self, request, handler) -> ToolMessage | Command:
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
-        tool_args = getattr(request, "tool_call_args", {}) or {}
+        tool_name = _request_tool_name(request)
+        tool_args = _request_tool_args(request)
         rule = self._match_rule(tool_name, self._technique_tag(request))
         if rule is None:
             return await handler(request)

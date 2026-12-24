@@ -70,6 +70,40 @@ DECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.<account>.wor
 then tag the release as usual. From that release on, users who pick `basic` or
 `research` at onboard will send identifier-masked telemetry to your gateway.
 
+## Migrating to the Bitter Security hub project (552299)
+
+Telemetry historically landed in the standalone `oss` PostHog project
+(479014). All Bitter Security data is being consolidated into the single
+**Bitter Security** hub project (552299) so one project answers product,
+marketing, and revenue questions. The gateway makes this a server-side
+switch — no client release is needed, and every already-installed version
+moves at once because clients only know the gateway URL:
+
+1. In PostHog, open the **Bitter Security** project (552299) and copy its
+   Project API Key (`phc_...`).
+2. Rotate the Worker secret to that key and redeploy:
+
+   ```bash
+   cd telemetry-gateway
+   npx wrangler secret put POSTHOG_KEY   # paste the 552299 project key
+   npx wrangler deploy
+   ```
+
+3. Verify with the clean-event curl from "Verify the live gateway" above,
+   then confirm the event in project 552299 (filter `source = telemetry`;
+   the gateway stamps that property on every forwarded event so telemetry
+   can be sliced apart from landing/docs/SaaS events in the hub).
+
+Notes:
+
+- Collection scope and defaults do not change: same tiers, same masking,
+  same `$geoip_disable` / `$process_person_profile: false` hardening.
+  Only the destination project changes.
+- Historical events stay in `oss` (479014); PostHog cannot merge project
+  history. Dashboards spanning the cutover must query both projects until
+  the hub has enough history, then `oss` can be archived.
+- Rollback is the same rotation in reverse (put the 479014 key back).
+
 ## Rotating / disabling
 
 - Rotate the PostHog key: `npx wrangler secret put POSTHOG_KEY` again.
