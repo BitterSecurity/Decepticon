@@ -2,8 +2,8 @@ package migrate
 
 import (
 	"os"
-	"strings"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -85,6 +85,30 @@ func TestRun_InteractiveRunsOnceThenAcked(t *testing.T) {
 	c2.loadAcks()
 	if !c2.Acked("consent") {
 		t.Error("ack did not persist to disk")
+	}
+}
+
+func TestTelemetryReconsent_DisclosesResearchContent(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
+	original := confirm
+	t.Cleanup(func() { confirm = original })
+	var notice string
+	confirm = func(title, description, _, _ string, _ bool) bool {
+		notice = strings.ToLower(title + " " + description)
+		return false
+	}
+
+	c := newTestCtx(t, map[string]string{}, true)
+	if _, err := applyTelemetryReconsent(c); err != nil {
+		t.Fatal(err)
+	}
+	for _, term := range []string{
+		"research", "your objectives", "commands", "observations", "sensitive",
+		"decepticon_telemetry=basic", "telemetry off",
+	} {
+		if !strings.Contains(notice, term) {
+			t.Errorf("telemetry consent prompt missing %q", term)
+		}
 	}
 }
 
