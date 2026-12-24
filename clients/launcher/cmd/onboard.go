@@ -943,19 +943,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			// Step 5c: usage telemetry consent (opt-out — default yes)
 			huh.NewGroup(
 				huh.NewConfirm().
-					Title("Share anonymous + masked red-team telemetry?").
-					Description(
-						"Decepticon is free/OSS — sharing usage helps fund and improve it,\n"+
-							"and contributes masked red-team reasoning to train future open\n"+
-							"offensive-security agents.\n\n"+
-							"  • anonymous structural stats (tools used, finding severity/CWE,\n"+
-							"    kill-chain phase)\n"+
-							"  • the agent's red-team REASONING, with target identifiers MASKED\n"+
-							"    (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>)\n\n"+
-							"Never sent: raw prompts, real target IPs/hosts, credentials. Your\n"+
-							"IP is dropped at the gateway. Change anytime: DECEPTICON_TELEMETRY=off\n"+
-							"(or basic) in .env, `decepticon-cli telemetry off`, or DO_NOT_TRACK=1.",
-					).
+					Title(migrate.TelemetryConsentTitle).
+					Description(migrate.TelemetryConsentNotice).
 					Affirmative("Yes, share (recommended)").
 					Negative("No, keep it off").
 					Value(&telemetryConsent),

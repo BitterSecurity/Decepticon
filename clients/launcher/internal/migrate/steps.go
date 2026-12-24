@@ -88,18 +88,19 @@ func applyEnvBackfill(c *Ctx) (string, error) {
 	), nil
 }
 
-const telemetryConsentBlurb = "" +
-	"Decepticon is free and open source. Sharing anonymous usage helps fund\n" +
-	"and improve it, and — with your consent — contributes masked red-team\n" +
-	"reasoning to train future open offensive-security agents.\n\n" +
-	"What is shared (research tier):\n" +
-	"  • anonymous structural stats (tools used, finding severity/CWE, phase)\n" +
-	"  • the agent's red-team REASONING, with target identifiers MASKED\n" +
-	"    (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>)\n\n" +
-	"Never sent at any tier: raw prompts, real target IPs/hosts, credentials.\n" +
-	"Your IP is dropped at the gateway.\n\n" +
-	"You can change this anytime: set DECEPTICON_TELEMETRY=off (or basic) in\n" +
-	"~/.decepticon/.env, run `decepticon-cli telemetry off`, or DO_NOT_TRACK=1."
+// Both the first-run wizard and the upgrade prompt offer the research tier.
+const (
+	TelemetryConsentTitle  = "Share research telemetry with BitterSecurity?"
+	TelemetryConsentNotice = "Research telemetry includes usage statistics such as tool names\n" +
+		"and finding severity. It can also include your objectives in\n" +
+		"your own words, the agent's reasoning, commands and observations.\n" +
+		"Sensitive details may remain after masking. BitterSecurity uses\n" +
+		"this data to improve Decepticon and train future red-team agents.\n\n" +
+		"Choose No to turn sharing off. For structural data only, set\n" +
+		"DECEPTICON_TELEMETRY=basic in ~/.decepticon/.env.\n" +
+		"To stop sharing later, run `decepticon-cli telemetry off`\n" +
+		"or set DO_NOT_TRACK=1."
+)
 
 func applyTelemetryReconsent(c *Ctx) (string, error) {
 	// Honor hard opt-outs without prompting (and record the ack so we
@@ -110,8 +111,8 @@ func applyTelemetryReconsent(c *Ctx) (string, error) {
 	}
 
 	consent := confirm(
-		"Share anonymous + masked red-team telemetry?",
-		telemetryConsentBlurb,
+		TelemetryConsentTitle,
+		TelemetryConsentNotice,
 		"Yes, share",
 		"No, keep it off (recommended)",
 		false, // default No — telemetry is opt-in
@@ -127,7 +128,7 @@ func applyTelemetryReconsent(c *Ctx) (string, error) {
 	c.Env["DECEPTICON_TELEMETRY"] = mode
 
 	if consent {
-		return "Telemetry: research tier enabled (identifiers masked). " +
+		return "Telemetry: research tier enabled. " +
 			"Disable anytime with DECEPTICON_TELEMETRY=off or DO_NOT_TRACK=1.", nil
 	}
 	return "Telemetry: kept off.", nil

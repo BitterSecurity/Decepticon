@@ -816,6 +816,10 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
+The wizard asks about [research telemetry](../TELEMETRY.md) separately from LangSmith.
+Fresh installs preselect sharing. Your objectives, commands and observations may
+contain sensitive text even after masking. Select **No** to decline sharing.
+
 Configuration saves to `~/.decepticon/.env`. Re-run anytime with `decepticon onboard --reset`.
 
 ### Step 3: Launch the Platform
