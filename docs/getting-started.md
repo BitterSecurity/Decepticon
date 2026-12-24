@@ -109,7 +109,7 @@ for aliases and Blue sensor commands.
 
 ```bash
 decepticon stop     # Stop all services, keep data
-make clean          # Stop + remove all volumes (resets everything)
+make clean          # Stop + remove Docker volumes and .dogfood/ (database contents reset; ~/.decepticon config stays)
 ```
 
 ---

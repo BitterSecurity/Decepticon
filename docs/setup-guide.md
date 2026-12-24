@@ -916,7 +916,10 @@ decepticon logs neo4j
 # Stop services (preserves data)
 decepticon stop
 
-# Full reset (removes all data)
+# Full reset — removes the Docker volumes (database contents such as the
+# knowledge graph and Postgres data). It does NOT remove host files: the
+# saved configuration in ~/.decepticon/.env and workspace files under
+# ~/.decepticon/workspace/ remain and must be deleted manually.
 cd ~/.decepticon && docker compose down -v
 ```
 
