@@ -45,6 +45,7 @@ from decepticon.middleware.search_evidence import (
 from decepticon.middleware.search_policy import (
     TERMINAL_CANDIDATE_STATUS_TEXT,
     SearchContractError,
+    SearchReceipt,
     SearchSession,
     current_events,
     merge_search_events,
@@ -247,6 +248,74 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         return bool(state.get("search_state")) and get_config().get("configurable", {}).get(
             "search_policy_version"
         ) in {None, 2}
+
+    def _operator_stop(self, state: AgentState) -> dict[str, object] | None:
+        """Honor an operator runtime stop: close the active search with an
+        ``operator_stopped`` terminal receipt and end the run.
+
+        Operator stop is a runtime control, not an agent-declared disposition
+        (``finalize_search`` rejects it): the operator takes responsibility for
+        ending a search whose evidence contract cannot auto-close, so this
+        bypasses the finalize contract without loosening it.
+
+        The flag lives in the run config (``configurable``), which is fixed when
+        a run starts, so this applies to a run *started or resumed* with the flag
+        set — not to a run already in flight. To stop a looping run the operator
+        cancels it, then starts a stop run on the same thread; this closes the
+        existing (unfinalized) search at that run's first model boundary. When
+        the flag is set the run always ends here, so no further tool call runs,
+        even if the search is already terminal (then the prior receipt stands).
+        """
+        if not self._enabled(state):
+            return None
+        configurable = get_config().get("configurable", {})
+        if not configurable.get("search_operator_stop"):
+            return None
+        session = SearchSession.model_validate_json(state.get("search_state", ""))
+        if session.disposition is not None:
+            # Already terminal: end without rewriting the standing receipt.
+            return {"jump_to": "end"}
+        reason = (
+            str(configurable.get("search_operator_stop_reason") or "").strip()
+            or "Operator ended the search."
+        )
+        receipt = SearchReceipt(
+            thread_id=session.thread_id,
+            run_id=session.run_id,
+            plan_revision=session.plan_revision,
+            disposition="operator_stopped",
+            reason=reason,
+            goal_finding_uuids=(),
+            report_document_uuid="",
+            report_revision=0,
+            report_sha256="",
+        )
+        session = session.model_copy(
+            update={
+                "disposition": "operator_stopped",
+                "reason": reason,
+                "status": "terminal",
+            }
+        )
+        return {
+            "search_state": session.model_dump_json(),
+            "search_receipt": receipt.model_dump_json(),
+            "jump_to": "end",
+            "messages": [
+                AIMessage(
+                    content=f"[OPERATOR_STOP] Search closed by operator: {reason}",
+                    additional_kwargs={"decepticon_operator_stop": True},
+                )
+            ],
+        }
+
+    @hook_config(can_jump_to=["end"])
+    def before_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
+        return self._operator_stop(state)
+
+    @hook_config(can_jump_to=["end"])
+    async def abefore_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
+        return self._operator_stop(state)
 
     def _request(self, request: ModelRequest) -> ModelRequest:
         if not self._enabled(request.state):

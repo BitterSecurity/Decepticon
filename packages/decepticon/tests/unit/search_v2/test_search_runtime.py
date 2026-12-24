@@ -40,6 +40,7 @@ from decepticon.middleware.search_evidence import (
 )
 from decepticon.middleware.search_policy import (
     SearchContractError,
+    SearchReceipt,
     SearchSession,
     merge_search_events,
 )
@@ -2004,3 +2005,69 @@ def test_finalize_search_goal_met_reports_specific_failed_condition(
     assert result.update is not None
     msg = result.update["messages"][0].content
     assert "no qualifying verified High/Critical finding" in msg
+
+
+def test_operator_stop_closes_search_with_terminal_receipt(tmp_path: Path) -> None:
+    """An operator runtime stop writes an operator_stopped terminal receipt and
+    ends the run, without the agent satisfying the finalize contract and without
+    the premature-closure directive loop."""
+    model = ToolModel(responses=[AIMessage(content="still working")])
+    graph = create_agent(
+        model,
+        middleware=[
+            SearchRuntimeMiddleware(FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+        ],
+        checkpointer=InMemorySaver(),
+    )
+    config = {
+        "configurable": {
+            "thread_id": "op-stop-thread",
+            "search_policy_version": 2,
+            "search_run_id": "run-op",
+            "search_operator_stop": True,
+            "search_operator_stop_reason": "Operator ended: assessment complete",
+        }
+    }
+    graph.invoke(
+        {"messages": [HumanMessage(content="Find a verified High vulnerability")]},
+        config=config,
+    )
+    values = graph.get_state(config).values
+    receipt = SearchReceipt.model_validate_json(values["search_receipt"])
+    assert receipt.disposition == "operator_stopped"
+    assert "assessment complete" in receipt.reason
+    assert receipt.run_id == "run-op"
+    directives = [
+        message
+        for message in values["messages"]
+        if isinstance(message, HumanMessage)
+        and str(message.content).startswith("The search has no validated terminal receipt.")
+    ]
+    assert directives == []
+
+
+def test_operator_stop_on_terminal_session_ends_without_rewriting_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the flag set and the search already terminal, the run ends at the
+    model boundary (no further tool runs) and the standing receipt is kept."""
+    monkeypatch.setattr(
+        runtime_module,
+        "get_config",
+        lambda: {"configurable": {"search_policy_version": 2, "search_operator_stop": True}},
+    )
+    middleware = SearchRuntimeMiddleware(FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    terminal = SearchSession(
+        thread_id="t",
+        run_id="r",
+        started_at="2026-01-01T00:00:00Z",
+        status="terminal",
+        disposition="goal_met",
+        reason="verified high delivered",
+    )
+    state: SearchRuntimeState = {
+        "search_state": terminal.model_dump_json(),
+        "search_receipt": "prior-receipt",
+    }
+    result = middleware.before_model(state, SimpleNamespace())
+    assert result == {"jump_to": "end"}
