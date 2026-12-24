@@ -12,6 +12,7 @@ metadata:
     - T1566
     - T1539
     - T1499
+    - T1110.004
   tags: stride, threat-modeling, planning, trust-boundaries
   upstream_ref: "Soundwave planning — STRIDE per-element threat model"
 ---
@@ -101,7 +102,7 @@ Trust boundaries: internet/DMZ before web app; app/session store inside DMZ.
 
 | Element | Category | Threat | Technique | Verification |
 |---|---|---|---|---|
-| Browser -> web app | Spoofing | Credential stuffing with leaked passwords | T1078 | Check rate limit and MFA policy |
+| Browser -> web app | Spoofing | Credential stuffing with leaked passwords | T1110.004 | Check rate limit and MFA policy |
 | Web app | Tampering | Mass-assignment changes account role on profile update | T1190 | Review input binding and role checks |
 | Auth service | Repudiation | Login failures not logged with source identity | T1078 | Inspect audit log fields |
 | Session store | Information disclosure | Session tokens stored unencrypted at rest | T1539 | Check store configuration |
