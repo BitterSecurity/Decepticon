@@ -190,6 +190,44 @@ def _release_lock(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_UN)
 
 
+class EventLogPathError(RuntimeError):
+    """Raised when an event-log path escapes its engagement workspace.
+
+    A symlink planted in a shared workspace can redirect the append target
+    outside the engagement root. Rather than follow the link and append
+    outside the workspace, the log resolves the real path, refuses to write
+    when it falls outside the containing root, and raises this error.
+    """
+
+
+def _is_within(root: Path, target: Path) -> bool:
+    """True if ``target`` equals ``root`` or is nested under it.
+
+    Both paths must already be resolved (symlinks and ``..`` collapsed); the
+    comparison itself is purely lexical, so it never touches the filesystem.
+    """
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return False
+    return True
+
+
+def _open_append_fd(path: Path) -> int:
+    """Open ``path`` for binary append, refusing to follow a final symlink.
+
+    ``O_NOFOLLOW`` (POSIX) makes :func:`os.open` fail with ``ELOOP`` if the
+    final component is a symlink, closing the check-then-open race left by a
+    plain ``open()``. It is absent on Windows, where containment resolution
+    is the only guard. ``O_BINARY`` keeps Windows from translating newlines.
+    New files are created ``0o600`` — an engagement audit log is private.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    flags |= getattr(os, "O_BINARY", 0)
+    return os.open(path, flags, 0o600)
+
+
 class EventLog:
     """Append-only events.jsonl writer for one engagement.
 
@@ -203,7 +241,8 @@ class EventLog:
     """
 
     def __init__(self, workspace_root: str | os.PathLike[str], engagement_id: str) -> None:
-        self._init_at(_engagement_events_path(Path(workspace_root), engagement_id), engagement_id)
+        root = Path(workspace_root)
+        self._init_at(_engagement_events_path(root, engagement_id), engagement_id, root=root)
 
     @classmethod
     def for_workspace(
@@ -217,14 +256,35 @@ class EventLog:
         emitted events, never to shape the path.
         """
         self = cls.__new__(cls)
-        self._init_at(Path(workspace_dir) / "events.jsonl", engagement_id)
+        workspace = Path(workspace_dir)
+        self._init_at(workspace / "events.jsonl", engagement_id, root=workspace)
         return self
 
-    def _init_at(self, path: Path, engagement_id: str) -> None:
+    def _init_at(self, path: Path, engagement_id: str, *, root: Path) -> None:
         self._engagement_id = engagement_id
         self._path = path
+        self._root = root
         self._lock = threading.RLock()
+        # Refuse up front if a symlink already redirects the target outside
+        # the workspace, before mkdir would materialize directories there.
+        self._assert_contained()
         self._path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _assert_contained(self) -> None:
+        """Refuse to operate on a path that resolves outside the workspace.
+
+        ``os.path.realpath`` collapses every symlink in the existing prefix
+        (the target file need not exist yet), so a link planted anywhere on
+        the path is caught here rather than silently followed on write.
+        """
+        real_root = Path(os.path.realpath(self._root))
+        real_target = Path(os.path.realpath(self._path))
+        if not _is_within(real_root, real_target):
+            raise EventLogPathError(
+                f"event-log path {self._path} resolves to {real_target}, outside "
+                f"its engagement workspace {real_root}; refusing to follow a "
+                "symlink out of the workspace"
+            )
 
     @property
     def path(self) -> Path:
@@ -255,8 +315,10 @@ class EventLog:
         )
         line = event.to_json_line() + "\n"
         with self._lock:
-            with open(self._path, "ab") as fh:
-                fd = fh.fileno()
+            # Re-check on every write: a symlink could be planted after init.
+            self._assert_contained()
+            fd = _open_append_fd(self._path)
+            with os.fdopen(fd, "ab", closefd=True) as fh:
                 _acquire_lock(fd)
                 try:
                     fh.write(line.encode("utf-8"))
@@ -294,6 +356,7 @@ def read_events(path: str | os.PathLike[str]) -> Iterator[EngagementEvent]:
 __all__ = [
     "EngagementEvent",
     "EventLog",
+    "EventLogPathError",
     "EventType",
     "read_events",
 ]

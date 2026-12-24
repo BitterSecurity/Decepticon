@@ -77,7 +77,14 @@ ROLES_GROUP = "decepticon.roles"  # Spec §7.2 Principle 4 — custom agent role
 
 PLUGINS_ENV_VAR = "DECEPTICON_PLUGINS"
 DEFAULT_BUNDLES: frozenset[str] = frozenset({"standard"})
-_WILDCARD: frozenset[str] = frozenset()  # empty frozenset sentinel — "all"
+
+# Wildcard sentinel — "enable every bundle". Represented as the reserved
+# token "*" (never a valid bundle name) rather than an empty frozenset, so
+# that an allowlist which normalizes to empty — e.g. ``DECEPTICON_PLUGINS=","``,
+# whitespace-only, or a config ``enabled = []`` — means "no bundles enabled"
+# (fail closed) instead of collapsing to "all" (fail open). See issue #1790.
+_WILDCARD_TOKEN = "*"
+_WILDCARD: frozenset[str] = frozenset({_WILDCARD_TOKEN})
 
 
 def _normalize_bundles_value(value: Any) -> frozenset[str] | None:
@@ -104,8 +111,10 @@ class PluginResolution:
     ``source`` is one of ``"env"``, ``"local_toml"``, ``"pyproject"``, or
     ``"default"``. ``value`` is the raw setting as text (for lists, joined
     with commas; wildcard ``"*"`` stays ``"*"``) or ``None`` for the
-    default tier. ``enabled`` is the resolved allowlist; an empty frozenset
-    means the wildcard (every bundle enabled), matching ``_WILDCARD``.
+    default tier. ``enabled`` is the resolved allowlist: ``_WILDCARD``
+    (the ``{"*"}`` sentinel) means every bundle is enabled, while an empty
+    frozenset means an explicit-but-empty allowlist — no bundles enabled
+    (fail closed, #1801).
     """
 
     source: str
@@ -174,6 +183,19 @@ def _config_file_bundles() -> frozenset[str] | None:
     return None
 
 
+def _fail_closed_enabled(enabled: frozenset[str]) -> frozenset[str]:
+    """Normalize a config-file allowlist to #1801 fail-closed semantics."""
+    if _WILDCARD_TOKEN in enabled:
+        return _WILDCARD
+    if not enabled:
+        logger.warning(
+            "The plugin allowlist in .decepticon.toml / pyproject.toml is "
+            "empty; no plugin bundles will be enabled. List bundle names "
+            "under [plugins] enabled, or use '*' to enable all.",
+        )
+    return enabled
+
+
 def explain_enabled_bundles() -> PluginResolution:
     """Resolve active bundles and report which tier won.
 
@@ -183,10 +205,21 @@ def explain_enabled_bundles() -> PluginResolution:
     # Tier 1: env var override
     raw = os.environ.get(PLUGINS_ENV_VAR, "").strip()
     if raw:
-        if raw == "*":
+        names = frozenset(name.strip() for name in raw.split(",") if name.strip())
+        if _WILDCARD_TOKEN in names:
             enabled = _WILDCARD
+        elif not names:
+            # Explicit-but-empty allowlist (e.g. ","): fail closed (#1801).
+            logger.warning(
+                "%s=%r lists no usable bundle names; no plugin bundles will be "
+                "enabled. Set it to a comma-separated list of bundle names, or "
+                "'*' to enable all.",
+                PLUGINS_ENV_VAR,
+                raw,
+            )
+            enabled = names
         else:
-            enabled = frozenset(name.strip() for name in raw.split(",") if name.strip())
+            enabled = names
         return PluginResolution(source="env", value=raw, enabled=enabled)
 
     # Tier 2: .decepticon.toml in CWD
@@ -194,7 +227,9 @@ def explain_enabled_bundles() -> PluginResolution:
     if local is not None:
         value, enabled = local
         return PluginResolution(
-            source="local_toml", value=_bundle_value_text(value), enabled=enabled
+            source="local_toml",
+            value=_bundle_value_text(value),
+            enabled=_fail_closed_enabled(enabled),
         )
 
     # Tier 3: pyproject.toml in CWD
@@ -202,7 +237,9 @@ def explain_enabled_bundles() -> PluginResolution:
     if pyproject is not None:
         value, enabled = pyproject
         return PluginResolution(
-            source="pyproject", value=_bundle_value_text(value), enabled=enabled
+            source="pyproject",
+            value=_bundle_value_text(value),
+            enabled=_fail_closed_enabled(enabled),
         )
 
     # Tier 4: hardcoded default
@@ -221,14 +258,17 @@ def _enabled_bundles() -> frozenset[str]:
 def is_bundle_enabled(bundle: str | None) -> bool:
     """Return True if ``bundle`` is active under current DECEPTICON_PLUGINS.
 
-    - Wildcard env (``DECEPTICON_PLUGINS=*``) → True for any bundle.
+    - Wildcard (``DECEPTICON_PLUGINS=*`` or a config allowlist containing
+      ``*``) → True for any bundle.
     - ``bundle is None`` → True. Specs without a declared bundle are
       treated as "always-load when installed" (the package-install
       already implies opt-in, matching Claude Code's MCP-server model).
+    - An allowlist that normalizes to empty → False for every named
+      bundle (fail closed); only ``bundle is None`` specs still load.
     - Otherwise: True iff ``bundle`` is in the active allowlist.
     """
     enabled = _enabled_bundles()
-    if not enabled:
+    if _WILDCARD_TOKEN in enabled:
         return True
     if bundle is None:
         return True

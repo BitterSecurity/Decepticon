@@ -83,5 +83,28 @@ def test_env_wildcard_reports_all_bundles(tmp_path: Path, monkeypatch) -> None:
 
     assert resolution.source == "env"
     assert resolution.value == "*"
-    assert resolution.enabled == frozenset()
+    assert resolution.enabled == frozenset({"*"})
     assert is_bundle_enabled("anything") is True
+
+
+def test_env_empty_allowlist_fails_closed(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("DECEPTICON_PLUGINS", ",")
+    monkeypatch.chdir(tmp_path)
+
+    resolution = explain_enabled_bundles()
+
+    assert resolution.source == "env"
+    assert resolution.enabled == frozenset()
+    assert is_bundle_enabled("standard") is False
+
+
+def test_config_empty_allowlist_fails_closed(tmp_path: Path, monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".decepticon.toml").write_text("[plugins]\nenabled = []\n", encoding="utf-8")
+
+    resolution = explain_enabled_bundles()
+
+    assert resolution.source == "local_toml"
+    assert resolution.enabled == frozenset()
+    assert is_bundle_enabled("standard") is False

@@ -45,6 +45,7 @@ describe("telemetry gateway worker", () => {
     expect(sent.batch[0].event).toBe("tool.call");
     expect(sent.batch[0].distinct_id).toBe(VALID_BATCH.install_id);
     expect(sent.batch[0].properties.schema_version).toBe(VALID_BATCH.schema_version);
+    expect(sent.batch[0].properties.source).toBe("telemetry");
     // Privacy: no IP anywhere in the forwarded payload.
     expect(JSON.stringify(sent)).not.toMatch(/cf-connecting|\bip\b/i);
   });

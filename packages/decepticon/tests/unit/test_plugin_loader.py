@@ -304,10 +304,34 @@ def test_enabled_bundles_env_overrides_default(monkeypatch, tmp_path):
 
 
 def test_enabled_bundles_env_wildcard(monkeypatch, tmp_path):
-    """``*`` returns wildcard sentinel (empty frozenset)."""
+    """``*`` returns the wildcard sentinel (distinct from an empty allowlist)."""
     monkeypatch.setenv(plugin_loader.PLUGINS_ENV_VAR, "*")
     monkeypatch.chdir(tmp_path)
+    assert plugin_loader._enabled_bundles() == plugin_loader._WILDCARD
+    assert plugin_loader._WILDCARD != frozenset()
+
+
+def test_enabled_bundles_env_wildcard_among_names(monkeypatch, tmp_path):
+    """``*`` mixed with other names still resolves to the wildcard."""
+    monkeypatch.setenv(plugin_loader.PLUGINS_ENV_VAR, "standard,*")
+    monkeypatch.chdir(tmp_path)
+    assert plugin_loader._enabled_bundles() == plugin_loader._WILDCARD
+
+
+def test_enabled_bundles_env_empty_commas_fails_closed(monkeypatch, tmp_path):
+    """A truthy-but-degenerate value (","/whitespace) enables nothing (#1790).
+
+    Regression guard: this used to normalize to an empty frozenset, which
+    the loader treated as the "all" wildcard — a fail-open that silently
+    activated every installed bundle.
+    """
+    monkeypatch.setenv(plugin_loader.PLUGINS_ENV_VAR, " , , ")
+    monkeypatch.chdir(tmp_path)
     assert plugin_loader._enabled_bundles() == frozenset()
+    assert plugin_loader.is_bundle_enabled("standard") is False
+    assert plugin_loader.is_bundle_enabled("plugins") is False
+    # bundle-less (always-load) specs are unaffected by the allowlist.
+    assert plugin_loader.is_bundle_enabled(None) is True
 
 
 def test_enabled_bundles_env_strips_whitespace(monkeypatch, tmp_path):
@@ -365,7 +389,20 @@ def test_enabled_bundles_config_wildcard(monkeypatch, tmp_path):
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
+    assert plugin_loader._enabled_bundles() == plugin_loader._WILDCARD
+
+
+def test_enabled_bundles_config_empty_list_fails_closed(monkeypatch, tmp_path):
+    """An explicit empty config allowlist enables nothing, not everything (#1790)."""
+    monkeypatch.delenv(plugin_loader.PLUGINS_ENV_VAR, raising=False)
+    (tmp_path / ".decepticon.toml").write_text(
+        "[plugins]\nenabled = []\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
     assert plugin_loader._enabled_bundles() == frozenset()
+    assert plugin_loader.is_bundle_enabled("standard") is False
+    assert plugin_loader.is_bundle_enabled(None) is True
 
 
 def test_enabled_bundles_broken_config_falls_through(monkeypatch, tmp_path):

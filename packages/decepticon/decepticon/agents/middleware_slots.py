@@ -450,8 +450,8 @@ def _make_event_log(*, role: str = "", **_: Any):
     return EventLogMiddleware(role=role)
 
 
-def _make_budget(**_: Any):
-    return BudgetEnforcementMiddleware()
+def _make_budget(*, role: str = "", **_: Any):
+    return BudgetEnforcementMiddleware(role=role)
 
 
 def _make_prompt_injection_shield(**_: Any):
