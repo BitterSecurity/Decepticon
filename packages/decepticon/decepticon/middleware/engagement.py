@@ -84,6 +84,24 @@ def _trusted_report_scope(request: Any) -> str:
     return label
 
 
+def _trusted_tool_scope(request: Any, tool_name: str) -> str | None:
+    """Resolve the graph partition bound around one tool call.
+
+    Report tools always require a validated scope because they read operator
+    state. Every other tool binds the run's validated partition when state
+    carries one, so legacy KG shims cannot fall back to the shared
+    ``legacy`` label while a run is active.
+    """
+    if tool_name in _REPORT_SCOPE_TOOLS:
+        return _trusted_report_scope(request)
+    state = request.state
+    if not isinstance(state, dict):
+        return None
+    if not (state.get("kg_engagement") or state.get("engagement_name")):
+        return None
+    return _trusted_report_scope(request)
+
+
 class EngagementContextState(AgentState):
     """State extension carrying launcher- and harness-decided context."""
 
@@ -495,17 +513,18 @@ class EngagementContextMiddleware(AgentMiddleware):
     ) -> ToolMessage | Command:
         _assert_request_binding(request)
         workspace = _resolve_workspace_path(request.state)
+        tool_name = request.tool.name if request.tool else ""
+        scope = _trusted_tool_scope(request, tool_name)
         with bind_run_workspace(workspace):
-            if request.tool and request.tool.name in _REPORT_SCOPE_TOOLS:
-                token = set_active_engagement(_trusted_report_scope(request))
-                try:
-                    return handler(request)
-                finally:
+            token = set_active_engagement(scope) if scope is not None else None
+            try:
+                if tool_name in _BASH_TOOLS:
+                    with bash_workspace(workspace):
+                        return handler(request)
+                return handler(request)
+            finally:
+                if token is not None:
                     reset_active_engagement(token)
-            if request.tool and request.tool.name in _BASH_TOOLS:
-                with bash_workspace(workspace):
-                    return handler(request)
-            return handler(request)
 
     @override
     async def awrap_tool_call(
@@ -515,17 +534,18 @@ class EngagementContextMiddleware(AgentMiddleware):
     ) -> ToolMessage | Command:
         _assert_request_binding(request)
         workspace = _resolve_workspace_path(request.state)
+        tool_name = request.tool.name if request.tool else ""
+        scope = _trusted_tool_scope(request, tool_name)
         with bind_run_workspace(workspace):
-            if request.tool and request.tool.name in _REPORT_SCOPE_TOOLS:
-                token = set_active_engagement(_trusted_report_scope(request))
-                try:
-                    return await handler(request)
-                finally:
+            token = set_active_engagement(scope) if scope is not None else None
+            try:
+                if tool_name in _BASH_TOOLS:
+                    with bash_workspace(workspace):
+                        return await handler(request)
+                return await handler(request)
+            finally:
+                if token is not None:
                     reset_active_engagement(token)
-            if request.tool and request.tool.name in _BASH_TOOLS:
-                with bash_workspace(workspace):
-                    return await handler(request)
-            return await handler(request)
 
     def _inject(self, request):
         _assert_request_binding(request)

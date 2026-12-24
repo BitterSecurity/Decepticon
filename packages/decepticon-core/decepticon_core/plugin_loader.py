@@ -77,7 +77,14 @@ ROLES_GROUP = "decepticon.roles"  # Spec §7.2 Principle 4 — custom agent role
 
 PLUGINS_ENV_VAR = "DECEPTICON_PLUGINS"
 DEFAULT_BUNDLES: frozenset[str] = frozenset({"standard"})
-_WILDCARD: frozenset[str] = frozenset()  # empty frozenset sentinel — "all"
+
+# Wildcard sentinel — "enable every bundle". Represented as the reserved
+# token "*" (never a valid bundle name) rather than an empty frozenset, so
+# that an allowlist which normalizes to empty — e.g. ``DECEPTICON_PLUGINS=","``,
+# whitespace-only, or a config ``enabled = []`` — means "no bundles enabled"
+# (fail closed) instead of collapsing to "all" (fail open). See issue #1790.
+_WILDCARD_TOKEN = "*"
+_WILDCARD: frozenset[str] = frozenset({_WILDCARD_TOKEN})
 
 
 def _normalize_bundles_value(value: Any) -> frozenset[str] | None:
@@ -146,13 +153,32 @@ def _enabled_bundles() -> frozenset[str]:
     # Tier 1: env var override
     raw = os.environ.get(PLUGINS_ENV_VAR, "").strip()
     if raw:
-        if raw == "*":
+        names = frozenset(name.strip() for name in raw.split(",") if name.strip())
+        if _WILDCARD_TOKEN in names:
             return _WILDCARD
-        return frozenset(name.strip() for name in raw.split(",") if name.strip())
+        if not names:
+            # Truthy but no usable names (e.g. "," or "  ,  "). Fail closed:
+            # an explicit-but-empty allowlist must not enable every bundle.
+            logger.warning(
+                "%s=%r lists no usable bundle names; no plugin bundles will be "
+                "enabled. Set it to a comma-separated list of bundle names, or "
+                "'*' to enable all.",
+                PLUGINS_ENV_VAR,
+                raw,
+            )
+        return names
 
     # Tier 2-3: config files in CWD
     file_value = _config_file_bundles()
     if file_value is not None:
+        if _WILDCARD_TOKEN in file_value:
+            return _WILDCARD
+        if not file_value:
+            logger.warning(
+                "The plugin allowlist in .decepticon.toml / pyproject.toml is "
+                "empty; no plugin bundles will be enabled. List bundle names "
+                "under [plugins] enabled, or use '*' to enable all.",
+            )
         return file_value
 
     # Tier 4: hardcoded default
@@ -162,14 +188,17 @@ def _enabled_bundles() -> frozenset[str]:
 def is_bundle_enabled(bundle: str | None) -> bool:
     """Return True if ``bundle`` is active under current DECEPTICON_PLUGINS.
 
-    - Wildcard env (``DECEPTICON_PLUGINS=*``) → True for any bundle.
+    - Wildcard (``DECEPTICON_PLUGINS=*`` or a config allowlist containing
+      ``*``) → True for any bundle.
     - ``bundle is None`` → True. Specs without a declared bundle are
       treated as "always-load when installed" (the package-install
       already implies opt-in, matching Claude Code's MCP-server model).
+    - An allowlist that normalizes to empty → False for every named
+      bundle (fail closed); only ``bundle is None`` specs still load.
     - Otherwise: True iff ``bundle`` is in the active allowlist.
     """
     enabled = _enabled_bundles()
-    if not enabled:
+    if _WILDCARD_TOKEN in enabled:
         return True
     if bundle is None:
         return True
