@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from decepticon.tools.references.fetch import cache_path
+from decepticon.tools.references.fresh_cache import LOAD_ATTEMPTS, FreshCache
 
 TRICKEST_SLUG = "trickest-cve"
 MRXN_SLUG = "penetration-testing-poc"
@@ -266,37 +267,58 @@ def load_index(*, root: Path | None = None) -> PoCIndex:
 # file path. When the file's mtime changes we reload — that way
 # ``references_hydrate`` picks up changes without a process restart.
 
-_index_cache: dict[Path, tuple[float, PoCIndex]] = {}
+_index_cache: FreshCache[Path, PoCIndex, float] = FreshCache()
+
+
+def _index_mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return -1.0
 
 
 def _cached_index(root: Path | None) -> PoCIndex:
     path = _index_file(root)
-    try:
-        mtime = path.stat().st_mtime
-    except OSError:
-        mtime = -1.0
-    entry = _index_cache.get(path)
-    if entry is not None and entry[0] == mtime:
-        return entry[1]
-    index = load_index(root=root)
-    if index.size() == 0:
-        # Try a live build in case the cache was hydrated but not
-        # indexed yet. Store even an empty-after-build to avoid
-        # re-walking on every call.
-        index = build_index(root=root)
-        if index.size() > 0:
+    latest = PoCIndex()
+    for _ in range(LOAD_ATTEMPTS):
+        mtime = _index_mtime(path)
+        epoch, cached = _index_cache.begin(path, mtime)
+        if cached is not None:
+            return cached
+        index = load_index(root=root)
+        rebuilt = False
+        if index.size() == 0:
+            # Try a live build in case the cache was hydrated but not
+            # indexed yet. Store even an empty-after-build to avoid
+            # re-walking on every call.
+            index = build_index(root=root)
+            rebuilt = index.size() > 0
+        latest = index
+        if _index_mtime(path) != mtime:
+            continue
+
+        def persist(built: PoCIndex = index) -> float:
             try:
-                save_index(index, root=root)
-                mtime = path.stat().st_mtime
+                save_index(built, root=root)
+                return _index_mtime(path)
             except OSError:
-                pass  # malformed entry — skip
-    _index_cache[path] = (mtime, index)
-    return index
+                return mtime
+
+        stored = _index_cache.publish(
+            path,
+            epoch,
+            mtime,
+            index,
+            persist if rebuilt else None,
+        )
+        if stored is not None:
+            return index
+    return latest
 
 
 def invalidate_cache() -> None:
     """Drop the cached PoCIndex (tests / post-hydrate)."""
-    _index_cache.clear()
+    _index_cache.invalidate()
 
 
 def lookup_poc(cve_id: str, *, root: Path | None = None) -> list[str]:

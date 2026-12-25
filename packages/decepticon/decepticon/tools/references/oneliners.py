@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from decepticon.tools.references.fetch import cache_path
+from decepticon.tools.references.fresh_cache import FreshCache
 
 REPO_SLUG = "book-of-secret-knowledge"
 
@@ -113,7 +114,7 @@ def _parse_markdown(path: Path, text: str) -> list[Recipe]:
     return recipes
 
 
-_recipes_cache: dict[tuple[Path, int], tuple[float, list[Recipe]]] = {}
+_recipes_cache: FreshCache[tuple[Path, int], list[Recipe], float] = FreshCache()
 
 
 def _compute_recipes(root: Path | None, limit: int) -> list[Recipe]:
@@ -141,20 +142,18 @@ def load_recipes(*, root: Path | None = None, limit: int = 4000) -> list[Recipe]
     """
     repo = cache_path(REPO_SLUG, root=root)
     key = (repo, limit)
-    try:
-        mtime = repo.stat().st_mtime if repo.exists() else -1.0
-    except OSError:
-        mtime = -1.0
-    entry = _recipes_cache.get(key)
-    if entry is not None and entry[0] == mtime:
-        return entry[1]
-    recipes = _compute_recipes(root, limit)
-    _recipes_cache[key] = (mtime, recipes)
-    return recipes
+
+    def stamp() -> float:
+        try:
+            return repo.stat().st_mtime if repo.exists() else -1.0
+        except OSError:
+            return -1.0
+
+    return _recipes_cache.load(key, stamp, lambda: _compute_recipes(root, limit))
 
 
 def invalidate_recipes_cache() -> None:
-    _recipes_cache.clear()
+    _recipes_cache.invalidate()
 
 
 def search(

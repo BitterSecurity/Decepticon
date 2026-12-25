@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from decepticon.tools.references.fetch import cache_path
+from decepticon.tools.references.fresh_cache import FreshCache
 
 REPO_SLUG = "hackerone-reports"
 
@@ -213,7 +214,7 @@ def parse_tops_file(path: Path) -> list[BugReport]:
     return reports
 
 
-_corpus_cache: dict[Path, tuple[float, list[BugReport]]] = {}
+_corpus_cache: FreshCache[Path, list[BugReport], float] = FreshCache()
 
 
 def _compute_corpus(root: Path | None) -> list[BugReport]:
@@ -252,21 +253,19 @@ def load_corpus(*, root: Path | None = None) -> list[BugReport]:
     upstream clone invalidates the cache via directory mtime change.
     """
     repo = cache_path(REPO_SLUG, root=root)
-    try:
-        mtime = repo.stat().st_mtime if repo.exists() else -1.0
-    except OSError:
-        mtime = -1.0
-    entry = _corpus_cache.get(repo)
-    if entry is not None and entry[0] == mtime:
-        return entry[1]
-    corpus = _compute_corpus(root)
-    _corpus_cache[repo] = (mtime, corpus)
-    return corpus
+
+    def stamp() -> float:
+        try:
+            return repo.stat().st_mtime if repo.exists() else -1.0
+        except OSError:
+            return -1.0
+
+    return _corpus_cache.load(repo, stamp, lambda: _compute_corpus(root))
 
 
 def invalidate_corpus_cache() -> None:
     """Drop the process-level corpus cache (tests / post-hydrate)."""
-    _corpus_cache.clear()
+    _corpus_cache.invalidate()
 
 
 def search(

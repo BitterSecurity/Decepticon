@@ -34,6 +34,7 @@ import re
 from pathlib import Path
 
 from decepticon.tools.references.fetch import cache_path
+from decepticon.tools.references.fresh_cache import FreshCache
 from decepticon.tools.references.payloads import BUNDLED_PAYLOADS, PayloadBundle
 
 REPO_SLUG = "payloads-all-the-things"
@@ -226,7 +227,7 @@ def _compute_merged(root: Path | None) -> tuple[PayloadBundle, ...]:
 # Process-level cache keyed by the resolved PayloadsAllTheThings cache
 # path + directory mtime. Walking the repo on every call dominated
 # ``payload_search`` latency on populated systems.
-_merged_cache: dict[Path, tuple[float, tuple[PayloadBundle, ...]]] = {}
+_merged_cache: FreshCache[Path, tuple[PayloadBundle, ...], float] = FreshCache()
 
 
 def merged_payloads(*, root: Path | None = None) -> tuple[PayloadBundle, ...]:
@@ -238,21 +239,21 @@ def merged_payloads(*, root: Path | None = None) -> tuple[PayloadBundle, ...]:
     """
     try:
         repo_path = cache_path(REPO_SLUG, root=root)
-        mtime = repo_path.stat().st_mtime if repo_path.exists() else -1.0
     except OSError:
         repo_path = cache_path(REPO_SLUG, root=root)
-        mtime = -1.0
-    entry = _merged_cache.get(repo_path)
-    if entry is not None and entry[0] == mtime:
-        return entry[1]
-    payloads = _compute_merged(root)
-    _merged_cache[repo_path] = (mtime, payloads)
-    return payloads
+
+    def stamp() -> float:
+        try:
+            return repo_path.stat().st_mtime if repo_path.exists() else -1.0
+        except OSError:
+            return -1.0
+
+    return _merged_cache.load(repo_path, stamp, lambda: _compute_merged(root))
 
 
 def invalidate_merged_cache() -> None:
     """Drop the process-level merged_payloads cache."""
-    _merged_cache.clear()
+    _merged_cache.invalidate()
 
 
 def search_merged(
