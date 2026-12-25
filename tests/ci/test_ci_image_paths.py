@@ -118,6 +118,14 @@ class ImagePathTests(unittest.TestCase):
             with self.subTest(image_irrelevant=image_irrelevant):
                 self.assertFalse(matches(self.docker["sandbox"], image_irrelevant))
 
+    def test_custom_openai_shared_rule_and_fixture_trigger_all_consumers(self) -> None:
+        shared_rule = "packages/decepticon-core/decepticon_core/types/custom_openai.py"
+        shared_fixture = "runtime/quantum-agent/fixtures/custom_openai_cases.json"
+        self.assertTrue(matches(self.docker["litellm"], shared_rule))
+        for lane in ("python", "cli", "launcher", "rust"):
+            with self.subTest(lane=lane):
+                self.assertTrue(matches(self.app[lane], shared_fixture))
+
         job = self.workflow["jobs"]["sandbox-scanner"]
         self.assertEqual(job["needs"], "changes")
         self.assertEqual(job["if"], "needs.changes.outputs.scanner == 'true'")

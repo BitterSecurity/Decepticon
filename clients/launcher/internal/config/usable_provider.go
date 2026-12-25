@@ -223,7 +223,18 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 		if problem := fieldsProblem(env, "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_API_KEY"); problem != "" {
 			return problem
 		}
-		return optionalFieldsProblem(env, "CUSTOM_OPENAI_MODEL")
+		model := strings.TrimSpace(env["CUSTOM_OPENAI_MODEL"])
+		if model == "" {
+			return "" // The proxy supplies the default model.
+		}
+		const prefix = "custom/"
+		for len(model) >= len(prefix) && strings.EqualFold(model[:len(prefix)], prefix) {
+			model = strings.TrimSpace(model[len(prefix):])
+		}
+		if IsPlaceholder(model) {
+			return "CUSTOM_OPENAI_MODEL is a placeholder"
+		}
+		return ""
 	case "openai_compat_gateway_api":
 		if problem := fieldsProblem(env, "OPENAI_COMPAT_GATEWAY_API_BASE", "OPENAI_COMPAT_GATEWAY_API_KEY"); problem != "" {
 			return problem

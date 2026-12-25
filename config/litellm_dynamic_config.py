@@ -26,40 +26,25 @@ from urllib.parse import urlsplit
 
 import yaml
 
+try:
+    from decepticon_core.types.custom_openai import (
+        is_placeholder_value,
+        resolve_custom_openai_route,
+    )
+except ModuleNotFoundError as exc:
+    if exc.name != "decepticon_core":
+        raise
+    # The standalone LiteLLM image copies the same stdlib module into /app.
+    from custom_openai import (  # pyright: ignore[reportMissingImports]
+        is_placeholder_value,
+        resolve_custom_openai_route,
+    )
+
 _CURRENT_MODEL_CATALOG = Path(__file__).with_name("litellm_prod_catalog.json")
 
 
-_PLACEHOLDER_TOKENS = (
-    "placeholder",
-    "not-used",
-    "not_used",
-    "dummy",
-    "fake",
-    "example",
-    "changeme",
-    "replace-me",
-    "replace_me",
-)
-
-
 def _is_placeholder_value(value: str | None) -> bool:
-    """Mirror decepticon_core.types.llm.is_placeholder_value.
-
-    This module runs inside the LiteLLM container without the
-    decepticon packages importable, so the predicate is duplicated
-    here; keep the two in sync.
-    """
-    text = (value or "").strip()
-    lower = text.lower()
-    if lower in {"", "none", "null", "-", "n/a", "na", "todo"}:
-        return True
-    if lower.startswith("your-") or lower.endswith("-here"):
-        return True
-    if text.startswith("__") and text.endswith("__") and len(text) > 4:
-        return True
-    if text.startswith("<") and text.endswith(">"):
-        return True
-    return any(token in lower for token in _PLACEHOLDER_TOKENS)
+    return is_placeholder_value(value, whole_value_markers=True)
 
 
 def _configured_credential(value: str | None) -> bool:
@@ -528,25 +513,8 @@ def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"hosted_vllm/{model}"
 
 
-_CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
-
-
 def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
-    base = _clean_model(source.get("CUSTOM_OPENAI_API_BASE"))
-    if base is None or not _configured_credential(source.get("CUSTOM_OPENAI_API_KEY")):
-        return None
-    raw = (source.get("CUSTOM_OPENAI_MODEL") or "").strip()
-    # An unset model keeps the same default the Python and Rust resolvers
-    # already request. An explicit placeholder still registers nothing.
-    model = _CUSTOM_OPENAI_DEFAULT_MODEL if not raw else _clean_model(raw)
-    if model is None:
-        return None
-    slug = model
-    while slug.lower().startswith("custom/"):
-        slug = slug[7:]
-    if not slug:
-        return None
-    return f"custom/{slug}"
+    return resolve_custom_openai_route(source)
 
 
 def _clean_compat_gateway_model(value: str | None) -> str | None:

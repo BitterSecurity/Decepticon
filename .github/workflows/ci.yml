@@ -89,15 +89,18 @@ jobs:
               # Scanner policy tests must also run for config-only changes.
               - '.github/workflows/todo-to-issue.yml'
               - '.github/todo-python-language.json'
+              - 'runtime/quantum-agent/fixtures/custom_openai_cases.json'
             cli:
               - 'clients/cli/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'runtime/quantum-agent/fixtures/custom_openai_cases.json'
               - '.github/workflows/ci.yml'
             launcher:
               - 'clients/launcher/**'
               - 'skills/**'
+              - 'runtime/quantum-agent/fixtures/custom_openai_cases.json'
               - '.github/workflows/ci.yml'
             compose:
               - 'docker-compose*.yml'
@@ -123,6 +126,7 @@ jobs:
               - 'config/litellm.yaml'
               - 'config/litellm_dynamic_config.py'
               - 'config/litellm_startup.py'
+              - 'packages/decepticon-core/decepticon_core/types/custom_openai.py'
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'

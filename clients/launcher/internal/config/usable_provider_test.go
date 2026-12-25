@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +21,26 @@ func writeHomeFile(t *testing.T, home, rel, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCustomOpenAIParity(t *testing.T) {
+	data, err := os.ReadFile("../../../../runtime/quantum-agent/fixtures/custom_openai_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Env   map[string]string
+		Route *string
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range cases {
+		problem := ProviderProblem(tc.Env, "", "custom_openai_api")
+		if (problem == "") != (tc.Route != nil) {
+			t.Errorf("case %d: expected usable=%t, problem=%q", i, tc.Route != nil, problem)
+		}
 	}
 }
 
