@@ -1,7 +1,7 @@
 # `/dc/v1` Quantum preview server
 
 Status: remaining `/dc/v1` operations stage of A2. Grounding revision
-`05aa81e8238b5854cfb0d592eb725e44520bfcc0`. This document records the
+`67a4ab3515643b4a8e9988944bf1ba504c98db48`. This document records the
 Quantum preview HTTP surface for the resource contract in
 [dc-v1-contract.md](dc-v1-contract.md). It does not switch the default
 runtime or rewrite clients.
