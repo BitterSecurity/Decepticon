@@ -14,7 +14,27 @@ section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed documentation correction: describe launcher telemetry defaults, explicit opt-out, and the separate manual-install and upgrade defaults ([PR #1746](https://github.com/BitterSecurity/Decepticon/pull/1746)).
+- feat\(quantum\): durable Work graph invocation owner ([PR #1812](https://github.com/BitterSecurity/Decepticon/pull/1812)).
+- fix\(runtime\): keep EventLog writes inside the engagement workspace ([PR #1802](https://github.com/BitterSecurity/Decepticon/pull/1802)).
+- fix\(plugins\): fail closed when the bundle allowlist is empty ([PR #1801](https://github.com/BitterSecurity/Decepticon/pull/1801)).
+- fix\(middleware\): honor LangGraph request shapes, per-agent budgets and graph scope ([PR #1804](https://github.com/BitterSecurity/Decepticon/pull/1804)).
+- feat\(telemetry\): stamp source=telemetry, document hub project \(552299\) migration ([PR #1807](https://github.com/BitterSecurity/Decepticon/pull/1807)).
+- fix\(security\): resolve CVE-2026-144776 in es-toolkit ([PR #1779](https://github.com/BitterSecurity/Decepticon/pull/1779)).
+- fix\(installer\): verify config manifest entries and cover signature checks ([PR #1777](https://github.com/BitterSecurity/Decepticon/pull/1777)).
+- docs: streamline language badges ([PR #1767](https://github.com/BitterSecurity/Decepticon/pull/1767)).
+- docs: add external auto-translated README language badges ([PR #1766](https://github.com/BitterSecurity/Decepticon/pull/1766)).
+- docs: show Discord community member count ([PR #1765](https://github.com/BitterSecurity/Decepticon/pull/1765)).
+- docs: highlight desktop early access waitlist near the top ([PR #1762](https://github.com/BitterSecurity/Decepticon/pull/1762)).
+- Add desktop early access waitlist badge ([PR #1758](https://github.com/BitterSecurity/Decepticon/pull/1758)).
+- fix\(security\): resolve CVE-2026-141598 in locked dependency ([PR #1761](https://github.com/BitterSecurity/Decepticon/pull/1761)).
+- fix\(runtime\): harden OpenShell exposure and installation secrets \(unblocks #1503\) ([PR #1741](https://github.com/BitterSecurity/Decepticon/pull/1741)).
+- fix\(litellm\): run bundled proxy as non-root with Prisma and credentials \(unblocks #1409\) ([PR #1740](https://github.com/BitterSecurity/Decepticon/pull/1740)).
+- feat\(rust\): port skill\_audit and capability contracts to quantum-agent ([PR #1745](https://github.com/BitterSecurity/Decepticon/pull/1745)).
+- fix: harden verifier sealing, OPPLAN re-verify append, and Compose runtime limits ([PR #1743](https://github.com/BitterSecurity/Decepticon/pull/1743)).
+- feat\(scopebench\): run Lite with dedicated Decepticon agent \(unblocks #1387\) ([PR #1742](https://github.com/BitterSecurity/Decepticon/pull/1742)).
+- fix\(deps\): resolve high-severity parse5 advisory blocking CLI CI ([PR #1744](https://github.com/BitterSecurity/Decepticon/pull/1744)).
+- fix: accept Gemini auth keys and verify release signatures ([PR #1739](https://github.com/BitterSecurity/Decepticon/pull/1739)).
+- Merged documentation correction: describe launcher telemetry defaults, explicit opt-out, and the separate manual-install and upgrade defaults ([PR #1746](https://github.com/BitterSecurity/Decepticon/pull/1746)).
 
 - feat\(runtime\): own durable Quantum saver checkpoints ([PR #1736](https://github.com/BitterSecurity/Decepticon/pull/1736)).
 - feat\(runtime\): own exact Quantum runs durably ([PR #1727](https://github.com/BitterSecurity/Decepticon/pull/1727)).
