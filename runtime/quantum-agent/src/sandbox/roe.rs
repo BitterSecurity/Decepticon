@@ -673,6 +673,13 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
 }
 
 fn resolved_workspace(path: &str) -> Result<PathBuf, String> {
+    // POSIX workspace strings are part of the recorded sandbox identity.
+    // On Windows they are not absolute, and joining the current drive would
+    // both change that identity and reject the resulting Prefix component.
+    #[cfg(windows)]
+    if is_posix_virtual_workspace(path) {
+        return Ok(PathBuf::from(normalize_posix_virtual(path)?));
+    }
     let input = Path::new(path);
     let absolute = if input.is_absolute() {
         input.to_path_buf()
@@ -682,21 +689,58 @@ fn resolved_workspace(path: &str) -> Result<PathBuf, String> {
             .join(input)
     };
     if let Ok(real) = absolute.canonicalize() {
-        return Ok(real);
+        return Ok(strip_verbatim_prefix(real));
     }
     let mut normalized = PathBuf::new();
     for component in absolute.components() {
         match component {
-            Component::RootDir => normalized.push(component.as_os_str()),
+            Component::Prefix(_) | Component::RootDir => normalized.push(component.as_os_str()),
             Component::CurDir => {}
             Component::ParentDir => {
                 normalized.pop();
             }
             Component::Normal(part) => normalized.push(part),
-            _ => return Err("Unsupported workspace path".into()),
         }
     }
     Ok(normalized)
+}
+
+#[cfg(windows)]
+fn is_posix_virtual_workspace(path: &str) -> bool {
+    path.starts_with('/') && !path.starts_with("//")
+}
+
+#[cfg(windows)]
+fn normalize_posix_virtual(path: &str) -> Result<String, String> {
+    let mut parts = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.pop().is_none() {
+                    return Err("Unsupported workspace path".into());
+                }
+            }
+            other if other.contains('\\') => return Err("Unsupported workspace path".into()),
+            other => parts.push(other),
+        }
+    }
+    if parts.is_empty() {
+        Ok("/".into())
+    } else {
+        Ok(format!("/{}", parts.join("/")))
+    }
+}
+
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(stripped) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{stripped}"));
+    }
+    if let Some(stripped) = text.strip_prefix(r"\\?\") {
+        return PathBuf::from(stripped);
+    }
+    path
 }
 
 pub fn sandbox_binding_digest(

@@ -183,7 +183,7 @@ fn ingest_mrxn(repo: &Path, index: &mut PoCIndex) {
         let Ok(relative) = path.strip_prefix(repo) else {
             continue;
         };
-        let marker = format!("file://{}", relative.display());
+        let marker = format!("file://{}", relative.to_string_lossy().replace('\\', "/"));
         let links = urls(&text);
         for id in ids {
             index.add(&id, &marker);
