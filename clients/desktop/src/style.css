@@ -79,7 +79,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #f7f9fdf6 0%, #eef3fad4 10%, #e0eaf6a0 20%, #d6e2f05c 34%, #d0dbe84a 48%, #c9d2dc30 60%, #c8c2b63a 80%, #c0b8ac4a 100%);
+  background: linear-gradient(180deg, #f7f9fdf6 0%, #eef3fad4 10%, #e0eaf6a0 20%, #a0aec0a0 32%, #97a6b89c 46%, #a6b4c26c 58%, #d1cbc088 72%, #d5cec292 86%, #ccc5ba89 100%);
 }
 .desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer::before {
   background-image: url('./assets/backgrounds/daybreak-lake.webp');
