@@ -148,6 +148,6 @@ def test_shipped_dataset_labels_exist() -> None:
     dataset = Path(__file__).resolve().parents[5] / "benchmark" / "skillogy" / "cases-v1.json"
     suite = EvaluationSuite.model_validate_json(dataset.read_text(encoding="utf-8"))
     validate_dataset_paths(suite, root)
-    assert len(suite.cases) == 18
+    assert len(suite.cases) == 21
     assert sum(case.abstain for case in suite.cases) == 3
     assert len(json.loads(dataset.read_text(encoding="utf-8"))["cases"]) == 18

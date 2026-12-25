@@ -96,35 +96,31 @@ def is_safe_skill_path(path: str) -> bool:
 
 
 def _frontmatter(text: str) -> dict[str, str]:
-    if not text.startswith("---\n"):
+    """Flattened frontmatter via the shared YAML parser.
+
+    Delegates to ``skill_audit.frontmatter.parse_frontmatter`` so nested
+    mappings and block scalars (``description: >``, ``when_to_use: |``)
+    parse exactly once, correctly; scalar ``metadata`` entries are
+    flattened alongside top-level scalars for registry consumers.
+    """
+    from decepticon.skill_audit.frontmatter import FrontmatterParseError, parse_frontmatter
+
+    try:
+        parsed, _body = parse_frontmatter(text)
+    except FrontmatterParseError:
         return {}
-    end = text.find("\n---\n", 4)
-    if end == -1:
-        return {}
-    block = text[4:end]
     out: dict[str, str] = {}
-    lines = block.splitlines()
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        i += 1
-        if ":" not in line:
-            continue
-        key, _, value = line.partition(":")
-        key = key.strip()
-        value = value.strip()
-        if value and value[0] in "|>" and all(ch in "|>+-0123456789" for ch in value):
-            # YAML block scalar (e.g. ``when_to_use: |`` documented in
-            # docs/skill-schema.md): the content is the following indented
-            # lines, joined for trigger-text use.
-            parts: list[str] = []
-            while i < len(lines) and (not lines[i].strip() or lines[i][:1] in " \t"):
-                if lines[i].strip():
-                    parts.append(lines[i].strip())
-                i += 1
-            out[key] = " ".join(parts)
-            continue
-        out[key] = value.strip('"').strip("'")
+
+    def put(key: str, value: Any) -> None:
+        if isinstance(value, (str, int, float, bool)):
+            out[key] = str(value)
+
+    for key, value in parsed.items():
+        if isinstance(value, dict):
+            for nested_key, nested_value in value.items():
+                put(str(nested_key), nested_value)
+        else:
+            put(str(key), value)
     return out
 
 
@@ -234,11 +230,21 @@ def resolve_skill(
 
     slug_index = {r.slug: r for r in pool}
     fuzzy = difflib.get_close_matches(normalized, list(slug_index.keys()), n=5, cutoff=fuzzy_cutoff)
-    if not fuzzy:
-        return None
     if len(fuzzy) == 1:
         return slug_index[fuzzy[0]]
-    return AmbiguousSkill(query=q, candidates=tuple(slug_index[s] for s in fuzzy))
+    if fuzzy:
+        return AmbiguousSkill(query=q, candidates=tuple(slug_index[s] for s in fuzzy))
+
+    # Free-text fallback: shared offline ranking over name/when_to_use/
+    # description. This is the production caller for rank_skill_records —
+    # natural-language skill requests resolve here when slug/name/fuzzy
+    # matching finds nothing.
+    ranked = rank_skill_records(q, pool)
+    if not ranked:
+        return None
+    if len(ranked) == 1 or ranked[0].slug != ranked[1].slug:
+        return ranked[0]
+    return AmbiguousSkill(query=q, candidates=tuple(ranked[:5]))
 
 
 def list_skill_strings(registry: Iterable[SkillRecord], *, filter: str | None = None) -> list[str]:

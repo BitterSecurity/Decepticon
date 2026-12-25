@@ -1,6 +1,6 @@
 # Skillogy retrieval evaluation
 
-`cases-v1.json` is a versioned, 18-case search set adapted from prod's
+`cases-v1.json` is a versioned, 21-case search set adapted from prod's
 `apps/decepticon/benchmark/skillogy/cases-v1.json` at `aae2ef8e`.
 Two prod cases that require prerequisite/validator bundles are omitted because
 the OSS `find_skill` response does not yet expose selection roles or bundles.

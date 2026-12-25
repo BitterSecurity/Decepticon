@@ -243,3 +243,15 @@ class TestIterSkillRecords:
         assert len(records) == 1
         assert records[0].description == ""
         assert records[0].name == "raw"
+
+
+def test_resolve_skill_free_text_falls_back_to_ranking(small_registry) -> None:
+    # No slug/name/fuzzy hit for a natural-language request; the shared
+    # offline ranking (rank_skill_records) is the production fallback.
+    resolved = resolve_skill("hunt sql injection with controlled queries", small_registry)
+    assert isinstance(resolved, SkillRecord)
+    assert resolved.slug == "sql-injection"
+
+
+def test_resolve_skill_free_text_no_match_returns_none(small_registry) -> None:
+    assert resolve_skill("zzzqqq nonexistenttopic", small_registry) is None
