@@ -77,7 +77,9 @@ def vouch_script() -> str:
     return workflow["jobs"]["process-vouch"]["steps"][0]["with"]["script"]
 
 
-def run_vouch(tmp_path: Path, authors: list[str], initial: str = HEADER, read_fails: bool = False) -> dict:
+def run_vouch(
+    tmp_path: Path, authors: list[str], initial: str = HEADER, read_fails: bool = False
+) -> dict:
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is required to execute the github-script body")
@@ -113,7 +115,10 @@ def test_already_vouched_closes_without_commit(tmp_path: Path) -> None:
     assert result["errors"] == []
     assert result["commits"] == 0
     assert result["log"] == [
-        {"author": "Contributor", "comment": "@Contributor is already vouched. They can submit pull requests."},
+        {
+            "author": "Contributor",
+            "comment": "@Contributor is already vouched. They can submit pull requests.",
+        },
         {"author": "Contributor", "closed": True},
     ]
 
