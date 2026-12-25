@@ -1931,6 +1931,16 @@ class TestLLMTimeout:
         else:
             raise AssertionError("expected LLMTimeoutError")
 
+    def test_call_with_timeout_keeps_inner_timeout_distinct_from_guard(self) -> None:
+        from decepticon.llm.factory import call_with_timeout
+
+        async def transport_timeout() -> None:
+            await asyncio.sleep(0.01)
+            raise TimeoutError("read timed out")
+
+        with pytest.raises(TimeoutError, match="read timed out"):
+            asyncio.run(call_with_timeout(transport_timeout(), 50))
+
     def test_call_with_timeout_returns_successful_result(self) -> None:
         from decepticon.llm.factory import call_with_timeout
 

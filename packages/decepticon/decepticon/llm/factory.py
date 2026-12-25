@@ -251,16 +251,20 @@ def _resolve_disable_streaming() -> bool:
 
 
 async def call_with_timeout(coro: Awaitable[Any], timeout: float) -> Any:
-    """Wrap ``coro`` in :func:`asyncio.wait_for` and re-raise as :class:`LLMTimeoutError`.
+    """Await ``coro`` under a whole-request guard of ``timeout`` seconds.
 
-    The translation preserves the original ``asyncio.TimeoutError`` via
-    ``__cause__`` so debugging traces remain intact, while letting upstream
-    code distinguish provider-stall timeouts from generic cancellation.
+    Only expiry of this guard becomes :class:`LLMTimeoutError` (chained from
+    the original ``TimeoutError``). A ``TimeoutError`` raised inside the
+    request, such as a transport read timeout, propagates unchanged.
     """
+    guard = asyncio.timeout(timeout)
     try:
-        return await asyncio.wait_for(coro, timeout=timeout)
-    except asyncio.TimeoutError as exc:
-        raise LLMTimeoutError(f"LLM request timed out after {timeout:g} seconds") from exc
+        async with guard:
+            return await coro
+    except TimeoutError as exc:
+        if guard.expired():
+            raise LLMTimeoutError(f"LLM request timed out after {timeout:g} seconds") from exc
+        raise
 
 
 # Default ordering when DECEPTICON_AUTH_PRIORITY is not set. Every OAuth
