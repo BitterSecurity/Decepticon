@@ -230,6 +230,7 @@ func TestValidateAPIKeys_AcceptsAllProviders(t *testing.T) {
 		{"xai", map[string]string{"XAI_API_KEY": "xai-realkeythatislongenough"}},
 		{"mistral_no_prefix", map[string]string{"MISTRAL_API_KEY": "any-shape-key-of-sufficient-length"}},
 		{"minimax_no_prefix", map[string]string{"MINIMAX_API_KEY": "eyJ-shaped-or-not-just-long-enough"}},
+		{"custom_openai_short_key", map[string]string{"CUSTOM_OPENAI_API_KEY": "sk-local"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

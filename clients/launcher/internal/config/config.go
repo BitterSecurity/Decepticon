@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 //go:embed env.example
@@ -226,37 +228,20 @@ var APIKeyNames = []string{
 	"CUSTOM_OPENAI_API_KEY",
 }
 
-// placeholderTokens are substrings that mark a value as a template
-// placeholder wherever they appear (case-insensitive). This is the
-// shared cross-language rule: keep it in sync with the Python/TS
-// placeholder checks so a value rejected in one place is rejected
-// everywhere.
-var placeholderTokens = []string{
-	"placeholder",
-	"not-used",
-	"not_used",
-	"dummy",
-	"fake",
-	"example",
-	"changeme",
-	"replace-me",
-	"replace_me",
-}
-
 // IsPlaceholder checks if a value looks like a template placeholder
 // rather than a real credential, endpoint, or model identifier.
 //
-// Shared rule: empty, none/null/-/n/a, a "your-" prefix or "-here"
-// suffix, an embedded "__...__" or "<...>" template token, or any
-// of placeholderTokens appearing anywhere (case-insensitive).
+// Shared rule derived from the embedded role_model_catalog.json: empty,
+// literal placeholders, a "your-" prefix or "-here" suffix, an embedded
+// "__...__" or "<...>" template token, or any catalog placeholder token
+// appearing anywhere (case-insensitive).
 func IsPlaceholder(val string) bool {
 	v := strings.TrimSpace(val)
 	if v == "" {
 		return true
 	}
 	lower := strings.ToLower(v)
-	switch lower {
-	case "none", "null", "-", "n/a", "na", "todo":
+	if _, ok := placeholderLiteral[lower]; ok {
 		return true
 	}
 	if strings.HasPrefix(lower, "your-") || strings.HasSuffix(lower, "-here") {
@@ -269,7 +254,7 @@ func IsPlaceholder(val string) bool {
 	if wrapped("__", "__") || wrapped("<", ">") {
 		return true
 	}
-	for _, token := range placeholderTokens {
+	for _, token := range roleModelCatalog.PlaceholderTokens {
 		if strings.Contains(lower, token) {
 			return true
 		}
@@ -277,72 +262,36 @@ func IsPlaceholder(val string) bool {
 	return false
 }
 
-// keyFormatRules maps an API key env var to its expected prefix and human-readable hint.
-// Format checks are intentionally lenient — providers occasionally evolve key shapes
-// (OpenAI shipped sk-proj-* in 2024, Anthropic sk-ant-api03-* etc.). The check only
-// rejects values that are obviously malformed (typos, missing prefix).
-//
-// An empty Prefix means "no fixed shape, skip the prefix check" (only the
-// length floor still applies). MiniMax/Mistral keys ship without a
-// universal prefix and would otherwise be rejected when the user pastes
-// the right key.
-var keyFormatRules = map[string]struct {
-	Prefix string
-	Hint   string
-}{
-	"ANTHROPIC_API_KEY":   {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
-	"OPENAI_API_KEY":      {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
-	// Prefix is checked in validateKeyFormat: standard AIza and AI Studio AQ.
-	"GEMINI_API_KEY":      {Prefix: "", Hint: ""},
-	"OPENROUTER_API_KEY":  {Prefix: "sk-or-", Hint: "OpenRouter keys start with 'sk-or-'"},
-	"NVIDIA_API_KEY":      {Prefix: "nvapi-", Hint: "NVIDIA keys start with 'nvapi-'"},
-	"DEEPSEEK_API_KEY":    {Prefix: "sk-", Hint: "DeepSeek keys start with 'sk-'"},
-	"XAI_API_KEY":         {Prefix: "xai-", Hint: "xAI keys start with 'xai-'"},
-	"MINIMAX_API_KEY":     {Prefix: "", Hint: ""},
-	"MISTRAL_API_KEY":     {Prefix: "", Hint: ""},
-	"GROQ_API_KEY":        {Prefix: "gsk_", Hint: "Groq keys start with 'gsk_'"},
-	"TOGETHER_API_KEY":    {Prefix: "", Hint: ""},
-	"FIREWORKS_API_KEY":   {Prefix: "fw_", Hint: "Fireworks keys start with 'fw_'"},
-	"COHERE_API_KEY":      {Prefix: "", Hint: ""},
-	"MOONSHOT_API_KEY":    {Prefix: "sk-", Hint: "Moonshot keys start with 'sk-'"},
-	"KIMI_API_KEY":        {Prefix: "sk-kimi-", Hint: "Kimi for Coding keys start with 'sk-kimi-'"},
-	"ZAI_API_KEY":         {Prefix: "", Hint: ""},
-	"DASHSCOPE_API_KEY":   {Prefix: "sk-", Hint: "DashScope keys start with 'sk-'"},
-	"OPENCODE_API_KEY":    {Prefix: "oc_sk_", Hint: "OpenCode keys start with 'oc_sk_'"},
-	"OPENCODE_GO_API_KEY": {Prefix: "oc_sk_", Hint: "OpenCode keys start with 'oc_sk_'"},
-	// GitHub fine-grained PATs start with github_pat_; classic PATs
-	// start with ghp_. Accept either by skipping the prefix check.
-	"GITHUB_TOKEN":                   {Prefix: "", Hint: ""},
-	"AWS_ACCESS_KEY_ID":              {Prefix: "AKIA", Hint: "AWS access key IDs start with 'AKIA'"},
-	"AZURE_API_KEY":                  {Prefix: "", Hint: ""},
-	"GOOGLE_APPLICATION_CREDENTIALS": {Prefix: "", Hint: "must be an absolute path to a service-account JSON file"},
-
-	"CUSTOM_OPENAI_API_KEY": {Prefix: "", Hint: ""},
-}
-
 // validateKeyFormat returns an empty string if the key looks valid, or a reason if not.
+// Rules come from the embedded role_model_catalog.json so launcher validation matches
+// the Python runtime without maintaining a separate table. Custom OpenAI endpoints
+// accept whatever non-placeholder key their server requires (no length floor).
 func validateKeyFormat(name, val string) string {
-	// File-path keys have different validation
-	if name == "GOOGLE_APPLICATION_CREDENTIALS" {
+	val = strings.TrimSpace(val)
+	switch name {
+	case "GOOGLE_APPLICATION_CREDENTIALS":
 		if _, err := os.Stat(val); err != nil {
 			return "file not found: " + val
 		}
 		return ""
+	case "CUSTOM_OPENAI_API_KEY":
+		return ""
+	case "AWS_ACCESS_KEY_ID":
+		if !validAWSAccessKeyID(val) {
+			return "AWS access key IDs must be a 20-character AKIA or ASIA id"
+		}
+		return ""
 	}
-	if len(val) < 20 {
+	if utf8.RuneCountInString(val) < roleModelCatalog.KeyMinLength {
 		return "value is too short to be a valid API key"
 	}
-	if name == "GEMINI_API_KEY" {
-		if strings.HasPrefix(val, "AIza") || strings.HasPrefix(val, "AQ.") {
-			return ""
-		}
-		return "Gemini keys start with 'AIza' or 'AQ.'"
-	}
-	if rule, ok := keyFormatRules[name]; ok {
-		// Empty Prefix → provider has no fixed prefix, length floor is the
-		// only signal. Skip the prefix check rather than rejecting valid keys.
-		if rule.Prefix != "" && !strings.HasPrefix(val, rule.Prefix) {
-			return rule.Hint
+	if prefixes := keyPrefixesByEnv[name]; len(prefixes) > 0 {
+		if !slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(val, p) }) {
+			quoted := make([]string, len(prefixes))
+			for i, p := range prefixes {
+				quoted[i] = "'" + p + "'"
+			}
+			return "expected prefix " + strings.Join(quoted, " or ")
 		}
 	}
 	return ""
