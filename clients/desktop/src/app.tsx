@@ -341,7 +341,7 @@ export function App() {
   const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
-  return <div className="desktop-companion" data-atmosphere={atmosphere} data-backdrop="habitat">
+  return <div className="desktop-companion" data-atmosphere={atmosphere} data-backdrop="habitat" data-native-mac={nativeMac || undefined}>
     <div className="desktop-habitat-layer" aria-hidden="true" />
     <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
       <div className="desktop-toolbar-leading" role="group" aria-label="Workspace controls">
