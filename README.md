@@ -10,6 +10,12 @@
     <img src="https://img.shields.io/badge/Language-한국어-red?style=for-the-badge" alt="한국어"/>
   </picture>
 </a>
+<a href="README_TR.md">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Türkçe-teal?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Türkçe-teal?style=for-the-badge" alt="Türkçe"/>
+  </picture>
+</a>
 <a href="https://zdoc.app/de/BitterSecurity/Decepticon" title="Deutsch — external automatic translation">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge&amp;labelColor=30363d"/>
