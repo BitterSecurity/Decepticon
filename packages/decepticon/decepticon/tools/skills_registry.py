@@ -29,6 +29,7 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 SKILL_PATH_PREFIX = "/skills/"
 _SLUG_NORMALIZE = re.compile(r"[\s_]+")

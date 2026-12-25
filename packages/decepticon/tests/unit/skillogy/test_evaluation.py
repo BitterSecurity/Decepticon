@@ -150,4 +150,4 @@ def test_shipped_dataset_labels_exist() -> None:
     validate_dataset_paths(suite, root)
     assert len(suite.cases) == 21
     assert sum(case.abstain for case in suite.cases) == 3
-    assert len(json.loads(dataset.read_text(encoding="utf-8"))["cases"]) == 18
+    assert len(json.loads(dataset.read_text(encoding="utf-8"))["cases"]) == 21
