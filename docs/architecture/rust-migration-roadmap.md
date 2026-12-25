@@ -11,8 +11,8 @@
 > LangGraph-compatible runtime contract is recorded in
 > [runtime-contract.md](runtime-contract.md). The first `/dc/v1`
 > resource contract is recorded in
-> [dc-v1-contract.md](dc-v1-contract.md). The first `/dc/v1` server
-> stage is recorded in [dc-v1-server.md](dc-v1-server.md).
+> [dc-v1-contract.md](dc-v1-contract.md). The `/dc/v1` server stages
+> are recorded in [dc-v1-server.md](dc-v1-server.md).
 
 ## Current State of the Rust Port
 

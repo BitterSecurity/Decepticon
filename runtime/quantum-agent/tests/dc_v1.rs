@@ -1,19 +1,53 @@
+use std::sync::Arc;
+use std::time::Duration;
+
 use decepticon_quantum_runtime::dc_v1;
+use quantum_agent_harness::quantum_agent::constants::START;
+use quantum_agent_harness::quantum_agent::graph::{CompileOpts, Graph, StateGraph, node_fn};
 use serde_json::{Value, json};
 
 async fn spawn() -> (String, tokio::task::JoinHandle<()>) {
+    spawn_with(quantum_agent_api::GraphRegistry::new()).await
+}
+
+async fn spawn_runtime() -> (String, tokio::task::JoinHandle<()>) {
+    let mut graphs = quantum_agent_api::GraphRegistry::new();
+    graphs.register("decepticon", Arc::new(hold_graph()));
+    spawn_with(graphs).await
+}
+
+async fn spawn_with(
+    graphs: quantum_agent_api::GraphRegistry,
+) -> (String, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let upstream = format!("http://{address}");
-    let router = quantum_agent_api::app(quantum_agent_api::ServerConfig::in_memory(
-        quantum_agent_api::GraphRegistry::new(),
-    ))
-    .await
-    .merge(dc_v1::routes(upstream.clone()));
+    let router = quantum_agent_api::app(quantum_agent_api::ServerConfig::in_memory(graphs))
+        .await
+        .merge(dc_v1::routes(upstream.clone()));
     let server = tokio::spawn(async move {
         axum::serve(listener, router).await.unwrap();
     });
     (upstream, server)
+}
+
+fn hold_graph() -> Graph {
+    let mut graph = StateGraph::messages_state();
+    graph
+        .add_node(
+            "hold",
+            node_fn(|_state, _ctx| async move {
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+                Ok::<_, quantum_agent_harness::quantum_agent::errors::Fail>(Vec::<(
+                    String,
+                    quantum_agent_harness::quantum_agent::checkpoint::value::CVal,
+                )>::new(
+                ))
+            }),
+        )
+        .unwrap();
+    graph.add_edge(START, "hold").unwrap();
+    graph.compile(CompileOpts::default()).unwrap()
 }
 
 async fn create_thread(base: &str, id: &str, metadata: Value) {
@@ -61,6 +95,19 @@ async fn dc_v1_lists_attaches_and_observes_bound_sessions() {
         .unwrap();
     assert_eq!(contract["contract"], "dc/v1");
     assert_eq!(contract["default_path"], false);
+    let operations = contract["operations"].as_array().unwrap();
+    for name in [
+        "list",
+        "prepare",
+        "start",
+        "attach",
+        "observe_transcript",
+        "observe_live",
+        "message",
+        "cancel",
+    ] {
+        assert!(operations.iter().any(|item| item == name), "{name}");
+    }
 
     let listed: Value = client
         .get(format!("{base}/dc/v1/engagements"))
@@ -154,5 +201,232 @@ async fn dc_v1_rejects_unbound_and_missing_sessions() {
         .await
         .unwrap();
     assert_eq!(missing.status(), reqwest::StatusCode::NOT_FOUND);
+    server.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dc_v1_prepares_starts_messages_streams_and_cancels() {
+    let (base, server) = spawn_runtime().await;
+    let client = reqwest::Client::new();
+    let prepared: Value = client
+        .post(format!("{base}/dc/v1/engagements"))
+        .json(&json!({
+            "engagement": "local-review",
+            "workspace": "/private/workspace",
+            "role": "decepticon",
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let session = prepared["session"].as_str().unwrap().to_owned();
+    assert_eq!(prepared["engagement"], "local-review");
+    assert_eq!(prepared["role"], "decepticon");
+
+    let runs: Value = client
+        .get(format!("{base}/threads/{session}/runs"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(runs, json!([]));
+
+    let started: Value = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/attempts?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let attempt = started["attempt"].as_str().unwrap().to_owned();
+    assert_eq!(started["session"], session);
+
+    let live = client
+        .get(format!(
+            "{base}/dc/v1/sessions/{session}/attempts/{attempt}/stream?engagement=local-review&workspace=/private/workspace"
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(live.status(), reqwest::StatusCode::OK);
+    assert!(
+        live.headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("")
+            .contains("text/event-stream")
+    );
+    let first = live.text().await.unwrap();
+    let cursor = first
+        .lines()
+        .find_map(|line| line.strip_prefix("id: "))
+        .map(str::trim)
+        .unwrap_or("")
+        .to_owned();
+
+    let resumed = client
+        .get(format!(
+            "{base}/dc/v1/sessions/{session}/attempts/{attempt}/stream?engagement=local-review&workspace=/private/workspace"
+        ))
+        .header("Last-Event-ID", &cursor)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resumed.status(), reqwest::StatusCode::OK);
+    let replay = resumed.text().await.unwrap();
+    if !cursor.is_empty() {
+        assert!(!replay.contains(&format!("id: {cursor}")));
+    }
+
+    let messaged = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/messages?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({ "message": "keep the current scope" }))
+        .send()
+        .await
+        .unwrap();
+    assert!(messaged.status().is_success(), "{messaged:?}");
+
+    let cancelled: Value = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/cancel?engagement=local-review&workspace=/private/workspace"
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(cancelled["session"], session);
+
+    let idle: Value = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/cancel?engagement=local-review&workspace=/private/workspace"
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    if idle["cancelled"] == false {
+        assert!(idle["attempt"].is_null());
+    }
+
+    let assistants: Value = client
+        .post(format!("{base}/assistants/search"))
+        .json(&json!({ "graph_id": "decepticon" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(assistants[0]["graph_id"], "decepticon");
+
+    server.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dc_v1_operations_fail_closed_on_scope_and_binding() {
+    let (base, server) = spawn_runtime().await;
+    let client = reqwest::Client::new();
+    let missing_role = client
+        .post(format!("{base}/dc/v1/engagements"))
+        .json(&json!({
+            "engagement": "local-review",
+            "workspace": "/private/workspace",
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_role.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    let prepared: Value = client
+        .post(format!("{base}/dc/v1/engagements"))
+        .json(&json!({
+            "engagement": "local-review",
+            "workspace": "/private/workspace",
+            "role": "decepticon",
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let session = prepared["session"].as_str().unwrap();
+
+    let missing_scope = client
+        .post(format!("{base}/dc/v1/sessions/{session}/attempts"))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_scope.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    let foreign = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/attempts?engagement=foreign&workspace=/private/workspace"
+        ))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign.status(), reqwest::StatusCode::NOT_FOUND);
+
+    let unbound = "2e4e8c1f-e9c0-4f5a-852f-ae4b2c2abb1f";
+    create_thread(&base, unbound, json!({ "assistantId": "decepticon" })).await;
+    let unbound_start = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{unbound}/attempts?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unbound_start.status(), reqwest::StatusCode::CONFLICT);
+
+    let missing_message = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/messages?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_message.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    let missing_attempt = client
+        .get(format!(
+            "{base}/dc/v1/sessions/{session}/attempts/11111111-1111-4111-8111-111111111111/stream?engagement=local-review&workspace=/private/workspace"
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_attempt.status(), reqwest::StatusCode::NOT_FOUND);
+
+    let foreign_reuse = client
+        .post(format!("{base}/dc/v1/engagements"))
+        .json(&json!({
+            "engagement": "foreign",
+            "workspace": "/other/workspace",
+            "role": "decepticon",
+            "session": session,
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign_reuse.status(), reqwest::StatusCode::NOT_FOUND);
+
     server.abort();
 }

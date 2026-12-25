@@ -32,7 +32,7 @@ default-path evidence remains the Stage 0 and A0 measurement records.
 | [agent-file-mapping.md](../agent-file-mapping.md) | Engagement workspace artifact owners | Workspace files stay with those owners. |
 | [runtime-contract.md](runtime-contract.md) | A2 LangGraph-compatible client and operator surface | Later stage; this map does not implement it. |
 | [dc-v1-contract.md](dc-v1-contract.md) | First A2 `/dc/v1` resource names for Engagement, Session, Attempt, and Event | Specification only; this map does not add a `/dc/v1` server. |
-| [dc-v1-server.md](dc-v1-server.md) | First A2 `/dc/v1` Quantum preview HTTP surface | Later stage; default Compose stays on the Python path. |
+| [dc-v1-server.md](dc-v1-server.md) | A2 `/dc/v1` Quantum preview HTTP surface, including remaining operations | Later stage; default Compose stays on the Python path. |
 | [extension-contract.md](../design/extension-contract.md) | Capability, knowledge, workflow, OPPLAN, client layers | Layer ownership is preserved across the runtime change. |
 | [cross-client-work-owner.md](../design/cross-client-work-owner.md) | Current split between CLI threads and desktop Work | Records the two current identity systems. |
 | [inventory.json](../research/rust-port-20261116/inventory.json) | 2026-11-16 physical-line inventory, before Rust crates | Historical size snapshot only; not a current owner map. |
