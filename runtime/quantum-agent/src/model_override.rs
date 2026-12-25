@@ -34,6 +34,7 @@ fn instantiate_openai_with_override(
     }
     let cap = resolve_cap(model_id, template.max_tokens, override_value);
     configure_cap(&mut config, cap);
+    crate::llm_timeout::apply_llm_timeouts(&mut config)?;
     let model = ChatOpenAi::new(config)?;
     let mut info = ModelInfo::openai(&model, None);
     info.max_output_tokens = cap.map(i64::from);
@@ -51,7 +52,7 @@ impl ModelOverrideMiddleware {
     pub fn openai(role: String, template: OpenAiConfig) -> Self {
         let factory: ModelFactory = Arc::new(move |model_id| {
             let (model, info) = instantiate_openai(&template, model_id)?;
-            Ok((Arc::new(model), info))
+            Ok((crate::llm_timeout::share_openai_model(model), info))
         });
         Self { role, factory }
     }
@@ -278,6 +279,9 @@ mod tests {
         assert_eq!(actual.max_retries, 5);
         assert_eq!(actual.default_headers[0].0, "X-Test-Proxy");
         assert!(matches!(&actual.api_key, ApiKey::File(path) if path == &key_file));
+        let timeouts = crate::llm_timeout::resolve_llm_timeouts().expect("timeouts");
+        assert_eq!(actual.timeout, Some(timeouts.request));
+        assert_eq!(actual.read_timeout, timeouts.transport);
         assert_eq!(template.model, "default");
     }
 

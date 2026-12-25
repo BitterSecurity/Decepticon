@@ -41,8 +41,9 @@ impl IntakeEngine {
             config.temperature = Some(assignment.temperature);
             let (model, info) = model_override::instantiate_openai(&config, &assignment.primary)
                 .map_err(|error| error.to_string())?;
-            let graph = intake::build_intake_agent(Arc::new(model), info)
-                .map_err(|error| error.to_string())?;
+            let graph =
+                intake::build_intake_agent(crate::llm_timeout::share_openai_model(model), info)
+                    .map_err(|error| error.to_string())?;
             Ok::<_, String>((Arc::new(graph), assignment.primary.clone()))
         }
         .await;
