@@ -50,10 +50,14 @@ the obligation list; the map and the contract do not close an obligation.
 - Source: #1621, #1823. Python honors `DECEPTICON_LLM_TIMEOUT_SECONDS` (whole
   request guard) and `DECEPTICON_LLM__TIMEOUT` (transport), and reports only
   guard expiry as `LLMTimeoutError`.
-- Rust: the `quantum-agent-llm` client uses a fixed read timeout (600 s) with no
-  operator setting.
+- Rust: #1846 reads the same two variables in `llm_timeout.rs` and applies them
+  when the runtime builds an OpenAI-compatible model. Unset values keep a 600 s
+  request deadline and a 120 s transport timeout. Request-deadline expiry is
+  rewritten to `LLM request timed out after N seconds`. The error kind remains
+  `OpenAITimeoutError`; Python raises `LLMTimeoutError`.
 - Closed by: the same environment variables control the Rust request and
-  transport timeouts, with the same expiry reporting.
+  transport timeouts, and a Rust guard expiry uses the Python timeout message.
+  The remaining gap is the Rust error kind.
 
 ### Windows event log append
 
