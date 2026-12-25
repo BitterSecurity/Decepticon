@@ -73,13 +73,13 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   position: absolute;
   inset: 0;
   background: url('./assets/backgrounds/daybreak-lake.webp') center 48% / cover no-repeat;
-  filter: saturate(.64) brightness(1.50) contrast(1.02) sepia(.36) blur(1.8px);
+  filter: saturate(.63) brightness(1.50) contrast(.98) sepia(.37) blur(2.6px);
 }
 .desktop-habitat-layer::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #f7f9fdf6 0%, #eef3fad4 10%, #e0eaf6a0 20%, #a0aec0a0 32%, #97a6b89c 46%, #b7b0a46c 58%, #dcc4a498 72%, #d8c0a090 84%, #b8987878 100%);
+  background: linear-gradient(180deg, #f7f9fdf6 0%, #eef3fad4 10%, #e0eaf6a0 20%, #a0aec0a0 32%, #97a6b89c 46%, #b8b1a270 58%, #dcc5a496 72%, #d7bf9c8e 84%, #b99a7a7a 100%);
 }
 .desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer::before {
   background-image: url('./assets/backgrounds/daybreak-lake.webp');
