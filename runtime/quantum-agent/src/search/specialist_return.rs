@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use super::evidence::{download_bytes, evidence_hashes, workspace_file};
 use super::runtime::inspection_registry;
 use super::{SearchEvents, SearchSession};
 use crate::artifact::{
@@ -55,13 +56,6 @@ const CHILD_DROPPED: [&str; 5] = [
     "search_last_review",
     "search_turn_active",
 ];
-const EVIDENCE_ROOTS: [&str; 4] = [
-    "findings/evidence/",
-    "recon/evidence/",
-    "exploit/evidence/",
-    "evidence/",
-];
-
 fn artifact_error(message: impl Into<String>) -> ArtifactError {
     ArtifactError(message.into())
 }
@@ -90,10 +84,6 @@ fn backend_cx(request: &ToolCallRequest) -> BackendCx {
         request.runtime.store(),
         request.runtime.ctx.context().cloned(),
     )
-}
-
-fn workspace_file(relative: &str) -> String {
-    format!("/workspace/{relative}")
 }
 
 fn load_events(state: &Value) -> SearchEvents {
@@ -162,85 +152,12 @@ fn assigned(artifact_uuid: &str, path: &str, assignment: &str) -> bool {
     assignment.contains(artifact_uuid) || assignment.contains(path)
 }
 
-fn evidence_relative(path: &str) -> Result<String, ArtifactError> {
-    let trimmed = path.trim().trim_start_matches('/');
-    let relative = trimmed
-        .strip_prefix("workspace/")
-        .unwrap_or(trimmed)
-        .replace('\\', "/");
-    if relative.is_empty()
-        || relative
-            .split('/')
-            .any(|part| part.is_empty() || part == "." || part == "..")
-        || !EVIDENCE_ROOTS.iter().any(|root| relative.starts_with(root))
-    {
-        return Err(artifact_error(
-            "path must be inside an engagement evidence directory",
-        ));
-    }
-    Ok(relative)
-}
-
-async fn download_bytes(
-    backend: &BackendRef,
-    cx: &mut BackendCx,
-    path: &str,
-) -> Result<Vec<u8>, ArtifactError> {
-    let paths = [path.to_string()];
-    let responses = backend.download_files(cx, &paths).await;
-    if responses.len() != 1 || responses[0].error.is_some() {
-        return Err(artifact_error(format!(
-            "Missing exact evidence bytes: {path}"
-        )));
-    }
-    responses[0]
-        .content
-        .clone()
-        .ok_or_else(|| artifact_error(format!("Missing exact evidence bytes: {path}")))
-}
-
 async fn read_text(backend: &BackendRef, cx: &mut BackendCx, path: &str) -> Option<String> {
     let result = backend.read(cx, path, 0, 10_000).await.ok()?;
     if result.error.is_some() {
         return None;
     }
     result.content
-}
-
-async fn evidence_hashes(
-    draft: &ArtifactDraft,
-    backend: &BackendRef,
-    cx: &mut BackendCx,
-) -> Result<IndexMap<String, String>, ArtifactError> {
-    let mut paths = Vec::new();
-    if let Some(pointer) = draft
-        .metadata
-        .get("evidence_pointer")
-        .and_then(Value::as_str)
-    {
-        paths.push(pointer.to_string());
-    }
-    if let Some(manifest) = draft
-        .metadata
-        .get("evidence_manifest")
-        .and_then(Value::as_array)
-    {
-        for item in manifest {
-            if let Some(path) = item.get("path").and_then(Value::as_str) {
-                paths.push(path.to_string());
-            }
-        }
-    }
-    let mut hashes = IndexMap::new();
-    for path in paths {
-        let relative = evidence_relative(&path)?;
-        if hashes.contains_key(&relative) {
-            continue;
-        }
-        let bytes = download_bytes(backend, cx, &workspace_file(&relative)).await?;
-        hashes.insert(relative, format!("{:x}", Sha256::digest(&bytes)));
-    }
-    Ok(hashes)
 }
 
 fn candidate_claim_hash(draft: &ArtifactDraft) -> Result<String, ArtifactError> {

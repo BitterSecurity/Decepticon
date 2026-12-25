@@ -39,9 +39,9 @@ mod review;
 pub use finalize::check_search_exhausted_candidates;
 
 pub(crate) fn artifact_mutation_tools(backend: BackendRef) -> Vec<ToolRef> {
-    let mut tools = artifact_tools::artifact_mutation_tools(backend);
+    let mut tools = artifact_tools::artifact_mutation_tools(backend.clone());
     tools.push(review::review_search_tool());
-    tools.push(finalize::finalize_search_tool());
+    tools.push(finalize::finalize_search_tool(backend));
     tools
 }
 
