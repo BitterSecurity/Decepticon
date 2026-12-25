@@ -1,6 +1,6 @@
 Installed 17 packages in 257ms
 ============================= test session starts ==============================
-platform linux -- Python 3.13.7, pytest-8.4.2, pluggy-1.7.0 -- /home/catow/.cache/uv/environments-v2/test-catalog-381b9cf7654bb444/bin/python
+platform linux -- Python 3.13.7, pytest-8.4.2, pluggy-1.7.0 -- $HOME/.cache/uv/environments-v2/test-catalog-381b9cf7654bb444/bin/python
 rootdir: /dev
 configfile: null
 collecting ... collected 10 items

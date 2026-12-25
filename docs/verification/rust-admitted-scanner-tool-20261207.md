@@ -15,9 +15,9 @@ Run from `runtime/quantum-agent` with `CARGO_TARGET_DIR=/dev/shm/decepticon-scan
 | Check | Command | Result |
 | --- | --- | --- |
 | Format | `cargo +1.100 fmt --all -- --check` | Passed. |
-| Final scanner tests | `bash /home/catow/.local/bin/with-build-slot --focused cargo +1.100 test --locked sandbox_scanner::tests --lib` | 4 passed, 0 failed. |
-| Library tests | `bash /home/catow/.local/bin/with-build-slot --focused cargo +1.100 test --locked --lib` | 297 passed, 2 ignored, 0 failed. Includes four scanner tests and existing `web::tests`. |
-| Library and test Clippy | `bash /home/catow/.local/bin/with-build-slot --focused cargo +1.100 clippy --locked --lib --tests -- -D warnings` | Passed. |
+| Final scanner tests | `bash $HOME/.local/bin/with-build-slot --focused cargo +1.100 test --locked sandbox_scanner::tests --lib` | 4 passed, 0 failed. |
+| Library tests | `bash $HOME/.local/bin/with-build-slot --focused cargo +1.100 test --locked --lib` | 297 passed, 2 ignored, 0 failed. Includes four scanner tests and existing `web::tests`. |
+| Library and test Clippy | `bash $HOME/.local/bin/with-build-slot --focused cargo +1.100 clippy --locked --lib --tests -- -D warnings` | Passed. |
 
 The scanner tests call a real Quantum graph with a test model and a fake `SessionRequest` transport. They check `/execute` arguments, shell quoting, invalid paths before resolution, resolution on each call, response errors, and the untrusted-output wrapper. They do not run an OpenShell sandbox or read target files.
 

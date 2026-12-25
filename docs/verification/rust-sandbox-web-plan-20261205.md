@@ -50,7 +50,7 @@ At this branch's source state, all local Rust 1.100 checks passed:
 | `git diff --check` | Passed |
 
 Commands used `--manifest-path runtime/sandbox-web/Cargo.toml` and ran through
-`/home/catow/.local/bin/with-build-slot`, with offline Cargo, two build jobs,
+`$HOME/.local/bin/with-build-slot`, with offline Cargo, two build jobs,
 incremental compilation and debug info disabled. WSL BoringSSL used the local
 libclang bundle under `/dev/shm/decepticon-wreq-build-deps`.
 

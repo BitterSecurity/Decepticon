@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TelemetryBatch, TelemetryEvent } from "../src/schema";
+import { scanTierC } from "../src/tierc";
 
 const VALID = {
   schema_version: "1.0",
@@ -87,6 +88,35 @@ describe("TelemetryBatch schema", () => {
   it("caps masked text length", () => {
     const bad = { ...VALID, events: [{ type: "trajectory.step", ts: 1, text: "x".repeat(16001) }] };
     expect(TelemetryBatch.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe("llm.call model cohort", () => {
+  const model = (m: string) => TelemetryEvent.safeParse({ type: "llm.call", ts: 1, model: m }).success;
+
+  it("accepts provider-normalized ids with a single tag or version suffix", () => {
+    expect(model("ollama_chat-qwen3-coder:30b")).toBe(true);
+    expect(model("vertex_ai-claude-sonnet-4-5@20250929")).toBe(true);
+    expect(model("other")).toBe(true);
+    expect(model("openai_compat-" + "m".repeat(114))).toBe(true);
+  });
+
+  it("rejects free text, URL residue and multi-separator ids", () => {
+    expect(model("openai_compat-" + "m".repeat(115))).toBe(false);
+    expect(model("http:--10.0.0.1:8000-v1")).toBe(false);
+    expect(model("a:b:c")).toBe(false);
+    expect(model("qwen:")).toBe(false);
+    expect(model("my local model")).toBe(false);
+  });
+
+  it("keeps the wider model shape off the other slug fields", () => {
+    expect(TelemetryEvent.safeParse({ type: "tool.call", ts: 1, tool: "nmap:7" }).success).toBe(false);
+  });
+
+  it("still rejects an email-shaped model at the Tier-C scan", () => {
+    const event = { type: "llm.call", ts: 1, model: "qwen@alice.example.com" };
+    expect(TelemetryEvent.safeParse(event).success).toBe(true);
+    expect(scanTierC([event], "$.events")?.klass).toBe("email");
   });
 });
 

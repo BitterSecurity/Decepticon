@@ -126,7 +126,7 @@ a different dependency.
 > vitest run --maxWorkers=2
 
 
- RUN  v5.0.5 /home/catow/GIT/decepticon-oss-review-catalog-integration-20261102/clients/cli
+ RUN  v5.0.5 $HOME/GIT/decepticon-oss-review-catalog-integration-20261102/clients/cli
 
 [?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l
  Test Files  41 passed (41)

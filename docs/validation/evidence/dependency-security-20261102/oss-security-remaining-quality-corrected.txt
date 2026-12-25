@@ -133,7 +133,7 @@ npm run test --workspace=@decepticon/cli --
 > vitest run
 
 
- RUN  v5.0.5 /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/clients/cli
+ RUN  v5.0.5 $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/clients/cli
 
 [?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l[?2004h[?2004l
  Test Files  41 passed (41)
@@ -160,7 +160,7 @@ npm run test --prefix telemetry-gateway -- --maxWorkers=2
 > vitest run --maxWorkers=2
 
 
- RUN  v5.0.5 /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/telemetry-gateway
+ RUN  v5.0.5 $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/telemetry-gateway
 
 
  Test Files  3 passed (3)

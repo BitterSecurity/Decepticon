@@ -6,13 +6,13 @@
       "phase": "old",
       "exitCode": 0,
       "seconds": 6.903,
-      "venv": "/home/catow/GIT/decepticon-oss-review-egress-20261101/.venv"
+      "venv": "$HOME/GIT/decepticon-oss-review-egress-20261101/.venv"
     },
     {
       "phase": "new",
       "exitCode": 0,
       "seconds": 7.562,
-      "venv": "/home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/.venv"
+      "venv": "$HOME/GIT/decepticon-oss-review-langgraph-security-20261102/.venv"
     }
   ]
 }

@@ -23,7 +23,7 @@ trigger. Collapsing the rail changed the grid to 60 px + 1060 px.
 - [Night details](screenshots/desktop-saas-current-details-20261218.png)
 
 The screenshot files are 1120 × 780 and their originals are retained under
-`C:\Users\catow\Pictures\Screenshots\decepticon-pr1601-final-*-1120.png`.
+`C:\Users\<user>\Pictures\Screenshots\decepticon-pr1601-final-*-1120.png`.
 `npm run typecheck -w @decepticon/desktop` and `git diff --check` passed.
 This browser preview stores its Works in the tab and does not exercise the
 installed Tauri host. It also does not simulate AI interview, RoE approval,

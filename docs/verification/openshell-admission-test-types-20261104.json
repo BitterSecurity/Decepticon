@@ -13,15 +13,15 @@
   "installed_tests": {
     "passed": 62,
     "command": [
-      "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
+      "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
       "-m",
       "pytest",
       "-q",
       "-o",
       "asyncio_mode=auto",
-      "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-tests/test_openshell_local.py",
-      "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-tests/test_policy_compiler.py",
-      "--junitxml=/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-types-final-installed-tests.xml"
+      "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-tests/test_openshell_local.py",
+      "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-tests/test_policy_compiler.py",
+      "--junitxml=$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-types-final-installed-tests.xml"
     ],
     "exit_code": 0,
     "seconds": 7.156,

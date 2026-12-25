@@ -26,7 +26,7 @@ def row(number, merged="2026-12-16T12:00:00Z", title="Fix [scope]", labels=()):
 def test_before_qualification_requires_clean_history(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    history = tmp_path / "CHAGELOG.md"
+    history = tmp_path / "CHANGELOG.md"
     original = "## [Unreleased]\n\n- Proposed work ([PR #2](url)).\n"
     history.write_text(original)
     source = tmp_path / "merged.json"
@@ -204,3 +204,9 @@ def test_corrects_existing_entry_without_adding_it_twice():
     assert changes.added == []
     assert changes.corrected == [60]
     assert changes.text == original.replace("- Proposed ", "- Merged ")
+
+
+def test_repository_keeps_one_root_changelog() -> None:
+    root = Path(__file__).resolve().parents[2]
+    histories = sorted(path.name for path in root.iterdir() if "gelog" in path.name.lower())
+    assert histories == ["CHANGELOG.md"]

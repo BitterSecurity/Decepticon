@@ -278,6 +278,7 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_execution_tables
             .await
             .unwrap();
     for statement in [
+        "DROP TABLE IF EXISTS quantum_observation_commits",
         "DROP TABLE IF EXISTS quantum_saver_manifest_entries",
         "DROP TABLE IF EXISTS quantum_saver_manifests",
         "DROP TABLE IF EXISTS writes",
@@ -320,16 +321,17 @@ async fn v5_upgrade_preserves_every_existing_row_and_adds_empty_execution_tables
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 9);
-    let counts: (i64, i64, i64) = sqlx::query_as(
+    assert_eq!(version, 10);
+    let counts: (i64, i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM execution_intents), \
          (SELECT COUNT(*) FROM sandbox_reconciliations), \
-         (SELECT COUNT(*) FROM sandbox_bindings)",
+         (SELECT COUNT(*) FROM sandbox_bindings), \
+         (SELECT COUNT(*) FROM quantum_observation_commits)",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(counts, (0, 0, 0));
+    assert_eq!(counts, (0, 0, 0, 0));
 }
 
 #[tokio::test]

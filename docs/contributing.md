@@ -5,7 +5,7 @@ For agents, skills, business workflows and client adapters, start with the
 
 For version selection, local product gates, publication, update channels and
 recovery, follow the [OSS release policy](../RELEASE.md). Do not edit the root
-[CHAGELOG.md](../CHAGELOG.md) by hand. The daily workflow prepares a batch
+[CHANGELOG.md](../CHANGELOG.md) by hand. The daily workflow prepares a batch
 for one protected sync PR; it never pushes directly to `main`.
 
 Contributions are welcome — whether you're a security researcher, AI engineer, or someone who cares about making defense better through offense.
@@ -189,10 +189,10 @@ When adding a new agent or tool, add corresponding tests in `packages/decepticon
 | **New skills** | More OSINT, cloud attack, and post-exploitation skill coverage |
 | **C2 profiles** | Havoc framework support (`c2-havoc` profile) |
 | **Documentation** | Tutorials, walkthroughs, translated READMEs |
-| **Bug reports** | Open an issue with reproduction steps |
+| **Bug reports** | Report vulnerabilities [privately](../SECURITY.md); for other defects, follow [Reporting Bugs](../CONTRIBUTING.md#reporting-bugs) |
 
 ---
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions, share engagement logs, discuss techniques, or connect with others working on the project.
+Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions, discuss techniques, or connect with others working on the project. Keep raw logs, credentials, targets and findings private: use synthetic examples, and share only reviewed fields from `decepticon doctor --share` ([details](cli-reference.md#read-only-diagnosis-and-export)). Report vulnerabilities [privately](../SECURITY.md).

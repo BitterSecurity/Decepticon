@@ -19,7 +19,7 @@ publication, or OSS release is claimed.
 
 ## Verified replacement
 
-- `bash /home/catow/.local/bin/with-build-slot docker build --platform
+- `bash $HOME/.local/bin/with-build-slot docker build --platform
   linux/amd64 -f containers/litellm.Dockerfile -t
   decepticon-litellm:1390-amd64-candidate2 .` succeeded. Image ID
   `sha256:28ed204295d76cc0991799522869633c26dbe2ec961219133813ba7e816eb43e`;

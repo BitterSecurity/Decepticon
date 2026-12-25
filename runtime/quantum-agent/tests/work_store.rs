@@ -20,6 +20,7 @@ async fn remove_v8_tables(connection: &mut SqliteConnection) {
 
 async fn remove_v9_tables(connection: &mut SqliteConnection) {
     for statement in [
+        "DROP TABLE IF EXISTS quantum_observation_commits",
         "DROP TABLE IF EXISTS quantum_saver_manifest_entries",
         "DROP TABLE IF EXISTS quantum_saver_manifests",
         "DROP TABLE IF EXISTS writes",
@@ -115,7 +116,7 @@ async fn v8_reopen_adds_the_official_quantum_saver_schema_without_changing_work(
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM sqlite_schema WHERE type = 'table' AND \
          (name LIKE 'quantum_%' OR name IN ('checkpoints', 'writes')) \
@@ -128,6 +129,7 @@ async fn v8_reopen_adds_the_official_quantum_saver_schema_without_changing_work(
         tables,
         [
             "checkpoints",
+            "quantum_observation_commits",
             "quantum_run_attempts",
             "quantum_run_checkpoints",
             "quantum_run_events",
@@ -137,7 +139,7 @@ async fn v8_reopen_adds_the_official_quantum_saver_schema_without_changing_work(
             "writes",
         ]
     );
-    let rows: (i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+    let rows: (i64, i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM quantum_runs), \
          (SELECT COUNT(*) FROM quantum_run_attempts), \
          (SELECT COUNT(*) FROM quantum_run_events), \
@@ -145,12 +147,13 @@ async fn v8_reopen_adds_the_official_quantum_saver_schema_without_changing_work(
          (SELECT COUNT(*) FROM checkpoints), \
          (SELECT COUNT(*) FROM writes), \
          (SELECT COUNT(*) FROM quantum_saver_manifests), \
-         (SELECT COUNT(*) FROM quantum_saver_manifest_entries)",
+         (SELECT COUNT(*) FROM quantum_saver_manifest_entries), \
+         (SELECT COUNT(*) FROM quantum_observation_commits)",
     )
     .fetch_one(&verified)
     .await
     .unwrap();
-    assert_eq!(rows, (0, 0, 0, 0, 0, 0, 0, 0));
+    assert_eq!(rows, (0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     let checkpoint_columns: Vec<String> =
         sqlx::query_scalar("SELECT name FROM pragma_table_info('checkpoints') ORDER BY cid")
@@ -503,7 +506,7 @@ async fn actual_v7_upgrade_preserves_work_intent_and_binding_rows() {
         .fetch_one(&mut verified)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
     let run_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM quantum_runs")
         .fetch_one(&mut verified)
         .await
@@ -918,7 +921,7 @@ async fn v0_migration_preserves_messages_and_quarantines_unverified_paths() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
     assert!(
         sqlx::query("PRAGMA foreign_key_check")
             .fetch_optional(&verified)
@@ -1094,14 +1097,14 @@ async fn future_schema_is_rejected_without_rewriting_version() {
     )
     .await
     .unwrap();
-    sqlx::query("PRAGMA user_version = 10")
+    sqlx::query("PRAGMA user_version = 11")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
     assert!(matches!(
         WorkStore::open(home.path()).await,
-        Err(WorkStoreError::UnsupportedSchema(10))
+        Err(WorkStoreError::UnsupportedSchema(11))
     ));
     let verified = SqlitePool::connect(&format!("sqlite:{}", database.display()))
         .await
@@ -1110,7 +1113,7 @@ async fn future_schema_is_rejected_without_rewriting_version() {
         .fetch_one(&verified)
         .await
         .unwrap();
-    assert_eq!(version, 10);
+    assert_eq!(version, 11);
 }
 
 #[tokio::test]
@@ -1214,7 +1217,7 @@ async fn v4_upgrade_preserves_work_draft_and_intake_and_adds_empty_roe_ledger() 
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(version, 9);
+    assert_eq!(version, 10);
     let rows: (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM roe_candidates), \
          (SELECT COUNT(*) FROM roe_approvals), \

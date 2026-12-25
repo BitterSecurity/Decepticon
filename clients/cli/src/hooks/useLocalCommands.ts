@@ -78,9 +78,10 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
             "Leaving the chat keeps services running. Use decepticon stop on the host to stop them.",
           ].join("\n"));
           return;
-        case "doctor":
+        case "doctor": {
+          const live = await readSessionDoctor(agent.threadId);
           agent.addSystemEvent(formatDoctorReport({
-            live: await readSessionDoctor(agent.threadId),
+            live,
             version: CLI_VERSION,
             engagement: process.env.DECEPTICON_ENGAGEMENT,
             target: process.env.DECEPTICON_TARGET,
@@ -96,8 +97,10 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
             threadId: agent.threadId ?? undefined,
             connection,
             budgetUsage: agent.budgetUsage,
+            pluginResolution: live.pluginResolution,
           }));
           return;
+        }
         case "sessions": {
           const scope = args.trim() || "current";
           if (scope !== "current" && scope !== "all" && scope !== "legacy") {

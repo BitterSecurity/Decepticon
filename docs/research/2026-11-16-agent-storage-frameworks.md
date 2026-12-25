@@ -13,10 +13,10 @@ local baseline tests, official external documentation, and selected source
 files from released Rust frameworks. It does not claim a line-by-line audit
 of every technical recipe or test every advertised upstream feature.
 
-Entire Search found earlier daemon, host integration, filesystem-boundary and
+A local history search found earlier daemon, host integration, filesystem-boundary and
 durable-transcript commits. The selected daemon commit had no checkpoint
-trailer; no session transcript established its original intent. Brain reported
-stale context and Graph reported two partial parsing failures. Current source
+trailer; no session transcript established its original intent. Local memory
+and graph indexes reported stale context and two partial parsing failures. Current source
 and tests were therefore checked directly. Explanations below describe observed
 code and design inferences, not transcript-backed historical intent.
 

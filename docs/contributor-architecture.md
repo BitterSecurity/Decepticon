@@ -97,5 +97,5 @@ number is not an example of a SemVer minor bump.
 
 The changelog is generated from merged PR metadata by
 `scripts/changelog/sync.py` in a dedicated sync or release PR. Contributors do
-not edit [CHAGELOG.md](../CHAGELOG.md) in feature PRs. A merged change is not
+not edit [CHANGELOG.md](../CHANGELOG.md) in feature PRs. A merged change is not
 automatically released.

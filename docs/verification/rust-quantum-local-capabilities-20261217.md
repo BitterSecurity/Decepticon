@@ -16,9 +16,9 @@ response.
 | `cargo fmt --all -- --check` and `git diff --check` | Passed. |
 
 The native target was
-`C:\Users\catow\AppData\Local\decepticon-quantum-target`. The retained
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target`. The retained
 Windows test artifact was
-`C:\Users\catow\AppData\Local\decepticon-quantum-target\debug\build\decepticon-quantum-runtime\1a24b6011670ae06\out\quantum_local-1a24b6011670ae06.exe`.
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target\debug\build\decepticon-quantum-runtime\1a24b6011670ae06\out\quantum_local-1a24b6011670ae06.exe`.
 
 The client still requires protocol schema version 1, runtime `quantum-rust`,
 and an exact `bundle-inventory` advertisement before requesting inventory.

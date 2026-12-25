@@ -14,9 +14,9 @@ subagents. The existing execution and Soundwave builders remain separate.
 | Rustfmt and `git diff --check` | Passed. |
 
 The native target was
-`C:\Users\catow\AppData\Local\decepticon-quantum-target`. The retained test
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target`. The retained test
 artifact was
-`C:\Users\catow\AppData\Local\decepticon-quantum-target\debug\build\decepticon-quantum-runtime\6e1b33b45b8ebede\out\decepticon_quantum_runtime-6e1b33b45b8ebede.exe`.
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target\debug\build\decepticon-quantum-runtime\6e1b33b45b8ebede\out\decepticon_quantum_runtime-6e1b33b45b8ebede.exe`.
 
 An additional native Windows server-binary check was deferred by the shared
 build slot before compilation with exit 75: C: had 4.8 GiB free against the

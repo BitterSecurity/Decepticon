@@ -3,7 +3,7 @@
 Start with the maintained guides below. Design notes, proposals, and dated
 verification records describe their own revision; they are not installation
 instructions or evidence that a change has shipped. Released behavior is recorded
-in the root [CHAGELOG.md](../CHAGELOG.md).
+in the root [CHANGELOG.md](../CHANGELOG.md).
 
 ## Use Decepticon
 

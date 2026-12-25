@@ -39,6 +39,24 @@ def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
     assert "temperature" in route["litellm_params"]["additional_drop_params"]
 
 
+def test_minimax_region_is_optional_for_native_routes_only() -> None:
+    routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
+    routes += json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    native = [r for r in routes if r["model_name"].startswith("minimax/")]
+    plans = [r for r in routes if r["model_name"].startswith("minimax_plan/")]
+    assert len(native) == 5
+    assert len(plans) == 2
+    for route in native:
+        params = route["litellm_params"]
+        assert params["model"] == route["model_name"]
+        assert params["api_key"] == "os.environ/MINIMAX_API_KEY"
+        assert "api_base" not in params
+    for route in plans:
+        params = route["litellm_params"]
+        assert params["model"].startswith("openai/")
+        assert params["api_base"] == "https://api.minimax.io/v1"
+
+
 def test_zai_routes_drop_only_the_unsupported_completion_cap() -> None:
     routes = json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
     zai = [route for route in routes if route["model_name"].startswith("zai/")]
