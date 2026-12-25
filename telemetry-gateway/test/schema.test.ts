@@ -98,6 +98,7 @@ describe("llm.call model cohort", () => {
     expect(model("ollama_chat-qwen3-coder:30b")).toBe(true);
     expect(model("vertex_ai-claude-sonnet-4-5@20250929")).toBe(true);
     expect(model("other")).toBe(true);
+    expect(model("unknown")).toBe(true);
     expect(model("openai_compat-" + "m".repeat(114))).toBe(true);
   });
 

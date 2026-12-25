@@ -11,6 +11,7 @@ import (
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
 	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 )
 
@@ -471,5 +472,36 @@ func TestEnsureOpenShellLoopbackOptInProcessOverridesEnvFile(t *testing.T) {
 				t.Fatalf("persisted .env changed: %q, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestPersistHostOSWritesAllowlistedFamily(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_HOST_OS", "")
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("DECEPTICON_TELEMETRY=off\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"DECEPTICON_TELEMETRY": "off"}
+	if err := persistHostOS(env); err != nil {
+		t.Fatal(err)
+	}
+	want := platform.HostOSFamily()
+	if want == "" {
+		t.Fatal("test host GOOS is not in the telemetry allow-list")
+	}
+	if env["DECEPTICON_HOST_OS"] != want || os.Getenv("DECEPTICON_HOST_OS") != want {
+		t.Fatalf("host OS family = env %q process %q, want %q", env["DECEPTICON_HOST_OS"], os.Getenv("DECEPTICON_HOST_OS"), want)
+	}
+	saved, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved["DECEPTICON_HOST_OS"] != want {
+		t.Fatalf("persisted DECEPTICON_HOST_OS = %q, want %q", saved["DECEPTICON_HOST_OS"], want)
+	}
+	if saved["DECEPTICON_TELEMETRY"] != "off" {
+		t.Fatal("persistHostOS clobbered an unrelated .env key")
 	}
 }

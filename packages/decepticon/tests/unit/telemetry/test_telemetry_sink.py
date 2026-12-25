@@ -120,9 +120,10 @@ def test_llm_call_with_url_model_ships_as_other_cohort() -> None:
     )
     sink.record("llm.call", {"messages": 3, "model": "http://10.0.0.1:8000/v1"}, "recon")
     sink.record("llm.call", {"messages": 3, "model": "ollama_chat/qwen3-coder:30b"}, "recon")
+    sink.record("llm.call", {"messages": 3}, "recon")
     sink.close()
     events = [e for env in sent for e in env["events"]]
-    assert [e["model"] for e in events] == ["other", "ollama_chat-qwen3-coder:30b"]
+    assert [e["model"] for e in events] == ["other", "ollama_chat-qwen3-coder:30b", "unknown"]
     assert "10.0.0.1" not in json.dumps(sent)
 
 

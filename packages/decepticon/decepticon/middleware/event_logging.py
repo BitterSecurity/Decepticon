@@ -49,6 +49,7 @@ from typing_extensions import override
 from decepticon.middleware._tool_request import tool_args as _request_tool_args
 from decepticon.middleware._tool_request import tool_name as _request_tool_name
 from decepticon.runtime.event_log import EventLog, EventType
+from decepticon.telemetry.sanitizer import MODEL_UNKNOWN
 from decepticon.telemetry.sink import (
     get_sink,
     reset_current_session,
@@ -235,12 +236,20 @@ def _model_name(request: Any) -> str:
 
     ``ChatOpenAI`` (every model in this stack routes through it via LiteLLM)
     exposes ``model_name``; ``name`` is the LangChain-generic fallback. Reading
-    only ``name`` yielded an empty string on every real call.
+    only ``name`` yielded an empty string on every real call. A missing or
+    blank name is recorded as :data:`MODEL_UNKNOWN` so the caller stays
+    visible in telemetry instead of shipping an ``llm.call`` with no model.
     """
     model = getattr(request, "model", None)
     if model is None:
-        return ""
-    return str(getattr(model, "model_name", "") or getattr(model, "name", "") or "")
+        return MODEL_UNKNOWN
+    name = str(
+        getattr(model, "model_name", "")
+        or getattr(model, "name", "")
+        or getattr(model, "model", "")
+        or ""
+    ).strip()
+    return name or MODEL_UNKNOWN
 
 
 def _session_id(engagement: str | None) -> str:
@@ -431,10 +440,7 @@ class EventLogMiddleware(AgentMiddleware):
         if event_log is None:
             return
         messages = getattr(request, "messages", None) or []
-        model_name = _model_name(request)
-        payload: dict[str, Any] = {"messages": len(messages)}
-        if model_name:
-            payload["model"] = model_name
+        payload: dict[str, Any] = {"messages": len(messages), "model": _model_name(request)}
         self._safe_append(event_log, EventType.LLM_CALL, payload, agent, sid)
 
     def _emit_llm_response(self, request: Any, response: Any) -> None:

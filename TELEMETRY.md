@@ -42,7 +42,8 @@ Two consent tiers map to the data tiers in the design doc:
 - **`basic` → Tier A (structural ground truth, always safe):** event type, agent
   name, tool name (e.g. `nmap`), normalized status, bucketed sizes, token counts,
   model id (a custom id that is free text or looks like a URL, host, email or
-  secret is reported only as `other`) — **plus the classification the engagement itself produces**, derived
+  secret is reported only as `other`; a missing or empty model name is
+  reported as `unknown`) — **plus the classification the engagement itself produces**, derived
   from the `Finding` model and OPPLAN tracker (not inferred from your prompt):
 
   | Event | Fields collected | Never collected |
@@ -97,7 +98,9 @@ visible rather than mistaken for an idle install.
 
 Every batch carries a non-identifying envelope: a random `install_id` (a UUID
 minted on first use — never machine- or IP-derived), the Decepticon version, and
-the OS family (`linux`/`darwin`/`windows`).
+the host OS family (`linux`/`darwin`/`windows`). The launcher records that
+family in `DECEPTICON_HOST_OS` so a Linux container does not report every
+install as `linux`. No OS version or other host details are collected.
 
 ### Example (exactly what leaves the machine)
 

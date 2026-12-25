@@ -185,7 +185,7 @@ def test_absent_field_is_dropped_not_shipped_as_the_string_none() -> None:
     assert slug("") is None
     ev = event_to_tier_a({"type": "llm.call", "ts": 1.0, "payload": {"messages": 3}})
     assert ev is not None
-    assert "model" not in ev  # not "none"
+    assert ev["model"] == "unknown"  # missing name is visible, never the string "none"
 
 
 def test_trajectory_step_carries_the_model_that_produced_it() -> None:

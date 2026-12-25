@@ -21,6 +21,23 @@ var procVersionPath = "/proc/version"
 // nameserver under the default DNS forwarder mode.
 var resolvConfPath = "/etc/resolv.conf"
 
+// HostOSFamily returns the telemetry OS family for this launcher process:
+// "linux", "darwin", or "windows". Any other GOOS yields "" so callers
+// can leave DECEPTICON_HOST_OS unset and let the client fall back.
+func HostOSFamily() string {
+	return HostOSFamilyFor(runtime.GOOS)
+}
+
+// HostOSFamilyFor maps a GOOS value onto the telemetry allow-list.
+func HostOSFamilyFor(goos string) string {
+	switch goos {
+	case "linux", "darwin", "windows":
+		return goos
+	default:
+		return ""
+	}
+}
+
 // IsWSL returns true when the launcher is running inside the Windows
 // Subsystem for Linux. WSL1 and WSL2 both stamp the kernel version
 // string with a recognizable token, so a single substring check is
