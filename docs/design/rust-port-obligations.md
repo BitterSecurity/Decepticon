@@ -15,16 +15,6 @@ the obligation list; the map and the contract do not close an obligation.
 
 ## Open
 
-### Plugin resolution status on `/_decepticon/bundles`
-
-- Source: #1771. Python `server/plugins_api.py` returns `resolution`
-  (`source`, `value`, `enabled`) from `explain_enabled_bundles()`.
-- Rust: `operator_api.rs` serves bundle status without `resolution`. Bundle
-  selection itself matches Python since #1821 (shared fixture
-  `runtime/quantum-agent/tests/fixtures/plugin_allowlist_parity.json`).
-- Closed by: Rust response includes the same `resolution` fields, checked
-  against the Python response for the fixture cases.
-
 ### `finalize_search` terminal-status contract and diagnostics
 
 - Source: #1508 (issues #1382, #1655). Python `middleware/search_tools.py`
@@ -97,3 +87,14 @@ the obligation list; the map and the contract do not close an obligation.
   `skill_audit` parser. `load_skill` headers and the shipped `SKILL.md` corpus
   match that parser, including folded descriptions that previously rendered as
   `>`.
+
+### Plugin resolution status on `/_decepticon/bundles`
+
+- Source: #1771. Python `server/plugins_api.py` returns `resolution`
+  (`source`, `value`, `enabled`) from `explain_enabled_bundles()`.
+- Closed by: Rust `/_decepticon/bundles` includes the same `resolution`
+  fields. The shared fixture
+  `runtime/quantum-agent/tests/fixtures/plugin_allowlist_parity.json` records
+  the Python `source`, `value`, and `enabled` for every case, and both the
+  Python loader test and the Rust `explain_runtime_bundles_at` test match
+  those fields.
