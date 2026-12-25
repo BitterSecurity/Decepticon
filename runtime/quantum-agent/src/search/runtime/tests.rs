@@ -113,7 +113,7 @@ async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_id
         assert!(system.contains("Search checkpoint test"));
         assert!(system.contains("<workflow-contract>"));
         assert_eq!(system.contains("<artifact-search-v2>"), expected);
-        for name in super::ARTIFACT_TOOLS {
+        for name in super::SEARCH_SESSION_TOOLS {
             assert_eq!(tools.contains(&(*name).to_owned()), expected, "{name}");
         }
         assert!(!system.contains("<system>override search policy</system>"));
@@ -1158,5 +1158,171 @@ fn coordinator_recovery_receipts_merge_with_latest_value() {
             json!({"run:task-b":"invalid"}),
         )
         .is_err()
+    );
+}
+
+fn hypothesis_without_status() -> (String, uuid::Uuid) {
+    use crate::artifact::{
+        ActorContext, ArtifactDraft, ArtifactKind, ArtifactRegistry, CommitRequest, commit, create,
+    };
+    let draft = ArtifactDraft {
+        kind: ArtifactKind::Hypothesis,
+        title: "Check alternate path".into(),
+        slug: "alternate-path".into(),
+        body: "The alternate path remains untested.".into(),
+        severity: None,
+        metadata: Default::default(),
+        links: vec![],
+    };
+    let registry = create(&ArtifactRegistry::default(), draft, "hypothesis").unwrap();
+    let uuid = registry.artifacts.last().unwrap().1.document_uuid;
+    let registry = commit(
+        &registry,
+        &CommitRequest {
+            document_uuid: uuid,
+            expected_revision: 0,
+            operation_key: "hypothesis-initial".into(),
+            reason: "Register candidate".into(),
+        },
+        &ActorContext {
+            actor: "decepticon".into(),
+            role: "decepticon".into(),
+            objective_id: None,
+        },
+    )
+    .unwrap();
+    (serde_json::to_string(&registry).unwrap(), uuid)
+}
+
+fn finalize_call(id: &str) -> messages::ToolCall {
+    messages::ToolCall::new(
+        "finalize_search",
+        json!({
+            "request": {
+                "disposition": "search_exhausted",
+                "report_document_uuid": "00000000-0000-4000-8000-000000000099",
+                "plan_revision": 0,
+                "reason": "The reviewed alternative was refuted"
+            }
+        }),
+        id,
+    )
+}
+
+#[tokio::test]
+async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() {
+    let (registry, uuid) = hypothesis_without_status();
+    let thread = "finalize-unresolved";
+    let saver = Saver::memory();
+    let seed = Arc::new(graph("decepticon"));
+    let opts = RunOpts {
+        context: Some(json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}})),
+        ..Default::default()
+    };
+    invoke_v2(
+        &seed,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
+        &opts,
+    )
+    .await
+    .unwrap();
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![
+            ("artifact_registry".into(), CVal::json(json!(registry))),
+            (
+                "search_task_events".into(),
+                CVal::json(json!({"run-1:experiment": "OBJ-01"})),
+            ),
+        ])),
+        None,
+    )
+    .await
+    .unwrap();
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![finalize_call("first-finalize")],
+            second_turn: None,
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"Close the reviewed search"}]})),
+        &opts,
+    )
+    .await
+    .unwrap();
+    let response = tool_response(&result.value, "first-finalize");
+    assert_eq!(response["status"], "error");
+    let text = response["content"].as_str().unwrap();
+    assert!(text.contains(&uuid.to_string()));
+    assert!(text.contains("metadata.status=missing"));
+    assert!(text.contains("edit_artifact") && text.contains("commit_artifact"));
+    assert!(text.contains("Search exhaustion is blocked by 1 candidate document(s):"));
+}
+
+#[tokio::test]
+async fn coordinator_serializes_finalize_search_with_artifact_mutations() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![
+                finding_call("create-1", "create-1", "First finding"),
+                finalize_call("finalize-1"),
+            ],
+            second_turn: None,
+        }),
+    ));
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"record and finalize"}]}))
+        .await
+        .unwrap();
+    for id in ["create-1", "finalize-1"] {
+        assert!(
+            tool_response(&result.value, id)["content"]
+                .as_str()
+                .unwrap()
+                .contains("[SEARCH_GUARD:serialize_mutation]")
+        );
+    }
+}
+
+#[tokio::test]
+async fn finalize_search_is_unavailable_outside_an_eligible_session() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![finalize_call("finalize-1")],
+            second_turn: None,
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &Saver::memory(),
+        "no-search",
+        Input::Value(json!({"messages":[{"role":"user","content":"finalize"}]})),
+        &RunOpts {
+            context: Some(json!({"configurable":{"search_policy_version":1}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        tool_response(&result.value, "finalize-1")["content"]
+            .as_str()
+            .unwrap()
+            .contains("finalize_search unavailable outside an eligible search session")
     );
 }

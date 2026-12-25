@@ -15,17 +15,6 @@ the obligation list; the map and the contract do not close an obligation.
 
 ## Open
 
-### `finalize_search` terminal-status contract and diagnostics
-
-- Source: #1508 (issues #1382, #1655). Python `middleware/search_tools.py`
-  rejects `search_exhausted` unless every hypothesis/attack-plan artifact has
-  `metadata.status` in `{refuted, blocked, independently_verified}`, and the
-  error names each offending candidate and the accepted values.
-- Rust: `search/runtime.rs:44` registers the `finalize_search` name only; no
-  candidate-status check or diagnostic exists.
-- Closed by: Rust rejects the same artifact sets with the same actionable
-  message; paired test over shared cases.
-
 ### Tool-call id synthesis for streamed calls without an id
 
 - Source: #1325 (issue #1321). Python assigns an id when a provider streams a
@@ -98,3 +87,16 @@ the obligation list; the map and the contract do not close an obligation.
   the Python `source`, `value`, and `enabled` for every case, and both the
   Python loader test and the Rust `explain_runtime_bundles_at` test match
   those fields.
+
+### `finalize_search` terminal-status contract and diagnostics
+
+- Source: #1508 (issues #1382, #1655). Python `middleware/search_tools.py`
+  rejects `search_exhausted` unless every hypothesis/attack-plan artifact has
+  `metadata.status` in `{refuted, blocked, independently_verified}`, and the
+  error names each offending candidate and the accepted values.
+- Closed by: Rust `finalize_search` rejects the same unresolved candidate
+  sets with the same actionable message. Focused tests cover missing,
+  uncommitted, invalid, truncated, and over-limit blockers, and accept
+  committed `refuted` and `blocked` statuses. Unattested
+  `independently_verified` still fails closed until a verifier attestation
+  path exists. Receipt writing and the other dispositions remain later work.

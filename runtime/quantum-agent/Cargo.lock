@@ -876,6 +876,7 @@ dependencies = [
  "toml",
  "tonic",
  "tower",
+ "unicode-general-category",
  "url",
  "uuid",
  "windows-sys 0.61.2",

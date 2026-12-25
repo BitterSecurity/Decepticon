@@ -23,15 +23,23 @@ use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 pub struct SearchCheckpointMiddleware;
 
 mod artifact_tools;
+mod finalize;
 
-pub(crate) use artifact_tools::artifact_mutation_tools;
+pub use finalize::check_search_exhausted_candidates;
 
-pub(crate) const ARTIFACT_TOOLS: [&str; 5] = [
+pub(crate) fn artifact_mutation_tools() -> Vec<ToolRef> {
+    let mut tools = artifact_tools::artifact_mutation_tools();
+    tools.push(finalize::finalize_search_tool());
+    tools
+}
+
+const SEARCH_SESSION_TOOLS: [&str; 6] = [
     "inspect_artifacts",
     "create_artifact",
     "edit_artifact",
     "commit_artifact",
     "publish_artifacts",
+    "finalize_search",
 ];
 const ARTIFACT_MUTATIONS: [&str; 3] = ["create_artifact", "edit_artifact", "commit_artifact"];
 
@@ -515,7 +523,7 @@ impl Middleware for SearchCheckpointMiddleware {
         } else {
             request
                 .tools
-                .retain(|tool| !ARTIFACT_TOOLS.contains(&tool.name()));
+                .retain(|tool| !SEARCH_SESSION_TOOLS.contains(&tool.name()));
         }
         next.run(request)
     }
@@ -527,7 +535,7 @@ impl Middleware for SearchCheckpointMiddleware {
                     if let Some(error) = search_tool_guard(&request) {
                         return Ok(error);
                     }
-                    if ARTIFACT_TOOLS.contains(&request.tool_call.name.as_str())
+                    if SEARCH_SESSION_TOOLS.contains(&request.tool_call.name.as_str())
                         && !request.state.as_object().is_some_and(|state| {
                             inspection_enabled(state, request.runtime.ctx.context())
                         })

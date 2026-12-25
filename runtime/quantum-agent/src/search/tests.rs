@@ -98,6 +98,16 @@ fn schema_version_and_dispatch_budget_reject_invalid_checkpoint() {
 }
 
 #[test]
+fn terminal_candidate_status_text_matches_python_join() {
+    let expected = format!(
+        "{}, or {}",
+        TERMINAL_CANDIDATE_STATUSES[..TERMINAL_CANDIDATE_STATUSES.len() - 1].join(", "),
+        TERMINAL_CANDIDATE_STATUSES[TERMINAL_CANDIDATE_STATUSES.len() - 1]
+    );
+    assert_eq!(TERMINAL_CANDIDATE_STATUS_TEXT, expected);
+}
+
+#[test]
 fn missing_optional_session_fields_use_python_defaults() {
     let session: SearchSession = serde_json::from_value(json!({
         "thread_id":"t","run_id":"r","started_at":"now"

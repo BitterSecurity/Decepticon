@@ -39,6 +39,7 @@ subtle = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tonic = "0.14.9"
 uuid = { version = "1", features = ["v4", "serde"] }
+unicode-general-category = "1.1.0"
 url = "2"
 
 [target.'cfg(unix)'.dependencies]
