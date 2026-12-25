@@ -38,7 +38,6 @@ from langchain_core.tools import tool
 
 import decepticon.agents.build as build_mod
 import decepticon_core.plugin_loader as plugin_loader
-from decepticon.agents.build import build_tools
 from decepticon.agents.standard.recon import _STANDARD_TOOLS, create_recon_agent
 from decepticon_sdk import PluginBundle
 
@@ -124,7 +123,7 @@ def _local_plugin_discovery() -> Iterator[None]:
 def build_tool_list() -> list[Any]:
     """Return Recon tools through ``build_tools`` and the bundle allowlist."""
     with _local_plugin_discovery():
-        return build_tools(role="recon", standard_tools=dict(_STANDARD_TOOLS))
+        return build_mod.build_tools(role="recon", standard_tools=dict(_STANDARD_TOOLS))
 
 
 def build_agent() -> Any:
