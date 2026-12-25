@@ -29,9 +29,11 @@ def _load_example(name: str) -> ModuleType:
     return module
 
 
-def _tool_names(agent: Any) -> set[str]:
-    tools_node = agent.nodes["tools"]
-    return set(tools_node.bound._tools_by_name)
+def _tool_names(tools: list[Any]) -> set[str]:
+    # Assert through the public composition API (each example's
+    # build_tool_list() returns build_tools(...) output), never through
+    # private graph internals such as bound._tools_by_name.
+    return {getattr(tool, "name", getattr(tool, "__name__", "")) for tool in tools}
 
 
 @pytest.mark.parametrize(
@@ -48,7 +50,7 @@ def test_example_builds_agent_offline(example: str, required_tools: set[str]) ->
     agent = module.build_agent()
 
     assert agent is not None
-    assert required_tools <= _tool_names(agent)
+    assert required_tools <= _tool_names(module.build_tool_list())
 
 
 def test_vendor_scope_guard_checks_allowlisted_target(

@@ -8,8 +8,11 @@ entry-point group:
     vendor = "vendor_pkg.bundles:VENDOR_BUNDLE"
 
 Factories then apply the bundle automatically when
-``DECEPTICON_PLUGINS=standard,vendor`` is set. This example applies the same
-bundle fields explicitly with a fake model so it runs without packaging.
+``DECEPTICON_PLUGINS=standard,vendor`` is set — bundle discovery/allowlist
+gating happens inside ``build_tools``. This example is not installed as a
+package, so it passes the same bundle items explicitly through
+``build_tools(..., overrides=...)`` (the supported composition API) rather
+than hand-assembling the factory's tool list.
 
 Run from the repository root:
 
@@ -25,6 +28,7 @@ from typing import Any
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.tools import tool
 
+from decepticon.agents.build import build_tools
 from decepticon.agents.prompts import load_prompt
 from decepticon.agents.standard.recon import _STANDARD_TOOLS, create_recon_agent
 from decepticon_sdk import PluginBundle
@@ -68,6 +72,17 @@ VENDOR_BUNDLE = PluginBundle(
 )
 
 
+def build_tool_list() -> list[Any]:
+    """Return Recon tools via ``build_tools`` with this bundle's items as overrides."""
+    bundle = VENDOR_BUNDLE
+    overrides = {item.name: item for item in bundle.items if getattr(item, "name", None)}
+    return build_tools(
+        role="recon",
+        standard_tools=dict(_STANDARD_TOOLS),
+        overrides=overrides,
+    )
+
+
 def build_agent() -> Any:
     """Return Recon with this example bundle's tools and prompt patch applied."""
     bundle = VENDOR_BUNDLE
@@ -76,7 +91,7 @@ def build_agent() -> Any:
     return create_recon_agent(
         llm=FakeListChatModel(responses=["Vendor Recon ready."]),
         fallback_models=[],
-        tools=[*_STANDARD_TOOLS.values(), *bundle.items],
+        tools=build_tool_list(),
         system_prompt=f"{prompt}{patch}",
     )
 

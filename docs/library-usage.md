@@ -62,6 +62,11 @@ vendor tool like the one above belongs on a specialist factory (Recon here),
 not on Soundwave. See `examples/library/factory_override.py` for a runnable
 Soundwave override using its planning tools.
 
+> **Warning:** passing `system_prompt=` replaces the planner prompt
+> entirely, including its RoE and scope instructions. An override prompt
+> must keep those instructions (confirm the confirmed RoE/scope before
+> planning; never expand scope), or Soundwave will plan without them.
+
 Available kwargs on every factory:
 
 | Kwarg | Default | Effect when provided |

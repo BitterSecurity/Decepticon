@@ -7,6 +7,11 @@ Soundwave runs in Plan mode and accepts only planning tools
 the plan-scoped filesystem tools). A non-planning vendor tool cannot be
 added to Soundwave; put such tools on a specialist factory instead.
 
+Warning: passing ``system_prompt=`` replaces the planner prompt entirely,
+including its RoE and scope instructions. An override prompt must keep
+those instructions (confirm scope/RoE before planning, never expand
+scope) or the planner will plan without them.
+
 Run from the repository root:
 
     uv run python examples/library/factory_override.py
@@ -18,7 +23,13 @@ from typing import Any
 
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
+from decepticon.agents.build import build_tools
 from decepticon.agents.standard.soundwave import _STANDARD_TOOLS, create_soundwave_agent
+
+
+def build_tool_list() -> list[Any]:
+    """Return Soundwave's tool list through the public ``build_tools`` API."""
+    return build_tools(role="soundwave", standard_tools=dict(_STANDARD_TOOLS))
 
 
 def build_agent() -> Any:
@@ -26,8 +37,11 @@ def build_agent() -> Any:
     return create_soundwave_agent(
         llm=FakeListChatModel(responses=["Soundwave ready."]),
         fallback_models=[],
-        tools=[*_STANDARD_TOOLS.values()],
-        system_prompt="You are Soundwave. Follow the engagement RoE and confirm scope before planning.",
+        tools=build_tool_list(),
+        system_prompt=(
+            "You are Soundwave. Follow the engagement RoE and confirm scope before "
+            "planning. Never expand scope beyond the confirmed RoE."
+        ),
         recursion_limit=300,
     )
 
