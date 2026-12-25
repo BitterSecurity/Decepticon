@@ -134,8 +134,19 @@ for aliases and Blue sensor commands.
 
 ```bash
 decepticon stop     # Stop all services, keep data
-make clean          # Stop + remove Docker volumes and .dogfood/ (database contents reset; ~/.decepticon config stays)
+make clean          # Stop + remove Docker volumes and .dogfood/ (see below for exactly what goes)
 ```
+
+`make clean` runs `docker compose down -v` for both the installed stack
+(`~/.decepticon` project) and the development stack (repo project) with the
+`cli` and `c2-sliver` profiles, and deletes the repo-local `.dogfood/`
+directory. It removes these volumes from both projects: `langgraph_data`,
+`postgres_data`, `neo4j_data`, `neo4j_logs`, and `sliver_data`. Left in
+place: `bhce_neo4j_data` and `bhce_neo4j_logs` (the BHCE profile is not part
+of `make clean`), host files such as `~/.decepticon/.env` and workspace
+files, and any data already sent to external services (model providers, or
+telemetry when enabled — see [TELEMETRY.md](../TELEMETRY.md)), which a local
+reset cannot retract.
 
 ---
 
