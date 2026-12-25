@@ -41,7 +41,10 @@ separate approval.
   trims disk a few percent, so port exactly what is needed to delete the Python
   agent-server image and port the rest only where a measured win is confirmed.
 - **A1 System map.** Inventory entry points, call relationships, and the
-  current vs. target owner of each component exhaustively.
+  current vs. target owner of each component exhaustively. The recorded
+  inventory is [system-map.md](system-map.md). That document extends the
+  Stage 0 path list, the Rust port snapshot, and the workspace artifact
+  map; it is not a second competing design.
 - **A2 Runtime contract.** First close the default-path switch behind a
   LangGraph-compatible API, then move in stages to a first-party two-level
   contract (`/dc/v1`: Engagement > Session > Attempt > Event). The desktop runs

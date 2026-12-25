@@ -6,10 +6,12 @@
 > goal in [GOAL.md](../../GOAL.md). This page is retained for its accurate
 > snapshot of the current state of the Rust port; follow the consolidated design
 > for the target architecture, stages, data migration, and switch gate.
+> Current versus target owners, entry points, and data that must be
+> preserved are recorded in [system-map.md](system-map.md).
 
 ## Current State of the Rust Port
 
-Decepticon already has a substantial, CI-verified Rust codebase (pinned to Rust `1.100`, edition `2024`) alongside the legacy Python packages (`packages/decepticon`, `packages/decepticon-core`, `packages/decepticon-sdk`):
+Decepticon already has a substantial, CI-verified Rust codebase (pinned to Rust `1.100`, edition `2024`) alongside the legacy Python packages (`packages/decepticon`, `packages/decepticon-core`, `packages/decepticon-sdk`). The default product path is still the Python/LangGraph Compose stack. Exhaustive current/target ownership is in [system-map.md](system-map.md).
 
 | Component | Path | Status | CI Coverage |
 | --- | --- | --- | --- |
