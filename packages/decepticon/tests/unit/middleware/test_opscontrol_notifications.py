@@ -6,6 +6,10 @@ import asyncio
 import threading
 import time
 
+from langchain.agents import create_agent
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage, HumanMessage
+
 from decepticon.middleware import opscontrol_notifications as mod
 from decepticon.middleware.opscontrol_notifications import OpsControlNotificationMiddleware
 
@@ -85,3 +89,36 @@ async def test_abefore_model_notifies_once_per_transition() -> None:
     assert first is not None
     assert "running" in first["messages"][0].content
     assert second is None
+
+
+def test_before_model_notifies_once_per_transition() -> None:
+    """Dedup semantics are preserved on the sync path."""
+    client = _StubClient(profiles=[{"workload": "ad", "state": "running"}])
+    mw = OpsControlNotificationMiddleware(client=client)
+
+    first = mw.before_model({"messages": []}, None)
+    second = mw.before_model({"messages": []}, None)
+
+    assert first is not None
+    assert "running" in first["messages"][0].content
+    assert second is None
+
+
+async def test_middleware_runs_in_create_agent_graph() -> None:
+    """The middleware is wired end-to-end through LangChain's agent factory."""
+    model = GenericFakeChatModel(messages=iter([AIMessage(content="ok")]))
+    client = _StubClient(profiles=[{"workload": "ad", "state": "running"}])
+    agent = create_agent(
+        model=model,
+        tools=[],
+        middleware=[OpsControlNotificationMiddleware(client=client)],
+    )
+
+    out = await asyncio.wait_for(
+        agent.ainvoke({"messages": [HumanMessage(content="hi")]}),
+        timeout=10,
+    )
+
+    assert client.calls >= 1
+    assert any("<system-reminder>" in m.content for m in out["messages"])
+    assert out["messages"][-1].content == "ok"
