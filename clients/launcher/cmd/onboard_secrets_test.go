@@ -1,6 +1,11 @@
 package cmd
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestOnboardingInstallationSecretsPreservesExistingValues(t *testing.T) {
 	existing := map[string]string{
@@ -50,5 +55,38 @@ func TestOnboardingInstallationSecretsFillsMissingValues(t *testing.T) {
 	if secrets.BhcePostgresPassword == "" || secrets.BhceNeo4jPassword == "" ||
 		secrets.BhceDefaultAdminPassword == "" || secrets.BhceJWTSigningKey == "" {
 		t.Fatal("missing BHCE credentials were not generated")
+	}
+}
+
+func TestOnboardPreRunPreservesLegacyFile(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumePresent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	original := "MINIMAX_API_KEY=" + strings.Repeat("m", 32) + "\n"
+	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := rootCmd.PersistentPreRunE(onboardCmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := os.ReadFile(path); err != nil || string(after) != original {
+		t.Fatal("onboard pre-run mutated existing .env before save")
+	}
+}
+
+func TestOnboardResetStagesBoundCredentials(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumePresent)
+	existing := map[string]string{"LITELLM_SALT_KEY": "existing-salt"}
+	secrets, err := onboardingInstallationSecrets(existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if secrets.BhceNeo4jPassword != bhceCredentialDefaults["BHCE_NEO4J_PASSWORD"][0] ||
+		secrets.BhceDefaultAdminPassword != bhceCredentialDefaults["BHCE_DEFAULT_ADMIN_PASSWORD"][0] {
+		t.Fatal("reset replaced credentials bound to an existing database")
+	}
+	if len(existing) != 1 {
+		t.Fatal("onboardingInstallationSecrets mutated caller map")
 	}
 }

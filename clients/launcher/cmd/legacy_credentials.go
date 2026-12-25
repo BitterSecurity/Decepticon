@@ -140,6 +140,27 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 	if err != nil {
 		return fmt.Errorf("generate BHCE credentials: %w", err)
 	}
+	updates, keptExisting, generatedAny := bhceCredentialUpdates(env, secrets)
+	if len(updates) > 0 {
+		if err := config.SetEnvKeys(config.EnvPath(), updates); err != nil {
+			return fmt.Errorf("save BHCE credentials: %w", err)
+		}
+		for key, value := range updates {
+			env[key] = value
+		}
+	}
+	if announce && keptExisting {
+		ui.Warning("Existing BloodHound CE database data was detected (or could not be ruled out): retained legacy credentials in " + config.EnvPath() + ". Neo4j's password lives in bhce_neo4j_data; the BHCE admin account lives in postgres_data. Changing .env alone does not rotate either existing credential; rotate it in the corresponding database and update .env to match.")
+	}
+	if announce && generatedAny {
+		ui.Success("Generated missing BloodHound (BHCE) credentials in " + config.EnvPath())
+	}
+	return nil
+}
+
+// bhceCredentialUpdates computes missing BHCE credential repairs in memory
+// without writing .env, so onboarding can stage them until setup saves.
+func bhceCredentialUpdates(env map[string]string, secrets config.InstallationSecrets) (map[string]string, bool, bool) {
 	generated := map[string]string{
 		"BHCE_POSTGRES_PASSWORD":      secrets.BhcePostgresPassword,
 		"BHCE_NEO4J_PASSWORD":         secrets.BhceNeo4jPassword,
@@ -171,21 +192,7 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 		updates[key] = generated[key]
 		generatedAny = true
 	}
-	if len(updates) > 0 {
-		if err := config.SetEnvKeys(config.EnvPath(), updates); err != nil {
-			return fmt.Errorf("save BHCE credentials: %w", err)
-		}
-		for key, value := range updates {
-			env[key] = value
-		}
-	}
-	if announce && keptExisting {
-		ui.Warning("Existing BloodHound CE database data was detected (or could not be ruled out): retained legacy credentials in " + config.EnvPath() + ". Neo4j's password lives in bhce_neo4j_data; the BHCE admin account lives in postgres_data. Changing .env alone does not rotate either existing credential; rotate it in the corresponding database and update .env to match.")
-	}
-	if announce && generatedAny {
-		ui.Success("Generated missing BloodHound (BHCE) credentials in " + config.EnvPath())
-	}
-	return nil
+	return updates, keptExisting, generatedAny
 }
 
 // ensureBHCEForCommand is the root pre-run heal: every command that
@@ -196,8 +203,7 @@ func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
 // diagnose a broken .env, and the start path re-runs the ensure strictly
 // (announced) so real failures still surface there.
 func ensureBHCEForCommand(cmd *cobra.Command) {
-	_ = cmd
-	if !config.EnvExists() {
+	if cmd == onboardCmd || !config.EnvExists() {
 		return
 	}
 	env, err := config.LoadEnv(config.EnvPath())

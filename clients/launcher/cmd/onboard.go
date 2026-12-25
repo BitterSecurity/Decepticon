@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -229,7 +230,7 @@ func systemCheckDescription(sys platform.SystemInfo) string {
 }
 
 func runOnboard(cmd *cobra.Command, args []string) error {
-	existingEnv := map[string]string{}
+	var existingEnv map[string]string
 	if config.EnvExists() {
 		var err error
 		existingEnv, err = config.LoadEnv(config.EnvPath())
@@ -1314,6 +1315,11 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	secrets, err := config.NewInstallationSecrets()
 	if err != nil {
 		return config.InstallationSecrets{}, err
+	}
+	if existing != nil {
+		updates, _, _ := bhceCredentialUpdates(existing, secrets)
+		existing = maps.Clone(existing)
+		maps.Copy(existing, updates)
 	}
 	if value := strings.TrimSpace(existing["LITELLM_MASTER_KEY"]); value != "" {
 		secrets.LiteLLMMasterKey = value
