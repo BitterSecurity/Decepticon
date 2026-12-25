@@ -7,7 +7,9 @@ This Stage 0 harness freezes the Python/LangGraph product boundary, workload,
 ownership rules, metric arithmetic, trial policy, and write-once evidence format.
 It does not change a production entrypoint and it cannot establish a Rust/Quantum
 cutover or a resource-reduction claim. A passing file-backup subcheck is always
-subordinate and cannot complete the whole-product goal.
+subordinate and cannot complete the whole-product goal. The A1 entry-point,
+caller, and current/target owner inventory that uses this frozen path list is
+[system-map.md](../architecture/system-map.md).
 
 ## Local contract gates
 

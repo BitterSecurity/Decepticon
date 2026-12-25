@@ -5,6 +5,8 @@ Status: in progress — top-level product implementation goal.
 The architecture, stages, data migration, switch gate, and desktop product that
 carry out this goal are specified in the consolidated design:
 [Rust + Quantum Agent migration — consolidated design](docs/architecture/rust-quantum-migration-design.md).
+The Stage 0 / A1 entry-point and ownership inventory is
+[docs/architecture/system-map.md](docs/architecture/system-map.md).
 
 ## Goal and termination conditions
 
