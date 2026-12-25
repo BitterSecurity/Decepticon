@@ -121,7 +121,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Do not hand-edit [CHAGELOG.md](CHAGELOG.md) in feature PRs. Review the
+1. Do not hand-edit [CHANGELOG.md](CHANGELOG.md) in feature PRs. Review the
    [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
    When no sync PR is open it generates a review patch for pending changes
    without repository write access. Use one dedicated `docs(changelog): sync`
@@ -161,7 +161,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
    push or from a single green build job.
 5. **After actual publication**, move only included merged entries to
    `[X.Y.Z] — YYYY-MM-DD`, using the real `published_at` date (UTC), and update
-   compare links in CHAGELOG.md. Do not invent a release date or
+   compare links in CHANGELOG.md. Do not invent a release date or
    mark a failed draft released. A small post-publication docs PR can record the
    real date; keep that post-tag documentation change under Unreleased and do not
    move the immutable tag to include it. No runtime version bump is needed.

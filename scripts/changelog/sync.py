@@ -2,7 +2,7 @@
 """Generate missing Unreleased entries from merged GitHub PR metadata.
 
 Run in a dedicated task worktree from latest main, then submit the resulting
-CHAGELOG.md in an ordinary PR. Feature PRs never touch the file.
+CHANGELOG.md in an ordinary PR. Feature PRs never touch the file.
 """
 
 from __future__ import annotations
@@ -137,7 +137,7 @@ def main() -> None:
         help="fail without writing if a release needs a sync",
     )
     args = parser.parse_args()
-    path = Path(__file__).resolve().parents[2] / "CHAGELOG.md"
+    path = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
     rows = json.loads(args.input.read_text()) if args.input else merged_prs(args.repo)
     original = path.read_text()
     changes = generate(original, rows)

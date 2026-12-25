@@ -3,5 +3,5 @@ node_modules/
 dist/
 build/
 .next/
-**/CHAGELOG.md
+**/CHANGELOG.md
 packages/decepticon/decepticon/skills/standard/decepticon/engagement-bundle/
