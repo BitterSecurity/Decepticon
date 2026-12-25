@@ -364,6 +364,17 @@ fn apply_finalize_search(
             check_search_exhausted_candidates(&registry, !events.is_empty())?;
             close_search(session, &parsed.request, &report)
         }
+        Disposition::BudgetExhausted => {
+            let (session, _registry, events, report) =
+                shared_finalize_gates(state, &parsed.request)?;
+            if session
+                .max_dispatches
+                .is_none_or(|limit| (events.len() as u64) < limit.get())
+            {
+                return Err("Runtime dispatch budget has not been exhausted".into());
+            }
+            close_search(session, &parsed.request, &report)
+        }
         other => Err(format!(
             "finalize_search disposition '{}' is not yet available",
             disposition_name(other)
@@ -905,12 +916,7 @@ mod tests {
             "refuted",
             Some("refuted"),
         );
-        for disposition in [
-            "goal_met",
-            "budget_exhausted",
-            "blocked",
-            "operator_stopped",
-        ] {
+        for disposition in ["goal_met", "blocked", "operator_stopped"] {
             assert_eq!(
                 apply_finalize_search(
                     &state_json(&registry, true),
@@ -1119,6 +1125,113 @@ mod tests {
             )
             .unwrap_err(),
             "Final report references must pin UUID, revision and hash"
+        );
+    }
+
+    fn with_max_dispatches(mut state: Value, limit: Option<u64>) -> Value {
+        let mut session: SearchSession =
+            serde_json::from_str(state["search_state"].as_str().unwrap()).unwrap();
+        session.max_dispatches = limit.and_then(std::num::NonZeroU64::new);
+        state["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        state
+    }
+
+    #[test]
+    fn budget_exhausted_writes_receipt_when_current_run_count_meets_limit() {
+        let (registry, report_uuid, report) = {
+            let (registry, report) = closable_registry(ArtifactRegistry::default());
+            let artifact = registry.artifacts.get(&report.to_string()).unwrap().clone();
+            (registry, report, artifact)
+        };
+        let state = with_max_dispatches(state_json(&registry, true), Some(1));
+        let closed = apply_finalize_search(&state, &request("budget_exhausted", report_uuid))
+            .expect("equal current-run count closes the search");
+        let receipt: SearchReceipt = serde_json::from_str(&closed.receipt).unwrap();
+        assert_eq!(receipt.disposition, Disposition::BudgetExhausted);
+        assert_eq!(receipt.goal_finding_uuids, Vec::<String>::new());
+        assert_eq!(receipt.reason, "The reviewed alternative was refuted");
+        assert_eq!(receipt.report_document_uuid, report_uuid.to_string());
+        assert_eq!(
+            receipt.report_sha256,
+            report.revisions.last().unwrap().markdown_sha256
+        );
+        let session: SearchSession = serde_json::from_str(&closed.search_state).unwrap();
+        assert_eq!(session.status, SearchStatus::Terminal);
+        assert_eq!(session.disposition, Some(Disposition::BudgetExhausted));
+    }
+
+    #[test]
+    fn budget_exhausted_fails_when_unset_or_below_limit() {
+        let (registry, report) = closable_registry(ArtifactRegistry::default());
+        assert_eq!(
+            apply_finalize_search(
+                &state_json(&registry, true),
+                &request("budget_exhausted", report)
+            )
+            .unwrap_err(),
+            "Runtime dispatch budget has not been exhausted"
+        );
+        assert_eq!(
+            apply_finalize_search(
+                &with_max_dispatches(state_json(&registry, true), Some(2)),
+                &request("budget_exhausted", report)
+            )
+            .unwrap_err(),
+            "Runtime dispatch budget has not been exhausted"
+        );
+        let mut other_run_only = with_max_dispatches(state_json(&registry, false), Some(1));
+        other_run_only["search_task_events"] = json!({"other:task": "OBJ-99"});
+        assert_eq!(
+            apply_finalize_search(&other_run_only, &request("budget_exhausted", report))
+                .unwrap_err(),
+            "Runtime dispatch budget has not been exhausted"
+        );
+    }
+
+    #[test]
+    fn budget_exhausted_allows_unresolved_hypothesis() {
+        let registry = committed_status(
+            ArtifactRegistry::default(),
+            ArtifactKind::Hypothesis,
+            "Open path",
+            "open-path",
+            "open",
+            None,
+        )
+        .0;
+        let (registry, report) = closable_registry(registry);
+        apply_finalize_search(
+            &with_max_dispatches(state_json(&registry, true), Some(1)),
+            &request("budget_exhausted", report),
+        )
+        .expect("unresolved candidate status does not block budget_exhausted");
+    }
+
+    #[test]
+    fn budget_exhausted_runs_shared_gates_first() {
+        let (registry, report) = closable_registry(ArtifactRegistry::default());
+        let mut stale = state_json(&registry, true);
+        stale["plan_revision"] = json!(1);
+        let mut session: SearchSession =
+            serde_json::from_str(stale["search_state"].as_str().unwrap()).unwrap();
+        session.reviewed_plan_revision = 1;
+        session.plan_revision = 1;
+        stale["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        let mut args = request("budget_exhausted", report);
+        args.get_mut("request").unwrap()["plan_revision"] = json!(0);
+        assert_eq!(
+            apply_finalize_search(&stale, &args).unwrap_err(),
+            "Review current OPPLAN before finalization"
+        );
+
+        let mut unreviewed = state_json(&registry, true);
+        let mut session: SearchSession =
+            serde_json::from_str(unreviewed["search_state"].as_str().unwrap()).unwrap();
+        session.reviewed_task_ids.clear();
+        unreviewed["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        assert_eq!(
+            apply_finalize_search(&unreviewed, &request("budget_exhausted", report)).unwrap_err(),
+            "New specialist results require search review"
         );
     }
 }
