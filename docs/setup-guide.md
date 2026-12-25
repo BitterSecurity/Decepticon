@@ -930,9 +930,19 @@ decepticon logs neo4j
 # Stop services (preserves data)
 decepticon stop
 
-# Full reset (removes all data)
+# Remove Compose volumes for this project. Host files stay.
 cd ~/.decepticon && docker compose down -v
 ```
+
+`docker compose down -v` stops the stack and deletes named volumes that
+carry this Compose project's label. That includes the default volumes
+`langgraph_data`, `postgres_data`, `neo4j_data`, and `neo4j_logs`, plus
+optional volumes created under the same project, such as `sliver_data`,
+`bhce_neo4j_data`, `bhce_neo4j_logs`, `quantum_postgres_data`,
+`havoc-data`, and `havoc-profiles`. Host files under `~/.decepticon`,
+including `.env`, `workspace/`, and `telemetry/`, stay in place. Data
+already sent to model providers, or to telemetry when it was enabled, is
+not retracted. See [TELEMETRY.md](../TELEMETRY.md).
 
 ### Quick Reference — Common Workflows
 
@@ -1146,7 +1156,7 @@ decepticon kg-health
 
 ```bash
 decepticon stop
-cd ~/.decepticon && docker compose down -v   # Remove all volumes
+cd ~/.decepticon && docker compose down -v   # Remove this project's Compose volumes; host files stay
 decepticon onboard --reset                    # Re-run setup
 decepticon                                    # Fresh start
 ```

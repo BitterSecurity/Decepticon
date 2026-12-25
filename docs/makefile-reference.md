@@ -16,7 +16,7 @@ The primary purpose of this Makefile. Run these before tagging a release.
 | `make smoke` | Compose-only smoke (no launcher, no onboard wizard) — fastest possible release-shape check. Replicates only the launcher's `compose up` step: clean → build images locally → `up -d --no-build --wait` → health checks. Use when you only changed the compose stack. |
 | `make launcher` | Build the Go launcher binary at `clients/launcher/bin/decepticon`. Embedded version is `dev`, which skips release update notices and versioned config sync inside the launcher. Invoked automatically by `make dogfood`. |
 
-`make dogfood` runs against an isolated `.dogfood/` directory so the user's real `~/.decepticon` is never touched. `make clean` purges both the compose volumes and `.dogfood/` when you want a fresh onboard.
+`make dogfood` runs against an isolated `.dogfood/` directory so the user's real `~/.decepticon` is never touched. `make clean` removes Compose volumes labeled for the installed and development projects, and deletes `.dogfood/`. Host files under `~/.decepticon` stay in place.
 
 ---
 
@@ -72,7 +72,7 @@ CLI tests are part of `make quality-cli`. To run them in isolation: `npm run tes
 | `make status` | Show running service status (`docker compose ps`) |
 | `make logs [SVC=service]` | Follow logs (default: `langgraph`). Override: `make logs SVC=litellm` |
 | `make health` | KG backend + Neo4j health checks, plus Web when it is running (broader than `decepticon kg-health`, which only checks the KG) |
-| `make clean` | Full teardown: stop services, remove volumes, **and remove `.dogfood/`**. Use this when you want the next `make dogfood` to start from a fresh onboard wizard. |
+| `make clean` | Stop services, remove Compose volumes labeled for the installed and development projects, and delete `.dogfood/`. Host files under `~/.decepticon` stay. Use this when you want the next `make dogfood` to start from a fresh onboard wizard. |
 
 ---
 
