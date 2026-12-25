@@ -7,6 +7,9 @@ use std::{
 
 use serde::Deserialize;
 
+#[path = "custom_openai_rule.rs"]
+mod custom_openai_rule;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Profile {
     Eco,
@@ -141,24 +144,9 @@ fn configured_model(value: Option<String>) -> Option<String> {
     configured(value).filter(|v| !is_placeholder_model_id(v))
 }
 
-/// Match the proxy's default and strip all custom prefixes before checking the slug.
-fn custom_openai_model(value: Option<String>) -> Option<String> {
-    const PREFIX: &str = "custom/";
-    let raw = value.as_deref().unwrap_or_default().trim();
-    if raw.is_empty() {
-        return Some(format!("{PREFIX}gpt-4o-mini"));
-    }
-    let mut slug = raw;
-    while slug
-        .get(..PREFIX.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
-    {
-        slug = slug[PREFIX.len()..].trim();
-    }
-    if is_placeholder(raw) || is_placeholder(slug) {
-        return None;
-    }
-    Some(format!("{PREFIX}{slug}"))
+/// Resolve the custom model with the shared generated rule.
+fn custom_openai_model(env: &impl Fn(&str) -> Option<String>) -> Option<String> {
+    custom_openai_rule::resolve_custom_openai_route(env)
 }
 
 fn real_key(value: &str, prefixes: &[String]) -> bool {
@@ -503,14 +491,7 @@ impl RoleModelCatalog {
                 &["llamacpp/"],
                 &[],
             ),
-            "custom_openai_api" => {
-                // Real base and key are required; the model may be left
-                // empty for the default, but an explicit placeholder
-                // model blocks the provider like any local endpoint.
-                category_state(env, &["CUSTOM_OPENAI_API_BASE"], &[]) == Field::Real
-                    && category_state(env, &["CUSTOM_OPENAI_API_KEY"], &[]) == Field::Real
-                    && custom_openai_model(env("CUSTOM_OPENAI_MODEL")).is_some()
-            }
+            "custom_openai_api" => custom_openai_rule::is_custom_openai_configured(env),
             "openai_compat_gateway_api" => {
                 compat_base_valid(env("OPENAI_COMPAT_GATEWAY_API_BASE"))
                     && env("OPENAI_COMPAT_GATEWAY_API_KEY").is_some_and(|v| real_key(&v, &[]))
@@ -558,7 +539,7 @@ impl RoleModelCatalog {
                 "qwen2.5-coder-7b-instruct-q4_k_m",
                 &["llamacpp/"],
             )),
-            "custom_openai_api" => return custom_openai_model(env("CUSTOM_OPENAI_MODEL")),
+            "custom_openai_api" => return custom_openai_model(env),
             _ => None,
         };
         if let Some((prefix, key, default, aliases)) = dynamic {
@@ -671,11 +652,9 @@ mod tests {
         assert_eq!(selected["decepticon"].primary, "anthropic/claude-opus-4-8");
         assert_eq!(selected["recon"].primary, "anthropic/claude-haiku-4-5");
         assert_eq!(selected["recon"].fallbacks, ["openai/gpt-5-nano"]);
-        assert!(
-            RoleModelCatalog::builtin()
-                .resolve_with_routes(&fixture(&[]), &BTreeSet::new())
-                .is_err()
-        );
+        assert!(RoleModelCatalog::builtin()
+            .resolve_with_routes(&fixture(&[]), &BTreeSet::new())
+            .is_err());
     }
 
     #[test]
@@ -804,12 +783,10 @@ mod tests {
 
     #[test]
     fn absent_credentials_fail_before_model_call() {
-        assert!(
-            RoleModelCatalog::builtin()
-                .resolve(&fixture(&[]))
-                .unwrap_err()
-                .contains("no configured model")
-        );
+        assert!(RoleModelCatalog::builtin()
+            .resolve(&fixture(&[]))
+            .unwrap_err()
+            .contains("no configured model"));
     }
 
     #[test]
@@ -827,14 +804,12 @@ mod tests {
             selected["decepticon"].primary,
             "bedrock/anthropic.claude-opus-4-7"
         );
-        assert!(
-            RoleModelCatalog::builtin()
-                .resolve(&fixture(&[
-                    ("DECEPTICON_AUTH_PRIORITY", "bedrock_api"),
-                    ("AWS_ACCESS_KEY_ID", access)
-                ]))
-                .is_err()
-        );
+        assert!(RoleModelCatalog::builtin()
+            .resolve(&fixture(&[
+                ("DECEPTICON_AUTH_PRIORITY", "bedrock_api"),
+                ("AWS_ACCESS_KEY_ID", access)
+            ]))
+            .is_err());
 
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("gcp.json");
@@ -853,11 +828,9 @@ mod tests {
             "vertex_ai/claude-opus-4-7@latest"
         );
         std::fs::write(&path, "not-json").unwrap();
-        assert!(
-            RoleModelCatalog::builtin()
-                .resolve(&fixture(&gcp_env))
-                .is_err()
-        );
+        assert!(RoleModelCatalog::builtin()
+            .resolve(&fixture(&gcp_env))
+            .is_err());
     }
 
     #[test]
@@ -949,11 +922,9 @@ mod tests {
             ("LMSTUDIO_API_BASE", "your-lmstudio-base-here"),
             ("LMSTUDIO_MODEL", "qwen2.5-coder-7b-instruct"),
         ]);
-        assert!(
-            RoleModelCatalog::builtin()
-                .resolve(&placeholder_base)
-                .is_err()
-        );
+        assert!(RoleModelCatalog::builtin()
+            .resolve(&placeholder_base)
+            .is_err());
 
         // Base only: default model. Model only: default base.
         let base_only = fixture(&[

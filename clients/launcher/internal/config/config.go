@@ -290,8 +290,8 @@ var keyFormatRules = map[string]struct {
 	Prefix string
 	Hint   string
 }{
-	"ANTHROPIC_API_KEY":   {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
-	"OPENAI_API_KEY":      {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
+	"ANTHROPIC_API_KEY": {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
+	"OPENAI_API_KEY":    {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
 	// Prefix is checked in validateKeyFormat: standard AIza and AI Studio AQ.
 	"GEMINI_API_KEY":      {Prefix: "", Hint: ""},
 	"OPENROUTER_API_KEY":  {Prefix: "sk-or-", Hint: "OpenRouter keys start with 'sk-or-'"},
@@ -331,6 +331,9 @@ func validateKeyFormat(name, val string) string {
 	}
 	// Custom OpenAI endpoints define their own key format, including length.
 	if name == "CUSTOM_OPENAI_API_KEY" {
+		if !CustomOpenAICredentialAccepted(val) {
+			return "value looks like a placeholder"
+		}
 		return ""
 	}
 	if len(val) < 20 {

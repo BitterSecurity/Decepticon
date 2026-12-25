@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { CONFIGURED_MODEL_ROUTES } from "./configuredModelRoutes.js";
+import { customOpenAICredentialAccepted, qualifyCustomOpenAIModel, resolveCustomOpenAIRoute } from "./customOpenAIRule.js";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -58,8 +59,8 @@ function isPlaceholderModelId(id: string): boolean {
 
 function present(value: string | undefined, name: string): boolean {
   const text = value?.trim() ?? "";
+  if (name === "CUSTOM_OPENAI_API_KEY") return customOpenAICredentialAccepted(text);
   if (isPlaceholder(text)) return false;
-  if (name === "CUSTOM_OPENAI_API_KEY") return true; // The custom server defines the key format.
   if (name.startsWith("DECEPTICON_AUTH_")) return /^(true|1|yes|on)$/i.test(text);
   if (/(API_KEY|_TOKEN|SECRET_ACCESS_KEY)$/.test(name)) return text.length >= 24;
   return true;
@@ -128,28 +129,9 @@ function providerState(
 
 const COMPAT_MODEL_NAMES = ["OPENAI_COMPAT_GATEWAY_MODEL", "OPENAI_COMPAT_GATEWAY_MODEL_HIGH", "OPENAI_COMPAT_GATEWAY_MODEL_MID", "OPENAI_COMPAT_GATEWAY_MODEL_LOW"] as const;
 
-function stripCustomOpenAIPrefix(model: string): string {
-  let slug = model.trim();
-  while (slug.toLowerCase().startsWith("custom/")) slug = slug.slice("custom/".length).trim();
-  return slug;
-}
-
-function customOpenAIState(env: Environment) {
-  const model = env.CUSTOM_OPENAI_MODEL?.trim() || "gpt-4o-mini";
-  const slug = stripCustomOpenAIPrefix(model);
-  const configured = has(env, "CUSTOM_OPENAI_API_BASE") && has(env, "CUSTOM_OPENAI_API_KEY")
-    && !isPlaceholder(model) && !isPlaceholder(slug);
-  return { configured, slug };
-}
-
-function customOpenAIModelId(env: Environment): string | null {
-  const { configured, slug } = customOpenAIState(env);
-  return configured ? `custom/${slug}` : null;
-}
-
 function dynamicModelIds(env: Environment): string[] {
   const result: string[] = [];
-  const custom = customOpenAIModelId(env);
+  const custom = resolveCustomOpenAIRoute(env);
   if (custom) result.push(custom);
   const ollama = providerState(env, ["OLLAMA_API_BASE"], ["OLLAMA_MODEL"], ["ollama_chat/", "ollama/"]);
   if (!ollama.blocked && ollama.any) {
@@ -218,7 +200,7 @@ export function isConfiguredModel(id: string, env: Environment): boolean {
     // blocks the provider even when another field is real; an empty
     // model keeps the default and an empty base keeps the default base.
     if (id.startsWith("custom/")) {
-      return customOpenAIState(env).configured && !isPlaceholder(stripCustomOpenAIPrefix(id));
+      return resolveCustomOpenAIRoute(env) !== null && qualifyCustomOpenAIModel(id) !== null;
     }
     if (id.startsWith("compat/")) {
       const compat = providerState(env, ["OPENAI_COMPAT_GATEWAY_API_BASE"], COMPAT_MODEL_NAMES, ["compat/"], ["OPENAI_COMPAT_GATEWAY_API_KEY"]);
