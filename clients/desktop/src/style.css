@@ -19,10 +19,10 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   --muted: #424242;
   --line: #ffffff55;
   --rail-surface: transparent;
-  --workspace-surface: #c5d4e018;
+  --workspace-surface: #c5d4e008;
   --control-surface: #ffffffb8;
   --hover-surface: #ffffffe6;
-  --composer-surface: #9aa8b484;
+  --composer-surface: #8e9eaa7a;
   --message-surface: #ffffffd6;
   --user-surface: #ffffffe8;
   --accent: #413d39;
@@ -69,7 +69,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   pointer-events: none;
   background: #b7c4ce url('./assets/backgrounds/habitat-overcast-shore.webp') center 48% / cover no-repeat;
   opacity: 1;
-  filter: brightness(.86) saturate(1.28);
+  filter: brightness(.87) saturate(1.38);
 }
 .desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer {
   filter: brightness(.86) sepia(.42) saturate(1.28);
@@ -85,7 +85,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, #7ea4cc28, #8eabc410 46%, #6d829214);
+  background: linear-gradient(180deg, #7ea4cc10, #8eabc406 46%, #6d829208);
 }
 .desktop-companion[data-atmosphere=dusk]::before {
   background: radial-gradient(ellipse 75% 37% at 34% 46%, #ff9c5b5e, transparent 78%), linear-gradient(155deg, #e58c8b24, transparent 62%);
@@ -326,7 +326,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   box-shadow: inset 0 1px 0 #ffffff70, 0 10px 40px -16px #2020202e;
   backdrop-filter: blur(4px) saturate(1.02);
 }
-.desktop-workspace > .work-glass-underlay { position: absolute; inset: 0; pointer-events: none; opacity: .12; }
+.desktop-workspace > .work-glass-underlay { position: absolute; inset: 0; pointer-events: none; opacity: .05; }
 .desktop-chat-pane {
   --desktop-chat-header-height: 214px;
   position: relative;
