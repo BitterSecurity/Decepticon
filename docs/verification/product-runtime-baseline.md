@@ -9,7 +9,9 @@ It does not change a production entrypoint and it cannot establish a Rust/Quantu
 cutover or a resource-reduction claim. A passing file-backup subcheck is always
 subordinate and cannot complete the whole-product goal. The A1 entry-point,
 caller, and current/target owner inventory that uses this frozen path list is
-[system-map.md](../architecture/system-map.md).
+[system-map.md](../architecture/system-map.md). The A2 LangGraph-compatible
+runtime contract for that same default path is
+[runtime-contract.md](../architecture/runtime-contract.md).
 
 ## Local contract gates
 

@@ -49,7 +49,9 @@ separate approval.
   LangGraph-compatible API, then move in stages to a first-party two-level
   contract (`/dc/v1`: Engagement > Session > Attempt > Event). The desktop runs
   inside the work server and its execution-record events carry the same content
-  as the TUI (messages, tool calls, questions, budget, status).
+  as the TUI (messages, tool calls, questions, budget, status). The first A2
+  unit records that LangGraph-compatible surface in
+  [runtime-contract.md](runtime-contract.md). Later A2 units own `/dc/v1`.
 - **A3 Porting units.** Required: graphs, tools, middleware, and the optional
   Blue autobot. Conditional (port only on a measured win or when it would
   otherwise force a Python install onto the desktop): MCP, diagnostics, a
