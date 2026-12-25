@@ -62,8 +62,9 @@ Event id / `Last-Event-ID` bound to the same Session and Attempt, with
 original start POST. Desktop `after_sequence` is not accepted here.
 
 Cancel stops every pending or running Attempt on the Session, preferring
-the running Attempt first. Cancel of a missing active Attempt returns an
-ordinary empty result. Cancel does not delete conversation state, workspace files,
+the running Attempt first, and waits until those Attempts leave the
+active set. Cancel of a missing active Attempt returns an ordinary empty
+result. Cancel does not delete conversation state, workspace files,
 credentials, or volumes. RoE validation stays fail-closed on the
 existing operator route and on the compatible run path.
 

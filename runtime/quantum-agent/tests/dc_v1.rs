@@ -308,6 +308,18 @@ async fn dc_v1_prepares_starts_messages_streams_and_cancels() {
         .await
         .unwrap();
     assert_eq!(queued["session"], session);
+    let queued_again: Value = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/messages?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({ "message": "third turn" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(queued_again["session"], session);
 
     let cancelled: Value = client
         .post(format!(

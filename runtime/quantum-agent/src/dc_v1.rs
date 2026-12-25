@@ -370,28 +370,37 @@ async fn cancel_attempt(
     require_uuid(&session)?;
     bound_thread(&state, &session, &query).await?;
     let mut cancelled = None;
-    while let Some(run) = active_run(&state, &session).await? {
-        let attempt = run
-            .get("run_id")
-            .and_then(Value::as_str)
-            .ok_or_else(unavailable)?
-            .to_owned();
-        let response = state
-            .client
-            .post(format!(
-                "{}/threads/{session}/runs/{attempt}/cancel",
-                state.upstream
-            ))
-            .send()
-            .await
-            .map_err(|_| unavailable())?;
-        if response.status() == reqwest::StatusCode::NOT_FOUND {
+    for _ in 0..32 {
+        let active = active_runs(&state, &session).await?;
+        if active.is_empty() {
             break;
         }
-        if !response.status().is_success() && response.status() != reqwest::StatusCode::ACCEPTED {
-            return Err(upstream_status(response).await);
+        for run in active {
+            let attempt = run
+                .get("run_id")
+                .and_then(Value::as_str)
+                .ok_or_else(unavailable)?
+                .to_owned();
+            let response = state
+                .client
+                .post(format!(
+                    "{}/threads/{session}/runs/{attempt}/cancel?wait=1",
+                    state.upstream
+                ))
+                .send()
+                .await
+                .map_err(|_| unavailable())?;
+            if response.status() == reqwest::StatusCode::NOT_FOUND {
+                continue;
+            }
+            if !response.status().is_success() && response.status() != reqwest::StatusCode::ACCEPTED
+            {
+                return Err(upstream_status(response).await);
+            }
+            if cancelled.is_none() {
+                cancelled = Some(attempt);
+            }
         }
-        cancelled = Some(attempt);
     }
     match cancelled {
         Some(attempt) => Ok(Json(json!({
@@ -495,20 +504,23 @@ async fn bound_attempt(state: &DcState, session: &str, attempt: &str) -> Result<
     Ok(run)
 }
 
-async fn active_run(state: &DcState, session: &str) -> Result<Option<Value>, DcError> {
+async fn active_runs(state: &DcState, session: &str) -> Result<Vec<Value>, DcError> {
     let runs = get_json_array(
         state,
         &format!("/threads/{session}/runs?limit={RUN_LIST_LIMIT}"),
     )
     .await?;
-    Ok(runs
-        .iter()
-        .find(|run| run.get("status").and_then(Value::as_str) == Some("running"))
-        .cloned()
-        .or_else(|| {
-            runs.into_iter()
-                .find(|run| run.get("status").and_then(Value::as_str) == Some("pending"))
-        }))
+    let mut active: Vec<Value> = runs
+        .into_iter()
+        .filter(|run| {
+            matches!(
+                run.get("status").and_then(Value::as_str),
+                Some("pending" | "running")
+            )
+        })
+        .collect();
+    active.sort_by_key(|run| run.get("status").and_then(Value::as_str) != Some("running"));
+    Ok(active)
 }
 
 struct RunSpec<'a> {
