@@ -24,21 +24,24 @@ pub struct SearchCheckpointMiddleware;
 
 mod artifact_tools;
 mod finalize;
+mod review;
 
 pub use finalize::check_search_exhausted_candidates;
 
 pub(crate) fn artifact_mutation_tools() -> Vec<ToolRef> {
     let mut tools = artifact_tools::artifact_mutation_tools();
+    tools.push(review::review_search_tool());
     tools.push(finalize::finalize_search_tool());
     tools
 }
 
-const SEARCH_SESSION_TOOLS: [&str; 6] = [
+const SEARCH_SESSION_TOOLS: [&str; 7] = [
     "inspect_artifacts",
     "create_artifact",
     "edit_artifact",
     "commit_artifact",
     "publish_artifacts",
+    "review_search",
     "finalize_search",
 ];
 const ARTIFACT_MUTATIONS: [&str; 3] = ["create_artifact", "edit_artifact", "commit_artifact"];
