@@ -209,6 +209,32 @@ def build_parser() -> argparse.ArgumentParser:
     summarize = commands.add_parser("summarize")
     summarize.add_argument("--run", type=Path, required=True)
     summarize.add_argument("--output", type=Path, required=True)
+
+    container_baseline = commands.add_parser(
+        "container-baseline",
+        help=(
+            "Stage 0 A0 per-container disk/startup/idle measurement; "
+            "does not run model-backed representative-task phases"
+        ),
+    )
+    container_baseline.add_argument("--source-root", type=Path, default=Path.cwd())
+    container_baseline.add_argument("--output", type=Path, required=True)
+    container_baseline.add_argument(
+        "--implementation",
+        type=Path,
+        default=Path("benchmark/product_runtime/implementations/python-langgraph.v1.json"),
+    )
+    container_baseline.add_argument("--idle-seconds", type=float, default=60)
+    container_baseline.add_argument("--stabilize-seconds", type=float, default=30)
+    container_baseline.add_argument("--sample-interval-ms", type=int, default=1000)
+    container_baseline.add_argument("--startup-timeout-seconds", type=float, default=600)
+    container_baseline.add_argument("--version", default="latest")
+    container_baseline.add_argument("--project", default="decepticon-a0")
+    container_baseline.add_argument(
+        "--inventory-only",
+        action="store_true",
+        help="record image disk inventory without starting the product stack",
+    )
     return parser
 
 
@@ -289,6 +315,37 @@ def main(argv: list[str] | None = None) -> int:
             json.dump(summary, handle, indent=2, sort_keys=True)
             handle.write("\n")
         print(json.dumps({"output": str(args.output), "status": "written"}, sort_keys=True))
+        return 0
+    if args.command == "container-baseline":
+        from benchmark.product_runtime.container_baseline import run_container_baseline
+        from benchmark.product_runtime.containers import ContainerMeasurementError
+
+        try:
+            summary = run_container_baseline(
+                source_root=args.source_root,
+                output=args.output,
+                implementation_path=args.implementation,
+                idle_seconds=args.idle_seconds,
+                stabilize_seconds=args.stabilize_seconds,
+                sample_interval_ms=args.sample_interval_ms,
+                startup_timeout_seconds=args.startup_timeout_seconds,
+                version=args.version,
+                start_stack=not args.inventory_only,
+                project=args.project,
+            )
+        except ContainerMeasurementError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(
+            json.dumps(
+                {
+                    "output": str(args.output),
+                    "stack_started": summary.get("stack_started"),
+                    "status": "written",
+                },
+                sort_keys=True,
+            )
+        )
         return 0
     return 2
 
