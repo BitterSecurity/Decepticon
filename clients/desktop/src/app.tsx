@@ -402,7 +402,7 @@ export function App() {
             <header className="desktop-bar">
               <div className="desktop-identity">
                 <CompanionAvatar size={168} label="Decepticon" />
-                {!active && <div className="welcome-card">What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</div>}
+                {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
                 <div className="desktop-identity-labels" data-paw-rest="">
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence sr-only" role="status">{presence}</span>

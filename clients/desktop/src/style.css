@@ -69,7 +69,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   pointer-events: none;
   background: #b7c4ce url('./assets/backgrounds/habitat-overcast-shore.webp') center 48% / cover no-repeat;
   opacity: 1;
-  filter: brightness(.87) saturate(1.38);
+  filter: brightness(.87) saturate(2.04);
 }
 .desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer {
   filter: brightness(.86) sepia(.42) saturate(1.28);
@@ -340,9 +340,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-chat-pane:has(.preview-notice) { --desktop-chat-header-height: 228px; }
 .desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice) { --desktop-chat-header-height: 188px; }
 .desktop-chat-pane:has(.welcome-card),
-.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 304px; }
+.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 214px; }
 .desktop-chat-pane:has(.preview-notice):has(.welcome-card),
-.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 332px; }
+.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 242px; }
 .desktop-bar {
   position: absolute;
   z-index: 1;
@@ -366,6 +366,12 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   transform: translateX(-50%);
   pointer-events: none;
 }
+.desktop-identity:has(.welcome-card) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  width: min(548px, calc(100% - 48px));
+}
 .companion-avatar {
   position: relative;
   z-index: 3;
@@ -375,6 +381,15 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   object-fit: contain;
   user-select: none;
   filter: drop-shadow(0 10px 16px #0000002e);
+}
+.desktop-identity:has(.welcome-card) .companion-avatar {
+  grid-column: 2;
+  grid-row: 1;
+  width: 148px;
+  height: 148px;
+  margin: 0 -4px -16px 0;
+  align-self: start;
+  justify-self: end;
 }
 .welcome-card {
   position: relative;
@@ -391,6 +406,18 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   line-height: 1.55;
   text-align: left;
 }
+.desktop-identity:has(.welcome-card) .welcome-card {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+  max-width: 100%;
+  margin: 32px 0 0;
+  padding: 14px 102px 14px 18px;
+  white-space: normal;
+  border-radius: 20px;
+}
+.welcome-card p { margin: 0; }
+.welcome-card p + p { margin-top: 2px; }
 .desktop-identity-labels {
   display: flex;
   flex-direction: column;
@@ -406,7 +433,13 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   z-index: 2;
 }
 .desktop-identity-labels[data-paw-rest] { margin-top: -16px; }
-.desktop-identity:has(.welcome-card) .desktop-identity-labels[data-paw-rest] { margin-top: -18px; }
+.desktop-identity:has(.welcome-card) .desktop-identity-labels {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+  margin-top: -10px;
+}
+.desktop-identity:has(.welcome-card) .desktop-identity-labels[data-paw-rest] { margin-top: -10px; }
 .desktop-companion[data-atmosphere=night] .welcome-card {
   background: #2a2a2ad9;
   border-color: #ffffff2e;
