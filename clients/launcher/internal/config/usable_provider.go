@@ -40,45 +40,7 @@ import (
 // using only one of them is recognized instead of being forced
 // through a wizard that would overwrite it.
 
-// singleKeyProviders maps a method id to its API-key env var. Keys in
-// keyFormatRules additionally get the startup format check; the rest
-// (providers without a wizard entry or a known key shape) are checked
-// for placeholder-ness only, so an unfamiliar real key is not
-// rejected on a guessed format.
-var singleKeyProviders = []struct{ method, env string }{
-	{"anthropic_api", "ANTHROPIC_API_KEY"},
-	{"openai_api", "OPENAI_API_KEY"},
-	{"google_api", "GEMINI_API_KEY"},
-	{"minimax_api", "MINIMAX_API_KEY"},
-	{"deepseek_api", "DEEPSEEK_API_KEY"},
-	{"xai_api", "XAI_API_KEY"},
-	{"mistral_api", "MISTRAL_API_KEY"},
-	{"openrouter_api", "OPENROUTER_API_KEY"},
-	{"nvidia_api", "NVIDIA_API_KEY"},
-	{"groq_api", "GROQ_API_KEY"},
-	{"together_api", "TOGETHER_API_KEY"},
-	{"fireworks_api", "FIREWORKS_API_KEY"},
-	{"cohere_api", "COHERE_API_KEY"},
-	{"moonshot_api", "MOONSHOT_API_KEY"},
-	{"kimi_api", "KIMI_API_KEY"},
-	{"opencode_api", "OPENCODE_API_KEY"},
-	{"opencode_go_api", "OPENCODE_GO_API_KEY"},
-	{"zai_api", "ZAI_API_KEY"},
-	{"dashscope_api", "DASHSCOPE_API_KEY"},
-	// Not offered by the wizard; hand-configured .env only.
-	{"cerebras_api", "CEREBRAS_API_KEY"},
-	{"xiaomi_mimo_api", "XIAOMI_MIMO_API_KEY"},
-	{"vercel_gateway_api", "VERCEL_AI_GATEWAY_API_KEY"},
-	{"huggingface_api", "HF_TOKEN"},
-	{"venice_api", "VENICE_API_KEY"},
-	{"nanogpt_api", "NANOGPT_API_KEY"},
-	{"synthetic_api", "SYNTHETIC_API_KEY"},
-	{"zenmux_api", "ZENMUX_API_KEY"},
-	{"qianfan_api", "QIANFAN_API_KEY"},
-	{"cheaper_inference_api", "CHEAPER_INFERENCE_API_KEY"},
-}
-
-// oauthProviderPaths mirrors the runtime credential resolution
+// oauthProviders mirrors the runtime credential resolution
 // (factory.py _OAUTH_CREDENTIAL_PATHS / _OAUTH_ENV_CREDENTIALS):
 // token env vars first, then the on-disk file, whose location a
 // path env var can override.
@@ -109,42 +71,12 @@ var oauthProviders = []struct {
 		"PERPLEXITY_TOKENS_PATH", ".config/perplexity/tokens.json"},
 }
 
-// allProviderMethods is the deterministic order UsableProviders
-// reports in (wizard priority order, then hand-configured extras).
-var allProviderMethods = func() []string {
-	methods := []string{
-		"anthropic_oauth", "anthropic_api", "openai_oauth", "openai_api",
-		"google_oauth", "google_api", "minimax_api", "deepseek_api",
-		"xai_api", "grok_oauth", "mistral_api", "openrouter_api",
-		"nvidia_api", "copilot_oauth", "perplexity_oauth",
-		"bedrock_api", "vertex_api", "azure_api", "github_models_api",
-		"groq_api", "together_api", "fireworks_api", "cohere_api",
-		"moonshot_api", "kimi_api", "opencode_api", "opencode_go_api",
-		"zai_api", "dashscope_api",
-		"lmstudio_local", "ollama_local", "ollama_cloud", "custom_openai_api",
-		"cloudflare_gateway_api", "openai_compat_gateway_api",
-	}
-	for _, p := range singleKeyProviders {
-		seen := false
-		for _, m := range methods {
-			if m == p.method {
-				seen = true
-				break
-			}
-		}
-		if !seen {
-			methods = append(methods, p.method)
-		}
-	}
-	return append(methods, "llamacpp_local")
-}()
-
 // UsableProviders returns the method ids whose complete credential
 // set is present and non-placeholder in env. homeDir locates OAuth
 // credential files; "" resolves the user's home directory.
 func UsableProviders(env map[string]string, homeDir string) []string {
 	var usable []string
-	for _, method := range allProviderMethods {
+	for _, method := range roleModelCatalog.DefaultPriority {
 		if ProviderProblem(env, homeDir, method) == "" {
 			usable = append(usable, method)
 		}
@@ -162,11 +94,6 @@ func HasUsableProvider(env map[string]string, homeDir string) bool {
 // a human-readable reason naming the missing/placeholder fields or
 // credential file. Entered values are never echoed.
 func ProviderProblem(env map[string]string, homeDir, method string) string {
-	for _, p := range singleKeyProviders {
-		if p.method == method {
-			return keyProblem(env, p.env)
-		}
-	}
 	for _, p := range oauthProviders {
 		if p.method == method {
 			return oauthProblem(env, homeDir, p.method, p.toggle, p.tokenEnvs, p.pathEnv, p.relPath)
@@ -179,7 +106,7 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 		if keyProblem(env, "GITHUB_TOKEN") == "" || realValue(env, "GITHUB_API_KEY") {
 			return ""
 		}
-		return "GITHUB_TOKEN is missing or a placeholder"
+		return "GITHUB_TOKEN is missing, a placeholder, or malformed"
 	case "bedrock_api":
 		// Mirror the runtime shape check: access key ids are
 		// exactly 20 chars (AKIA…/ASIA…), below generic key-length
@@ -203,13 +130,19 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 		}
 		return optionalFieldsProblem(env, "VERTEXAI_LOCATION")
 	case "azure_api":
-		if problem := fieldsProblem(env, "AZURE_API_KEY", "AZURE_API_BASE"); problem != "" {
+		if problem := keyProblem(env, "AZURE_API_KEY"); problem != "" {
+			return problem
+		}
+		if problem := fieldsProblem(env, "AZURE_API_BASE"); problem != "" {
 			return problem
 		}
 		return optionalFieldsProblem(env, "AZURE_API_VERSION")
 	case "cloudflare_gateway_api":
 		// Per-account gateway: the key alone cannot route anywhere.
-		return fieldsProblem(env, "CLOUDFLARE_AI_GATEWAY_API_KEY", "CLOUDFLARE_AI_GATEWAY_API_BASE")
+		if problem := keyProblem(env, "CLOUDFLARE_AI_GATEWAY_API_KEY"); problem != "" {
+			return problem
+		}
+		return fieldsProblem(env, "CLOUDFLARE_AI_GATEWAY_API_BASE")
 	case "lmstudio_local":
 		return localProblem(env, "LMSTUDIO_API_BASE", "LMSTUDIO_MODEL")
 	case "ollama_local":
@@ -220,23 +153,26 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 		return localProblem(env, "OLLAMA_CLOUD_API_BASE", "OLLAMA_CLOUD_MODEL",
 			"OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY")
 	case "custom_openai_api":
+		// Custom OpenAI-compatible gateways accept whatever non-placeholder
+		// key their server accepts (e.g. sk-local); do not enforce a length floor.
 		if problem := fieldsProblem(env, "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_API_KEY"); problem != "" {
 			return problem
 		}
 		return optionalFieldsProblem(env, "CUSTOM_OPENAI_MODEL")
 	case "openai_compat_gateway_api":
-		if problem := fieldsProblem(env, "OPENAI_COMPAT_GATEWAY_API_BASE", "OPENAI_COMPAT_GATEWAY_API_KEY"); problem != "" {
+		if problem := keyProblem(env, "OPENAI_COMPAT_GATEWAY_API_KEY"); problem != "" {
 			return problem
 		}
-		for _, name := range []string{
-			"OPENAI_COMPAT_GATEWAY_MODEL", "OPENAI_COMPAT_GATEWAY_MODEL_HIGH",
-			"OPENAI_COMPAT_GATEWAY_MODEL_MID", "OPENAI_COMPAT_GATEWAY_MODEL_LOW",
-		} {
-			if realValue(env, name) {
-				return ""
-			}
+		if !ValidGatewayBase(env["OPENAI_COMPAT_GATEWAY_API_BASE"]) {
+			return "OPENAI_COMPAT_GATEWAY_API_BASE is missing, a placeholder, or not a valid http(s) URL"
+		}
+		if len(MethodTiers("openai_compat_gateway_api", env)) > 0 {
+			return ""
 		}
 		return "OPENAI_COMPAT_GATEWAY_MODEL (or a per-tier _HIGH/_MID/_LOW variant) is missing or a placeholder"
+	}
+	if spec, ok := roleModelCatalog.Methods[method]; ok && spec.KeyEnv != "" {
+		return keyProblem(env, spec.KeyEnv)
 	}
 	return fmt.Sprintf("unknown auth method %q", method)
 }
@@ -245,17 +181,13 @@ func realValue(env map[string]string, name string) bool {
 	return !IsPlaceholder(env[name])
 }
 
-// keyProblem checks one API key env var: present, non-placeholder,
-// and — for providers with a known key shape — passing the startup
-// format floor.
+// keyProblem checks one API key env var against the single catalog rule.
 func keyProblem(env map[string]string, name string) string {
 	if !realValue(env, name) {
 		return name + " is missing or a placeholder"
 	}
-	if _, known := keyFormatRules[name]; known {
-		if reason := validateKeyFormat(name, strings.TrimSpace(env[name])); reason != "" {
-			return name + " looks malformed (" + reason + ")"
-		}
+	if reason := validateKeyFormat(name, strings.TrimSpace(env[name])); reason != "" {
+		return name + " looks malformed (" + reason + ")"
 	}
 	return ""
 }

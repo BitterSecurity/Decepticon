@@ -1,0 +1,12 @@
+[
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-","length":19,"low":false},
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-","length":20,"low":false},
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-","length":21,"low":false},
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-","length":23,"low":false},
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-","length":24,"low":true},
+  {"method":"anthropic_api","field":"ANTHROPIC_API_KEY","prefix":"sk-","length":24,"low":false},
+  {"method":"anthropic_api","field":"ANTHROPIC_API_KEY","prefix":"sk-ant-","length":24,"low":true},
+  {"method":"kimi_api","field":"KIMI_API_KEY","prefix":"sk-","length":24,"low":true},
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-","length":21,"fill":"界","low":false},
+  {"method":"openai_api","field":"OPENAI_API_KEY","prefix":"sk-placeholder","length":32,"low":false}
+]

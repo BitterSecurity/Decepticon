@@ -121,7 +121,8 @@ type onboardGateResult struct {
 func evaluateOnboardGate(in onboardGateInput) onboardGateResult {
 	var res onboardGateResult
 	usable := make(map[string]bool)
-	for _, m := range config.UsableProviders(in.Env, in.HomeDir) {
+	providers := config.UsableProviders(in.Env, in.HomeDir)
+	for _, m := range providers {
 		usable[m] = true
 	}
 
@@ -170,6 +171,11 @@ func evaluateOnboardGate(in onboardGateInput) onboardGateResult {
 				"%s is selected but not usable yet (%s) — it stays enabled in .env; complete it later or re-run 'decepticon onboard --reset'.",
 				m, config.ProviderProblem(in.Env, in.HomeDir, m)))
 		}
+	}
+	if len(res.Problems) == 0 {
+		profile := checkOnboardProfile(in.Env, in.Methods, providers)
+		res.Problems = append(res.Problems, profile.Problems...)
+		res.Warnings = append(res.Warnings, profile.Warnings...)
 	}
 	return res
 }
