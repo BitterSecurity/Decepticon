@@ -230,6 +230,63 @@ def test_persist_result_uses_canonical_finding_file(tmp_path: Path) -> None:
     assert "finding::cafe01" not in brief["verify_instructions"]
 
 
+def test_persist_result_reads_readable_finding_filename(tmp_path: Path) -> None:
+    findings = tmp_path / "findings"
+    findings.mkdir()
+    (findings / "high_01_sql-injection.md").write_text(
+        "---\nid: FIND-01\nverification_status: false_positive\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+    graph = KnowledgeGraph()
+    vuln = Node.make(NodeKind.VULNERABILITY, "SQL injection in login", validated=True, output_hash="cafe01")
+    finding = Node.make(
+        NodeKind.FINDING,
+        "validated: SQL injection in login",
+        key="finding::cafe01",
+        validated=True,
+        vuln_id=vuln.id,
+        summary="Boolean-based SQLi confirmed by PoC.",
+    )
+    graph.upsert_node(vuln)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.VALIDATES))
+
+    brief = build_remediation_brief(graph, finding.id, workspace=tmp_path)
+
+    assert brief["verification_status"] == "false_positive"
+    assert "FIND-01" in brief["verify_instructions"]
+    assert "finding::cafe01" not in brief["verify_instructions"]
+
+
+def test_persist_result_matches_hash_among_multiple_findings(tmp_path: Path) -> None:
+    findings = tmp_path / "findings"
+    findings.mkdir()
+    (findings / "FIND-001.md").write_text(
+        "---\nid: FIND-001\nverification_status: verified\n---\n# Other\n",
+        encoding="utf-8",
+    )
+    (findings / "FIND-002.md").write_text(
+        "---\nid: FIND-002\nverification_status: false_positive\noutput_hash: cafe01\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+    graph = KnowledgeGraph()
+    vuln = Node.make(NodeKind.VULNERABILITY, "SQL injection in login", validated=True, output_hash="cafe01")
+    finding = Node.make(
+        NodeKind.FINDING,
+        "validated: SQL injection in login",
+        key="finding::cafe01",
+        validated=True,
+        vuln_id=vuln.id,
+    )
+    graph.upsert_node(vuln)
+    graph.upsert_node(finding)
+
+    brief = build_remediation_brief(graph, finding.id, workspace=tmp_path)
+
+    assert brief["verification_status"] == "false_positive"
+    assert "FIND-002" in brief["verify_instructions"]
+
+
 def test_mixed_techniques_report_unsupported_technique_in_unknowns() -> None:
     graph, finding = _graph_with_finding(
         "Mixed technique exploit",

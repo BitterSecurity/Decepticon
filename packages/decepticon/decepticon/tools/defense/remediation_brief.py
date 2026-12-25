@@ -270,8 +270,12 @@ def build_remediation_brief(
         "and you have explicit operator authorization for it; otherwise verify by "
         "configuration or log review instead of re-exploiting. When authorized, re-run "
         "the same exploit vector against the affected target, then record the result with "
-        f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={verification['canonical_id']!r}). "
-        "Use verdict 'fixed' only with a comparable environment, a working negative control, "
+        + (
+            f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={verification['canonical_id']!r}). "
+            if str(verification["canonical_id"]).startswith("FIND-")
+            else "the canonical finding id once the finding file or artifact registry links this PoC result. "
+        )
+        + "Use verdict 'fixed' only with a comparable environment, a working negative control, "
         "and evidence; otherwise record 'reproduced' or 'inconclusive'."
     )
 
