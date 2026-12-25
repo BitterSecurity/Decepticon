@@ -468,6 +468,11 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   border-color: #ffffff2e;
   color: #f3f3f3;
 }
+.desktop-companion[data-native-mac=true] .desktop-identity:has(.welcome-card) .welcome-card {
+  font-size: 13px;
+  line-height: 1.45;
+  padding-right: 112px;
+}
 .desktop-identity-name { font-weight: 550; font-size: 14px; line-height: 1.5; }
 .desktop-presence { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .text-button { position: relative; z-index: 2; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--control-surface); color: var(--ink); font-size: 11px; }
