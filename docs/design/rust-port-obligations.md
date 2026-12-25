@@ -15,15 +15,6 @@ the obligation list; the map and the contract do not close an obligation.
 
 ## Open
 
-### Tool-call id synthesis for streamed calls without an id
-
-- Source: #1325 (issue #1321). Python assigns an id when a provider streams a
-  tool call whose assembled id is `None`.
-- Rust: no id synthesis in `model_output.rs`; a missing id reaches the tool
-  result pairing.
-- Closed by: a streamed tool call without an id yields a stable synthesized id
-  that pairs with its tool result.
-
 ### Operator-configurable LLM timeout
 
 - Source: #1621, #1823. Python honors `DECEPTICON_LLM_TIMEOUT_SECONDS` (whole
@@ -87,6 +78,17 @@ the obligation list; the map and the contract do not close an obligation.
   the Python `source`, `value`, and `enabled` for every case, and both the
   Python loader test and the Rust `explain_runtime_bundles_at` test match
   those fields.
+
+### Tool-call id synthesis for streamed calls without an id
+
+- Source: #1325 (issue #1321). Python assigns an id when a provider streams a
+  tool call whose assembled id is `None`.
+- Closed by: the Rust `patch-tool-calls` slot synthesizes a `call_` id for
+  missing or empty tool-call ids on the model response and on resumed history.
+  Graph replay pairs the matching `ToolMessage.tool_call_id` with that same
+  synthesized id. A completed pair stored with an empty result id is rebound
+  on resume. Existing ids stay unchanged, and dangling valid-id calls are
+  still patched.
 
 ### `finalize_search` terminal-status contract and diagnostics
 

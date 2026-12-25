@@ -8,12 +8,12 @@ use std::sync::Arc;
 use quantum_agent_harness::agents::{
     AgentOpts, Middleware, MiddlewareRef, create_quantum_agent, system_message,
 };
-use quantum_agent_harness::middleware::PatchToolCallsMiddleware;
 use quantum_agent_harness::prelude::*;
 
 use crate::{
     engagement, event_log, filesystem, hitl, prompt_injection_shield, search, skills, slots,
-    step_budget, subagent_transcript, time_window, untrusted_output, workflow,
+    step_budget, subagent_transcript, time_window, tool_call_ids::ToolCallIdSanitizingMiddleware,
+    untrusted_output, workflow,
 };
 
 pub struct AgentBuild {
@@ -331,7 +331,7 @@ fn build_agent_named(
                 }
                 middleware.push(Arc::new(summarization));
             }
-            "patch-tool-calls" => middleware.push(Arc::new(PatchToolCallsMiddleware)),
+            "patch-tool-calls" => middleware.push(Arc::new(ToolCallIdSanitizingMiddleware)),
             _ => {}
         }
     }
