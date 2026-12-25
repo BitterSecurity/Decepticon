@@ -1,0 +1,57 @@
+.desktop-companion .glass-navigation {
+  --nav-glass-top: rgb(255 255 255 / .36);
+  --nav-glass-bottom: rgb(255 255 255 / .13);
+  --nav-glass-edge: rgb(255 255 255 / .34);
+  --nav-glass-glint: rgb(255 255 255 / .56);
+  --nav-glass-depth: rgb(21 18 14 / .17);
+  position: relative;
+}
+.desktop-companion[data-atmosphere=night] .glass-navigation {
+  --nav-glass-top: rgb(222 233 246 / .16);
+  --nav-glass-bottom: rgb(188 207 233 / .07);
+  --nav-glass-edge: rgb(225 235 255 / .16);
+  --nav-glass-glint: rgb(237 244 255 / .30);
+  --nav-glass-depth: rgb(0 0 0 / .34);
+}
+.desktop-companion .glass-navigation-plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border: 1px solid var(--nav-glass-edge);
+  border-radius: 11px;
+  background: linear-gradient(175deg, var(--nav-glass-top), var(--nav-glass-bottom));
+  box-shadow: inset 0 1px var(--nav-glass-glint), 0 2px 5px -3px var(--nav-glass-depth);
+  -webkit-backdrop-filter: blur(3px) saturate(1.15);
+  backdrop-filter: blur(3px) saturate(1.15);
+  pointer-events: none;
+  transition-property: none;
+  opacity: 0;
+}
+.desktop-companion .glass-navigation-plate[data-selected] { opacity: 1; }
+.desktop-companion .glass-navigation > button {
+  position: relative;
+  border-radius: 11px;
+  color: var(--ink);
+  background: transparent;
+  transition: background-color 120ms ease-out;
+}
+.desktop-companion .glass-navigation > button:not([aria-current]):hover {
+  background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.desktop-companion .glass-navigation > button[aria-current="page"] { font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-companion .glass-navigation > button { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .desktop-companion .glass-navigation-plate { display: none; }
+  .desktop-companion .glass-navigation > button[aria-current="page"] {
+    background: var(--hover-surface);
+    outline: 1px solid currentColor;
+  }
+}
+@media (forced-colors: active) {
+  .desktop-companion .glass-navigation > button[aria-current="page"] { outline-color: Highlight; }
+}
