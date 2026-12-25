@@ -18,7 +18,13 @@ from typing import Any
 from decepticon.telemetry.config import TelemetryConfig, TelemetryMode, resolve_config
 from decepticon.telemetry.exporter import BatchExporter, Transport
 from decepticon.telemetry.redact import Redactor
-from decepticon.telemetry.sanitizer import SCHEMA_VERSION, event_to_tier_a, scan_tier_c, slug
+from decepticon.telemetry.sanitizer import (
+    SCHEMA_VERSION,
+    event_to_tier_a,
+    model_id,
+    scan_tier_c,
+    slug,
+)
 
 log = logging.getLogger("decepticon.telemetry.sink")
 
@@ -243,9 +249,9 @@ class TelemetrySink:
             if agent and (agent_slug := slug(agent)):
                 ev["agent"] = agent_slug
             # Which model produced this turn — a corpus without it cannot tell
-            # strong reasoning from weak. Slugified: raw ids carry "/"
-            # ("anthropic/claude-haiku-4-5"), which the gateway's Slug rejects.
-            if model and (model_slug := slug(model)):
+            # strong reasoning from weak. Added after the scan above, so it
+            # must come from model_id(), which Tier-C-checks the value itself.
+            if model and (model_slug := model_id(model)):
                 ev["model"] = model_slug
             self._exporter.record(ev)
         except Exception:  # noqa: BLE001 — telemetry must never break the agent

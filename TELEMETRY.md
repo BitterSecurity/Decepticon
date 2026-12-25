@@ -41,7 +41,8 @@ Two consent tiers map to the data tiers in the design doc:
 
 - **`basic` → Tier A (structural ground truth, always safe):** event type, agent
   name, tool name (e.g. `nmap`), normalized status, bucketed sizes, token counts,
-  model id — **plus the classification the engagement itself produces**, derived
+  model id (a custom id that is free text or looks like a URL, host, email or
+  secret is reported only as `other`) — **plus the classification the engagement itself produces**, derived
   from the `Finding` model and OPPLAN tracker (not inferred from your prompt):
 
   | Event | Fields collected | Never collected |
