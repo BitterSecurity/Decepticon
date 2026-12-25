@@ -7,6 +7,8 @@ introduce a new server API or claim that a downstream Desktop/cloud adapter is
 qualified. The OSS dashboard remains a visualization surface. The A2
 LangGraph-compatible HTTP and stream freeze that keeps those mappings on the
 default path is [runtime-contract.md](../architecture/runtime-contract.md).
+The first-party `/dc/v1` resource names for those same mappings are
+[dc-v1-contract.md](../architecture/dc-v1-contract.md).
 
 ## Identity and authority
 

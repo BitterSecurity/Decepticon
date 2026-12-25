@@ -206,7 +206,9 @@ contract does not close them.
 
 After this LangGraph-compatible freeze, later A2 units may introduce
 `/dc/v1` in stages and align desktop execution-record events with the
-TUI. Those units are out of scope here.
+TUI. The first `/dc/v1` resource contract is
+[dc-v1-contract.md](dc-v1-contract.md). This freeze still does not add a
+`/dc/v1` server.
 
 ## What this unit does not do
 
