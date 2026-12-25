@@ -48,6 +48,18 @@ const Slug = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9._-]*$/i, "must be a short slug (no spaces/free text)");
 
+/**
+ * Slug plus at most one `:tag` / `@version` suffix (`qwen3-coder:30b`,
+ * `claude-sonnet-4-5@20250929`). One suffix keeps URL residue out. The client
+ * maps anything else, or any Tier-C-bearing id, to `"other"`. Mirrors
+ * `sanitizer._MODEL_ID` in the Python client.
+ */
+const ModelId = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[a-z0-9][a-z0-9._-]*(?:[:@][a-z0-9][a-z0-9._-]*)?$/i, "must be a model id (slug with one :tag or @version)");
+
 const MitreTechnique = z.string().regex(/^T\d{4}(\.\d{3})?$/);
 const MitreTactic = z.string().regex(/^TA\d{4}$/);
 const Cwe = z.string().regex(/^CWE-\d{1,5}$/);
@@ -68,8 +80,8 @@ export const TelemetryEvent = z
     tool: Slug.optional(),
     /** Normalized tool result status. Client maps "success"->"ok"; "command" is dropped. */
     status: z.enum(["ok", "error"]).optional(),
-    /** Model id, e.g. "claude-opus-4-8" — provider/model mix, non-identifying. */
-    model: Slug.optional(),
+    /** Model id, e.g. "claude-opus-4-8" or "other" — provider/model mix, non-identifying. */
+    model: ModelId.optional(),
     /** Coarse request/finding classification enum (Tier B), never free text. */
     category: Slug.optional(),
     attack_phase: Slug.optional(),
