@@ -184,13 +184,16 @@ anonymization.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
   per-engagement `session_id` that is a salted hash. Neither is linked to an
   account; we cannot contact you from telemetry alone.
-- **Retention:** data is retained under our analytics backend's default
-  retention. A specific published retention window and a self-serve deletion
-  path are **not yet in place** — until they are, the reliable control is
-  turning telemetry off (`DECEPTICON_TELEMETRY=off`, `DO_NOT_TRACK=1`, or
-  `decepticon-cli telemetry off`), which takes effect immediately. If you need
-  data already sent to be removed, open an issue with your `install_id`
-  (`decepticon-cli telemetry status` prints it).
+- **Retention.** The analytics backend uses its default retention period.
+  We have not published a specific time window or provided self-service deletion.
+- **Stop future sharing.** Set `DECEPTICON_TELEMETRY=off` or `DO_NOT_TRACK=1`,
+  or run `decepticon-cli telemetry off`. Turning sharing off does not delete
+  data already sent.
+- **Request deletion.** Ask the maintainers how to submit a private request.
+  If you open a public issue, ask only for a contact method. Keep your
+  `install_id` and the output of `decepticon-cli telemetry status` and
+  `decepticon-cli telemetry preview` private. If you already opted out,
+  leave sharing off and let the maintainers know if the ID is unavailable.
 
 ## How it is sent
 
