@@ -7,7 +7,9 @@
 > snapshot of the current state of the Rust port; follow the consolidated design
 > for the target architecture, stages, data migration, and switch gate.
 > Current versus target owners, entry points, and data that must be
-> preserved are recorded in [system-map.md](system-map.md).
+> preserved are recorded in [system-map.md](system-map.md). The
+> LangGraph-compatible runtime contract is recorded in
+> [runtime-contract.md](runtime-contract.md).
 
 ## Current State of the Rust Port
 

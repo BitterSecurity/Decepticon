@@ -8,8 +8,10 @@ Rust path. Python-only feature PRs that merge add an entry here.
 Each entry states the Python source of truth, the current Rust state at the
 commit the entry was last checked, and the evidence that closes it.
 Component callers and current versus target owners are listed in the
-[A1 system map](../architecture/system-map.md). This file remains the
-obligation list; the map does not close an obligation.
+[A1 system map](../architecture/system-map.md). The LangGraph-compatible
+surface those callers use is recorded in the
+[A2 runtime contract](../architecture/runtime-contract.md). This file remains
+the obligation list; the map and the contract do not close an obligation.
 
 ## Open
 
