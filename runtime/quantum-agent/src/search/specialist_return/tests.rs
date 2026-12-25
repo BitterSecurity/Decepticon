@@ -53,7 +53,7 @@ impl ChatModel for WriteFindingModel {
         let path = self.path.clone();
         let content = self.content.lock().unwrap().clone();
         Box::pin(async move {
-            if call % 2 == 0 {
+            if call.is_multiple_of(2) {
                 Ok(quantum_agent_harness::prelude::messages::ai(
                     "",
                     None,

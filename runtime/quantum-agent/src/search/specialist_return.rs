@@ -3,7 +3,7 @@
 
 use indexmap::IndexMap;
 use quantum_agent_harness::backends::BackendCx;
-use quantum_agent_harness::prelude::{BackendRef, CVal, Fail};
+use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, messages};
 use quantum_agent_harness::quantum_agent::types::Command;
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::ToolCallRequest;
@@ -119,13 +119,38 @@ pub(crate) fn restoration_pending(session: &SearchSession, state: &Value) -> boo
         .any(|(key, resolved)| key.starts_with(&prefix) && !*resolved)
 }
 
+fn sibling_task_ids(state: &Value) -> Vec<String> {
+    state
+        .get("messages")
+        .and_then(Value::as_array)
+        .and_then(|messages_in_state| {
+            messages_in_state
+                .iter()
+                .rev()
+                .find(|message| messages::msg_type(message) == "ai")
+        })
+        .map(messages::tool_calls)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|call| call.name == "task")
+        .map(|call| call.id_str().to_owned())
+        .collect()
+}
+
 pub(crate) fn review_required(session: &SearchSession, state: &Value) -> bool {
     let events = super::current_events(session, &load_events(state));
+    let siblings = sibling_task_ids(state);
+    let prefix = format!("{}:", session.run_id);
     events.keys().any(|key| {
-        !session
+        if session
             .reviewed_task_ids
             .iter()
             .any(|reviewed| reviewed == key)
+        {
+            return false;
+        }
+        let call_id = key.strip_prefix(&prefix).unwrap_or(key);
+        !siblings.iter().any(|sibling| sibling == call_id)
     })
 }
 
@@ -372,7 +397,9 @@ pub(crate) async fn candidate_handoff_baselines(
     Ok(baselines)
 }
 
-fn parse_frontmatter(raw: &str) -> Result<Option<(Map<String, Value>, String)>, ArtifactError> {
+type ParsedFrontmatter = (Map<String, Value>, String);
+
+fn parse_frontmatter(raw: &str) -> Result<Option<ParsedFrontmatter>, ArtifactError> {
     let parts: Vec<&str> = raw.splitn(3, "---").collect();
     if parts.len() != 3 || !parts[0].trim().is_empty() {
         return Ok(None);
@@ -596,6 +623,16 @@ fn messages_failed(command: &Command) -> bool {
         })
 }
 
+fn dispatch_rejected(command: &Command) -> bool {
+    update_value(command, "messages")
+        .and_then(|value| value.as_array().cloned())
+        .is_some_and(|messages| {
+            messages.iter().any(|message| {
+                messages::content_text(message).starts_with("OPPLAN dispatch rejected:")
+            })
+        })
+}
+
 fn document_error(command: &mut Command, call_id: &str, detail: String) {
     let mut messages = update_value(command, "messages")
         .and_then(|value| value.as_array().cloned())
@@ -778,9 +815,12 @@ pub(crate) async fn handle_task_return(
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    let mut command = command_from_output(result, &call_id);
+    let mut command = command_from_output(result.clone(), &call_id);
     drop_child_owned(&mut command);
     let failed = messages_failed(&command);
+    if failed && dispatch_rejected(&command) {
+        return Ok(result);
+    }
     let role = if failed {
         String::new()
     } else {
