@@ -95,7 +95,8 @@ Quantum preview is also a separate path:
 ```text
 docker-compose.yml + docker-compose.quantum.yml
   -> replaces langgraph with decepticon-quantum-server on :2024
-  -> quantum-postgres volume quantum_postgres_data
+  -> quantum-db-init creates database decepticon_quantum on postgres
+  -> leftover volume quantum_postgres_data stays undeclared
   -> decepticon-time-window-resume
 ```
 
@@ -190,10 +191,10 @@ Plugin graphs currently registered in `graph_registry.py`:
 | `$DECEPTICON_HOME/.env` and generated secrets | Launcher onboard | Same | Every service | required |
 | Engagement workspace bind mount | Host files under workspace | Same files | Agents, TUI, MCP findings | required |
 | LangGraph API state volume `langgraph_data` | Python LangGraph local API dir | Quantum/Postgres checkpoints; originals preserved | Default server | required until migrated |
-| Postgres `postgres_data` | Postgres 17, database `litellm` plus BHCE init | One product Postgres, including Quantum and Work tables | LiteLLM, optional BHCE | required |
+| Postgres `postgres_data` | Postgres 17, databases `litellm`, `decepticon_quantum`, and BHCE `bloodhound` | One product Postgres, including Quantum and Work tables | LiteLLM, Quantum Compose preview, optional BHCE | required |
 | Neo4j `neo4j_data` / `neo4j_logs` | Neo4j | Same | Agents, Skillogy | required |
 | Desktop Work index | SQLite `state/engagements/index.sqlite` | Postgres Work tables at A4 | `work_server` | required for desktop |
-| Quantum preview Postgres `quantum_postgres_data` | Separate preview database | Merged into the one product Postgres | Quantum Compose preview | preview today |
+| Quantum leftover volume `quantum_postgres_data` | Undeclared leftover preview volume | Readable leftover. Live preview uses database `decepticon_quantum` on `postgres` | Operators inspecting old preview sessions | leftover preserved data |
 | Event logs `events.jsonl` | Workspace/runtime files | Same or Quantum event log | Export, telemetry | required |
 | Telemetry identity `$DECEPTICON_HOME/telemetry` | Host files | Same | CLI and agent container | required |
 | OpenShell data dir | Host bind, default `/var/lib/openshell` | Same | Gateway | required |
@@ -307,8 +308,9 @@ Optional profiles: `reversing` (`rea-mcp`), `c2-sliver` (`c2-sliver`),
 
 Named volumes: `langgraph_data`, `postgres_data`, `neo4j_data`,
 `neo4j_logs`, `sliver_data`, `bhce_neo4j_data`, `bhce_neo4j_logs`.
-Quantum preview adds `quantum_postgres_data`. Havoc overlay adds
-`havoc-data` and `havoc-profiles`.
+Quantum preview adds service `quantum-db-init`. Leftover volume
+`quantum_postgres_data` stays undeclared so Compose `down -v` does not
+delete it. Havoc overlay adds `havoc-data` and `havoc-profiles`.
 
 ## Data that must be preserved
 
@@ -330,7 +332,7 @@ No data-loss migration is approved here.
 | Knowledge graph | Volumes `neo4j_data`, `neo4j_logs` | Findings graph and Skillogy catalog |
 | Skillogy catalog inputs | Image dump plus Neo4j | Retrieval after upgrade |
 | Desktop Work index and drafts | `$DECEPTICON_HOME/state/engagements/` | Desktop conversations already stored |
-| Quantum preview database | Volume `quantum_postgres_data` | Preview sessions already created |
+| Quantum leftover preview database | Volume `quantum_postgres_data` | Preview sessions already created. Live preview writes to database `decepticon_quantum` on volume `postgres_data` |
 | OpenShell state | OpenShell data directory | Sandbox admission continuity |
 | Telemetry install id and consent | `$DECEPTICON_HOME/telemetry` and `.env` | Identity stability; no collection without consent |
 | OAuth credential mounts | Host Claude/Codex credential files | Existing model login |
