@@ -55,6 +55,14 @@
         "tokens": { "type": "integer", "minimum": 0 },
         "cost_usd": { "type": "number", "minimum": 0 },
         "count": { "type": "integer", "minimum": 0 },
+        "source": { "enum": ["event", "trajectory"] },
+        "event_type": {
+          "enum": [
+            "engagement.start", "engagement.end", "engagement.checkpoint",
+            "agent.turn", "tool.call", "tool.result", "llm.call",
+            "llm.response", "finding.created", "opplan.update"
+          ]
+        },
         "output_bucket": { "enum": ["0-128", "128-1k", "1k-10k", "10k+"] },
         "msgs_bucket": { "enum": ["1-5", "5-10", "10-50", "50+"] },
         "prompt_len_bucket": { "$ref": "#/$defs/slug" },

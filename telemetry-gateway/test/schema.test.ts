@@ -142,6 +142,51 @@ describe("telemetry.drop", () => {
     });
     expect(parsed.success).toBe(false);
   });
+
+  it("accepts a product-event drop with source and the discarded event type", () => {
+    const parsed = TelemetryEvent.safeParse({
+      type: "telemetry.drop",
+      ts: 1.0,
+      category: "email",
+      count: 1,
+      source: "event",
+      event_type: "tool.call",
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts a trajectory drop that names only the source", () => {
+    const parsed = TelemetryEvent.safeParse({
+      type: "telemetry.drop",
+      ts: 1.0,
+      category: "email",
+      count: 1,
+      source: "trajectory",
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects a drop source or discarded type outside the closed sets", () => {
+    expect(
+      TelemetryEvent.safeParse({
+        type: "telemetry.drop",
+        ts: 1.0,
+        category: "email",
+        count: 1,
+        source: "https://example.com",
+      }).success,
+    ).toBe(false);
+    expect(
+      TelemetryEvent.safeParse({
+        type: "telemetry.drop",
+        ts: 1.0,
+        category: "email",
+        count: 1,
+        source: "event",
+        event_type: "ops@example.com",
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("schema 1.0 compatibility while upgrading validation", () => {

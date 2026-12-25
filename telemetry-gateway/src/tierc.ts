@@ -61,7 +61,7 @@ const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
  * and cannot carry user content, so we skip them — otherwise the `domain`
  * pattern false-positives on the legitimate dot in the enum value.
  */
-const ENUM_KEYS: ReadonlySet<string> = new Set(["type"]);
+const ENUM_KEYS: ReadonlySet<string> = new Set(["type", "event_type"]);
 
 /**
  * Recursively scan every string value in `value`. Returns the first hit (the

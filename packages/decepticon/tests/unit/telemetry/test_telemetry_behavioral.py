@@ -231,5 +231,30 @@ def test_tier_c_drops_are_counted_and_reported() -> None:
     drops = [e for e in events if e["type"] == "telemetry.drop"]
     assert drops and drops[0]["category"] == "email"
     assert drops[0]["count"] == 1
+    assert drops[0]["source"] == "trajectory"
+    assert "event_type" not in drops[0]
     # The offending step itself never shipped.
     assert not [e for e in events if e["type"] == "trajectory.step"]
+
+
+def test_product_and_trajectory_drops_of_one_category_stay_separate() -> None:
+    sent: list[dict[str, Any]] = []
+    sink = TelemetrySink(
+        _cfg(TelemetryMode.RESEARCH), transport=lambda _u, b: sent.append(json.loads(b))
+    )
+    sink.record("tool.call", {"tool": "bash"}, "recon")
+    sink.record("tool.call", {"tool": "10.0.0.5"}, "recon")
+    sink._redactor = type("_NoMask", (), {"redact_obj": staticmethod(lambda o: o)})()
+    sink.record_step({"role": "agent", "session_id": "s", "step": 0, "text": "pivot to 10.0.0.5"})
+    sink.close()
+
+    drops = [e for e in _events(sent) if e["type"] == "telemetry.drop"]
+    by_source = {drop["source"]: drop for drop in drops}
+    assert set(by_source) == {"event", "trajectory"}
+    assert by_source["event"]["category"] == "ipv4"
+    assert by_source["event"]["event_type"] == "tool.call"
+    assert by_source["event"]["count"] == 1
+    assert by_source["trajectory"]["category"] == "ipv4"
+    assert by_source["trajectory"]["count"] == 1
+    assert "event_type" not in by_source["trajectory"]
+    assert "10.0.0.5" not in json.dumps(drops)
