@@ -47,8 +47,13 @@ _FLAT_INDICATOR_FIELDS: dict[str, tuple[str, str]] = {
     "image": ("Image", "endswith"),
     "file_name": ("TargetFilename", "endswith"),
     "filename": ("TargetFilename", "endswith"),
-    "sha256": ("Hash", "contains"),
+    "sha256": ("Hashes", "contains"),
 }
+
+# Target-asset identifiers. Scanner findings often record these as the
+# host, account, or URL under test; a Sigma selection on them matches the
+# target rather than the attack.
+_TARGET_ASSET_FIELDS = frozenset({"url", "domain", "ip", "ip_address", "user"})
 
 _INDICATOR_CONTAINER_KEYS = ("indicators", "iocs", "evidence_indicators")
 _SUPPORTED_MODIFIERS = frozenset({"", "equals", "contains", "startswith", "endswith"})
@@ -167,7 +172,12 @@ def _collect_indicators(sources: list[dict[str, Any]]) -> tuple[dict[str, Any], 
                     reasons.append("indicator field name must be a non-empty string")
                     continue
                 field_name = field.strip()
-                _, _, modifier = field_name.partition("|")
+                base_field, _, modifier = field_name.partition("|")
+                if base_field.strip().lower() in _TARGET_ASSET_FIELDS:
+                    reasons.append(
+                        f"target-asset field is not an attacker-side observable: {field_name}"
+                    )
+                    continue
                 if modifier not in _SUPPORTED_MODIFIERS:
                     reasons.append(f"unsupported Sigma modifier in indicator field: {field_name}")
                     continue
@@ -369,9 +379,10 @@ def draft_detection_rule(finding_id: str, logsource_service: str = "") -> str:
     comment on success. Selection clauses come only from evidence indicators
     stored on the finding (or a linked vulnerability): the ``indicators`` /
     ``iocs`` / ``evidence_indicators`` mapping uses Sigma field names and
-    modifiers directly, or flat evidence fields such as ``command_line``,
-    ``process_name``, ``url``, ``domain``, ``ip``, ``sha256`` and ``user`` may
-    be used.
+    modifiers directly, or attacker-side flat fields ``command_line``,
+    ``process_name``, ``image``, ``file_name``, ``filename`` and ``sha256``
+    may be used. Target-asset fields ``url``, ``domain``, ``ip`` and
+    ``user`` are rejected.
 
     Missing indicators, a finding without a canonical verified verdict or
     PoC validated+output_hash lineage, or an unknown logsource

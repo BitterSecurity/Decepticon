@@ -326,6 +326,35 @@ def test_canonical_verdict_file_makes_finding_eligible(tmp_path) -> None:
     assert result["status"] == "drafted"
 
 
+def test_sha256_maps_to_sigma_hashes_field() -> None:
+    graph, finding = _graph_with_finding(
+        "Payload hash",
+        key="FIND-RULE-HASH",
+        severity="high",
+        technique="T1059.001",
+        validated=True,
+        output_hash="output-hash-1",
+        sha256="a" * 64,
+    )
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["status"] == "drafted"
+    assert result["rule"]["detection"]["selection"]["Hashes|contains"] == "a" * 64
+    assert "Hash|contains" not in result["rule"]["detection"]["selection"]
+
+
+def test_indicator_mapping_rejects_target_asset_fields() -> None:
+    graph, finding = _indicators_finding(
+        indicators={"url": "https://login.example.com/admin", "ip": "192.0.2.10"}
+    )
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["error"] == "cannot_draft"
+    assert any("target-asset field" in reason for reason in result["reasons"])
+
+
 def test_target_asset_fields_alone_do_not_draft() -> None:
     graph, finding = _graph_with_finding(
         "Finding with only target identifiers",
