@@ -66,7 +66,7 @@ pub struct SpecialistEnvironment {
 #[derive(Clone)]
 pub struct CoordinatorEnvironment {
     pub specialists: SpecialistEnvironment,
-    pub model: Arc<ChatOpenAi>,
+    pub model: Arc<dyn ChatModel>,
     pub model_info: ModelInfo,
     pub model_config: OpenAiConfig,
     pub assignment: RoleModelAssignment,
@@ -255,7 +255,7 @@ pub fn role_model(
     role: &str,
 ) -> Result<
     (
-        Arc<ChatOpenAi>,
+        Arc<dyn ChatModel>,
         ModelInfo,
         OpenAiConfig,
         RoleModelAssignment,
@@ -271,8 +271,12 @@ pub fn role_model(
     config.temperature = Some(assignment.temperature);
     let (model, info) = crate::model_override::instantiate_openai(&config, &assignment.primary)
         .map_err(|error| error.to_string())?;
-    let model = Arc::new(model);
-    Ok((model, info, config, assignment))
+    Ok((
+        crate::llm_timeout::share_openai_model(model),
+        info,
+        config,
+        assignment,
+    ))
 }
 
 impl SpecialistEnvironment {

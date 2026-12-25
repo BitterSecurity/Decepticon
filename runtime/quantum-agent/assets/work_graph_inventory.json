@@ -52,12 +52,12 @@
       { "path": "src/sandbox/backend.rs", "sha256": "f6bff435f4e6be3b97b6732abd5defda7f17cc46cc70084c5a6c84d82af52bc5" },
       { "path": "src/sandbox/work_graph.rs", "sha256": "84d84824893fbac0250f7677c8004f53ed8ac45c0c8b41a10aad1662a8be7704" },
       { "path": "src/roles.rs", "sha256": "4f6cd367663b8c69bcb31ea9d05996a15604e4749a4129440c638c711b6877a2" },
-      { "path": "src/execution_graph.rs", "sha256": "7924372ea9d49b24c49f58a7828fb899b94f58e03bcf81213f2ad8b3a495e1db" }
+      { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" }
     ],
     "middleware": [
       { "path": "src/agent.rs", "sha256": "5eb82906327aef2a2277dde8899e994084dd3182101144b523d21dfbde6b0445" },
-      { "path": "src/execution_graph.rs", "sha256": "7924372ea9d49b24c49f58a7828fb899b94f58e03bcf81213f2ad8b3a495e1db" },
-      { "path": "src/run_controls.rs", "sha256": "6165abd9e0712583c524cedfbe48da0dc7de309ec2bc0dd76f0b7a2998196586" },
+      { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" },
+      { "path": "src/run_controls.rs", "sha256": "622eedeb9f9c08df0759c00aeb295205ec90b2176e6cd5f2b3f16a35aba73a07" },
       { "path": "src/run_controls/summarization.rs", "sha256": "6a8c31ec0e2b6b9a31316f15308006d29c5207b2e074177d18d71750a83495a8" },
       { "path": "src/slots.rs", "sha256": "f993f590c6248416f25b030312b3c8c1ec34b30e795d8229df6f0a9aa27854f3" },
       { "path": "slot_contract.json", "sha256": "c47b2d938508107137ab5add1c80e9c852f6341ec5cd4b64c75c60db6b91099b" },
@@ -71,7 +71,7 @@
     ],
     "observation_policy": [
       { "path": "src/agent.rs", "sha256": "5eb82906327aef2a2277dde8899e994084dd3182101144b523d21dfbde6b0445" },
-      { "path": "src/execution_graph.rs", "sha256": "7924372ea9d49b24c49f58a7828fb899b94f58e03bcf81213f2ad8b3a495e1db" },
+      { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" },
       { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" }
     ]
   }
