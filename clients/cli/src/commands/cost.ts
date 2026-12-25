@@ -1,11 +1,8 @@
 import type { Command } from "./types.js";
 
 export interface ModelTokenCounts {
-  readonly promptTokens: number;
-  readonly completionTokens: number;
-  readonly totalTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheCreationTokens: number;
+  readonly promptTokens: number; readonly completionTokens: number; readonly totalTokens: number;
+  readonly cacheReadTokens: number; readonly cacheCreationTokens: number;
 }
 
 export interface ModelTokenUsage extends ModelTokenCounts {
@@ -14,11 +11,8 @@ export interface ModelTokenUsage extends ModelTokenCounts {
 
 export interface TokenUsageSummary {
   readonly models: readonly ModelTokenUsage[];
-  readonly promptTokens: number;
-  readonly completionTokens: number;
-  readonly totalTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheCreationTokens: number;
+  readonly promptTokens: number; readonly completionTokens: number; readonly totalTokens: number;
+  readonly cacheReadTokens: number; readonly cacheCreationTokens: number;
   readonly spendWindowStartedAt?: string;
 }
 
@@ -29,13 +23,9 @@ export interface TokenUsageAccumulator {
 }
 
 export interface TokenUsageEntry {
-  readonly messageId?: string;
-  readonly model?: string;
-  readonly promptTokens?: number;
-  readonly completionTokens?: number;
-  readonly totalTokens?: number;
-  readonly cacheReadTokens?: number;
-  readonly cacheCreationTokens?: number;
+  readonly messageId?: string; readonly model?: string;
+  readonly promptTokens?: number; readonly completionTokens?: number; readonly totalTokens?: number;
+  readonly cacheReadTokens?: number; readonly cacheCreationTokens?: number;
 }
 
 export interface RecordTokenUsageResult {
@@ -53,13 +43,9 @@ export interface CostReportModel extends ModelTokenUsage {
 export interface CostReport {
   readonly models: readonly CostReportModel[];
   readonly totals: {
-    readonly promptTokens: number;
-    readonly completionTokens: number;
-    readonly totalTokens: number;
-    readonly cacheReadTokens: number;
-    readonly cacheCreationTokens: number;
-    readonly estimatedUsd: number | null;
-    readonly unpricedModels: readonly string[];
+    readonly promptTokens: number; readonly completionTokens: number; readonly totalTokens: number;
+    readonly cacheReadTokens: number; readonly cacheCreationTokens: number;
+    readonly estimatedUsd: number | null; readonly unpricedModels: readonly string[];
   };
 }
 
@@ -83,13 +69,9 @@ export function snapshotTokenUsage(acc: TokenUsageAccumulator): TokenUsageSummar
     .map(([model, counts]) => ({ model, ...counts }));
   const sum = (key: keyof ModelTokenCounts) => models.reduce((total, item) => total + item[key], 0);
   return {
-    models,
-    promptTokens: sum("promptTokens"),
-    completionTokens: sum("completionTokens"),
-    totalTokens: sum("totalTokens"),
-    cacheReadTokens: sum("cacheReadTokens"),
-    cacheCreationTokens: sum("cacheCreationTokens"),
-    spendWindowStartedAt: acc.spendWindowStartedAt,
+    models, promptTokens: sum("promptTokens"), completionTokens: sum("completionTokens"),
+    totalTokens: sum("totalTokens"), cacheReadTokens: sum("cacheReadTokens"),
+    cacheCreationTokens: sum("cacheCreationTokens"), spendWindowStartedAt: acc.spendWindowStartedAt,
   };
 }
 
@@ -113,11 +95,7 @@ export function recordTokenUsage(
     ? entry.model.trim()
     : "unknown";
   const current = acc.byModel.get(model) ?? {
-    promptTokens: 0,
-    completionTokens: 0,
-    totalTokens: 0,
-    cacheReadTokens: 0,
-    cacheCreationTokens: 0,
+    promptTokens: 0, completionTokens: 0, totalTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0,
   };
   acc.byModel.set(model, {
     promptTokens: current.promptTokens + promptTokens,
@@ -166,12 +144,7 @@ export function buildCostReport(
   spendByModel: LiteLlmSpendByModel | null = null,
 ): CostReport {
   const source = summary ?? {
-    models: [],
-    promptTokens: 0,
-    completionTokens: 0,
-    totalTokens: 0,
-    cacheReadTokens: 0,
-    cacheCreationTokens: 0,
+    models: [], promptTokens: 0, completionTokens: 0, totalTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0,
   };
   const models: CostReportModel[] = source.models.map((item) => {
     const estimatedUsd = spendByModel?.get(item.model) ?? null;
@@ -182,14 +155,11 @@ export function buildCostReport(
   return {
     models,
     totals: {
-      promptTokens: source.promptTokens,
-      completionTokens: source.completionTokens,
-      totalTokens: source.totalTokens,
-      cacheReadTokens: source.cacheReadTokens ?? 0,
+      promptTokens: source.promptTokens, completionTokens: source.completionTokens,
+      totalTokens: source.totalTokens, cacheReadTokens: source.cacheReadTokens ?? 0,
       cacheCreationTokens: source.cacheCreationTokens ?? 0,
       estimatedUsd: spendByModel === null || pricedModels.length === 0
-        ? null
-        : pricedModels.reduce((sum, item) => sum + (item.estimatedUsd ?? 0), 0),
+        ? null : pricedModels.reduce((sum, item) => sum + (item.estimatedUsd ?? 0), 0),
       unpricedModels,
     },
   };
