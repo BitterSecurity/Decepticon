@@ -99,17 +99,28 @@ interface LangChainMessage {
   readonly invalid_tool_calls?: readonly unknown[];
   tool_call_id?: string;
   status?: string; // "success" | "error" on tool messages
+  usage_metadata?: TokenUsageWire;
   response_metadata?: {
     model_name?: string;
     model?: string;
     finish_reason?: string;
     stop_reason?: string;
-    token_usage?: {
-      completion_tokens?: number;
-      prompt_tokens?: number;
-      total_tokens?: number;
-    };
+    token_usage?: TokenUsageWire;
   };
+}
+
+interface TokenUsageWire {
+  readonly prompt_tokens?: unknown;
+  readonly completion_tokens?: unknown;
+  readonly input_tokens?: unknown;
+  readonly output_tokens?: unknown;
+  readonly total_tokens?: unknown;
+  readonly cache_read_input_tokens?: unknown;
+  readonly cache_creation_input_tokens?: unknown;
+  readonly cache_read_tokens?: unknown;
+  readonly cache_creation_tokens?: unknown;
+  readonly input_token_details?: unknown;
+  readonly prompt_tokens_details?: unknown;
 }
 
 interface NormalizedTokenUsage {
@@ -124,35 +135,23 @@ function tokenDetailRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
-/**
- * Normalize token usage from either wire shape: streamed AI messages carry
- * ``response_metadata.token_usage`` (prompt_tokens/completion_tokens),
- * while restored LangChain messages carry ``usage_metadata``
- * (input_tokens/output_tokens). Cache counts live under
- * ``input_token_details`` (singular). The plural ``input_tokens_details``
- * key is not a LangChain usage field and is ignored. Dollar amounts still
- * come from LiteLLM spend; the cache counts are recorded so /cost can show
- * the discounted tokens that LiteLLM already priced.
- */
 function extractTokenUsage(msg: LangChainMessage): NormalizedTokenUsage | null {
-  const raw = (msg as LangChainMessage & { usage_metadata?: Record<string, unknown> }).usage_metadata
-    ?? msg.response_metadata?.token_usage;
+  const raw = msg.usage_metadata ?? msg.response_metadata?.token_usage;
   if (!raw) return null;
-  const record = raw as Record<string, unknown>;
-  const details = tokenDetailRecord(record.input_token_details);
-  const promptDetails = tokenDetailRecord(record.prompt_tokens_details);
+  const details = tokenDetailRecord(raw.input_token_details);
+  const promptDetails = tokenDetailRecord(raw.prompt_tokens_details);
   const num = (value: unknown): number | undefined =>
     (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
   return {
-    promptTokens: num(record.prompt_tokens) ?? num(record.input_tokens),
-    completionTokens: num(record.completion_tokens) ?? num(record.output_tokens),
-    totalTokens: num(record.total_tokens),
-    cacheReadTokens: num(record.cache_read_input_tokens)
-      ?? num(record.cache_read_tokens)
+    promptTokens: num(raw.prompt_tokens) ?? num(raw.input_tokens),
+    completionTokens: num(raw.completion_tokens) ?? num(raw.output_tokens),
+    totalTokens: num(raw.total_tokens),
+    cacheReadTokens: num(raw.cache_read_input_tokens)
+      ?? num(raw.cache_read_tokens)
       ?? num(details.cache_read)
       ?? num(promptDetails.cached_tokens),
-    cacheCreationTokens: num(record.cache_creation_input_tokens)
-      ?? num(record.cache_creation_tokens)
+    cacheCreationTokens: num(raw.cache_creation_input_tokens)
+      ?? num(raw.cache_creation_tokens)
       ?? num(details.cache_creation),
   };
 }
@@ -345,9 +344,6 @@ export function useAgent({
     const summary = snapshotTokenUsage(tokenUsageRef.current);
     setTokenUsage(summary.models.length > 0 ? summary : null);
   }, []);
-  // Token usage is scoped to the active thread: switching threads must not
-  // carry the previous thread's accumulator, and restoring a thread seeds
-  // the accumulator from its history so /cost covers the whole thread.
   const resetTokenUsage = useCallback(() => {
     tokenUsageRef.current = createTokenUsageAccumulator();
     setTokenUsage(null);

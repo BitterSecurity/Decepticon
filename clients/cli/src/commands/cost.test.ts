@@ -198,7 +198,9 @@ describe("cost report", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    // No master key: unknown, not an empty map.
+  });
+
+  it("returns null when the LiteLLM master key is missing", async () => {
     await expect(fetchLiteLlmSpend({}, "a", "b")).resolves.toBeNull();
   });
 

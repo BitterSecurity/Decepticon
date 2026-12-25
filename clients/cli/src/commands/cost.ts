@@ -1,17 +1,3 @@
-/**
- * /cost — per-session token usage and estimated spend report.
- *
- * Token counts come from the ``token_usage`` metadata on AI messages
- * streamed by the runtime. Spend comes from the LiteLLM proxy's
- * ``/spend/logs`` API (the source of truth for what was billed), not from
- * a bundled price-table estimate. When LiteLLM spend is unavailable or a
- * model has no spend rows, its cost is shown as ``unknown`` — never $0.
- *
- * Usage:
- *   /cost          Human-readable per-model and total report
- *   /cost --json   Machine-readable totals for scripting
- */
-
 import type { Command } from "./types.js";
 
 export interface ModelTokenCounts {
@@ -33,14 +19,13 @@ export interface TokenUsageSummary {
   readonly totalTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheCreationTokens: number;
-  /** ISO timestamp of the first recorded message (LiteLLM spend window start). */
-  readonly startedAt?: string;
+  readonly spendWindowStartedAt?: string;
 }
 
 export interface TokenUsageAccumulator {
   readonly seenMessageIds: Set<string>;
   readonly byModel: Map<string, ModelTokenCounts>;
-  readonly startedAt: string;
+  readonly spendWindowStartedAt: string;
 }
 
 export interface TokenUsageEntry {
@@ -58,7 +43,6 @@ export interface RecordTokenUsageResult {
   readonly added: boolean;
 }
 
-/** Per-model USD spend as recorded by LiteLLM (source of truth). */
 export type LiteLlmSpendByModel = ReadonlyMap<string, number>;
 
 export interface CostReportModel extends ModelTokenUsage {
@@ -89,11 +73,10 @@ export function createTokenUsageAccumulator(): TokenUsageAccumulator {
   return {
     seenMessageIds: new Set<string>(),
     byModel: new Map<string, ModelTokenCounts>(),
-    startedAt: new Date().toISOString(),
+    spendWindowStartedAt: new Date().toISOString(),
   };
 }
 
-/** Return a sorted, immutable snapshot of the accumulator. */
 export function snapshotTokenUsage(acc: TokenUsageAccumulator): TokenUsageSummary {
   const models = [...acc.byModel.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -105,14 +88,10 @@ export function snapshotTokenUsage(acc: TokenUsageAccumulator): TokenUsageSummar
     totalTokens: models.reduce((sum, item) => sum + item.totalTokens, 0),
     cacheReadTokens: models.reduce((sum, item) => sum + item.cacheReadTokens, 0),
     cacheCreationTokens: models.reduce((sum, item) => sum + item.cacheCreationTokens, 0),
-    startedAt: acc.startedAt,
+    spendWindowStartedAt: acc.spendWindowStartedAt,
   };
 }
 
-/**
- * Add one AI message's token usage. A message id already in the accumulator
- * is ignored, so replayed snapshots and stream reconnects count once.
- */
 export function recordTokenUsage(
   acc: TokenUsageAccumulator,
   entry: TokenUsageEntry,
@@ -149,12 +128,6 @@ export function recordTokenUsage(
   return { summary: snapshotTokenUsage(acc), added: true };
 }
 
-/**
- * Fetch per-model spend from LiteLLM ``/spend/logs`` for a time window.
- * Returns ``null`` when spend is unavailable (no master key, proxy
- * unreachable, non-200, malformed payload) — callers render that as
- * "unknown", never as $0.
- */
 export async function fetchLiteLlmSpend(
   env: Record<string, string | undefined>,
   startIso: string,
@@ -213,8 +186,6 @@ export function buildCostReport(
       totalTokens: source.totalTokens,
       cacheReadTokens: source.cacheReadTokens ?? 0,
       cacheCreationTokens: source.cacheCreationTokens ?? 0,
-      // An empty spend map is not a $0 bill. If LiteLLM returned no matching
-      // spend for the models used in this session, the total stays unknown.
       estimatedUsd: spendByModel === null || pricedModels.length === 0
         ? null
         : pricedModels.reduce((sum, item) => sum + (item.estimatedUsd ?? 0), 0),
@@ -280,7 +251,7 @@ const cost: Command = {
       context.addSystemEvent("No token usage recorded in this session.");
       return;
     }
-    const startIso = summary.startedAt ?? new Date(0).toISOString();
+    const startIso = summary.spendWindowStartedAt ?? new Date(0).toISOString();
     const spend = await fetchLiteLlmSpend(process.env, startIso, new Date().toISOString());
     if (trimmed === "--json") {
       context.addSystemEvent(JSON.stringify(buildCostReport(summary, spend), null, 2));
