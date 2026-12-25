@@ -44,13 +44,29 @@ def _tool_names(tools: list[Any]) -> set[str]:
         ("plugin_bundle", {"vendor_scope_guard", "bash"}),
     ],
 )
-def test_example_builds_agent_offline(example: str, required_tools: set[str]) -> None:
+def test_example_builds_agent_offline(
+    example: str, required_tools: set[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if example == "plugin_bundle":
+        monkeypatch.setenv("DECEPTICON_PLUGINS", "standard,vendor")
     module = _load_example(example)
 
     agent = module.build_agent()
 
     assert agent is not None
     assert required_tools <= _tool_names(module.build_tool_list())
+
+
+def test_plugin_bundle_honors_decepticon_plugins_allowlist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_example("plugin_bundle")
+
+    monkeypatch.setenv("DECEPTICON_PLUGINS", "standard")
+    assert "vendor_scope_guard" not in _tool_names(module.build_tool_list())
+
+    monkeypatch.setenv("DECEPTICON_PLUGINS", "standard,vendor")
+    assert "vendor_scope_guard" in _tool_names(module.build_tool_list())
 
 
 def test_vendor_scope_guard_checks_allowlisted_target(
