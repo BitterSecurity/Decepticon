@@ -19,11 +19,11 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   --muted: #56686b;
   --line: #27444735;
   --rail-surface: transparent;
-  --workspace-surface: #f7faf483;
-  --control-surface: #ffffff85;
-  --hover-surface: #ffffffb8;
-  --composer-surface: #fbfcf6d8;
-  --message-surface: #ffffffa8;
+  --workspace-surface: #f3f1ea8c;
+  --control-surface: #ffffff9a;
+  --hover-surface: #ffffffc4;
+  --composer-surface: #f4f6f2b8;
+  --message-surface: #ffffffc2;
   --user-surface: #f4e0dddf;
   --accent: #a83649;
   --rail-compact: 52px;
@@ -66,8 +66,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: #efe6d6 url('./assets/backgrounds/daybreak-lake.webp') center 48% / cover no-repeat;
-  filter: saturate(.38) brightness(1.38) contrast(.82) sepia(.18);
+  background: #d9c7ae url('./assets/backgrounds/daybreak-lake.webp') center 50% / cover no-repeat;
+  filter: saturate(.58) brightness(1.12) contrast(.92) sepia(.38);
 }
 .desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer {
   background-image: url('./assets/backgrounds/daybreak-lake.webp');
@@ -84,7 +84,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(100deg, #f6efe3b8, #f3eadccc 52%, #f8f1e6b0);
+  background: linear-gradient(180deg, #b7c4d455, #dccbb455 50%, #cbb89a48);
 }
 .desktop-companion[data-atmosphere=dusk]::before {
   background: linear-gradient(120deg, #c47a4a55, #e8c39a66 48%, #8a4d3a40);
@@ -98,8 +98,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   flex: none;
   gap: 8px;
   align-items: center;
-  min-height: 40px;
-  padding: 4px 9px;
+  min-height: 34px;
+  padding: 3px 9px;
 }
 .desktop-toolbar[data-custom-caption=true] { padding: 0 8px; }
 .desktop-toolbar-glass {
@@ -108,10 +108,10 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   gap: 2px;
   position: relative;
   overflow: hidden;
-  height: 34px;
+  height: 28px;
   padding: 0 4px;
   border: 1px solid var(--line);
-  border-radius: 17px;
+  border-radius: 14px;
   background: var(--control-surface);
   backdrop-filter: blur(18px);
 }
@@ -134,8 +134,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   width: auto;
   min-width: 0;
   padding: 0 7px;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--ink);
 }
 .desktop-toolbar button:hover, .desktop-caption button:hover { background: var(--hover-surface); color: var(--ink); }
@@ -321,8 +321,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   display: flex;
   flex-direction: column;
   min-height: 0;
-  width: min(100%, 520px);
-  margin-inline: clamp(24px, 8%, 96px) auto;
+  position: relative;
+  width: min(100%, 560px);
+  margin-inline: auto;
   padding: 0 16px 14px;
   flex: 1;
 }
@@ -331,23 +332,23 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .welcome-hero {
   position: relative;
   display: block;
-  width: min(100%, 390px);
-  margin: calc(var(--desktop-chat-header-height) + 28px) 0 0;
+  width: min(100%, 380px);
+  margin: calc(var(--desktop-chat-header-height) + 36px) 0 0;
   text-align: left;
 }
 .welcome-card {
   max-width: 100%;
-  padding: 16px 88px 18px 16px;
+  padding: 12px 78px 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 14px;
   background: var(--message-surface);
 }
-.welcome-hero h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
-.welcome-hero p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.welcome-hero h2 { margin: 0 0 4px; font-size: 13px; font-weight: 550; letter-spacing: -.01em; }
+.welcome-hero p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .welcome-companion {
   position: absolute;
-  top: -46px;
-  right: -18px;
+  top: -52px;
+  right: -6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -358,11 +359,11 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   margin-top: -6px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--workspace-surface) 88%, white);
+  background: #ffffffd0;
   font-weight: 550;
   font-size: 13px;
 }
-.welcome-companion .desktop-presence { margin-top: 2px; font-size: 11px; color: var(--muted); }
+.welcome-companion .desktop-presence { display: none; }
 .desktop-transcript {
   flex: 1;
   min-height: 0;
@@ -385,22 +386,23 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .pending-note { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 11px; }
 .pending-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
-.composer-dock { position: absolute; z-index: 2; right: auto; bottom: 0; left: clamp(40px, 8%, 112px); width: min(488px, calc(100% - 56px)); padding: 0 0 8px; pointer-events: none; }
+.composer-dock { position: absolute; z-index: 2; right: 16px; bottom: 0; left: 16px; width: auto; padding: 0 0 8px; pointer-events: none; }
 .composer-dock > * { pointer-events: auto; }
 .composer {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--composer-surface) 78%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--composer-surface) 70%, transparent);
   box-shadow: 0 8px 36px -12px #07171a55;
   backdrop-filter: blur(22px);
 }
 .composer > .work-glass-underlay { position: absolute; inset: 0; pointer-events: none; opacity: .16; }
-.composer textarea { display: block; width: 100%; min-height: 44px; max-height: 150px; position: relative; resize: none; overflow-y: auto; padding: 12px 14px 4px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; line-height: 1.5; }
+.composer textarea { display: block; width: 100%; min-height: 36px; max-height: 150px; position: relative; resize: none; overflow-y: auto; padding: 10px 14px 2px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; line-height: 1.45; }
 .composer textarea::placeholder { color: var(--muted); }
-.composer-bottom { display: flex; align-items: center; justify-content: space-between; min-height: 36px; position: relative; padding: 0 8px 8px; }
-.composer-bottom button { width: 29px; height: 29px; border: 0; border-radius: 50%; background: var(--accent); color: white; font-size: 18px; line-height: 1; }
+.composer-bottom { display: flex; align-items: center; justify-content: space-between; min-height: 34px; position: relative; padding: 0 8px 8px; }
+.composer-bottom button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #c5c8c4; color: #4d5856; font-size: 16px; line-height: 1; }
+.composer-bottom button:not(:disabled):not(.composer-plus) { background: var(--accent); color: white; }
 .composer-plus { background: var(--control-surface) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; font-size: 18px; }
 .composer-bottom button:disabled { opacity: .42; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--ink) 42%, transparent); }

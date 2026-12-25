@@ -382,7 +382,7 @@ export function App() {
                   <span className="desktop-presence" role="status">{presence}</span>
                 </div>
               </div>}
-              <button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
+              {active && <button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>}
             </header>
             <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
@@ -393,7 +393,7 @@ export function App() {
                   <p>Tell Decepticon about an authorized engagement. Your first message creates local work.</p>
                 </div>
                 <div className="welcome-companion">
-                  <AgentAvatar definition={companion} color="#8d7460" size={118} label="Decepticon" still />
+                  <AgentAvatar definition={companion} color="#8d7460" size={104} label="Decepticon" still />
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence" role="status">{presence}</span>
                 </div>
