@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+from email.message import Message
 from io import BytesIO
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 
@@ -62,3 +64,83 @@ def test_bootstrap_rejects_corrupt_existing_bundle_without_network(
 
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         ensure_stix_bundle(destination, expected_sha256="0" * 64)
+
+
+def _http_error(code: int, reason: str) -> HTTPError:
+    return HTTPError(
+        "https://example.test/stix",
+        code,
+        reason,
+        hdrs=Message(),
+        fp=BytesIO(b""),
+    )
+
+
+def test_bootstrap_retries_transient_http_503_then_installs_verified_bundle(
+    tmp_path: Path, monkeypatch
+) -> None:
+    payload = b'{"type":"bundle"}'
+    expected = hashlib.sha256(payload).hexdigest()
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    def opener(url: str, timeout: int) -> _Response:
+        calls.append(url)
+        assert timeout == 30
+        if len(calls) == 1:
+            raise _http_error(503, "Backend.max_conn reached")
+        return _Response(payload)
+
+    monkeypatch.setattr("decepticon.skillogy.builder.stix_bootstrap.urlopen", opener)
+    monkeypatch.setattr("time.sleep", lambda seconds: sleeps.append(seconds))
+    destination = tmp_path / "enterprise.json"
+
+    assert (
+        ensure_stix_bundle(destination, url="https://example.test/stix", expected_sha256=expected)
+        == destination
+    )
+    assert destination.read_bytes() == payload
+    assert calls == ["https://example.test/stix", "https://example.test/stix"]
+    assert sleeps == [1.0]
+
+
+def test_bootstrap_does_not_retry_permanent_http_404(tmp_path: Path, monkeypatch) -> None:
+    calls: list[str] = []
+
+    def opener(url: str, timeout: int) -> _Response:
+        calls.append(url)
+        raise _http_error(404, "Not Found")
+
+    monkeypatch.setattr("decepticon.skillogy.builder.stix_bootstrap.urlopen", opener)
+
+    def fail_sleep(_seconds: float) -> None:
+        raise AssertionError("404 must not sleep")
+
+    monkeypatch.setattr("time.sleep", fail_sleep)
+    destination = tmp_path / "enterprise.json"
+
+    with pytest.raises(HTTPError, match="404"):
+        ensure_stix_bundle(destination, url="https://example.test/stix", expected_sha256="0" * 64)
+    assert calls == ["https://example.test/stix"]
+    assert not destination.exists()
+    assert list(tmp_path.glob(".enterprise.json.*")) == []
+
+
+def test_bootstrap_gives_up_after_repeated_http_503(tmp_path: Path, monkeypatch) -> None:
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    def opener(url: str, timeout: int) -> _Response:
+        calls.append(url)
+        raise _http_error(503, "Backend.max_conn reached")
+
+    monkeypatch.setattr("decepticon.skillogy.builder.stix_bootstrap.urlopen", opener)
+    monkeypatch.setattr("time.sleep", lambda seconds: sleeps.append(seconds))
+    destination = tmp_path / "enterprise.json"
+
+    with pytest.raises(HTTPError, match="503"):
+        ensure_stix_bundle(destination, url="https://example.test/stix", expected_sha256="0" * 64)
+    assert calls == ["https://example.test/stix"] * 4
+    assert sleeps == [1.0, 2.0, 4.0]
+    assert not destination.exists()
+    assert list(tmp_path.glob(".enterprise.json.*")) == []
