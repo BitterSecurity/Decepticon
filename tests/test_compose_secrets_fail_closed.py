@@ -149,6 +149,31 @@ def test_bhce_admin_legacy_guard(password: str, expected: int) -> None:
     assert password not in result.stdout + result.stderr
 
 
+def test_postgres_init_receives_bhce_admin_password() -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+    env = os.environ.copy()
+    for key in REQUIRED_SECRETS:
+        env[key] = "render-only-test-value"
+    result = subprocess.run(
+        ["docker", "compose", "config", "--format", "json"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    postgres = json.loads(result.stdout)["services"]["postgres"]
+    assert postgres["environment"]["BHCE_DEFAULT_ADMIN_PASSWORD"] == "render-only-test-value"
+    init_mounts = [
+        mount["source"]
+        for mount in postgres["volumes"]
+        if str(mount.get("target", "")).endswith("docker-entrypoint-initdb.d")
+        or "postgres-init" in str(mount.get("source", ""))
+    ]
+    assert init_mounts, "postgres must mount the init scripts that run the admin guard"
+
+
 def test_bhce_sidecar_invokes_admin_guard() -> None:
     if shutil.which("docker") is None:
         pytest.skip("Docker Compose CLI is unavailable")

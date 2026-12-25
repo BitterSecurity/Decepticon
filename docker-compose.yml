@@ -84,6 +84,9 @@ services:
       # boot of a fresh volume; the bhce-postgres-init sidecar repairs the
       # role password to the same value on every `ad` start.
       BHCE_POSTGRES_PASSWORD: ${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
+      # reject-legacy-bhce-admin.sh runs from docker-entrypoint-initdb.d on
+      # first boot and fails closed when this value is absent.
+      BHCE_DEFAULT_ADMIN_PASSWORD: ${BHCE_DEFAULT_ADMIN_PASSWORD:?BHCE_DEFAULT_ADMIN_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       # Keep shared_buffers small — Decepticon stores only LiteLLM spend
       # logs here; the working set fits in 32MB.
       # Default (128MB) wastes RAM in this context. work_mem is lowered
