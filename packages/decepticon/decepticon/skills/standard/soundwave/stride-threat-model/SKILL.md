@@ -6,13 +6,6 @@ metadata:
     version: 1
   subdomain: planning
   when_to_use: "STRIDE, threat model, threat modeling, trust boundary, system decomposition, per-element threats, security architecture review"
-  mitre_attack:
-    - T1190
-    - T1078
-    - T1566
-    - T1539
-    - T1499
-    - T1110.004
   tags: stride, threat-modeling, planning, trust-boundaries
   upstream_ref: "Soundwave planning — STRIDE per-element threat model"
 ---
@@ -82,17 +75,25 @@ When the RoE and the architecture disagree, ask the operator through
 `ask_user_question` instead of assuming authorization. A skill never grants
 scope or approval.
 
-### Step 5: Output
+### Step 5: Output into CONOPS
 
-Write the result to `plan/threat-model.md` (or return it inline). Include:
+Write the threat model into `plan/conops.json` — the Soundwave WORKFLOW
+contract keeps the threat model inside CONOPS, which downstream agents
+read; a separate Markdown file is invisible to them. Preserve existing
+CONOPS fields and update only:
 
-- System elements and trust boundaries.
-- The STRIDE table with concrete threats.
-- Threats marked `unknown` where evidence is missing.
-- Open questions for the operator.
+- `threat_actors`: one entry per threat actor your analysis identifies
+  (name/archetype, sophistication, motivation), carrying its candidate
+  ATT&CK techniques as entry properties (`initial_access` for the access
+  technique, `ttps` for the rest). Techniques live on the entries, not in
+  this skill's frontmatter — skill-level `IMPLEMENTS` edges would pollute
+  retrieval for every engagement.
+- `attack_narrative`: the per-element threats (element, trust boundary,
+  STRIDE category, concrete threat, candidate technique, verification
+  idea, evidence source or `unknown`) summarized in story form.
 
-Do not invent assets, endpoints, or evidence. If an input is missing, write
-`unknown` and ask.
+Do not create `plan/threat-model.md`. Do not invent assets, endpoints, or
+evidence. If an input is missing, mark the threat `unknown` and ask.
 
 ## Worked Example: Customer Login Flow
 
@@ -104,7 +105,7 @@ Trust boundaries: internet/DMZ before web app; app/session store inside DMZ.
 |---|---|---|---|---|
 | Browser -> web app | Spoofing | Credential stuffing with leaked passwords | T1110.004 | Check rate limit and MFA policy |
 | Web app | Tampering | Mass-assignment changes account role on profile update | T1190 | Review input binding and role checks |
-| Auth service | Repudiation | Login failures not logged with source identity | T1078 | Inspect audit log fields |
+| Auth service | Repudiation | Login failures not logged with source identity | — | Inspect audit log fields |
 | Session store | Information disclosure | Session tokens stored unencrypted at rest | T1539 | Check store configuration |
 | Login flow | Denial of service | Unbounded password hash queue | T1499 | Check worker queue limits |
 | Web app | Elevation of privilege | Admin route trusts client-supplied role header | T1078 | Test with a non-admin session in scope |
