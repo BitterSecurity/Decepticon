@@ -58,4 +58,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # caps the in-memory queue at 1 concurrent run and serialises any batch
 # bigger than 1. Without this override our benchmark batches with
 # `--parallel 5` queue 4 runs behind a single worker.
-CMD ["langgraph", "dev", "--host", "0.0.0.0", "--port", "2024", "--no-browser", "--n-jobs-per-worker", "10"]
+CMD ["langgraph", "dev", "--host", "0.0.0.0", "--port", "2024", "--no-browser", "--no-reload", "--n-jobs-per-worker", "10"]

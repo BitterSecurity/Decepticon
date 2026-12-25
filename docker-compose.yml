@@ -437,6 +437,9 @@ services:
     # Note: $$ escapes compose interpolation so the literal $LANGGRAPH_STRICT_ASYNC
     # reaches the shell — the env var is set on the container via env_file:.env,
     # and the if/else decision happens at container start, not at compose render.
+    # The shipped command pins --no-reload so watchfiles cannot restart the
+    # server when a .py file under /app changes mid-stream (#1809).
+    # Development stacks set DECEPTICON_LANGGRAPH_RELOAD=1 to restore reload.
     command:
       - sh
       - -c
@@ -451,10 +454,12 @@ services:
           printf '%s' "$$graphs" | python /app/scripts/render_langgraph_runtime_config.py --require-graph autobot --output /app/langgraph.runtime.json || exit 1;
           set -- --config /app/langgraph.runtime.json;
         fi;
+        reload_flag="--no-reload";
+        if [ "$${DECEPTICON_LANGGRAPH_RELOAD:-0}" = "1" ]; then reload_flag=""; fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
-          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10 --allow-blocking;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser $$reload_flag --n-jobs-per-worker 10 --allow-blocking;
         else
-          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10;
+          exec langgraph dev "$$@" --host 0.0.0.0 --port 2024 --no-browser $$reload_flag --n-jobs-per-worker 10;
         fi
     build:
       context: .

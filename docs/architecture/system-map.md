@@ -348,8 +348,10 @@ Python checkpoints it inspected; A4 owns the later support table.
 - This revision did not re-run the Stage 0 five-trial product baseline or
   a new A0 idle sample. Those records remain the live measurement
   evidence.
-- Default `langgraph` still starts `langgraph dev`. Issue 1809 remains a
-  product defect on that path; this map does not change it.
+- Default `langgraph` still starts `langgraph dev`. The shipped image CMD
+  and compose command pin `--no-reload` so a `.py` write under `/app`
+  cannot restart the server mid-stream (#1809). Development stacks restore
+  reload with `DECEPTICON_LANGGRAPH_RELOAD=1`.
 - Desktop Work and CLI threads are still separate identities.
 - Quantum Compose is opt-in. The launcher default does not select it.
 - Native Windows desktop packaging is outside this Ubuntu map PR.
