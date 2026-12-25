@@ -188,3 +188,8 @@ def test_stride_skill_writes_threat_model_into_conops() -> None:
         attack_narrative="Browser -> web app (Spoofing): credential stuffing.",
     )
     assert conops.threat_actors[0].initial_access == ["T1110.004"]
+    repudiation_rows = [line for line in text.splitlines() if "| Repudiation |" in line]
+    assert repudiation_rows
+    assert all("T1078" not in line for line in repudiation_rows)
+    assert any("| Spoofing |" in line and "T1078" in line for line in text.splitlines())
+    assert any("Elevation of privilege" in line and "T1078" in line for line in text.splitlines())

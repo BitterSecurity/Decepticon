@@ -104,6 +104,7 @@ Trust boundaries: internet/DMZ before web app; app/session store inside DMZ.
 | Element | Category | Threat | Technique | Verification |
 |---|---|---|---|---|
 | Browser -> web app | Spoofing | Credential stuffing with leaked passwords | T1110.004 | Check rate limit and MFA policy |
+| Browser -> web app | Spoofing | Session reuse with a stolen valid account | T1078 | Confirm MFA and session binding in scope |
 | Web app | Tampering | Mass-assignment changes account role on profile update | T1190 | Review input binding and role checks |
 | Auth service | Repudiation | Login failures not logged with source identity | — | Inspect audit log fields |
 | Session store | Information disclosure | Session tokens stored unencrypted at rest | T1539 | Check store configuration |
