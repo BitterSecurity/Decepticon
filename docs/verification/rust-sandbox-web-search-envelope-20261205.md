@@ -12,7 +12,7 @@ Two shapes were considered. A pure envelope function accepting an already fetche
 
 - Python 3.13 `packages/decepticon/tests/unit/sandbox_web/test_main.py` passed **8/8**. Direct source recordings covered unknown provider, one DuckDuckGo hit, valid empty results, failed fetch, and a provider name containing a quote; Python `repr()` probes covered nonprintable Unicode. Unknown provider made zero fetch calls; accepted requests carried `device_class=desktop`, `scope_check=None`, `enable_phase0=False`, timeout 7, max attempts 3, and Playwright disabled.
 - Six Rust integration tests compare those results and the typed callback request. `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --test search_envelope -q` passed **6/6**. The all-target crate suite passed **96/96** after review corrections.
-- `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` passed. Cargo tests and Clippy used `/home/catow/.local/bin/with-build-slot` and the existing shared target. C: retained about 2.4 GiB free; no fresh build target or Docker image was created.
+- `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` passed. Cargo tests and Clippy used `$HOME/.local/bin/with-build-slot` and the existing shared target. C: retained about 2.4 GiB free; no fresh build target or Docker image was created.
 
 ## Public-web restack, 2026-12-06
 

@@ -23,7 +23,7 @@ moved focus to its close button, and showed saved-state guidance. Escape closed
 it and returned focus to the trigger. The rail collapsed and the toolbar
 control changed to **Expand sidebar**. Browser preview uses tab-local data;
 these checks do not exercise Tauri or the native Work service. Screenshots are
-`C:\Users\catow\Pictures\Screenshots\decepticon-pr1629-manul-saas-lake-work-1120-20261218.png`
+`C:\Users\<user>\Pictures\Screenshots\decepticon-pr1629-manul-saas-lake-work-1120-20261218.png`
 and `decepticon-pr1629-manul-saas-lake-details-1120-20261218.png` in the same
 directory. Review copies are [the saved Work screen](screenshots/desktop-native-manul-lake-work-20261218.png)
 and [the details screen](screenshots/desktop-native-manul-lake-details-20261218.png).
@@ -47,7 +47,7 @@ an interactive Windows desktop check.
 - `cargo +1.100 metadata --manifest-path
   clients/desktop/src-tauri/Cargo.toml --locked --offline --format-version 1
   --no-deps --filter-platform x86_64-pc-windows-msvc`: passed.
-- `bash /home/catow/.local/bin/with-build-slot npm --prefix clients/desktop
+- `bash $HOME/.local/bin/with-build-slot npm --prefix clients/desktop
   run build`: deferred with exit 75 before build. Windows C: had 1.5 GiB free
   against the coordinator's 5 GiB gate; WSL had 758.7 GiB free.
 

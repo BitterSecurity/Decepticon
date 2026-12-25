@@ -8,7 +8,7 @@ This port starts from remote `main` at `1de0738a200c84faedb4b9333147bcadd0d837a1
 | `python3 -m pytest -q` on five affected `tests/test_compose_*.py` files | 18 passed, one host pytest configuration warning. The network test renders Compose with all listed profiles and fixture secrets. |
 | `env -i PATH="$PATH" HOME="$HOME" docker compose -f docker-compose.yml config --quiet` | Exit 1 before rendering: `LITELLM_MASTER_KEY` is required. No secret value was printed. |
 | `git diff --check` | Passed after applying the old source diff to current main. |
-| `bash /home/catow/.local/bin/with-build-slot docker compose -f docker-compose.yml --profile openshell build openshell-gateway` | Exit 75 before build: Windows C: 4.1 GiB free, below the 5 GiB floor; WSL 753.7 GiB free, above its 20 GiB floor. |
+| `bash $HOME/.local/bin/with-build-slot docker compose -f docker-compose.yml --profile openshell build openshell-gateway` | Exit 75 before build: Windows C: 4.1 GiB free, below the 5 GiB floor; WSL 753.7 GiB free, above its 20 GiB floor. |
 
 The Python OpenShell backend test could not run in the host interpreter because `deepagents` is absent. An existing local venv was reused with `PYTHONPATH` pointing to this worktree; import paths confirmed this worktree's `decepticon` and `decepticon_sandbox` modules, but the test skipped because the `openshell` SDK is absent. This is no Python test pass. No new venv or package cache was installed during C: pressure.
 

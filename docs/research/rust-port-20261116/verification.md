@@ -83,8 +83,7 @@ live test or every OS backend.
 
 ```bash
 npm ci --no-audit --no-fund
-bash /home/catow/.local/bin/with-build-slot \
-  npm run build --workspace=@decepticon/streaming
+npm run build --workspace=@decepticon/streaming
 npm run test --workspace=@decepticon/cli -- --maxWorkers=4
 ```
 

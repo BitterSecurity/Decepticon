@@ -11,7 +11,7 @@ Source: `feat/chat-intake-cli-current`, based on remote `main` at `d74ef5719ff6d
 | `npm --workspace @decepticon/cli test` | 334 tests passed across 42 files. Intake selection, first send, restore, resume, missing graph, and request metadata are covered. |
 | `npm --workspace @decepticon/cli run typecheck` | Exit 0. |
 | `git diff --check` | Exit 0. |
-| `bash /home/catow/.local/bin/with-build-slot npm --workspace @decepticon/cli run build` | Deferred before compilation, exit 75. Windows C: had 4.8 GiB free against the 5 GiB floor; WSL had 755.8 GiB free against the 20 GiB floor. No production CLI artifact is claimed. |
+| `bash $HOME/.local/bin/with-build-slot npm --workspace @decepticon/cli run build` | Deferred before compilation, exit 75. Windows C: had 4.8 GiB free against the 5 GiB floor; WSL had 755.8 GiB free against the 20 GiB floor. No production CLI artifact is claimed. |
 
 The first test and typecheck attempt failed because the fresh worktree did not yet contain the shared streaming package's generated `dist` files. Building that workspace package resolved the imports, and the full CLI suite and typecheck then passed. The passing tests use a mock assistant catalog and local HTTP fixtures. A live CLI-to-Rust-server conversation and native desktop flow remain unmeasured; this PR does not claim those integrations.
 

@@ -31,7 +31,7 @@
       "-m",
       "not slow",
       "-q",
-      "--junitxml=/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-qualified-full-tests.xml"
+      "--junitxml=$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-qualified-full-tests.xml"
     ]
   },
   "installed_candidate": {
@@ -53,11 +53,11 @@
           "pip",
           "install",
           "--python",
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
           "--no-deps",
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-final-wheels/decepticon-0.0.0-py3-none-any.whl",
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-final-wheels/decepticon_core-0.0.0-py3-none-any.whl",
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-final-wheels/decepticon_sdk-0.0.0-py3-none-any.whl"
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-final-wheels/decepticon-0.0.0-py3-none-any.whl",
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-final-wheels/decepticon_core-0.0.0-py3-none-any.whl",
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-final-wheels/decepticon_sdk-0.0.0-py3-none-any.whl"
         ],
         "exit_code": 0,
         "seconds": 0.018
@@ -65,7 +65,7 @@
       {
         "name": "oss-openshell-installed-origin",
         "command": [
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
           "-c",
           "import decepticon,pathlib,json; from decepticon.backends import openshell_local; p=pathlib.Path(openshell_local.__file__).resolve(); assert 'oss-openshell-installed-venv' in str(p); assert 'site-packages' in str(p); print(json.dumps({'installed_module':str(p)}))"
         ],
@@ -75,14 +75,14 @@
       {
         "name": "oss-openshell-installed-contracts",
         "command": [
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-venv/bin/python",
           "-m",
           "pytest",
           "-q",
           "-o",
           "asyncio_mode=auto",
-          "/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-tests",
-          "--junitxml=/home/catow/GIT/decepticon-pr-review-20261101/oss-openshell-installed-contracts.xml"
+          "$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-tests",
+          "--junitxml=$HOME/GIT/decepticon-pr-review-20261101/oss-openshell-installed-contracts.xml"
         ],
         "exit_code": 0,
         "seconds": 7.672
@@ -101,7 +101,7 @@
     "canonical_all_package_sdist_and_wheels_exit": 0,
     "initial_including_shared_slot_wait_seconds": 199.494,
     "final_source": "c61e132139dc388a4116cf08e1a9f762bc143210",
-    "coordinator": "/home/catow/.local/bin/with-build-slot"
+    "coordinator": "$HOME/.local/bin/with-build-slot"
   },
   "supported_original_policy_byte_parity_cases": 8,
   "ruff": {

@@ -15,7 +15,7 @@ The active Python classifier already rejects `http://127.0.0.1/` under the combi
 - `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets` passed **98/98** (test groups: 41, 6, 4, 5, 3, 1, 5, 6, 1, 3, 3, 6, 5 and 9).
 - `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed. `cargo +1.100 fmt --all -- --check` and `git diff --check` passed.
 
-Cargo tests and Clippy used `/home/catow/.local/bin/with-build-slot` and the available libclang bundle. No live network request or Docker build was needed for this environment-default fix.
+Cargo tests and Clippy used `$HOME/.local/bin/with-build-slot` and the available libclang bundle. No live network request or Docker build was needed for this environment-default fix.
 
 ## Limits
 

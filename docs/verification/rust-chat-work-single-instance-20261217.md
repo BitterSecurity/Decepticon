@@ -16,9 +16,9 @@ approve RoE, run an agent, or create an OpenShell sandbox.
 | `cargo fmt --all -- --check` and `git diff --check` | Passed. |
 
 The native target was
-`C:\Users\catow\AppData\Local\decepticon-quantum-target`. The retained test
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target`. The retained test
 artifact was
-`C:\Users\catow\AppData\Local\decepticon-quantum-target\debug\build\decepticon-quantum-runtime\a794f11ee3fd1476\out\work_server_singleton-a794f11ee3fd1476.exe`.
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target\debug\build\decepticon-quantum-runtime\a794f11ee3fd1476\out\work_server_singleton-a794f11ee3fd1476.exe`.
 
 The lock coordinates participating servers. A Unix process with the same user
 authority can unlink and replace the lock file, creating a different inode.
