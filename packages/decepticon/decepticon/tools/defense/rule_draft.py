@@ -22,7 +22,7 @@ from typing import Any
 import yaml
 from langchain_core.tools import tool
 
-from decepticon.tools.defense._verification import derive_verification
+from decepticon.tools.defense._verification import defense_eligible, derive_verification
 from decepticon.tools.research._state import _json, _load
 from decepticon_core.types.kg import EdgeKind, KnowledgeGraph, Node, NodeKind, Severity
 
@@ -272,8 +272,7 @@ def build_rule_draft(
     # verifier verdict, or PoC validated=True with output_hash lineage.
     # A bare agent-written verification_status graph prop never suffices.
     verification = derive_verification(graph, finding, workspace=workspace)
-    poc_eligible = verification["poc_validated"] is True and verification["poc_lineage"]
-    if verification["canonical_status"] != "verified" and not poc_eligible:
+    if not defense_eligible(verification):
         return {
             "error": "cannot_draft",
             "status": "cannot_draft",

@@ -306,6 +306,46 @@ def test_persist_result_shaped_fixture_drafts_via_poc_lineage() -> None:
     assert result["rule"]["tags"] == ["attack.t1059.001"]
 
 
+def test_canonical_false_positive_blocks_poc_eligible_draft(tmp_path) -> None:
+    findings = tmp_path / "findings"
+    findings.mkdir(parents=True)
+    (findings / "FIND-001.md").write_text(
+        "---\nid: FIND-001\nverification_status: false_positive\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+    graph, finding = _indicators_finding(key="FIND-001")
+
+    matched = build_rule_draft(graph, finding.id, workspace=tmp_path)
+    assert matched["status"] == "cannot_draft"
+
+    persist_graph = KnowledgeGraph()
+    vuln = Node.make(
+        NodeKind.VULNERABILITY,
+        "PowerShell download cradle",
+        validated=True,
+        output_hash="cafe01",
+        technique_id="T1059.001",
+        severity="high",
+        indicators={"CommandLine|contains": "Invoke-WebRequest"},
+    )
+    persist = Node.make(
+        NodeKind.FINDING,
+        "validated: PowerShell download cradle",
+        key="finding::cafe01",
+        validated=True,
+        vuln_id=vuln.id,
+        summary="PoC confirmed the download cradle.",
+        stdout_excerpt="downloaded payload",
+    )
+    persist_graph.upsert_node(vuln)
+    persist_graph.upsert_node(persist)
+    persist_graph.upsert_edge(Edge.make(persist.id, vuln.id, EdgeKind.VALIDATES))
+    persist_graph.upsert_edge(Edge.make(persist.id, vuln.id, EdgeKind.MAPS_TO))
+
+    persist_result = build_rule_draft(persist_graph, persist.id, workspace=tmp_path)
+    assert persist_result["status"] == "cannot_draft"
+
+
 def test_canonical_verdict_file_makes_finding_eligible(tmp_path) -> None:
     findings = tmp_path / "findings"
     findings.mkdir(parents=True)

@@ -15,6 +15,10 @@ rule drafting:
 A bare ``verification_status`` graph prop is deliberately ignored: graph
 props can be written by any agent through ``kg_record``, bypassing the
 finding verifier.
+
+``_persist_result`` keys FINDING nodes as ``finding::{output_hash}``.
+Canonical files and retests use ``FIND-*`` ids, so lookup resolves that
+graph key through the workspace before reading a verdict.
 """
 
 from __future__ import annotations
@@ -28,13 +32,29 @@ from decepticon_core.types.kg import EdgeKind, KnowledgeGraph, Node, NodeKind
 CANONICAL_STATUSES = frozenset({"verified", "false_positive", "unverified"})
 
 
-def canonical_finding_id(finding: Node) -> str:
-    """Canonical finding identifier used by finding files and retests."""
+def _prop_text(finding: Node, key: str) -> str:
+    value = finding.props.get(key)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _graph_canonical_hint(finding: Node) -> str:
     for key in ("finding_id", "key"):
-        value = finding.props.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+        text = _prop_text(finding, key)
+        if text:
+            return text
     return str(finding.id)
+
+
+def _lookup_tokens(finding: Node) -> set[str]:
+    tokens = {str(finding.id)}
+    for key in ("finding_id", "key", "output_hash", "vuln_id"):
+        text = _prop_text(finding, key)
+        if not text:
+            continue
+        tokens.add(text)
+        if text.startswith("finding::") and len(text) > len("finding::"):
+            tokens.add(text.split("::", 1)[1])
+    return {token for token in tokens if len(token) >= 4}
 
 
 def _workspace_or_none(workspace: Path | None) -> Path | None:
@@ -46,6 +66,84 @@ def _workspace_or_none(workspace: Path | None) -> Path | None:
         return current_run_workspace()
     except Exception:  # noqa: BLE001 — no bound workspace: canonical lookup unavailable
         return None
+
+
+def _finding_records(workspace: Path) -> list[tuple[str, str]]:
+    findings_dir = workspace / "findings"
+    if not findings_dir.is_dir():
+        return []
+    try:
+        from decepticon.skill_audit.frontmatter import parse_frontmatter
+    except Exception:  # noqa: BLE001
+        return []
+    records: list[tuple[str, str]] = []
+    for path in sorted(findings_dir.glob("FIND-*.md")):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+            frontmatter, body = parse_frontmatter(text)
+        except Exception:  # noqa: BLE001 — malformed file: skip
+            continue
+        finding_id = str(frontmatter.get("id", "")).strip() or path.stem
+        records.append((finding_id, f"{json.dumps(frontmatter, default=str)}\n{body}"))
+    return records
+
+
+def _registry_finding_ids(workspace: Path, tokens: set[str]) -> list[str]:
+    registry_path = workspace / "plan" / "artifact-registry.json"
+    if not registry_path.is_file():
+        return []
+    try:
+        data = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    artifacts = data.get("artifacts") if isinstance(data, dict) else None
+    if not isinstance(artifacts, dict):
+        return []
+    matched: list[str] = []
+    for artifact in artifacts.values():
+        if not isinstance(artifact, dict):
+            continue
+        draft = artifact.get("draft") or {}
+        number = artifact.get("number")
+        candidates = {
+            str(draft.get("slug", "")),
+            f"FIND-{number:03d}" if isinstance(number, int) else "",
+            *[str(alias) for alias in artifact.get("aliases") or []],
+        }
+        metadata = draft.get("metadata") if isinstance(draft, dict) else None
+        blob = json.dumps(artifact, default=str)
+        if tokens & {item for item in candidates if item} or any(token in blob for token in tokens):
+            if isinstance(number, int):
+                matched.append(f"FIND-{number:03d}")
+            elif isinstance(metadata, dict) and str(metadata.get("id", "")).startswith("FIND-"):
+                matched.append(str(metadata.get("id")).strip())
+    return matched
+
+
+def canonical_finding_id(finding: Node, workspace: Path | None = None) -> str:
+    """Canonical finding identifier used by finding files and retests."""
+    hint = _graph_canonical_hint(finding)
+    if hint.startswith("FIND-"):
+        return hint
+    resolved = _workspace_or_none(workspace)
+    if resolved is None:
+        return hint
+    tokens = _lookup_tokens(finding)
+    matched = [
+        finding_id
+        for finding_id, blob in _finding_records(resolved)
+        if finding_id in tokens or any(token in blob for token in tokens)
+    ]
+    matched.extend(_registry_finding_ids(resolved, tokens))
+    unique = list(dict.fromkeys(matched))
+    if len(unique) == 1:
+        return unique[0]
+    records = _finding_records(resolved)
+    if not unique and len(records) == 1:
+        return records[0][0]
+    return hint
 
 
 def _verdict_from_finding_file(workspace: Path, canonical_id: str) -> str | None:
@@ -138,13 +236,13 @@ def derive_verification(
 ) -> dict[str, Any]:
     """Derive verification state from canonical + PoC sources.
 
-    Returns ``canonical_status`` (``verified``/``false_positive``/
-    ``unverified``/``None``), ``poc_validated``, ``poc_lineage``,
-    ``status`` (canonical or ``"unknown"``) and ``source``
-    (``"canonical"``/``"poc"``/``"none"``).
+    Returns ``canonical_id``, ``canonical_status`` (``verified``/
+    ``false_positive``/``unverified``/``None``), ``poc_validated``,
+    ``poc_lineage``, ``status`` (canonical or ``"unknown"``) and
+    ``source`` (``"canonical"``/``"poc"``/``"none"``).
     """
-    canonical_id = canonical_finding_id(finding)
     resolved = _workspace_or_none(workspace)
+    canonical_id = canonical_finding_id(finding, workspace=resolved)
     canonical: str | None = None
     if resolved is not None:
         canonical = _verdict_from_finding_file(resolved, canonical_id) or _verdict_from_registry(
@@ -165,3 +263,16 @@ def derive_verification(
         "status": canonical or "unknown",
         "source": source,
     }
+
+
+def defense_eligible(verification: dict[str, Any]) -> bool:
+    """True when a finding may drive a brief retest identity or a Sigma draft.
+
+    A present canonical verdict wins: only ``verified`` is eligible.
+    With no canonical verdict, PoC ``validated`` plus ``output_hash``
+    lineage is enough. A bare graph ``verification_status`` never is.
+    """
+    canonical = verification.get("canonical_status")
+    if canonical is not None:
+        return canonical == "verified"
+    return verification.get("poc_validated") is True and bool(verification.get("poc_lineage"))
