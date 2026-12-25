@@ -343,9 +343,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-chat-pane:has(.preview-notice) { --desktop-chat-header-height: 228px; }
 .desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice) { --desktop-chat-header-height: 188px; }
 .desktop-chat-pane:has(.welcome-card),
-.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 214px; }
+.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 248px; }
 .desktop-chat-pane:has(.preview-notice):has(.welcome-card),
-.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 242px; }
+.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 276px; }
 .desktop-bar {
   position: absolute;
   z-index: 1;
@@ -372,7 +372,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-identity:has(.welcome-card) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: start;
   width: min(548px, calc(100% - 48px));
 }
 .identity-mascot { position: relative; display: grid; justify-items: center; }
@@ -380,12 +380,13 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
+  z-index: 3;
 }
 .identity-back {
   position: absolute;
   z-index: 4;
-  top: 42px;
-  left: -18px;
+  top: 58px;
+  left: -28px;
   width: 26px;
   height: 26px;
   border: 1px solid #ffffff88;
@@ -409,9 +410,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   filter: drop-shadow(0 10px 16px #0000002e);
 }
 .desktop-identity:has(.welcome-card) .companion-avatar {
-  width: 148px;
-  height: 148px;
-  margin: 0 -4px -16px 0;
+  width: 132px;
+  height: 132px;
+  margin: 0 8px -28px 0;
 }
 .welcome-card {
   position: relative;
@@ -430,11 +431,11 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 }
 .desktop-identity:has(.welcome-card) .welcome-card {
   grid-column: 1 / -1;
-  grid-row: 1;
+  grid-row: 2;
   width: 100%;
   max-width: 100%;
-  margin: 32px 0 0;
-  padding: 14px 102px 14px 18px;
+  margin: 0;
+  padding: 16px 18px 22px;
   white-space: normal;
   border-radius: 20px;
 }
@@ -457,11 +458,11 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-identity-labels[data-paw-rest] { margin-top: -16px; }
 .desktop-identity:has(.welcome-card) .desktop-identity-labels {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 3;
   justify-self: center;
-  margin-top: -10px;
+  margin-top: -16px;
 }
-.desktop-identity:has(.welcome-card) .desktop-identity-labels[data-paw-rest] { margin-top: -10px; }
+.desktop-identity:has(.welcome-card) .desktop-identity-labels[data-paw-rest] { margin-top: -16px; }
 .desktop-companion[data-atmosphere=night] .welcome-card {
   background: #2a2a2ad9;
   border-color: #ffffff2e;
