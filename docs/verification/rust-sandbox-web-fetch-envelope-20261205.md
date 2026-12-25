@@ -12,7 +12,7 @@ Two shapes were considered. A single `fetch_envelope` module can own the JSON pr
 
 - Python 3.13 source `test_main.py` passed **8/8**. A direct source probe recorded six boundary cases: short failure, exactly 15,000 Unicode code points, 15,001 code points without a workspace, successful offload, failed-result offload, and a workspace write failure. The source returned the same content lengths, inline lengths, path-key presence and exit codes asserted in Rust.
 - Six Rust integration tests cover both exit statuses, the Unicode boundary, absent or empty workspace, complete-body file content, 12-digit decimal tag truncation and an offload write error. `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --test fetch_envelope -q` passed **6/6** after the empty-workspace correction.
-- The all-target crate suite passed **90/90** after the correction. `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` also passed. Cargo tests and Clippy used `/home/catow/.local/bin/with-build-slot` and the existing shared target with the previously extracted libclang bundle; no fresh build target or Docker image was created.
+- The all-target crate suite passed **90/90** after the correction. `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Rust format and `git diff --check` also passed. Cargo tests and Clippy used `$HOME/.local/bin/with-build-slot` and the existing shared target with the previously extracted libclang bundle; no fresh build target or Docker image was created.
 
 ## Public-web restack, 2026-12-06
 

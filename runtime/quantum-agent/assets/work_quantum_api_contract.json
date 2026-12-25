@@ -1,0 +1,10 @@
+{
+  "quantum_api_contract_version": "0.0.1",
+  "cargo_packages": {
+    "quantum-agent-api": "=0.0.1",
+    "quantum-agent-checkpoint": "=0.0.1",
+    "quantum-agent-checkpoint-sqlite": "=0.0.1",
+    "quantum-agent-harness": "=0.0.3",
+    "quantum-agent-sdk": "=0.0.1"
+  }
+}

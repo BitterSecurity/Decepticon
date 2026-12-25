@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: [CHAGELOG.md]
+    paths: [CHANGELOG.md]
 
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/changelog/sync.py >> "$GITHUB_STEP_SUMMARY"
-          git diff -- CHAGELOG.md > changelog.patch
+          git diff -- CHANGELOG.md > changelog.patch
           if [[ -s changelog.patch ]]; then
             echo 'pending=true' >> "$GITHUB_OUTPUT"
             echo 'Review the patch and regenerate from latest main in one dedicated sync PR.' >> "$GITHUB_STEP_SUMMARY"

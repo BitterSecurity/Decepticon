@@ -421,7 +421,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
 	}
 	if existingEngagement != "" {
-		if err := checkDesktopSandboxMount(strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), choice.WorkspacePath); err != nil {
+		if err := checkDesktopSandboxMount(env, strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), home, existingEngagement, choice.WorkspacePath); err != nil {
 			return err
 		}
 	}

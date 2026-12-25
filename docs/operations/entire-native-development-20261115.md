@@ -208,7 +208,7 @@ proposed tree. JSON/TOML parsing and shell syntax for every generated command
 are rechecked. Automatic public checkpoint pushing, telemetry and Brain egress
 remain disabled; no private SaaS session or transcript is attached/published.
 
-`/home/catow/GIT/decepticon_new` remains the canonical OSS checkout. The separate
-`/home/catow/GIT/entire/Decepticon` is the configured local-tool validation clone;
+The canonical OSS checkout remains the primary clone. The separate
+local-tool validation clone is configured independently;
 this qualification neither moves the canonical repository nor overwrites its
 existing dirty work. No application code, package version or deployment changes.

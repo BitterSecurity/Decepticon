@@ -801,16 +801,19 @@ class ClaudeCodeCustomHandler(CustomLLM):
         else:
             finish_reason = _map_stop_reason(stop_reason)
 
+        choice: dict[str, Any] = {
+            "index": 0,
+            "message": message,
+            "finish_reason": finish_reason,
+        }
+        stop_details = data.get("stop_details")
+        if isinstance(stop_details, dict):
+            choice["provider_specific_fields"] = {"stop_details": stop_details}
+
         response = ModelResponse(
             id=data.get("id", f"chatcmpl-{actual_model}"),
             model=actual_model,
-            choices=[
-                {
-                    "index": 0,
-                    "message": message,
-                    "finish_reason": finish_reason,
-                }
-            ],
+            choices=[choice],
             usage={
                 # ``Usage(**usage)`` maps these top-level Anthropic cache fields
                 # onto ``prompt_tokens_details`` + top-level attrs, so LiteLLM's
@@ -1119,6 +1122,7 @@ class _AnthropicSseAccumulator:
         self._tool_blocks: dict[int, dict[str, Any]] = {}
         self._tool_count = 0
         self._stop_reason = ""
+        self._stop_details: dict[str, Any] | None = None
         self._finished = False
 
     def push(self, line: str) -> list[dict[str, Any]]:
@@ -1166,9 +1170,13 @@ class _AnthropicSseAccumulator:
             return self._on_block_stop(int(event.get("index", 0)))
 
         if kind == "message_delta":
-            stop = (event.get("delta") or {}).get("stop_reason")
+            delta = event.get("delta") or {}
+            stop = delta.get("stop_reason")
             if isinstance(stop, str):
                 self._stop_reason = stop
+            stop_details = delta.get("stop_details")
+            if isinstance(stop_details, dict):
+                self._stop_details = stop_details
             self._absorb_usage(event.get("usage"))
             return []
 
@@ -1250,7 +1258,7 @@ class _AnthropicSseAccumulator:
             finish_reason = "tool_calls"
         else:
             finish_reason = _map_stop_reason(self._stop_reason) if self._stop_reason else "stop"
-        return {
+        chunk: dict[str, Any] = {
             "text": "",
             "is_finished": True,
             "finish_reason": finish_reason,
@@ -1258,6 +1266,9 @@ class _AnthropicSseAccumulator:
             "tool_use": None,
             "usage": self._usage,
         }
+        if self._stop_details is not None:
+            chunk["provider_specific_fields"] = {"stop_details": self._stop_details}
+        return chunk
 
 
 def _anthropic_sse_to_chunks(lines: Iterable[str]) -> Iterator[dict[str, Any]]:
@@ -1274,6 +1285,7 @@ def _map_stop_reason(anthropic_reason: str) -> str:
         "end_turn": "stop",
         "max_tokens": "length",
         "stop_sequence": "stop",
+        "refusal": "content_filter",
     }.get(anthropic_reason, "stop")
 
 

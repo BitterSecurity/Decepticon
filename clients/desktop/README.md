@@ -6,7 +6,7 @@ The native app uses the same absolute `DECEPTICON_HOME` as the CLI and TUI, or `
 
 On Windows, the single-instance callback shows, restores, and focuses the existing `main` window when Decepticon is launched again. The Work host can also attach to a service already owned by CLI or TUI. The Windows double-launch and child-count flow still needs a packaged-app check. The browser preview has separate tab-local behavior.
 
-`npm run typecheck -w clients/desktop` checks the renderer. On Windows, use `scripts/desktop/package-windows.ps1` through the shared build slot. The script builds the current Rust `work_server`, bundles it as a Tauri resource and prints the NSIS artifact directory. Native packaging and the create/reopen flow must pass before this app can be called ready.
+`npm run typecheck -w clients/desktop` checks the renderer. On Windows, run `scripts/desktop/package-windows.ps1`. The script builds the current Rust `work_server`, bundles it as a Tauri resource and prints the NSIS artifact directory. Native packaging and the create/reopen flow must pass before this app can be called ready.
 
 Screen source: Manul `src/desktop/main.tsx`, `workspace-surface.tsx`, `chat-workspace.tsx`, `security-chat.tsx` and `desktop.css` supply the rail, dock, focus and narrow details panel behavior. The glass component retains its MIT notice in `src/glass/LICENSE`. Agent avatar definitions retain the open-bot-avatar MIT notice in `src/assets/avatars/LICENSE.open-bot-avatar`. The daybreak lake photograph comes from Decepticon SaaS with its own [attribution](src/assets/backgrounds/ATTRIBUTION.md). No private SaaS component source is copied.
 

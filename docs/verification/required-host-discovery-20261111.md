@@ -29,7 +29,7 @@ SaaS production candidate environment.
 PYTHONPATH=packages/decepticon-core:packages/decepticon:packages/decepticon-sdk \
 DECEPTICON_SKIP_BOOT=1 DECEPTICON_PLUGINS=__test__ \
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
-/home/catow/GIT/decepticon_new/.venv/bin/python -m pytest \
+$HOME/GIT/decepticon_new/.venv/bin/python -m pytest \
   -c /dev/null -p no:cacheprovider packages/decepticon-core/tests \
   packages/decepticon/tests/unit/agents/test_host_integration_refusal.py -q
 ```

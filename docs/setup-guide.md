@@ -289,6 +289,20 @@ OPENAI_API_KEY=sk-proj-...
 | Alibaba DashScope (Qwen) | `DASHSCOPE_API_KEY` | `sk-...` | [dashscope.console.aliyun.com](https://dashscope.console.aliyun.com) |
 | GitHub Models | `GITHUB_TOKEN` | `github_pat_...` | [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) |
 
+**MiniMax region.** Native `minimax/*` routes default to `https://api.minimax.io/v1`.
+For Mainland China, set `MINIMAX_API_BASE=https://api.minimaxi.com/v1` in the
+LiteLLM service's `.env` after onboarding. Use a `MINIMAX_API_KEY` authorized for
+that endpoint. Omit the trailing slash after `/v1`. Only use a trusted HTTPS
+endpoint because it receives your key and requests. The separate `minimax_plan/*`
+routes still use that key at the international endpoint.
+
+On upgrade, review any existing override and update both the mounted
+`config/litellm.yaml` and the LiteLLM image containing the optional model catalog.
+An explicit route address takes precedence. Recheck the setting after
+`decepticon onboard --reset`, which rewrites `.env`. For a Compose installation,
+recreate the proxy with `docker compose up -d --force-recreate litellm` to load
+environment changes.
+
 If `api.z.ai` rejects the LiteLLM container's egress IP, you can try `ZAI_API_BASE=https://open.bigmodel.cn/api/paas/v4` in the `.env` file used by the LiteLLM service. Set `ZAI_API_KEY` to a key authorized for that endpoint, then restart the container. LiteLLM [documents separate credentials](https://docs.litellm.ai/docs/providers/bigmodel) for its international Z.AI and domestic BigModel platforms, so the same key might not work on both.
 
 Placeholder values (`your-…-here` and friends) never count as

@@ -43,4 +43,45 @@ describe("formatDoctorReport", () => {
     expect(report).toContain("anthropic/claude-opus-4-7");
     expect(report).toContain("budget 70% (estimated spend 0.35 / 0.5 USD)");
   });
+
+  it("renders plugin resolution only when provided", () => {
+    expect(formatDoctorReport(base)).not.toContain("Plugins:");
+
+    const report = formatDoctorReport({
+      ...base,
+      pluginResolution: {
+        source: "local_toml",
+        value: "standard,vendor",
+        enabled: ["standard", "vendor"],
+      },
+    });
+    expect(report).toContain("Plugins:");
+    expect(report).toContain("standard, vendor");
+    expect(report).toContain("source local_toml (standard,vendor)");
+  });
+
+  it("renders the #1801 wildcard sentinel and fail-closed empty allowlist", () => {
+    const wildcard = formatDoctorReport({
+      ...base,
+      pluginResolution: { source: "env", value: "*", enabled: ["*"] },
+    });
+    expect(wildcard).toContain("all bundles (wildcard)");
+
+    const empty = formatDoctorReport({
+      ...base,
+      pluginResolution: { source: "env", value: ",", enabled: [] },
+    });
+    expect(empty).toContain("none (empty allowlist)");
+    expect(empty).not.toContain("all bundles (wildcard)");
+  });
+
+  it("names the winning tier when the default applies", () => {
+    const report = formatDoctorReport({
+      ...base,
+      pluginResolution: { source: "default", value: null, enabled: ["standard"] },
+    });
+    expect(report).toContain("Plugins:");
+    expect(report).toContain("standard");
+    expect(report).toContain("source default");
+  });
 });

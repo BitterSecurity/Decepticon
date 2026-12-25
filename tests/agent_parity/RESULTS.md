@@ -121,7 +121,7 @@ role, 전체 메시지, 대기 tool call, todo, 완료 결과와 순서를 비�
   35 passed / 2 failed였다. 제품 코드를 고치거나 테스트를 생략하지 않고 직렬 실행하여
   **37 passed (10.47s)**를 확인했다. 최초 실패 로그도 로컬에 보존했다.
 
-Rust 두 feature의 release build 및 clippy `-D warnings`가 shared build slot에서 통과했다.
+Rust 두 feature의 release build 및 clippy `-D warnings`가 로컬에서 통과했다.
 root `make ci-lint`는 0 errors / 949 기존 warnings, 새 Python 7개 파일의 별도 타입 검사는
 0 errors / 0 warnings였다. root Ruff/format도 통과했다. 집계기는 불완전한 suite와
 negative 근거 누락을 실제로 거부한 후 완성된 자료에서 통과했다.

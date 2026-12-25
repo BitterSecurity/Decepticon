@@ -79,8 +79,8 @@ catalog with distinct glass avatars inspired by `open-bot-avatar`; the number
 of agents is not hard-coded into authority. The Tauri host remains Rust-owned,
 and SaaS is an interaction reference rather than a cloud dependency.
 
-Each Rust slice needs focused Linux tests via `scripts/dev-rust.sh --focused`
-and the shared build slot. Path, approval and package changes also need native
+Each Rust slice needs focused Linux tests via `scripts/dev-rust.sh --focused`.
+Path, approval and package changes also need native
 Windows verification; sandbox and execution changes need live OpenShell tests
 against two engagements. Rendered browser checks cover the desktop chat flow,
 while the final gate is the packaged Tauri window, including restart, focus,
@@ -93,5 +93,5 @@ destination PR and disposition (`merged`, `already-main`, `replaced`,
 `retired`, or `pending`). Use `git range-diff`, path comparison and behavior
 tests together; patch equivalence alone can miss rewritten functionality.
 Preserve old worktrees until their unique source is accounted for. Generate
-`CHAGELOG.md` mechanically in separate post-merge synchronization PRs, per the
+`CHANGELOG.md` mechanically in separate post-merge synchronization PRs, per the
 current change-tracking workflow.

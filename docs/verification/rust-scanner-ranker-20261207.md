@@ -16,6 +16,6 @@ On the task branch based on `8c374dc0cd8c90970288a5f3d25d8fa004d2fb80`:
 - `cargo +1.100 clippy --manifest-path runtime/quantum-agent/Cargo.toml --locked --lib --tests -- -D warnings`: passed on the final source.
 - `cargo +1.100 fmt --manifest-path runtime/quantum-agent/Cargo.toml --all -- --check` and `git diff --check`: passed on the final source.
 
-The Cargo test and Clippy commands ran through `/home/catow/.local/bin/with-build-slot --focused` with a disposable `/dev/shm/decepticon-scanner-ranker-target` build directory, no debug info, and incremental compilation disabled. The shared Windows C: drive had about 15 GiB free during these checks. This is below the local 25 GiB admission for a full Docker image build.
+The Cargo test and Clippy commands ran through `$HOME/.local/bin/with-build-slot --focused` with a disposable `/dev/shm/decepticon-scanner-ranker-target` build directory, no debug info, and incremental compilation disabled. The shared Windows C: drive had about 15 GiB free during these checks. This is below the local 25 GiB admission for a full Docker image build.
 
 No Docker image, real model call, scanner file walk, knowledge-graph write, or CLI/TUI flow is included in this isolated unit. The plugin graph cannot be registered until `scan_shard`, `kg_add_candidate`, plugin role wiring, and OpenShell execution are verified together.

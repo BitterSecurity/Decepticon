@@ -11,6 +11,26 @@ use crate::engagement_backend::{BackendResolver, EngagementBackend, workspace_fr
 use crate::workspace::NO_WORKSPACE_ERROR;
 
 use super::local::{LocalBinding, LocalBindingResolver};
+use super::work_graph::WorkGraphScope;
+
+fn require_work_workspace(state: &serde_json::Value) -> Result<(), String> {
+    WorkGraphScope::require_workspace(
+        state
+            .get("workspace_path")
+            .and_then(serde_json::Value::as_str),
+    )
+}
+
+pub(crate) fn work_engagement_backend(scope: WorkGraphScope) -> BackendRef {
+    let resolve: BackendResolver = Arc::new(move |cx| {
+        let scope = scope.clone();
+        Box::pin(async move {
+            require_work_workspace(&cx.state)?;
+            Ok(Arc::new(SandboxBackend::new(Arc::new(scope))) as BackendRef)
+        })
+    });
+    Arc::new(EngagementBackend::with_resolver(resolve, false, false))
+}
 
 /// Resolve each run's approved workspace before allowing Harness file tools
 /// to use its OpenShell sandbox. Plan-only graphs must use a separate backend
@@ -58,5 +78,18 @@ impl SandboxTransport for LocalBinding {
         paths: &'a [String],
     ) -> Fut<'a, Result<Vec<DownloadResponse>, String>> {
         Box::pin(self.daemon.download_files(paths))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::require_work_workspace;
+    use serde_json::json;
+
+    #[test]
+    fn work_backend_requires_the_exact_workspace_root() {
+        assert!(require_work_workspace(&json!({"workspace_path":"/workspace"})).is_ok());
+        assert!(require_work_workspace(&json!({"workspace_path":"/workspace/child"})).is_err());
+        assert!(require_work_workspace(&json!({})).is_err());
     }
 }

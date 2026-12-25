@@ -875,6 +875,7 @@ dependencies = [
  "tokio",
  "toml",
  "tonic",
+ "tower",
  "url",
  "uuid",
  "windows-sys 0.61.2",

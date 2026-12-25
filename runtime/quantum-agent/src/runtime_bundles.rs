@@ -65,7 +65,8 @@ fn from_names<'a>(names: impl Iterator<Item = &'a str>) -> RuntimeBundles {
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .collect();
-    let wildcard = names.is_empty();
+    // An allowlist that names nothing enables nothing; only "*" enables all.
+    let wildcard = names.contains(&"*");
     RuntimeBundles {
         standard: wildcard || names.contains(&"standard"),
         plugins: wildcard || names.contains(&"plugins"),
@@ -74,31 +75,12 @@ fn from_names<'a>(names: impl Iterator<Item = &'a str>) -> RuntimeBundles {
 
 fn from_raw(raw: &str) -> Option<RuntimeBundles> {
     let raw = raw.trim();
-    (!raw.is_empty()).then(|| {
-        if raw == "*" {
-            RuntimeBundles {
-                standard: true,
-                plugins: true,
-            }
-        } else {
-            from_names(raw.split(','))
-        }
-    })
+    (!raw.is_empty()).then(|| from_names(raw.split(',')))
 }
 
 fn from_toml(value: &toml::Value) -> Option<RuntimeBundles> {
     match value {
-        toml::Value::String(raw) if raw == "*" => Some(RuntimeBundles {
-            standard: true,
-            plugins: true,
-        }),
         toml::Value::String(raw) => Some(from_names(raw.split(','))),
-        toml::Value::Array(values) if values.as_slice() == [toml::Value::String("*".into())] => {
-            Some(RuntimeBundles {
-                standard: true,
-                plugins: true,
-            })
-        }
         toml::Value::Array(values) => {
             let names: Vec<_> = values
                 .iter()
@@ -171,61 +153,49 @@ mod tests {
     use super::*;
 
     #[test]
-    fn values_match_python_wildcard_and_allowlist_behavior() {
-        assert_eq!(from_raw(""), None);
-        assert_eq!(from_raw("standard"), Some(RuntimeBundles::default()));
-        assert_eq!(
-            from_raw("plugins"),
-            Some(RuntimeBundles {
-                standard: false,
-                plugins: true,
+    fn selection_matches_the_python_loader() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            env: Option<String>,
+            config: Option<String>,
+            standard: bool,
+            plugins: bool,
+        }
+        #[derive(serde::Deserialize)]
+        struct Fixture {
+            cases: Vec<Case>,
+        }
+        let fixture: Fixture = serde_json::from_str(include_str!(
+            "../tests/fixtures/plugin_allowlist_parity.json"
+        ))
+        .expect("parity fixture");
+        let mismatches: Vec<_> = fixture
+            .cases
+            .iter()
+            .filter_map(|case| {
+                let checkout = tempfile::tempdir().expect("checkout");
+                if let Some(config) = &case.config {
+                    std::fs::write(
+                        checkout.path().join(".decepticon.toml"),
+                        format!("[plugins]\nenabled = {config}\n"),
+                    )
+                    .expect("checkout config");
+                }
+                let selected =
+                    select_runtime_bundles_at(case.env.as_deref().unwrap_or(""), checkout.path());
+                let expected = RuntimeBundles {
+                    standard: case.standard,
+                    plugins: case.plugins,
+                };
+                (selected != expected).then(|| {
+                    format!(
+                        "env={:?} config={:?}: expected {expected:?}, got {selected:?}",
+                        case.env, case.config
+                    )
+                })
             })
-        );
-        assert_eq!(
-            from_raw("*"),
-            Some(RuntimeBundles {
-                standard: true,
-                plugins: true,
-            })
-        );
-        assert_eq!(
-            from_raw("standard,*"),
-            Some(RuntimeBundles {
-                standard: true,
-                plugins: false,
-            })
-        );
-        assert_eq!(
-            from_toml(&toml::Value::String(" * ".into())),
-            Some(RuntimeBundles {
-                standard: false,
-                plugins: false,
-            })
-        );
-        assert_eq!(
-            from_toml(&toml::Value::Array(vec![
-                toml::Value::String(String::new()),
-                toml::Value::String("*".into()),
-            ])),
-            Some(RuntimeBundles {
-                standard: false,
-                plugins: false,
-            })
-        );
-        assert_eq!(
-            from_toml(&toml::Value::Array(Vec::new())),
-            Some(RuntimeBundles {
-                standard: true,
-                plugins: true,
-            })
-        );
-        assert_eq!(
-            from_toml(&toml::Value::Array(vec![toml::Value::String("*".into())])),
-            Some(RuntimeBundles {
-                standard: true,
-                plugins: true,
-            })
-        );
+            .collect();
+        assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
     }
 
     #[test]

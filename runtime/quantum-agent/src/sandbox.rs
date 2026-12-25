@@ -12,5 +12,6 @@ pub mod public_web_policy;
 pub mod roe;
 pub(crate) mod shell;
 pub mod transport;
+pub(crate) mod work_graph;
 pub mod work_reconciliation;
 pub mod work_runtime;

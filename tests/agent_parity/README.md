@@ -98,7 +98,7 @@ replay 다섯 라운드는 실행 순서를 회전하여 각 후보가 각 순�
 로깅 비용을 제거한 순수 커널 비용은 아니다. 이벤트 개수와 기록량도 함께 보존한다.
 언어 대조군은 같은 모델/도구/체크포인트 경계를 기록한다.
 OS page cache를 비우지 않으므로 "cold process"는 cold disk/cache를 뜻하지 않는다.
-공유 WSL 호스트에서 측정하고, 전체 suite 동안 shared build slot을 잡아 다른 full build를 막는다.
+공유 WSL 호스트에서 측정한다.
 다른 사용자 작업과 Docker daemon의 자원 경쟁까지 제거한 전용 머신 실험은 아니다.
 
 - **에이전트 CPU**: 각 프로세스의 CPU clock. import/시작, setup, 실행 구간을 나눈다.
@@ -122,14 +122,14 @@ OS page cache를 비우지 않으므로 "cold process"는 cold disk/cache를 뜻
 
 ```bash
 uv sync --project tests/agent_parity --python /usr/bin/python3
-bash /home/catow/.local/bin/with-build-slot bash -c '
+bash -c '
   cargo +1.97.1 build --locked --release --manifest-path tests/agent_parity/rust/Cargo.toml --no-default-features --features native &&
   cp tests/agent_parity/rust/target/release/agent-parity tests/agent_parity/rust/target/native &&
   cargo +1.97.1 build --locked --release --manifest-path tests/agent_parity/rust/Cargo.toml --no-default-features --features rig &&
   cp tests/agent_parity/rust/target/release/agent-parity tests/agent_parity/rust/target/rig'
-bash /home/catow/.local/bin/with-build-slot tests/agent_parity/.venv/bin/python \
+tests/agent_parity/.venv/bin/python \
   tests/agent_parity/suite.py --output-dir /absolute/fresh/output
-bash /home/catow/.local/bin/with-build-slot tests/agent_parity/.venv/bin/python \
+tests/agent_parity/.venv/bin/python \
   tests/agent_parity/paired.py --golden /absolute/fresh/output/live-0-native.json \
   --output-dir /absolute/fresh/paired
 ```
@@ -148,7 +148,7 @@ SQLite 3.45.1에 연결되는지 확인한다. 다른 머신의 절대 수치를
 완료되지 않은 suite, 요청/프롬프트 차이, SQLite 차이, checkpoint 차이는 집계를 중단한다.
 
 ```bash
-bash /home/catow/.local/bin/with-build-slot bash tests/agent_parity/reject.sh \
+bash tests/agent_parity/reject.sh \
   /absolute/fresh/output/live-0-native.json /absolute/diagnostics
 tests/agent_parity/.venv/bin/python tests/agent_parity/summarize.py \
   --results-dir /absolute/fresh/output \

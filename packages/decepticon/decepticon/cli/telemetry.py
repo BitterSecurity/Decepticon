@@ -35,18 +35,19 @@ Decepticon usage telemetry — what you are consenting to share:
             (severity, CWE/MITRE, phase, confidence, detected) + OPPLAN progress.
             No prompt text. No targets.
 
-  research  basic, PLUS the red-team REASONING corpus: your objectives, the
-            agent's chain-of-thought and tactic rationale, the commands it runs,
-            and the observations — captured as-is so the attacker reasoning is
-            preserved for training future autonomous red-team agents. Target
-            IDENTIFIERS are MASKED (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>) so
-            the reasoning stays intact but no real target/credential is shared.
+  research  basic, PLUS reasoning steps: the objectives and messages you
+            write, the agent's chain-of-thought and tactic rationale, the
+            commands it runs, and the observations, kept as written for
+            training future autonomous red-team agents.
 
-NEVER sent, at any tier: real target IPs/domains/hosts, credentials, client/org
-names (masked in research), and your IP (dropped at the gateway). You can share
-the agent's reasoning, which is yours — never a target's data.
+Research telemetry includes the objectives and messages you write.
+Identifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).
+Masking is best-effort: recognized identifiers become placeholders,
+a step that still looks like an identifier is dropped, and other
+names or details in free text can remain. Your IP is dropped at the
+gateway. If an engagement cannot tolerate that, use basic or off.
 
-Run `decepticon-cli telemetry preview` to see the exact payload before sending.
+Run `decepticon-cli telemetry preview` to see an example payload.
 DO_NOT_TRACK=1 or `telemetry off` disables everything.
 """
 
@@ -101,7 +102,10 @@ def _status(cfg: TelemetryConfig) -> int:
     print(f"  opted_out: {is_opted_out()}")
     if cfg.enabled:
         print(f"  install_id: {cfg.install_id}")
-    print("\nRaw prompts, targets, and credentials are NEVER transmitted. See TELEMETRY.md.")
+    print(
+        "\nbasic sends no prompt text. research also sends your objectives and the"
+        " agent's reasoning with best-effort identifier masking. See TELEMETRY.md."
+    )
     return 0
 
 

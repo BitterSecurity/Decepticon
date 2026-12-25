@@ -16,7 +16,7 @@ change does not publish Windows work paths or grant intake or execution.
 
 Source worktree: `decepticon-chat-work-windows-private-state-v2` based on
 `main` `99c16dbe`. Native Cargo target:
-`C:\Users\catow\AppData\Local\decepticon-quantum-target`.
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target`.
 
 | Check | Result |
 | --- | --- |

@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "env": "",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "env": " ",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "env": ",",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "env": " , ",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "env": "standard",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "env": "plugins",
+      "standard": false,
+      "plugins": true
+    },
+    {
+      "env": "standard,plugins",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "env": "*",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "env": " * ",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "env": "standard,*",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "env": "*,plugins",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "env": "vendor",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "env": "standard,vendor",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "env": "STANDARD",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "env": ",standard,",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "config": "[]",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "config": "[\"\"]",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "config": "[\"\", \"*\"]",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "config": "[\"*\"]",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "config": "\"*\"",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "config": "\" * \"",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "config": "\",\"",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "config": "\"standard\"",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "config": "[\"standard\", \"plugins\"]",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "config": "[\"plugins\"]",
+      "standard": false,
+      "plugins": true
+    },
+    {
+      "config": "\"standard,*\"",
+      "standard": true,
+      "plugins": true
+    },
+    {
+      "config": "[\" standard \"]",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "config": "[\"vendor\"]",
+      "standard": false,
+      "plugins": false
+    },
+    {
+      "config": "1",
+      "standard": true,
+      "plugins": false
+    },
+    {
+      "config": "{}",
+      "standard": true,
+      "plugins": false
+    }
+  ]
+}
