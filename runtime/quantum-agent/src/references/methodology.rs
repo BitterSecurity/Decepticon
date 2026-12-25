@@ -15,10 +15,16 @@ use super::{confined_repo, corpus};
 const REPO_SLUG: &str = "all-about-bug-bounty";
 const CACHE_LIMIT: usize = 32;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct ChapterStamp {
+    directory_modified: Option<SystemTime>,
+    files: Vec<(PathBuf, Option<SystemTime>, u64)>,
+}
+
 #[derive(Default)]
 struct ChapterCache {
     epoch: u64,
-    entries: HashMap<PathBuf, (Option<SystemTime>, Vec<Chapter>)>,
+    entries: HashMap<PathBuf, (ChapterStamp, Vec<Chapter>)>,
 }
 
 static CACHE: LazyLock<Mutex<ChapterCache>> = LazyLock::new(|| Mutex::new(ChapterCache::default()));
@@ -159,11 +165,30 @@ fn read_chapters(repo: &Path) -> Vec<Chapter> {
             Some(Chapter {
                 vuln_class: classify_filename(&name),
                 title: path.file_stem()?.to_string_lossy().into_owned(),
-                path: relative.to_string_lossy().into_owned(),
+                path: relative.to_string_lossy().replace('\\', "/"),
                 body,
             })
         })
         .collect()
+}
+
+fn chapter_stamp(repo: &Path) -> ChapterStamp {
+    let directory_modified = fs::metadata(repo)
+        .and_then(|metadata| metadata.modified())
+        .ok();
+    let files = markdown_files(repo)
+        .into_iter()
+        .map(|path| {
+            let metadata = fs::metadata(&path).ok();
+            let modified = metadata.as_ref().and_then(|item| item.modified().ok());
+            let len = metadata.map(|item| item.len()).unwrap_or(0);
+            (path, modified, len)
+        })
+        .collect();
+    ChapterStamp {
+        directory_modified,
+        files,
+    }
 }
 
 pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
@@ -172,15 +197,13 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
     };
     let mut latest = Vec::new();
     for _ in 0..super::CACHE_LOAD_ATTEMPTS {
-        let modified = fs::metadata(&repo)
-            .and_then(|metadata| metadata.modified())
-            .ok();
+        let stamp = chapter_stamp(&repo);
         let epoch = {
             let cache = CACHE.lock().expect("methodology cache mutex");
             if let Some((_, chapters)) = cache
                 .entries
                 .get(&repo)
-                .filter(|(cached_modified, _)| *cached_modified == modified)
+                .filter(|(cached_stamp, _)| *cached_stamp == stamp)
             {
                 return chapters.clone();
             }
@@ -188,12 +211,10 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
         };
         let chapters = read_chapters(&repo);
         super::pause_reference_read(root);
-        let modified_after = fs::metadata(&repo)
-            .and_then(|metadata| metadata.modified())
-            .ok();
+        let stamp_after = chapter_stamp(&repo);
         latest = chapters.clone();
         let mut cache = CACHE.lock().expect("methodology cache mutex");
-        if cache.epoch != epoch || modified_after != modified {
+        if cache.epoch != epoch || stamp_after != stamp {
             continue;
         }
         if cache.entries.len() >= CACHE_LIMIT && !cache.entries.contains_key(&repo) {
@@ -201,7 +222,7 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
         }
         cache
             .entries
-            .insert(repo.clone(), (modified, chapters.clone()));
+            .insert(repo.clone(), (stamp, chapters.clone()));
         return chapters;
     }
     latest
@@ -352,11 +373,15 @@ mod tests {
             path: "SSRF.md".into(),
             body: "old chapter".into(),
         };
+        let stamp = ChapterStamp {
+            directory_modified: None,
+            files: Vec::new(),
+        };
         let mut cache = ChapterCache::default();
         cache
             .entries
-            .insert(first.clone(), (None, vec![chapter.clone()]));
-        cache.entries.insert(second.clone(), (None, vec![chapter]));
+            .insert(first.clone(), (stamp.clone(), vec![chapter.clone()]));
+        cache.entries.insert(second.clone(), (stamp, vec![chapter]));
 
         invalidate_cached_repo(&mut cache, &first);
 

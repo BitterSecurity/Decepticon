@@ -47,9 +47,9 @@ impl EventLogMiddleware {
                     .filter(|path| !path.trim().is_empty())
             })
             .unwrap_or_else(|| "/workspace".into());
-        let root = self.allowed_root.canonicalize().ok()?;
-        let path = Path::new(&workspace).canonicalize().ok()?;
-        path.starts_with(root).then(|| path.join("events.jsonl"))
+        let root = strip_verbatim_prefix(self.allowed_root.canonicalize().ok()?);
+        let path = strip_verbatim_prefix(Path::new(&workspace).canonicalize().ok()?);
+        path.starts_with(&root).then(|| path.join("events.jsonl"))
     }
 
     #[cfg(test)]
@@ -140,9 +140,57 @@ fn open_event_file(path: &Path) -> std::io::Result<std::fs::File> {
     Ok(file)
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn open_event_file(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+
+    // LockFileEx requires GENERIC_READ or GENERIC_WRITE. An append-only
+    // Windows handle is granted FILE_APPEND_DATA and then fails the later
+    // exclusive lock with Access Denied, so request read as well. append
+    // already grants write access; clippy rejects a redundant write(true).
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let metadata = file.metadata()?;
+    let mut info = unsafe { std::mem::zeroed::<BY_HANDLE_FILE_INFORMATION>() };
+    let inspected =
+        unsafe { GetFileInformationByHandle(file.as_raw_handle() as HANDLE, &mut info) };
+    if inspected == 0
+        || !metadata.is_file()
+        || info.nNumberOfLinks != 1
+        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(file)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn open_event_file(_path: &Path) -> std::io::Result<std::fs::File> {
     Err(std::io::ErrorKind::Unsupported.into())
+}
+
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(stripped) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{stripped}"));
+    }
+    if let Some(stripped) = text.strip_prefix(r"\\?\") {
+        return PathBuf::from(stripped);
+    }
+    path
 }
 
 fn summarize(value: &Value) -> Value {
@@ -364,7 +412,7 @@ mod tests {
         };
         assert_eq!(
             middleware.event_path(&json!({"workspace_path": inside})),
-            Some(inside.join("events.jsonl"))
+            Some(strip_verbatim_prefix(inside.canonicalize().unwrap()).join("events.jsonl"))
         );
         assert_eq!(
             middleware.event_path(&json!({"workspace_path": "/tmp"})),
@@ -453,6 +501,30 @@ mod tests {
             "compact.start",
             json!({"detail": "checking compaction threshold"}),
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn symlink_cannot_redirect_event_writes() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("other-engagement.jsonl");
+        std::fs::write(&target, "original\n").unwrap();
+        std::os::windows::fs::symlink_file(&target, root.path().join("events.jsonl")).unwrap();
+        assert!(append_line(&root.path().join("events.jsonl"), b"injected\n").is_err());
+        assert_eq!(std::fs::read_to_string(target).unwrap(), "original\n");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn hard_link_cannot_redirect_event_writes() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("other-engagement.jsonl");
+        std::fs::write(&target, "original\n").unwrap();
+        std::fs::hard_link(&target, root.path().join("events.jsonl")).unwrap();
+        assert!(append_line(&root.path().join("events.jsonl"), b"injected\n").is_err());
+        assert_eq!(std::fs::read_to_string(target).unwrap(), "original\n");
     }
 
     #[cfg(unix)]
