@@ -60,15 +60,6 @@ commit the entry was last checked, and the evidence that closes it.
 - Closed by: link-safe append on Windows (reject reparse points, single link,
   serialized writes), tested on native Windows.
 
-### Skill frontmatter block scalars
-
-- Source: review of #1773. Python `skill_audit.frontmatter.parse_frontmatter`
-  reads YAML block scalars (`description: >` plus indented lines).
-- Rust: `skills.rs` `frontmatter_fields` splits each line on `:`, so a block
-  scalar yields `>` and the description is lost.
-- Closed by: Rust returns the same fields as the Python parser for every
-  shipped `SKILL.md`.
-
 ### Telemetry
 
 - Source: maintainer decision 2026-12-25 (#1797, #1805). Python emits Tier-A
@@ -86,3 +77,14 @@ commit the entry was last checked, and the evidence that closes it.
   `content_filter`; not yet exercised end to end.
 - Closed by: a Rust run against a refusal response surfaces the content-filter
   error instead of an empty turn.
+
+## Closed
+
+### Skill frontmatter block scalars
+
+- Source: review of #1773. Python `skill_audit.frontmatter.parse_frontmatter`
+  reads YAML block scalars (`description: >` plus indented lines).
+- Closed by: `skills.rs` reads `name` and `description` through the Rust
+  `skill_audit` parser. `load_skill` headers and the shipped `SKILL.md` corpus
+  match that parser, including folded descriptions that previously rendered as
+  `>`.
