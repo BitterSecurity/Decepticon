@@ -53,7 +53,9 @@ separate approval.
   unit records that LangGraph-compatible surface in
   [runtime-contract.md](runtime-contract.md). The first `/dc/v1` stage
   records the resource contract in [dc-v1-contract.md](dc-v1-contract.md).
-  Later A2 units own the `/dc/v1` server and desktop event parity.
+  The first `/dc/v1` server stage is
+  [dc-v1-server.md](dc-v1-server.md). Later A2 units own remaining
+  `/dc/v1` operations and desktop event parity.
 - **A3 Porting units.** Required: graphs, tools, middleware, and the optional
   Blue autobot. Conditional (port only on a measured win or when it would
   otherwise force a Python install onto the desktop): MCP, diagnostics, a

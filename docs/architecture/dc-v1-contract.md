@@ -20,10 +20,10 @@ This unit is a specification. It does not claim a live `/dc/v1` run.
 ## Stage rule
 
 `/dc/v1` is introduced in stages. This stage freezes names, identities,
-operations, event content, and error rules. A later A2 stage may add the
-server and adapters. Clients keep the LangGraph-compatible API on port
-2024 until that later stage lands and the A5 switch gate allows a
-default-path change.
+operations, event content, and error rules. The first server stage is
+[dc-v1-server.md](dc-v1-server.md). Clients keep the LangGraph-compatible
+API on port 2024 until a later adapter stage lands and the A5 switch
+gate allows a default-path change.
 
 No new public HTTP route is added here. A later route change needs the
 repository ADR and plugin-contract review required for a new public API
