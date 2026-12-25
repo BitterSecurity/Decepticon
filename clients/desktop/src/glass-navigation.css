@@ -30,6 +30,8 @@
   opacity: 0;
 }
 .desktop-companion .glass-navigation-plate[data-selected] { opacity: 1; }
+.desktop-companion .desktop-rail[data-expanded=false] .glass-navigation-plate { display: none; }
+.desktop-companion .desktop-rail[data-expanded=false] .glass-navigation > button[aria-current="page"] { background: transparent; }
 .desktop-companion .glass-navigation > button {
   position: relative;
   border-radius: 11px;
