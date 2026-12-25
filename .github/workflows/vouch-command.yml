@@ -4,10 +4,6 @@ on:
   discussion_comment:
     types: [created]
 
-concurrency:
-  group: vouch-manage
-  cancel-in-progress: false
-
 permissions:
   contents: write
   discussions: write
@@ -113,22 +109,6 @@ jobs:
               }
             }
 
-            let currentContent = '';
-            let sha = '';
-            try {
-              const { data } = await github.rest.repos.getContent({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                path: filePath,
-                ref: branch,
-              });
-              currentContent = Buffer.from(data.content, 'base64').toString('utf-8');
-              sha = data.sha;
-            } catch (e) {
-              console.log(`Could not read VOUCHED.td on "${branch}" branch: ${e.message}`);
-              return;
-            }
-
             // --- Parse .td format ---
 
             function isVouched(content, username) {
@@ -139,51 +119,49 @@ jobs:
                 .some(name => name.toLowerCase() === username.toLowerCase());
             }
 
-            if (isVouched(currentContent, discussionAuthor)) {
+            async function readVouched() {
+              const { data } = await github.rest.repos.getContent({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                path: filePath,
+                ref: branch,
+              });
+              return { content: Buffer.from(data.content, 'base64').toString('utf-8'), sha: data.sha };
+            }
+
+            // --- Append username and commit ---
+
+            // The file sha rejects a stale write with 409, so concurrent /vouch
+            // runs re-read and retry instead of serializing through a
+            // concurrency group, which cancels queued runs.
+            let added = false;
+            for (let attempt = 1; !added; attempt++) {
+              const current = await readVouched();
+              if (isVouched(current.content, discussionAuthor)) break;
+              try {
+                await github.rest.repos.createOrUpdateFileContents({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  path: filePath,
+                  message: `chore: vouch ${discussionAuthor}`,
+                  content: Buffer.from(current.content.trimEnd() + '\n' + discussionAuthor + '\n').toString('base64'),
+                  sha: current.sha,
+                  branch,
+                });
+                added = true;
+              } catch (e) {
+                if (e.status !== 409 || attempt === 5) throw e;
+                console.log(`VOUCHED.td changed during attempt ${attempt}. Re-reading.`);
+              }
+            }
+
+            if (!added) {
               console.log(`${discussionAuthor} is already vouched.`);
               await postDiscussionComment(
                 `@${discussionAuthor} is already vouched. They can submit pull requests.`
               );
               await closeDiscussion();
               return;
-            }
-
-            // --- Append username and commit ---
-
-            async function commitVouch(content, fileSha) {
-              const updatedContent = content.trimEnd() + '\n' + discussionAuthor + '\n';
-              await github.rest.repos.createOrUpdateFileContents({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                path: filePath,
-                message: `chore: vouch ${discussionAuthor}`,
-                content: Buffer.from(updatedContent).toString('base64'),
-                sha: fileSha,
-                branch,
-              });
-            }
-
-            try {
-              await commitVouch(currentContent, sha);
-            } catch (e) {
-              if (e.status === 409) {
-                // Concurrent write — re-read and retry once.
-                console.log('409 conflict. Re-reading VOUCHED.td and retrying.');
-                const { data: fresh } = await github.rest.repos.getContent({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  path: filePath,
-                  ref: branch,
-                });
-                const freshContent = Buffer.from(fresh.content, 'base64').toString('utf-8');
-                if (isVouched(freshContent, discussionAuthor)) {
-                  console.log(`${discussionAuthor} was vouched by a concurrent operation.`);
-                } else {
-                  await commitVouch(freshContent, fresh.sha);
-                }
-              } else {
-                throw e;
-              }
             }
 
             // --- Confirm ---
