@@ -238,7 +238,9 @@ def test_persist_result_reads_readable_finding_filename(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     graph = KnowledgeGraph()
-    vuln = Node.make(NodeKind.VULNERABILITY, "SQL injection in login", validated=True, output_hash="cafe01")
+    vuln = Node.make(
+        NodeKind.VULNERABILITY, "SQL injection in login", validated=True, output_hash="cafe01"
+    )
     finding = Node.make(
         NodeKind.FINDING,
         "validated: SQL injection in login",
@@ -270,7 +272,9 @@ def test_persist_result_matches_hash_among_multiple_findings(tmp_path: Path) -> 
         encoding="utf-8",
     )
     graph = KnowledgeGraph()
-    vuln = Node.make(NodeKind.VULNERABILITY, "SQL injection in login", validated=True, output_hash="cafe01")
+    vuln = Node.make(
+        NodeKind.VULNERABILITY, "SQL injection in login", validated=True, output_hash="cafe01"
+    )
     finding = Node.make(
         NodeKind.FINDING,
         "validated: SQL injection in login",
