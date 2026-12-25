@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./agent-avatar";
-import { coordinator } from "./avatars";
+import { companion, coordinator } from "./avatars";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { nativeWindows, WindowCaption } from "./window-caption";
+import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
@@ -259,7 +259,7 @@ export function App() {
     if (!input) return;
     const resize = () => {
       input.style.height = "0px";
-      input.style.height = `${Math.min(150, Math.max(44, input.scrollHeight))}px`;
+      input.style.height = `${Math.min(150, Math.max(32, input.scrollHeight))}px`;
     };
     resize();
     let width = input.clientWidth;
@@ -329,14 +329,20 @@ export function App() {
 
   return <div className="desktop-companion" data-atmosphere={atmosphere}>
     <div className="desktop-habitat-layer" aria-hidden="true" />
-    <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
+    <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
         <WorkGlassUnderlay />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>‹</button>
         <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>›</button>
         <button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>☰</button>
+        <span className="desktop-menubar" role="group" aria-label="Workspace menu">
+          <button type="button" onClick={() => { selectWork(null); setError(""); }}>File</button>
+          <button type="button" onClick={() => { showPage("chat"); requestAnimationFrame(() => composer.current?.focus()); }}>Edit</button>
+          <button type="button" onClick={() => setRail(!rail)}>View</button>
+          <button type="button" onClick={() => showPage("settings")}>Help</button>
+        </span>
       </div>
-      {nativeWindows ? <><div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></> : <div className="desktop-titlebar-drag" aria-hidden="true" />}
+      {nativeWindows ? <><div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></> : <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />}
     </header>
     <div className="desktop-layout">
       <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
@@ -369,19 +375,29 @@ export function App() {
         </section> : <>
           <div className="desktop-chat-pane">
             <header className="desktop-bar">
-              <div className="desktop-identity">
-                <AgentAvatar definition={coordinator} color="#b84150" size={active ? 72 : 112} label="Decepticon" still />
+              {active && <div className="desktop-identity">
+                <AgentAvatar definition={coordinator} color="#b84150" size={72} label="Decepticon" still />
                 <div className="desktop-identity-labels">
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence" role="status">{presence}</span>
                 </div>
-              </div>
-              <button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
+              </div>}
+              {active && <button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>}
             </header>
             <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
-              {!active && <div className="welcome-hero"><h2>What would you like to assess?</h2><p>Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
+              {!active && <div className="welcome-hero">
+                <div className="welcome-card">
+                  <p>What would you like to assess?</p>
+                  <p>Tell Decepticon about an authorized engagement.</p>
+                </div>
+                <div className="welcome-companion">
+                  <AgentAvatar definition={companion} color="#c5d5e0" size={152} label="Decepticon" still />
+                  <span className="desktop-identity-name">Decepticon</span>
+                  <span className="desktop-presence" role="status">{presence}</span>
+                </div>
+              </div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
                   {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
@@ -394,8 +410,11 @@ export function App() {
               <div ref={dock} className="composer-dock">
                 <form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}>
                   <WorkGlassUnderlay />
-                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-                  <div className="composer-bottom"><button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button></div>
+                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+                  <div className="composer-bottom">
+                    <button type="button" className="composer-plus" aria-label="Focus message field" onClick={() => composer.current?.focus()}>+</button>
+                    <button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button>
+                  </div>
                 </form>
                 {error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}
               </div>

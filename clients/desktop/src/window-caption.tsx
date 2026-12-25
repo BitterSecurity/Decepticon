@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WorkGlassUnderlay } from "./glass/underlay";
 
 export const nativeWindows = isTauri() && navigator.userAgent.includes("Windows");
+export const nativeMac = isTauri() && navigator.userAgent.includes("Mac");
 
 export function WindowCaption({ onError }: { onError: (message: string) => void }) {
   const [maximized, setMaximized] = useState(false);
