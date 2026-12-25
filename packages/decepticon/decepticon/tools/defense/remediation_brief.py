@@ -19,7 +19,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
-from decepticon.tools.defense._verification import canonical_finding_id, derive_verification
+from decepticon.tools.defense._verification import derive_verification
 from decepticon.tools.research._state import _json, _load
 from decepticon_core.types.kg import EdgeKind, KnowledgeGraph, Node, NodeKind, Severity
 
@@ -270,7 +270,7 @@ def build_remediation_brief(
         "and you have explicit operator authorization for it; otherwise verify by "
         "configuration or log review instead of re-exploiting. When authorized, re-run "
         "the same exploit vector against the affected target, then record the result with "
-        f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={canonical_finding_id(finding)!r}). "
+        f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={verification['canonical_id']!r}). "
         "Use verdict 'fixed' only with a comparable environment, a working negative control, "
         "and evidence; otherwise record 'reproduced' or 'inconclusive'."
     )

@@ -199,6 +199,37 @@ def test_persist_result_shaped_fixture(tmp_path: Path) -> None:
     assert "SQLi confirmed" in brief["what_was_exploited"]
 
 
+def test_persist_result_uses_canonical_finding_file(tmp_path: Path) -> None:
+    _write_finding_file(tmp_path, "FIND-001", "false_positive")
+    graph = KnowledgeGraph()
+    vuln = Node.make(
+        NodeKind.VULNERABILITY,
+        "SQL injection in login",
+        severity="high",
+        validated=True,
+        output_hash="cafe01",
+    )
+    finding = Node.make(
+        NodeKind.FINDING,
+        "validated: SQL injection in login",
+        key="finding::cafe01",
+        validated=True,
+        vuln_id=vuln.id,
+        summary="Boolean-based SQLi confirmed by PoC.",
+        stdout_excerpt="row returned",
+    )
+    graph.upsert_node(vuln)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.VALIDATES))
+
+    brief = build_remediation_brief(graph, finding.id, workspace=tmp_path)
+
+    assert brief["verification_status"] == "false_positive"
+    assert brief["poc_validation"] == "validated"
+    assert "FIND-001" in brief["verify_instructions"]
+    assert "finding::cafe01" not in brief["verify_instructions"]
+
+
 def test_mixed_techniques_report_unsupported_technique_in_unknowns() -> None:
     graph, finding = _graph_with_finding(
         "Mixed technique exploit",
