@@ -146,6 +146,10 @@ fn search_opts() -> RunOpts {
 }
 
 fn search_opts_with_scope(scope: Option<&str>) -> RunOpts {
+    search_opts_configured(scope, None)
+}
+
+fn search_opts_configured(scope: Option<&str>, max_dispatches: Option<u64>) -> RunOpts {
     let mut configurable = json!({
         "search_policy_version": 2,
         "search_run_id": RUN_ID,
@@ -153,6 +157,9 @@ fn search_opts_with_scope(scope: Option<&str>) -> RunOpts {
     });
     if let Some(scope) = scope {
         configurable["research_scope_digest"] = json!(scope);
+    }
+    if let Some(max_dispatches) = max_dispatches {
+        configurable["search_max_dispatches"] = json!(max_dispatches);
     }
     RunOpts {
         recursion_limit: 9_999,
@@ -257,14 +264,35 @@ async fn seed_search(saver: &Saver, thread: &str, registry: &str) {
     seed_search_owned(saver, thread, registry, "finding_reporter").await;
 }
 
+async fn seed_search_budget(saver: &Saver, thread: &str, registry: &str, max_dispatches: u64) {
+    seed_search_with_opts(
+        saver,
+        thread,
+        registry,
+        "finding_reporter",
+        &search_opts_configured(None, Some(max_dispatches)),
+    )
+    .await;
+}
+
 async fn seed_search_owned(saver: &Saver, thread: &str, registry: &str, owner: &str) {
+    seed_search_with_opts(saver, thread, registry, owner, &search_opts()).await;
+}
+
+async fn seed_search_with_opts(
+    saver: &Saver,
+    thread: &str,
+    registry: &str,
+    owner: &str,
+    opts: &RunOpts,
+) {
     let seed = Arc::new(seed_graph());
     invoke_v2(
         &seed,
         saver,
         thread,
         Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &search_opts(),
+        opts,
     )
     .await
     .unwrap();
@@ -1419,7 +1447,31 @@ async fn prepare_exhausted_close(
     backend: BackendRef,
     root: Option<&std::path::Path>,
 ) -> (Value, String, String) {
-    seed_search(saver, thread, &created_registry()).await;
+    prepare_close_with_budget(saver, thread, backend, root, None).await
+}
+
+async fn prepare_budget_close(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    root: Option<&std::path::Path>,
+    max_dispatches: u64,
+) -> (Value, String, String) {
+    prepare_close_with_budget(saver, thread, backend, root, Some(max_dispatches)).await
+}
+
+async fn prepare_close_with_budget(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    root: Option<&std::path::Path>,
+    max_dispatches: Option<u64>,
+) -> (Value, String, String) {
+    if let Some(max_dispatches) = max_dispatches {
+        seed_search_budget(saver, thread, &created_registry(), max_dispatches).await;
+    } else {
+        seed_search(saver, thread, &created_registry()).await;
+    }
     if let Some(root) = root {
         write_prerequisite_artifacts(root);
     } else {
@@ -1643,11 +1695,21 @@ fn finalize_call_id(
     reason: &str,
     id: &str,
 ) -> quantum_agent_harness::quantum_agent_llm::messages::ToolCall {
+    finalize_disposition_call(report_uuid, plan_revision, reason, "search_exhausted", id)
+}
+
+fn finalize_disposition_call(
+    report_uuid: &str,
+    plan_revision: i64,
+    reason: &str,
+    disposition: &str,
+    id: &str,
+) -> quantum_agent_harness::quantum_agent_llm::messages::ToolCall {
     quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
         "finalize_search",
         json!({
             "request": {
-                "disposition": "search_exhausted",
+                "disposition": disposition,
                 "report_document_uuid": report_uuid,
                 "plan_revision": plan_revision,
                 "reason": reason
@@ -2304,4 +2366,665 @@ async fn state_backed_receipt_keeps_published_files() {
     );
     let files_after = closed["files"].as_object().expect("checkpoint files");
     assert_eq!(files_after, &files_before);
+}
+
+#[tokio::test]
+async fn state_backed_budget_receipt_keeps_published_files() {
+    let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+    let thread = "receipt-budget-state-backed";
+    let saver = Saver::memory();
+    let (prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), None, 1).await;
+    let files_before = prepared["files"]
+        .as_object()
+        .expect("published files")
+        .clone();
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close budget-exhausted on the state backend",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-state",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_response(&closed, "finalize-budget-state")["status"],
+        "success"
+    );
+    let files_after = closed["files"].as_object().expect("checkpoint files");
+    assert_eq!(files_after, &files_before);
+}
+
+#[tokio::test]
+async fn reviewed_return_writes_budget_exhausted_receipt() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-budget-close";
+    let saver = Saver::memory();
+    let (prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    let session: Value = serde_json::from_str(prepared["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session["max_dispatches"], 1);
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "close the budget-exhausted search",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget",
+        )],
+    )
+    .await;
+    let response = tool_response(&closed, "finalize-budget");
+    assert_eq!(response["status"], "success");
+    let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["schema_version"], 2);
+    assert_eq!(receipt["thread_id"], session_thread_id(&closed));
+    assert_eq!(receipt["run_id"], RUN_ID);
+    assert_eq!(receipt["plan_revision"], 1);
+    assert_eq!(receipt["disposition"], "budget_exhausted");
+    assert_eq!(
+        receipt["reason"],
+        "Runtime dispatch limit reached without a High finding"
+    );
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+    assert_eq!(receipt["report_document_uuid"], report_uuid);
+    assert!(receipt["report_revision"].as_u64().unwrap() >= 1);
+    assert_eq!(receipt["report_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(closed["search_receipt"], response["content"]);
+    let session: Value = serde_json::from_str(closed["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session["status"], "terminal");
+    assert_eq!(session["disposition"], "budget_exhausted");
+    let later = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "dispatch after budget close",
+        vec![task_call("task-after-budget-close")],
+    )
+    .await;
+    assert!(
+        tool_response(&later, "task-after-budget-close")["content"]
+            .as_str()
+            .unwrap()
+            .contains("[SEARCH_GUARD:terminal]")
+    );
+}
+
+#[tokio::test]
+async fn budget_exhausted_allows_unresolved_hypothesis() {
+    let (root, backend) = filesystem_workspace();
+    let thread = "receipt-budget-unresolved";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid, hypothesis_uuid) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "reopen the hypothesis",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": hypothesis_uuid,
+                    "expected_draft_version": 1,
+                    "draft": {
+                        "kind": "hypothesis",
+                        "title": "Alternate path",
+                        "slug": "alternate-path",
+                        "body": "The reviewed experiment left this path unresolved.",
+                        "metadata": {"status": "open"}
+                    }
+                }),
+                "edit-budget-unresolved",
+            ),
+        ],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the reopened hypothesis",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": hypothesis_uuid,
+                    "expected_revision": 1,
+                    "operation_key": "commit-budget-unresolved",
+                    "reason": "reopen"
+                }),
+                "commit-budget-unresolved",
+            ),
+        ],
+    )
+    .await;
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close budget-exhausted with an unresolved hypothesis",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-unresolved",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_response(&closed, "finalize-budget-unresolved")["status"],
+        "success"
+    );
+    let receipt: Value = serde_json::from_str(closed["search_receipt"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["disposition"], "budget_exhausted");
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+}
+
+#[tokio::test]
+async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
+    let saver = Saver::memory();
+
+    let thread = "budget-unset";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_exhausted_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let unset = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted without a dispatch limit",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-unset",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unset, "finalize-budget-unset"),
+        "Runtime dispatch budget has not been exhausted"
+    );
+    assert_no_receipt(&unset);
+
+    let thread = "budget-below-limit";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 2).await;
+    let below = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize before the dispatch limit",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-below",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&below, "finalize-budget-below"),
+        "Runtime dispatch budget has not been exhausted"
+    );
+    assert_no_receipt(&below);
+
+    let thread = "budget-other-run";
+    let (root, backend) = filesystem_workspace();
+    let (prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 2).await;
+    let mut events = prepared["search_task_events"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    events.insert("other-run:task".into(), json!(OBJECTIVE));
+    let seed = Arc::new(seed_graph());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "search_task_events".into(),
+            CVal::json(Value::Object(events)),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let other_run = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize with other-run events filling the unfiltered count",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-other-run",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&other_run, "finalize-budget-other-run"),
+        "Runtime dispatch budget has not been exhausted"
+    );
+    assert_no_receipt(&other_run);
+
+    let thread = "budget-stale-revision";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    let stale = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted with a stale request revision",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            0,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-stale",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stale, "finalize-budget-stale"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&stale);
+
+    let thread = "budget-unreviewed";
+    let (root, backend) = filesystem_workspace();
+    seed_search_budget(&saver, thread, &created_registry(), 2).await;
+    write_prerequisite_artifacts(root.path());
+    commit_finding(&saver, thread, backend.clone()).await;
+    let published =
+        std::fs::read_to_string(root.path().join("workspace/run-a").join(FINDING_PATH)).unwrap();
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        specialist_graph(
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(edited_markdown(&published)),
+            }),
+            backend.clone(),
+        ),
+        "dispatch the first return",
+        vec![task_call("task-budget-first")],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "review the first return while work remains",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "review_search",
+                json!({"request":{
+                    "plan_revision": 1,
+                    "rationale": "Reviewed the first reporter return.",
+                    "next_objective_id": OBJECTIVE
+                }}),
+                "review-budget-first",
+            ),
+        ],
+    )
+    .await;
+    let published =
+        std::fs::read_to_string(root.path().join("workspace/run-a").join(FINDING_PATH)).unwrap();
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        specialist_graph(
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(edited_markdown(&published)),
+            }),
+            backend.clone(),
+        ),
+        "dispatch a second return without review",
+        vec![task_call("task-budget-unreviewed")],
+    )
+    .await;
+    complete_report_objective(&saver, thread).await;
+    let unreviewed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted before reviewing the second return",
+        vec![finalize_disposition_call(
+            DOCUMENT_UUID,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-unreviewed",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unreviewed, "finalize-budget-unreviewed"),
+        "New specialist results require search review"
+    );
+    assert_no_receipt(&unreviewed);
+
+    let thread = "budget-pending";
+    let (root, backend) = filesystem_workspace();
+    seed_search_budget(&saver, thread, &created_registry(), 1).await;
+    write_prerequisite_artifacts(root.path());
+    commit_finding(&saver, thread, backend.clone()).await;
+    let published =
+        std::fs::read_to_string(root.path().join("workspace/run-a").join(FINDING_PATH)).unwrap();
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        specialist_graph(
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(edited_markdown(&published)),
+            }),
+            backend.clone(),
+        ),
+        "dispatch before pending close",
+        vec![task_call("task-budget-pending")],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "review while work remains",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "review_search",
+                json!({"request":{
+                    "plan_revision": 1,
+                    "rationale": "The reporter returned and OBJ-01 is still open.",
+                    "next_objective_id": OBJECTIVE
+                }}),
+                "review-budget-pending",
+            ),
+        ],
+    )
+    .await;
+    let pending = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted with a pending objective",
+        vec![finalize_disposition_call(
+            DOCUMENT_UUID,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-pending",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&pending, "finalize-budget-pending"),
+        "Reconcile all pending/active objectives before closing"
+    );
+    assert_no_receipt(&pending);
+
+    let thread = "budget-empty-reason";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    let empty = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted with an empty reason",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "   ",
+            "budget_exhausted",
+            "finalize-budget-empty",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&empty, "finalize-budget-empty"),
+        "An evidence-based stopping reason is required"
+    );
+    assert_no_receipt(&empty);
+
+    let thread = "budget-unpublished";
+    let (root, backend) = filesystem_workspace();
+    let (prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    let mut registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    registry["materialized"] = json!(false);
+    let seed = Arc::new(seed_graph());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "artifact_registry".into(),
+            CVal::json(json!(serde_json::to_string(&registry).unwrap())),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let unpublished = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted before publication",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-unpublished",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unpublished, "finalize-budget-unpublished"),
+        "Publish pending document writes before finalizing"
+    );
+    assert_no_receipt(&unpublished);
+
+    let thread = "budget-uncommitted-report";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "edit the committed report without recommitting",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_draft_version": 1,
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Assessment",
+                        "slug": "security-assessment-report",
+                        "body": "Draft edits after the committed assessment."
+                    }
+                }),
+                "edit-budget-report",
+            ),
+        ],
+    )
+    .await;
+    let uncommitted = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted with uncommitted report edits",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-uncommitted",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&uncommitted, "finalize-budget-uncommitted"),
+        "Report has uncommitted draft edits"
+    );
+    assert_no_receipt(&uncommitted);
+
+    let thread = "budget-unpinned-report";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, hypothesis_uuid) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "unpin the report links",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_draft_version": 1,
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Assessment",
+                        "slug": "security-assessment-report",
+                        "body": "No verified goal; the reviewed alternative was refuted.",
+                        "links": [{
+                            "relation": "reports",
+                            "document_uuid": hypothesis_uuid
+                        }]
+                    }
+                }),
+                "edit-budget-unpinned",
+            ),
+        ],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the unpinned report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_revision": 1,
+                    "operation_key": "commit-budget-unpinned",
+                    "reason": "unpin links"
+                }),
+                "commit-budget-unpinned",
+            ),
+        ],
+    )
+    .await;
+    let unpinned = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted with an unpinned report",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-unpinned",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unpinned, "finalize-budget-unpinned"),
+        "Final report references must pin UUID, revision and hash"
+    );
+    assert_no_receipt(&unpinned);
+
+    let thread = "budget-other-dispositions";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
+    for disposition in ["goal_met", "blocked", "operator_stopped"] {
+        let id = format!("finalize-{disposition}");
+        let blocked = invoke_turn(
+            &saver,
+            thread,
+            backend.clone(),
+            idle_specialist(backend.clone()),
+            "finalize with a remaining unavailable disposition",
+            vec![finalize_disposition_call(
+                &report_uuid,
+                1,
+                "Runtime dispatch limit reached without a High finding",
+                disposition,
+                &id,
+            )],
+        )
+        .await;
+        assert_eq!(
+            tool_body(&blocked, &id),
+            format!("finalize_search disposition '{disposition}' is not yet available")
+        );
+        assert_no_receipt(&blocked);
+    }
 }
