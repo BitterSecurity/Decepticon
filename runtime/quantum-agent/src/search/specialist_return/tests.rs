@@ -2415,6 +2415,14 @@ async fn reviewed_return_writes_budget_exhausted_receipt() {
         prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
     let session: Value = serde_json::from_str(prepared["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(session["max_dispatches"], 1);
+    let registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    let report = artifact_by_kind(&registry, "assessment_report");
+    let report_revision = report["revisions"].as_array().unwrap().len() as u64;
+    let report_sha256 = report["revisions"].as_array().unwrap().last().unwrap()["markdown_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let closed = invoke_turn(
         &saver,
         thread,
@@ -2444,8 +2452,8 @@ async fn reviewed_return_writes_budget_exhausted_receipt() {
     );
     assert_eq!(receipt["goal_finding_uuids"], json!([]));
     assert_eq!(receipt["report_document_uuid"], report_uuid);
-    assert!(receipt["report_revision"].as_u64().unwrap() >= 1);
-    assert_eq!(receipt["report_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(receipt["report_revision"], report_revision);
+    assert_eq!(receipt["report_sha256"], report_sha256);
     assert_eq!(closed["search_receipt"], response["content"]);
     let session: Value = serde_json::from_str(closed["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(session["status"], "terminal");
@@ -2571,6 +2579,27 @@ async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
         "Runtime dispatch budget has not been exhausted"
     );
     assert_no_receipt(&unset);
+
+    let stale_unset = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize budget_exhausted with unset limit and a stale request revision",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            0,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-budget-unset-stale",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stale_unset, "finalize-budget-unset-stale"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&stale_unset);
 
     let thread = "budget-below-limit";
     let (root, backend) = filesystem_workspace();

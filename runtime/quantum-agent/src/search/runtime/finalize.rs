@@ -1210,7 +1210,7 @@ mod tests {
     #[test]
     fn budget_exhausted_runs_shared_gates_first() {
         let (registry, report) = closable_registry(ArtifactRegistry::default());
-        let mut stale = with_max_dispatches(state_json(&registry, true), Some(1));
+        let mut stale = state_json(&registry, true);
         stale["plan_revision"] = json!(1);
         let mut session: SearchSession =
             serde_json::from_str(stale["search_state"].as_str().unwrap()).unwrap();
@@ -1224,7 +1224,7 @@ mod tests {
             "Review current OPPLAN before finalization"
         );
 
-        let mut unreviewed = with_max_dispatches(state_json(&registry, true), Some(1));
+        let mut unreviewed = state_json(&registry, true);
         let mut session: SearchSession =
             serde_json::from_str(unreviewed["search_state"].as_str().unwrap()).unwrap();
         session.reviewed_task_ids.clear();
