@@ -238,8 +238,12 @@ def resolve_skill(
 
     # Free-text fallback: shared offline ranking over name/when_to_use/
     # description. This is the production caller for rank_skill_records —
-    # natural-language skill requests resolve here when slug/name/fuzzy
-    # matching finds nothing.
+    # natural-language (multi-word) skill requests resolve here when
+    # slug/name/fuzzy matching finds nothing. Single-token slug-like
+    # queries deliberately do not fall through to ranking: an unknown
+    # slug must stay unresolved (load_skill errors) rather than guessing.
+    if " " not in q.strip():
+        return None
     ranked = rank_skill_records(q, pool)
     if not ranked:
         return None
