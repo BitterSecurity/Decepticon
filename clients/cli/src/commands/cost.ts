@@ -117,19 +117,29 @@ export async function fetchLiteLlmSpend(
   const base = (env.DECEPTICON_LITELLM_URL || env.DECEPTICON_LLM__PROXY_URL
     || `http://127.0.0.1:${env.LITELLM_PORT || "4000"}`).replace(/\/$/, "");
   try {
+    // LiteLLM v1.88.1 /spend/logs parses YYYY-MM-DD only. end_date is midnight,
+    // so the exclusive end day is the next UTC date. summarize=false returns rows.
+    const startDay = startIso.slice(0, 10);
+    const endExclusive = new Date(`${endIso.slice(0, 10)}T00:00:00.000Z`);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    const endDay = endExclusive.toISOString().slice(0, 10);
     const response = await fetch(
-      `${base}/spend/logs?start_date=${encodeURIComponent(startIso)}&end_date=${encodeURIComponent(endIso)}`,
+      `${base}/spend/logs?start_date=${startDay}&end_date=${endDay}&summarize=false`,
       { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(5_000) },
     );
     if (!response.ok) return null;
     const rows: unknown = await response.json();
     if (!Array.isArray(rows)) return null;
+    const startMs = Date.parse(startIso);
+    const endMs = Date.parse(endIso);
     const spend = new Map<string, number>();
     for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const model = (row as { model?: unknown }).model;
       const value = (row as { spend?: unknown }).spend;
+      const started = Date.parse(String((row as { startTime?: unknown }).startTime ?? ""));
       if (typeof model !== "string" || typeof value !== "number" || !Number.isFinite(value) || value < 0) continue;
+      if (!Number.isFinite(started) || started < startMs || started > endMs) continue;
       spend.set(model, (spend.get(model) ?? 0) + value);
     }
     return spend;

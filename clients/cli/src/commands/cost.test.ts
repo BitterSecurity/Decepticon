@@ -177,10 +177,12 @@ describe("cost report", () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => [
-        { model: "anthropic/claude-sonnet-5", spend: 0.001 },
-        { model: "anthropic/claude-sonnet-5", spend: 0.0025 },
-        { model: "openai/gpt-5.4-mini", spend: "not-a-number" },
-        { spend: 9 },
+        { model: "anthropic/claude-sonnet-5", spend: 0.001, startTime: "2026-12-24T00:10:00.000Z" },
+        { model: "anthropic/claude-sonnet-5", spend: 0.0025, startTime: "2026-12-24T00:20:00.000Z" },
+        { model: "anthropic/claude-sonnet-5", spend: 0.5, startTime: "2026-12-23T23:00:00.000Z" },
+        { model: "openai/gpt-5.4-mini", spend: "not-a-number", startTime: "2026-12-24T00:30:00.000Z" },
+        { spend: 9, startTime: "2026-12-24T00:40:00.000Z" },
+        { startTime: "2026-12-24", spend: 1, models: { "anthropic/claude-sonnet-5": 1 } },
       ],
     }));
     vi.stubGlobal("fetch", fetchMock);
@@ -194,7 +196,10 @@ describe("cost report", () => {
       expect(spend?.size).toBe(1);
       const url = String(fetchMock.mock.calls[0]?.[0]);
       expect(url).toContain("/spend/logs?");
-      expect(url).toContain("start_date=");
+      expect(url).toContain("start_date=2026-12-24");
+      expect(url).toContain("end_date=2026-12-25");
+      expect(url).toContain("summarize=false");
+      expect(url).not.toContain("T00:00:00");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -216,7 +221,11 @@ describe("cost report", () => {
   it("shows usage and JSON totals through the slash command", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true,
-      json: async () => [{ model: "anthropic/claude-sonnet-5", spend: 0.0004 }],
+      json: async () => [{
+        model: "anthropic/claude-sonnet-5",
+        spend: 0.0004,
+        startTime: new Date().toISOString(),
+      }],
     })));
     vi.stubEnv("LITELLM_MASTER_KEY", "fixture-master-key");
     try {
