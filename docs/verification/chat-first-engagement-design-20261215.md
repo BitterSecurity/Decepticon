@@ -26,11 +26,11 @@ after the historical review.
 | Rust has a revisioned artifact model, but its mutation path is search-bound | `runtime/quantum-agent/src/artifact/model.rs`; `runtime/quantum-agent/src/search/artifact_tools.rs` on draft PR #1399 | UUID, revision and content hash exist in the Rust model. The create-only publication behavior is in draft PR #1399. Its tools use protected search checkpoint state and still need a separate work-owned trusted store and live OpenShell proof. |
 | Canonical finding files are the legacy read surface | `packages/decepticon/decepticon/mcp_server/findings.py`; `runtime/quantum-agent/src/reporting/quality.rs` | Python MCP reads canonical finding Markdown or a legacy graph; the Rust checker validates structure and evidence paths. Neither proves an independent verifier receipt for a desktop work. |
 
-Two independent design candidates and a cross-review are preserved under
-`.audit/chat-engagement-candidate-a.md`, `.audit/chat-engagement-candidate-b.md`
-and `.audit/chat-engagement-judge.md`. The judge scored the two-thread option
-25/30 and the one-thread option 22/30. The proposed design also adopts the
-one-thread candidate's separate approval, sandbox and run states.
+The accepted design is recorded in
+[chat-first local engagement architecture](../design/chat-first-engagement-desktop.md).
+The review scored the two-thread option 25/30 and the one-thread option 22/30.
+The proposed design also adopts the one-thread candidate's separate approval,
+sandbox and run states.
 
 ## Verification and limits
 

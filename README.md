@@ -247,7 +247,7 @@ arguments.
 
 The new shortcuts and slash conveniences above describe current `main`, including
 unreleased changes. A source merge does not update installed images. See
-[version history](CHAGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
+[version history](CHANGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
 and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 
 ### Use from Claude Code or Codex
@@ -381,7 +381,7 @@ Configure via `decepticon onboard`. → **[Full model reference & fallback examp
 | Neo4j knowledge graph | [Knowledge Graph](docs/knowledge-graph.md) |
 | End-to-end engagement workflow | [Engagement Workflow](docs/engagement-workflow.md) |
 | Offensive Vaccine loop | [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Release history | [Changelog](CHAGELOG.md) |
+| Release history | [Changelog](CHANGELOG.md) |
 | Contributing to Decepticon | [Contributing](docs/contributing.md) |
 
 ---
@@ -405,7 +405,7 @@ make dev      # Backend hot-reload (compose watch) — daily dev loop
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) — ask questions, share engagement logs, discuss techniques.
+Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions and discuss techniques. Keep raw logs, credentials, targets and findings private: use synthetic examples, and share only reviewed fields from `decepticon doctor --share` ([details](docs/cli-reference.md#read-only-diagnosis-and-export)). Report vulnerabilities [privately](SECURITY.md).
 
 ---
 

@@ -1,0 +1,78 @@
+{
+  "groups": {
+    "state_contract": [
+      { "path": "src/quantum_invocation.rs", "sha256": "8156621f05ff682b50a0e333e43ee6ca55e0624b32b7b6016c3b03d6dac5f402" },
+      { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" },
+      { "path": "src/work_service.rs", "sha256": "dc2b9418ed727f2ab73563aed53f168fb340aae2969ae0f8eb238fcf7a0091f8" },
+      { "path": "src/work_store/quantum_run.rs", "sha256": "eb30710c33c2b950d70e5b60f929b5601014a55ebec8fbab94bdd6b37e94321d" },
+      { "path": "src/work_store/quantum_saver.rs", "sha256": "e4b12b2bfbc4859655c859912d814e27c95d5e2659489037cc3c24680b82be54" }
+    ],
+    "prompts": [
+      { "path": "src/agent/prompt.rs", "sha256": "2cfb9229760de9144922134e920841e05a56ee6925101bfb29f31e2a9fd9ec66" },
+      { "path": "src/agent/prompt/policy.rs", "sha256": "cb393a2db7a8431d3ccad8cec3f5966c75f691369e1f203c204ae7aeea7ad40e" },
+      { "path": "assets/prompts/analyst_mindset.md", "sha256": "5d3fe170cf79ef7a0eb00f293f4a47a82f2cd682b1cebcb562b26cd29288c16c" },
+      { "path": "assets/prompts/bash.md", "sha256": "20cf0b6c6843f91800014cdd988980395bc619415bb9ce269955a50e410aa252" },
+      { "path": "assets/prompts/claude4_persona.json", "sha256": "bbadeeec6c970452dcde5098dd98ff661d6118879fca83e551e3d64cb8f13097" },
+      { "path": "assets/prompts/claude4_terms.json", "sha256": "53e26bee80f4b9c024999cdb4d735492e5c0b6f12381e3480a1ca30e0460a727" },
+      { "path": "assets/prompts/faithful_reporting.md", "sha256": "e74eb9a95ab354d663108a4e2a9ab80ace5adfedcadd0f81fcba9d6edc49bfb3" },
+      { "path": "assets/prompts/finding_protocol_pointer.md", "sha256": "4f3c0fcc8fb1497804e4e59df183d1f7e503574e53f7ff78cd52f91f86fdbd91" },
+      { "path": "assets/prompts/language.md", "sha256": "756f0e112764e4acd8fb9733580bf5d5baa757e12eed6b10be08f8aa09b3ebba" },
+      { "path": "assets/prompts/language_aliases.json", "sha256": "6c45ba03d8854aeb68fa1b4b6c748c4444ce9f0cb8799ff4dd6ab20a93d179d4" },
+      { "path": "assets/prompts/language_names.json", "sha256": "bacfa56b12149ddb0b7b0cab8695783e82dc2bf1ed2a331ca40d6825da0b008e" },
+      { "path": "assets/prompts/output_discipline.md", "sha256": "61d78e56b893533b9d872dfce287c9fa6bf0bbd16b8dfcb49e585bd999a9ab1a" },
+      { "path": "assets/prompts/verification_gate.md", "sha256": "71ac3b28a0f40f5eddeb1fec9feb13492d60591c4bc109c391db231f76413d40" },
+      { "path": "assets/prompts/wenyan_policy.md", "sha256": "9ef0912c9f4e027ac3baa42e2e0df13b077ec99f8ab054b5147ad658783e5410" },
+      { "path": "assets/prompts/standard/ad_operator.md", "sha256": "3c7166b81a1bfc6ce2a94270cbd92e4bffa158f1797136cd8db4e3ad29bad7b6" },
+      { "path": "assets/prompts/standard/analyst.md", "sha256": "3390b221576584e49922f75372c82a0351150f85a61bda948cf24423ee7d7d8c" },
+      { "path": "assets/prompts/standard/autohunt.md", "sha256": "676e0430989e921fb21ccbbad54475af7f4c57738b5d8a4d8004a9b3f68a077c" },
+      { "path": "assets/prompts/standard/cloud_hunter.md", "sha256": "a5a01c3b1bd63dd00a7d8cc9d7f309287584e17eafac538489fd0c71875fca44" },
+      { "path": "assets/prompts/standard/contract_auditor.md", "sha256": "6a786a24e18b24b4d6bfb9dc84370d832998e6f678006de5abe7905a2c0d0a27" },
+      { "path": "assets/prompts/standard/decepticon.md", "sha256": "5343254b02d6fe90b87d72112bbed35e8d9a5f52d50e0f6bc252e72ab2074b96" },
+      { "path": "assets/prompts/standard/exploit.md", "sha256": "c1603ee3de29470379b383057af6d4f5a7ff3334db9fe3ee042b6ec8b55f0bf8" },
+      { "path": "assets/prompts/standard/finding_reporter.md", "sha256": "c76a659a47550ac993bc2ec381f66dfe7327c77de7d653db2c4c37176d6bcee2" },
+      { "path": "assets/prompts/standard/finding_verifier.md", "sha256": "39906cc4be9cb0b9b3e867343d91bd18c87d9d5931623bba1dc8143c32b6f539" },
+      { "path": "assets/prompts/standard/forensicator.md", "sha256": "832db5d192c757875a1e35d283719d71b5e85df4a3b36ad5727a27d057fdcac8" },
+      { "path": "assets/prompts/standard/ics_operator.md", "sha256": "f776bdb0dd82644820c0eac8a13aa9914e124a6114a6d261c3cdabead45edbaa" },
+      { "path": "assets/prompts/standard/iot_operator.md", "sha256": "0649a7430be79e65bbcfa5b3b918444e78d56290fea83185890a241f96e6e9c8" },
+      { "path": "assets/prompts/standard/mobile_operator.md", "sha256": "95ab8a5bd2a60c5ea805f63faa68306e0b9cd9bc560ac0172576e28acb698f34" },
+      { "path": "assets/prompts/standard/osint_operator.md", "sha256": "76645a9506496c912e69e7a08631abad0d050f3665122ab1644802a8e5d74921" },
+      { "path": "assets/prompts/standard/phisher.md", "sha256": "0460d7eb3b36d33574c9841b819fb98feb293ce14dd1161a9489bc7f19bc4443" },
+      { "path": "assets/prompts/standard/postexploit.md", "sha256": "39d6becbdd645ce2a336aef5841c633253709c18f21d85a25bf2a9afa200c315" },
+      { "path": "assets/prompts/standard/recon.md", "sha256": "31e77800981465c6ae2e62e5e39a453e406b2e9e6fc58dd0a7644b8942cf1dab" },
+      { "path": "assets/prompts/standard/reverser.md", "sha256": "e27b522cb4ab8e4d97bb424cc597a804e19ca45aef2578493f3d7339992617de" },
+      { "path": "assets/prompts/standard/soundwave.md", "sha256": "3d31b50de19b3189e7c627f7202c771fce811bfe14b800a9c4c1e6a81f71ef4d" },
+      { "path": "assets/prompts/standard/supply_chain_operator.md", "sha256": "ec771b03faac4de79975d5ec35ce6c223917e53146d53d59b0c6e3a7b862f3d7" },
+      { "path": "assets/prompts/standard/wireless_operator.md", "sha256": "2b28ce366e2a5b08e312f37c3726c49a0157afc803894800804f692acf72610b" }
+    ],
+    "tools": [
+      { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" },
+      { "path": "src/bash.rs", "sha256": "280b7481ddf120a5c8cdc396a7cb98f81fd1024bd0a6f32e35a4abf91fe15ae0" },
+      { "path": "src/browser.rs", "sha256": "c20bf7dc41fd7d7200d972adafc7f00cf08e0325aac4e2e86dcc457e738f0855" },
+      { "path": "src/verification.rs", "sha256": "965d85ae466c74d5365acc50b32fa64cde3c1bfb4e4984c092e5064da4dba62e" },
+      { "path": "src/sandbox/backend.rs", "sha256": "f6bff435f4e6be3b97b6732abd5defda7f17cc46cc70084c5a6c84d82af52bc5" },
+      { "path": "src/sandbox/work_graph.rs", "sha256": "84d84824893fbac0250f7677c8004f53ed8ac45c0c8b41a10aad1662a8be7704" },
+      { "path": "src/roles.rs", "sha256": "4f6cd367663b8c69bcb31ea9d05996a15604e4749a4129440c638c711b6877a2" },
+      { "path": "src/execution_graph.rs", "sha256": "7924372ea9d49b24c49f58a7828fb899b94f58e03bcf81213f2ad8b3a495e1db" }
+    ],
+    "middleware": [
+      { "path": "src/agent.rs", "sha256": "5eb82906327aef2a2277dde8899e994084dd3182101144b523d21dfbde6b0445" },
+      { "path": "src/execution_graph.rs", "sha256": "7924372ea9d49b24c49f58a7828fb899b94f58e03bcf81213f2ad8b3a495e1db" },
+      { "path": "src/run_controls.rs", "sha256": "6165abd9e0712583c524cedfbe48da0dc7de309ec2bc0dd76f0b7a2998196586" },
+      { "path": "src/run_controls/summarization.rs", "sha256": "6a8c31ec0e2b6b9a31316f15308006d29c5207b2e074177d18d71750a83495a8" },
+      { "path": "src/slots.rs", "sha256": "f993f590c6248416f25b030312b3c8c1ec34b30e795d8229df6f0a9aa27854f3" },
+      { "path": "slot_contract.json", "sha256": "c47b2d938508107137ab5add1c80e9c852f6341ec5cd4b64c75c60db6b91099b" },
+      { "path": "src/subagent_transcript.rs", "sha256": "5499229c56e4f706e1bee29f754810ff69838bfb4d1991b5a6b4d25ea4bae87b" }
+    ],
+    "role_roster": [
+      { "path": "role_roster.json", "sha256": "f241ba4eb2059928179b380f436a67ac7192a22a4ea35e5b1d85f23d0d75d156" }
+    ],
+    "quantum_api": [
+      { "path": "assets/work_quantum_api_contract.json", "sha256": "fb26687923c8de995d43c1ee9cd6e25940a1480c3a1ee330f62936f5e1dc27ef" }
+    ],
+    "observation_policy": [
+      { "path": "src/agent.rs", "sha256": "5eb82906327aef2a2277dde8899e994084dd3182101144b523d21dfbde6b0445" },
+      { "path": "src/execution_graph.rs", "sha256": "7924372ea9d49b24c49f58a7828fb899b94f58e03bcf81213f2ad8b3a495e1db" },
+      { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" }
+    ]
+  }
+}

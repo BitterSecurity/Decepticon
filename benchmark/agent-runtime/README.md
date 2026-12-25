@@ -39,19 +39,18 @@ From the repository root:
 ```bash
 uv sync --frozen --project benchmark/agent-runtime
 export CARGO_TARGET_DIR="${TMPDIR:-/tmp}/decepticon-agent-runtime-target"
-bash /home/catow/.local/bin/with-build-slot cargo +1.97.1 build --locked --release \
+cargo +1.97.1 build --locked --release \
   --manifest-path benchmark/agent-runtime/Cargo.toml --no-default-features --features native-case
 cp "$CARGO_TARGET_DIR/release/agent-case" "$CARGO_TARGET_DIR/native-case"
-bash /home/catow/.local/bin/with-build-slot cargo +1.97.1 build --locked --release \
+cargo +1.97.1 build --locked --release \
   --manifest-path benchmark/agent-runtime/Cargo.toml --no-default-features --features rig-case
 cp "$CARGO_TARGET_DIR/release/agent-case" "$CARGO_TARGET_DIR/rig-case"
-bash /home/catow/.local/bin/with-build-slot benchmark/agent-runtime/.venv/bin/python \
+benchmark/agent-runtime/.venv/bin/python \
   tests/agent_runtime_measure.py --bin-dir "$CARGO_TARGET_DIR" --trials 3 \
   --output /tmp/agent-runtime-results.json
 ```
 
-Outside this workstation, replace the build-slot wrapper with the local
-coordinator or run the wrapped command directly. The three-trial comparison
+The three-trial comparison
 normally makes 18 live model requests and consumes the operator's subscription
 quota. `--trials` accepts 1..5. A failed run exits nonzero and preserves partial
 evidence with `completed: false`; it is not a successful comparison.
@@ -77,8 +76,8 @@ evidence with `completed: false`; it is not a successful comparison.
   networking and response parsing. It is not pure inference time. Subtracting
   it from work time is only a residual, not an exact framework CPU cost.
   Parent relay/sampler RSS/PSS and CPU are reported separately; build resources
-  are excluded. The shared build slot is held during measurement to prevent
-  concurrent coordinated builds, but this is not an otherwise isolated machine.
+  are excluded. Measurement ran on a shared host, so this is not an otherwise
+  isolated machine.
 - Raw per-request schemas, prompt lengths, token counts and fingerprints expose
   wire differences rather than rewriting requests to conceal them. The model
   alias is not an immutable provider revision. Three trials establish neither
@@ -127,8 +126,8 @@ or measurements of an entirely Rust provider/authentication stack.
 The connection probe and the initial Deep Agents preflight used
 three additional real requests. An exploratory nine-case run used another 18
 requests before the native Rust TLS features were aligned with Rig; it is
-excluded from the final comparison. Its raw evidence is preserved locally at
-`/home/catow/research/decepticon-agent-comparison-20261116/preliminary-http-only-native.json`.
+excluded from the final comparison. Its raw evidence was preserved locally
+outside the repository.
 Including the final comparison, this work made 39 live model requests.
 
 The measurement harness also rejected an invalid tool surface with HTTP 502
@@ -139,11 +138,11 @@ endpoint, after the ready handshake and before any tool or final output.
 
 Both feature-specific release builds and both `cargo +1.97.1 clippy --locked
 --no-default-features --features <case> --manifest-path
-benchmark/agent-runtime/Cargo.toml -- -D warnings` commands passed under the
-shared build coordinator. The final invocation was
+benchmark/agent-runtime/Cargo.toml -- -D warnings` commands passed locally.
+The final invocation was
 `benchmark/agent-runtime/.venv/bin/python tests/agent_runtime_measure.py
 --bin-dir benchmark/agent-runtime/target --trials 3
---output benchmark/agent-runtime/results.json`, also under the coordinator.
+--output benchmark/agent-runtime/results.json`.
 All recorded source and binary hashes match the measured files at
 commit `5a85adda9971271e20ccf31d0fbb270d6952bdcf`. Post-measurement review
 adds only an explanatory comment to the sampler exception handler; its parsed

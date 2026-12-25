@@ -54,6 +54,7 @@ from pydantic import BaseModel
 from decepticon.graph_registry import _BUNDLE_TO_GRAPHS  # private, but stable: bundle->graphs map
 from decepticon.server.operator_contracts import router as operator_contract_router
 from decepticon_core.contracts.host_integration import get_host_integration
+from decepticon_core.plugin_loader import explain_enabled_bundles
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +68,15 @@ class BundleStatus(BaseModel):
     graphs: list[str]
 
 
+class PluginResolutionStatus(BaseModel):
+    source: str
+    value: str | None
+    enabled: list[str]
+
+
 class BundlesResponse(BaseModel):
     bundles: list[BundleStatus]
+    resolution: PluginResolutionStatus
 
 
 class ToggleResponse(BaseModel):
@@ -152,6 +160,7 @@ async def list_bundles() -> BundlesResponse:
     operation but the check is cheap.
     """
     registered = _registered_graph_ids()
+    resolution = explain_enabled_bundles()
     return BundlesResponse(
         bundles=[
             BundleStatus(
@@ -160,7 +169,12 @@ async def list_bundles() -> BundlesResponse:
                 graphs=list(graphs),
             )
             for name, graphs in _BUNDLE_TO_GRAPHS.items()
-        ]
+        ],
+        resolution=PluginResolutionStatus(
+            source=resolution.source,
+            value=resolution.value,
+            enabled=sorted(resolution.enabled),
+        ),
     )
 
 

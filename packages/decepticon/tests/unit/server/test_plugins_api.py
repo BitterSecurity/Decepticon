@@ -151,6 +151,18 @@ def test_list_bundles_nothing_registered_reports_enabled_false() -> None:
         assert bundle["enabled"] is False
 
 
+def test_list_bundles_includes_plugin_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DECEPTICON_PLUGINS", "standard,plugins")
+    with patch.object(plugins_api, "_registered_graph_ids", return_value=set()):
+        resp = client.get("/_decepticon/bundles")
+    assert resp.status_code == 200
+    assert resp.json()["resolution"] == {
+        "source": "env",
+        "value": "standard,plugins",
+        "enabled": ["plugins", "standard"],
+    }
+
+
 # ── POST /_decepticon/bundles/{name}/enable ──────────────────────────────
 
 

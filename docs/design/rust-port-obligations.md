@@ -1,0 +1,88 @@
+# Rust port obligations
+
+Behavior that exists in the Python runtime (or a shared component) and that the
+Rust Quantum runtime must match before it can become the only execution path.
+An obligation is closed only by a merged PR whose verification exercises the
+Rust path. Python-only feature PRs that merge add an entry here.
+
+Each entry states the Python source of truth, the current Rust state at the
+commit the entry was last checked, and the evidence that closes it.
+
+## Open
+
+### Plugin resolution status on `/_decepticon/bundles`
+
+- Source: #1771. Python `server/plugins_api.py` returns `resolution`
+  (`source`, `value`, `enabled`) from `explain_enabled_bundles()`.
+- Rust: `operator_api.rs` serves bundle status without `resolution`. Bundle
+  selection itself matches Python since #1821 (shared fixture
+  `runtime/quantum-agent/tests/fixtures/plugin_allowlist_parity.json`).
+- Closed by: Rust response includes the same `resolution` fields, checked
+  against the Python response for the fixture cases.
+
+### `finalize_search` terminal-status contract and diagnostics
+
+- Source: #1508 (issues #1382, #1655). Python `middleware/search_tools.py`
+  rejects `search_exhausted` unless every hypothesis/attack-plan artifact has
+  `metadata.status` in `{refuted, blocked, independently_verified}`, and the
+  error names each offending candidate and the accepted values.
+- Rust: `search/runtime.rs:44` registers the `finalize_search` name only; no
+  candidate-status check or diagnostic exists.
+- Closed by: Rust rejects the same artifact sets with the same actionable
+  message; paired test over shared cases.
+
+### Tool-call id synthesis for streamed calls without an id
+
+- Source: #1325 (issue #1321). Python assigns an id when a provider streams a
+  tool call whose assembled id is `None`.
+- Rust: no id synthesis in `model_output.rs`; a missing id reaches the tool
+  result pairing.
+- Closed by: a streamed tool call without an id yields a stable synthesized id
+  that pairs with its tool result.
+
+### Operator-configurable LLM timeout
+
+- Source: #1621, #1823. Python honors `DECEPTICON_LLM_TIMEOUT_SECONDS` (whole
+  request guard) and `DECEPTICON_LLM__TIMEOUT` (transport), and reports only
+  guard expiry as `LLMTimeoutError`.
+- Rust: the `quantum-agent-llm` client uses a fixed read timeout (600 s) with no
+  operator setting.
+- Closed by: the same environment variables control the Rust request and
+  transport timeouts, with the same expiry reporting.
+
+### Windows event log append
+
+- Source: #1747. Python only runs inside Linux containers; the Rust runtime
+  runs natively on Windows for the desktop app, so it must provide the event
+  log there itself.
+- Rust: `event_log.rs` `open_event_file` returns `Unsupported` on non-unix, so
+  event logging and summaries fail on native Windows.
+- Closed by: link-safe append on Windows (reject reparse points, single link,
+  serialized writes), tested on native Windows.
+
+### Skill frontmatter block scalars
+
+- Source: review of #1773. Python `skill_audit.frontmatter.parse_frontmatter`
+  reads YAML block scalars (`description: >` plus indented lines).
+- Rust: `skills.rs` `frontmatter_fields` splits each line on `:`, so a block
+  scalar yields `>` and the description is lost.
+- Closed by: Rust returns the same fields as the Python parser for every
+  shipped `SKILL.md`.
+
+### Telemetry
+
+- Source: maintainer decision 2026-12-25 (#1797, #1805). Python emits Tier-A
+  events and, with research consent, masked trajectory steps, with fail-closed
+  Tier-C scanning.
+- Rust: no telemetry.
+- Closed by: Rust emits the same event schema under the same consent states and
+  Tier-C scanning, verified against the gateway schema.
+
+### Claude OAuth refusal as `content_filter`
+
+- Source: #1456, #1822. The shared LiteLLM handler now reports refusals as
+  `finish_reason: content_filter` with `stop_details`.
+- Rust: expected to raise `ContentFilterFinishReasonError` on
+  `content_filter`; not yet exercised end to end.
+- Closed by: a Rust run against a refusal response surfaces the content-filter
+  error instead of an empty turn.

@@ -12,7 +12,7 @@ approve RoE.
 ## Local verification
 
 The source worktree started from `main` `56d95b56`. Native Cargo used
-`C:\Users\catow\AppData\Local\decepticon-quantum-target` through the shared
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target` through the shared
 build slot.
 
 | Check | Result |

@@ -249,7 +249,7 @@ Tier 기반 자격증명-aware 폴백 체인. 사용 가능한 자격증명을 �
 | Neo4j 지식 그래프 | [지식 그래프](docs/knowledge-graph.md) |
 | 엔드투엔드 인게이지먼트 워크플로 | [인게이지먼트 워크플로](docs/engagement-workflow.md) |
 | 공격형 백신 루프 | [공격형 백신](docs/offensive-vaccine.md) |
-| 릴리즈 변경 내역 | [Changelog](CHAGELOG.md) |
+| 릴리즈 변경 내역 | [Changelog](CHANGELOG.md) |
 | Decepticon 기여하기 | [기여 가이드](docs/contributing.md) |
 
 ---
@@ -269,7 +269,7 @@ make cli     # 인터랙티브 CLI 열기 (별도 터미널)
 
 ## 커뮤니티
 
-[Discord](https://discord.gg/TZUYsZgrRG)에서 질문하고, 인게이지먼트 로그를 공유하고, 기술을 토론하세요.
+[Discord](https://discord.gg/TZUYsZgrRG)에서 질문하고 기술을 토론하세요. 원본 로그, 자격 증명, 대상, 발견 사항은 공개하지 마세요. 예시는 가상의 값으로 바꾸고, 진단 정보는 `decepticon doctor --share`로 미리 확인한 뒤 검토한 항목만 공유하세요([자세히](docs/cli-reference.md#read-only-diagnosis-and-export)). 취약점은 [비공개로 보고](SECURITY.md)하세요.
 
 ---
 

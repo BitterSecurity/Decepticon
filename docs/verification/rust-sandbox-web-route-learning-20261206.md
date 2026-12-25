@@ -31,7 +31,7 @@ image still run Python.
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check` and `git diff --check`: passed.
 - `PYTHONPATH=packages/decepticon python3 -m pytest -q packages/decepticon/tests/unit/sandbox_web/test_main.py`: 6 passed, with one warning about this environment's unrecognized `asyncio_mode` pytest setting.
 
-Cargo test ran through `/home/catow/.local/bin/with-build-slot` with Rust
+Cargo test ran through `$HOME/.local/bin/with-build-slot` with Rust
 1.100. Local bindgen required the pre-existing extracted libclang at
 `/dev/shm/decepticon-wreq-build-deps/usr/lib/llvm-18/lib` and GCC 13's
 system-header directory passed through `BINDGEN_EXTRA_CLANG_ARGS`. The first

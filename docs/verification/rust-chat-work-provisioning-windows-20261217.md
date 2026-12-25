@@ -17,7 +17,7 @@ passed and the work moved to `NeedsAttention`.
 
 The source worktree started from `main` `8d18e89c`. Native tests ran with
 Windows Cargo 1.100.1 through `with-build-slot` against
-`C:\Users\catow\AppData\Local\decepticon-quantum-target`.
+`C:\Users\<user>\AppData\Local\decepticon-quantum-target`.
 
 | Check | Result |
 | --- | --- |

@@ -3,8 +3,10 @@
 //! The index is outside every sandbox-mounted workspace. Execution admission
 //! and sandbox creation remain separate boundaries.
 
-#[cfg(windows)]
+#[cfg(any(test, windows))]
 use std::sync::Arc;
+#[cfg(test)]
+use std::{collections::VecDeque, sync::Mutex};
 use std::{
     fmt, fs,
     path::{Path, PathBuf},
@@ -22,6 +24,9 @@ mod execution_intent;
 mod migration;
 pub mod provisioning;
 mod quantum_run;
+pub(crate) use quantum_run::MAX_OBSERVATION_BYTES;
+#[cfg(test)]
+pub(crate) use quantum_run::tests::fixture as quantum_run_fixture;
 mod quantum_saver;
 mod roe;
 mod server_lease;
@@ -37,18 +42,27 @@ pub use execution_intent::{
 };
 pub use quantum_run::{
     AttemptClaim, CancelReason, CancelRequestedAttempt, ClaimDecision, ClaimOperation,
-    DispatchedAttempt, EventPage, ObservationDecision, PendingQuantumDispatch, ProcessInstanceId,
-    QuantumAttempt, QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState,
-    QuantumCheckpointReceipt, QuantumDispatchResolution, QuantumEvent, QuantumEventKind,
-    QuantumObservation, QuantumRun, QuantumRunError, QuantumRunId, QuantumRunState, RecoveryReport,
-    RunGraphPin, RunRequestId, Sha256Digest, StoredGraphPin, VerifiedCancellationOutcome,
-    VerifiedNonCancelledOutcome,
+    DispatchedAttempt, EventPage, PendingQuantumDispatch, ProcessInstanceId, QuantumAttempt,
+    QuantumAttemptId, QuantumAttemptOperation, QuantumAttemptState, QuantumCheckpointReceipt,
+    QuantumDispatchResolution, QuantumEvent, QuantumEventKind, QuantumRun, QuantumRunError,
+    QuantumRunId, QuantumRunState, RecoveryReport, RunGraphPin, RunRequestId, Sha256Digest,
+    StoredGraphPin,
+};
+pub(crate) use quantum_run::{
+    CancelCommitResolution, DurableGraphOutcome, DurableQuantumObservation,
+    ObservationCommitResolution, TerminalAuthority, TerminalCommitResolution, TerminalIntent,
+    ToolPhase,
 };
 pub use quantum_saver::{
     ActiveQuantumSaver, AttestedQuantumAttempt, AttestedQuantumCheckpoint,
     PendingQuantumAttestation, PendingVerifiedResumeDispatch, PreparedQuantumSaver,
     QuantumCheckpointSelection, VerifiedResumeCheckpoint, VerifiedResumeClaimDecision,
     VerifiedResumeDispatchResolution,
+};
+pub(crate) use quantum_saver::{
+    InvocationDispatchResolution, PendingInvocationDispatch, PendingQuantumInvocationSeal,
+    PreDispatchFailure, PreparedInvocationClaim, QuantumSaverInvocation, QuiescentQuantumSaver,
+    SealedQuantumInvocation,
 };
 pub use roe::{
     ApprovalPreview, ExpectedCandidate, ExpectedTurn, RoeApproval, RoeCandidate, ScopeDraft,
@@ -231,11 +245,51 @@ pub struct WorkPaths {
 pub struct WorkStore {
     pool: SqlitePool,
     home: PathBuf,
+    #[cfg(test)]
+    quantum_ack_losses: Arc<Mutex<VecDeque<QuantumAckLoss>>>,
     #[cfg(windows)]
     _path_guards: Arc<Vec<Vec<fs::File>>>,
 }
 
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum QuantumAckLoss {
+    Dispatch,
+    DispatchPreCommit,
+    Rejection,
+    RejectionPreCommit,
+    Observation,
+    ObservationPreCommit,
+    Cancel,
+    CancelPreCommit,
+    Terminal,
+    TerminalPreCommit,
+    Seal,
+}
+
 impl WorkStore {
+    #[cfg(test)]
+    pub(crate) fn arm_quantum_ack_loss(&self, transition: QuantumAckLoss) {
+        self.quantum_ack_losses
+            .lock()
+            .expect("quantum ack-loss queue poisoned")
+            .push_back(transition);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_quantum_ack_loss(&self, transition: QuantumAckLoss) -> bool {
+        let mut losses = self
+            .quantum_ack_losses
+            .lock()
+            .expect("quantum ack-loss queue poisoned");
+        if losses.front() == Some(&transition) {
+            losses.pop_front();
+            true
+        } else {
+            false
+        }
+    }
+
     /// Hold the single service-process lease before accepting local requests.
     pub fn acquire_server_lease(&self) -> Result<WorkServerLease> {
         server_lease::acquire(&self.home)
@@ -312,6 +366,8 @@ impl WorkStore {
         Ok(Self {
             pool,
             home,
+            #[cfg(test)]
+            quantum_ack_losses: Arc::new(Mutex::new(VecDeque::new())),
             #[cfg(windows)]
             _path_guards: Arc::new(vec![home_guard, state_guard, engagements_guard]),
         })

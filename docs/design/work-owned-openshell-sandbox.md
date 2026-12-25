@@ -21,7 +21,7 @@ Keep the records in protected `WorkStore` state outside sandbox mounts. Extend t
 | Execution intent | work ID, approval `candidate_id`, `operator_action_id`, exact RoE and policy digests, requested generation, request ID, state | `WorkStore` |
 | Sandbox binding | work ID, owner nonce, fixed workspace and sandbox names, gateway sandbox ID, image digest, policy digest, generation, observed state | `WorkStore` |
 
-Derive the OpenShell names from the immutable work ID, for example `dcptw-{work_id}` and `dcpt-{work_id}`. Bind both names to the stored owner nonce with gateway labels. Names based on the local workspace path or policy hash can leave an old sandbox alive when either value changes. A matching name without the expected nonce is a foreign resource, not an adoptable sandbox.
+Derive both OpenShell names from the canonical work ID and owner nonce. Hash the canonical work ID bytes, a NUL separator, and the owner nonce bytes with SHA-256, take the first 80 bits, and encode them as 16 lowercase RFC 4648 base32 characters without padding. The workspace name is `dw-` plus that suffix. The sandbox name is `ds-` plus the same suffix. Both names are 19 characters. Bind the full work ID and owner nonce in gateway labels. Names based on the local workspace path or policy hash can leave an old sandbox alive when either value changes. A matching short name with different labels is a foreign resource.
 
 ## Storage and mount contract
 
@@ -68,4 +68,18 @@ Use an isolated real OpenShell gateway and two disposable, approved works with d
 5. Change or revoke RoE while a job runs. Confirm admission stops, the old sandbox disappears before any replacement appears, and an unknown or foreign same-name resource blocks the run.
 6. Recheck every target-facing adapter, including browser, Ghidra, and BloodHound, against the admitted sandbox. A helper process outside this policy must not become a second unconfined work sandbox.
 
-Current `sandbox::provision::ensure_policy_sandbox` uses path and policy hashes for its name. Draft #1412 adds retirement for that legacy identity, but it does not establish work ID ownership. Draft #1527 supplies the approved RoE record; it does not yet supply execution intent or a sandbox binding. The older desktop execution branches contain naming and inventory experiments. Their admission state checks predate the current `approved` work state and require a fresh implementation.
+Current `sandbox::provision::ensure_policy_sandbox` uses path and policy hashes for its name. That legacy identity is separate from the work-owned `dw-` and `ds-` names. The current Work execution contract below records the implemented intent, binding, daemon, and Quantum run path.
+
+## Current Work execution contract
+
+`WorkStore` schema version 10 stores one immutable execution intent per work, one mutable sandbox reconciliation, and one immutable sandbox binding. Reconciliation states are `pending`, `reconciling`, `admitted`, and `needs_attention`. Inserting the binding receipt is the only transition to `admitted`. An exact intent replay returns the stored intent after the authorization window ends and after the product image configuration changes. A new intent requires an approved work, the latest candidate and operator action, matching RoE and policy digests, a live window, and no competing intent. Product configuration supplies the pinned sandbox image.
+
+The authenticated [local work service](chat-work-local-service.md) records the intent, runs admission, attaches the bound daemon, and invokes the pinned Quantum graph. Admission POST rejects a nonempty body. Admission GET reads stored state. A timeout or disconnect leaves the same attempt `reconciling`. Retry uses the same request UUID and inventories before any create.
+
+Binding admission and daemon attachment are separate steps. Runtime POST rechecks host authorization and live gateway identity, starts or reuses the daemon in the bound `ds-` sandbox, and keeps the transport in one process-local registry. Concurrent POSTs share one initialization. Runtime GET reports `attached`. Daemon startup stays on POST.
+
+One exact admitted binding owns one logical Quantum run. The run stores a server-owned graph ID and graph revision SHA-256. The server owns the graph pin, binding digest, runtime generation, and checkpoint thread ID. At most one attempt is active. Retry is legal only when dispatch never committed. Resume is legal only from `paused` and must name the selected checkpoint namespace and ID. `outcome_unknown` forbids automatic retry or resume.
+
+The official `quantum-agent-checkpoint-sqlite` saver writes checkpoint bytes into the protected `WorkStore` database. A later transaction writes the immutable saver manifest and the checkpoint receipt together. A crash can leave an unauthoritative orphan. A receipt requires a complete manifest. On Windows, existing `-wal`, `-shm`, and `-journal` files receive the same protected private DACL as the main index before the saver opens them.
+
+The run event ledger is finite. Sequences 1 through 4094 hold ordinary events. Sequences 4095 and 4096 are reserved for budget exhaustion, cancellation, and the final terminal result.

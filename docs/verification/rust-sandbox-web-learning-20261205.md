@@ -33,8 +33,8 @@ active Python store has the same limitation.
 Local gate on 2026-12-05:
 
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check` passed.
-- `bash /home/catow/.local/bin/with-build-slot cargo +1.100 test --locked --offline --manifest-path runtime/sandbox-web/Cargo.toml --all-targets` passed: 31 library tests and five learning integration tests.
-- `bash /home/catow/.local/bin/with-build-slot cargo +1.100 clippy --locked --offline --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed.
+- `bash $HOME/.local/bin/with-build-slot cargo +1.100 test --locked --offline --manifest-path runtime/sandbox-web/Cargo.toml --all-targets` passed: 31 library tests and five learning integration tests.
+- `bash $HOME/.local/bin/with-build-slot cargo +1.100 clippy --locked --offline --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed.
 - `git diff --check` passed.
 
 These checks cover the library and source-recorded behavior. The sandbox image

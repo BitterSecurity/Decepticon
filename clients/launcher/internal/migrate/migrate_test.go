@@ -161,6 +161,45 @@ func TestEnvBackfillStepReflectsIntoEnv(t *testing.T) {
 	}
 }
 
+// Research-tier disclosure sentences every consent surface must show
+// verbatim (whitespace-normalized): this prompt, the Python
+// `decepticon-cli telemetry enable` notice, and TELEMETRY.md.
+var researchDisclosure = []string{
+	"Research telemetry includes the objectives and messages you write.",
+	"Masking is best-effort: recognized identifiers become placeholders, " +
+		"a step that still looks like an identifier is dropped, and other " +
+		"names or details in free text can remain.",
+}
+
+func normalizeSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+func TestTelemetryReconsent_DisclosesResearchContent(t *testing.T) {
+	var shown string
+	restore := confirm
+	confirm = func(title, desc, _, _ string, _ bool) bool { shown = title + "\n" + desc; return false }
+	defer func() { confirm = restore }()
+
+	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, true)
+	if _, err := applyTelemetryReconsent(c); err != nil {
+		t.Fatalf("applyTelemetryReconsent: %v", err)
+	}
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "TELEMETRY.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range researchDisclosure {
+		if !strings.Contains(normalizeSpace(shown), want) {
+			t.Errorf("consent prompt missing %q:\n%s", want, shown)
+		}
+		if !strings.Contains(normalizeSpace(string(doc)), want) {
+			t.Errorf("TELEMETRY.md missing %q", want)
+		}
+	}
+	if strings.Contains(strings.ToLower(shown), "raw prompts") {
+		t.Errorf("consent prompt still claims raw prompts are never sent:\n%s", shown)
+	}
+}
+
 // TestRunAll_ExistingUserUpgrade exercises the fully wired path an existing
 // (pre-endpoint) user hits at `decepticon start`: env-backfill adds the
 // telemetry endpoint their .env never had, and the one-time re-consent

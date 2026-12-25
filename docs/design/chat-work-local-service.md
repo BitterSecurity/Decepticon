@@ -118,10 +118,22 @@ the service never silently retries a possibly completed call. The graph reads
 the bounded saved work transcript and cannot approve RoE or create a sandbox.
 The native host still needs to present model setup and turn status clearly.
 
-This service does not set RoE, approve a target, start an agent, create an
-OpenShell sandbox, or grant tool execution. A later desktop host integration
-must own process startup, token delivery and shutdown. A later intake service
-must bind approved RoE and one sandbox to a selected work before execution.
+## Work execution routes
+
+These routes use the same private authentication as the other work routes. The [work-owned OpenShell sandbox](work-owned-openshell-sandbox.md) design records the durable intent, binding, daemon, and Quantum run contract.
+
+| Request | Effect |
+| --- | --- |
+| `POST /v1/works/{id}/execution-intents` | Records one immutable intent and a `pending` reconciliation. The body names the client request ID, approved candidate and version, turn and sequence, operator action, RoE digest, and policy digest. Product configuration supplies the pinned image. This request leaves OpenShell untouched. |
+| `GET /v1/works/{id}/execution-intents/current` | Reads the stored intent. |
+| `POST /v1/works/{work}/execution-intents/{intent}/admission` | Starts or resumes one reconciliation step. The body must be empty. |
+| `GET /v1/works/{work}/execution-intents/{intent}/admission` | Reads reconciliation state. |
+| `POST /v1/works/{work}/execution-intents/{intent}/runtime` | Attaches or reuses the managed daemon for the exact binding. The body must be empty. |
+| `GET /v1/works/{work}/execution-intents/{intent}/runtime` | Reads process-local attachment. |
+| `POST /v1/works/{work}/execution-intents/{intent}/quantum-invocations` | Starts, retries, or resumes the pinned Quantum run. |
+| `GET /v1/works/{work}/execution-intents/{intent}/quantum-run` | Reads the durable run and a bounded event page. |
+
+The desktop host still owns process startup, token delivery, and shutdown.
 The process holds a per-home OS lease before announcing a port. The
 [single-instance design](chat-work-single-instance.md) describes its
 coordination and same-user limitations. The Tauri host must still own one

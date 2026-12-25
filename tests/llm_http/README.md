@@ -121,13 +121,13 @@ or achievable real-LLM throughput.
 ## Reproduce
 
 The benchmark uses the installed CPython 3.13.7 and Rust 1.97.1 release toolchain.
-Preserve both lockfiles and use the shared build coordinator on this machine.
+Preserve both lockfiles.
 
 ```bash
 uv sync --project tests/llm_http --python 3.13.7
-bash /home/catow/.local/bin/with-build-slot cargo +1.97.1 build --locked --release \
+cargo +1.97.1 build --locked --release \
   --manifest-path tests/llm_http/rust/Cargo.toml
-bash /home/catow/.local/bin/with-build-slot tests/llm_http/.venv/bin/python \
+tests/llm_http/.venv/bin/python \
   tests/llm_http/run.py --output-dir /absolute/fresh/results
 ```
 
@@ -157,7 +157,7 @@ Run the additional ramp without any real model calls (requires cgroup v2,
 user systemd, and delegated CPU/memory controllers):
 
 ```bash
-bash /home/catow/.local/bin/with-build-slot tests/llm_http/.venv/bin/python \
+tests/llm_http/.venv/bin/python \
   tests/llm_http/scale.py --output-dir /absolute/fresh/scale-results
 tests/llm_http/.venv/bin/python tests/llm_http/analyze_scale.py \
   --results-dir /absolute/fresh/scale-results \
@@ -182,7 +182,7 @@ claims remain unchanged.
 
 A fresh `run.py --local-only` run passed all 1,800 real-HTTP replay calls and all
 six HTTP rejection/truncation cases with one attempt each, exit 0, and no live
-model calls. Execution used the shared build coordinator and the independently
+model calls. Execution used the independently
 hash-verified unchanged release binary. This confirms functional behavior; shared
 host review timings do not replace the original performance cohort.
 

@@ -92,17 +92,17 @@ bringing up nodes...
 =============================== warnings summary ===============================
 packages/decepticon/decepticon/tools/ad/delegation.py:15
 packages/decepticon/decepticon/tools/ad/delegation.py:15
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/tools/ad/delegation.py:15: DeprecationWarning: decepticon.tools.research.graph.KnowledgeGraph is deprecated; import from decepticon_core.types.kg.KnowledgeGraph instead (legacy path removed at 2.0.0)
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/tools/ad/delegation.py:15: DeprecationWarning: decepticon.tools.research.graph.KnowledgeGraph is deprecated; import from decepticon_core.types.kg.KnowledgeGraph instead (legacy path removed at 2.0.0)
     from decepticon.tools.research.graph import KnowledgeGraph
 
 packages/decepticon/decepticon/tools/ad/gpo.py:14
 packages/decepticon/decepticon/tools/ad/gpo.py:14
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/tools/ad/gpo.py:14: DeprecationWarning: decepticon.tools.research.graph.EdgeKind is deprecated; import from decepticon_core.types.kg.EdgeKind instead (legacy path removed at 2.0.0)
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/tools/ad/gpo.py:14: DeprecationWarning: decepticon.tools.research.graph.EdgeKind is deprecated; import from decepticon_core.types.kg.EdgeKind instead (legacy path removed at 2.0.0)
     from decepticon.tools.research.graph import EdgeKind, KnowledgeGraph
 
 packages/decepticon/decepticon/__init__.py:29
 packages/decepticon/decepticon/__init__.py:29
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/__init__.py:29: DeprecationWarning: Decepticon Phase 1 compat shims active. Prefer the following canonical paths:
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/__init__.py:29: DeprecationWarning: Decepticon Phase 1 compat shims active. Prefer the following canonical paths:
     - decepticon.core.schemas  ->  decepticon_core.types.engagement
     - decepticon.llm.models  ->  decepticon_core.types.llm
     - decepticon.tools.research.graph  ->  decepticon_core.types.kg
@@ -115,22 +115,22 @@ packages/decepticon/decepticon/__init__.py:29
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_shared_secret_accepts_exact_token
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_shared_secret_rejects_wrong_and_empty_token
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_build_server_installs_auth_middleware_when_secret_set
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/mcp_server/auth.py:175: DeprecationWarning: `AuthSettings.validate_token_resource` is not set, so bearer tokens are not checked against `resource_server_url`; it will default to True in 3.0 when `resource_server_url` is set. Set it to True to have the server refuse tokens issued for another resource, or to False if your TokenVerifier validates the token's audience itself.
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/mcp_server/auth.py:175: DeprecationWarning: `AuthSettings.validate_token_resource` is not set, so bearer tokens are not checked against `resource_server_url`; it will default to True in 3.0 when `resource_server_url` is set. Set it to True to have the server refuse tokens issued for another resource, or to False if your TokenVerifier validates the token's audience itself.
     return verifier, AuthSettings(
 
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_jwt_accepts_valid_token_and_reads_scopes
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_jwt_rejects_wrong_audience
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_jwt_rejects_wrong_issuer
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_jwt_rejects_garbage_token
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/mcp_server/auth.py:193: DeprecationWarning: `AuthSettings.validate_token_resource` is not set, so bearer tokens are not checked against `resource_server_url`; it will default to True in 3.0 when `resource_server_url` is set. Set it to True to have the server refuse tokens issued for another resource, or to False if your TokenVerifier validates the token's audience itself.
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/packages/decepticon/decepticon/mcp_server/auth.py:193: DeprecationWarning: `AuthSettings.validate_token_resource` is not set, so bearer tokens are not checked against `resource_server_url`; it will default to True in 3.0 when `resource_server_url` is set. Set it to True to have the server refuse tokens issued for another resource, or to False if your TokenVerifier validates the token's audience itself.
     return verifier, AuthSettings(
 
 packages/decepticon/tests/unit/mcp_server/test_auth.py::test_build_server_installs_auth_middleware_when_secret_set
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/.venv/lib/python3.13/site-packages/pydantic_settings/main.py:247: DeprecationWarning: `AuthSettings.validate_token_resource` is not set, so bearer tokens are not checked against `resource_server_url`; it will default to True in 3.0 when `resource_server_url` is set. Set it to True to have the server refuse tokens issued for another resource, or to False if your TokenVerifier validates the token's audience itself.
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/.venv/lib/python3.13/site-packages/pydantic_settings/main.py:247: DeprecationWarning: `AuthSettings.validate_token_resource` is not set, so bearer tokens are not checked against `resource_server_url`; it will default to True in 3.0 when `resource_server_url` is set. Set it to True to have the server refuse tokens issued for another resource, or to False if your TokenVerifier validates the token's audience itself.
     super().__init__(**__pydantic_self__.__class__._settings_build_values(sources, init_kwargs))
 
 packages/decepticon/tests/unit/reporting/test_finding_quality.py::test_runtime_injected_through_public_invoke_path
-  /home/catow/GIT/decepticon-oss-review-langgraph-security-20261102/.venv/lib/python3.13/site-packages/pydantic/main.py:475: UserWarning: Pydantic serializer warnings:
+  $HOME/GIT/decepticon-oss-review-langgraph-security-20261102/.venv/lib/python3.13/site-packages/pydantic/main.py:475: UserWarning: Pydantic serializer warnings:
     PydanticSerializationUnexpectedValue(Expected `none` - serialized value may not be as expected [field_name='context', input_value={}, input_type=dict])
     return self.__pydantic_serializer__.to_python(
 
