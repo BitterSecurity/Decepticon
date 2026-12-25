@@ -81,13 +81,14 @@ export function snapshotTokenUsage(acc: TokenUsageAccumulator): TokenUsageSummar
   const models = [...acc.byModel.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([model, counts]) => ({ model, ...counts }));
+  const sum = (key: keyof ModelTokenCounts) => models.reduce((total, item) => total + item[key], 0);
   return {
     models,
-    promptTokens: models.reduce((sum, item) => sum + item.promptTokens, 0),
-    completionTokens: models.reduce((sum, item) => sum + item.completionTokens, 0),
-    totalTokens: models.reduce((sum, item) => sum + item.totalTokens, 0),
-    cacheReadTokens: models.reduce((sum, item) => sum + item.cacheReadTokens, 0),
-    cacheCreationTokens: models.reduce((sum, item) => sum + item.cacheCreationTokens, 0),
+    promptTokens: sum("promptTokens"),
+    completionTokens: sum("completionTokens"),
+    totalTokens: sum("totalTokens"),
+    cacheReadTokens: sum("cacheReadTokens"),
+    cacheCreationTokens: sum("cacheCreationTokens"),
     spendWindowStartedAt: acc.spendWindowStartedAt,
   };
 }
@@ -202,6 +203,12 @@ function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
+function cacheNote(read: number, created: number): string {
+  return read > 0 || created > 0
+    ? ` (cache read ${formatCount(read)}, cache creation ${formatCount(created)})`
+    : "";
+}
+
 export function renderCostReport(
   summary: TokenUsageSummary | null | undefined,
   spendByModel: LiteLlmSpendByModel | null = null,
@@ -210,14 +217,9 @@ export function renderCostReport(
   if (report.models.length === 0) return "No token usage recorded in this session.";
   const lines = ["Cost report (this session):"];
   for (const model of report.models) {
-    const cache = model.cacheReadTokens > 0 || model.cacheCreationTokens > 0
-      ? ` (cache read ${formatCount(model.cacheReadTokens)}, cache creation ${formatCount(model.cacheCreationTokens)})`
-      : "";
     const tokens = `${formatCount(model.promptTokens)} prompt + ${formatCount(model.completionTokens)} completion`
-      + ` = ${formatCount(model.totalTokens)} tokens${cache}`;
-    const cost = model.estimatedUsd === null
-      ? "unknown"
-      : `estimated ${formatUsd(model.estimatedUsd)}`;
+      + ` = ${formatCount(model.totalTokens)} tokens${cacheNote(model.cacheReadTokens, model.cacheCreationTokens)}`;
+    const cost = model.estimatedUsd === null ? "unknown" : `estimated ${formatUsd(model.estimatedUsd)}`;
     lines.push(`  ${model.model}: ${tokens} · ${cost}`);
   }
   const { totals } = report;
@@ -225,12 +227,9 @@ export function renderCostReport(
     ? ` (${totals.unpricedModels.length} model${totals.unpricedModels.length === 1 ? "" : "s"} with unknown spend excluded)`
     : "";
   const totalCost = totals.estimatedUsd === null ? "estimated unknown" : `estimated ${formatUsd(totals.estimatedUsd)}`;
-  const totalCache = totals.cacheReadTokens > 0 || totals.cacheCreationTokens > 0
-    ? ` (cache read ${formatCount(totals.cacheReadTokens)}, cache creation ${formatCount(totals.cacheCreationTokens)})`
-    : "";
   lines.push(
     `Total: ${formatCount(totals.promptTokens)} prompt + ${formatCount(totals.completionTokens)} completion`
-    + ` = ${formatCount(totals.totalTokens)} tokens${totalCache} · ${totalCost}${unpriced}`,
+    + ` = ${formatCount(totals.totalTokens)} tokens${cacheNote(totals.cacheReadTokens, totals.cacheCreationTokens)} · ${totalCost}${unpriced}`,
   );
   lines.push("Note: counts parent-graph messages only; delegated subagent (task) usage is not included.");
   return lines.join("\n");

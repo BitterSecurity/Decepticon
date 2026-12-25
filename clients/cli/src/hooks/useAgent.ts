@@ -99,28 +99,14 @@ interface LangChainMessage {
   readonly invalid_tool_calls?: readonly unknown[];
   tool_call_id?: string;
   status?: string; // "success" | "error" on tool messages
-  usage_metadata?: TokenUsageWire;
+  usage_metadata?: Readonly<Record<string, unknown>>;
   response_metadata?: {
     model_name?: string;
     model?: string;
     finish_reason?: string;
     stop_reason?: string;
-    token_usage?: TokenUsageWire;
+    token_usage?: Readonly<Record<string, unknown>>;
   };
-}
-
-interface TokenUsageWire {
-  readonly prompt_tokens?: unknown;
-  readonly completion_tokens?: unknown;
-  readonly input_tokens?: unknown;
-  readonly output_tokens?: unknown;
-  readonly total_tokens?: unknown;
-  readonly cache_read_input_tokens?: unknown;
-  readonly cache_creation_input_tokens?: unknown;
-  readonly cache_read_tokens?: unknown;
-  readonly cache_creation_tokens?: unknown;
-  readonly input_token_details?: unknown;
-  readonly prompt_tokens_details?: unknown;
 }
 
 interface NormalizedTokenUsage {
@@ -201,7 +187,6 @@ interface UseAgentReturn {
   /** Budget usage from BudgetMiddleware's budget_warning event; null when idle. */
   budgetUsage: { spent: number; cap: number; pct: number } | null;
   runtimeStatus: RuntimeStatus | null;
-  /** Session token totals for /cost. Independent of runtime_status events. */
   tokenUsage: TokenUsageSummary | null;
   streamStats: StreamStats | null;
   /** Currently active agent name (e.g. "decepticon", "recon"). */

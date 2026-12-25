@@ -16,7 +16,6 @@ export interface ChoicePickerRequest {
 /** Context passed to command handlers. */
 export interface CommandContext {
   readonly openPicker?: (request: ChoicePickerRequest) => void;
-  /** Latest per-model token totals exposed by the agent hook's runtime status. */
   readonly costUsage?: TokenUsageSummary | null;
   readonly runLocalCommand?: (name: "status" | "doctor" | "sessions" | "export" | "queue" | "alerts" | "blue-inbox", args: string) => void | Promise<void>;
   /** Add a system event to the activity stream. */
