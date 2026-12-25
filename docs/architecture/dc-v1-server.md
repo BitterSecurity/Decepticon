@@ -54,17 +54,16 @@ foreign Session id returns not found. Reusing a Session with a different
 role returns conflict. A provided Session id must be a UUID. Start and
 message keep the bound Session role. Message accepts `/model` the same
 way MCP `decepticon_send_message` does, and `resume` for a paused
-question. Compatible 4xx responses keep their status. Transcript observe returns
-`after_index`, `next_index`, and Event windows from committed thread
-messages. An empty transcript is a valid page. Live recovery uses the
+question. Compatible 4xx responses keep their status. Transcript
+observe returns `after_index`, `next_index`, and Event windows from
+committed thread messages. An empty transcript is a valid page. Live recovery uses the
 Event id / `Last-Event-ID` bound to the same Session and Attempt, with
 `cancel_on_disconnect=0`. A lost cursor is not permission to rerun the
 original start POST. Desktop `after_sequence` is not accepted here.
 
 Cancel stops every pending or running Attempt on the Session, preferring
 the running Attempt first. Cancel of a missing active Attempt returns an
-ordinary empty result.
-Cancel does not delete conversation state, workspace files,
+ordinary empty result. Cancel does not delete conversation state, workspace files,
 credentials, or volumes. RoE validation stays fail-closed on the
 existing operator route and on the compatible run path.
 
