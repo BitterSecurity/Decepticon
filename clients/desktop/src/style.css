@@ -73,7 +73,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   position: absolute;
   inset: 0;
   background: url('./assets/backgrounds/daybreak-lake.webp') center 48% / cover no-repeat;
-  filter: saturate(.72) brightness(1.52) contrast(1.08) sepia(.28);
+  filter: saturate(.64) brightness(1.50) contrast(1.02) sepia(.36) blur(1.8px);
 }
 .desktop-habitat-layer::after {
   content: '';
