@@ -316,7 +316,7 @@ export function App() {
         </GlassNavigation>
         <div className="rail-rule" />
         {rail && <span className="rail-heading">Engagements</span>}
-        <div className="rail-works" aria-label="Engagements">{works.map(work => <button key={work.id} type="button" className="rail-work" data-state={work.state} aria-current={page === "chat" && selected === work.id ? "page" : undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" /><span>{work.title}</span></button>)}</div>
+        <nav className="rail-works" aria-label="Engagements">{works.map(work => <button key={work.id} type="button" className="rail-work" data-state={work.state} aria-current={page === "chat" && selected === work.id ? "page" : undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" /><span>{work.title}</span></button>)}</nav>
         <div className="desktop-rail-atmosphere" role="radiogroup" aria-label="Atmosphere">
           {(["day", "dusk", "night"] as const).map(value => <button key={value} type="button" role="radio" aria-checked={atmosphere === value} aria-label={`${value} atmosphere`} title={value} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} /></button>)}
         </div>
@@ -343,6 +343,7 @@ export function App() {
               <button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
             </header>
             <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
+              <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
               {!active && <div className="welcome-hero"><h2>What would you like to assess?</h2><p>Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>

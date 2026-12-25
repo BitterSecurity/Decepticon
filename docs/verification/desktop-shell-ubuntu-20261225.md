@@ -49,3 +49,15 @@ Browser preview uses tab-local data. These checks do not exercise the native Tau
 - AI intake replies, RoE approval, sandbox admission, and instruments remain unavailable in this shell.
 - Hosted CI was not claimed. GitHub Actions billing limits still apply.
 - Pixel comparison against a packaged reference window was not run; geometry was measured in the browser preview.
+
+## Intake renderer regression
+
+Head `2300e93f` failed CI job Tool-free Intake renderer regression with `FAIL: Cannot read properties of null (reading 'click')`. The fixture clicks `nav[aria-label="Engagements"] button[title=...]` and waits for `h1` to show the selected work title. The shell kept the compact rail, but the engagement list was a `div` and the chat pane had no `h1`.
+
+After restoring that nav and a screen-reader `h1`, local Chrome against the Vite desktop server reported:
+
+```text
+PASS: late readiness, observation retry preserving chat, and stale work replies
+```
+
+`npm run typecheck -w clients/desktop` and `npm run build -w clients/desktop` still exited 0. Headless `--dump-dom` hung on this VM after writing GPU logs, so the fixture was driven through Chrome DevTools instead of dump-dom. Windows Tauri packaging was not claimed.

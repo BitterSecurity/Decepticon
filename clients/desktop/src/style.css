@@ -6,6 +6,7 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 button, textarea { font: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible, .desktop-conversation:focus-visible {
