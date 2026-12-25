@@ -347,7 +347,9 @@ export function App() {
       <div className="desktop-toolbar-leading" role="group" aria-label="Workspace controls">
         <button type="button" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>←</button>
         <button type="button" aria-label="Forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>→</button>
-        <button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>☰</button>
+        <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.2" /><path d="M9 5v14" /></svg>
+        </button>
         <DesktopMenubar
           onNewEngagement={() => { selectWork(null); showPage("chat"); setError(""); }}
           onSettings={() => showPage("settings")}
@@ -401,7 +403,10 @@ export function App() {
           <div className="desktop-chat-pane">
             <header className="desktop-bar">
               <div className="desktop-identity">
-                <CompanionAvatar size={168} label="Decepticon" />
+                <div className="identity-mascot">
+                  <button type="button" className="identity-back" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>‹</button>
+                  <CompanionAvatar size={168} label="Decepticon" />
+                </div>
                 {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
                 <div className="desktop-identity-labels" data-paw-rest="">
                   <span className="desktop-identity-name">Decepticon</span>

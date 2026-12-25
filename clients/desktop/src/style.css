@@ -127,6 +127,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   border-radius: 0;
   background: transparent;
 }
+.sidebar-toggle svg { display: block; margin: auto; }
 .desktop-menubar { display: flex; align-items: center; gap: 0; margin-inline-start: 2px; }
 .desktop-menubar-item { position: relative; }
 .desktop-menubar > .desktop-menubar-item > button,
@@ -178,7 +179,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   z-index: 1;
 }
 .desktop-toolbar button:hover, .desktop-caption button:hover { background: var(--hover-surface); color: var(--ink); }
-.desktop-toolbar button:disabled { opacity: .4; }
+.desktop-toolbar button:disabled { opacity: .72; }
 .desktop-titlebar-drag { flex: 1; min-width: 28px; align-self: stretch; }
 .desktop-alerts { position: relative; margin-inline-start: auto; }
 .desktop-alerts > button {
@@ -263,6 +264,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-companion[data-atmosphere=night] .desktop-rail[data-expanded=true] .desktop-brand-reveal { text-shadow: 0 1px 10px rgb(0 0 0 / .75); }
 .desktop-rail[data-expanded=true] .desktop-brand-compact { opacity: 0; }
 .desktop-navigation { display: grid; gap: 4px; }
+.desktop-rail[data-expanded=false] .rail-works,
+.desktop-rail[data-expanded=false] .rail-heading { display: none; }
 .desktop-navigation button, .rail-work {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
@@ -372,6 +375,29 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   align-items: end;
   width: min(548px, calc(100% - 48px));
 }
+.identity-mascot { position: relative; display: grid; justify-items: center; }
+.desktop-identity:has(.welcome-card) .identity-mascot {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.identity-back {
+  position: absolute;
+  z-index: 4;
+  top: 42px;
+  left: -18px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffffff88;
+  border-radius: 50%;
+  background: #ffffffc4;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: auto;
+}
+.identity-back:disabled { opacity: .78; }
+.desktop-companion[data-atmosphere=night] .identity-back { background: #2a2a2ad6; border-color: #ffffff33; color: #f3f3f3; }
 .companion-avatar {
   position: relative;
   z-index: 3;
@@ -383,13 +409,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   filter: drop-shadow(0 10px 16px #0000002e);
 }
 .desktop-identity:has(.welcome-card) .companion-avatar {
-  grid-column: 2;
-  grid-row: 1;
   width: 148px;
   height: 148px;
   margin: 0 -4px -16px 0;
-  align-self: start;
-  justify-self: end;
 }
 .welcome-card {
   position: relative;
