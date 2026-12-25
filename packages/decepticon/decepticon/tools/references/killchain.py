@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from decepticon.tools.references.fetch import cache_path
+from decepticon.tools.references.fresh_cache import FreshCache
 
 REPO_SLUG = "redteam-tools"
 
@@ -241,7 +242,7 @@ def _parse_readme(repo: Path) -> list[ToolEntry]:
     return entries
 
 
-_entries_cache: dict[Path, tuple[float, list[ToolEntry]]] = {}
+_entries_cache: FreshCache[Path, list[ToolEntry], float] = FreshCache()
 
 
 def _compute_entries(root: Path | None) -> list[ToolEntry]:
@@ -263,20 +264,18 @@ def load_entries(*, root: Path | None = None) -> list[ToolEntry]:
     Memoized per-process keyed by the RedTeam-Tools cache mtime.
     """
     repo = cache_path(REPO_SLUG, root=root)
-    try:
-        mtime = repo.stat().st_mtime if repo.exists() else -1.0
-    except OSError:
-        mtime = -1.0
-    entry = _entries_cache.get(repo)
-    if entry is not None and entry[0] == mtime:
-        return entry[1]
-    entries = _compute_entries(root)
-    _entries_cache[repo] = (mtime, entries)
-    return entries
+
+    def stamp() -> float:
+        try:
+            return repo.stat().st_mtime if repo.exists() else -1.0
+        except OSError:
+            return -1.0
+
+    return _entries_cache.load(repo, stamp, lambda: _compute_entries(root))
 
 
 def invalidate_entries_cache() -> None:
-    _entries_cache.clear()
+    _entries_cache.invalidate()
 
 
 def lookup(
