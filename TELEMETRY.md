@@ -2,38 +2,38 @@
 
 Decepticon can send usage telemetry to help maintainers improve the OSS
 product. Fresh installs configured through the launcher setup have telemetry
-**on by default**, and you can explicitly turn it off during setup or anytime
-afterward. The default launcher choice is the research tier, which may contain
-sensitive context even after identifier masking.
+**off by default**. You can opt into research sharing during setup. It can include
+sensitive context even after identifier masking. This default does not change
+existing installations or revoke previous choices.
 
 ## TL;DR
 
-- **On by default in launcher setup.** The sharing option is preselected.
-  Setup writes `DECEPTICON_TELEMETRY=research` if you leave it selected and
-  `DECEPTICON_TELEMETRY=off` if you decline.
+- **Off by default in launcher setup.** Only an affirmative choice writes
+  `DECEPTICON_TELEMETRY=research`; declining writes `DECEPTICON_TELEMETRY=off`.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
   `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
   `DO_NOT_TRACK=1`.
 - **Basic mode:** set `DECEPTICON_TELEMETRY=basic` to share structural
   usage telemetry only.
 - **Manual installs and upgrades:** the environment template and an unset
-  mode default to `off`. The one-time upgrade prompt for older installations
+  mode without a saved preference default to `off`. The one-time upgrade prompt for older installations
   defaults to declining sharing.
 - **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the
   `.env` template; backfilled into existing installs on update).
-- **See exactly what would be sent:** `decepticon-cli telemetry preview`.
+- **Review a sample with a synthetic installation ID:** `decepticon-cli telemetry preview`.
 
 ## Controls
 
 | Variable / command | Effect |
 |---|---|
-| `DECEPTICON_TELEMETRY=off\|basic\|research` | consent mode (template default `off`; unset ⇒ `off`) |
+| `DECEPTICON_TELEMETRY=off\|basic\|research` | consent mode (template default `off`; unset uses saved preference or `off`) |
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
-| `decepticon-cli telemetry status` | show resolved mode / endpoint / anonymous id |
-| `decepticon-cli telemetry preview` | print the exact payload for a sample run |
-| `decepticon-cli telemetry off` / `on` | persistent opt-out marker (overrides env) |
+| `decepticon-cli telemetry status` | show resolved mode and whether an endpoint is configured |
+| `decepticon-cli telemetry preview` | print a sample with a synthetic installation ID |
+| `decepticon-cli telemetry off` | persistent opt-out marker (overrides the configured mode) |
+| `decepticon-cli telemetry on` | clear the marker and save `basic`; an explicit environment mode takes precedence |
 
 ## What is collected
 
@@ -100,7 +100,7 @@ clients omit `source` and `event_type`. The tally never includes the content
 that was dropped, and exists so silent over-dropping is visible rather than
 mistaken for an idle install.
 
-Every batch carries a non-identifying envelope: a random `install_id` (a UUID
+Every batch carries a pseudonymous envelope: a random `install_id` (a UUID
 minted on first use — never machine- or IP-derived), the Decepticon version, and
 the host OS family (`linux`/`darwin`/`windows`). The launcher records that
 family in `DECEPTICON_HOST_OS` so a Linux container does not report every
@@ -188,9 +188,10 @@ anonymization.
   retention. A specific published retention window and a self-serve deletion
   path are **not yet in place** — until they are, the reliable control is
   turning telemetry off (`DECEPTICON_TELEMETRY=off`, `DO_NOT_TRACK=1`, or
-  `decepticon-cli telemetry off`), which takes effect immediately. If you need
-  data already sent to be removed, open an issue with your `install_id`
-  (`decepticon-cli telemetry status` prints it).
+  `decepticon-cli telemetry off`), which stops future sharing but does not delete
+  previously sent data. Ask maintainers for a private deletion channel. Never
+  post your installation ID or diagnostic output in a public issue. If you
+  already opted out, keep sharing off while requesting deletion.
 
 ## How it is sent
 

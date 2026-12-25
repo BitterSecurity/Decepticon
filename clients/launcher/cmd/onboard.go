@@ -308,7 +308,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		language            = "en"
 		useLangSmith        bool
 		langSmithKey        string
-		telemetryConsent    = true // opt-out: default to sharing (masked)
+		telemetryConsent    = false // opt-in: default to no sharing
 	)
 	// Probe the host environment so the wizard can confirm — up front —
 	// that this machine (whatever OS/arch it is) can actually run the
@@ -940,13 +940,13 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			).Title("5 / 5  ·  LangSmith").
 				WithHideFunc(func() bool { return !useLangSmith }),
 
-			// Step 5c: usage telemetry consent (opt-out — default yes)
+			// Step 5c: usage telemetry consent (opt-in — default no)
 			huh.NewGroup(
 				huh.NewConfirm().
 					Title(migrate.TelemetryConsentTitle).
 					Description(migrate.TelemetryConsentBlurb).
-					Affirmative("Yes, share (recommended)").
-					Negative("No, keep it off").
+					Affirmative("Yes, share").
+					Negative("No, keep it off (recommended)").
 					Value(&telemetryConsent),
 			).Title("5 / 5  ·  Usage telemetry"),
 		).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
@@ -1011,7 +1011,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			methodGitHubModelsAPI: &githubToken,
 		})
 
-		// Opt-out telemetry: consent maps to the research tier (masked
+		// Opt-in telemetry: consent maps to the research tier (masked
 		// reasoning corpus); declining writes an explicit off.
 		telemetryChoice = "research"
 		if !telemetryConsent {
@@ -1197,7 +1197,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			values["LANGSMITH_PROJECT"] = "decepticon"
 		}
 
-		// Anonymous usage telemetry consent. Only sends when a gateway endpoint is
+		// Usage telemetry consent. Only sends when a gateway endpoint is
 		// configured (DECEPTICON_TELEMETRY_ENDPOINT, shipped in .env.example); an
 		// unset endpoint keeps it dormant even when the user opted in.
 		values["DECEPTICON_TELEMETRY"] = telemetryChoice

@@ -1,9 +1,9 @@
 """Telemetry consent + configuration resolution.
 
-Fresh launcher onboarding preselects sharing and writes
+Fresh launcher onboarding defaults to no sharing and writes
 ``DECEPTICON_TELEMETRY=research`` if accepted, or ``off`` if declined.
 The shipped ``.env.example`` template defaults to ``off``, as does an unset
-mode (e.g. standalone library use), and the one-time upgrade prompt defaults
+mode without a persisted choice, and the one-time upgrade prompt defaults
 to declining sharing. ``DO_NOT_TRACK`` and ``decepticon-cli telemetry off``
 force telemetry off. The value, not its absence, turns telemetry on. Resolution is pure and side-effect-free *except*
 :func:`install_id`, which lazily mints a random UUID the first time telemetry is
@@ -11,7 +11,7 @@ actually enabled.
 
 Environment surface (documented in ``TELEMETRY.md``):
 
-* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``off``; unset → ``off``)
+* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``off``; unset → saved mode or ``off``)
 * ``DO_NOT_TRACK``                  truthy → forces ``off`` (standard)
 * ``DECEPTICON_TELEMETRY_ENDPOINT`` gateway URL; unset → effectively ``off``
 * ``DECEPTICON_HOST_OS``            host OS family ``linux`` | ``darwin`` | ``windows``;
@@ -110,7 +110,7 @@ def set_persisted_mode(mode: TelemetryMode, env: dict[str, str] | None = None) -
     """Persist an explicit consent choice from ``telemetry enable``/``off``.
 
     ``OFF`` writes the opt-out marker (and clears any mode); ``basic``/
-    ``extended`` write the mode and clear the opt-out marker.
+    ``research`` write the mode and clear the opt-out marker.
     """
     e = env if env is not None else dict(os.environ)
     mfile = _mode_file(e)

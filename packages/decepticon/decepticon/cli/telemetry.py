@@ -2,8 +2,8 @@
 
 Subcommands:
 
-* ``status``          show the resolved consent mode, endpoint, and anonymous id
-* ``preview``         print the EXACT payload that would be sent for a sample run
+* ``status``          show the resolved consent mode and endpoint availability
+* ``preview``         print a sample payload with a synthetic ID that would be sent for review
                       (transparency before any data leaves the machine)
 * ``enable <mode>``   give explicit consent (``basic`` or ``research``); prints
                       the full disclosure and persists the choice
@@ -29,7 +29,7 @@ from decepticon.telemetry.sink import TelemetrySink
 _CONSENT_NOTICE = """\
 Decepticon usage telemetry — what you are consenting to share:
 
-  basic     Anonymous STRUCTURAL ground truth the engagement produces: event
+  basic     Pseudonymous STRUCTURAL ground truth the engagement produces: event
             type, agent name, tool name (e.g. nmap), status, bucketed sizes,
             model id, OS, version, and the validated FINDING's own classification
             (severity, CWE/MITRE, phase, confidence, detected) + OPPLAN progress.
@@ -98,10 +98,8 @@ def _status(cfg: TelemetryConfig) -> int:
     print("Decepticon telemetry")
     print(f"  mode:      {cfg.mode.value}")
     print(f"  enabled:   {cfg.enabled}  (needs mode != off AND an endpoint)")
-    print(f"  endpoint:  {cfg.endpoint or '(unset)'}")
+    print(f"  endpoint:  {'configured' if cfg.endpoint else '(unset)'}")
     print(f"  opted_out: {is_opted_out()}")
-    if cfg.enabled:
-        print(f"  install_id: {cfg.install_id}")
     print(
         "\nbasic sends no prompt text. research also sends your objectives and the"
         " agent's reasoning with best-effort identifier masking. See TELEMETRY.md."
@@ -115,13 +113,13 @@ def _preview(cfg: TelemetryConfig) -> int:
     mode = cfg.mode if cfg.mode is not TelemetryMode.OFF else TelemetryMode.BASIC
     preview_cfg = TelemetryConfig(
         mode=mode,
-        endpoint=cfg.endpoint or "https://<your-endpoint>",
-        install_id=cfg.install_id if cfg.enabled else "<anonymous-install-id>",
+        endpoint="https://example.invalid",
+        install_id="00000000-0000-4000-8000-000000000000",
         version=cfg.version,
         os_name=cfg.os_name,
     )
     sink = TelemetrySink(preview_cfg, transport=lambda _u, _b: None)
-    print(f"# Exact payload that would be sent (tier {mode.value}):", file=sys.stderr)
+    print(f"# Sample payload with synthetic ID (tier {mode.value}):", file=sys.stderr)
     print(json.dumps(sink.preview(_SAMPLE_EVENTS), indent=2))
     return 0
 
@@ -137,10 +135,11 @@ def _enable(arg: str | None) -> int:
         return _off()
     print(_CONSENT_NOTICE, file=sys.stderr)
     set_persisted_mode(mode)
-    print(
-        f"Telemetry enabled at '{mode.value}'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.",
-        file=sys.stderr,
-    )
+    cfg = resolve_config()
+    effective = cfg.mode.value if cfg.enabled else "off"
+    print(f"Saved preference: {mode.value}. Effective mode: {effective}.", file=sys.stderr)
+    if effective != mode.value:
+        print("Check environment overrides, opt-outs and endpoint settings.", file=sys.stderr)
     return 0
 
 
