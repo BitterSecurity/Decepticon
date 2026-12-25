@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { WorkGlassUnderlay } from "./glass/underlay";
 
 export const nativeWindows = isTauri() && navigator.userAgent.includes("Windows");
 
@@ -26,9 +27,10 @@ export function WindowCaption({ onError }: { onError: (message: string) => void 
     void getCurrentWindow()[action]().catch(() => onError("The window control did not respond."));
   }
 
-  return <div className="window-caption" role="group" aria-label="Window controls">
+  return <div className="desktop-toolbar-glass desktop-caption" role="group" aria-label="Window controls">
+    <WorkGlassUnderlay />
     <button type="button" aria-label="Minimize" title="Minimize" onClick={() => run("minimize")}>−</button>
     <button type="button" aria-label={maximized ? "Restore" : "Maximize"} title={maximized ? "Restore" : "Maximize"} onClick={() => run("toggleMaximize")}>{maximized ? "❐" : "□"}</button>
-    <button type="button" aria-label="Close window" title="Close window" onClick={() => run("close")}>×</button>
+    <button type="button" className="desktop-caption-close" aria-label="Close window" title="Close window" onClick={() => run("close")}>×</button>
   </div>;
 }
