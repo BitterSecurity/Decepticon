@@ -55,3 +55,10 @@ python3 scripts/ingest_corpus.py
 The `scripts/ingest_corpus.py --check` command exits non-zero on drift
 (new vuln classes, stale hashes, missing leaf mappings); wire into CI
 to keep the corpus pinned and the leaf coverage current.
+
+## Desktop components
+
+Keep these MIT copyright and permission notices with distributed copies of the components:
+
+- Glass surfaces — Copyright (c) 2026 Fan Li. [MIT notice](clients/desktop/src/glass/LICENSE).
+- Open Bot Avatar — Copyright (c) 2026 Dominik Scholz. [MIT notice](clients/desktop/src/assets/avatars/LICENSE.open-bot-avatar).

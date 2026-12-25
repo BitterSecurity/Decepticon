@@ -166,3 +166,15 @@
   position: relative;
   z-index: 3;
 }
+
+[data-reduce="true"] .liqui-glass__refract--fade,
+[data-reduce="true"] .liqui-glass__specular--fade {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liqui-glass__refract--fade,
+  .liqui-glass__specular--fade {
+    animation: none;
+  }
+}
