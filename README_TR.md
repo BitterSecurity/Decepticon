@@ -81,20 +81,20 @@
 
 <a href="https://trendshift.io/repositories/15987?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15987" target="_blank" rel="noopener noreferrer">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/15987?theme=dark"/>
-    <img src="https://trendshift.io/api/badge/repositories/15987" alt="BitterSecurity/Decepticon | Trendshift repository" width="250" height="55"/>
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987?theme=dark"/>
+    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987" alt="BitterSecurity/Decepticon | Trendshift repository" width="250" height="55"/>
   </picture>
 </a>
 <a href="https://trendshift.io/repositories/15987?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-15987" target="_blank" rel="noopener noreferrer">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/15987/daily?language=Python&amp;theme=dark"/>
-    <img src="https://trendshift.io/api/badge/repositories/15987/daily?language=Python" alt="BitterSecurity/Decepticon | Trendshift daily" width="250" height="55"/>
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987/daily?language=Python&amp;theme=dark"/>
+    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987/daily?language=Python" alt="BitterSecurity/Decepticon | Trendshift daily" width="250" height="55"/>
   </picture>
 </a>
 <a href="https://trendshift.io/repositories/15987?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-15987" target="_blank" rel="noopener noreferrer">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/15987/weekly?language=Python&amp;theme=dark"/>
-    <img src="https://trendshift.io/api/badge/repositories/15987/weekly?language=Python" alt="BitterSecurity%2FDecepticon | Trendshift" width="250" height="55"/>
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987/weekly?language=Python&amp;theme=dark"/>
+    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987/weekly?language=Python" alt="BitterSecurity%2FDecepticon | Trendshift" width="250" height="55"/>
   </picture>
 </a>
 
@@ -272,7 +272,7 @@ pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçla
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg?v=contrast-2"/>
-    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW doğrulama kıyaslaması: 104 testten 102'si geçti (98,08%). L1: 45/45 (%100); L2: 50/51 (%98,0); L3: 7/8 (%87,5)." width="750"/>
+    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW doğrulama kıyaslaması: 104 testten 102'si geçti (%98,08). L1: 45/45 (%100); L2: 50/51 (%98,0); L3: 7/8 (%87,5)." width="750"/>
   </picture>
 </div>
 
