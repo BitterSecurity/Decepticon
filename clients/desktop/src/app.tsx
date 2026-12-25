@@ -393,7 +393,7 @@ export function App() {
                   <p>Tell Decepticon about an authorized engagement.</p>
                 </div>
                 <div className="welcome-companion">
-                  <AgentAvatar definition={companion} color="#c4a07a" size={108} label="Decepticon" still />
+                  <AgentAvatar definition={companion} color="#c5d5e0" size={152} label="Decepticon" still />
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence" role="status">{presence}</span>
                 </div>
