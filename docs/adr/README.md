@@ -82,5 +82,6 @@ Use [`template.md`](template.md) as the starting point.
 | [0021](0021-expose-dc-v1-beside-compatible-api.md) | Expose /dc/v1 beside the LangGraph-compatible API | Proposed |
 | [0022](0022-expose-remaining-dc-v1-operations.md) | Expose remaining /dc/v1 operations on the Quantum preview | Proposed |
 | [0023](0023-carry-tui-content-on-work-execution-records.md) | Carry TUI content on Work execution records | Proposed |
+| [0024](0024-mcp-auto-wire-opt-in.md) | Opt-in, fail-closed auto-wiring of external MCP tools | Proposed |
 
 Keep this index in sync when you land a new ADR.

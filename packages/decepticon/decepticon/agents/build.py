@@ -528,7 +528,7 @@ def build_tools(
         extra_tools: optional tools appended after baseline and plugin tools.
             Tools whose name is disabled, replaced, or already present (the
             baseline wins on collision) are skipped. When ``None``, MCP tools
-            auto-wire only under ADR-0021 fail-closed rules (explicit
+            auto-wire only under ADR-0024 fail-closed rules (explicit
             DECEPTICON_MCP__AUTOWIRE=1 opt-in plus per-server roles/
             allowed_tools allowlists; policy-backed builds never auto-wire).
 
@@ -598,7 +598,7 @@ def build_tools(
     return result
 
 
-# Auto-wiring MCP tools into graphs is opt-in and fail-closed (ADR-0021):
+# Auto-wiring MCP tools into graphs is opt-in and fail-closed (ADR-0024):
 # DECEPTICON_MCP__SERVERS alone enables only the loader, never binding.
 _MCP_AUTOWIRE_ENV = "DECEPTICON_MCP__AUTOWIRE"
 
@@ -651,7 +651,7 @@ def _load_server_tools_sync(server: Any) -> list[Any] | None:
     if cache_key in _MCP_CACHE:
         return list(_MCP_CACHE[cache_key])
     if server.transport == "stdio":
-        # ADR-0021: stdio launches arbitrary executables as control-plane
+        # ADR-0024: stdio launches arbitrary executables as control-plane
         # subprocesses outside the sandbox — never auto-wire those.
         logger.warning(
             "MCP server %r uses stdio transport; auto-wiring rejected "
@@ -692,7 +692,7 @@ def _load_server_tools_sync(server: Any) -> list[Any] | None:
 
 
 def _load_mcp_tools_for_role(role: str) -> list[Any]:
-    """Auto-wire MCP tools for ``role`` under ADR-0021 fail-closed rules."""
+    """Auto-wire MCP tools for ``role`` under ADR-0024 fail-closed rules."""
     if role in _MCP_EXCLUDED_ROLES:
         return []
     if not _mcp_autowire_enabled():

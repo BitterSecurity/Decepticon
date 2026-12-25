@@ -46,7 +46,7 @@ Malformed JSON, unknown transports, or unreachable servers are
 
 ## 3. Automatic wiring into agent graphs (opt-in, fail-closed)
 
-Auto-wiring is **off by default** (ADR-0021). Setting
+Auto-wiring is **off by default** (ADR-0024). Setting
 `DECEPTICON_MCP__SERVERS` alone enables only the programmatic loader (§4);
 no tools are bound into any graph until the operator also sets
 `DECEPTICON_MCP__AUTOWIRE=1`.

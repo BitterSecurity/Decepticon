@@ -79,9 +79,9 @@ class MCPServerConfig:
         args: argv tail for stdio transport.
         headers: optional HTTP headers (auth tokens, etc.).
         roles: roles this server's tools may bind to when auto-wiring into
-            agent graphs (empty = bind nothing; fail-closed, ADR-0021).
+            agent graphs (empty = bind nothing; fail-closed, ADR-0024).
         allowed_tools: bare tool names this server may expose when
-            auto-wiring (empty = bind nothing; fail-closed, ADR-0021).
+            auto-wiring (empty = bind nothing; fail-closed, ADR-0024).
     """
 
     name: str

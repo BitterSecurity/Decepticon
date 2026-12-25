@@ -1,4 +1,4 @@
-# ADR-0021: Opt-in, fail-closed auto-wiring of external MCP tools
+# ADR-0024: Opt-in, fail-closed auto-wiring of external MCP tools
 
 - **Status:** Proposed
 - **Date:** 2026-12-25
