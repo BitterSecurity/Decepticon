@@ -59,6 +59,19 @@ the obligation list; the map and the contract do not close an obligation.
 
 ## Closed
 
+### Quantum search-document publication
+
+- Source: Python `artifacts/storage.py` `materialize` and
+  `middleware/artifact_tools.py`. Create, edit, and commit publish after the
+  checkpoint mutation. `publish_artifacts` retries the current registry.
+- Closed by: Rust `artifact::materialize` writes `/workspace/` snapshots, views,
+  alias redirects, the information log, and `plan/artifact-registry.json` as
+  indent-2 JSON with no trailing newline. Only download `file_not_found` means
+  missing. State-backed writes return on the Command `files` channel. Focused
+  tests read the published files back from an `EngagementBackend` workspace,
+  including retry, alias, info-log, and failed upload cases. Receipt writing
+  remains later work.
+
 ### Skill frontmatter block scalars
 
 - Source: review of #1773. Python `skill_audit.frontmatter.parse_frontmatter`

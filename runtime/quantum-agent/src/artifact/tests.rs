@@ -1,8 +1,13 @@
-use serde_json::Value;
+use std::sync::Arc;
+
+use quantum_agent_harness::backends::BackendCx;
+use quantum_agent_harness::prelude::{BackendRef, FilesystemBackend, StateBackend};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::registry::create_with_id;
 use super::*;
+use crate::engagement_backend::EngagementBackend;
 
 fn cases() -> Value {
     serde_json::from_str(include_str!("../../fixtures/artifact_registry_cases.json"))
@@ -309,5 +314,339 @@ fn stored_markdown_integrity_is_checked_before_use() {
     assert!(
         modified.validate().is_err(),
         "wrong digest for unchanged Markdown must fail validation"
+    );
+}
+
+fn workspace_state() -> Value {
+    json!({"workspace_path": "/workspace/run-a"})
+}
+
+fn filesystem_backend(root: &std::path::Path) -> BackendRef {
+    Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root, true)),
+        false,
+    ))
+}
+
+fn state_backend() -> BackendRef {
+    Arc::new(EngagementBackend::new(Arc::new(StateBackend), false))
+}
+
+fn run_file(root: &std::path::Path, relative: &str) -> std::path::PathBuf {
+    root.join("workspace").join("run-a").join(relative)
+}
+
+fn committed_finding() -> ArtifactRegistry {
+    let cases = cases();
+    field(&cases, "committed_registry")
+}
+
+fn finding_uuid() -> Uuid {
+    id(&cases(), "finding_uuid")
+}
+
+#[tokio::test]
+async fn create_only_materialize_writes_the_registry_envelope() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let created: ArtifactRegistry = field(&cases(), "created_registry");
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&created, &backend, &mut cx).await.unwrap();
+    assert!(published.materialized);
+    let registry_path = run_file(root.path(), "plan/artifact-registry.json");
+    let bytes = std::fs::read(&registry_path).unwrap();
+    assert_eq!(bytes, dump_indent2(&published).unwrap());
+    assert!(!bytes.ends_with(b"\n"));
+    assert!(!run_file(root.path(), "findings/high_01_tenant-read.md").exists());
+    assert!(
+        !run_file(
+            root.path(),
+            &format!("plan/artifacts/{}/000001.json", finding_uuid())
+        )
+        .exists()
+    );
+}
+
+#[tokio::test]
+async fn commit_materialize_writes_snapshot_view_and_registry() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let committed = committed_finding();
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed, &backend, &mut cx).await.unwrap();
+    let artifact = get_artifact(&published, finding_uuid()).unwrap();
+    let snapshot = std::fs::read(run_file(
+        root.path(),
+        &format!("plan/artifacts/{}/000001.json", finding_uuid()),
+    ))
+    .unwrap();
+    assert_eq!(snapshot, dump_indent2(&artifact.revisions[0]).unwrap());
+    assert_eq!(
+        snapshot,
+        include_bytes!("../../fixtures/python_committed_revision.json")
+    );
+    assert!(!snapshot.ends_with(b"\n"));
+    assert_eq!(
+        std::fs::read_to_string(run_file(root.path(), &artifact.revisions[0].relative_path))
+            .unwrap(),
+        artifact.revisions[0].markdown
+    );
+    let registry = std::fs::read(run_file(root.path(), "plan/artifact-registry.json")).unwrap();
+    assert_eq!(registry, dump_indent2(&published).unwrap());
+    assert_eq!(
+        registry,
+        include_bytes!("../../fixtures/python_committed_registry.json")
+    );
+    assert!(!registry.ends_with(b"\n"));
+}
+
+#[tokio::test]
+async fn matching_snapshot_retry_succeeds_and_changed_bytes_fail_closed() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let committed = committed_finding();
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&committed, &backend, &mut cx).await.unwrap();
+    let mut retry = BackendCx::new(&workspace_state(), None, None);
+    materialize(&committed, &backend, &mut retry).await.unwrap();
+    let snapshot_path = run_file(
+        root.path(),
+        &format!("plan/artifacts/{}/000001.json", finding_uuid()),
+    );
+    std::fs::write(&snapshot_path, b"corrupted").unwrap();
+    let mut failed = BackendCx::new(&workspace_state(), None, None);
+    let error = materialize(&committed, &backend, &mut failed)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Immutable snapshot differs"));
+    assert_eq!(std::fs::read(&snapshot_path).unwrap(), b"corrupted");
+}
+
+#[tokio::test]
+async fn transfer_errors_are_not_treated_as_missing_files() {
+    let root = tempfile::tempdir().unwrap();
+    let snapshot = run_file(
+        root.path(),
+        &format!("plan/artifacts/{}/000001.json", finding_uuid()),
+    );
+    std::fs::create_dir_all(&snapshot).unwrap();
+    let backend = filesystem_backend(root.path());
+    let committed = committed_finding();
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let error = materialize(&committed, &backend, &mut cx)
+        .await
+        .unwrap_err();
+    assert_ne!(error.detail, "file_not_found");
+    assert_eq!(error.detail, "workspace backend file transfer failed");
+    assert!(snapshot.is_dir());
+    assert!(
+        !run_file(root.path(), "plan/artifact-registry.json").exists(),
+        "a transfer error must not publish the registry envelope"
+    );
+}
+
+#[tokio::test]
+async fn state_backend_publication_returns_checkpoint_files() {
+    let backend = state_backend();
+    let committed = committed_finding();
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed, &backend, &mut cx).await.unwrap();
+    let files = pending_files(&cx).expect("state backend files");
+    let registry = files["/workspace/run-a/plan/artifact-registry.json"]["content"]
+        .as_str()
+        .unwrap();
+    assert_eq!(registry.as_bytes(), dump_indent2(&published).unwrap());
+    assert!(!registry.ends_with('\n'));
+    let snapshot = files[format!(
+        "/workspace/run-a/plan/artifacts/{}/000001.json",
+        finding_uuid()
+    )]["content"]
+        .as_str()
+        .unwrap();
+    assert!(snapshot.starts_with("{\n  \"schema_version\": 2"));
+    assert!(!snapshot.ends_with('\n'));
+}
+
+#[tokio::test]
+async fn renamed_commit_publishes_an_alias_redirect() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let renamed: ArtifactRegistry = field(&cases(), "renamed_committed_registry");
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&renamed, &backend, &mut cx).await.unwrap();
+    let artifact = get_artifact(&published, finding_uuid()).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(run_file(root.path(), "findings/high_01_tenant-read.md")).unwrap(),
+        "Moved to [FIND-01](medium_01_tenant-read-renamed.md).\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(run_file(
+            root.path(),
+            &artifact.revisions.last().unwrap().relative_path
+        ))
+        .unwrap(),
+        artifact.revisions.last().unwrap().markdown
+    );
+}
+
+fn info_draft(title: &str, slug: &str, body: &str) -> ArtifactDraft {
+    ArtifactDraft {
+        kind: ArtifactKind::InfoEntry,
+        title: title.into(),
+        slug: slug.into(),
+        body: body.into(),
+        severity: None,
+        metadata: Default::default(),
+        links: vec![],
+    }
+}
+
+fn commit_latest(registry: ArtifactRegistry, key: &str) -> ArtifactRegistry {
+    let artifact = registry.artifacts.values().last().unwrap();
+    commit(
+        &registry,
+        &CommitRequest {
+            document_uuid: artifact.document_uuid,
+            expected_revision: artifact.revision(),
+            operation_key: key.into(),
+            reason: "result".into(),
+        },
+        &ActorContext {
+            actor: "decepticon".into(),
+            role: "decepticon".into(),
+            objective_id: None,
+        },
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn info_entries_publish_one_log_and_history() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let actor = ActorContext {
+        actor: "decepticon".into(),
+        role: "decepticon".into(),
+        objective_id: None,
+    };
+    let first = commit_latest(
+        create(
+            &ArtifactRegistry {
+                information_log_uuid: Uuid::parse_str("00000000-0000-4000-8000-000000000099")
+                    .unwrap(),
+                ..ArtifactRegistry::default()
+            },
+            info_draft("Control", "control-result", "First observation"),
+            "info-1",
+        )
+        .unwrap(),
+        "info-commit-1",
+    );
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&first, &backend, &mut cx).await.unwrap();
+    let first_log = published.information_log.clone().unwrap();
+    assert_eq!(
+        std::fs::read_to_string(run_file(root.path(), INFO_PATH)).unwrap(),
+        first_log.markdown
+    );
+    assert!(
+        !run_file(root.path(), "findings")
+            .read_dir()
+            .unwrap()
+            .any(|entry| entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("info_01_"))
+    );
+    let edited = update_draft(
+        &published,
+        DraftUpdate {
+            document_uuid: published.artifacts.values().next().unwrap().document_uuid,
+            expected_draft_version: 1,
+            draft: info_draft("Control", "control-result", "Second observation"),
+        },
+        &actor,
+    )
+    .unwrap();
+    let second = commit_latest(edited, "info-commit-2");
+    let mut again = BackendCx::new(&workspace_state(), None, None);
+    let republished = materialize(&second, &backend, &mut again).await.unwrap();
+    assert!(
+        republished
+            .information_log_history
+            .iter()
+            .any(|entry| entry.revision == first_log.revision)
+    );
+    assert!(
+        republished
+            .information_log_history
+            .iter()
+            .any(|entry| entry.revision == republished.information_log.as_ref().unwrap().revision)
+    );
+    let snapshot = std::fs::read(run_file(
+        root.path(),
+        &format!(
+            "plan/artifacts/{}/{:06}.json",
+            republished.information_log_uuid,
+            republished.information_log.as_ref().unwrap().revision
+        ),
+    ))
+    .unwrap();
+    assert_eq!(
+        snapshot,
+        dump_indent2(republished.information_log.as_ref().unwrap()).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn missing_workspace_path_does_not_publish_outside_the_run() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let created: ArtifactRegistry = field(&cases(), "created_registry");
+    let mut cx = BackendCx::new(&json!({}), None, None);
+    let error = materialize(&created, &backend, &mut cx).await.unwrap_err();
+    assert_ne!(error.detail, "file_not_found");
+    assert!(!error.detail.is_empty());
+    assert!(!run_file(root.path(), "plan/artifact-registry.json").exists());
+    assert!(!root.path().join("plan/artifact-registry.json").exists());
+    assert!(
+        !root
+            .path()
+            .join("workspace/plan/artifact-registry.json")
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn uncommitted_draft_edit_does_not_change_the_published_view() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let committed = committed_finding();
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&committed, &backend, &mut cx).await.unwrap();
+    let artifact = get_artifact(&committed, finding_uuid()).unwrap();
+    let committed_markdown = artifact.revisions.last().unwrap().markdown.clone();
+    let mut draft = artifact.draft.clone();
+    draft.body.push_str("\nDraft only.");
+    let edited = update_draft(
+        &committed,
+        DraftUpdate {
+            document_uuid: finding_uuid(),
+            expected_draft_version: artifact.draft_version,
+            draft,
+        },
+        &ActorContext {
+            actor: "decepticon".into(),
+            role: "decepticon".into(),
+            objective_id: None,
+        },
+    )
+    .unwrap();
+    let mut again = BackendCx::new(&workspace_state(), None, None);
+    materialize(&edited, &backend, &mut again).await.unwrap();
+    assert_eq!(
+        std::fs::read_to_string(run_file(root.path(), "findings/high_01_tenant-read.md")).unwrap(),
+        committed_markdown
     );
 }
