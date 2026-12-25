@@ -1168,9 +1168,14 @@ fn coordinator_recovery_receipts_merge_with_latest_value() {
     );
 }
 
-fn hypothesis_without_status() -> (String, uuid::Uuid) {
+fn hypothesis_without_status() -> (String, uuid::Uuid, uuid::Uuid) {
     use crate::artifact::{
         ActorContext, ArtifactDraft, ArtifactKind, ArtifactRegistry, CommitRequest, commit, create,
+    };
+    let actor = ActorContext {
+        actor: "decepticon".into(),
+        role: "decepticon".into(),
+        objective_id: None,
     };
     let draft = ArtifactDraft {
         kind: ArtifactKind::Hypothesis,
@@ -1191,14 +1196,37 @@ fn hypothesis_without_status() -> (String, uuid::Uuid) {
             operation_key: "hypothesis-initial".into(),
             reason: "Register candidate".into(),
         },
-        &ActorContext {
-            actor: "decepticon".into(),
-            role: "decepticon".into(),
-            objective_id: None,
-        },
+        &actor,
     )
     .unwrap();
-    (serde_json::to_string(&registry).unwrap(), uuid)
+    let registry = create(
+        &registry,
+        ArtifactDraft {
+            kind: ArtifactKind::AssessmentReport,
+            title: "Assessment".into(),
+            slug: "security-assessment-report".into(),
+            body: "No verified goal; the unresolved candidate is still open.".into(),
+            severity: None,
+            metadata: Default::default(),
+            links: vec![],
+        },
+        "report",
+    )
+    .unwrap();
+    let report = registry.artifacts.last().unwrap().1.document_uuid;
+    let mut registry = commit(
+        &registry,
+        &CommitRequest {
+            document_uuid: report,
+            expected_revision: 0,
+            operation_key: "report-initial".into(),
+            reason: "Commit the assessment report".into(),
+        },
+        &actor,
+    )
+    .unwrap();
+    registry.materialized = true;
+    (serde_json::to_string(&registry).unwrap(), uuid, report)
 }
 
 fn finalize_call(id: &str) -> messages::ToolCall {
@@ -1218,7 +1246,7 @@ fn finalize_call(id: &str) -> messages::ToolCall {
 
 #[tokio::test]
 async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() {
-    let (registry, uuid) = hypothesis_without_status();
+    let (registry, uuid, report) = hypothesis_without_status();
     let thread = "finalize-unresolved";
     let saver = Saver::memory();
     let seed = Arc::new(graph("decepticon"));
@@ -1235,6 +1263,8 @@ async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() 
     )
     .await
     .unwrap();
+    let mut session = SearchSession::new(String::new(), "run-1".into(), "now".into());
+    session.reviewed_task_ids = vec!["run-1:experiment".into()];
     update_state(
         &seed,
         &saver,
@@ -1242,6 +1272,10 @@ async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() 
         None,
         Some(NodeOut::Update(vec![
             ("artifact_registry".into(), CVal::json(json!(registry))),
+            (
+                "search_state".into(),
+                CVal::json(json!(serde_json::to_string(&session).unwrap())),
+            ),
             (
                 "search_task_events".into(),
                 CVal::json(json!({"run-1:experiment": "OBJ-01"})),
@@ -1255,7 +1289,18 @@ async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() 
         "decepticon",
         Arc::new(GuardModel {
             calls: AtomicUsize::new(0),
-            first_turn: vec![finalize_call("first-finalize")],
+            first_turn: vec![messages::ToolCall::new(
+                "finalize_search",
+                json!({
+                    "request": {
+                        "disposition": "search_exhausted",
+                        "report_document_uuid": report,
+                        "plan_revision": 0,
+                        "reason": "The reviewed alternative was refuted"
+                    }
+                }),
+                "first-finalize",
+            )],
             second_turn: None,
         }),
     ));
