@@ -214,12 +214,11 @@ describe("useAgent — engagement handoff lifecycle", () => {
     act(() => result.current.submit("start"));
     await act(async () => { await vi.runAllTimersAsync(); });
     expect(result.current.runtimeStatus?.tokenUsage).toEqual({
-      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180, cacheReadTokens: 0, cacheCreationTokens: 0 }],
+      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180 }],
       promptTokens: 150,
       completionTokens: 30,
       totalTokens: 180,
-      cacheReadTokens: 0,
-      cacheCreationTokens: 0,
+      startedAt: expect.any(String),
     });
   });
 

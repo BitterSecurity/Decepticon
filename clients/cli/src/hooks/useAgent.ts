@@ -115,8 +115,6 @@ interface NormalizedTokenUsage {
   readonly promptTokens?: number;
   readonly completionTokens?: number;
   readonly totalTokens?: number;
-  readonly cacheReadTokens?: number;
-  readonly cacheCreationTokens?: number;
 }
 
 /**
@@ -130,17 +128,15 @@ function extractTokenUsage(msg: LangChainMessage): NormalizedTokenUsage | null {
     ?? msg.response_metadata?.token_usage;
   if (!raw) return null;
   const record = raw as Record<string, unknown>;
-  const details = (record.input_tokens_details && typeof record.input_tokens_details === "object")
-    ? record.input_tokens_details as Record<string, unknown>
-    : {};
   const num = (value: unknown): number | undefined =>
     (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
+  // Cache-token counts are not retained client-side: LiteLLM spend (the
+  // /cost source of truth) already prices cache reads/creations
+  // server-side. (Payload field name is ``input_token_details``, singular.)
   return {
     promptTokens: num(record.prompt_tokens) ?? num(record.input_tokens),
     completionTokens: num(record.completion_tokens) ?? num(record.output_tokens),
     totalTokens: num(record.total_tokens),
-    cacheReadTokens: num(record.cache_read_input_tokens) ?? num(record.cache_read_tokens) ?? num(details.cache_read),
-    cacheCreationTokens: num(record.cache_creation_input_tokens) ?? num(record.cache_creation_tokens) ?? num(details.cache_creation),
   };
 }
 
@@ -343,8 +339,6 @@ export function useAgent({
         promptTokens: usage.promptTokens,
         completionTokens: usage.completionTokens,
         totalTokens: usage.totalTokens,
-        cacheReadTokens: usage.cacheReadTokens,
-        cacheCreationTokens: usage.cacheCreationTokens,
       });
     }
   }, []);
@@ -776,8 +770,6 @@ export function useAgent({
                 promptTokens: usage.promptTokens,
                 completionTokens: usage.completionTokens,
                 totalTokens: usage.totalTokens,
-                cacheReadTokens: usage.cacheReadTokens,
-                cacheCreationTokens: usage.cacheCreationTokens,
               });
               if (recorded.added) {
                 cumTotal += usage.totalTokens ?? ((usage.promptTokens ?? 0) + (usage.completionTokens ?? 0));
