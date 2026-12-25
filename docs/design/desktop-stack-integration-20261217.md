@@ -93,5 +93,5 @@ destination PR and disposition (`merged`, `already-main`, `replaced`,
 `retired`, or `pending`). Use `git range-diff`, path comparison and behavior
 tests together; patch equivalence alone can miss rewritten functionality.
 Preserve old worktrees until their unique source is accounted for. Generate
-`CHAGELOG.md` mechanically in separate post-merge synchronization PRs, per the
+`CHANGELOG.md` mechanically in separate post-merge synchronization PRs, per the
 current change-tracking workflow.
