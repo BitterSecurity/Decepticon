@@ -219,17 +219,17 @@ describe("cost report", () => {
   });
 
   it("shows usage and JSON totals through the slash command", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: true,
-      json: async () => [{
-        model: "anthropic/claude-sonnet-5",
-        spend: 0.0004,
-        startTime: new Date().toISOString(),
-      }],
-    })));
     vi.stubEnv("LITELLM_MASTER_KEY", "fixture-master-key");
     try {
       const summary = usageSummary();
+      vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true,
+        json: async () => [{
+          model: "anthropic/claude-sonnet-5",
+          spend: 0.0004,
+          startTime: summary.spendWindowStartedAt,
+        }],
+      })));
       const text = await contextEvents("", summary);
       expect(text[0]).toContain("anthropic/claude-sonnet-5");
       expect(text[0]).toContain("120 tokens");
