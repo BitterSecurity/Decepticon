@@ -333,8 +333,8 @@ export function useAgent({
     tokenUsageRef.current = createTokenUsageAccumulator();
     setTokenUsage(null);
   }, []);
-  const seedTokenUsageFromMessages = useCallback((messages: LangChainMessage[]) => {
-    tokenUsageRef.current = createTokenUsageAccumulator();
+  const seedTokenUsageFromMessages = useCallback((messages: LangChainMessage[], startedAt?: string) => {
+    tokenUsageRef.current = createTokenUsageAccumulator(startedAt);
     for (const msg of messages) {
       if (msg.type !== "ai") continue;
       const usage = extractTokenUsage(msg);
@@ -389,7 +389,7 @@ export function useAgent({
         const state = await clientRef.current.threads.getState(candidate);
         if (stopped) return;
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
-        seedTokenUsageFromMessages(messages);
+        seedTokenUsageFromMessages(messages, saved.createdAt);
         lastCountRef.current = messages.length;
         eventsRef.current = messages.flatMap((message): AgentEvent[] => {
           if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
@@ -1146,7 +1146,7 @@ export function useAgent({
       if (saved?.tokenUsage) {
         tokenUsageRef.current = saved.tokenUsage;
         publishTokenUsage();
-      } else if (previous) seedTokenUsageFromMessages(previousMessages);
+      } else if (previous) seedTokenUsageFromMessages(previousMessages, previous.createdAt);
       else resetTokenUsage();
       workspaceRef.current = saved?.workspacePath ?? previous?.workspacePath ?? runtimeWorkspace();
       lastCountRef.current = saved?.lastCount ?? previousCount;
@@ -1541,7 +1541,7 @@ export function useAgent({
           clearBlueRestoreBlock();
           await touchThread(value).catch((error: unknown) => addSystemEvent(`Session timestamp could not be saved: ${error instanceof Error ? error.message : String(error)}`));
           const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
-          seedTokenUsageFromMessages(msgs);
+          seedTokenUsageFromMessages(msgs, saved.createdAt);
           lastCountRef.current = msgs.length;
 
           for (const msg of msgs) {

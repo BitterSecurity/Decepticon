@@ -55,11 +55,12 @@ function tokenCount(value: unknown): number {
     : 0;
 }
 
-export function createTokenUsageAccumulator(): TokenUsageAccumulator {
+export function createTokenUsageAccumulator(startedAt?: string): TokenUsageAccumulator {
+  const parsed = startedAt ? Date.parse(startedAt) : Number.NaN;
   return {
     seenMessageIds: new Set<string>(),
     byModel: new Map<string, ModelTokenCounts>(),
-    spendWindowStartedAt: new Date().toISOString(),
+    spendWindowStartedAt: Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString(),
   };
 }
 

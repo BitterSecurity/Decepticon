@@ -27,7 +27,7 @@ vi.mock("../utils/threadStore.js", async importOriginal => ({
   touchThread: vi.fn(async () => {}),
   loadThreadByIndex: vi.fn(async () => null),
   listThreads: vi.fn(async () => []),
-  validateThread: vi.fn(async (threadId: string) => ({ threadId, assistantId: "soundwave", engagementName: "eng-abc", workspacePath: "/tmp/ws", legacyMetadata: false })),
+  validateThread: vi.fn(async (threadId: string) => ({ threadId, assistantId: "soundwave", engagementName: "eng-abc", workspacePath: "/tmp/ws", legacyMetadata: false, createdAt: "2026-12-25T10:00:00.000Z", lastUsed: "2026-12-25T11:00:00.000Z" })),
 }));
 
 vi.mock("../commands/rolePurpose.js", () => ({
@@ -316,6 +316,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
       totalTokens: 100,
       cacheReadTokens: 15,
       cacheCreationTokens: 5,
+      spendWindowStartedAt: "2026-12-25T10:00:00.000Z",
     });
   });
 
