@@ -343,9 +343,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-chat-pane:has(.preview-notice) { --desktop-chat-header-height: 228px; }
 .desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice) { --desktop-chat-header-height: 188px; }
 .desktop-chat-pane:has(.welcome-card),
-.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 248px; }
+.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 268px; }
 .desktop-chat-pane:has(.preview-notice):has(.welcome-card),
-.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 276px; }
+.desktop-workspace[data-panel=true] .desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 296px; }
 .desktop-bar {
   position: absolute;
   z-index: 1;
@@ -412,7 +412,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-identity:has(.welcome-card) .companion-avatar {
   width: 132px;
   height: 132px;
-  margin: 0 8px -28px 0;
+  margin: 0 6px -18px 0;
 }
 .welcome-card {
   position: relative;
@@ -435,7 +435,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   width: 100%;
   max-width: 100%;
   margin: 0;
-  padding: 16px 18px 22px;
+  padding: 22px 128px 26px 18px;
   white-space: normal;
   border-radius: 20px;
 }
