@@ -352,7 +352,9 @@ def test_canonical_false_positive_blocks_poc_eligible_draft(tmp_path) -> None:
         "---\nid: FIND-01\nverification_status: false_positive\n---\n# Finding\n",
         encoding="utf-8",
     )
-    assert build_rule_draft(persist_graph, persist.id, workspace=readable)["status"] == "cannot_draft"
+    assert (
+        build_rule_draft(persist_graph, persist.id, workspace=readable)["status"] == "cannot_draft"
+    )
 
     ambiguous = tmp_path / "ambiguous"
     ambiguous_findings = ambiguous / "findings"
@@ -365,7 +367,9 @@ def test_canonical_false_positive_blocks_poc_eligible_draft(tmp_path) -> None:
         "---\nid: FIND-002\nverification_status: false_positive\n---\n# Finding\n",
         encoding="utf-8",
     )
-    assert build_rule_draft(persist_graph, persist.id, workspace=ambiguous)["status"] == "cannot_draft"
+    assert (
+        build_rule_draft(persist_graph, persist.id, workspace=ambiguous)["status"] == "cannot_draft"
+    )
 
 
 def test_canonical_verdict_file_makes_finding_eligible(tmp_path) -> None:
