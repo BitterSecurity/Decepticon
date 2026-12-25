@@ -3,8 +3,8 @@
   "kind": "official-entire-public-live-capture",
   "candidateHead": "d3b751ea677ec633dbafc067cd120ab6fa1753f5",
   "configuredCloneHead": "45ffa1d858252c846b6c9a74c1ec259bfb300297",
-  "canonicalOssPrimary": "/home/catow/GIT/decepticon_new",
-  "validationClone": "/home/catow/GIT/entire/Decepticon",
+  "canonicalOssPrimary": "<canonical-oss-checkout>",
+  "validationClone": "<validation-clone>",
   "actualPublicSession": {
     "agent": "Codex",
     "promptPurpose": "Read the public README only",

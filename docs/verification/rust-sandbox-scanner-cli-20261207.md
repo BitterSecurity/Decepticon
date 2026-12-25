@@ -21,6 +21,6 @@ The Python source SHA-256 was `2f59d2633900169df39a243614521e3b35822ef83dc6582d3
 - `cargo +1.100 clippy --manifest-path runtime/sandbox-scanner/Cargo.toml --locked --lib --tests -- -D warnings`: passed.
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-scanner/Cargo.toml --all -- --check` and `git diff --check`: passed on the final source.
 
-All Cargo checks used `/home/catow/.local/bin/with-build-slot --focused` with `CARGO_TARGET_DIR=/dev/shm/decepticon-sandbox-scanner-target`, no debug info, and incremental compilation disabled. Windows C: had about 14 GiB free during these checks. No full Docker build ran because that was below the local 25 GiB admission.
+All Cargo checks used `$HOME/.local/bin/with-build-slot --focused` with `CARGO_TARGET_DIR=/dev/shm/decepticon-sandbox-scanner-target`, no debug info, and incremental compilation disabled. Windows C: had about 14 GiB free during these checks. No full Docker build ran because that was below the local 25 GiB admission.
 
 No production model call, OpenShell execution, sandbox image build, KG write, plugin graph registration, or CLI/TUI parity flow is claimed by this unit.

@@ -50,8 +50,8 @@ OpenShell network policy.
 Local gate on 2026-12-05:
 
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check` passed.
-- `bash /home/catow/.local/bin/with-build-slot cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets` passed: 32 library tests, five learning tests and nine transport tests.
-- `bash /home/catow/.local/bin/with-build-slot cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed.
+- `bash $HOME/.local/bin/with-build-slot cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets` passed: 32 library tests, five learning tests and nine transport tests.
+- `bash $HOME/.local/bin/with-build-slot cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings` passed.
 - `git diff --check` passed.
 
 The local WSL host lacks an installed `libclang.so`, which wreq's BoringSSL

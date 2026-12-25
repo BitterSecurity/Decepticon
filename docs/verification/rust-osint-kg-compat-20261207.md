@@ -21,7 +21,7 @@ Independent source review found observable edge cases. The Rust parser now separ
 
 ## Follow-up gates
 
-After C: free space meets the build admission threshold, run focused `kg_compat` and OSINT role tests, then full runtime tests and Clippy under `/home/catow/.local/bin/with-build-slot`. Run the ignored live test against an isolated Neo4j database and inspect node, edge, severity-query, neighbor, and stats envelopes in two engagements. Re-test a real Quantum OSINT turn through the Rust API and CLI/TUI as part of the broader v3.0.0 parity gate. Record actual outputs and failures here before the PR is considered mergeable.
+After C: free space meets the build admission threshold, run focused `kg_compat` and OSINT role tests, then full runtime tests and Clippy under `$HOME/.local/bin/with-build-slot`. Run the ignored live test against an isolated Neo4j database and inspect node, edge, severity-query, neighbor, and stats envelopes in two engagements. Re-test a real Quantum OSINT turn through the Rust API and CLI/TUI as part of the broader v3.0.0 parity gate. Record actual outputs and failures here before the PR is considered mergeable.
 
 ## Latest main source integration (2026-12-08)
 

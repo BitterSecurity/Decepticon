@@ -17,7 +17,7 @@ Python can invoke yt-dlp outside an admitted session after its entry checks. Rus
 - `cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -q` passed **84/84** tests, including the existing Python-derived Phase 0 route cases.
 - `cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings`, Cargo format and `git diff --check` passed.
 
-Cargo tests and Clippy ran through `/home/catow/.local/bin/with-build-slot` with the existing shared Cargo target and libclang bundle. Enabling Tokio's process feature added `signal-hook-registry` to `Cargo.lock`. The first compile attempt lacked a valid libclang path and stopped at the dependency build; the corrected environment passed. C: free space was approximately 2.7 GiB after verification, so no fresh build target or Docker image was created.
+Cargo tests and Clippy ran through `$HOME/.local/bin/with-build-slot` with the existing shared Cargo target and libclang bundle. Enabling Tokio's process feature added `signal-hook-registry` to `Cargo.lock`. The first compile attempt lacked a valid libclang path and stopped at the dependency build; the corrected environment passed. C: free space was approximately 2.7 GiB after verification, so no fresh build target or Docker image was created.
 
 ## Latest public-web restack, 2026-12-06
 

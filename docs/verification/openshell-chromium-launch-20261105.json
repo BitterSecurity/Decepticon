@@ -51,7 +51,7 @@
     "published": false
   },
   "build": {
-    "command": "bash /home/catow/.local/bin/with-build-slot docker build --progress=plain -f containers/sandbox.Dockerfile -t decepticon-chromium-native:20261105-r2 .",
+    "command": "bash $HOME/.local/bin/with-build-slot docker build --progress=plain -f containers/sandbox.Dockerfile -t decepticon-chromium-native:20261105-r2 .",
     "exitCode": 0,
     "canonicalDockerfile": true,
     "image": "sha256:85711442a1cc62458baaa9e383783644c6c3c7a3f4ce6dff9bf4faf8e8526cfb",

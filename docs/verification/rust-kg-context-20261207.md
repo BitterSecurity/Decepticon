@@ -32,7 +32,7 @@ does not add a conversation message to checkpoint state.
 
 ## Verification
 
-The tests ran in this worktree through `/home/catow/.local/bin/with-build-slot`
+The tests ran in this worktree through `$HOME/.local/bin/with-build-slot`
 with two Cargo jobs, no incremental compilation, no debug symbols, and an
 ignored local disk target. C: had about 19.49 GiB free at the live test and
 did not materially change during these checks.

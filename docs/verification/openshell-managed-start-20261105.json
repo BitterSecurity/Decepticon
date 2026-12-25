@@ -10,7 +10,7 @@
   "build": {
     "command": [
       "bash",
-      "/home/catow/.local/bin/with-build-slot",
+      "$HOME/.local/bin/with-build-slot",
       "docker",
       "build",
       "--progress=plain",

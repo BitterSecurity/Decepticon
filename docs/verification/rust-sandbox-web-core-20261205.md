@@ -36,7 +36,7 @@ passed:
 | `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check` | Exit 0 |
 | `git diff --check` | Exit 0 |
 
-Cargo test and Clippy used `/home/catow/.local/bin/with-build-slot` and a
+Cargo test and Clippy used `$HOME/.local/bin/with-build-slot` and a
 RAM-backed `CARGO_TARGET_DIR`; C: stayed near 945 MiB free. The tests cover
 Python-recorded verdicts and edge cases, including private/reserved IP
 categories, WAF ranking, query encoding, Unicode byte sizes, JSON error

@@ -305,7 +305,7 @@
       "templateName": "dcptn-inner016-lean-20261106-c1",
       "productionAliasChanged": false,
       "providerProject": "Existing E2B project, credential not emitted",
-      "sourceWorktree": "/home/catow/GIT/decepticon-e2b-openshell-full-guest-20261105",
+      "sourceWorktree": "$HOME/GIT/decepticon-e2b-openshell-full-guest-20261105",
       "fullRootfsSha256": "f25e44989acddf2b7c3dceb78e502893e853aa70be94b4f51a7ea59af7901f0d",
       "passed": false,
       "error": "Failed to upload file: TypeError: fetch failed",
@@ -323,7 +323,7 @@
       "templateName": "dcptn-inner016-lean-20261106-c1",
       "productionAliasChanged": false,
       "providerProject": "Existing E2B project, credential not emitted",
-      "sourceWorktree": "/home/catow/GIT/decepticon-e2b-openshell-full-guest-20261105",
+      "sourceWorktree": "$HOME/GIT/decepticon-e2b-openshell-full-guest-20261105",
       "fullRootfsSha256": "f25e44989acddf2b7c3dceb78e502893e853aa70be94b4f51a7ea59af7901f0d",
       "passed": true,
       "seconds": 239.865

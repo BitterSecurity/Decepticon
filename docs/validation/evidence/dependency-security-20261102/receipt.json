@@ -23,7 +23,7 @@
     "errorsGateExitCode": 0
   },
   "remainingQuality": {
-    "command": "bash /home/catow/.local/bin/with-build-slot make quality-cli quality-telemetry web-lint web-test web-build",
+    "command": "bash $HOME/.local/bin/with-build-slot make quality-cli quality-telemetry web-lint web-test web-build",
     "exitCode": 0,
     "cliTests": 300,
     "telemetryTests": 51,
