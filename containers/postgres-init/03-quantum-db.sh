@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Create database decepticon_quantum on the shared postgres instance.
-#
-# Postgres runs /docker-entrypoint-initdb.d only on first boot of an empty
-# volume. Existing postgres_data volumes skip that path. Keep this script
-# idempotent and run it from the compose quantum-db-init sidecar so Quantum
-# overlay starts create the database without deleting LiteLLM data.
+# Postgres sources /docker-entrypoint-initdb.d only on first boot of an empty
+# volume. Existing postgres_data volumes skip that path, so compose service
+# quantum-db-init also runs this script. Keep it idempotent. Do not drop
+# databases or rewrite LiteLLM data.
 set -euo pipefail
 
 psql -v ON_ERROR_STOP=1 \

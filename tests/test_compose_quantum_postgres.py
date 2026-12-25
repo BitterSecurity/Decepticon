@@ -1,5 +1,3 @@
-"""Contract tests for Quantum preview storage on the shared Postgres."""
-
 from __future__ import annotations
 
 import os
@@ -29,7 +27,6 @@ REQUIRED_SECRETS = (
 
 @pytest.fixture(autouse=True)
 def _ensure_dotenv():
-    """``docker compose config`` needs a .env for the base stack."""
     env_file = ROOT / ".env"
     created = False
     if not env_file.exists():
