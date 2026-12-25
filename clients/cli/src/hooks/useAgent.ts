@@ -40,6 +40,7 @@ import {
   recordTokenUsage,
   snapshotTokenUsage,
   type TokenUsageAccumulator,
+  type TokenUsageSummary,
 } from "../commands/cost.js";
 
 function workflowSetting(name: string, version = false): string | undefined {
@@ -115,30 +116,44 @@ interface NormalizedTokenUsage {
   readonly promptTokens?: number;
   readonly completionTokens?: number;
   readonly totalTokens?: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheCreationTokens?: number;
+}
+
+function tokenDetailRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
 /**
  * Normalize token usage from either wire shape: streamed AI messages carry
  * ``response_metadata.token_usage`` (prompt_tokens/completion_tokens),
  * while restored LangChain messages carry ``usage_metadata``
- * (input_tokens/output_tokens). Cache counts, when present, live under
- * input_token_details. /cost prices from LiteLLM spend, so those cache
- * counts are not applied again on the client.
+ * (input_tokens/output_tokens). Cache counts live under
+ * ``input_token_details`` (singular). The plural ``input_tokens_details``
+ * key is not a LangChain usage field and is ignored. Dollar amounts still
+ * come from LiteLLM spend; the cache counts are recorded so /cost can show
+ * the discounted tokens that LiteLLM already priced.
  */
 function extractTokenUsage(msg: LangChainMessage): NormalizedTokenUsage | null {
   const raw = (msg as LangChainMessage & { usage_metadata?: Record<string, unknown> }).usage_metadata
     ?? msg.response_metadata?.token_usage;
   if (!raw) return null;
   const record = raw as Record<string, unknown>;
+  const details = tokenDetailRecord(record.input_token_details);
+  const promptDetails = tokenDetailRecord(record.prompt_tokens_details);
   const num = (value: unknown): number | undefined =>
     (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
-  // Cache-token counts are not retained client-side: LiteLLM spend (the
-  // /cost source of truth) already prices cache reads/creations
-  // server-side. (Payload field name is ``input_token_details``, singular.)
   return {
     promptTokens: num(record.prompt_tokens) ?? num(record.input_tokens),
     completionTokens: num(record.completion_tokens) ?? num(record.output_tokens),
     totalTokens: num(record.total_tokens),
+    cacheReadTokens: num(record.cache_read_input_tokens)
+      ?? num(record.cache_read_tokens)
+      ?? num(details.cache_read)
+      ?? num(promptDetails.cached_tokens),
+    cacheCreationTokens: num(record.cache_creation_input_tokens)
+      ?? num(record.cache_creation_tokens)
+      ?? num(details.cache_creation),
   };
 }
 
@@ -187,6 +202,8 @@ interface UseAgentReturn {
   /** Budget usage from BudgetMiddleware's budget_warning event; null when idle. */
   budgetUsage: { spent: number; cap: number; pct: number } | null;
   runtimeStatus: RuntimeStatus | null;
+  /** Session token totals for /cost. Independent of runtime_status events. */
+  tokenUsage: TokenUsageSummary | null;
   streamStats: StreamStats | null;
   /** Currently active agent name (e.g. "decepticon", "recon"). */
   activeAgent: string | null;
@@ -323,11 +340,17 @@ export function useAgent({
   // after Command(resume=...).
   const askedQuestionIds = useRef<Set<string>>(new Set());
   const tokenUsageRef = useRef(createTokenUsageAccumulator());
+  const [tokenUsage, setTokenUsage] = useState<TokenUsageSummary | null>(null);
+  const publishTokenUsage = useCallback(() => {
+    const summary = snapshotTokenUsage(tokenUsageRef.current);
+    setTokenUsage(summary.models.length > 0 ? summary : null);
+  }, []);
   // Token usage is scoped to the active thread: switching threads must not
   // carry the previous thread's accumulator, and restoring a thread seeds
   // the accumulator from its history so /cost covers the whole thread.
   const resetTokenUsage = useCallback(() => {
     tokenUsageRef.current = createTokenUsageAccumulator();
+    setTokenUsage(null);
   }, []);
   const seedTokenUsageFromMessages = useCallback((messages: LangChainMessage[]) => {
     tokenUsageRef.current = createTokenUsageAccumulator();
@@ -341,9 +364,12 @@ export function useAgent({
         promptTokens: usage.promptTokens,
         completionTokens: usage.completionTokens,
         totalTokens: usage.totalTokens,
+        cacheReadTokens: usage.cacheReadTokens,
+        cacheCreationTokens: usage.cacheCreationTokens,
       });
     }
-  }, []);
+    publishTokenUsage();
+  }, [publishTokenUsage]);
   const assistantIdRef = useRef<string>(INITIAL_ASSISTANT_ID);
   const threadAssistantRef = useRef<string>(INITIAL_ASSISTANT_ID);
   const workspaceRef = useRef(runtimeWorkspace());
@@ -772,6 +798,8 @@ export function useAgent({
                 promptTokens: usage.promptTokens,
                 completionTokens: usage.completionTokens,
                 totalTokens: usage.totalTokens,
+                cacheReadTokens: usage.cacheReadTokens,
+                cacheCreationTokens: usage.cacheCreationTokens,
               });
               if (recorded.added) {
                 cumTotal += usage.totalTokens ?? ((usage.promptTokens ?? 0) + (usage.completionTokens ?? 0));
@@ -783,6 +811,7 @@ export function useAgent({
                     : prev,
                 );
               }
+              publishTokenUsage();
               setRuntimeStatus(current => {
                 if (!current) return current;
                 const next = typeof usage.promptTokens === "number" && Number.isFinite(usage.promptTokens) && usage.promptTokens >= 0
@@ -900,7 +929,7 @@ export function useAgent({
       }
       return completionReceived && !serverErrorReceived;
     },
-    [addEvent, addSystemEvent, setRunState],
+    [addEvent, addSystemEvent, setRunState, publishTokenUsage],
   );
 
   // ── Handle stream completion (shared by submit and resume) ─────
@@ -1133,8 +1162,10 @@ export function useAgent({
         });
       }
       threadIdRef.current = saved?.threadId ?? previous?.threadId ?? null;
-      if (saved?.tokenUsage) tokenUsageRef.current = saved.tokenUsage;
-      else if (previous) seedTokenUsageFromMessages(previousMessages);
+      if (saved?.tokenUsage) {
+        tokenUsageRef.current = saved.tokenUsage;
+        publishTokenUsage();
+      } else if (previous) seedTokenUsageFromMessages(previousMessages);
       else resetTokenUsage();
       workspaceRef.current = saved?.workspacePath ?? previous?.workspacePath ?? runtimeWorkspace();
       lastCountRef.current = saved?.lastCount ?? previousCount;
@@ -1573,6 +1604,7 @@ export function useAgent({
     streamingText,
     budgetUsage,
     runtimeStatus,
+    tokenUsage,
     streamStats,
     activeAgent,
     assistantId,

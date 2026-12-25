@@ -214,10 +214,12 @@ describe("useAgent — engagement handoff lifecycle", () => {
     act(() => result.current.submit("start"));
     await act(async () => { await vi.runAllTimersAsync(); });
     expect(result.current.runtimeStatus?.tokenUsage).toEqual({
-      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180 }],
+      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180, cacheReadTokens: 0, cacheCreationTokens: 0 }],
       promptTokens: 150,
       completionTokens: 30,
       totalTokens: 180,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
       startedAt: expect.any(String),
     });
   });
@@ -274,6 +276,50 @@ describe("useAgent — engagement handoff lifecycle", () => {
     act(() => result.current.submit("continue"));
     await act(async () => { await vi.runAllTimersAsync(); });
     expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(160);
+  });
+
+  it("publishes token usage for /cost without a runtime_status event", async () => {
+    const stream = mockState.client!.runs.stream as Mock;
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "values", data: { messages: [{
+        id: "ai-bare",
+        type: "ai",
+        content: "done",
+        response_metadata: { model_name: "anthropic/claude-sonnet-5" },
+        usage_metadata: { input_tokens: 12, output_tokens: 3, total_tokens: 15, input_token_details: { cache_read: 4, cache_creation: 1 } },
+      }] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.tokenUsage).toMatchObject({
+      promptTokens: 12,
+      completionTokens: 3,
+      totalTokens: 15,
+      cacheReadTokens: 4,
+      cacheCreationTokens: 1,
+    });
+  });
+
+  it("publishes restored cache counts before the next model turn", async () => {
+    const client = mockState.client;
+    if (!client) throw new TypeError("Missing fixture");
+    const histMsg = {
+      id: "ai-hist-cache",
+      type: "ai",
+      content: "restored",
+      response_metadata: { model_name: "anthropic/claude-sonnet-5" },
+      usage_metadata: { input_tokens: 80, output_tokens: 20, total_tokens: 100, input_token_details: { cache_read: 15, cache_creation: 5 } },
+    };
+    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous" }, histMsg] }, tasks: [] });
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.resume("other-thread", true));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.tokenUsage).toMatchObject({
+      totalTokens: 100,
+      cacheReadTokens: 15,
+      cacheCreationTokens: 5,
+    });
   });
 
   it("disconnects the client stream without cancelling server work when the CLI unmounts", async () => {

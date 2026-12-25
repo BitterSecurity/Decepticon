@@ -18,6 +18,8 @@ export interface ModelTokenCounts {
   readonly promptTokens: number;
   readonly completionTokens: number;
   readonly totalTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheCreationTokens: number;
 }
 
 export interface ModelTokenUsage extends ModelTokenCounts {
@@ -29,6 +31,8 @@ export interface TokenUsageSummary {
   readonly promptTokens: number;
   readonly completionTokens: number;
   readonly totalTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheCreationTokens: number;
   /** ISO timestamp of the first recorded message (LiteLLM spend window start). */
   readonly startedAt?: string;
 }
@@ -45,6 +49,8 @@ export interface TokenUsageEntry {
   readonly promptTokens?: number;
   readonly completionTokens?: number;
   readonly totalTokens?: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheCreationTokens?: number;
 }
 
 export interface RecordTokenUsageResult {
@@ -66,6 +72,8 @@ export interface CostReport {
     readonly promptTokens: number;
     readonly completionTokens: number;
     readonly totalTokens: number;
+    readonly cacheReadTokens: number;
+    readonly cacheCreationTokens: number;
     readonly estimatedUsd: number | null;
     readonly unpricedModels: readonly string[];
   };
@@ -95,6 +103,8 @@ export function snapshotTokenUsage(acc: TokenUsageAccumulator): TokenUsageSummar
     promptTokens: models.reduce((sum, item) => sum + item.promptTokens, 0),
     completionTokens: models.reduce((sum, item) => sum + item.completionTokens, 0),
     totalTokens: models.reduce((sum, item) => sum + item.totalTokens, 0),
+    cacheReadTokens: models.reduce((sum, item) => sum + item.cacheReadTokens, 0),
+    cacheCreationTokens: models.reduce((sum, item) => sum + item.cacheCreationTokens, 0),
     startedAt: acc.startedAt,
   };
 }
@@ -122,11 +132,19 @@ export function recordTokenUsage(
   const model = typeof entry.model === "string" && entry.model.trim()
     ? entry.model.trim()
     : "unknown";
-  const current = acc.byModel.get(model) ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  const current = acc.byModel.get(model) ?? {
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
+  };
   acc.byModel.set(model, {
     promptTokens: current.promptTokens + promptTokens,
     completionTokens: current.completionTokens + completionTokens,
     totalTokens: current.totalTokens + totalTokens,
+    cacheReadTokens: current.cacheReadTokens + tokenCount(entry.cacheReadTokens),
+    cacheCreationTokens: current.cacheCreationTokens + tokenCount(entry.cacheCreationTokens),
   });
   return { summary: snapshotTokenUsage(acc), added: true };
 }
@@ -178,6 +196,8 @@ export function buildCostReport(
     promptTokens: 0,
     completionTokens: 0,
     totalTokens: 0,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
   };
   const models: CostReportModel[] = source.models.map((item) => {
     const estimatedUsd = spendByModel?.get(item.model) ?? null;
@@ -191,6 +211,8 @@ export function buildCostReport(
       promptTokens: source.promptTokens,
       completionTokens: source.completionTokens,
       totalTokens: source.totalTokens,
+      cacheReadTokens: source.cacheReadTokens ?? 0,
+      cacheCreationTokens: source.cacheCreationTokens ?? 0,
       // An empty spend map is not a $0 bill. If LiteLLM returned no matching
       // spend for the models used in this session, the total stays unknown.
       estimatedUsd: spendByModel === null || pricedModels.length === 0
@@ -217,8 +239,11 @@ export function renderCostReport(
   if (report.models.length === 0) return "No token usage recorded in this session.";
   const lines = ["Cost report (this session):"];
   for (const model of report.models) {
+    const cache = model.cacheReadTokens > 0 || model.cacheCreationTokens > 0
+      ? ` (cache read ${formatCount(model.cacheReadTokens)}, cache creation ${formatCount(model.cacheCreationTokens)})`
+      : "";
     const tokens = `${formatCount(model.promptTokens)} prompt + ${formatCount(model.completionTokens)} completion`
-      + ` = ${formatCount(model.totalTokens)} tokens`;
+      + ` = ${formatCount(model.totalTokens)} tokens${cache}`;
     const cost = model.estimatedUsd === null
       ? "unknown"
       : `estimated ${formatUsd(model.estimatedUsd)}`;
@@ -229,9 +254,12 @@ export function renderCostReport(
     ? ` (${totals.unpricedModels.length} model${totals.unpricedModels.length === 1 ? "" : "s"} with unknown spend excluded)`
     : "";
   const totalCost = totals.estimatedUsd === null ? "estimated unknown" : `estimated ${formatUsd(totals.estimatedUsd)}`;
+  const totalCache = totals.cacheReadTokens > 0 || totals.cacheCreationTokens > 0
+    ? ` (cache read ${formatCount(totals.cacheReadTokens)}, cache creation ${formatCount(totals.cacheCreationTokens)})`
+    : "";
   lines.push(
     `Total: ${formatCount(totals.promptTokens)} prompt + ${formatCount(totals.completionTokens)} completion`
-    + ` = ${formatCount(totals.totalTokens)} tokens · ${totalCost}${unpriced}`,
+    + ` = ${formatCount(totals.totalTokens)} tokens${totalCache} · ${totalCost}${unpriced}`,
   );
   lines.push("Note: counts parent-graph messages only; delegated subagent (task) usage is not included.");
   return lines.join("\n");

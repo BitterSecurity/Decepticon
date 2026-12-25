@@ -63,12 +63,33 @@ describe("token usage accumulator", () => {
 
     const summary = snapshotTokenUsage(acc);
     expect(summary.models).toEqual([
-      { model: "anthropic/claude-sonnet-5", promptTokens: 130, completionTokens: 25, totalTokens: 155 },
-      { model: "openai/gpt-5.4-mini", promptTokens: 50, completionTokens: 10, totalTokens: 60 },
+      { model: "anthropic/claude-sonnet-5", promptTokens: 130, completionTokens: 25, totalTokens: 155, cacheReadTokens: 0, cacheCreationTokens: 0 },
+      { model: "openai/gpt-5.4-mini", promptTokens: 50, completionTokens: 10, totalTokens: 60, cacheReadTokens: 0, cacheCreationTokens: 0 },
     ]);
     expect(summary.promptTokens).toBe(180);
     expect(summary.completionTokens).toBe(35);
     expect(summary.totalTokens).toBe(215);
+    expect(summary.cacheReadTokens).toBe(0);
+    expect(summary.cacheCreationTokens).toBe(0);
+  });
+
+  it("keeps cache-read and cache-creation counts from the usage payload", () => {
+    const acc = createTokenUsageAccumulator();
+    recordTokenUsage(acc, {
+      messageId: "cached",
+      model: "anthropic/claude-sonnet-5",
+      promptTokens: 100,
+      completionTokens: 20,
+      totalTokens: 120,
+      cacheReadTokens: 40,
+      cacheCreationTokens: 10,
+    });
+    const summary = snapshotTokenUsage(acc);
+    expect(summary.cacheReadTokens).toBe(40);
+    expect(summary.cacheCreationTokens).toBe(10);
+    const text = renderCostReport(summary, new Map([["anthropic/claude-sonnet-5", 0.01]]));
+    expect(text).toContain("cache read 40, cache creation 10");
+    expect(text).toContain("estimated $0.010000");
   });
 
   it("counts a replayed message id once", () => {
