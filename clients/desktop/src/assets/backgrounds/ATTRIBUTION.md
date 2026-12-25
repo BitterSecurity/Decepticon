@@ -1,6 +1,6 @@
 # Workspace scene photography
 
-The desktop day habitat uses an original generated landscape (`habitat-overcast-shore.webp`): a pale overcast shore with distant muted mountains, sand, and water. It is Decepticon scene art created for this shell. Viewing it makes no external image request.
+The desktop day habitat uses an original generated landscape (`habitat-overcast-shore.webp`): an overcast shore with distant muted mountains, sand, and water. The land is lightly cooled and desaturated so the day scene stays closer to a cool blue-gray sky. It is Decepticon scene art created for this shell. Viewing it makes no external image request.
 
 # Companion art
 

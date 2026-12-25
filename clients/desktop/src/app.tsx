@@ -81,6 +81,8 @@ export function App() {
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const alertsRoot = useRef<HTMLDivElement>(null);
   const [atmosphere, setAtmosphere] = useState<Atmosphere>(readAtmosphere);
   function chooseAtmosphere(value: Atmosphere) {
     setAtmosphere(value);
@@ -275,6 +277,19 @@ export function App() {
   }, [draft.text, selected, page]);
 
   useEffect(() => {
+    if (!alertsOpen) return;
+    const close = (event: MouseEvent) => {
+      if (!alertsRoot.current?.contains(event.target as Node)) setAlertsOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAlertsOpen(false); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [alertsOpen]);
+  useEffect(() => {
     if (!panel) return;
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") closePanel(); };
     window.addEventListener("keydown", escape);
@@ -345,7 +360,14 @@ export function App() {
           canGoForward={canGoForward}
         />
       </div>
-      {nativeWindows ? <><div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></> : <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />}
+      <div className="desktop-titlebar-drag" data-tauri-drag-region={nativeWindows || nativeMac ? true : undefined} aria-hidden="true" />
+      <div className="desktop-alerts" ref={alertsRoot}>
+        <button type="button" aria-label="Alerts" aria-expanded={alertsOpen} aria-haspopup="dialog" onClick={() => setAlertsOpen(value => !value)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z" /><path d="M10 18.5a2 2 0 0 0 4 0" /></svg>
+        </button>
+        {alertsOpen && <div className="desktop-alerts-menu" role="dialog" aria-label="Alerts">No alerts on this device.</div>}
+      </div>
+      {nativeWindows ? <WindowCaption onError={setError} /> : null}
     </header>
     <div className="desktop-layout">
       <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
