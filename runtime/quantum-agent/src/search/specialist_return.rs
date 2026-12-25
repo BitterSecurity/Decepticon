@@ -935,11 +935,5 @@ pub(crate) async fn handle_task_return(
     Ok(ToolOutput::Command(command))
 }
 
-pub(crate) fn filter_child_registry_update(command: Command) -> Command {
-    let mut command = command;
-    drop_child_owned(&mut command);
-    command
-}
-
 #[cfg(test)]
 mod tests;
