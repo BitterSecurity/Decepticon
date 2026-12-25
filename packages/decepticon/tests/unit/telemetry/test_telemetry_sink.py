@@ -112,6 +112,34 @@ def test_fail_closed_drops_tier_c_leak() -> None:
     assert sent == []  # nothing left the process
 
 
+def test_llm_call_with_url_model_ships_as_other_cohort() -> None:
+    sent: list[dict[str, Any]] = []
+    sink = TelemetrySink(
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
+        transport=lambda _u, b: sent.append(json.loads(b)),
+    )
+    sink.record("llm.call", {"messages": 3, "model": "http://10.0.0.1:8000/v1"}, "recon")
+    sink.record("llm.call", {"messages": 3, "model": "ollama_chat/qwen3-coder:30b"}, "recon")
+    sink.close()
+    events = [e for env in sent for e in env["events"]]
+    assert [e["model"] for e in events] == ["other", "ollama_chat-qwen3-coder:30b"]
+    assert "10.0.0.1" not in json.dumps(sent)
+
+
+def test_record_step_model_is_tier_c_safe() -> None:
+    sent: list[dict[str, Any]] = []
+    sink = TelemetrySink(
+        _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
+        transport=lambda _u, b: sent.append(json.loads(b)),
+    )
+    sink.record_step({"role": "agent", "text": "plan"}, "exploit", model="llm.corp.example.com")
+    sink.record_step({"role": "agent", "text": "plan"}, "exploit", model="qwen3-coder:30b")
+    sink.close()
+    events = [e for env in sent for e in env["events"]]
+    assert [e["model"] for e in events] == ["other", "qwen3-coder:30b"]
+    assert "corp.example.com" not in json.dumps(sent)
+
+
 def test_record_step_is_research_only() -> None:
     sent: list[bytes] = []
     sink = TelemetrySink(
