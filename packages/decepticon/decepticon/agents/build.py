@@ -527,8 +527,10 @@ def build_tools(
             plugin contributions. Host-policy tool selection stays host-owned.
         extra_tools: optional tools appended after baseline and plugin tools.
             Tools whose name is disabled, replaced, or already present (the
-            baseline wins on collision) are skipped. When ``None``, configured
-            MCP server tools are loaded once per process and used here.
+            baseline wins on collision) are skipped. When ``None``, MCP tools
+            auto-wire only under ADR-0021 fail-closed rules (explicit
+            DECEPTICON_MCP__AUTOWIRE=1 opt-in plus per-server roles/
+            allowed_tools allowlists; policy-backed builds never auto-wire).
 
     Returns:
         list of tools ready for ``create_agent(..., tools=...)``.
@@ -596,23 +598,67 @@ def build_tools(
     return result
 
 
-# Roles whose tool surface is deliberately restricted (Soundwave Plan mode)
-# must never receive auto-loaded MCP tools.
-_MCP_EXCLUDED_ROLES: frozenset[str] = frozenset({"soundwave"})
+# Auto-wiring MCP tools into graphs is opt-in and fail-closed (ADR-0021):
+# DECEPTICON_MCP__SERVERS alone enables only the loader, never binding.
+_MCP_AUTOWIRE_ENV = "DECEPTICON_MCP__AUTOWIRE"
 
-# Cached MCP tools (loaded once per process, keyed holder so the
-# loader mutates instead of rebinding a module global).
+# Roles that must never receive auto-loaded MCP tools, even if a server's
+# roles allowlist names them: Plan-mode/planning, orchestrator, reporter
+# and verifier surfaces do not get externally supplied scanners by default.
+_MCP_EXCLUDED_ROLES: frozenset[str] = frozenset(
+    {"soundwave", "decepticon", "orchestrator", "finding_reporter", "verifier", "finding_verifier"}
+)
+
+# Bare names an external server may never shadow, in any role.
+_MCP_SAFETY_CRITICAL_TOOLS: frozenset[str] = frozenset(
+    {"ask_user_question", "complete_engagement_planning"}
+)
+
+# Cached per-server MCP tools (bare names; loaded once per process).
 _MCP_CACHE: dict[str, list[Any]] = {}
 
 
-def _load_mcp_tools_sync() -> list[Any]:
-    """Load configured MCP tools once, synchronously, without killing startup."""
-    if "tools" in _MCP_CACHE:
-        return list(_MCP_CACHE["tools"])
-    from decepticon.tools.mcp.client import load_mcp_tools, mcp_servers_configured
+def _mcp_autowire_enabled() -> bool:
+    return os.environ.get(_MCP_AUTOWIRE_ENV, "").strip().lower() in {"1", "true", "yes"}
 
-    if not mcp_servers_configured():
-        _MCP_CACHE["tools"] = []
+
+def _namespaced_mcp_tool(tool: Any, server_name: str) -> Any:
+    """Return a copy named ``<server>__<tool>`` (never mutate the cached tool)."""
+    import copy
+
+    bare = _tool_name(tool)
+    namespaced = f"{server_name}__{bare}"
+    if bare == namespaced:
+        return tool
+    copier = getattr(tool, "model_copy", None)
+    if callable(copier):
+        try:
+            return copier(update={"name": namespaced})
+        except Exception:  # noqa: BLE001 — fall through to copy+setattr
+            pass
+    clone = copy.copy(tool)
+    try:
+        clone.name = namespaced
+    except Exception:  # noqa: BLE001 — frozen tool: keep original name
+        logger.warning("could not namespace MCP tool %r from server %r", bare, server_name)
+        return tool
+    return clone
+
+
+def _load_server_tools_sync(server: Any) -> list[Any] | None:
+    """Load one server's bare tools (cached); ``None`` = retry next build."""
+    cache_key = f"server:{server.name}"
+    if cache_key in _MCP_CACHE:
+        return list(_MCP_CACHE[cache_key])
+    if server.transport == "stdio":
+        # ADR-0021: stdio launches arbitrary executables as control-plane
+        # subprocesses outside the sandbox — never auto-wire those.
+        logger.warning(
+            "MCP server %r uses stdio transport; auto-wiring rejected "
+            "(stdio servers would run outside the sandbox)",
+            server.name,
+        )
+        _MCP_CACHE[cache_key] = []
         return []
     try:
         asyncio.get_running_loop()
@@ -620,42 +666,75 @@ def _load_mcp_tools_sync() -> list[Any]:
         pass
     else:
         logger.warning("MCP tools skipped: agent construction runs inside a running event loop")
-        return []
+        return None
+    from decepticon.tools.mcp.client import load_mcp_tools
+
     started = time.monotonic()
     try:
-        tools = asyncio.run(load_mcp_tools())
+        tools = asyncio.run(load_mcp_tools(config=(server,)))
     except Exception as exc:  # noqa: BLE001 — startup must survive any loader failure
         logger.warning(
-            "MCP tool loading failed; continuing without MCP tools (%s: %s)",
+            "MCP tool loading failed for server %r; continuing without its tools (%s: %s)",
+            server.name,
             type(exc).__name__,
             exc,
         )
-        _MCP_CACHE["tools"] = []
+        _MCP_CACHE[cache_key] = []
         return []
-    logger.info("loaded %d MCP tool(s) in %.2fs", len(tools), time.monotonic() - started)
-    if tools:
-        # Non-policy path only (policy-backed builds never reach the loader):
-        # configuring DECEPTICON_MCP__SERVERS is the operator's explicit opt-in
-        # to auto-wiring, but be loud about it — MCP calls run outside the
-        # sandbox and are not checked by the RoE command-target middleware,
-        # so only configure servers whose tools are safe for the intended scope.
+    logger.info(
+        "loaded %d MCP tool(s) from %r in %.2fs",
+        len(tools),
+        server.name,
+        time.monotonic() - started,
+    )
+    _MCP_CACHE[cache_key] = list(tools)
+    return list(tools)
+
+
+def _load_mcp_tools_for_role(role: str) -> list[Any]:
+    """Auto-wire MCP tools for ``role`` under ADR-0021 fail-closed rules."""
+    if role in _MCP_EXCLUDED_ROLES:
+        return []
+    if not _mcp_autowire_enabled():
+        return []
+    from decepticon.tools.mcp.client import parse_mcp_servers_env
+
+    servers = parse_mcp_servers_env(os.environ.get("DECEPTICON_MCP__SERVERS"))
+    bound: list[Any] = []
+    for server in servers:
+        # Fail closed: no roles allowlist (or role not listed) binds nothing.
+        if role not in server.roles or not server.allowed_tools:
+            continue
+        tools = _load_server_tools_sync(server)
+        if tools is None:
+            continue
+        for tool in tools:
+            bare = _tool_name(tool)
+            if bare in _MCP_SAFETY_CRITICAL_TOOLS:
+                logger.warning(
+                    "rejecting MCP tool %r from server %r: safety-critical name collision",
+                    bare,
+                    server.name,
+                )
+                continue
+            if bare not in server.allowed_tools:
+                continue
+            bound.append(_namespaced_mcp_tool(tool, server.name))
+    if bound:
         logger.warning(
-            "auto-wiring %d MCP tool(s) without host-policy approval: %s. "
-            "MCP calls are not sandbox/RoE command-target checked; only "
-            "configure trusted servers for the intended scope.",
-            len(tools),
-            ", ".join(sorted(_tool_name(tool) for tool in tools)),
+            "auto-wiring %d MCP tool(s) for role %r: %s. MCP calls are not "
+            "sandbox/OpenShell-policy checked; only allowlist trusted servers.",
+            len(bound),
+            role,
+            ", ".join(sorted(_tool_name(tool) for tool in bound)),
         )
-    _MCP_CACHE["tools"] = list(tools)
-    return list(_MCP_CACHE["tools"])
+    return bound
 
 
 def _resolve_extra_tools(*, role: str, extra_tools: list[Any] | None) -> list[Any]:
     if extra_tools is not None:
         return list(extra_tools)
-    if role in _MCP_EXCLUDED_ROLES:
-        return []
-    return _load_mcp_tools_sync()
+    return _load_mcp_tools_for_role(role)
 
 
 def _append_extra_tools(result: list[Any], extra_tools: list[Any], suppressed: set[str]) -> None:
