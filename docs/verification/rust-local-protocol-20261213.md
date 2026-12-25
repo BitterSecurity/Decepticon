@@ -10,7 +10,7 @@ Quantum server. The integration test binds a real loopback listener, calls the
 route through `reqwest`, and compares the complete status and JSON response.
 It advertises only the two operator routes present at this revision. It does
 not attempt a model call, engagement start, thread read, service ownership check
-or installed Manul flow.
+or installed desktop flow.
 
 ## Local checks
 
