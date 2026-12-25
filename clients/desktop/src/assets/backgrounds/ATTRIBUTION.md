@@ -1,3 +1,11 @@
+# Workspace scene photography
+
+The desktop day habitat uses an original generated landscape (`habitat-overcast-shore.webp`): an overcast shore with distant muted mountains, sand, and water. The land is lightly cooled and desaturated so the day scene stays closer to a cool blue-gray sky. It is Decepticon scene art created for this shell. Viewing it makes no external image request.
+
+# Companion art
+
+`companion-open.webp` and `companion-blink.webp` are original generated Decepticon companion illustrations: a sitting gray tabby with open or closed eyes.
+
 # Workspace lake photography
 
 The desktop bundles the same two lake backgrounds as Decepticon SaaS. These photographs retain their stock-photo licenses and are not relicensed under the source-code license. They are served from the local app bundle; viewing them makes no external image request.
