@@ -972,6 +972,13 @@ def test_collect_requested_models_keeps_qualified_custom_openai_model() -> None:
     assert collect_requested_models(env) == {"custom/qwen3-coder"}
 
 
+def test_collect_requested_models_defaults_an_empty_custom_openai_model() -> None:
+    env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": ""}
+    assert collect_requested_models(env) == {"custom/gpt-4o-mini"}
+    params = build_model_entry("custom/gpt-4o-mini")["litellm_params"]
+    assert params["model"] == "openai/gpt-4o-mini"
+
+
 def test_build_model_entry_vllm_uses_the_base_url_that_is_set(monkeypatch) -> None:
     """The emitted api_base must name whichever env var the operator set.
 
