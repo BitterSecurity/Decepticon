@@ -236,12 +236,11 @@ def resolve_skill(
     if fuzzy:
         return AmbiguousSkill(query=q, candidates=tuple(slug_index[s] for s in fuzzy))
 
-    # Free-text fallback: shared offline ranking over name/when_to_use/
-    # description. This is the production caller for rank_skill_records —
-    # natural-language (multi-word) skill requests resolve here when
-    # slug/name/fuzzy matching finds nothing. Single-token slug-like
-    # queries deliberately do not fall through to ranking: an unknown
-    # slug must stay unresolved (load_skill errors) rather than guessing.
+    # Free-text fallback for the filesystem resolver: shared ranking over
+    # name/when_to_use/description when slug/name/fuzzy matching finds
+    # nothing. Default agents select through Skillogy find_skill, which
+    # uses the same ranker. Single-token slug-like queries stay unresolved
+    # rather than guessing.
     if " " not in q.strip():
         return None
     ranked = rank_skill_records(q, pool)
@@ -267,75 +266,12 @@ def list_skill_strings(registry: Iterable[SkillRecord], *, filter: str | None = 
     return out
 
 
-_RANK_STOPWORDS = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "at",
-        "by",
-        "do",
-        "for",
-        "from",
-        "how",
-        "i",
-        "in",
-        "is",
-        "my",
-        "of",
-        "on",
-        "or",
-        "the",
-        "to",
-        "use",
-        "using",
-        "via",
-        "what",
-        "with",
-    }
-)
-_RANK_TOKEN = re.compile(r"[a-z0-9]+")
-
-
-def _rank_tokens(text: str) -> list[str]:
-    return [
-        token
-        for token in _RANK_TOKEN.findall(text.lower())
-        if len(token) >= 2 and token not in _RANK_STOPWORDS
-    ]
-
-
 def rank_skill_records(query: str, records: Iterable[SkillRecord]) -> list[SkillRecord]:
-    """Rank skill records for a free-text query, offline and deterministic.
+    """Rank skill records with the scorer ``find_skill`` uses."""
+    from decepticon.skillogy.ranking import rank_skill_records as rank_shared
 
-    Field-weighted lexical scoring over ``name``/``slug`` (weight 3),
-    ``when_to_use`` triggers (2), and ``description`` (1), ties broken by
-    record id. This is the shared offline scorer used by the skill-audit
-    retrieval harness; the shipped ``/v1/skills:find`` path additionally
-    fuses Neo4j lexical search over body text with optional semantic
-    retrieval (see ``Neo4jBackend.find_skill``).
-    """
-
-    def score(record: SkillRecord) -> int:
-        name_tokens = set(_rank_tokens(record.name.replace("-", " ").replace("_", " ")))
-        name_tokens |= set(_rank_tokens(record.slug.replace("-", " ").replace("_", " ")))
-        when_tokens = set(_rank_tokens(record.when_to_use))
-        description_tokens = set(_rank_tokens(record.description))
-        total = 0
-        for token in query_token_set:
-            if token in name_tokens:
-                total += 3
-            if token in when_tokens:
-                total += 2
-            if token in description_tokens:
-                total += 1
-        return total
-
-    query_token_set = set(_rank_tokens(query))
-    scored = [(score(record), record) for record in records]
-    hits = [(value, record) for value, record in scored if value > 0]
-    hits.sort(key=lambda item: (-item[0], item[1].id))
-    return [record for _value, record in hits]
+    ranked = rank_shared(query, records)
+    return [record for record in ranked if isinstance(record, SkillRecord)]
 
 
 __all__ = [
