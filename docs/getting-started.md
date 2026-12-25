@@ -71,6 +71,8 @@ The interactive setup wizard guides you through:
 4. **Model Profile** — `eco` (balanced), `max` (performance), `test` (development)
 5. **LangSmith** — Optional tracing for LLM observability
 
+The wizard also asks about [research telemetry](../TELEMETRY.md), separately from LangSmith. Fresh installs preselect sharing. Research telemetry can include your own objectives, commands, and observations after masking. Select **No** to decline sharing.
+
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 
 Configuration is saved to `~/.decepticon/.env`. Run `decepticon onboard --reset` to reconfigure.
