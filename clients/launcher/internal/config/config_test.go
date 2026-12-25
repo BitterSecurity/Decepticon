@@ -192,6 +192,17 @@ func TestValidateAPIKeys(t *testing.T) {
 	}
 }
 
+func TestValidateAPIKeys_AcceptsShortCustomOpenAIKey(t *testing.T) {
+	for _, key := range []string{"sk-local", "k", "local-dev-token"} {
+		if err := ValidateAPIKeys(map[string]string{"CUSTOM_OPENAI_API_KEY": key}); err != nil {
+			t.Errorf("custom key %q must be accepted: %v", key, err)
+		}
+	}
+	if err := ValidateAPIKeys(map[string]string{"CUSTOM_OPENAI_API_KEY": "none"}); err == nil {
+		t.Error("placeholder custom key must still be rejected")
+	}
+}
+
 func TestValidateAPIKeys_RejectsBadFormat(t *testing.T) {
 	tests := []struct {
 		name string

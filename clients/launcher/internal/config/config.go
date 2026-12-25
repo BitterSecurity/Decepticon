@@ -329,6 +329,10 @@ func validateKeyFormat(name, val string) string {
 		}
 		return ""
 	}
+	// Custom OpenAI endpoints define their own key format, including length.
+	if name == "CUSTOM_OPENAI_API_KEY" {
+		return ""
+	}
 	if len(val) < 20 {
 		return "value is too short to be a valid API key"
 	}
