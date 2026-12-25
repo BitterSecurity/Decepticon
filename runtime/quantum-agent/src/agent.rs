@@ -31,17 +31,44 @@ pub struct AgentBuild {
     pub run_controls: Option<MiddlewareRef>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum GraphObservationPolicy {
+    #[default]
+    LegacyWorkspaceFile,
+    RuntimeEventsOnly,
+}
+
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None, None)
+    build_agent_named(
+        options,
+        name,
+        true,
+        None,
+        None,
+        None,
+        GraphObservationPolicy::LegacyWorkspaceFile,
+    )
 }
 
 pub fn build_agent_with_kg(
     options: AgentBuild,
     kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
+    build_agent_with_kg_observed(
+        options,
+        kg_context,
+        GraphObservationPolicy::LegacyWorkspaceFile,
+    )
+}
+
+pub(crate) fn build_agent_with_kg_observed(
+    options: AgentBuild,
+    kg_context: Option<MiddlewareRef>,
+    observation: GraphObservationPolicy,
+) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, kg_context, None)
+    build_agent_named(options, name, true, None, kg_context, None, observation)
 }
 
 /// Attach the launcher's workload notifications only to the coordinator.
@@ -49,8 +76,20 @@ pub fn build_agent_with_ops(
     options: AgentBuild,
     notification: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
+    build_agent_with_ops_observed(
+        options,
+        notification,
+        GraphObservationPolicy::LegacyWorkspaceFile,
+    )
+}
+
+pub(crate) fn build_agent_with_ops_observed(
+    options: AgentBuild,
+    notification: Option<MiddlewareRef>,
+    observation: GraphObservationPolicy,
+) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None, notification)
+    build_agent_named(options, name, true, None, None, notification, observation)
 }
 
 /// Build a specialist for delegation, with its invocation transcript in graph state.
@@ -63,9 +102,30 @@ pub fn build_delegated_agent_with_kg(
     name: &str,
     kg_context: Option<MiddlewareRef>,
 ) -> Result<Graph, Fail> {
+    build_delegated_agent_with_kg_observed(
+        options,
+        name,
+        kg_context,
+        GraphObservationPolicy::LegacyWorkspaceFile,
+    )
+}
+
+pub(crate) fn build_delegated_agent_with_kg_observed(
+    options: AgentBuild,
+    name: &str,
+    kg_context: Option<MiddlewareRef>,
+    observation: GraphObservationPolicy,
+) -> Result<Graph, Fail> {
     let role = options.role.clone();
-    let mut graph =
-        build_agent_named(options, role, true, Some(name.to_owned()), kg_context, None)?;
+    let mut graph = build_agent_named(
+        options,
+        role,
+        true,
+        Some(name.to_owned()),
+        kg_context,
+        None,
+        observation,
+    )?;
 
     // The parent checkpoint already has prior transcript entries. A child must
     // return only events from this invocation or the parent append reducer
@@ -85,7 +145,15 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
             "Autohunt requires the Soundwave planning role".into(),
         ));
     }
-    build_agent_named(options, "autohunt".into(), false, None, None, None)
+    build_agent_named(
+        options,
+        "autohunt".into(),
+        false,
+        None,
+        None,
+        None,
+        GraphObservationPolicy::LegacyWorkspaceFile,
+    )
 }
 
 fn build_agent_named(
@@ -95,6 +163,7 @@ fn build_agent_named(
     delegated_name: Option<String>,
     kg_context: Option<MiddlewareRef>,
     opscontrol_notification: Option<MiddlewareRef>,
+    observation: GraphObservationPolicy,
 ) -> Result<Graph, Fail> {
     let AgentBuild {
         model,
@@ -243,7 +312,7 @@ fn build_agent_named(
                 ));
                 middleware.push(Arc::new(crate::opplan::guard::OpplanCallGuardMiddleware));
             }
-            "event-log" => {
+            "event-log" if observation == GraphObservationPolicy::LegacyWorkspaceFile => {
                 middleware.push(Arc::new(event_log::EventLogMiddleware::new(role.clone())))
             }
             "kg" => {
@@ -251,12 +320,17 @@ fn build_agent_named(
                     middleware.push(context.clone());
                 }
             }
-            "summarization" => middleware.push(Arc::new(
-                crate::run_controls::summarization::RunSummarizationMiddleware::new(
-                    SummarizationMiddleware::for_model(backend.clone(), &model_info),
-                )
-                .with_event_log(event_log::EventLogMiddleware::new(role.clone())),
-            )),
+            "summarization" => {
+                let mut summarization =
+                    crate::run_controls::summarization::RunSummarizationMiddleware::new(
+                        SummarizationMiddleware::for_model(backend.clone(), &model_info),
+                    );
+                if observation == GraphObservationPolicy::LegacyWorkspaceFile {
+                    summarization = summarization
+                        .with_event_log(event_log::EventLogMiddleware::new(role.clone()));
+                }
+                middleware.push(Arc::new(summarization));
+            }
             "patch-tool-calls" => middleware.push(Arc::new(PatchToolCallsMiddleware)),
             _ => {}
         }

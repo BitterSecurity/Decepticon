@@ -27,6 +27,20 @@ pub struct ResolvedModelRoute {
     pub assignments: BTreeMap<String, RoleModelAssignment>,
 }
 
+pub fn is_configured(env: &impl Fn(&str) -> Option<String>) -> bool {
+    [
+        "DECEPTICON_QUANTUM_MODEL_ROUTE_MODE",
+        "DECEPTICON_QUANTUM_MODEL_BASE_URL",
+        "DECEPTICON_QUANTUM_MODEL_KEY_FILE",
+    ]
+    .into_iter()
+    .any(|name| env(name).is_some())
+        || RoleModelCatalog::builtin()
+            .selector_env_names()
+            .into_iter()
+            .any(|name| env(&name).is_some())
+}
+
 fn validate_url(base_url: &str, mode: RouteMode) -> Result<(), String> {
     let url = reqwest::Url::parse(base_url).map_err(|_| "Quantum model base URL is invalid")?;
     let host = url.host_str().ok_or("Quantum model base URL is invalid")?;
@@ -101,4 +115,52 @@ pub async fn resolve(
         key_file,
         assignments,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn env(values: &HashMap<String, String>, name: &str) -> Option<String> {
+        values.get(name).cloned()
+    }
+
+    #[tokio::test]
+    async fn configuration_inventory_distinguishes_none_partial_and_complete() {
+        let none = HashMap::new();
+        assert!(!is_configured(&|name| env(&none, name)));
+
+        for name in [
+            "DECEPTICON_QUANTUM_MODEL_ROUTE_MODE",
+            "DECEPTICON_QUANTUM_MODEL",
+            "DECEPTICON_FORCED_MODEL",
+            "DECEPTICON_DESKTOP_MODEL",
+            "DECEPTICON_MODEL_RECON",
+        ] {
+            let partial = HashMap::from([(name.to_owned(), "configured".to_owned())]);
+            assert!(is_configured(&|key| env(&partial, key)), "{name}");
+            assert!(resolve(&|key| env(&partial, key), true).await.is_err());
+        }
+
+        let home = tempfile::tempdir().unwrap();
+        let key_file = home.path().join("model.key");
+        std::fs::write(&key_file, "test-route-key").unwrap();
+        let complete = HashMap::from([
+            (
+                "DECEPTICON_QUANTUM_MODEL_BASE_URL".to_owned(),
+                "http://127.0.0.1:4000/v1".to_owned(),
+            ),
+            (
+                "DECEPTICON_QUANTUM_MODEL_KEY_FILE".to_owned(),
+                key_file.to_string_lossy().into_owned(),
+            ),
+            (
+                "DECEPTICON_FORCED_MODEL".to_owned(),
+                "openai/test-model".to_owned(),
+            ),
+        ]);
+        assert!(is_configured(&|name| env(&complete, name)));
+        assert!(resolve(&|name| env(&complete, name), true).await.is_ok());
+    }
 }
