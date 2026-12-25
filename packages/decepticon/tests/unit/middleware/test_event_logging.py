@@ -9,6 +9,7 @@ from langchain_core.messages import ToolMessage
 
 from decepticon.middleware.event_logging import (
     EventLogMiddleware,
+    _model_name,
     _redact_args,
     _summarize_value,
 )
@@ -115,6 +116,23 @@ def test_model_call_writes_llm_call_then_response_pair(tmp_path: Path):
     assert events[0].agent == "recon"
     assert events[1].payload["usage"] == {"input_tokens": 5, "output_tokens": 2}
     assert events[1].payload["stop"] == "stop"
+
+
+def test_missing_model_name_records_unknown(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _ModelRequest(tmp_path, "eng-unknown", messages=["a"], model="", agent="recon")
+    mw.wrap_model_call(req, lambda _r: type("R", (), {})())
+    events = list(read_events(_events_path(tmp_path, "eng-unknown")))
+    assert events[0].payload["model"] == "unknown"
+
+    class _Bare:
+        pass
+
+    bare = _ModelRequest(tmp_path, "eng-unknown-2", messages=["a"], model="ignored", agent="recon")
+    bare.model = _Bare()
+    assert _model_name(bare) == "unknown"
+    bare.model = None
+    assert _model_name(bare) == "unknown"
 
 
 # ── tool round-trip ──────────────────────────────────────────────────────────

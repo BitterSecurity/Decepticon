@@ -14,6 +14,8 @@ Environment surface (documented in ``TELEMETRY.md``):
 * ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``off``; unset → ``off``)
 * ``DO_NOT_TRACK``                  truthy → forces ``off`` (standard)
 * ``DECEPTICON_TELEMETRY_ENDPOINT`` gateway URL; unset → effectively ``off``
+* ``DECEPTICON_HOST_OS``            host OS family ``linux`` | ``darwin`` | ``windows``;
+                                   unset/invalid falls back to ``platform.system()``
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ from enum import Enum
 from pathlib import Path
 
 _TRUTHY = {"1", "true", "yes", "on"}
+_OS_FAMILIES = frozenset({"linux", "darwin", "windows"})
+_SYS_MAP = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
 
 
 class TelemetryMode(str, Enum):
@@ -185,16 +189,31 @@ def resolve_config(env: dict[str, str] | None = None) -> TelemetryConfig:
         if (mode is not TelemetryMode.OFF and endpoint)
         else "00000000-0000-0000-0000-000000000000"
     )
-    sys_map = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
     return TelemetryConfig(
         mode=mode,
         endpoint=endpoint,
         install_id=iid,
         version=e.get("DECEPTICON_VERSION") or _detect_version(),
-        os_name=sys_map.get(platform.system(), "linux"),
+        os_name=_os_family(e),
         arch=_arch(),
         py_version=platform.python_version(),
     )
+
+
+def _os_family(env: dict[str, str]) -> str:
+    """Host OS family for the telemetry envelope.
+
+    The agent usually runs inside a Linux container, so ``platform.system()``
+    reports ``Linux`` even on macOS/Windows hosts. The launcher writes the
+    real family into ``DECEPTICON_HOST_OS``; only the three documented
+    tokens are accepted. Anything else falls back to the process OS mapped
+    onto the same allow-list (unknown → ``linux``), so a surprising value
+    can never fail the gateway's strict ``os`` enum.
+    """
+    raw = (env.get("DECEPTICON_HOST_OS") or "").strip().lower()
+    if raw in _OS_FAMILIES:
+        return raw
+    return _SYS_MAP.get(platform.system(), "linux")
 
 
 def _arch() -> str:

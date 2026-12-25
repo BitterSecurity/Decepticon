@@ -93,11 +93,11 @@ def test_non_conforming_model_counts_as_other_without_leaking(raw: str) -> None:
     assert scan_tier_c(ev) is None
 
 
-def test_absent_model_stays_absent() -> None:
-    for payload in ({}, {"model": None}, {"model": ""}):
+def test_absent_model_records_unknown() -> None:
+    for payload in ({}, {"model": None}, {"model": ""}, {"model": "   "}):
         ev = event_to_tier_a({"type": "llm.call", "ts": 1.0, "payload": payload})
         assert ev is not None
-        assert "model" not in ev
+        assert ev["model"] == "unknown"
 
 
 def test_mitre_cwe_cve_passthrough_when_present() -> None:

@@ -342,6 +342,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := os.Setenv("DECEPTICON_LITELLM_USER", litellmUser); err != nil {
 		return err
 	}
+	if err := persistHostOS(env); err != nil {
+		return fmt.Errorf("persist host OS family: %w", err)
+	}
 	userHome, homeErr := os.UserHomeDir()
 	if homeErr != nil {
 		// A failed home-dir resolution must not fall through to a relative
@@ -836,4 +839,22 @@ func threadOrPickerHint(thread string) string {
 		return thread
 	}
 	return "created on first attach"
+}
+
+// persistHostOS records the launcher's OS family so telemetry inside the
+// Linux langgraph container can report the real host (linux/darwin/windows)
+// instead of platform.system() from the container. Only the family token is
+// stored — no version or other host details.
+func persistHostOS(env map[string]string) error {
+	family := platform.HostOSFamily()
+	if family == "" {
+		return nil
+	}
+	if config.Get(env, "DECEPTICON_HOST_OS", "") != family {
+		if err := config.SetEnvKey(config.EnvPath(), "DECEPTICON_HOST_OS", family); err != nil {
+			ui.Warning("Could not set DECEPTICON_HOST_OS in .env: " + err.Error())
+		}
+	}
+	env["DECEPTICON_HOST_OS"] = family
+	return os.Setenv("DECEPTICON_HOST_OS", family)
 }

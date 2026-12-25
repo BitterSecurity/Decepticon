@@ -506,6 +506,9 @@ services:
       - DECEPTICON_SKILLOGY_URL=http://skillogy:9100
       - BLUE_SENSOR_URL=http://blue-receiver:8082
       - BLUE_MONITOR_URL=http://blue-monitor:8085
+      # Host OS family for telemetry. The container's platform.system() is
+      # always Linux; the launcher writes linux|darwin|windows into .env.
+      - DECEPTICON_HOST_OS=${DECEPTICON_HOST_OS:-}
       # Neo4j is the sole KG backend (no DECEPTICON_KG_BACKEND needed)
       # BENCHMARK_MODE flows in via `env_file: .env` above — no need to
       # re-declare it here. Set BENCHMARK_MODE=1 in .env to engage CTF/XBOW
@@ -617,6 +620,7 @@ services:
       - DECEPTICON_STACK_NAME=${DECEPTICON_STACK_NAME:-}
       - DECEPTICON_HOME=/decepticon-home
       - DECEPTICON_HOST_HOME=${DECEPTICON_HOME:-}
+      - DECEPTICON_HOST_OS=${DECEPTICON_HOST_OS:-}
       - DECEPTICON_COMPOSE_ENV_FILE=/decepticon-home/.env
       - DECEPTICON_COMPOSE_PROJECT=decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}
     volumes:

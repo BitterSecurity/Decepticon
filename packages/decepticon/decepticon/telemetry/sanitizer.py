@@ -51,6 +51,9 @@ _SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]*$", re.IGNORECASE)
 _MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]*(?:[:@][a-z0-9][a-z0-9._-]*)?$", re.IGNORECASE)
 _MODEL_ID_MAX = 128
 MODEL_OTHER = "other"
+# Missing/empty model names still belong in the cohort: omitting the field
+# made ~13% of llm.call events look like they had no model at all.
+MODEL_UNKNOWN = "unknown"
 
 
 def _output_bucket(n: int) -> str:
@@ -86,16 +89,17 @@ def slug(value: Any) -> str | None:
     return s if _SLUG.match(s) and len(s) <= 64 else None
 
 
-def model_id(value: Any) -> str | None:
-    """Normalize a model id, or :data:`MODEL_OTHER` when it can't ship as-is.
+def model_id(value: Any) -> str:
+    """Normalize a model id, or a sentinel when it can't ship as-is.
 
-    Custom/local model names are user-chosen, so anything off-shape or carrying
-    Tier-C content (URL, host, email, secret) is counted under one sentinel
-    rather than dropped — the cohort stays visible, the value never leaves.
-    The raw value is scanned too: ``/`` → ``-`` hides a URL's scheme.
+    Missing/empty names become :data:`MODEL_UNKNOWN`. Custom/local model names
+    are user-chosen, so anything off-shape or carrying Tier-C content (URL,
+    host, email, secret) is counted under :data:`MODEL_OTHER` rather than
+    dropped — the cohort stays visible, the value never leaves. The raw value
+    is scanned too: ``/`` → ``-`` hides a URL's scheme.
     """
-    if value is None or value == "":
-        return None
+    if value is None or str(value).strip() == "":
+        return MODEL_UNKNOWN
     raw = str(value)
     s = raw.replace("/", "-").lower()
     if (
@@ -168,9 +172,7 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(n, int):
             ev["output_bucket"] = _output_bucket(n)
     elif etype == "llm.call":
-        model = model_id(p.get("model"))
-        if model:
-            ev["model"] = model
+        ev["model"] = model_id(p.get("model"))
         m = p.get("messages")
         if isinstance(m, int):
             ev["msgs_bucket"] = _msgs_bucket(m)

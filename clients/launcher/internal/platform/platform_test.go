@@ -21,6 +21,25 @@ func withTempFile(t *testing.T, target *string, content string) {
 	t.Cleanup(func() { *target = original })
 }
 
+func TestHostOSFamilyForAllowlistsKnownFamilies(t *testing.T) {
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		if got := HostOSFamilyFor(goos); got != goos {
+			t.Errorf("HostOSFamilyFor(%q) = %q, want %q", goos, got, goos)
+		}
+	}
+	for _, goos := range []string{"", "Linux", "freebsd", "windows 11"} {
+		if got := HostOSFamilyFor(goos); got != "" {
+			t.Errorf("HostOSFamilyFor(%q) = %q, want empty", goos, got)
+		}
+	}
+}
+
+func TestHostOSFamilyMatchesRuntimeGOOS(t *testing.T) {
+	if got, want := HostOSFamily(), HostOSFamilyFor(runtime.GOOS); got != want {
+		t.Errorf("HostOSFamily() = %q, want %q", got, want)
+	}
+}
+
 func TestIsWSL_DetectsMicrosoftToken(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("IsWSL only meaningful on linux")
