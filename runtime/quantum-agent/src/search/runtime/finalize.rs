@@ -252,7 +252,16 @@ fn load_objectives(state: &Value) -> Result<Vec<SearchObjective>, String> {
 fn shared_finalize_gates(
     state: &Value,
     request: &FinalizeSearchRequest,
-) -> Result<(SearchSession, ArtifactRegistry, SearchEvents, Artifact), String> {
+) -> Result<
+    (
+        SearchSession,
+        ArtifactRegistry,
+        SearchEvents,
+        Artifact,
+        Vec<SearchObjective>,
+    ),
+    String,
+> {
     let session = load_session(state)?;
     if current_plan_revision(state) != Some(request.plan_revision)
         || request.plan_revision != session.reviewed_plan_revision
@@ -268,7 +277,8 @@ fn shared_finalize_gates(
     }) {
         return Err("New specialist results require search review".into());
     }
-    if load_objectives(state)?
+    let objectives = load_objectives(state)?;
+    if objectives
         .iter()
         .any(|objective| objective.status.actionable())
     {
@@ -282,7 +292,7 @@ fn shared_finalize_gates(
         return Err("Publish pending document writes before finalizing".into());
     }
     let report = committed_assessment_report(&registry, request.report_document_uuid)?;
-    Ok((session, registry, events, report))
+    Ok((session, registry, events, report, objectives))
 }
 
 fn committed_assessment_report(
@@ -360,13 +370,13 @@ fn apply_finalize_search(
         .map_err(|error| format!("Invalid finalize_search arguments: {error}"))?;
     match parsed.request.disposition {
         Disposition::SearchExhausted => {
-            let (session, registry, events, report) =
+            let (session, registry, events, report, _objectives) =
                 shared_finalize_gates(state, &parsed.request)?;
             check_search_exhausted_candidates(&registry, !events.is_empty())?;
             close_search(session, &parsed.request, &report)
         }
         Disposition::BudgetExhausted => {
-            let (session, _registry, events, report) =
+            let (session, _registry, events, report, _objectives) =
                 shared_finalize_gates(state, &parsed.request)?;
             if session
                 .max_dispatches
@@ -377,9 +387,9 @@ fn apply_finalize_search(
             close_search(session, &parsed.request, &report)
         }
         Disposition::Blocked => {
-            let (session, _registry, _events, report) =
+            let (session, _registry, _events, report, objectives) =
                 shared_finalize_gates(state, &parsed.request)?;
-            if !load_objectives(state)?
+            if !objectives
                 .iter()
                 .any(|objective| objective.status == ObjectiveStatus::Blocked)
             {
