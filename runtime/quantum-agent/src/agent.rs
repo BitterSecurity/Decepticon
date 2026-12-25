@@ -218,7 +218,9 @@ fn build_agent_named(
     if role == "decepticon" {
         tools.push(search::runtime::inspect_artifacts_tool());
         tools.extend(search::runtime::artifact_mutation_tools(backend.clone()));
-        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware));
+        middleware.push(Arc::new(search::runtime::SearchCheckpointMiddleware::new(
+            backend.clone(),
+        )));
     }
     let mut subagents = Some(subagents);
     for slot in role_slots {

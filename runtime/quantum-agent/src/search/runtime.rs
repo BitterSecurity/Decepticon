@@ -22,7 +22,15 @@ use super::{SearchEvents, SearchSession, SearchStatus, merge_search_events};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
-pub struct SearchCheckpointMiddleware;
+pub struct SearchCheckpointMiddleware {
+    backend: BackendRef,
+}
+
+impl SearchCheckpointMiddleware {
+    pub fn new(backend: BackendRef) -> Self {
+        Self { backend }
+    }
+}
 
 mod artifact_tools;
 mod finalize;
@@ -171,7 +179,7 @@ Current session status: {status}; current turn: {turn}; plan revision: {}.\n\
     )
 }
 
-fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
+pub(crate) fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
     let registry = match state.get("artifact_registry") {
         None | Some(Value::Null) => ArtifactRegistry::default(),
         Some(Value::String(raw)) if raw.is_empty() => ArtifactRegistry::default(),
@@ -339,6 +347,32 @@ fn search_tool_guard(request: &ToolCallRequest) -> Option<ToolOutput> {
         ));
     }
     if request.tool_call.name == "task" {
+        let writer = request
+            .tool_call
+            .args
+            .get("subagent_type")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if crate::search::specialist_return::is_verifier_writer(writer) && calls.len() > 1 {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "serialize_verifier",
+                "Serialize verifier tasks separately from all other tool calls.",
+            ));
+        }
+        let session = request
+            .state
+            .as_object()
+            .and_then(|state| eligible_session(state, request.runtime.ctx.context()));
+        if let Some(session) = &session
+            && crate::search::specialist_return::restoration_pending(session, &request.state)
+        {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "restoration_pending",
+                "Document restoration pending; retry publish_artifacts before task dispatch.",
+            ));
+        }
         match inspection_registry(&request.state) {
             Ok(registry) if !registry.artifacts.is_empty() && !registry.materialized => {
                 return Some(guard_error(
@@ -355,6 +389,59 @@ fn search_tool_guard(request: &ToolCallRequest) -> Option<ToolOutput> {
                 ));
             }
             _ => {}
+        }
+        if let Some(session) = &session
+            && crate::search::specialist_return::review_required(session, &request.state)
+        {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "review_required",
+                "Review returned results and revise OPPLAN through review_search before the next task.",
+            ));
+        }
+        let task_count = calls.iter().filter(|call| call.name == "task").count();
+        if task_count > 1
+            && calls.iter().any(|call| {
+                call.name == "task"
+                    && call
+                        .args
+                        .get("subagent_type")
+                        .and_then(Value::as_str)
+                        .is_some_and(crate::search::specialist_return::is_document_writer)
+            })
+        {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "serialize_writer",
+                "Serialize verifier/reporter tasks because they commit shared document revisions.",
+            ));
+        }
+        if let Some(session) = &session {
+            let events = super::current_events(
+                session,
+                &request
+                    .state
+                    .get("search_task_events")
+                    .cloned()
+                    .and_then(|value| serde_json::from_value(value).ok())
+                    .unwrap_or_default(),
+            );
+            if session.disposition.is_some()
+                || session
+                    .max_dispatches
+                    .is_some_and(|limit| events.len() as u64 + task_count as u64 > limit.get())
+            {
+                let reason = if session.disposition.is_some() {
+                    "terminal"
+                } else {
+                    "dispatch_budget_exhausted"
+                };
+                return Some(guard_error(
+                    &request.runtime.tool_call_id,
+                    reason,
+                    "Search is terminal or its runtime dispatch budget is exhausted.",
+                ));
+            }
         }
     }
     None
@@ -569,8 +656,10 @@ impl Middleware for SearchCheckpointMiddleware {
     }
 
     fn tool_wrapper(&self) -> Option<ToolCallWrapper> {
+        let backend = self.backend.clone();
         Some(Arc::new(
-            |request: ToolCallRequest, execute: ToolExecute| {
+            move |request: ToolCallRequest, execute: ToolExecute| {
+                let backend = backend.clone();
                 Box::pin(async move {
                     if let Some(error) = search_tool_guard(&request) {
                         return Ok(error);
@@ -592,7 +681,58 @@ impl Middleware for SearchCheckpointMiddleware {
                             ),
                         ));
                     }
-                    execute(request).await
+                    let session = request
+                        .state
+                        .as_object()
+                        .and_then(|state| eligible_session(state, request.runtime.ctx.context()));
+                    let baselines = if session.is_some() {
+                        match crate::search::specialist_return::verifier_baselines(
+                            &request, &backend,
+                        )
+                        .await
+                        {
+                            Ok(baselines) => baselines,
+                            Err(error) => {
+                                return Ok(ToolOutput::Message(
+                                    quantum_agent_harness::agents::messages::tool_message(
+                                        json!(error.to_string()),
+                                        &request.runtime.tool_call_id,
+                                        None,
+                                        "error",
+                                    ),
+                                ));
+                            }
+                        }
+                    } else {
+                        Vec::new()
+                    };
+                    let result = match execute(request.clone()).await {
+                        Ok(result) => result,
+                        Err(error)
+                            if request.tool_call.name == "task"
+                                && session.is_some()
+                                && !matches!(error, Fail::Interrupt(_) | Fail::Parent(_)) =>
+                        {
+                            // Harness task always stamps success. A specialist
+                            // crash must still reach the failed-return restore.
+                            ToolOutput::Message(
+                                quantum_agent_harness::agents::messages::tool_message(
+                                    json!(error.str_py()),
+                                    &request.runtime.tool_call_id,
+                                    None,
+                                    "error",
+                                ),
+                            )
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    let Some(session) = session else {
+                        return Ok(result);
+                    };
+                    crate::search::specialist_return::handle_task_return(
+                        &request, &backend, &session, result, &baselines,
+                    )
+                    .await
                 })
             },
         ))

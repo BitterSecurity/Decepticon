@@ -57,6 +57,21 @@ the obligation list; the map and the contract do not close an obligation.
 - Closed by: a Rust run against a refusal response surfaces the content-filter
   error instead of an empty turn.
 
+### Quantum specialist task-return handling
+
+- Source: Python `middleware/search_runtime.py` `_returned` and
+  `middleware/search_evidence.py` `import_specialist_edits`. After every
+  coordinator `task` return, write `search_task_events`, import assigned
+  verifier or reporter finding edits, rematerialize, restore canonical files
+  on a failed or rejected return, record unresolved `search_recovery_events`,
+  refuse the next `task` for `review_required` or `restoration_pending`, and
+  clear unresolved recovery events after a successful `publish_artifacts`.
+- Rust: `search::specialist_return` owns that return Command.
+  `SearchCheckpointMiddleware` holds the coordinator `BackendRef`. Focused
+  scripted-model graph tests dispatch specialists with `task_id` and
+  `plan_revision` on an `EngagementBackend` workspace. Receipt writing remains
+  later work. This obligation stays open until the implementing PR merges.
+
 ## Closed
 
 ### Quantum search-document publication

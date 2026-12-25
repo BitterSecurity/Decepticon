@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 use crate::opplan::ObjectiveStatus;
 
 pub mod runtime;
+pub mod specialist_return;
 
 /// Python `TERMINAL_CANDIDATE_STATUSES` for `search_exhausted`.
 pub const TERMINAL_CANDIDATE_STATUSES: [&str; 3] = ["refuted", "blocked", "independently_verified"];
