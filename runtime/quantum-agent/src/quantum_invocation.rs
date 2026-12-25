@@ -528,7 +528,6 @@ impl QuantumInvoker {
                 }
                 Ok(result) => result,
             };
-            let _ = completion_tx.send(Some(result));
             if let Ok(mut registry) = inner.registry.lock()
                 && registry
                     .active
@@ -545,6 +544,7 @@ impl QuantumInvoker {
                     }
                 }
             }
+            let _ = completion_tx.send(Some(result));
         });
         *entry
             .supervisor
@@ -2420,6 +2420,51 @@ mod tests {
                 .map(|event| event.payload["body"]["outcome"].as_str().unwrap())
                 .collect::<Vec<_>>();
             assert_eq!(outcomes, ["interrupted", "completed"]);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn wait_releases_active_run_before_returning() {
+        let invoker = QuantumInvoker::new_for_test(Arc::new(|_request| {
+            Box::pin(async { Err(QuantumInvocationError::InvalidRequest) })
+        }));
+        for _ in 0..64 {
+            let run_id = QuantumRunId::new();
+            let first = QuantumInvocationRequest {
+                run_id: run_id.clone(),
+                expected_revision: 1,
+                request_id: RunRequestId::new(),
+                operation: QuantumInvocationOperation::Start { input: json!({}) },
+            };
+            assert!(matches!(
+                invoker.invoke(first).unwrap().wait().await,
+                Err(QuantumInvocationError::InvalidRequest)
+            ));
+            assert!(
+                !invoker
+                    .inner
+                    .registry
+                    .lock()
+                    .unwrap()
+                    .active
+                    .contains_key(&run_id)
+            );
+            let follow_up = invoker.invoke(QuantumInvocationRequest {
+                run_id,
+                expected_revision: 1,
+                request_id: RunRequestId::new(),
+                operation: QuantumInvocationOperation::Resume {
+                    value: json!("approved"),
+                },
+            });
+            assert!(
+                !matches!(follow_up, Err(QuantumInvocationError::ActiveRun)),
+                "wait returned while the completed run was still active"
+            );
+            assert!(matches!(
+                follow_up.unwrap().wait().await,
+                Err(QuantumInvocationError::InvalidRequest)
+            ));
         }
     }
 
