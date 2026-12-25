@@ -11,7 +11,8 @@ The A2 LangGraph-compatible runtime contract is
 [docs/architecture/runtime-contract.md](docs/architecture/runtime-contract.md).
 The first A2 `/dc/v1` resource contract is
 [docs/architecture/dc-v1-contract.md](docs/architecture/dc-v1-contract.md).
-The first A2 `/dc/v1` server stage is
+The first A2 `/dc/v1` server stage, including remaining prepare, start,
+message, cancel, and live stream operations, is
 [docs/architecture/dc-v1-server.md](docs/architecture/dc-v1-server.md).
 
 ## Goal and termination conditions

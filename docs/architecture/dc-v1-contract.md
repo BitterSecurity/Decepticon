@@ -20,8 +20,8 @@ This unit is a specification. It does not claim a live `/dc/v1` run.
 ## Stage rule
 
 `/dc/v1` is introduced in stages. This stage freezes names, identities,
-operations, event content, and error rules. The first server stage is
-[dc-v1-server.md](dc-v1-server.md). Clients keep the LangGraph-compatible
+operations, event content, and error rules. The Quantum preview server
+stages are [dc-v1-server.md](dc-v1-server.md). Clients keep the LangGraph-compatible
 API on port 2024 until a later adapter stage lands and the A5 switch
 gate allows a default-path change.
 

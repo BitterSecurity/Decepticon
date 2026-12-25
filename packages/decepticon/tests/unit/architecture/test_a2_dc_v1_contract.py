@@ -122,8 +122,11 @@ def test_dc_v1_contract_does_not_claim_a_server_or_later_stages() -> None:
     assert "`/dc/v1` runtime contract" not in changelog
     server_doc = (ROOT / "docs/architecture/dc-v1-server.md").read_text(encoding="utf-8")
     assert "GET /dc/v1/engagements" in server_doc
+    assert "POST /dc/v1/engagements" in server_doc
+    assert "Last-Event-ID" in server_doc
     assert "No default Compose switch" in server_doc
     runtime = (ROOT / "runtime/quantum-agent/src/dc_v1.rs").read_text(encoding="utf-8")
     assert "/dc/v1/engagements" in runtime
+    assert "/dc/v1/sessions/{session}/attempts" in runtime
     server_bin = (ROOT / "runtime/quantum-agent/src/bin/server.rs").read_text(encoding="utf-8")
     assert "dc_v1::routes" in server_bin
