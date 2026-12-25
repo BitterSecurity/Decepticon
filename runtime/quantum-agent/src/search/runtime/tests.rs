@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use quantum_agent_harness::prelude::{
-    BackendRef, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver, StateBackend,
-    invoke_v2,
+    BackendRef, CVal, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver,
+    StateBackend, invoke_v2,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -1325,4 +1325,308 @@ async fn finalize_search_is_unavailable_outside_an_eligible_session() {
             .unwrap()
             .contains("finalize_search unavailable outside an eligible search session")
     );
+}
+
+fn review_call(
+    id: &str,
+    plan_revision: i64,
+    rationale: &str,
+    next: Option<&str>,
+) -> messages::ToolCall {
+    let mut request = json!({
+        "plan_revision": plan_revision,
+        "rationale": rationale,
+    });
+    if let Some(next) = next {
+        request["next_objective_id"] = json!(next);
+    }
+    messages::ToolCall::new("review_search", json!({ "request": request }), id)
+}
+
+async fn seed_review_session(
+    saver: &Saver,
+    thread: &str,
+    plan_revision: i64,
+    objectives: Value,
+    events: Value,
+) {
+    let seed = Arc::new(graph("decepticon"));
+    let opts = RunOpts {
+        context: Some(json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}})),
+        ..Default::default()
+    };
+    invoke_v2(
+        &seed,
+        saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
+        &opts,
+    )
+    .await
+    .unwrap();
+    update_state(
+        &seed,
+        saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![
+            ("plan_revision".into(), CVal::json(json!(plan_revision))),
+            ("objectives".into(), CVal::json(objectives)),
+            (
+                "plan_facts".into(),
+                CVal::json(json!([{
+                    "id":"fact-1",
+                    "producer_id":"producer",
+                    "summary":"Service exists",
+                    "verified":true,
+                    "evidence_refs":["evidence/f1.txt"]
+                }])),
+            ),
+            ("search_task_events".into(), CVal::json(events)),
+        ])),
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn review_search_writes_reviewed_plan_revision_and_task_ids() {
+    let thread = "review-success";
+    let saver = Saver::memory();
+    seed_review_session(
+        &saver,
+        thread,
+        1,
+        json!([{
+            "id":"OBJ-01",
+            "phase":"recon",
+            "title":"Continue recon",
+            "description":"Collect the next discriminating evidence",
+            "acceptance_criteria":["evidence recorded"],
+            "priority":1,
+            "status":"pending"
+        }]),
+        json!({"run-1:experiment": "OBJ-01", "other:task": "skip"}),
+    )
+    .await;
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![review_call(
+                "review-1",
+                1,
+                "Continue recon after the returned experiment.",
+                Some("OBJ-01"),
+            )],
+            second_turn: None,
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"Review the returned work"}]})),
+        &RunOpts {
+            context: Some(
+                json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}}),
+            ),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let response = tool_response(&result.value, "review-1");
+    assert_eq!(response["status"], "success");
+    assert_eq!(
+        response["content"].as_str().unwrap(),
+        "Search reviewed at OPPLAN revision 1. Next: OBJ-01"
+    );
+    let session: SearchSession =
+        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session.reviewed_plan_revision, 1);
+    assert_eq!(session.reviewed_task_ids, vec!["run-1:experiment"]);
+    assert_eq!(
+        result.value["search_last_review"].as_str().unwrap(),
+        "Continue recon after the returned experiment."
+    );
+}
+
+#[tokio::test]
+async fn review_search_rejects_stale_revision_without_writing_review_state() {
+    let thread = "review-stale";
+    let saver = Saver::memory();
+    seed_review_session(
+        &saver,
+        thread,
+        1,
+        json!([]),
+        json!({"run-1:experiment": "OBJ-01"}),
+    )
+    .await;
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![review_call("review-stale", 0, "Wrong revision.", None)],
+            second_turn: None,
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(
+            json!({"messages":[{"role":"user","content":"Review with a stale revision"}]}),
+        ),
+        &RunOpts {
+            context: Some(
+                json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}}),
+            ),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let response = tool_response(&result.value, "review-stale");
+    assert_eq!(response["status"], "error");
+    assert!(
+        response["content"]
+            .as_str()
+            .unwrap()
+            .contains("Review requires the current OPPLAN revision")
+    );
+    let session: SearchSession =
+        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session.reviewed_plan_revision, 0);
+    assert!(session.reviewed_task_ids.is_empty());
+    assert!(
+        result
+            .value
+            .get("search_last_review")
+            .is_none_or(Value::is_null)
+    );
+}
+
+#[tokio::test]
+async fn coordinator_serializes_review_search_with_artifact_mutations() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![
+                finding_call("create-1", "create-1", "First finding"),
+                review_call("review-1", 0, "Review after create.", None),
+            ],
+            second_turn: None,
+        }),
+    ));
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"record and review"}]}))
+        .await
+        .unwrap();
+    for id in ["create-1", "review-1"] {
+        assert!(
+            tool_response(&result.value, id)["content"]
+                .as_str()
+                .unwrap()
+                .contains("[SEARCH_GUARD:serialize_mutation]")
+        );
+    }
+}
+
+#[tokio::test]
+async fn review_search_is_unavailable_outside_an_eligible_session() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![review_call("review-1", 0, "Review.", None)],
+            second_turn: None,
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &Saver::memory(),
+        "no-search",
+        Input::Value(json!({"messages":[{"role":"user","content":"review"}]})),
+        &RunOpts {
+            context: Some(json!({"configurable":{"search_policy_version":1}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        tool_response(&result.value, "review-1")["content"]
+            .as_str()
+            .unwrap()
+            .contains("review_search unavailable outside an eligible search session")
+    );
+}
+
+#[tokio::test]
+async fn review_search_requires_next_ready_objective_and_rejects_unreadied_next() {
+    let thread = "review-break";
+    let saver = Saver::memory();
+    seed_review_session(
+        &saver,
+        thread,
+        1,
+        json!([{
+            "id":"OBJ-01",
+            "phase":"recon",
+            "title":"Continue recon",
+            "description":"Collect the next discriminating evidence",
+            "acceptance_criteria":["evidence recorded"],
+            "priority":1,
+            "status":"pending"
+        }]),
+        json!({"run-1:experiment": "OBJ-01"}),
+    )
+    .await;
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![review_call("review-missing-next", 1, "Work remains.", None)],
+            second_turn: Some(vec![review_call(
+                "review-unreadied",
+                1,
+                "Work remains.",
+                Some("OBJ-missing"),
+            )]),
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"Try to break review"}]})),
+        &RunOpts {
+            context: Some(
+                json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}}),
+            ),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        tool_response(&result.value, "review-missing-next")["content"]
+            .as_str()
+            .unwrap()
+            .contains("Select the next executable objective while work remains")
+    );
+    assert!(
+        tool_response(&result.value, "review-unreadied")["content"]
+            .as_str()
+            .unwrap()
+            .contains("Next objective must be a current status-ready OPPLAN leaf")
+    );
+    let session: SearchSession =
+        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session.reviewed_plan_revision, 0);
+    assert!(session.reviewed_task_ids.is_empty());
 }
