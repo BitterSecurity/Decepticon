@@ -9,7 +9,9 @@
 > Current versus target owners, entry points, and data that must be
 > preserved are recorded in [system-map.md](system-map.md). The
 > LangGraph-compatible runtime contract is recorded in
-> [runtime-contract.md](runtime-contract.md).
+> [runtime-contract.md](runtime-contract.md). The first `/dc/v1`
+> resource contract is recorded in
+> [dc-v1-contract.md](dc-v1-contract.md).
 
 ## Current State of the Rust Port
 

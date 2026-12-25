@@ -51,7 +51,9 @@ separate approval.
   inside the work server and its execution-record events carry the same content
   as the TUI (messages, tool calls, questions, budget, status). The first A2
   unit records that LangGraph-compatible surface in
-  [runtime-contract.md](runtime-contract.md). Later A2 units own `/dc/v1`.
+  [runtime-contract.md](runtime-contract.md). The first `/dc/v1` stage
+  records the resource contract in [dc-v1-contract.md](dc-v1-contract.md).
+  Later A2 units own the `/dc/v1` server and desktop event parity.
 - **A3 Porting units.** Required: graphs, tools, middleware, and the optional
   Blue autobot. Conditional (port only on a measured win or when it would
   otherwise force a Python install onto the desktop): MCP, diagnostics, a
