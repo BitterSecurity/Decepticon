@@ -296,6 +296,19 @@ async fn dc_v1_prepares_starts_messages_streams_and_cancels() {
         .unwrap();
     assert!(messaged.status().is_success(), "{messaged:?}");
 
+    let queued: Value = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/messages?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({ "message": "second turn" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(queued["session"], session);
+
     let cancelled: Value = client
         .post(format!(
             "{base}/dc/v1/sessions/{session}/cancel?engagement=local-review&workspace=/private/workspace"
@@ -307,6 +320,52 @@ async fn dc_v1_prepares_starts_messages_streams_and_cancels() {
         .await
         .unwrap();
     assert_eq!(cancelled["session"], session);
+    assert_eq!(cancelled["cancelled"], true);
+    let after_cancel: Value = client
+        .get(format!("{base}/threads/{session}/runs"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(
+        after_cancel
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|run| run["status"] != "running" && run["status"] != "pending")
+    );
+
+    let modeled = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/messages?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({ "message": "/model openai/gpt-5.5 keep going" }))
+        .send()
+        .await
+        .unwrap();
+    assert!(modeled.status().is_success(), "{modeled:?}");
+    let modeled_body: Value = modeled.json().await.unwrap();
+    let modeled_run: Value = client
+        .get(format!(
+            "{base}/threads/{session}/runs/{}",
+            modeled_body["attempt"].as_str().unwrap()
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        modeled_run["kwargs"]["config"]["configurable"]["model_override"],
+        "openai/gpt-5.5"
+    );
+    assert_eq!(
+        modeled_run["kwargs"]["input"]["messages"][0]["content"],
+        "keep going"
+    );
 
     let idle: Value = client
         .post(format!(
@@ -427,6 +486,42 @@ async fn dc_v1_operations_fail_closed_on_scope_and_binding() {
         .await
         .unwrap();
     assert_eq!(foreign_reuse.status(), reqwest::StatusCode::NOT_FOUND);
+
+    let role_reuse = client
+        .post(format!("{base}/dc/v1/engagements"))
+        .json(&json!({
+            "engagement": "local-review",
+            "workspace": "/private/workspace",
+            "role": "soundwave",
+            "session": session,
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(role_reuse.status(), reqwest::StatusCode::CONFLICT);
+
+    let role_start = client
+        .post(format!(
+            "{base}/dc/v1/sessions/{session}/attempts?engagement=local-review&workspace=/private/workspace"
+        ))
+        .json(&json!({ "role": "soundwave" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(role_start.status(), reqwest::StatusCode::CONFLICT);
+
+    let named = client
+        .post(format!("{base}/dc/v1/engagements"))
+        .json(&json!({
+            "engagement": "local-review",
+            "workspace": "/private/workspace",
+            "role": "decepticon",
+            "session": "named-session",
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(named.status(), reqwest::StatusCode::BAD_REQUEST);
 
     server.abort();
 }

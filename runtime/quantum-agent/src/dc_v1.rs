@@ -21,7 +21,7 @@ const MAX_BODY: usize = 1_048_576;
 const SEARCH_LIMIT: u64 = 100;
 const DEFAULT_EVENT_LIMIT: u64 = 40;
 const MAX_EVENT_LIMIT: u64 = 100;
-const RUN_LIST_LIMIT: u64 = 20;
+const RUN_LIST_LIMIT: u64 = 100;
 
 #[derive(Clone)]
 struct DcState {
@@ -67,6 +67,7 @@ struct StartBody {
 struct MessageBody {
     message: Option<String>,
     role: Option<String>,
+    resume: Option<Value>,
 }
 
 type DcError = (StatusCode, Json<Value>);
@@ -243,6 +244,7 @@ async fn prepare(
         .map(str::trim)
         .filter(|id| !id.is_empty())
     {
+        require_uuid(session)?;
         return reuse_prepared(&state, session, engagement, workspace, role).await;
     }
     let thread = post_json(
@@ -274,6 +276,7 @@ async fn reuse_prepared(
     match get_json(state, &format!("/threads/{session}")).await {
         Ok(_) => {
             let thread = bound_thread(state, session, &query).await?;
+            bound_role(&thread, Some(role))?;
             Ok(Json(session_view(&thread)))
         }
         Err((StatusCode::NOT_FOUND, _)) => {
@@ -312,16 +315,21 @@ async fn start_attempt(
     Query(query): Query<ScopeQuery>,
     Json(body): Json<StartBody>,
 ) -> Result<Json<Value>, DcError> {
+    require_uuid(&session)?;
     let thread = bound_thread(&state, &session, &query).await?;
-    let role = attempt_role(&thread, body.role.as_deref())?;
+    let role = bound_role(&thread, body.role.as_deref())?;
     let run = create_run(
         &state,
-        &session,
-        &role,
-        query_engagement(&query)?,
-        query_workspace(&query)?,
-        body.input.unwrap_or_else(|| json!({})),
-        None,
+        RunSpec {
+            session: &session,
+            role: &role,
+            engagement: query_engagement(&query)?,
+            workspace: query_workspace(&query)?,
+            input: body.input.unwrap_or_else(|| json!({})),
+            multitask: None,
+            command: None,
+            model: None,
+        },
     )
     .await?;
     Ok(Json(attempt_view(&run)))
@@ -333,17 +341,22 @@ async fn send_message(
     Query(query): Query<ScopeQuery>,
     Json(body): Json<MessageBody>,
 ) -> Result<Json<Value>, DcError> {
+    require_uuid(&session)?;
     let thread = bound_thread(&state, &session, &query).await?;
-    let message = required_scope(body.message.as_deref(), "message")?;
-    let role = attempt_role(&thread, body.role.as_deref())?;
+    let role = bound_role(&thread, body.role.as_deref())?;
+    let (input, command, model) = message_turn(&body)?;
     let run = create_run(
         &state,
-        &session,
-        &role,
-        query_engagement(&query)?,
-        query_workspace(&query)?,
-        json!({ "messages": [{ "role": "user", "content": message }] }),
-        Some("enqueue"),
+        RunSpec {
+            session: &session,
+            role: &role,
+            engagement: query_engagement(&query)?,
+            workspace: query_workspace(&query)?,
+            input,
+            multitask: Some("enqueue"),
+            command,
+            model,
+        },
     )
     .await?;
     Ok(Json(attempt_view(&run)))
@@ -354,42 +367,44 @@ async fn cancel_attempt(
     Path(session): Path<String>,
     Query(query): Query<ScopeQuery>,
 ) -> Result<Json<Value>, DcError> {
+    require_uuid(&session)?;
     bound_thread(&state, &session, &query).await?;
-    let Some(run) = active_run(&state, &session).await? else {
-        return Ok(Json(json!({
+    let mut cancelled = None;
+    while let Some(run) = active_run(&state, &session).await? {
+        let attempt = run
+            .get("run_id")
+            .and_then(Value::as_str)
+            .ok_or_else(unavailable)?
+            .to_owned();
+        let response = state
+            .client
+            .post(format!(
+                "{}/threads/{session}/runs/{attempt}/cancel",
+                state.upstream
+            ))
+            .send()
+            .await
+            .map_err(|_| unavailable())?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            break;
+        }
+        if !response.status().is_success() && response.status() != reqwest::StatusCode::ACCEPTED {
+            return Err(upstream_status(response).await);
+        }
+        cancelled = Some(attempt);
+    }
+    match cancelled {
+        Some(attempt) => Ok(Json(json!({
+            "session": session,
+            "attempt": attempt,
+            "cancelled": true,
+        }))),
+        None => Ok(Json(json!({
             "session": session,
             "attempt": Value::Null,
             "cancelled": false,
-        })));
-    };
-    let attempt = run
-        .get("run_id")
-        .and_then(Value::as_str)
-        .ok_or_else(unavailable)?;
-    let response = state
-        .client
-        .post(format!(
-            "{}/threads/{session}/runs/{attempt}/cancel",
-            state.upstream
-        ))
-        .send()
-        .await
-        .map_err(|_| unavailable())?;
-    if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(Json(json!({
-            "session": session,
-            "attempt": Value::Null,
-            "cancelled": false,
-        })));
+        }))),
     }
-    if !response.status().is_success() && response.status() != reqwest::StatusCode::ACCEPTED {
-        return Err(unavailable());
-    }
-    Ok(Json(json!({
-        "session": session,
-        "attempt": attempt,
-        "cancelled": true,
-    })))
 }
 
 async fn observe_live(
@@ -398,6 +413,7 @@ async fn observe_live(
     Query(query): Query<ScopeQuery>,
     headers: HeaderMap,
 ) -> Result<Response, DcError> {
+    require_uuid(&session)?;
     bound_thread(&state, &session, &query).await?;
     bound_attempt(&state, &session, &attempt).await?;
     let mut request = state.stream.get(format!(
@@ -417,7 +433,7 @@ async fn observe_live(
         return Err(not_found("attempt"));
     }
     if !upstream.status().is_success() {
-        return Err(unavailable());
+        return Err(upstream_status(upstream).await);
     }
     Ok(sse_proxy(upstream))
 }
@@ -485,47 +501,97 @@ async fn active_run(state: &DcState, session: &str) -> Result<Option<Value>, DcE
         &format!("/threads/{session}/runs?limit={RUN_LIST_LIMIT}"),
     )
     .await?;
-    Ok(runs.into_iter().find(|run| {
-        matches!(
-            run.get("status").and_then(Value::as_str),
-            Some("pending" | "running")
-        )
-    }))
+    Ok(runs
+        .iter()
+        .find(|run| run.get("status").and_then(Value::as_str) == Some("running"))
+        .cloned()
+        .or_else(|| {
+            runs.into_iter()
+                .find(|run| run.get("status").and_then(Value::as_str) == Some("pending"))
+        }))
 }
 
-async fn create_run(
-    state: &DcState,
-    session: &str,
-    role: &str,
-    engagement: &str,
-    workspace: &str,
+struct RunSpec<'a> {
+    session: &'a str,
+    role: &'a str,
+    engagement: &'a str,
+    workspace: &'a str,
     input: Value,
-    multitask: Option<&str>,
-) -> Result<Value, DcError> {
+    multitask: Option<&'a str>,
+    command: Option<Value>,
+    model: Option<&'a str>,
+}
+
+async fn create_run(state: &DcState, spec: RunSpec<'_>) -> Result<Value, DcError> {
     let mut body = json!({
-        "assistant_id": role,
-        "input": input,
+        "assistant_id": spec.role,
+        "input": spec.input,
         "stream_resumable": true,
         "config": {
             "configurable": {
-                "engagement_name": engagement,
-                "workspace_path": workspace,
+                "engagement_name": spec.engagement,
+                "workspace_path": spec.workspace,
             }
         }
     });
-    if let Some(strategy) = multitask {
+    if let Some(strategy) = spec.multitask {
         body["multitask_strategy"] = json!(strategy);
     }
-    post_json(state, &format!("/threads/{session}/runs"), body).await
+    if let Some(command) = spec.command {
+        body["command"] = command;
+    }
+    if let Some(model) = spec.model {
+        body["config"]["configurable"]["model_override"] = json!(model);
+    }
+    post_json(state, &format!("/threads/{}/runs", spec.session), body).await
 }
 
-fn attempt_role(thread: &Value, requested: Option<&str>) -> Result<String, DcError> {
-    if let Some(role) = requested.map(str::trim).filter(|item| !item.is_empty()) {
-        return Ok(role.to_owned());
-    }
-    metadata_str(thread, "assistantId")
+fn bound_role(thread: &Value, requested: Option<&str>) -> Result<String, DcError> {
+    let bound = metadata_str(thread, "assistantId")
         .or_else(|| metadata_str(thread, "assistant_id"))
-        .ok_or_else(|| error(StatusCode::BAD_REQUEST, "missing role binding"))
+        .ok_or_else(|| error(StatusCode::BAD_REQUEST, "missing role binding"))?;
+    if let Some(role) = requested.map(str::trim).filter(|item| !item.is_empty())
+        && role != bound
+    {
+        return Err(error(
+            StatusCode::CONFLICT,
+            "session role does not match binding",
+        ));
+    }
+    Ok(bound)
+}
+
+fn message_turn(body: &MessageBody) -> Result<(Value, Option<Value>, Option<&str>), DcError> {
+    if let Some(resume) = body.resume.clone() {
+        return Ok((json!({}), Some(json!({ "resume": resume })), None));
+    }
+    let message = required_scope(body.message.as_deref(), "message")?;
+    let (model, content) = split_model(message);
+    let messages = if content.is_empty() {
+        json!([])
+    } else {
+        json!([{ "role": "user", "content": content }])
+    };
+    Ok((json!({ "messages": messages }), None, model))
+}
+
+fn split_model(message: &str) -> (Option<&str>, &str) {
+    let trimmed = message.trim_start();
+    let mut parts = trimmed.splitn(3, char::is_whitespace);
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(cmd), Some(model), rest)
+            if cmd.eq_ignore_ascii_case("/model") && !model.is_empty() =>
+        {
+            (Some(model), rest.unwrap_or("").trim())
+        }
+        _ => (None, message),
+    }
+}
+
+fn require_uuid(session: &str) -> Result<(), DcError> {
+    uuid::Uuid::parse_str(session)
+        .map(|_| ())
+        .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid session binding"))
 }
 
 fn query_engagement(query: &ScopeQuery) -> Result<&str, DcError> {
@@ -582,25 +648,50 @@ async fn read_json_value(response: reqwest::Response) -> Result<Value, DcError> 
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(not_found("session"));
     }
-    if !response.status().is_success() {
-        return Err(unavailable());
-    }
+    let status = response.status();
     let bytes = response.bytes().await.map_err(|_| unavailable())?;
     if bytes.len() > MAX_BODY {
         return Err(unavailable());
+    }
+    if !status.is_success() {
+        return Err(upstream_error(status, &bytes));
     }
     serde_json::from_slice(&bytes).map_err(|_| unavailable())
 }
 
 async fn read_json_array(response: reqwest::Response) -> Result<Vec<Value>, DcError> {
-    if !response.status().is_success() {
-        return Err(unavailable());
-    }
+    let status = response.status();
     let bytes = response.bytes().await.map_err(|_| unavailable())?;
     if bytes.len() > MAX_BODY {
         return Err(unavailable());
     }
+    if !status.is_success() {
+        return Err(upstream_error(status, &bytes));
+    }
     serde_json::from_slice(&bytes).map_err(|_| unavailable())
+}
+
+async fn upstream_status(response: reqwest::Response) -> DcError {
+    let status = response.status();
+    let bytes = response.bytes().await.unwrap_or_default();
+    upstream_error(status, &bytes)
+}
+
+fn upstream_error(status: reqwest::StatusCode, bytes: &[u8]) -> DcError {
+    if status.is_client_error() {
+        let detail = serde_json::from_slice::<Value>(bytes)
+            .ok()
+            .and_then(|value| {
+                value
+                    .get("detail")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_else(|| "compatible request rejected".to_owned());
+        let code = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+        return error(code, &detail);
+    }
+    unavailable()
 }
 
 fn transcript_page(session: &str, state: &Value, after: u64, limit: u64) -> Value {
