@@ -72,8 +72,10 @@ def test_default_command_includes_allow_blocking(tmp_path: Path):
     assert result.returncode == 0, result.stderr
     argv = marker.read_text()
     assert "--allow-blocking" in argv
-    # Shipped server must not hot-reload: agent file writes under the watched
-    # tree repeatedly reload (and can wedge) the dev server mid-engagement (#1809).
+    # Shipped server must not hot-reload: a .py file written under /app
+    # while a stream is open makes watchfiles restart the server mid-run
+    # (agent writes outside /app, e.g. the engagement workspace, do not
+    # trigger this) (#1809).
     assert "--no-reload" in argv
 
 
@@ -83,6 +85,15 @@ def test_strict_async_removes_allow_blocking(tmp_path: Path):
     argv = marker.read_text()
     assert "--allow-blocking" not in argv
     assert "--no-reload" in argv
+
+
+def test_image_cmd_disables_reload():
+    cmd_lines = [
+        line
+        for line in (REPO_ROOT / "containers" / "langgraph.Dockerfile").read_text().splitlines()
+        if line.startswith("CMD")
+    ]
+    assert cmd_lines and "--no-reload" in cmd_lines[0]
 
 
 def test_reload_env_restores_hot_reload(tmp_path: Path):
