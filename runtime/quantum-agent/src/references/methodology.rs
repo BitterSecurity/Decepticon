@@ -14,8 +14,14 @@ use super::{confined_repo, corpus};
 
 const REPO_SLUG: &str = "all-about-bug-bounty";
 const CACHE_LIMIT: usize = 32;
-type ChapterCache = HashMap<PathBuf, (Option<SystemTime>, Vec<Chapter>)>;
-static CACHE: LazyLock<Mutex<ChapterCache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[derive(Default)]
+struct ChapterCache {
+    epoch: u64,
+    entries: HashMap<PathBuf, (Option<SystemTime>, Vec<Chapter>)>,
+}
+
+static CACHE: LazyLock<Mutex<ChapterCache>> = LazyLock::new(|| Mutex::new(ChapterCache::default()));
 
 // Alias order follows the Python lookup: exact match first, then first substring match.
 const ALIASES: &[(&str, &str)] = &[
@@ -137,22 +143,8 @@ fn markdown_files(repo: &Path) -> Vec<PathBuf> {
     files
 }
 
-pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
-    let Some(repo) = confined_repo(root, REPO_SLUG) else {
-        return Vec::new();
-    };
-    let modified = fs::metadata(&repo)
-        .and_then(|metadata| metadata.modified())
-        .ok();
-    if let Some((_, chapters)) = CACHE
-        .lock()
-        .expect("methodology cache mutex")
-        .get(&repo)
-        .filter(|(cached_modified, _)| *cached_modified == modified)
-    {
-        return chapters.clone();
-    }
-    let chapters: Vec<_> = markdown_files(&repo)
+fn read_chapters(repo: &Path) -> Vec<Chapter> {
+    markdown_files(repo)
         .into_iter()
         .filter_map(|path| {
             let name = path.file_name()?.to_string_lossy();
@@ -162,7 +154,7 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
             ) {
                 return None;
             }
-            let relative = path.strip_prefix(&repo).ok()?;
+            let relative = path.strip_prefix(repo).ok()?;
             let body = String::from_utf8_lossy(&fs::read(&path).ok()?).into_owned();
             Some(Chapter {
                 vuln_class: classify_filename(&name),
@@ -171,13 +163,48 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
                 body,
             })
         })
-        .collect();
-    let mut cache = CACHE.lock().expect("methodology cache mutex");
-    if cache.len() >= CACHE_LIMIT && !cache.contains_key(&repo) {
-        cache.clear();
+        .collect()
+}
+
+pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
+    let Some(repo) = confined_repo(root, REPO_SLUG) else {
+        return Vec::new();
+    };
+    let mut latest = Vec::new();
+    for _ in 0..super::CACHE_LOAD_ATTEMPTS {
+        let modified = fs::metadata(&repo)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        let epoch = {
+            let cache = CACHE.lock().expect("methodology cache mutex");
+            if let Some((_, chapters)) = cache
+                .entries
+                .get(&repo)
+                .filter(|(cached_modified, _)| *cached_modified == modified)
+            {
+                return chapters.clone();
+            }
+            cache.epoch
+        };
+        let chapters = read_chapters(&repo);
+        super::pause_reference_read(root);
+        let modified_after = fs::metadata(&repo)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        latest = chapters.clone();
+        let mut cache = CACHE.lock().expect("methodology cache mutex");
+        if cache.epoch != epoch || modified_after != modified {
+            continue;
+        }
+        if cache.entries.len() >= CACHE_LIMIT && !cache.entries.contains_key(&repo) {
+            cache.entries.clear();
+        }
+        cache
+            .entries
+            .insert(repo.clone(), (modified, chapters.clone()));
+        return chapters;
     }
-    cache.insert(repo, (modified, chapters.clone()));
-    chapters
+    latest
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
@@ -187,7 +214,8 @@ pub(super) fn invalidate_cache_for_root(root: &Path) {
 }
 
 fn invalidate_cached_repo(cache: &mut ChapterCache, repo: &Path) {
-    cache.remove(repo);
+    cache.epoch = cache.epoch.wrapping_add(1);
+    cache.entries.remove(repo);
 }
 
 pub fn lookup(vuln_class: &str, chapters: &[Chapter], excerpt_chars: usize) -> Vec<ChapterHit> {
@@ -324,14 +352,34 @@ mod tests {
             path: "SSRF.md".into(),
             body: "old chapter".into(),
         };
-        let mut cache = ChapterCache::new();
-        cache.insert(first.clone(), (None, vec![chapter.clone()]));
-        cache.insert(second.clone(), (None, vec![chapter]));
+        let mut cache = ChapterCache::default();
+        cache
+            .entries
+            .insert(first.clone(), (None, vec![chapter.clone()]));
+        cache.entries.insert(second.clone(), (None, vec![chapter]));
 
         invalidate_cached_repo(&mut cache, &first);
 
-        assert!(!cache.contains_key(&first));
-        assert_eq!(cache.get(&second).unwrap().1[0].body, "old chapter");
+        assert!(!cache.entries.contains_key(&first));
+        assert_eq!(cache.entries.get(&second).unwrap().1[0].body, "old chapter");
+    }
+
+    #[test]
+    fn load_racing_hydration_retries_instead_of_reinserting_stale_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join(REPO_SLUG);
+        fs::create_dir(&repo).unwrap();
+        fs::write(repo.join("SSRF.md"), "before").unwrap();
+        let _pause = crate::references::install_reference_read_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_chapters(Some(&loader_root)));
+        crate::references::wait_for_reference_read_pause();
+        fs::write(repo.join("SSRF.md"), "after").unwrap();
+        invalidate_cache_for_root(root.path());
+        crate::references::release_reference_read_pause();
+        let chapters = loader.join().expect("racing methodology load");
+        assert_eq!(chapters[0].body, "after");
+        assert_eq!(load_chapters(Some(root.path()))[0].body, "after");
     }
 
     #[test]
