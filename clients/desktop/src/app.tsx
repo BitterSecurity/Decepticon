@@ -3,7 +3,7 @@ import { AgentAvatar } from "./agent-avatar";
 import { companion, coordinator } from "./avatars";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { nativeWindows, WindowCaption } from "./window-caption";
+import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
@@ -259,7 +259,7 @@ export function App() {
     if (!input) return;
     const resize = () => {
       input.style.height = "0px";
-      input.style.height = `${Math.min(150, Math.max(44, input.scrollHeight))}px`;
+      input.style.height = `${Math.min(150, Math.max(32, input.scrollHeight))}px`;
     };
     resize();
     let width = input.clientWidth;
@@ -329,7 +329,7 @@ export function App() {
 
   return <div className="desktop-companion" data-atmosphere={atmosphere}>
     <div className="desktop-habitat-layer" aria-hidden="true" />
-    <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
+    <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
         <WorkGlassUnderlay />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>‹</button>
@@ -342,7 +342,7 @@ export function App() {
           <button type="button" onClick={() => showPage("settings")}>Help</button>
         </span>
       </div>
-      {nativeWindows ? <><div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></> : <div className="desktop-titlebar-drag" aria-hidden="true" />}
+      {nativeWindows ? <><div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></> : <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />}
     </header>
     <div className="desktop-layout">
       <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
@@ -389,11 +389,11 @@ export function App() {
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
               {!active && <div className="welcome-hero">
                 <div className="welcome-card">
-                  <h2>What would you like to assess?</h2>
-                  <p>Tell Decepticon about an authorized engagement. Your first message creates local work.</p>
+                  <p>What would you like to assess?</p>
+                  <p>Tell Decepticon about an authorized engagement.</p>
                 </div>
                 <div className="welcome-companion">
-                  <AgentAvatar definition={companion} color="#8d7460" size={104} label="Decepticon" still />
+                  <AgentAvatar definition={companion} color="#c4a07a" size={108} label="Decepticon" still />
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence" role="status">{presence}</span>
                 </div>
@@ -410,7 +410,7 @@ export function App() {
               <div ref={dock} className="composer-dock">
                 <form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}>
                   <WorkGlassUnderlay />
-                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
                   <div className="composer-bottom">
                     <button type="button" className="composer-plus" aria-label="Focus message field" onClick={() => composer.current?.focus()}>+</button>
                     <button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button>
