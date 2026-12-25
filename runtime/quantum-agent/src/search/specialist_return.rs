@@ -623,14 +623,26 @@ fn messages_failed(command: &Command) -> bool {
         })
 }
 
-fn dispatch_rejected(command: &Command) -> bool {
-    update_value(command, "messages")
-        .and_then(|value| value.as_array().cloned())
-        .is_some_and(|messages| {
-            messages.iter().any(|message| {
-                messages::content_text(message).starts_with("OPPLAN dispatch rejected:")
-            })
-        })
+fn message_text(message: &Value) -> String {
+    match message.get("content") {
+        Some(Value::String(text)) => text.clone(),
+        Some(other) => other.to_string(),
+        None => String::new(),
+    }
+}
+
+fn admission_rejected(result: &ToolOutput) -> bool {
+    let messages = match result {
+        ToolOutput::Message(message) => vec![message.clone()],
+        ToolOutput::Command(command) => update_value(command, "messages")
+            .and_then(|value| value.as_array().cloned())
+            .unwrap_or_default(),
+        ToolOutput::Content(_) | ToolOutput::Many(_) => return false,
+    };
+    messages.iter().any(|message| {
+        message.get("status").and_then(Value::as_str) == Some("error")
+            && message_text(message).starts_with("OPPLAN dispatch rejected:")
+    })
 }
 
 fn document_error(command: &mut Command, call_id: &str, detail: String) {
@@ -803,6 +815,11 @@ pub(crate) async fn handle_task_return(
     if request.tool_call.name != "task" {
         return Ok(result);
     }
+    // OPPLAN admission runs inside the task tool. A rejection never starts the
+    // specialist, so it is not a specialist return and must not require review.
+    if admission_rejected(&result) {
+        return Ok(result);
+    }
     let call_id = call_id(request)?;
     let args = request.tool_call.args.clone();
     let specialist_role = args
@@ -815,12 +832,9 @@ pub(crate) async fn handle_task_return(
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    let mut command = command_from_output(result.clone(), &call_id);
+    let mut command = command_from_output(result, &call_id);
     drop_child_owned(&mut command);
     let failed = messages_failed(&command);
-    if failed && dispatch_rejected(&command) {
-        return Ok(result);
-    }
     let role = if failed {
         String::new()
     } else {

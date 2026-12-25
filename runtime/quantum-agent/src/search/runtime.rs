@@ -706,7 +706,26 @@ impl Middleware for SearchCheckpointMiddleware {
                     } else {
                         Vec::new()
                     };
-                    let result = execute(request.clone()).await?;
+                    let result = match execute(request.clone()).await {
+                        Ok(result) => result,
+                        Err(error)
+                            if request.tool_call.name == "task"
+                                && session.is_some()
+                                && !matches!(error, Fail::Interrupt(_) | Fail::Parent(_)) =>
+                        {
+                            // Harness task always stamps success. A specialist
+                            // crash must still reach the failed-return restore.
+                            ToolOutput::Message(
+                                quantum_agent_harness::agents::messages::tool_message(
+                                    json!(error.str_py()),
+                                    &request.runtime.tool_call_id,
+                                    None,
+                                    "error",
+                                ),
+                            )
+                        }
+                        Err(error) => return Err(error),
+                    };
                     let Some(session) = session else {
                         return Ok(result);
                     };
