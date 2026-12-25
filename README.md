@@ -405,7 +405,7 @@ make dev      # Backend hot-reload (compose watch) — daily dev loop
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) — ask questions, share engagement logs, discuss techniques.
+Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions and discuss techniques. Keep raw logs, credentials, targets and findings private: use synthetic examples, and share only reviewed fields from `decepticon doctor --share` ([details](docs/cli-reference.md#read-only-diagnosis-and-export)). Report vulnerabilities [privately](SECURITY.md).
 
 ---
 

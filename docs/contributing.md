@@ -189,10 +189,10 @@ When adding a new agent or tool, add corresponding tests in `packages/decepticon
 | **New skills** | More OSINT, cloud attack, and post-exploitation skill coverage |
 | **C2 profiles** | Havoc framework support (`c2-havoc` profile) |
 | **Documentation** | Tutorials, walkthroughs, translated READMEs |
-| **Bug reports** | Open an issue with reproduction steps |
+| **Bug reports** | Report vulnerabilities [privately](../SECURITY.md); for other defects, follow [Reporting Bugs](../CONTRIBUTING.md#reporting-bugs) |
 
 ---
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions, share engagement logs, discuss techniques, or connect with others working on the project.
+Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions, discuss techniques, or connect with others working on the project. Keep raw logs, credentials, targets and findings private: use synthetic examples, and share only reviewed fields from `decepticon doctor --share` ([details](cli-reference.md#read-only-diagnosis-and-export)). Report vulnerabilities [privately](../SECURITY.md).
