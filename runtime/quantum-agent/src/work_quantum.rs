@@ -1031,7 +1031,100 @@ mod tests {
             events.iter().any(|event| {
                 event["content"]["type"] == "ask_user_question"
                     && event["content"]["questions"][0]["question"] == "Choose the engagement mode"
+                    && event["content"]["questions"][0]["header"] == "Mode"
+                    && event["content"]["questions"][0]["options"][0]["label"] == "Internal"
+                    && event["content"]["questions"][0]["multi_select"] == false
+                    && event["content"]["questions"][0]["allow_other"] == true
             }),
+            "{readback}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn quantum_run_readback_carries_subagent_and_time_window_content() {
+        let paused = fixture().await;
+        let mut graph = StateGraph::new([("answer", Reducer::Last)]);
+        graph
+            .add_node(
+                "pause",
+                node_fn(|_, context: NodeCtx| async move {
+                    context.write(json!({
+                        "type": "subagent_message",
+                        "agent": "recon",
+                        "text": "Recon specialist reply"
+                    }));
+                    context.interrupt(json!({
+                        "kind": "decepticon.time_window",
+                        "code": "BLACKOUT_WINDOW",
+                        "detail": "falls inside blackout window",
+                        "workspace_path": "/secret/workspace"
+                    }))?;
+                    Ok(NodeOut::Value(json!({"answer": "ok"})))
+                }),
+            )
+            .unwrap();
+        graph.add_edge(START, "pause").unwrap();
+        let quantum = runtime_with_graph(
+            &paused,
+            vec![paused.key.clone(), paused.key.clone()],
+            Arc::new(graph.compile(CompileOpts::default()).unwrap()),
+            Arc::new(AtomicUsize::new(0)),
+        );
+        let router = router_with_execution_runtime(
+            paused.store.clone(),
+            SECRET,
+            WorkExecutionRuntime::default().with_quantum_runtime(quantum),
+        );
+        let (status, started) = json(
+            router.clone(),
+            post(
+                &invocation_uri(&paused),
+                json!({"request_id":"00000000-0000-4000-8000-000000000124","operation":"start"}),
+                true,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let id = QuantumRunId::from_str(started["run_id"].as_str().unwrap()).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if paused.store.quantum_run(&id).await.unwrap().unwrap().state
+                    == QuantumRunState::Paused
+                {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        let readback = read_run(router, &paused).await;
+        let events = readback["events"].as_array().unwrap();
+        assert!(
+            events.iter().any(|event| {
+                event["content"]["type"] == "subagent_message"
+                    && event["content"]["agent"] == "recon"
+                    && event["content"]["content"] == "Recon specialist reply"
+            }),
+            "{readback}"
+        );
+        assert!(
+            events.iter().any(|event| {
+                event["content"]["type"] == "status"
+                    && event["content"]["kind"] == "decepticon.time_window"
+                    && event["content"]["code"] == "BLACKOUT_WINDOW"
+                    && event["content"]["detail"] == "falls inside blackout window"
+            }),
+            "{readback}"
+        );
+        assert!(
+            events
+                .iter()
+                .all(|event| event["content"]["type"] != "ask_user_question"),
+            "{readback}"
+        );
+        assert!(
+            !readback.to_string().contains("/secret/workspace"),
             "{readback}"
         );
     }

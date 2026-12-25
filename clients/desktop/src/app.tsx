@@ -40,9 +40,13 @@ function message(cause: unknown) { return cause instanceof Error ? cause.message
 function executionText(event: ExecutionEvent) {
   const content = event.content;
   if (content.type === "ai_message" || content.type === "tool_result" || content.type === "bash_result") return [content.tool_name, content.phase, content.content].filter(Boolean).join(" ");
-  if (content.type === "ask_user_question") return content.questions?.map(question => question.question).filter(Boolean).join(" ") || "Question paused";
+  if (content.type === "subagent_start" || content.type === "subagent_message" || content.type === "subagent_tool_call" || content.type === "subagent_tool_result" || content.type === "subagent_end") return [content.agent, content.tool_name, content.tool_args, content.status, content.content].filter(Boolean).join(" ");
+  if (content.type === "ask_user_question") return content.questions?.map(question => {
+    const options = question.options?.map(option => option.description ? `${option.label}: ${option.description}` : option.label).filter(Boolean).join(", ");
+    return [question.header, question.question, options, question.multi_select ? "multi-select" : "", question.allow_other ? "allow other" : ""].filter(Boolean).join(" — ");
+  }).filter(Boolean).join(" ") || "Question paused";
   if (content.type === "budget") return content.exhausted ? "Event budget exhausted" : `budget ${content.used_pct}% (${content.spent_usd} / ${content.cap_usd} USD)`;
-  return content.status ?? event.kind;
+  return [content.status, content.code, content.detail].filter(Boolean).join(" ") || event.kind;
 }
 function stateLabel(work: Work) {
   return { provisioning: "Preparing engagement", interviewing: "Scope pending", needs_attention: "Needs attention" }[work.state];

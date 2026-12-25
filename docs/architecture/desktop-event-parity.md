@@ -1,7 +1,7 @@
 # Desktop Work execution-record event parity
 
 Status: desktop event-parity stage of A2. Grounding revision
-`93fedd72dbca75158b805e5d5c0687b449bab6d9`. This document records how
+`05ea911133d94370e278668ce328df6dc606b90b`. This document records how
 desktop Work execution-record events carry the same content as the TUI.
 It does not switch the default runtime or rewrite CLI, TUI, or MCP.
 
@@ -27,16 +27,26 @@ backend for the event path.
 
 Work invocation now streams `custom` events with messages, updates, and
 tools. Durable observations keep bounded assistant text, tool input or
-output, structured `ask_user_question` interrupts, and budget custom
+output, structured `ask_user_question` interrupts, RoE time-window
+pauses, delegated `subagent_*` transcript lines, and budget custom
 payloads. `GET /v1/works/{work}/execution-intents/{intent}/quantum-run`
 returns typed `content` on each event:
 
 - `ai_message` for assistant text
 - `tool_result` or `bash_result` for tool lifecycle text
-- `ask_user_question` for paused questions
+- `ask_user_question` for paused questions, including header, options,
+  `multi_select`, and `allow_other`
+- `subagent_start`, `subagent_message`, `subagent_tool_call`,
+  `subagent_tool_result`, and `subagent_end` for delegated transcript
+  lines
 - `budget` for `budget_usage`, `budget_warning`, `budget_exceeded`, and
   event-budget exhaustion
-- `status` for run lifecycle and graph stop
+- `status` for run lifecycle, graph stop, and a `decepticon.time_window`
+  pause with `code` and `detail`
+
+After the current execution intent is found, a missing quantum-run
+readback stays an error. Desktop does not treat that miss as an empty
+record.
 
 The response still omits the store payload and `call_id_sha256`. User
 messages stay on intake turns (`user_content`). Desktop

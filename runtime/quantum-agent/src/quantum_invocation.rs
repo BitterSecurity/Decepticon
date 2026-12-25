@@ -1059,9 +1059,34 @@ pub(crate) async fn commit_projection(
             text,
             truncated,
         },
-        ProjectedEvent::Interrupted { count, questions } => {
-            DurableQuantumObservation::Interrupted { count, questions }
-        }
+        ProjectedEvent::Interrupted {
+            count,
+            questions,
+            pause_code,
+            pause_detail,
+        } => DurableQuantumObservation::Interrupted {
+            count,
+            questions,
+            pause_code,
+            pause_detail,
+        },
+        ProjectedEvent::Subagent {
+            event,
+            agent,
+            text,
+            tool_name,
+            tool_args,
+            status,
+            truncated,
+        } => DurableQuantumObservation::Subagent {
+            event,
+            agent,
+            text,
+            tool_name,
+            tool_args,
+            status,
+            truncated,
+        },
         ProjectedEvent::Budget {
             kind,
             spent_usd,
@@ -1734,12 +1759,23 @@ pub(crate) enum ProjectedEvent {
     Interrupted {
         count: u32,
         questions: Vec<DurableQuestion>,
+        pause_code: Option<String>,
+        pause_detail: Option<String>,
     },
     Budget {
         kind: String,
         spent_usd: String,
         cap_usd: String,
         used_pct: String,
+    },
+    Subagent {
+        event: String,
+        agent: String,
+        text: Option<String>,
+        tool_name: Option<String>,
+        tool_args: Option<String>,
+        status: Option<String>,
+        truncated: bool,
     },
 }
 
@@ -1815,13 +1851,7 @@ fn project_event(event: Event) -> Vec<ProjectedEvent> {
                 truncated,
             }]
         }
-        Event::Interrupt(interrupts) => vec![ProjectedEvent::Interrupted {
-            count: u32::try_from(interrupts.len()).unwrap_or(u32::MAX),
-            questions: interrupts
-                .iter()
-                .filter_map(|interrupt| project_question(interrupt))
-                .collect(),
-        }],
+        Event::Interrupt(interrupts) => vec![project_interrupt(&interrupts)],
         Event::Custom(value) => project_custom(value.as_ref()),
         Event::Sub { event, .. } => project_event(*event),
         Event::Updates { .. }
@@ -1869,6 +1899,42 @@ fn clip(value: Option<&str>, max: usize) -> String {
     value.unwrap_or("").chars().take(max).collect()
 }
 
+fn project_interrupt(interrupts: &[Arc<Value>]) -> ProjectedEvent {
+    let pause = interrupts
+        .iter()
+        .find_map(|interrupt| project_time_window(interrupt));
+    ProjectedEvent::Interrupted {
+        count: u32::try_from(interrupts.len()).unwrap_or(u32::MAX),
+        questions: interrupts
+            .iter()
+            .filter_map(|interrupt| project_question(interrupt))
+            .collect(),
+        pause_code: pause.as_ref().map(|pause| pause.0.clone()),
+        pause_detail: pause.map(|pause| pause.1),
+    }
+}
+
+fn project_time_window(interrupt: &Value) -> Option<(String, String)> {
+    let payload = interrupt.get("value").unwrap_or(interrupt);
+    if payload.get("kind").and_then(Value::as_str) != Some("decepticon.time_window") {
+        return None;
+    }
+    let code = clip(payload.get("code").and_then(Value::as_str), 64);
+    let detail = bounded_bytes(
+        payload
+            .get("detail")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        512,
+    )
+    .0;
+    if code.is_empty() && detail.is_empty() {
+        return None;
+    }
+    Some((code, detail))
+}
+
 fn project_question(interrupt: &Value) -> Option<DurableQuestion> {
     let payload = interrupt.get("value").unwrap_or(interrupt);
     if payload.get("type").and_then(Value::as_str) != Some("ask_user_question") {
@@ -1906,10 +1972,129 @@ fn project_question(interrupt: &Value) -> Option<DurableQuestion> {
     })
 }
 
+fn redact_subagent_args(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, nested)| {
+                    let secret = matches!(
+                        key.to_ascii_lowercase().as_str(),
+                        "password"
+                            | "passwd"
+                            | "secret"
+                            | "token"
+                            | "api_key"
+                            | "apikey"
+                            | "private_key"
+                            | "auth"
+                            | "authorization"
+                            | "credentials"
+                            | "session"
+                            | "cookie"
+                    );
+                    (
+                        key.clone(),
+                        if secret {
+                            json!("***REDACTED***")
+                        } else {
+                            redact_subagent_args(nested)
+                        },
+                    )
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(redact_subagent_args).collect()),
+        other => other.clone(),
+    }
+}
+
+fn project_subagent(kind: &str, value: &Value) -> Option<ProjectedEvent> {
+    if !matches!(
+        kind,
+        "subagent_start"
+            | "subagent_message"
+            | "subagent_tool_call"
+            | "subagent_tool_result"
+            | "subagent_end"
+    ) {
+        return None;
+    }
+    let agent = clip(value.get("agent").and_then(Value::as_str), 128);
+    if agent.is_empty() || agent.chars().any(char::is_control) {
+        return None;
+    }
+    let raw_text = match kind {
+        "subagent_start" => value.get("prompt").and_then(Value::as_str),
+        "subagent_message" => value.get("text").and_then(Value::as_str),
+        "subagent_tool_result" => value.get("content").and_then(Value::as_str),
+        _ => None,
+    }
+    .unwrap_or("");
+    let (text, truncated) = if raw_text.is_empty() {
+        (None, false)
+    } else {
+        let (text, truncated) = bounded_bytes(raw_text.to_owned(), MAX_ASSISTANT_TEXT_BYTES);
+        (Some(text), truncated)
+    };
+    let tool_name = value
+        .get("tool")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty() && name.len() <= 128 && !name.chars().any(char::is_control))
+        .map(str::to_owned);
+    let tool_args = value
+        .get("args")
+        .map(|args| bounded_bytes(redact_subagent_args(args).to_string(), MAX_TOOL_TEXT_BYTES).0);
+    let status = match kind {
+        "subagent_end" => Some(
+            if value.get("error").and_then(Value::as_bool).unwrap_or(false)
+                || value
+                    .get("cancelled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+            {
+                "error".into()
+            } else {
+                "success".into()
+            },
+        ),
+        "subagent_tool_result" => Some(
+            if value.get("status").and_then(Value::as_str) == Some("error") {
+                "error".into()
+            } else {
+                "success".into()
+            },
+        ),
+        _ => None,
+    };
+    let text = if kind == "subagent_end" {
+        Some(match value.get("elapsed").and_then(Value::as_f64) {
+            Some(elapsed) if elapsed.is_finite() && elapsed >= 0.0 => {
+                format!("Completed ({}s)", elapsed.floor() as u64)
+            }
+            _ => "Completed".into(),
+        })
+        .or(text)
+    } else {
+        text
+    };
+    Some(ProjectedEvent::Subagent {
+        event: kind.to_owned(),
+        agent,
+        text,
+        tool_name,
+        tool_args,
+        status,
+        truncated,
+    })
+}
+
 fn project_custom(value: &Value) -> Vec<ProjectedEvent> {
     let Some(kind) = value.get("type").and_then(Value::as_str) else {
         return Vec::new();
     };
+    if let Some(event) = project_subagent(kind, value) {
+        return vec![event];
+    }
     if !matches!(kind, "budget_usage" | "budget_warning" | "budget_exceeded") {
         return Vec::new();
     }
@@ -2132,6 +2317,68 @@ mod tests {
     }
 
     #[test]
+    fn projection_keeps_subagent_and_time_window_content() {
+        let message = project_event(Event::Sub {
+            ns: vec!["recon".into()],
+            event: Box::new(Event::Custom(
+                json!({
+                    "type": "subagent_message",
+                    "agent": "recon",
+                    "text": "Recon specialist reply",
+                    "session_id": "abc123"
+                })
+                .into(),
+            )),
+        });
+        assert!(matches!(
+            message.as_slice(),
+            [ProjectedEvent::Subagent { event, agent, text, .. }]
+                if event == "subagent_message"
+                    && agent == "recon"
+                    && text.as_deref() == Some("Recon specialist reply")
+        ));
+        let tool = project_event(Event::Custom(
+            json!({
+                "type": "subagent_tool_call",
+                "agent": "recon",
+                "tool": "read_file",
+                "args": {"path": "scope.txt", "password": "secret"}
+            })
+            .into(),
+        ));
+        assert!(matches!(
+            tool.as_slice(),
+            [ProjectedEvent::Subagent { tool_args: Some(args), tool_name: Some(name), .. }]
+                if name == "read_file"
+                    && args.contains("scope.txt")
+                    && args.contains("***REDACTED***")
+                    && !args.contains("secret")
+        ));
+        let pause = project_event(Event::Interrupt(vec![
+            json!({
+                "kind": "decepticon.time_window",
+                "code": "BLACKOUT_WINDOW",
+                "detail": "falls inside blackout window",
+                "workspace_path": "/secret/workspace"
+            })
+            .into(),
+        ]));
+        assert!(matches!(
+            pause.as_slice(),
+            [ProjectedEvent::Interrupted {
+                questions,
+                pause_code: Some(code),
+                pause_detail: Some(detail),
+                ..
+            }] if questions.is_empty()
+                && code == "BLACKOUT_WINDOW"
+                && detail == "falls inside blackout window"
+        ));
+        let encoded = serde_json::to_string(&format!("{pause:?}")).unwrap();
+        assert!(!encoded.contains("/secret/workspace"));
+    }
+
+    #[test]
     fn projection_drops_invalid_tool_names_without_dropping_lifecycle() {
         let projected = project_event(Event::Tools(Box::new(json!({
             "event": "tool-started",
@@ -2171,6 +2418,8 @@ mod tests {
                 ProjectedEvent::Interrupted {
                     count: 1,
                     questions: Vec::new(),
+                    pause_code: None,
+                    pause_detail: None,
                 },
                 || {
                     entered.wait();
@@ -2190,6 +2439,8 @@ mod tests {
             ProjectedEvent::Interrupted {
                 count: 1,
                 questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
             }
         );
         let (late_sender, mut late_receiver) = tokio::sync::mpsc::channel(1);
@@ -2198,6 +2449,8 @@ mod tests {
             ProjectedEvent::Interrupted {
                 count: 2,
                 questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
             },
         );
         assert!(late_receiver.try_recv().is_err());
@@ -2807,6 +3060,8 @@ mod tests {
                 ProjectedEvent::Interrupted {
                     count: 1,
                     questions: Vec::new(),
+                    pause_code: None,
+                    pause_detail: None,
                 },
             ),
         )
@@ -2877,6 +3132,8 @@ mod tests {
             .send(ProjectedEvent::Interrupted {
                 count: 1,
                 questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
             })
             .await
             .unwrap();

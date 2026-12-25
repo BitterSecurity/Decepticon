@@ -5,7 +5,7 @@ export type FirstMessage = { id: string; work_id: string; request_id: string; co
 export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: string; created_at: string };
 export type IntakeStatus = { configured: boolean };
 export type ExecutionQuestion = { id: string; question: string; header: string; options: { label: string; description: string }[]; multi_select: boolean; allow_other: boolean };
-export type ExecutionContent = { type: string; content?: string; tool_name?: string | null; phase?: string; truncated?: boolean; questions?: ExecutionQuestion[]; count?: number; spent_usd?: string | number; cap_usd?: string | number; used_pct?: string | number; status?: string; exhausted?: boolean; kind?: string };
+export type ExecutionContent = { type: string; content?: string; tool_name?: string | null; phase?: string; truncated?: boolean; questions?: ExecutionQuestion[]; count?: number; spent_usd?: string | number; cap_usd?: string | number; used_pct?: string | number; status?: string | null; exhausted?: boolean; kind?: string; code?: string | null; detail?: string | null; agent?: string; tool_args?: string };
 export type ExecutionEvent = { sequence: number; kind: string; created_at: string; content: ExecutionContent };
 export type ExecutionRecord = { status: string | null; events: ExecutionEvent[] };
 

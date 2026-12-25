@@ -886,6 +886,17 @@ pub(crate) enum DurableQuantumObservation {
     Interrupted {
         count: u32,
         questions: Vec<DurableQuestion>,
+        pause_code: Option<String>,
+        pause_detail: Option<String>,
+    },
+    Subagent {
+        event: String,
+        agent: String,
+        text: Option<String>,
+        tool_name: Option<String>,
+        tool_args: Option<String>,
+        status: Option<String>,
+        truncated: bool,
     },
     Budget {
         kind: String,
@@ -1062,8 +1073,52 @@ fn durable_observation_payload(observation: DurableQuantumObservation) -> RunRes
                 "truncated": truncated,
             }})
         }
-        DurableQuantumObservation::Interrupted { count, questions } => {
-            json!({"kind": "interrupted", "body": {"count": count, "questions": questions}})
+        DurableQuantumObservation::Interrupted {
+            count,
+            questions,
+            pause_code,
+            pause_detail,
+        } => {
+            json!({"kind": "interrupted", "body": {
+                "count": count,
+                "questions": questions,
+                "pause_code": pause_code,
+                "pause_detail": pause_detail,
+            }})
+        }
+        DurableQuantumObservation::Subagent {
+            event,
+            agent,
+            text,
+            tool_name,
+            tool_args,
+            status,
+            truncated,
+        } => {
+            if !matches!(
+                event.as_str(),
+                "subagent_start"
+                    | "subagent_message"
+                    | "subagent_tool_call"
+                    | "subagent_tool_result"
+                    | "subagent_end"
+            ) || agent.is_empty()
+                || agent.len() > 128
+                || agent.chars().any(char::is_control)
+            {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                    "invalid quantum subagent event",
+                )));
+            }
+            json!({"kind": "subagent", "body": {
+                "event": event,
+                "agent": agent,
+                "text": text,
+                "tool_name": tool_name,
+                "tool_args": tool_args,
+                "status": status,
+                "truncated": truncated,
+            }})
         }
         DurableQuantumObservation::Budget {
             kind,
@@ -5232,6 +5287,8 @@ pub(crate) mod tests {
             ProjectedEvent::Interrupted {
                 count: 1,
                 questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
             },
         )
         .await
@@ -8243,6 +8300,8 @@ pub(crate) mod tests {
             .prepare_observation(DurableQuantumObservation::Interrupted {
                 count: 1,
                 questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
             })
             .unwrap();
 
@@ -8612,6 +8671,8 @@ pub(crate) mod tests {
             DurableQuantumObservation::Interrupted {
                 count: 1,
                 questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
             },
         )
         .await

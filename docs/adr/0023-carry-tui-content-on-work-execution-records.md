@@ -22,11 +22,13 @@ custom budget events.
 
 The existing Work quantum-run readback adds a typed `content` object on
 each event. Durable observations store bounded tool text, structured
-questions, and budget amounts. Desktop reads the current execution
-intent and that readback through a new `work_execution_record` command
-on the same Rust `work_server` and Quantum Agent runtime used by the
-other clients. The store payload and hashed tool call id stay off the
-HTTP response.
+questions, RoE time-window pause code and detail, delegated
+`subagent_*` transcript lines, and budget amounts. Desktop reads the
+current execution intent and that readback through a new
+`work_execution_record` command on the same Rust `work_server` and
+Quantum Agent runtime used by the other clients. The store payload and
+hashed tool call id stay off the HTTP response. A current intent with a
+missing quantum-run readback is an error, not an empty record.
 
 The default Compose path does not change. CLI, TUI, and MCP keep their
 current routes. `/dc/v1` Event mapping for thread transcripts stays a

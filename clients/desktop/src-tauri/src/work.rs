@@ -634,7 +634,6 @@ pub(crate) async fn work_execution_record(
             .await
         {
             Ok(page) => page,
-            Err(message) if missing_work(&message) => return Ok(empty_execution_record()),
             Err(message) => return Err(message),
         };
         status = Some(page.status);
