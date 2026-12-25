@@ -1,12 +1,13 @@
 # Quantum Agent runtime migration
 
-The `artifact` module now contains the pure document registry and revision
-transitions that mirror the Python search coordinator. Rust fixtures record actual
-Python create, commit, rename, reporter edit, and pinned link results. The
-module does not register tools or materialize files in OpenShell. The Python
-search coordinator remains the only active artifact writer until the Rust
-search middleware, admitted file backend, and checkpoint migration pass the
-v3.0.0 release gates.
+The `artifact` module contains the document registry, revision transitions,
+and workspace publication that mirror the Python search coordinator. Rust
+fixtures record actual Python create, commit, rename, reporter edit, and
+pinned link results. Create, edit, commit, and `publish_artifacts` write
+`/workspace/` snapshots, views, and `plan/artifact-registry.json`. Python
+checkpoints are not yet resumable in Rust, and receipt writing remains later
+work. The Python search coordinator remains the default artifact writer until
+the checkpoint migration passes the v3.0.0 release gates.
 
 Artifact metadata uses insertion order for Python-compatible Markdown bytes,
 including nested JSON objects. The crate enables `serde_json/preserve_order`
@@ -104,12 +105,13 @@ The `search` module ports the Python search session and receipt checkpoint
 records, task-event merge rules, plan review, and objective readiness. The
 coordinator registers `SearchCheckpointMiddleware` and the checkpoint-owned
 `inspect_artifacts`, `create_artifact`, `edit_artifact`, `commit_artifact`, and
-`publish_artifacts` tools for an eligible search session. Mutation updates the
-protected registry and leaves `materialized` false. `publish_artifacts` fails
-closed until an admitted OpenShell workspace publisher exists. The middleware
-rejects a model turn that combines mutations or combines a mutation with
-`task()`. An unmaterialized registry blocks later task dispatch. These records
-do not make Python checkpoints resumable in Rust.
+`publish_artifacts` tools for an eligible search session. Mutation writes the
+protected registry, then materializes snapshots, views, and
+`plan/artifact-registry.json` under `/workspace/`. A storage failure keeps the
+new document with `materialized` false so `publish_artifacts` can retry. The
+middleware rejects a model turn that combines mutations or combines a mutation
+with `task()`. An unmaterialized registry blocks later task dispatch. These
+records do not make Python checkpoints resumable in Rust.
 
 `ModelOverrideMiddleware` is mounted in the model-override slot. It accepts
 the global `model_override` state/context value or a role entry in

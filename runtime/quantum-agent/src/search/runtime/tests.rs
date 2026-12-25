@@ -1,9 +1,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::engagement_backend::EngagementBackend;
 use quantum_agent_harness::prelude::{
-    BackendRef, CVal, ChatModel, GenericFakeChatModel, Graph, ModelInfo, RunOpts, Saver,
-    StateBackend, invoke_v2,
+    BackendRef, CVal, ChatModel, FilesystemBackend, GenericFakeChatModel, Graph, ModelInfo,
+    RunOpts, Saver, StateBackend, invoke_v2,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -16,8 +17,7 @@ use crate::agent::{AgentBuild, build_agent};
 use crate::search::{Disposition, SearchSession, SearchStatus};
 use crate::workflow::WorkflowSnapshot;
 
-fn graph_with_model(role: &str, model: Arc<dyn ChatModel>) -> Graph {
-    let backend: BackendRef = Arc::new(StateBackend);
+fn graph_with_backend(role: &str, model: Arc<dyn ChatModel>, backend: BackendRef) -> Graph {
     build_agent(AgentBuild {
         model,
         role: role.into(),
@@ -33,6 +33,10 @@ fn graph_with_model(role: &str, model: Arc<dyn ChatModel>) -> Graph {
         run_controls: None,
     })
     .expect("role graph compiles")
+}
+
+fn graph_with_model(role: &str, model: Arc<dyn ChatModel>) -> Graph {
+    graph_with_backend(role, model, Arc::new(StateBackend))
 }
 
 fn graph(role: &str) -> Graph {
@@ -127,13 +131,14 @@ async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_id
                 .0;
             assert!(guidance.contains("inspect_artifacts"));
             assert!(guidance.contains("create_artifact"));
-            assert!(guidance.contains("Do not retry it"));
-            assert!(guidance.contains("materialized remains false"));
-            assert!(guidance.contains("They do not write files"));
+            assert!(guidance.contains("Use create_artifact/edit_artifact for working drafts"));
+            assert!(guidance.contains("File existence alone"));
+            assert!(!guidance.contains("materialized remains false"));
+            assert!(!guidance.contains("They do not write files"));
             assert!(guidance.contains("Current session status: searching"));
             assert!(guidance.contains("plan revision: 0"));
             assert!(!guidance.contains("receipt: present"));
-            assert!(!guidance.contains("validated receipt"));
+            assert!(guidance.contains("validated receipt"));
         }
     }
 }
@@ -276,26 +281,39 @@ async fn coordinator_rejects_artifact_mutation_mixed_with_task_dispatch() {
 
 #[tokio::test]
 async fn coordinator_blocks_task_dispatch_while_artifacts_are_not_materialized() {
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let registry = serde_json::to_string(&cases["created_registry"]).unwrap();
+    let thread = "unpublished-artifact-registry";
+    let saver = Saver::memory();
+    seed_artifact_registry(&saver, thread, &registry).await;
     let graph = Arc::new(graph_with_model(
         "decepticon",
         Arc::new(GuardModel {
             calls: AtomicUsize::new(0),
-            first_turn: vec![finding_call("create-1", "create-1", "First finding")],
-            second_turn: Some(vec![messages::ToolCall::new(
+            first_turn: vec![messages::ToolCall::new(
                 "task",
                 json!({"description":"verify the finding","subagent_type":"verifier"}),
                 "task-1",
-            )]),
+            )],
+            second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record then verify"}]}))
-        .await
-        .unwrap();
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"verify"}]})),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
     let response = tool_response(&result.value, "task-1");
     assert_eq!(response["status"], "error");
     assert!(response["content"].as_str().unwrap().contains(
-        "[SEARCH_GUARD:publication_pending] Document publication is unavailable in this runtime; task dispatch is blocked."
+        "[SEARCH_GUARD:publication_pending] Document publication pending; retry publish_artifacts before task dispatch."
     ));
 }
 
@@ -418,17 +436,16 @@ async fn coordinator_edits_and_commits_with_the_server_owned_actor() {
     assert_eq!(artifact["revisions"][0]["author"]["actor"], "decepticon");
     assert_eq!(artifact["revisions"][0]["author"]["role"], "decepticon");
     for id in ["edit-1", "commit-1"] {
-        assert!(
-            tool_response(&result.value, id)["content"]
-                .as_str()
-                .unwrap()
-                .contains("Do not retry this mutation")
-        );
+        let response = tool_response(&result.value, id);
+        assert_eq!(response["status"], "success");
+        let content: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+        assert_eq!(content["materialized"], json!(true));
     }
+    assert_eq!(registry["materialized"], json!(true));
 }
 
 #[tokio::test]
-async fn create_artifact_updates_checkpoint_without_claiming_publication() {
+async fn create_artifact_publishes_the_checkpoint_registry() {
     let graph = Arc::new(graph_with_model(
         "decepticon",
         Arc::new(GuardModel {
@@ -449,7 +466,7 @@ async fn create_artifact_updates_checkpoint_without_claiming_publication() {
         .as_str()
         .expect("checkpoint registry is a JSON string");
     let registry: Value = serde_json::from_str(raw).unwrap();
-    assert_eq!(registry["materialized"], json!(false));
+    assert_eq!(registry["materialized"], json!(true));
     let artifacts = registry["artifacts"].as_object().unwrap();
     assert_eq!(artifacts.len(), 1);
     let artifact = artifacts.values().next().unwrap();
@@ -460,24 +477,14 @@ async fn create_artifact_updates_checkpoint_without_claiming_publication() {
         .iter()
         .find(|message| message.get("tool_call_id") == Some(&json!("create-1")))
         .unwrap();
-    assert_eq!(created["status"], "error");
-    assert!(
-        created["content"]
-            .as_str()
-            .unwrap()
-            .contains("Do not recreate the document")
-    );
+    assert_eq!(created["status"], "success");
+    let created_body: Value = serde_json::from_str(created["content"].as_str().unwrap()).unwrap();
+    assert_eq!(created_body["materialized"], json!(true));
     let published = messages
         .iter()
         .find(|message| message.get("tool_call_id") == Some(&json!("publish-1")))
         .unwrap();
-    assert_eq!(published["status"], "error");
-    assert!(
-        published["content"]
-            .as_str()
-            .unwrap()
-            .contains("Do not retry this call")
-    );
+    assert_eq!(published["status"], "success");
 }
 
 fn inspected_json(response: &Value) -> Value {
@@ -1629,4 +1636,338 @@ async fn review_search_requires_next_ready_objective_and_rejects_unreadied_next(
         serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(session.reviewed_plan_revision, 0);
     assert!(session.reviewed_task_ids.is_empty());
+}
+
+#[tokio::test]
+async fn coordinator_commit_publishes_workspace_files_and_unblocks_task() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let registry = serde_json::to_string(&cases["created_registry"]).unwrap();
+    let document_uuid = "00000000-0000-4000-8000-000000000002";
+    let thread = "publish-committed-finding";
+    let saver = Saver::memory();
+    seed_artifact_registry(&saver, thread, &registry).await;
+    let seed_graph = Arc::new(graph("decepticon"));
+    update_state(
+        &seed_graph,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "workspace_path".into(),
+            CVal::json(json!("/workspace/run-a")),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let graph = Arc::new(graph_with_backend(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": document_uuid,
+                    "expected_revision": 0,
+                    "operation_key": "commit-publish-1",
+                    "reason": "handoff",
+                }),
+                "commit-1",
+            )],
+            second_turn: Some(vec![messages::ToolCall::new(
+                "task",
+                json!({"description":"verify the finding","subagent_type":"verifier"}),
+                "task-1",
+            )]),
+        }),
+        backend,
+    ));
+    let result = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"commit then verify"}],
+            "workspace_path":"/workspace/run-a"
+        })),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    let committed = tool_response(&result.value, "commit-1");
+    assert_eq!(committed["status"], "success");
+    let body: Value = serde_json::from_str(committed["content"].as_str().unwrap()).unwrap();
+    assert_eq!(body["materialized"], json!(true));
+    let published: Value =
+        serde_json::from_str(result.value["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(published["materialized"], json!(true));
+    let snapshot = root
+        .path()
+        .join("workspace/run-a/plan/artifacts")
+        .join(document_uuid)
+        .join("000001.json");
+    let snapshot_bytes = std::fs::read(&snapshot).unwrap();
+    assert!(snapshot_bytes.starts_with(b"{\n  \"schema_version\": 2"));
+    assert!(!snapshot_bytes.ends_with(b"\n"));
+    let view = std::fs::read_to_string(
+        root.path()
+            .join("workspace/run-a/findings/high_01_tenant-read.md"),
+    )
+    .unwrap();
+    assert!(view.contains("FIND-01"));
+    let registry_bytes = std::fs::read(
+        root.path()
+            .join("workspace/run-a/plan/artifact-registry.json"),
+    )
+    .unwrap();
+    assert!(registry_bytes.starts_with(b"{\n  \"schema_version\": 2"));
+    assert!(!registry_bytes.ends_with(b"\n"));
+    let task = tool_response(&result.value, "task-1");
+    assert!(
+        !task["content"]
+            .as_str()
+            .unwrap()
+            .contains("publication_pending")
+    );
+}
+
+#[tokio::test]
+async fn coordinator_state_backend_commit_checkpoints_published_files() {
+    let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let registry = serde_json::to_string(&cases["created_registry"]).unwrap();
+    let document_uuid = "00000000-0000-4000-8000-000000000002";
+    let thread = "state-backend-publication";
+    let saver = Saver::memory();
+    seed_artifact_registry(&saver, thread, &registry).await;
+    let graph = Arc::new(graph_with_backend(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": document_uuid,
+                    "expected_revision": 0,
+                    "operation_key": "commit-1",
+                    "reason": "handoff",
+                }),
+                "commit-1",
+            )],
+            second_turn: None,
+        }),
+        backend,
+    ));
+    let committed = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"commit the finding"}],
+            "workspace_path":"/workspace/run-a"
+        })),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        tool_response(&committed.value, "commit-1")["status"],
+        "success"
+    );
+    let published: Value =
+        serde_json::from_str(committed.value["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(published["materialized"], json!(true));
+    let files = committed.value["files"]
+        .as_object()
+        .expect("checkpoint files");
+    let registry_file = files["/workspace/run-a/plan/artifact-registry.json"]["content"]
+        .as_str()
+        .expect("registry file");
+    assert!(registry_file.starts_with("{\n  \"schema_version\": 2"));
+    assert!(!registry_file.ends_with('\n'));
+    assert!(
+        files
+            .keys()
+            .any(|path| path.ends_with("/findings/high_01_tenant-read.md"))
+    );
+    assert!(files.keys().any(|path| path.contains("/plan/artifacts/")));
+}
+
+#[tokio::test]
+async fn failed_publication_keeps_the_document_and_retries() {
+    let root = tempfile::tempdir().unwrap();
+    let findings = root.path().join("workspace/run-a/findings");
+    std::fs::create_dir_all(findings.parent().unwrap()).unwrap();
+    std::fs::write(&findings, "obstruction").unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/artifact_registry_cases.json"
+    ))
+    .unwrap();
+    let registry = serde_json::to_string(&cases["created_registry"]).unwrap();
+    let document_uuid = "00000000-0000-4000-8000-000000000002";
+    let thread = "retry-publication";
+    let saver = Saver::memory();
+    seed_artifact_registry(&saver, thread, &registry).await;
+    let graph = Arc::new(graph_with_backend(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": document_uuid,
+                    "expected_revision": 0,
+                    "operation_key": "commit-retry-1",
+                    "reason": "handoff",
+                }),
+                "commit-1",
+            )],
+            second_turn: None,
+        }),
+        backend.clone(),
+    ));
+    let failed = invoke_v2(
+        &graph,
+        &saver,
+        thread,
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"commit"}],
+            "workspace_path":"/workspace/run-a"
+        })),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    let pending = tool_response(&failed.value, "commit-1");
+    assert_eq!(pending["status"], "error");
+    assert!(
+        pending["content"].as_str().unwrap().contains(
+            "Publication pending; retry publish_artifacts without recreating the document:"
+        )
+    );
+    let saved: Value =
+        serde_json::from_str(failed.value["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(saved["materialized"], json!(false));
+    assert_eq!(
+        saved["artifacts"][document_uuid]["revisions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    std::fs::remove_file(&findings).unwrap();
+    let retry_graph = Arc::new(graph_with_backend(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![messages::ToolCall::new(
+                "publish_artifacts",
+                json!({}),
+                "publish-1",
+            )],
+            second_turn: None,
+        }),
+        backend,
+    ));
+    let retried = invoke_v2(
+        &retry_graph,
+        &saver,
+        thread,
+        Input::Value(json!({
+            "messages":[{"role":"user","content":"retry publication"}],
+            "workspace_path":"/workspace/run-a"
+        })),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        tool_response(&retried.value, "publish-1")["status"],
+        "success"
+    );
+    let published: Value =
+        serde_json::from_str(retried.value["artifact_registry"].as_str().unwrap()).unwrap();
+    assert_eq!(published["materialized"], json!(true));
+    assert!(
+        root.path()
+            .join("workspace/run-a/findings/high_01_tenant-read.md")
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn publish_artifacts_is_unavailable_outside_an_eligible_session() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![messages::ToolCall::new(
+                "publish_artifacts",
+                json!({}),
+                "publish-1",
+            )],
+            second_turn: None,
+        }),
+    ));
+    let result = invoke_v2(
+        &graph,
+        &Saver::memory(),
+        "no-search-publish",
+        Input::Value(json!({"messages":[{"role":"user","content":"publish"}]})),
+        &RunOpts {
+            context: Some(json!({"configurable":{"search_policy_version":1}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        tool_response(&result.value, "publish-1")["content"]
+            .as_str()
+            .unwrap()
+            .contains("publish_artifacts unavailable outside an eligible search session")
+    );
+}
+
+#[tokio::test]
+async fn publish_artifacts_rejects_extra_arguments() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![messages::ToolCall::new(
+                "publish_artifacts",
+                json!({"force": true}),
+                "publish-1",
+            )],
+            second_turn: None,
+        }),
+    ));
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"publish"}]}))
+        .await
+        .unwrap();
+    let response = tool_response(&result.value, "publish-1");
+    assert_eq!(response["status"], "error");
+    assert!(
+        response["content"]
+            .as_str()
+            .unwrap()
+            .contains("publish_artifacts accepts no arguments")
+    );
 }

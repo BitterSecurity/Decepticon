@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "information_log_uuid": "00000000-0000-4000-8000-000000000001",
+  "information_log": null,
+  "information_log_history": [],
+  "artifacts": {
+    "00000000-0000-4000-8000-000000000002": {
+      "document_uuid": "00000000-0000-4000-8000-000000000002",
+      "label": "FIND-01",
+      "number": 1,
+      "draft": {
+        "kind": "finding",
+        "title": "Tenant Ω read",
+        "slug": "tenant-read",
+        "body": "Evidence body\n",
+        "severity": "high",
+        "metadata": {
+          "cvss_score": 8.1,
+          "verification_status": "verified",
+          "evidence": [
+            "evidence/response.http"
+          ],
+          "nested": {
+            "z": 2,
+            "a": 1
+          }
+        },
+        "links": []
+      },
+      "draft_version": 1,
+      "revisions": [
+        {
+          "schema_version": 2,
+          "previous_hash": null,
+          "markdown_sha256": "f1543ff00a866f1185ac5a323f6c5dba88ca1aa968fb2966d6d21186375375ea",
+          "document_uuid": "00000000-0000-4000-8000-000000000002",
+          "revision": 1,
+          "content_hash": "a078bca758581d0bc49daaa48463164702cd67b0908772a48eb58fa7ed3e61a9",
+          "draft": {
+            "kind": "finding",
+            "title": "Tenant Ω read",
+            "slug": "tenant-read",
+            "body": "Evidence body\n",
+            "severity": "high",
+            "metadata": {
+              "cvss_score": 8.1,
+              "verification_status": "verified",
+              "evidence": [
+                "evidence/response.http"
+              ],
+              "nested": {
+                "z": 2,
+                "a": 1
+              }
+            },
+            "links": []
+          },
+          "relative_path": "findings/high_01_tenant-read.md",
+          "markdown": "---\n\"cvss_score\": 8.1\n\"verification_status\": \"verified\"\n\"evidence\": [\"evidence/response.http\"]\n\"nested\": {\"z\": 2, \"a\": 1}\n\"schema_version\": 2\n\"document_type\": \"finding\"\n\"document_uuid\": \"00000000-0000-4000-8000-000000000002\"\n\"id\": \"FIND-01\"\n\"revision\": 1\n\"content_hash\": \"a078bca758581d0bc49daaa48463164702cd67b0908772a48eb58fa7ed3e61a9\"\n\"title\": \"Tenant Ω read\"\n\"slug\": \"tenant-read\"\n\"links\": []\n\"severity\": \"high\"\n---\n\nEvidence body\n",
+          "author": {
+            "actor": "decepticon",
+            "role": "decepticon",
+            "objective_id": null
+          },
+          "reason": "handoff"
+        }
+      ],
+      "aliases": []
+    }
+  },
+  "next_numbers": {
+    "finding": 2
+  },
+  "operations": {
+    "create-one": {
+      "fingerprint": "create:a078bca758581d0bc49daaa48463164702cd67b0908772a48eb58fa7ed3e61a9",
+      "document_uuid": "00000000-0000-4000-8000-000000000002"
+    },
+    "commit-one": {
+      "fingerprint": "commit:0a25b05d84876c425e0db11b12f99e5c9149362843e10c0beaa264d38b4e597e",
+      "document_uuid": "00000000-0000-4000-8000-000000000002"
+    }
+  },
+  "materialized": true
+}

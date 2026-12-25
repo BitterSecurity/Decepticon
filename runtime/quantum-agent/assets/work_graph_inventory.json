@@ -55,7 +55,7 @@
       { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" }
     ],
     "middleware": [
-      { "path": "src/agent.rs", "sha256": "88fc6221a19040326a3075a2979d1632797be28eccdb0163e91e0dde74751893" },
+      { "path": "src/agent.rs", "sha256": "7661f7ec41cb30056467328266a49137feb1d4880a4c4b8f35a98d52e9e31571" },
       { "path": "src/tool_call_ids.rs", "sha256": "51cb427b21a102d776e822ea3f0fd47cafbfb12fc1130295151713f11d2424f4" },
       { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" },
       { "path": "src/run_controls.rs", "sha256": "622eedeb9f9c08df0759c00aeb295205ec90b2176e6cd5f2b3f16a35aba73a07" },
@@ -71,7 +71,7 @@
       { "path": "assets/work_quantum_api_contract.json", "sha256": "fb26687923c8de995d43c1ee9cd6e25940a1480c3a1ee330f62936f5e1dc27ef" }
     ],
     "observation_policy": [
-      { "path": "src/agent.rs", "sha256": "88fc6221a19040326a3075a2979d1632797be28eccdb0163e91e0dde74751893" },
+      { "path": "src/agent.rs", "sha256": "7661f7ec41cb30056467328266a49137feb1d4880a4c4b8f35a98d52e9e31571" },
       { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" },
       { "path": "src/work_quantum.rs", "sha256": "f8c20afd031d1a861bb47fb840f05a38b209f8eff37ad04f5a7d324dcc067423" }
     ]
