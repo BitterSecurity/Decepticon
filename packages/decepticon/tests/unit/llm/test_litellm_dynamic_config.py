@@ -112,6 +112,30 @@ def test_current_api_models_have_proxy_routes(
         ]
 
 
+@pytest.mark.parametrize("base", ["", "https://api.minimaxi.com/v1"])
+def test_minimax_region_preserves_key_filter_and_native_fallbacks(
+    tmp_path: Path, base: str
+) -> None:
+    env = {"MINIMAX_API_BASE": base} if base else {}
+    source = _MODULE_PATH.parent / "litellm.yaml"
+    with patch.dict(os.environ, env, clear=True):
+        for key in ("", "your-minimax-key-here"):
+            os.environ["MINIMAX_API_KEY"] = key
+            text = write_dynamic_config(source, tmp_path / "runtime.yaml").read_text()
+            assert "minimax/" not in text
+            assert "minimax_plan/" not in text
+        os.environ["MINIMAX_API_KEY"] = "m" * 32
+        text = write_dynamic_config(source, tmp_path / "runtime.yaml").read_text()
+    assert "m" * 32 not in text
+    generated = yaml.safe_load(text)
+    native = [r for r in generated["model_list"] if r["model_name"].startswith("minimax/")]
+    assert len(native) == 5
+    assert all("api_base" not in r["litellm_params"] for r in native)
+    assert {"minimax/MiniMax-M3": ["minimax/MiniMax-M2.7-highspeed"]} in generated[
+        "router_settings"
+    ]["fallbacks"]
+
+
 def test_runtime_inventory_excludes_unconfigured_static_routes(tmp_path: Path) -> None:
     source = _MODULE_PATH.parent / "litellm.yaml"
     env = {
