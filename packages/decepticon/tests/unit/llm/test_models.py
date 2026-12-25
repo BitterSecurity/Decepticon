@@ -481,6 +481,24 @@ class TestCustomOpenAIChain:
         for tier in Tier:
             assert resolve_chain(tier, credentials) == []
 
+    def test_empty_model_keeps_the_default_route(self, monkeypatch):
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
+        monkeypatch.delenv("CUSTOM_OPENAI_MODEL", raising=False)
+        monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "gateway-key-without-vendor-prefix")
+        credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
+
+        for tier in Tier:
+            assert resolve_chain(tier, credentials) == ["custom/gpt-4o-mini"]
+
+    def test_qualified_model_keeps_a_single_custom_prefix(self, monkeypatch):
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
+        monkeypatch.setenv("CUSTOM_OPENAI_MODEL", "custom/qwen3-coder")
+        monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "gateway-key-without-vendor-prefix")
+        credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
+
+        for tier in Tier:
+            assert resolve_chain(tier, credentials) == ["custom/qwen3-coder"]
+
 
 # ── ModelAssignment ─────────────────────────────────────────────────────
 

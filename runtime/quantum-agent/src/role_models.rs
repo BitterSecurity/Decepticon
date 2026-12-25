@@ -555,7 +555,18 @@ impl RoleModelCatalog {
             return match field_state(env(key), aliases) {
                 Field::Placeholder => None,
                 Field::Empty => Some(format!("{prefix}{default}")),
-                Field::Real => configured(env(key)).map(|model| format!("{prefix}{model}")),
+                Field::Real => configured(env(key)).map(|model| {
+                    // A value that already carries this provider prefix is
+                    // the LiteLLM id. Prefixing it again would request a
+                    // route the proxy never registered.
+                    if model.len() > prefix.len()
+                        && model.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+                    {
+                        format!("{prefix}{}", &model[prefix.len()..])
+                    } else {
+                        format!("{prefix}{model}")
+                    }
+                }),
             };
         }
         if name == "openai_compat_gateway_api" {
@@ -1023,6 +1034,19 @@ mod tests {
                 .unwrap()["decepticon"]
                 .primary,
             "custom/gpt-4o-mini"
+        );
+        let custom_qualified = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),
+            ("CUSTOM_OPENAI_API_BASE", "http://localhost:9000/v1"),
+            ("CUSTOM_OPENAI_API_KEY", "123456789012345678901234"),
+            ("CUSTOM_OPENAI_MODEL", "custom/qwen3-coder"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin()
+                .resolve(&custom_qualified)
+                .unwrap()["decepticon"]
+                .primary,
+            "custom/qwen3-coder"
         );
         let ollama_model_only = fixture(&[
             ("DECEPTICON_AUTH_PRIORITY", "ollama_local"),

@@ -833,15 +833,31 @@ def _resolve_llamacpp_model() -> str | None:
     )
 
 
+def _qualify_custom_openai_model(model: str) -> str:
+    """Return one ``custom/`` LiteLLM id for a configured custom model.
+
+    Operators may store either the upstream slug or an already-qualified
+    ``custom/<slug>`` value. Prefixing a qualified value would request
+    ``custom/custom/<slug>``, which the generated proxy route does not serve.
+    """
+    slug = model.strip()
+    while slug.lower().startswith("custom/"):
+        slug = slug[7:]
+    return f"custom/{slug}"
+
+
 def _resolve_custom_openai_model() -> str | None:
     """LiteLLM id for a custom OpenAI-compatible endpoint."""
-    return _resolve_local_model(
+    resolved = _resolve_local_model(
         prefix="custom/",
         base_env="CUSTOM_OPENAI_API_BASE",
         model_env="CUSTOM_OPENAI_MODEL",
         default_model=_CUSTOM_OPENAI_DEFAULT_MODEL,
         placeholder_only_envs=("CUSTOM_OPENAI_API_KEY",),
     )
+    if resolved is None:
+        return None
+    return _qualify_custom_openai_model(resolved)
 
 
 def _clean_compat_gateway_model(value: str) -> str | None:
