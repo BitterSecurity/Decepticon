@@ -17,7 +17,7 @@ Ubuntu usage fell by 7.30 GiB. C: available space did not measurably increase be
 
 | Item | Removed file length | Verification |
 | --- | ---: | --- |
-| Relocated, inactive Manul Windows debug cache DLL, PDB, and EXP files | 518,912,227 B | No open files or symlinks; six EXE files retained. |
+| Relocated, inactive private desktop Windows debug cache DLL, PDB, and EXP files | 518,912,227 B | No open files or symlinks; six EXE files retained. |
 | Closed desktop prototype's `clients/desktop/src-tauri/target/debug/build` | 4,096,635,151 B | PR #1365 was closed as superseded; the directory contained compiler intermediates and no top-level executable. Its source branch and Entire files remain. |
 | Inactive chat work Tauri host's `clients/desktop/src-tauri/target/debug/build` | 3,001,776,236 B | The source worktree and top-level artifacts remain. |
 
