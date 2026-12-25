@@ -327,7 +327,7 @@ export function App() {
             <header className="desktop-workspace-page-header"><h1>Settings</h1></header>
             <div className="desktop-workspace-page-content">
               <p>Model and local service setup stay on this device. The native host owns those settings. This shell does not open a cloud workspace.</p>
-              <p>Browser preview cannot save native settings. Engagement chat still uses the local work service when the native app is open.</p>
+              {browserPreview && <p>Browser preview cannot save native settings. Engagement chat still uses the local work service when the native app is open.</p>}
             </div>
           </div>
         </section> : <>
