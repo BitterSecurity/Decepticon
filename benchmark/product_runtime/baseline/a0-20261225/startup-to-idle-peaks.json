@@ -1,0 +1,104 @@
+{
+  "containers": {
+    "cli": {
+      "cgroup_path": "/docker/bf8575ffb1bc2e937dcf9ab783614440e2009bb7a0d4d38c2d7234ba7df48d56",
+      "container_id": "bf8575ffb1bc2e937dcf9ab783614440e2009bb7a0d4d38c2d7234ba7df48d56",
+      "cpu_usec": 905431,
+      "memory_current_bytes": 119697408,
+      "memory_peak_bytes": 120352768,
+      "status": "valid",
+      "ts_monotonic_ns": 2070551335642
+    },
+    "langgraph": {
+      "cgroup_path": "/docker/91a926992139e626d2bdfc62891a8a55642d4b2f9ba4f4f1464d972f072b039d",
+      "container_id": "91a926992139e626d2bdfc62891a8a55642d4b2f9ba4f4f1464d972f072b039d",
+      "cpu_usec": 22474788,
+      "memory_current_bytes": 508596224,
+      "memory_peak_bytes": 523694080,
+      "status": "valid",
+      "ts_monotonic_ns": 2070551886156
+    },
+    "litellm": {
+      "cgroup_path": "/docker/155e4a56dd1a6c8b6316d67574838a8d9833d09466031cd63e8b14bea77a675f",
+      "container_id": "155e4a56dd1a6c8b6316d67574838a8d9833d09466031cd63e8b14bea77a675f",
+      "cpu_usec": 18397071,
+      "memory_current_bytes": 644255744,
+      "memory_peak_bytes": 1026920448,
+      "status": "valid",
+      "ts_monotonic_ns": 2070552267101
+    },
+    "neo4j": {
+      "cgroup_path": "/docker/c15c3d5fbd78b60dee3d3f9acc5f40ed4236e3fbf8b0e297d8da69b362494206",
+      "container_id": "c15c3d5fbd78b60dee3d3f9acc5f40ed4236e3fbf8b0e297d8da69b362494206",
+      "cpu_usec": 86288603,
+      "memory_current_bytes": 930107392,
+      "memory_peak_bytes": 933056512,
+      "status": "valid",
+      "ts_monotonic_ns": 2070552584981
+    },
+    "openshell-gateway": {
+      "cgroup_path": "/docker/d312399a213fc20b12b07cc3ee90ae8bc9d286082dfc28c1e79d9ff84550a03c",
+      "container_id": "d312399a213fc20b12b07cc3ee90ae8bc9d286082dfc28c1e79d9ff84550a03c",
+      "cpu_usec": 223245,
+      "memory_current_bytes": 54317056,
+      "memory_peak_bytes": 54677504,
+      "status": "valid",
+      "ts_monotonic_ns": 2070552433081
+    },
+    "openshell-gateway-init": {
+      "container_id": "d174ff74863e081340b610659a9d4880bc75395110ef2be020ec0c1626ccf1f2",
+      "state": "exited",
+      "status": "not_running"
+    },
+    "openshell-public-web-image": {
+      "container_id": "b2988fb68d9466738ba1e12ae3ae315f171f095db96f398662c8cde8c0c3f3bb",
+      "state": "exited",
+      "status": "not_running"
+    },
+    "postgres": {
+      "cgroup_path": "/docker/e88959db4fa5c4e58408ee0fd9652a87f3a4bd8ba50cb9c72b9c5ed40b6ce8fa",
+      "container_id": "e88959db4fa5c4e58408ee0fd9652a87f3a4bd8ba50cb9c72b9c5ed40b6ce8fa",
+      "cpu_usec": 831527,
+      "memory_current_bytes": 71540736,
+      "memory_peak_bytes": 75264000,
+      "status": "valid",
+      "ts_monotonic_ns": 2070552736914
+    },
+    "sandbox": {
+      "cgroup_path": "/docker/3aac6c411a039d009195ae736eb42fe5ed4067ee60d448aa9aac889784f8bb14",
+      "container_id": "3aac6c411a039d009195ae736eb42fe5ed4067ee60d448aa9aac889784f8bb14",
+      "cpu_usec": 494251,
+      "memory_current_bytes": 40349696,
+      "memory_peak_bytes": 44208128,
+      "status": "valid",
+      "ts_monotonic_ns": 2070552107190
+    },
+    "skillogy": {
+      "cgroup_path": "/docker/0cca9b00da1687ea1c26a13db13b77711384799952d21ac80627d5b16661fff7",
+      "container_id": "0cca9b00da1687ea1c26a13db13b77711384799952d21ac80627d5b16661fff7",
+      "cpu_usec": 3452321,
+      "memory_current_bytes": 140414976,
+      "memory_peak_bytes": 151265280,
+      "status": "valid",
+      "ts_monotonic_ns": 2070551721637
+    },
+    "time-window-resumer": {
+      "cgroup_path": "/docker/8e6a098f60b5da4faa1d17282d5d7c6f4f1586405b9b6d77bdf90eaa5365e367",
+      "container_id": "8e6a098f60b5da4faa1d17282d5d7c6f4f1586405b9b6d77bdf90eaa5365e367",
+      "cpu_usec": 3807775,
+      "memory_current_bytes": 104734720,
+      "memory_peak_bytes": 105226240,
+      "status": "valid",
+      "ts_monotonic_ns": 2070551547344
+    }
+  },
+  "docker_parent": {
+    "cgroup_path": "/docker",
+    "cpu_usec": 2076882038,
+    "memory_current_bytes": 9668009984,
+    "memory_peak_bytes": 9679056896,
+    "note": "Parent /docker cgroup aggregate. Stage 0 whole-product ownership still uses the outer DIND engine scope; this parent is supplementary.",
+    "status": "valid"
+  },
+  "note": "memory.peak is the kernel peak since each container cgroup was created"
+}

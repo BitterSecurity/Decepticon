@@ -1,0 +1,12 @@
+service,alias,image_size_bytes,container_size_rw_bytes,container_size_rootfs_bytes,startup_seconds,idle_rss_bytes,idle_cpu_seconds,memory_peak_bytes,status
+postgres,postgres,309785804,59,309785863,6.811,72077312,0.158,76230656,ready
+litellm,litellm,1386091164,2109,1386093273,32.624,644272128,0.923,1026920448,ready
+neo4j,neo4j,590157606,266144238,856301844,11.017,1007415296,0.616,1011073024,ready
+sandbox,sandbox,3515061354,1602,3515062956,17.093,40349696,0.092,44208128,ready
+langgraph,langgraph,423462730,0,423462730,60.219,508596224,1.128,523726848,ready
+cli,cli,591648422,0,591648422,65.140,73117696,0.050,126775296,ready
+openshell-gateway-init,openshell-gateway-init,180271439,0,180271439,0.884,,,,ready
+openshell-public-web-image,web,99676075,0,99676075,0.884,,,,ready
+openshell-gateway,gateway,180271439,0,180271439,12.009,55500800,0.094,55758848,ready
+skillogy,skillogy,181526397,77119,181603516,60.219,161587200,0.514,172797952,ready
+time-window-resumer,time-window-resumer,423462730,0,423462730,62.454,104734720,0.057,107708416,ready

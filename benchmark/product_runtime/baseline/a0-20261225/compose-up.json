@@ -1,0 +1,34 @@
+{
+  "elapsed_ns": 62455979194,
+  "returncode": 0,
+  "stages": [
+    {
+      "returncode": 0,
+      "services": [
+        "postgres",
+        "neo4j",
+        "openshell-gateway-init",
+        "openshell-public-web-image"
+      ],
+      "stderr_tail": " Volume decepticon-a0_neo4j_data  Creating\n Volume decepticon-a0_neo4j_data  Created\n Volume decepticon-a0_neo4j_logs  Creating\n Volume decepticon-a0_neo4j_logs  Created\n Container decepticon-postgres  Creating\n Container decepticon-openshell-init  Creating\n Container decepticon-a0-openshell-public-web-image-1  Creating\n Container decepticon-neo4j  Creating\n Container decepticon-a0-openshell-public-web-image-1  Created\n Container decepticon-postgres  Created\n Container decepticon-openshell-init  Created\n Container decepticon-neo4j  Created\n Container decepticon-postgres  Starting\n Container decepticon-openshell-init  Starting\n Container decepticon-neo4j  Starting\n Container decepticon-a0-openshell-public-web-image-1  Starting\n Container decepticon-a0-openshell-public-web-image-1  Started\n Container decepticon-openshell-init  Started\n Container decepticon-postgres  Started\n Container decepticon-neo4j  Started"
+    },
+    {
+      "returncode": 0,
+      "services": [
+        "litellm",
+        "sandbox",
+        "openshell-gateway"
+      ],
+      "stderr_tail": "time=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:25Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\n Container decepticon-litellm  Creating\n Container decepticon-sandbox  Creating\n Container decepticon-openshell-gateway  Creating\n Container decepticon-sandbox  Created\n Container decepticon-litellm  Created\n Container decepticon-openshell-gateway  Created\n Container decepticon-openshell-gateway  Starting\n Container decepticon-litellm  Starting\n Container decepticon-sandbox  Starting\n Container decepticon-litellm  Started\n Container decepticon-openshell-gateway  Started\n Container decepticon-sandbox  Started"
+    },
+    {
+      "returncode": 0,
+      "services": [
+        "langgraph",
+        "skillogy",
+        "time-window-resumer"
+      ],
+      "stderr_tail": "time=\"2026-12-25T10:05:46Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:46Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:46Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\ntime=\"2026-12-25T10:05:46Z\" level=warning msg=\"The \\\"DECEPTICON_STACK_NAME\\\" variable is not set. Defaulting to a blank string.\"\n Volume decepticon-a0_langgraph_data  Creating\n Volume decepticon-a0_langgraph_data  Created\n Container decepticon-langgraph  Creating\n Container decepticon-skillogy  Creating\n Container decepticon-skillogy  Created\n Container decepticon-langgraph  Created\n Container decepticon-a0-time-window-resumer-1  Creating\n Container decepticon-a0-time-window-resumer-1  Created\n Container decepticon-langgraph  Starting\n Container decepticon-skillogy  Starting\n Container decepticon-skillogy  Started\n Container decepticon-langgraph  Started\n Container decepticon-langgraph  Waiting\n Container decepticon-langgraph  Healthy\n Container decepticon-a0-time-window-resumer-1  Starting\n Container decepticon-a0-time-window-resumer-1  Started"
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "containers": {
+    "cli": {
+      "cgroup_path": "/docker/bf8575ffb1bc2e937dcf9ab783614440e2009bb7a0d4d38c2d7234ba7df48d56",
+      "container_id": "bf8575ffb1bc2e937dcf9ab783614440e2009bb7a0d4d38c2d7234ba7df48d56",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002424611
+      },
+      "idle_cpu_seconds": 0.050284,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 50284
+      },
+      "idle_memory_current_bytes": 73117696,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 73134080
+      },
+      "memory_peak_bytes": 126775296,
+      "sample_count": 61
+    },
+    "langgraph": {
+      "cgroup_path": "/docker/91a926992139e626d2bdfc62891a8a55642d4b2f9ba4f4f1464d972f072b039d",
+      "container_id": "91a926992139e626d2bdfc62891a8a55642d4b2f9ba4f4f1464d972f072b039d",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002312930
+      },
+      "idle_cpu_seconds": 1.128237,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 1128237
+      },
+      "idle_memory_current_bytes": 508596224,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 515936256
+      },
+      "memory_peak_bytes": 523726848,
+      "sample_count": 61
+    },
+    "litellm": {
+      "cgroup_path": "/docker/155e4a56dd1a6c8b6316d67574838a8d9833d09466031cd63e8b14bea77a675f",
+      "container_id": "155e4a56dd1a6c8b6316d67574838a8d9833d09466031cd63e8b14bea77a675f",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002294783
+      },
+      "idle_cpu_seconds": 0.922876,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 922876
+      },
+      "idle_memory_current_bytes": 644272128,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 644530176
+      },
+      "memory_peak_bytes": 1026920448,
+      "sample_count": 61
+    },
+    "neo4j": {
+      "cgroup_path": "/docker/c15c3d5fbd78b60dee3d3f9acc5f40ed4236e3fbf8b0e297d8da69b362494206",
+      "container_id": "c15c3d5fbd78b60dee3d3f9acc5f40ed4236e3fbf8b0e297d8da69b362494206",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002272221
+      },
+      "idle_cpu_seconds": 0.616096,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 616096
+      },
+      "idle_memory_current_bytes": 1007415296,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 1008238592
+      },
+      "memory_peak_bytes": 1011073024,
+      "sample_count": 61
+    },
+    "openshell-gateway": {
+      "cgroup_path": "/docker/d312399a213fc20b12b07cc3ee90ae8bc9d286082dfc28c1e79d9ff84550a03c",
+      "container_id": "d312399a213fc20b12b07cc3ee90ae8bc9d286082dfc28c1e79d9ff84550a03c",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002282722
+      },
+      "idle_cpu_seconds": 0.094323,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 94323
+      },
+      "idle_memory_current_bytes": 55500800,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 55504896
+      },
+      "memory_peak_bytes": 55758848,
+      "sample_count": 61
+    },
+    "postgres": {
+      "cgroup_path": "/docker/e88959db4fa5c4e58408ee0fd9652a87f3a4bd8ba50cb9c72b9c5ed40b6ce8fa",
+      "container_id": "e88959db4fa5c4e58408ee0fd9652a87f3a4bd8ba50cb9c72b9c5ed40b6ce8fa",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002260105
+      },
+      "idle_cpu_seconds": 0.15791,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 157910
+      },
+      "idle_memory_current_bytes": 72077312,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 72179712
+      },
+      "memory_peak_bytes": 76230656,
+      "sample_count": 61
+    },
+    "sandbox": {
+      "cgroup_path": "/docker/3aac6c411a039d009195ae736eb42fe5ed4067ee60d448aa9aac889784f8bb14",
+      "container_id": "3aac6c411a039d009195ae736eb42fe5ed4067ee60d448aa9aac889784f8bb14",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002299470
+      },
+      "idle_cpu_seconds": 0.092204,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 92204
+      },
+      "idle_memory_current_bytes": 40349696,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 40361984
+      },
+      "memory_peak_bytes": 44208128,
+      "sample_count": 61
+    },
+    "skillogy": {
+      "cgroup_path": "/docker/0cca9b00da1687ea1c26a13db13b77711384799952d21ac80627d5b16661fff7",
+      "container_id": "0cca9b00da1687ea1c26a13db13b77711384799952d21ac80627d5b16661fff7",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002321682
+      },
+      "idle_cpu_seconds": 0.513985,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 513985
+      },
+      "idle_memory_current_bytes": 161587200,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 161615872
+      },
+      "memory_peak_bytes": 172797952,
+      "sample_count": 61
+    },
+    "time-window-resumer": {
+      "cgroup_path": "/docker/8e6a098f60b5da4faa1d17282d5d7c6f4f1586405b9b6d77bdf90eaa5365e367",
+      "container_id": "8e6a098f60b5da4faa1d17282d5d7c6f4f1586405b9b6d77bdf90eaa5365e367",
+      "elapsed_ns": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "ns",
+        "value": 60002330672
+      },
+      "idle_cpu_seconds": 0.057048,
+      "idle_cpu_usec": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "usec",
+        "value": 57048
+      },
+      "idle_memory_current_bytes": 104734720,
+      "idle_rss_bytes": {
+        "reason_code": null,
+        "status": "valid",
+        "unit": "bytes",
+        "value": 104787968
+      },
+      "memory_peak_bytes": 107708416,
+      "sample_count": 61
+    }
+  },
+  "idle_seconds": 60.0,
+  "sample_interval_ms": 1000
+}

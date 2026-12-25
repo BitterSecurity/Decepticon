@@ -1,0 +1,4 @@
+{
+  "returncode": 0,
+  "stderr_tail": " Container decepticon-postgres  Stopped\n Container decepticon-postgres  Removing\n Container decepticon-postgres  Removed\n Container decepticon-neo4j  Stopped\n Container decepticon-neo4j  Removing\n Container decepticon-neo4j  Removed\n Volume decepticon-a0_neo4j_data  Removing\n Volume decepticon-a0_langgraph_data  Removing\n Volume decepticon-a0_neo4j_logs  Removing\n Network decepticon-a0_sandbox-net  Removing\n Network decepticon-a0_decepticon-net  Removing\n Network decepticon-a0_default  Removing\n Volume decepticon-a0_neo4j_data  Removed\n Volume decepticon-a0_postgres_data  Removing\n Volume decepticon-a0_langgraph_data  Removed\n Volume decepticon-a0_neo4j_logs  Removed\n Volume decepticon-a0_postgres_data  Removed\n Network decepticon-a0_sandbox-net  Removed\n Network decepticon-a0_decepticon-net  Removed\n Network decepticon-a0_default  Removed"
+}

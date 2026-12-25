@@ -1,0 +1,18 @@
+{
+  "cgroup_controllers": [
+    "cpuset",
+    "cpu",
+    "io",
+    "memory",
+    "hugetlb",
+    "pids"
+  ],
+  "cgroup_driver": "cgroupfs",
+  "cgroup_v2": true,
+  "docker_cgroup_root_present": true,
+  "docker_compose": "2.40.3+ds1-0ubuntu1~24.04.1",
+  "docker_error": null,
+  "docker_server": "29.1.3",
+  "nested_container_cgroup_count": 0,
+  "uid": 1000
+}

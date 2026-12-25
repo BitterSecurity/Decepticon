@@ -1,0 +1,125 @@
+[
+  {
+    "alias": "postgres",
+    "container_id": "e88959db4fa5c4e58408ee0fd9652a87f3a4bd8ba50cb9c72b9c5ed40b6ce8fa",
+    "health": "healthy",
+    "reason": null,
+    "service": "postgres",
+    "started_at": "2026-12-25T10:05:15.661636579Z",
+    "startup_elapsed_ns": 6810848503,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "litellm",
+    "container_id": "155e4a56dd1a6c8b6316d67574838a8d9833d09466031cd63e8b14bea77a675f",
+    "health": "healthy",
+    "reason": null,
+    "service": "litellm",
+    "started_at": "2026-12-25T10:05:25.375632891Z",
+    "startup_elapsed_ns": 32624288307,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "neo4j",
+    "container_id": "c15c3d5fbd78b60dee3d3f9acc5f40ed4236e3fbf8b0e297d8da69b362494206",
+    "health": "healthy",
+    "reason": null,
+    "service": "neo4j",
+    "started_at": "2026-12-25T10:05:14.402291441Z",
+    "startup_elapsed_ns": 11016678648,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "sandbox",
+    "container_id": "3aac6c411a039d009195ae736eb42fe5ed4067ee60d448aa9aac889784f8bb14",
+    "health": "healthy",
+    "reason": null,
+    "service": "sandbox",
+    "started_at": "2026-12-25T10:05:25.374553294Z",
+    "startup_elapsed_ns": 17093368886,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "langgraph",
+    "container_id": "91a926992139e626d2bdfc62891a8a55642d4b2f9ba4f4f1464d972f072b039d",
+    "health": "healthy",
+    "reason": null,
+    "service": "langgraph",
+    "started_at": "2026-12-25T10:05:46.988626563Z",
+    "startup_elapsed_ns": 60218944462,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "cli",
+    "container_id": "bf8575ffb1bc2e937dcf9ab783614440e2009bb7a0d4d38c2d7234ba7df48d56",
+    "health": null,
+    "reason": null,
+    "service": "cli",
+    "started_at": "2026-12-25T10:06:17.960136192Z",
+    "startup_elapsed_ns": 65139874631,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "openshell-gateway-init",
+    "container_id": "d174ff74863e081340b610659a9d4880bc75395110ef2be020ec0c1626ccf1f2",
+    "exit_code": 0,
+    "health": null,
+    "reason": null,
+    "service": "openshell-gateway-init",
+    "started_at": "2026-12-25T10:05:14.401237173Z",
+    "startup_elapsed_ns": 884375142,
+    "state": "exited",
+    "status": "ready"
+  },
+  {
+    "alias": "web",
+    "container_id": "b2988fb68d9466738ba1e12ae3ae315f171f095db96f398662c8cde8c0c3f3bb",
+    "exit_code": 0,
+    "health": null,
+    "reason": null,
+    "service": "openshell-public-web-image",
+    "started_at": "2026-12-25T10:05:14.403662942Z",
+    "startup_elapsed_ns": 884375142,
+    "state": "exited",
+    "status": "ready"
+  },
+  {
+    "alias": "gateway",
+    "container_id": "d312399a213fc20b12b07cc3ee90ae8bc9d286082dfc28c1e79d9ff84550a03c",
+    "health": null,
+    "reason": null,
+    "service": "openshell-gateway",
+    "started_at": "2026-12-25T10:05:25.375394062Z",
+    "startup_elapsed_ns": 12008659471,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "skillogy",
+    "container_id": "0cca9b00da1687ea1c26a13db13b77711384799952d21ac80627d5b16661fff7",
+    "health": "healthy",
+    "reason": null,
+    "service": "skillogy",
+    "started_at": "2026-12-25T10:05:46.988796831Z",
+    "startup_elapsed_ns": 60218944462,
+    "state": "running",
+    "status": "ready"
+  },
+  {
+    "alias": "time-window-resumer",
+    "container_id": "8e6a098f60b5da4faa1d17282d5d7c6f4f1586405b9b6d77bdf90eaa5365e367",
+    "health": "healthy",
+    "reason": null,
+    "service": "time-window-resumer",
+    "started_at": "2026-12-25T10:06:13.120855676Z",
+    "startup_elapsed_ns": 62454467859,
+    "state": "running",
+    "status": "ready"
+  }
+]
