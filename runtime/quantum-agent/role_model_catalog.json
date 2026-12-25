@@ -1,5 +1,39 @@
 {
   "source": "packages/decepticon-core/decepticon_core/types/llm.py + packages/decepticon/decepticon/llm/factory.py",
+  "profiles": {
+    "eco": [
+      "high",
+      "mid",
+      "low"
+    ],
+    "max": [
+      "high"
+    ],
+    "test": [
+      "low"
+    ]
+  },
+  "key_min_length": 24,
+  "placeholder_tokens": [
+    "placeholder",
+    "not-used",
+    "not_used",
+    "dummy",
+    "fake",
+    "example",
+    "changeme",
+    "replace-me",
+    "replace_me"
+  ],
+  "placeholder_literals": [
+    "",
+    "-",
+    "n/a",
+    "na",
+    "none",
+    "null",
+    "todo"
+  ],
   "default_priority": [
     "anthropic_oauth",
     "anthropic_api",
@@ -713,10 +747,6 @@
       "tier": "mid",
       "temperature": 0.2
     },
-    "autobot": {
-      "tier": "mid",
-      "temperature": 0.2
-    },
     "postexploit": {
       "tier": "mid",
       "temperature": 0.3
@@ -780,6 +810,10 @@
     "osint_operator": {
       "tier": "low",
       "temperature": 0.3
+    },
+    "autobot": {
+      "tier": "mid",
+      "temperature": 0.2
     }
   }
 }

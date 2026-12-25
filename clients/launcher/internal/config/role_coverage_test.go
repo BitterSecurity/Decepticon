@@ -66,7 +66,7 @@ func TestProfileCoverageProblem_MiniMax(t *testing.T) {
 		{
 			name: "unused openai key does not cover a mistral priority",
 			env: map[string]string{
-				"MISTRAL_API_KEY":          "mistral-key-long-enough",
+				"MISTRAL_API_KEY":          "mistral-key-long-enough-24",
 				"OPENAI_API_KEY":           "sk-realkeythatislongenough",
 				"DECEPTICON_AUTH_PRIORITY": "mistral_api",
 				"DECEPTICON_MODEL_PROFILE": "eco",

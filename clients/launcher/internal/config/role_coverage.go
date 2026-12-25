@@ -20,7 +20,7 @@ type catalogRole struct {
 	Tier string `json:"tier"`
 }
 
-type roleModelCatalog struct {
+type roleCoverageCatalog struct {
 	DefaultPriority []string                 `json:"default_priority"`
 	Methods         map[string]catalogMethod `json:"methods"`
 	Roles           map[string]catalogRole   `json:"roles"`
@@ -28,11 +28,11 @@ type roleModelCatalog struct {
 
 var (
 	catalogOnce sync.Once
-	catalogData roleModelCatalog
+	catalogData roleCoverageCatalog
 	catalogErr  error
 )
 
-func loadRoleModelCatalog() (roleModelCatalog, error) {
+func loadRoleModelCatalog() (roleCoverageCatalog, error) {
 	catalogOnce.Do(func() {
 		raw, err := roleModelCatalogFS.ReadFile("role_model_catalog.json")
 		if err != nil {
@@ -86,7 +86,7 @@ func ProfileCoverageProblem(env map[string]string, homeDir string) string {
 		profile, strings.Join(empty, "; "), inventory)
 }
 
-func requiredTiers(catalog roleModelCatalog, profile string) (map[string][]string, error) {
+func requiredTiers(catalog roleCoverageCatalog, profile string) (map[string][]string, error) {
 	all := make([]string, 0, len(catalog.Roles))
 	grouped := map[string][]string{}
 	for role, spec := range catalog.Roles {
@@ -105,7 +105,7 @@ func requiredTiers(catalog roleModelCatalog, profile string) (map[string][]strin
 	}
 }
 
-func chainMethods(catalog roleModelCatalog, env map[string]string, homeDir string) []string {
+func chainMethods(catalog roleCoverageCatalog, env map[string]string, homeDir string) []string {
 	priority := catalog.DefaultPriority
 	if raw := strings.TrimSpace(env["DECEPTICON_AUTH_PRIORITY"]); raw != "" {
 		priority = nil
@@ -128,7 +128,7 @@ func chainMethods(catalog roleModelCatalog, env map[string]string, homeDir strin
 	return UsableProviders(env, homeDir)
 }
 
-func tierCovered(catalog roleModelCatalog, env map[string]string, methods []string, tier string) bool {
+func tierCovered(catalog roleCoverageCatalog, env map[string]string, methods []string, tier string) bool {
 	for _, method := range methods {
 		if methodServesTier(catalog, env, method, tier) {
 			return true
@@ -137,7 +137,7 @@ func tierCovered(catalog roleModelCatalog, env map[string]string, methods []stri
 	return false
 }
 
-func methodServesTier(catalog roleModelCatalog, env map[string]string, method, tier string) bool {
+func methodServesTier(catalog roleCoverageCatalog, env map[string]string, method, tier string) bool {
 	switch method {
 	case "ollama_local":
 		return localModel(env, "ollama_chat/", "OLLAMA_API_BASE", "OLLAMA_MODEL", "llama3.2") != ""
