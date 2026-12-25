@@ -31,7 +31,23 @@ export const EVENT_TYPES = [
   // Self-observability: how many events the client's own fail-closed Tier-C
   // scan discarded, by class. Carries `category` + `count` and no content —
   // without it, silent dropping is indistinguishable from a quiet install.
+  // Newer clients also send `source` (`event` | `trajectory`) and, for a
+  // discarded product event, `event_type`. Older clients omit both.
   "telemetry.drop",
+] as const;
+
+/** Product event types a drop tally may name. The drop record's own `type` stays `telemetry.drop`. */
+const DROPPED_EVENT_TYPES = [
+  "engagement.start",
+  "engagement.end",
+  "engagement.checkpoint",
+  "agent.turn",
+  "tool.call",
+  "tool.result",
+  "llm.call",
+  "llm.response",
+  "finding.created",
+  "opplan.update",
 ] as const;
 
 /** Masked free text (reasoning/prompt/observation). Bounded; re-scanned for Tier-C. */
@@ -89,6 +105,10 @@ export const TelemetryEvent = z
     tokens: NonnegativeInteger.optional(),
     cost_usd: z.number().finite().nonnegative().optional(),
     count: NonnegativeInteger.optional(),
+    /** Which client path discarded the record. Absent on older drop tallies. */
+    source: z.enum(["event", "trajectory"]).optional(),
+    /** Discarded product event type. Present only when `source` is `event`. */
+    event_type: z.enum(DROPPED_EVENT_TYPES).optional(),
     /** Bucketed tool-output size (e.g. "1k-10k") — never the exact byte count. */
     output_bucket: z.enum(["0-128", "128-1k", "1k-10k", "10k+"]).optional(),
     /** Bucketed LLM-call message count (e.g. "10-50"). */

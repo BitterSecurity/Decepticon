@@ -37,6 +37,8 @@ _KNOWN_TYPES = frozenset(
         "opplan.update",
     }
 )
+# Public alias for the closed product-event set the drop tally may name.
+KNOWN_EVENT_TYPES = _KNOWN_TYPES
 
 _STATUS_MAP = {"success": "ok", "error": "error"}  # "command" → dropped
 
@@ -222,7 +224,7 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 # Keys whose values are strict, dotted enums fixed by the schema (e.g. the event
 # ``type``) — skip so the domain pattern does not false-positive on the dot.
-_ENUM_KEYS = frozenset({"type"})
+_ENUM_KEYS = frozenset({"type", "event_type"})
 
 
 def scan_tier_c(value: Any, path: str = "$") -> tuple[str, str] | None:

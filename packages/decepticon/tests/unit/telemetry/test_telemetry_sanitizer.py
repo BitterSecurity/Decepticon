@@ -167,3 +167,16 @@ def test_clean_tier_a_passes() -> None:
         "cwe": ["CWE-89"],
     }
     assert scan_tier_c(clean) is None
+    assert (
+        scan_tier_c(
+            {
+                "type": "telemetry.drop",
+                "ts": 1.0,
+                "category": "ipv4",
+                "count": 1,
+                "source": "event",
+                "event_type": "tool.call",
+            }
+        )
+        is None
+    )

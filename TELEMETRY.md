@@ -92,9 +92,13 @@ Two consent tiers map to the data tiers in the design doc:
 
 One extra event type, `telemetry.drop`, reports how many events Decepticon's own
 fail-closed scanner **discarded** before sending, counted by class (e.g.
-`{"category": "ipv4", "count": 3}`). It carries the class and a number only —
-never the content that was dropped — and exists so silent over-dropping is
-visible rather than mistaken for an idle install.
+`{"category": "ipv4", "count": 3}`). Newer clients also send `source`
+(`event` for a discarded product event, `trajectory` for a discarded research
+step) and, for a product event, `event_type` (the discarded event's type, such
+as `tool.call`). The drop record's own `type` stays `telemetry.drop`. Older
+clients omit `source` and `event_type`. The tally never includes the content
+that was dropped, and exists so silent over-dropping is visible rather than
+mistaken for an idle install.
 
 Every batch carries a non-identifying envelope: a random `install_id` (a UUID
 minted on first use — never machine- or IP-derived), the Decepticon version, and
