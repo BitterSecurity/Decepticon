@@ -22,7 +22,17 @@ def _graph_with_finding(label: str, **props: Any) -> tuple[KnowledgeGraph, Node]
     return graph, finding
 
 
-def test_complete_finding_populates_all_fields() -> None:
+def _write_finding_file(workspace: Path, finding_id: str, status: str) -> None:
+    findings = workspace / "findings"
+    findings.mkdir(parents=True, exist_ok=True)
+    (findings / f"{finding_id}.md").write_text(
+        f"---\nid: {finding_id}\nverification_status: {status}\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+
+
+def test_complete_finding_populates_all_fields(tmp_path: Path) -> None:
+    _write_finding_file(tmp_path, "FIND-001", "verified")
     graph, finding = _graph_with_finding(
         "SQL injection on /login",
         key="FIND-001",
@@ -33,7 +43,7 @@ def test_complete_finding_populates_all_fields() -> None:
         verification_status="verified",
     )
 
-    brief = build_remediation_brief(graph, finding.id)
+    brief = build_remediation_brief(graph, finding.id, workspace=tmp_path)
 
     assert brief["finding_id"] == finding.id
     assert brief["title"] == "SQL injection on /login"
@@ -42,7 +52,7 @@ def test_complete_finding_populates_all_fields() -> None:
     assert brief["recommended_mitigations"]
     assert brief["priority"] == "immediate"
     assert "record_finding_retest" in brief["verify_instructions"]
-    assert finding.id in brief["verify_instructions"]
+    assert "FIND-001" in brief["verify_instructions"]  # canonical retest identity, not node hash
     assert "authorization" in brief["verify_instructions"]
     assert "scope" in brief["verify_instructions"]
     assert brief["verification_status"] == "verified"
@@ -121,7 +131,8 @@ def test_linked_vulnerability_enriches_missing_finding_fields() -> None:
     assert "severity" not in brief["unknowns"]
 
 
-def test_validated_flag_from_poc_derives_verification_status() -> None:
+def test_poc_validated_flag_does_not_upgrade_canonical_status(tmp_path: Path) -> None:
+    # PoC validated=True without a canonical verdict: poc_validation only.
     graph, finding = _graph_with_finding(
         "PoC validated finding",
         severity="high",
@@ -129,24 +140,62 @@ def test_validated_flag_from_poc_derives_verification_status() -> None:
         summary="PoC succeeded against the login handler.",
         evidence_refs="evidence/poc.txt",
         validated=True,
+        output_hash="abc123",
     )
-    brief = build_remediation_brief(graph, finding.id)
-    assert brief["verification_status"] == "verified"
-    assert brief["evidence_status"] == "verified"
-    assert "verification_status" not in brief["unknowns"]
+    brief = build_remediation_brief(graph, finding.id, workspace=tmp_path)
+    assert brief["verification_status"] == "unknown"
+    assert brief["poc_validation"] == "validated"
+    assert brief["evidence_status"] == "unverified"
+    assert "verification_status" in brief["unknowns"]
 
+    # Canonical false_positive verdict wins over validated=True.
+    _write_finding_file(tmp_path, "FIND-002", "false_positive")
     graph2, finding2 = _graph_with_finding(
-        "PoC failed finding",
+        "PoC validated but canonically refuted",
+        key="FIND-002",
         severity="high",
         technique="T1190",
-        summary="PoC did not succeed.",
-        evidence_refs="evidence/poc-fail.txt",
-        validated=False,
+        summary="PoC succeeded but the verifier refuted the finding.",
+        evidence_refs="evidence/poc2.txt",
+        validated=True,
+        output_hash="def456",
     )
-    brief2 = build_remediation_brief(graph2, finding2.id)
-    assert brief2["verification_status"] == "unverified"
+    brief2 = build_remediation_brief(graph2, finding2.id, workspace=tmp_path)
+    assert brief2["verification_status"] == "false_positive"
+    assert brief2["poc_validation"] == "validated"
     assert brief2["evidence_status"] == "unverified"
-    assert "verification_status" in brief2["unknowns"]
+
+
+def test_persist_result_shaped_fixture(tmp_path: Path) -> None:
+    # Shape produced by research/poc.py::_persist_result: finding carries
+    # validated/summary/vuln_id/stdout_excerpt; vuln carries output_hash.
+    graph = KnowledgeGraph()
+    vuln = Node.make(
+        NodeKind.VULNERABILITY,
+        "SQL injection in login",
+        severity="high",
+        validated=True,
+        output_hash="cafe01",
+    )
+    finding = Node.make(
+        NodeKind.FINDING,
+        "validated: SQL injection in login",
+        key="finding::cafe01",
+        validated=True,
+        vuln_id=vuln.id,
+        summary="Boolean-based SQLi confirmed by PoC.",
+        stdout_excerpt="row returned",
+    )
+    graph.upsert_node(vuln)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.VALIDATES))
+
+    brief = build_remediation_brief(graph, finding.id, workspace=tmp_path)
+
+    assert brief["verification_status"] == "unknown"
+    assert brief["poc_validation"] == "validated"
+    assert brief["severity"] == "high"
+    assert "SQLi confirmed" in brief["what_was_exploited"]
 
 
 def test_mixed_techniques_report_unsupported_technique_in_unknowns() -> None:

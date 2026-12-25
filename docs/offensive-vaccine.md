@@ -40,6 +40,11 @@ For each finding:
      - Recommended mitigations (firewall rule, patch, config change)
      - Priority: immediate / short-term / long-term
 
+     Current status: `remediation_brief` ships in the `DEFENSE_TOOLS`
+     library surface (`decepticon.tools.defense`) only — no agent role binds
+     it yet, so there is no in-agent user flow. Library callers invoke it
+     directly; wiring it to a role is future work.
+
   3. DEFENSE
      A future defense component receives the brief → executes mitigations:
      - Applies firewall rules

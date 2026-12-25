@@ -19,6 +19,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from decepticon.tools.defense._verification import canonical_finding_id, derive_verification
 from decepticon.tools.research._state import _json, _load
 from decepticon_core.types.kg import EdgeKind, KnowledgeGraph, Node, NodeKind, Severity
 
@@ -68,15 +69,15 @@ _MITIGATION_TEMPLATES: dict[str, list[str]] = {
 _SEVERITY_MITIGATIONS: dict[str, list[str]] = {
     "critical": [
         "Apply the vendor patch or configuration fix immediately.",
-        "Verify the fix by re-running the exploit vector and recording a retest.",
+        "Verify the fix only within the confirmed RoE scope and with operator authorization (see verify_instructions); otherwise verify by configuration or log review, and record a retest.",
     ],
     "high": [
         "Apply the vendor patch or configuration fix in the current maintenance window.",
-        "Verify the fix by re-running the exploit vector and recording a retest.",
+        "Verify the fix only within the confirmed RoE scope and with operator authorization (see verify_instructions); otherwise verify by configuration or log review, and record a retest.",
     ],
     "medium": [
         "Schedule the fix for the next maintenance window.",
-        "Verify the fix by re-running the exploit vector and recording a retest.",
+        "Verify the fix only within the confirmed RoE scope and with operator authorization (see verify_instructions); otherwise verify by configuration or log review, and record a retest.",
     ],
     "low": ["Track the finding and apply the fix in the next maintenance window."],
     "info": ["Document the observation and review it during the next hardening cycle."],
@@ -84,7 +85,7 @@ _SEVERITY_MITIGATIONS: dict[str, list[str]] = {
 
 _GENERIC_MITIGATIONS = [
     "Identify the affected component and apply the vendor-recommended fix.",
-    "Verify the fix by re-running the exploit vector and recording a retest.",
+    "Verify the fix only within the confirmed RoE scope and with operator authorization (see verify_instructions); otherwise verify by configuration or log review, and record a retest.",
 ]
 
 _PRIORITY_BY_SEVERITY: dict[Severity, str] = {
@@ -201,7 +202,9 @@ def _dedupe(items: list[str]) -> list[str]:
     return out
 
 
-def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str, Any]:
+def build_remediation_brief(
+    graph: KnowledgeGraph, finding_id: str, workspace: Any = None
+) -> dict[str, Any]:
     """Build a deterministic remediation brief for one FINDING node."""
     finding = _find_finding(graph, finding_id)
     if finding is None:
@@ -233,18 +236,15 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
     if not evidence_refs:
         unknowns.append("evidence_refs")
 
-    raw_status = finding.props.get("verification_status")
-    # PoC-written findings (research/poc.py::_persist_result) record the
-    # outcome in the boolean ``validated`` prop instead of the canonical
-    # verification_status string; derive from it so failed validations are
-    # distinguishable from records with no validation result at all.
-    if raw_status == "verified" or finding.props.get("validated") is True:
-        verification_status = "verified"
-    elif finding.props.get("validated") is False:
-        verification_status = "unverified"
-    else:
-        verification_status = "unknown"
-    if verification_status != "verified":
+    # Canonical verdict (finding file / artifact registry) wins over the
+    # PoC ``validated`` flag; a bare graph prop never counts as verified.
+    verification = derive_verification(graph, finding, workspace=workspace)
+    verification_status = verification["status"]
+    poc_validated = verification["poc_validated"]
+    poc_validation = (
+        "validated" if poc_validated is True else "failed" if poc_validated is False else "unknown"
+    )
+    if verification["canonical_status"] is None:
         unknowns.append("verification_status")
     evidence_status = (
         "verified" if verification_status == "verified" and evidence_refs else "unverified"
@@ -270,7 +270,7 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
         "and you have explicit operator authorization for it; otherwise verify by "
         "configuration or log review instead of re-exploiting. When authorized, re-run "
         "the same exploit vector against the affected target, then record the result with "
-        f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={finding.id!r}). "
+        f"decepticon.tools.reporting.retest.record_finding_retest(finding_id={canonical_finding_id(finding)!r}). "
         "Use verdict 'fixed' only with a comparable environment, a working negative control, "
         "and evidence; otherwise record 'reproduced' or 'inconclusive'."
     )
@@ -285,6 +285,7 @@ def build_remediation_brief(graph: KnowledgeGraph, finding_id: str) -> dict[str,
         "verify_instructions": verify_instructions,
         "evidence_refs": evidence_refs,
         "verification_status": verification_status,
+        "poc_validation": poc_validation,
         "evidence_status": evidence_status,
         "unknowns": _dedupe(unknowns),
     }
@@ -298,10 +299,13 @@ def remediation_brief(finding_id: str) -> str:
     deterministic fields: ``finding_id``, ``title``, ``severity``,
     ``what_was_exploited``, ``recommended_mitigations``, ``priority``,
     ``verify_instructions``, ``evidence_refs``, ``verification_status``,
-    ``evidence_status`` and ``unknowns``. Only linked ``VULNERABILITY``
-    nodes enrich the brief; unverified findings are marked
-    ``evidence_status="unverified"`` so generic template advice is
-    distinguishable from advice backed by verified evidence.
+    ``poc_validation``, ``evidence_status`` and ``unknowns``. Only linked
+    ``VULNERABILITY`` nodes enrich the brief. ``verification_status`` is the
+    canonical verifier verdict (finding file / artifact registry) or
+    ``"unknown"``; the PoC ``validated`` flag is reported separately as
+    ``poc_validation`` and never upgrades the canonical status. Unverified
+    findings are marked ``evidence_status="unverified"`` so generic template
+    advice is distinguishable from advice backed by verified evidence.
 
     Missing fields are returned as explicit ``unknown`` values (or empty
     ``evidence_refs``) and named in ``unknowns`` — the brief never invents
