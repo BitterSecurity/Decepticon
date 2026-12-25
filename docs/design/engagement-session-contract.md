@@ -10,7 +10,9 @@ default path is [runtime-contract.md](../architecture/runtime-contract.md).
 The first-party `/dc/v1` resource names for those same mappings are
 [dc-v1-contract.md](../architecture/dc-v1-contract.md). The Quantum
 preview HTTP surface for those names is
-[dc-v1-server.md](../architecture/dc-v1-server.md).
+[dc-v1-server.md](../architecture/dc-v1-server.md). Desktop Work
+execution-record events that carry TUI content are
+[desktop-event-parity.md](../architecture/desktop-event-parity.md).
 
 ## Identity and authority
 

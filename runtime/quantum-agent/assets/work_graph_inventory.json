@@ -1,10 +1,10 @@
 {
   "groups": {
     "state_contract": [
-      { "path": "src/quantum_invocation.rs", "sha256": "0c4e184ae32abd8e854e622e237a2e7d6183237f0bf47647ccf73f3d38b5701f" },
-      { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" },
-      { "path": "src/work_service.rs", "sha256": "dc2b9418ed727f2ab73563aed53f168fb340aae2969ae0f8eb238fcf7a0091f8" },
-      { "path": "src/work_store/quantum_run.rs", "sha256": "eb30710c33c2b950d70e5b60f929b5601014a55ebec8fbab94bdd6b37e94321d" },
+      { "path": "src/quantum_invocation.rs", "sha256": "43972cb2a57a4cf146b6a8ca184f9e71eac191414f6ffaf9d2256355e1b1d886" },
+      { "path": "src/work_quantum.rs", "sha256": "f8c20afd031d1a861bb47fb840f05a38b209f8eff37ad04f5a7d324dcc067423" },
+      { "path": "src/work_service.rs", "sha256": "fe258b3bbac85f1ed9385416dd2eb53448e2656e191a00ac2f723b761ffca612" },
+      { "path": "src/work_store/quantum_run.rs", "sha256": "195e974ea98ab48a31ea0265b080bd6f140014efd4e651c3d572f53288badb99" },
       { "path": "src/work_store/quantum_saver.rs", "sha256": "e4b12b2bfbc4859655c859912d814e27c95d5e2659489037cc3c24680b82be54" }
     ],
     "prompts": [
@@ -45,7 +45,7 @@
       { "path": "assets/prompts/standard/wireless_operator.md", "sha256": "2b28ce366e2a5b08e312f37c3726c49a0157afc803894800804f692acf72610b" }
     ],
     "tools": [
-      { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" },
+      { "path": "src/work_quantum.rs", "sha256": "f8c20afd031d1a861bb47fb840f05a38b209f8eff37ad04f5a7d324dcc067423" },
       { "path": "src/bash.rs", "sha256": "280b7481ddf120a5c8cdc396a7cb98f81fd1024bd0a6f32e35a4abf91fe15ae0" },
       { "path": "src/browser.rs", "sha256": "c20bf7dc41fd7d7200d972adafc7f00cf08e0325aac4e2e86dcc457e738f0855" },
       { "path": "src/verification.rs", "sha256": "965d85ae466c74d5365acc50b32fa64cde3c1bfb4e4984c092e5064da4dba62e" },
@@ -72,7 +72,7 @@
     "observation_policy": [
       { "path": "src/agent.rs", "sha256": "5eb82906327aef2a2277dde8899e994084dd3182101144b523d21dfbde6b0445" },
       { "path": "src/execution_graph.rs", "sha256": "9a3fcf2299f66cfc1d3e1f2e33fe3f37909266b59ff2ae4506205ad93b16bb0a" },
-      { "path": "src/work_quantum.rs", "sha256": "e50cd304a99be169d999c97a3abd4acaac4e0955cc9760673b30caba8c7c5253" }
+      { "path": "src/work_quantum.rs", "sha256": "f8c20afd031d1a861bb47fb840f05a38b209f8eff37ad04f5a7d324dcc067423" }
     ]
   }
 }

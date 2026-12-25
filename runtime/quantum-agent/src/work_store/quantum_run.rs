@@ -4,6 +4,7 @@ use std::{
     str::FromStr,
 };
 
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
@@ -853,6 +854,22 @@ impl DurableGraphOutcome {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub(crate) struct DurableQuestionOption {
+    pub label: String,
+    pub description: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub(crate) struct DurableQuestion {
+    pub id: String,
+    pub question: String,
+    pub header: String,
+    pub options: Vec<DurableQuestionOption>,
+    pub multi_select: bool,
+    pub allow_other: bool,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum DurableQuantumObservation {
     AssistantText {
@@ -863,9 +880,29 @@ pub(crate) enum DurableQuantumObservation {
         call_id_sha256: Sha256Digest,
         tool_name: Option<String>,
         phase: ToolPhase,
+        text: Option<String>,
+        truncated: bool,
     },
     Interrupted {
         count: u32,
+        questions: Vec<DurableQuestion>,
+        pause_code: Option<String>,
+        pause_detail: Option<String>,
+    },
+    Subagent {
+        event: String,
+        agent: String,
+        text: Option<String>,
+        tool_name: Option<String>,
+        tool_args: Option<String>,
+        status: Option<String>,
+        truncated: bool,
+    },
+    Budget {
+        kind: String,
+        spent_usd: String,
+        cap_usd: String,
+        used_pct: String,
     },
     GraphStopped {
         outcome: DurableGraphOutcome,
@@ -1013,6 +1050,8 @@ fn durable_observation_payload(observation: DurableQuantumObservation) -> RunRes
             call_id_sha256,
             tool_name,
             phase,
+            text,
+            truncated,
         } => {
             if tool_name.as_ref().is_some_and(|name| {
                 name.is_empty() || name.len() > 128 || name.chars().any(char::is_control)
@@ -1030,10 +1069,77 @@ fn durable_observation_payload(observation: DurableQuantumObservation) -> RunRes
                 "call_id_sha256": call_id_sha256.as_str(),
                 "tool_name": tool_name,
                 "phase": phase,
+                "text": text,
+                "truncated": truncated,
             }})
         }
-        DurableQuantumObservation::Interrupted { count } => {
-            json!({"kind": "interrupted", "body": {"count": count}})
+        DurableQuantumObservation::Interrupted {
+            count,
+            questions,
+            pause_code,
+            pause_detail,
+        } => {
+            json!({"kind": "interrupted", "body": {
+                "count": count,
+                "questions": questions,
+                "pause_code": pause_code,
+                "pause_detail": pause_detail,
+            }})
+        }
+        DurableQuantumObservation::Subagent {
+            event,
+            agent,
+            text,
+            tool_name,
+            tool_args,
+            status,
+            truncated,
+        } => {
+            if !matches!(
+                event.as_str(),
+                "subagent_start"
+                    | "subagent_message"
+                    | "subagent_tool_call"
+                    | "subagent_tool_result"
+                    | "subagent_end"
+            ) || agent.is_empty()
+                || agent.len() > 128
+                || agent.chars().any(char::is_control)
+            {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                    "invalid quantum subagent event",
+                )));
+            }
+            json!({"kind": "subagent", "body": {
+                "event": event,
+                "agent": agent,
+                "text": text,
+                "tool_name": tool_name,
+                "tool_args": tool_args,
+                "status": status,
+                "truncated": truncated,
+            }})
+        }
+        DurableQuantumObservation::Budget {
+            kind,
+            spent_usd,
+            cap_usd,
+            used_pct,
+        } => {
+            if !matches!(
+                kind.as_str(),
+                "budget_usage" | "budget_warning" | "budget_exceeded"
+            ) {
+                return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                    "invalid quantum budget kind",
+                )));
+            }
+            json!({"kind": "budget", "body": {
+                "type": kind,
+                "spent_usd": spent_usd,
+                "cap_usd": cap_usd,
+                "used_pct": used_pct,
+            }})
         }
         DurableQuantumObservation::GraphStopped { outcome } => {
             json!({"kind": "graph_stopped", "body": {"outcome": outcome.as_str()}})
@@ -5178,7 +5284,12 @@ pub(crate) mod tests {
         let authority = commit_projection(
             &primary_fixture.store,
             dispatch,
-            ProjectedEvent::Interrupted { count: 1 },
+            ProjectedEvent::Interrupted {
+                count: 1,
+                questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
+            },
         )
         .await
         .unwrap();
@@ -8186,7 +8297,12 @@ pub(crate) mod tests {
         );
         let dispatch = commit_dispatch(&fixture.store, claim).await.unwrap();
         let mut pending = dispatch
-            .prepare_observation(DurableQuantumObservation::Interrupted { count: 1 })
+            .prepare_observation(DurableQuantumObservation::Interrupted {
+                count: 1,
+                questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
+            })
             .unwrap();
 
         fixture
@@ -8552,7 +8668,12 @@ pub(crate) mod tests {
         let cancel = match commit_observation(
             &fixture.store,
             dispatch,
-            DurableQuantumObservation::Interrupted { count: 1 },
+            DurableQuantumObservation::Interrupted {
+                count: 1,
+                questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
+            },
         )
         .await
         .unwrap()

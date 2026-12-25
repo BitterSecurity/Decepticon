@@ -5,7 +5,7 @@ import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
-import { browserPreview, createWork, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
+import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
 type Atmosphere = "day" | "dusk" | "night";
@@ -37,6 +37,17 @@ function readDrafts(): Record<string, Draft> {
   catch { return {}; }
 }
 function message(cause: unknown) { return cause instanceof Error ? cause.message : String(cause); }
+function executionText(event: ExecutionEvent) {
+  const content = event.content;
+  if (content.type === "ai_message" || content.type === "tool_result" || content.type === "bash_result") return [content.tool_name, content.phase, content.content].filter(Boolean).join(" ");
+  if (content.type === "subagent_start" || content.type === "subagent_message" || content.type === "subagent_tool_call" || content.type === "subagent_tool_result" || content.type === "subagent_end") return [content.agent, content.tool_name, content.tool_args, content.status, content.content].filter(Boolean).join(" ");
+  if (content.type === "ask_user_question") return content.questions?.map(question => {
+    const options = question.options?.map(option => option.description ? `${option.label}: ${option.description}` : option.label).filter(Boolean).join(", ");
+    return [question.header, question.question, options, question.multi_select ? "multi-select" : "", question.allow_other ? "allow other" : ""].filter(Boolean).join(" — ");
+  }).filter(Boolean).join(" ") || "Question paused";
+  if (content.type === "budget") return content.exhausted ? "Event budget exhausted" : `budget ${content.used_pct}% (${content.spent_usd} / ${content.cap_usd} USD)`;
+  return [content.status, content.code, content.detail].filter(Boolean).join(" ") || event.kind;
+}
 function stateLabel(work: Work) {
   return { provisioning: "Preparing engagement", interviewing: "Scope pending", needs_attention: "Needs attention" }[work.state];
 }
@@ -58,6 +69,8 @@ export function App() {
   const [history, setHistory] = useState<{ entries: HistoryEntry[]; index: number }>({ entries: [{ selected: null, page: "chat" }], index: 0 });
   const [first, setFirst] = useState<FirstMessage | null>(null);
   const [turns, setTurns] = useState<IntakeTurn[]>([]);
+  const [execution, setExecution] = useState<ExecutionEvent[]>([]);
+  const [runStatus, setRunStatus] = useState<string | null>(null);
   const [status, setStatus] = useState<IntakeStatus | null>(null);
   const [observationError, setObservationError] = useState("");
   const [refreshAttempt, setRefreshAttempt] = useState(0);
@@ -110,6 +123,8 @@ export function App() {
     selection.current += 1;
     setFirst(null);
     setTurns([]);
+    setExecution([]);
+    setRunStatus(null);
     setStatus(null);
     setObservationError("");
     setSelected(entry.selected);
@@ -171,10 +186,12 @@ export function App() {
     let cancelled = false;
     const current = () => !cancelled && selection.current === generation;
     if (!selected || page !== "chat") { requestAnimationFrame(() => composer.current?.focus()); return; }
-    void Promise.all([firstMessage(selected), timeline(selected)]).then(([entry, historyTurns]) => {
+    void Promise.all([firstMessage(selected), timeline(selected), executionRecord(selected)]).then(([entry, historyTurns, record]) => {
       if (!current()) return;
       setFirst(entry);
       setTurns(previous => mergeTurns(previous.filter(turn => turn.work_id === selected), historyTurns));
+      setExecution(record.events);
+      setRunStatus(record.status);
     }).catch(cause => { if (current()) setObservationError(message(cause)); });
     void intakeStatus().then(readiness => {
       if (current()) setStatus(readiness);
@@ -203,6 +220,25 @@ export function App() {
     timer = setTimeout(refresh, 1500);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [selected, first, turns, status?.configured, observationError, refreshAttempt]);
+
+  useEffect(() => {
+    if (!selected || page !== "chat") return;
+    const generation = selection.current;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const record = await executionRecord(selected);
+        if (cancelled || selection.current !== generation) return;
+        setExecution(record.events);
+        setRunStatus(record.status);
+      } catch (cause) {
+        if (!cancelled && selection.current === generation) setObservationError(message(cause));
+      }
+    };
+    const timer = setInterval(() => { void refresh(); }, 1500);
+    void refresh();
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [selected, page, refreshAttempt]);
 
   useLayoutEffect(() => {
     const view = transcript.current, body = content.current, bottom = dock.current;
@@ -350,6 +386,8 @@ export function App() {
                 <div ref={content} className="transcript-content">
                   {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
+                  {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><span className="speaker">{event.content.type === "ai_message" ? "Decepticon" : event.content.type}</span><div className="bubble">{executionText(event)}</div></div>)}
+                  {runStatus && <div className="pending-note">Run {runStatus}</div>}
                   {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : observationError ? <>Could not refresh intake. <button type="button" onClick={() => { setObservationError(""); setRefreshAttempt(value => value + 1); }}>Retry</button></> : status === null ? "Checking AI intake readiness…" : status.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : "AI intake is ready."}</div>}
                 </div>
               </div>

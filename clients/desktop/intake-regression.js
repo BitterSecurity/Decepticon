@@ -25,6 +25,16 @@ window.__TAURI_INTERNALS__ = {
       case 'work_intake_status':
         statusCalls++;
         return statusCalls === 1 ? readiness : { configured: true };
+      case 'work_execution_record':
+        if (args.id !== 'a') return { status: null, events: [] };
+        return { status: 'paused', events: [
+          { sequence: 1, kind: 'observation', created_at: now, content: { type: 'ai_message', content: 'Execution reply A' } },
+          { sequence: 2, kind: 'observation', created_at: now, content: { type: 'tool_result', tool_name: 'read_file', phase: 'finished', content: 'scope file' } },
+          { sequence: 3, kind: 'observation', created_at: now, content: { type: 'ask_user_question', questions: [{ id: 'ask-1', question: 'Choose the engagement mode', header: 'Mode', options: [{ label: 'Internal', description: 'Internal only' }], multi_select: true, allow_other: true }] } },
+          { sequence: 4, kind: 'observation', created_at: now, content: { type: 'budget', kind: 'budget_usage', spent_usd: '0.35', cap_usd: '0.5', used_pct: '70' } },
+          { sequence: 5, kind: 'observation', created_at: now, content: { type: 'subagent_message', agent: 'recon', content: 'Recon specialist reply' } },
+          { sequence: 6, kind: 'observation', created_at: now, content: { type: 'status', status: 'paused', kind: 'decepticon.time_window', code: 'BLACKOUT_WINDOW', detail: 'falls inside blackout window' } },
+        ] };
       case 'work_intake_turn':
         polls++;
         if (polls === 1) throw new Error('fixture observation failure');
@@ -51,6 +61,7 @@ const choose = title => document.querySelector(`nav[aria-label="Engagements"] bu
 try {
   await import('/src/main.tsx');
   await until(() => document.querySelector('[role="log"]') && has('Question a'), 'initial saved chat');
+  await until(() => has('Execution reply A') && has('scope file') && has('Choose the engagement mode') && has('Mode') && has('Internal: Internal only') && has('multi-select') && has('allow other') && has('Recon specialist reply') && has('BLACKOUT_WINDOW') && has('budget 70%') && has('Run paused'), 'execution record content');
   assert(has('Checking AI intake readiness'), 'pending turn must not imply readiness before status arrives');
   assert(polls === 0, 'observation must wait for readiness');
   releaseReadiness({ configured: true });
@@ -61,14 +72,14 @@ try {
   await until(() => has('Saved reply A'), 'retry observed saved reply');
   choose('Work B');
   await until(() => document.querySelector('h1')?.textContent === 'Work B', 'switch to B');
-  assert(!has('Saved reply A') && !has('Question a'), 'old work chat shown after switching');
+  assert(!has('Saved reply A') && !has('Question a') && !has('Execution reply A') && !has('scope file') && !has('Recon specialist reply') && !has('BLACKOUT_WINDOW'), 'old work chat shown after switching');
   choose('Work A');
-  await until(() => has('Saved reply A'), 'return to A');
+  await until(() => has('Saved reply A') && has('Execution reply A') && has('Choose the engagement mode'), 'return to A');
   releaseB();
   await until(() => bResponses >= 2, 'late B responses completed');
   await new Promise(resolve => setTimeout(resolve, 0));
   assert(!has('Saved reply B') && !has('Question b'), 'late B response contaminated A');
-  result.textContent = 'PASS: late readiness, observation retry preserving chat, and stale work replies';
+  result.textContent = 'PASS: late readiness, observation retry preserving chat, execution-record content, and stale work replies';
   result.dataset.status = 'pass';
 } catch (error) {
   result.textContent = `FAIL: ${error instanceof Error ? error.message : String(error)}`;

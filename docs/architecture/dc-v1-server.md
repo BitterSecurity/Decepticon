@@ -8,8 +8,9 @@ runtime or rewrite clients.
 
 The first server stage mounted list, attach, and transcript observe.
 This stage adds prepare, start, message, cancel, and the live
-`Last-Event-ID` stream on the same Quantum preview. Desktop event
-parity remains a later A2 unit.
+`Last-Event-ID` stream on the same Quantum preview. Desktop Work
+execution-record event parity is recorded in
+[desktop-event-parity.md](desktop-event-parity.md).
 
 New public routes follow
 [ADR-0021](../adr/0021-expose-dc-v1-beside-compatible-api.md) and

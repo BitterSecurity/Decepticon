@@ -31,12 +31,12 @@ use crate::{
     sandbox::work_runtime::{WorkRuntimeKey, WorkRuntimeRegistry},
     work_store::{
         CancelCommitResolution, ClaimDecision, ClaimOperation, DurableGraphOutcome,
-        DurableQuantumObservation, InvocationDispatchResolution, ObservationCommitResolution,
-        PendingInvocationDispatch, PendingQuantumInvocationSeal, PreDispatchFailure,
-        PreparedInvocationClaim, ProcessInstanceId, QuantumAttemptOperation, QuantumAttemptState,
-        QuantumEventKind, QuantumRunError, QuantumSaverInvocation, SealedQuantumInvocation,
-        TerminalAuthority, TerminalCommitResolution, TerminalIntent, VerifiedResumeClaimDecision,
-        WorkStore,
+        DurableQuantumObservation, DurableQuestion, DurableQuestionOption,
+        InvocationDispatchResolution, ObservationCommitResolution, PendingInvocationDispatch,
+        PendingQuantumInvocationSeal, PreDispatchFailure, PreparedInvocationClaim,
+        ProcessInstanceId, QuantumAttemptOperation, QuantumAttemptState, QuantumEventKind,
+        QuantumRunError, QuantumSaverInvocation, SealedQuantumInvocation, TerminalAuthority,
+        TerminalCommitResolution, TerminalIntent, VerifiedResumeClaimDecision, WorkStore,
     },
 };
 use quantum_agent_harness::{
@@ -866,8 +866,13 @@ async fn run_durable_owner(
     let control = Arc::new(RunControl::default());
     opts.durability = Durability::Sync;
     opts.control = Some(control.clone());
-    opts.stream = StreamCfg::new(&[StreamMode::Updates, StreamMode::Messages, StreamMode::Tools])
-        .with_subgraphs(true);
+    opts.stream = StreamCfg::new(&[
+        StreamMode::Updates,
+        StreamMode::Messages,
+        StreamMode::Tools,
+        StreamMode::Custom,
+    ])
+    .with_subgraphs(true);
     opts.run_id = Some(dispatch.attempt_id().to_string());
     let _ = status.send(QuantumInvocationStatus::Running {
         durable_event_sequence: dispatch.last_event_sequence(),
@@ -1045,12 +1050,54 @@ pub(crate) async fn commit_projection(
             call_id_sha256,
             tool_name,
             phase,
+            text,
+            truncated,
         } => DurableQuantumObservation::ToolLifecycle {
             call_id_sha256,
             tool_name,
             phase,
+            text,
+            truncated,
         },
-        ProjectedEvent::Interrupted { count } => DurableQuantumObservation::Interrupted { count },
+        ProjectedEvent::Interrupted {
+            count,
+            questions,
+            pause_code,
+            pause_detail,
+        } => DurableQuantumObservation::Interrupted {
+            count,
+            questions,
+            pause_code,
+            pause_detail,
+        },
+        ProjectedEvent::Subagent {
+            event,
+            agent,
+            text,
+            tool_name,
+            tool_args,
+            status,
+            truncated,
+        } => DurableQuantumObservation::Subagent {
+            event,
+            agent,
+            text,
+            tool_name,
+            tool_args,
+            status,
+            truncated,
+        },
+        ProjectedEvent::Budget {
+            kind,
+            spent_usd,
+            cap_usd,
+            used_pct,
+        } => DurableQuantumObservation::Budget {
+            kind,
+            spent_usd,
+            cap_usd,
+            used_pct,
+        },
     };
     for attempt in 0..AUTHORITY_RETRY_LIMIT {
         let mut pending = dispatch
@@ -1693,6 +1740,9 @@ async fn reconcile_post_return_cancel(
     Ok(())
 }
 
+const MAX_TOOL_TEXT_BYTES: usize = 4 * 1024;
+const MAX_QUESTION_BYTES: usize = 2 * 1024;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ProjectedEvent {
     AssistantText {
@@ -1703,9 +1753,29 @@ pub(crate) enum ProjectedEvent {
         call_id_sha256: Sha256Digest,
         tool_name: Option<String>,
         phase: ToolPhase,
+        text: Option<String>,
+        truncated: bool,
     },
     Interrupted {
         count: u32,
+        questions: Vec<DurableQuestion>,
+        pause_code: Option<String>,
+        pause_detail: Option<String>,
+    },
+    Budget {
+        kind: String,
+        spent_usd: String,
+        cap_usd: String,
+        used_pct: String,
+    },
+    Subagent {
+        event: String,
+        agent: String,
+        text: Option<String>,
+        tool_name: Option<String>,
+        tool_args: Option<String>,
+        status: Option<String>,
+        truncated: bool,
     },
 }
 
@@ -1772,23 +1842,279 @@ fn project_event(event: Event) -> Vec<ProjectedEvent> {
                     !name.is_empty() && name.len() <= 128 && !name.chars().any(char::is_control)
                 })
                 .map(str::to_owned);
+            let (text, truncated) = tool_text(&tool, phase);
             vec![ProjectedEvent::ToolLifecycle {
                 call_id_sha256: Sha256Digest::of_bytes(call_id.as_bytes()),
                 tool_name,
                 phase,
+                text,
+                truncated,
             }]
         }
-        Event::Interrupt(interrupts) => vec![ProjectedEvent::Interrupted {
-            count: u32::try_from(interrupts.len()).unwrap_or(u32::MAX),
-        }],
+        Event::Interrupt(interrupts) => vec![project_interrupt(&interrupts)],
+        Event::Custom(value) => project_custom(value.as_ref()),
         Event::Sub { event, .. } => project_event(*event),
         Event::Updates { .. }
         | Event::Values { .. }
         | Event::Checkpoint(_)
         | Event::Task(_)
-        | Event::TaskResult(_)
-        | Event::Custom(_) => Vec::new(),
+        | Event::TaskResult(_) => Vec::new(),
     }
+}
+
+fn bounded_bytes(text: String, limit: usize) -> (String, bool) {
+    let mut end = text.len().min(limit);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    (text[..end].to_owned(), end != text.len())
+}
+
+fn tool_text(tool: &Value, phase: ToolPhase) -> (Option<String>, bool) {
+    let raw = match phase {
+        ToolPhase::Started => tool.get("input"),
+        ToolPhase::Finished => tool.get("output"),
+        ToolPhase::Failed => tool.get("message").or_else(|| tool.get("error")),
+    };
+    let Some(raw) = raw.filter(|value| !value.is_null()) else {
+        return (None, false);
+    };
+    let text = match raw {
+        Value::String(text) => text.clone(),
+        Value::Object(object) => object
+            .get("content")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .unwrap_or_else(|| raw.to_string()),
+        other => other.to_string(),
+    };
+    if text.is_empty() {
+        return (None, false);
+    }
+    let (text, truncated) = bounded_bytes(text, MAX_TOOL_TEXT_BYTES);
+    (Some(text), truncated)
+}
+
+fn clip(value: Option<&str>, max: usize) -> String {
+    value.unwrap_or("").chars().take(max).collect()
+}
+
+fn project_interrupt(interrupts: &[Arc<Value>]) -> ProjectedEvent {
+    let pause = interrupts
+        .iter()
+        .find_map(|interrupt| project_time_window(interrupt));
+    ProjectedEvent::Interrupted {
+        count: u32::try_from(interrupts.len()).unwrap_or(u32::MAX),
+        questions: interrupts
+            .iter()
+            .filter_map(|interrupt| project_question(interrupt))
+            .collect(),
+        pause_code: pause.as_ref().map(|pause| pause.0.clone()),
+        pause_detail: pause.map(|pause| pause.1),
+    }
+}
+
+fn project_time_window(interrupt: &Value) -> Option<(String, String)> {
+    let payload = interrupt.get("value").unwrap_or(interrupt);
+    if payload.get("kind").and_then(Value::as_str) != Some("decepticon.time_window") {
+        return None;
+    }
+    let code = clip(payload.get("code").and_then(Value::as_str), 64);
+    let detail = bounded_bytes(
+        payload
+            .get("detail")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        512,
+    )
+    .0;
+    if code.is_empty() && detail.is_empty() {
+        return None;
+    }
+    Some((code, detail))
+}
+
+fn project_question(interrupt: &Value) -> Option<DurableQuestion> {
+    let payload = interrupt.get("value").unwrap_or(interrupt);
+    if payload.get("type").and_then(Value::as_str) != Some("ask_user_question") {
+        return None;
+    }
+    let question = payload.get("question").and_then(Value::as_str)?;
+    if question.is_empty() {
+        return None;
+    }
+    Some(DurableQuestion {
+        id: clip(payload.get("id").and_then(Value::as_str), 128),
+        question: bounded_bytes(question.to_owned(), MAX_QUESTION_BYTES).0,
+        header: clip(payload.get("header").and_then(Value::as_str), 60),
+        options: payload
+            .get("options")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(6)
+            .filter_map(|option| {
+                Some(DurableQuestionOption {
+                    label: clip(Some(option.get("label")?.as_str()?), 200),
+                    description: clip(option.get("description").and_then(Value::as_str), 200),
+                })
+            })
+            .collect(),
+        multi_select: payload
+            .get("multi_select")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        allow_other: payload
+            .get("allow_other")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+    })
+}
+
+fn redact_subagent_args(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, nested)| {
+                    let secret = matches!(
+                        key.to_ascii_lowercase().as_str(),
+                        "password"
+                            | "passwd"
+                            | "secret"
+                            | "token"
+                            | "api_key"
+                            | "apikey"
+                            | "private_key"
+                            | "auth"
+                            | "authorization"
+                            | "credentials"
+                            | "session"
+                            | "cookie"
+                    );
+                    (
+                        key.clone(),
+                        if secret {
+                            json!("***REDACTED***")
+                        } else {
+                            redact_subagent_args(nested)
+                        },
+                    )
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(redact_subagent_args).collect()),
+        other => other.clone(),
+    }
+}
+
+fn project_subagent(kind: &str, value: &Value) -> Option<ProjectedEvent> {
+    if !matches!(
+        kind,
+        "subagent_start"
+            | "subagent_message"
+            | "subagent_tool_call"
+            | "subagent_tool_result"
+            | "subagent_end"
+    ) {
+        return None;
+    }
+    let agent = clip(value.get("agent").and_then(Value::as_str), 128);
+    if agent.is_empty() || agent.chars().any(char::is_control) {
+        return None;
+    }
+    let raw_text = match kind {
+        "subagent_start" => value.get("prompt").and_then(Value::as_str),
+        "subagent_message" => value.get("text").and_then(Value::as_str),
+        "subagent_tool_result" => value.get("content").and_then(Value::as_str),
+        _ => None,
+    }
+    .unwrap_or("");
+    let (text, truncated) = if raw_text.is_empty() {
+        (None, false)
+    } else {
+        let (text, truncated) = bounded_bytes(raw_text.to_owned(), MAX_ASSISTANT_TEXT_BYTES);
+        (Some(text), truncated)
+    };
+    let tool_name = value
+        .get("tool")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty() && name.len() <= 128 && !name.chars().any(char::is_control))
+        .map(str::to_owned);
+    let tool_args = value
+        .get("args")
+        .map(|args| bounded_bytes(redact_subagent_args(args).to_string(), MAX_TOOL_TEXT_BYTES).0);
+    let status = match kind {
+        "subagent_end" => Some(
+            if value.get("error").and_then(Value::as_bool).unwrap_or(false)
+                || value
+                    .get("cancelled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+            {
+                "error".into()
+            } else {
+                "success".into()
+            },
+        ),
+        "subagent_tool_result" => Some(
+            if value.get("status").and_then(Value::as_str) == Some("error") {
+                "error".into()
+            } else {
+                "success".into()
+            },
+        ),
+        _ => None,
+    };
+    let text = if kind == "subagent_end" {
+        Some(match value.get("elapsed").and_then(Value::as_f64) {
+            Some(elapsed) if elapsed.is_finite() && elapsed >= 0.0 => {
+                format!("Completed ({}s)", elapsed.floor() as u64)
+            }
+            _ => "Completed".into(),
+        })
+        .or(text)
+    } else {
+        text
+    };
+    Some(ProjectedEvent::Subagent {
+        event: kind.to_owned(),
+        agent,
+        text,
+        tool_name,
+        tool_args,
+        status,
+        truncated,
+    })
+}
+
+fn project_custom(value: &Value) -> Vec<ProjectedEvent> {
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    if let Some(event) = project_subagent(kind, value) {
+        return vec![event];
+    }
+    if !matches!(kind, "budget_usage" | "budget_warning" | "budget_exceeded") {
+        return Vec::new();
+    }
+    let number = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_f64)
+            .filter(|n| n.is_finite())
+    };
+    let (Some(spent), Some(cap), Some(pct)) =
+        (number("spent_usd"), number("cap_usd"), number("used_pct"))
+    else {
+        return Vec::new();
+    };
+    vec![ProjectedEvent::Budget {
+        kind: kind.to_owned(),
+        spent_usd: spent.to_string(),
+        cap_usd: cap.to_string(),
+        used_pct: pct.to_string(),
+    }]
 }
 
 fn project_ai_message(message: &serde_json::Value) -> Option<(String, bool)> {
@@ -1916,7 +2242,7 @@ mod tests {
     }
 
     #[test]
-    fn projection_discards_raw_canaries_and_preserves_subgraph_fifo() {
+    fn projection_keeps_tool_text_and_drops_unrelated_canaries() {
         let canary = "TOP-SECRET-CANARY";
         let events = [
             Event::Interrupt(vec![json!({"private": canary}).into()]),
@@ -1942,15 +2268,114 @@ mod tests {
         assert!(matches!(
             projected.as_slice(),
             [
-                ProjectedEvent::Interrupted { count: 1, .. },
+                ProjectedEvent::Interrupted { count: 1, questions, .. },
                 ProjectedEvent::ToolLifecycle {
                     tool_name: Some(tool_name),
+                    text: Some(text),
                     ..
                 }
-            ] if tool_name == "lookup"
+            ] if tool_name == "lookup" && text == canary && questions.is_empty()
         ));
         let encoded = serde_json::to_string(&format!("{projected:?}")).unwrap();
-        assert!(!encoded.contains(canary));
+        assert!(!encoded.contains("\"private\""));
+        assert!(!encoded.contains("\"custom\""));
+    }
+
+    #[test]
+    fn projection_keeps_question_and_budget_content() {
+        let question = project_event(Event::Interrupt(vec![
+            json!({
+                "type": "ask_user_question",
+                "id": "ask-1",
+                "question": "Choose the engagement mode",
+                "header": "Mode",
+                "options": [{"label": "Internal", "description": "Internal only"}],
+                "multi_select": false,
+                "allow_other": true
+            })
+            .into(),
+        ]));
+        assert!(matches!(
+            question.as_slice(),
+            [ProjectedEvent::Interrupted { questions, .. }]
+                if questions[0].question == "Choose the engagement mode"
+        ));
+        let budget = project_event(Event::Custom(
+            json!({
+                "type": "budget_usage",
+                "spent_usd": 0.35,
+                "cap_usd": 0.5,
+                "used_pct": 70.0
+            })
+            .into(),
+        ));
+        assert!(matches!(
+            budget.as_slice(),
+            [ProjectedEvent::Budget { kind, used_pct, .. }]
+                if kind == "budget_usage" && used_pct == "70"
+        ));
+    }
+
+    #[test]
+    fn projection_keeps_subagent_and_time_window_content() {
+        let message = project_event(Event::Sub {
+            ns: vec!["recon".into()],
+            event: Box::new(Event::Custom(
+                json!({
+                    "type": "subagent_message",
+                    "agent": "recon",
+                    "text": "Recon specialist reply",
+                    "session_id": "abc123"
+                })
+                .into(),
+            )),
+        });
+        assert!(matches!(
+            message.as_slice(),
+            [ProjectedEvent::Subagent { event, agent, text, .. }]
+                if event == "subagent_message"
+                    && agent == "recon"
+                    && text.as_deref() == Some("Recon specialist reply")
+        ));
+        let tool = project_event(Event::Custom(
+            json!({
+                "type": "subagent_tool_call",
+                "agent": "recon",
+                "tool": "read_file",
+                "args": {"path": "scope.txt", "password": "secret"}
+            })
+            .into(),
+        ));
+        assert!(matches!(
+            tool.as_slice(),
+            [ProjectedEvent::Subagent { tool_args: Some(args), tool_name: Some(name), .. }]
+                if name == "read_file"
+                    && args.contains("scope.txt")
+                    && args.contains("***REDACTED***")
+                    && !args.contains("secret")
+        ));
+        let pause = project_event(Event::Interrupt(vec![
+            json!({
+                "kind": "decepticon.time_window",
+                "code": "BLACKOUT_WINDOW",
+                "detail": "falls inside blackout window",
+                "workspace_path": "/secret/workspace"
+            })
+            .into(),
+        ]));
+        assert!(matches!(
+            pause.as_slice(),
+            [ProjectedEvent::Interrupted {
+                questions,
+                pause_code: Some(code),
+                pause_detail: Some(detail),
+                ..
+            }] if questions.is_empty()
+                && code == "BLACKOUT_WINDOW"
+                && detail == "falls inside blackout window"
+        ));
+        let encoded = serde_json::to_string(&format!("{pause:?}")).unwrap();
+        assert!(!encoded.contains("/secret/workspace"));
     }
 
     #[test]
@@ -1969,7 +2394,13 @@ mod tests {
                 ..
             }]
         ));
-        assert!(!format!("{projected:?}").contains("TOP-SECRET-CANARY"));
+        assert!(matches!(
+            projected.as_slice(),
+            [ProjectedEvent::ToolLifecycle {
+                text: Some(text),
+                ..
+            }] if text == "TOP-SECRET-CANARY"
+        ));
     }
 
     #[test]
@@ -1982,10 +2413,19 @@ mod tests {
         let entered = send_entered.clone();
         let release = release_send.clone();
         let send = std::thread::spawn(move || {
-            send_gate.send_after_check(&sender, ProjectedEvent::Interrupted { count: 1 }, || {
-                entered.wait();
-                release.wait();
-            });
+            send_gate.send_after_check(
+                &sender,
+                ProjectedEvent::Interrupted {
+                    count: 1,
+                    questions: Vec::new(),
+                    pause_code: None,
+                    pause_detail: None,
+                },
+                || {
+                    entered.wait();
+                    release.wait();
+                },
+            );
         });
         send_entered.wait();
         let close_gate = gate.clone();
@@ -1996,10 +2436,23 @@ mod tests {
 
         assert_eq!(
             receiver.try_recv().unwrap(),
-            ProjectedEvent::Interrupted { count: 1 }
+            ProjectedEvent::Interrupted {
+                count: 1,
+                questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
+            }
         );
         let (late_sender, mut late_receiver) = tokio::sync::mpsc::channel(1);
-        gate.send(&late_sender, ProjectedEvent::Interrupted { count: 2 });
+        gate.send(
+            &late_sender,
+            ProjectedEvent::Interrupted {
+                count: 2,
+                questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
+            },
+        );
         assert!(late_receiver.try_recv().is_err());
     }
 
@@ -2604,7 +3057,12 @@ mod tests {
             commit_projection_with_persistence_cancel(
                 &fixture.store,
                 dispatch,
-                ProjectedEvent::Interrupted { count: 1 },
+                ProjectedEvent::Interrupted {
+                    count: 1,
+                    questions: Vec::new(),
+                    pause_code: None,
+                    pause_detail: None,
+                },
             ),
         )
         .await
@@ -2671,7 +3129,12 @@ mod tests {
         }
         let (projection_tx, mut projections) = tokio::sync::mpsc::channel(1);
         projection_tx
-            .send(ProjectedEvent::Interrupted { count: 1 })
+            .send(ProjectedEvent::Interrupted {
+                count: 1,
+                questions: Vec::new(),
+                pause_code: None,
+                pause_detail: None,
+            })
             .await
             .unwrap();
         drop(projection_tx);

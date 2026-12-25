@@ -28,11 +28,13 @@ use crate::work_quantum::{
 };
 use crate::work_store::{
     ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
-    IntakeTurn, PinnedSandboxImage, ProcessInstanceId, QuantumEventKind, QuantumRunState,
-    RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict, RuntimeMissing,
-    SandboxReconciliation, SandboxReconciliationClaimOutcome, SandboxReconciliationState,
-    ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    IntakeTurn, PinnedSandboxImage, ProcessInstanceId, QuantumEvent, QuantumEventKind,
+    QuantumRunState, RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict,
+    RuntimeMissing, SandboxReconciliation, SandboxReconciliationClaimOutcome,
+    SandboxReconciliationState, ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore,
+    WorkStoreError,
 };
+use serde_json::{Value, json};
 
 const HEADER: &str = "x-decepticon-work-auth";
 // JSON may encode every message byte and all 128 request-ID bytes as six-byte escapes.
@@ -407,10 +409,11 @@ struct WorkQuantumInvocationView {
 }
 
 #[derive(Serialize)]
-struct RedactedQuantumEventView {
+struct WorkQuantumEventView {
     sequence: u64,
     kind: &'static str,
     created_at: String,
+    content: Value,
 }
 
 #[derive(Serialize)]
@@ -418,7 +421,7 @@ struct WorkQuantumRunView {
     run_id: String,
     revision: u64,
     status: &'static str,
-    events: Vec<RedactedQuantumEventView>,
+    events: Vec<WorkQuantumEventView>,
     next_after: u64,
 }
 
@@ -1014,6 +1017,93 @@ fn durable_run_status(status: QuantumRunState) -> &'static str {
     }
 }
 
+fn execution_content(event: &QuantumEvent) -> Value {
+    match event.kind {
+        QuantumEventKind::Observation => observation_content(&event.payload),
+        QuantumEventKind::EventBudgetExhausted => json!({"type": "budget", "exhausted": true}),
+        kind => json!({"type": "status", "status": redacted_event_kind(kind)}),
+    }
+}
+
+fn interrupted_content(body: &Value) -> Value {
+    let questions = body.get("questions").cloned().unwrap_or_else(|| json!([]));
+    if questions.as_array().is_some_and(|items| !items.is_empty()) {
+        return json!({
+            "type": "ask_user_question",
+            "count": body.get("count").and_then(Value::as_u64).unwrap_or(0),
+            "questions": questions,
+        });
+    }
+    let pause_code = body
+        .get("pause_code")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty());
+    let pause_detail = body
+        .get("pause_detail")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty());
+    if pause_code.is_some() || pause_detail.is_some() {
+        json!({
+            "type": "status",
+            "status": "paused",
+            "kind": "decepticon.time_window",
+            "code": pause_code,
+            "detail": pause_detail,
+        })
+    } else {
+        json!({
+            "type": "status",
+            "status": "interrupted",
+            "count": body.get("count").and_then(Value::as_u64).unwrap_or(0),
+        })
+    }
+}
+
+fn observation_content(payload: &Value) -> Value {
+    let kind = payload.get("kind").and_then(Value::as_str).unwrap_or("");
+    let body = payload.get("body").cloned().unwrap_or(Value::Null);
+    match kind {
+        "assistant_text" => json!({
+            "type": "ai_message",
+            "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+            "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+        }),
+        "tool_lifecycle" => {
+            let tool_name = body.get("tool_name").and_then(Value::as_str);
+            let bash = matches!(tool_name, Some("execute" | "bash" | "bash_output"));
+            json!({
+                "type": if bash { "bash_result" } else { "tool_result" },
+                "tool_name": tool_name,
+                "phase": body.get("phase").and_then(Value::as_str).unwrap_or(""),
+                "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+                "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+            })
+        }
+        "interrupted" => interrupted_content(&body),
+        "subagent" => json!({
+            "type": body.get("event").and_then(Value::as_str).unwrap_or("subagent"),
+            "agent": body.get("agent").and_then(Value::as_str).unwrap_or(""),
+            "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+            "tool_name": body.get("tool_name").cloned().unwrap_or(Value::Null),
+            "tool_args": body.get("tool_args").and_then(Value::as_str).unwrap_or(""),
+            "status": body.get("status").cloned().unwrap_or(Value::Null),
+            "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+        }),
+        "budget" => json!({
+            "type": "budget",
+            "kind": body.get("type").and_then(Value::as_str).unwrap_or("budget_usage"),
+            "spent_usd": body.get("spent_usd").cloned().unwrap_or(Value::Null),
+            "cap_usd": body.get("cap_usd").cloned().unwrap_or(Value::Null),
+            "used_pct": body.get("used_pct").cloned().unwrap_or(Value::Null),
+        }),
+        "graph_stopped" => json!({
+            "type": "status",
+            "status": body.get("outcome").and_then(Value::as_str).unwrap_or("stopped"),
+        }),
+        _ => json!({"type": "status", "status": "observation"}),
+    }
+}
+
 fn redacted_event_kind(kind: QuantumEventKind) -> &'static str {
     match kind {
         QuantumEventKind::AttemptClaimed => "attempt_claimed",
@@ -1091,10 +1181,11 @@ async fn quantum_run_readback(
         events: events
             .events
             .into_iter()
-            .map(|event| RedactedQuantumEventView {
+            .map(|event| WorkQuantumEventView {
                 sequence: event.sequence,
                 kind: redacted_event_kind(event.kind),
-                created_at: event.created_at,
+                created_at: event.created_at.clone(),
+                content: execution_content(&event),
             })
             .collect(),
         next_after: events.next_after,
@@ -1227,6 +1318,63 @@ fn routes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interrupted_observations_keep_question_and_time_window_kinds() {
+        let question = observation_content(&json!({
+            "kind": "interrupted",
+            "body": {
+                "count": 1,
+                "questions": [{
+                    "id": "ask-1",
+                    "question": "Choose the engagement mode",
+                    "header": "Mode",
+                    "options": [{"label": "Internal", "description": "Internal only"}],
+                    "multi_select": false,
+                    "allow_other": true
+                }]
+            }
+        }));
+        assert_eq!(question["type"], "ask_user_question");
+        assert_eq!(question["questions"][0]["header"], "Mode");
+        assert_eq!(question["questions"][0]["options"][0]["label"], "Internal");
+
+        let pause = observation_content(&json!({
+            "kind": "interrupted",
+            "body": {
+                "count": 1,
+                "questions": [],
+                "pause_code": "BLACKOUT_WINDOW",
+                "pause_detail": "falls inside blackout window"
+            }
+        }));
+        assert_eq!(pause["type"], "status");
+        assert_eq!(pause["kind"], "decepticon.time_window");
+        assert_eq!(pause["code"], "BLACKOUT_WINDOW");
+        assert_ne!(pause["type"], "ask_user_question");
+
+        let empty = observation_content(&json!({
+            "kind": "interrupted",
+            "body": {"count": 1, "questions": []}
+        }));
+        assert_eq!(empty["type"], "status");
+        assert_eq!(empty["status"], "interrupted");
+
+        let subagent = observation_content(&json!({
+            "kind": "subagent",
+            "body": {
+                "event": "subagent_message",
+                "agent": "recon",
+                "text": "Recon specialist reply",
+                "tool_name": null,
+                "tool_args": null,
+                "status": null,
+                "truncated": false
+            }
+        }));
+        assert_eq!(subagent["type"], "subagent_message");
+        assert_eq!(subagent["content"], "Recon specialist reply");
+    }
 
     #[test]
     fn runtime_errors_have_a_complete_bounded_http_mapping() {
