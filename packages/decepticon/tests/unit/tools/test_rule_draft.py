@@ -35,7 +35,8 @@ def _indicators_finding(**props: Any) -> tuple[KnowledgeGraph, Node]:
             "Image|endswith": "\\powershell.exe",
             "CommandLine|contains": "Invoke-WebRequest",
         },
-        "verification_status": "verified",
+        "validated": True,
+        "output_hash": "output-hash-1",
     }
     defaults.update(props)
     return _graph_with_finding("PowerShell download cradle", **defaults)
@@ -113,7 +114,8 @@ def test_finding_without_indicators_returns_cannot_draft(
         summary="Observed a suspicious login, but no request artifact was recorded.",
         severity="high",
         technique="T1059.001",
-        verification_status="verified",
+        validated=True,
+        output_hash="output-hash-1",
     )
     monkeypatch.setattr(
         "decepticon.tools.defense.rule_draft._load",
@@ -147,7 +149,9 @@ def test_technique_id_and_mitre_techniques_spellings_are_read() -> None:
         mitre_techniques=["T1078"],
         key="FIND-RULE-MITRETECH",
     )
-    result2 = build_rule_draft(graph2, finding2.id)
+    # T1078 has no valid default logsource: caller must supply one.
+    assert build_rule_draft(graph2, finding2.id)["error"] == "cannot_draft"
+    result2 = build_rule_draft(graph2, finding2.id, logsource_service="security")
     assert result2["status"] == "drafted"
     assert result2["rule"]["tags"] == ["attack.t1078"]
 
@@ -175,11 +179,15 @@ def test_unknown_logsource_service_is_used_without_technique_default(
 
 @pytest.mark.parametrize(
     "status",
-    ["absent", None, "", "yes", "unverified", "false_positive", 123, True],
+    ["absent", None, "", "yes", "verified", "unverified", "false_positive", 123, True],
 )
 def test_unverified_finding_returns_cannot_draft(status: Any) -> None:
     props: dict[str, Any] = {} if status == "absent" else {"verification_status": status}
     graph, finding = _indicators_finding(**props)
+    # Strip PoC lineage: a bare verification_status prop (even "verified",
+    # possibly agent-written) must never be sufficient on its own.
+    finding.props.pop("output_hash", None)
+    finding.props["validated"] = False
     if status == "absent":
         finding.props.pop("verification_status", None)
 
@@ -200,7 +208,8 @@ def test_unrelated_linked_node_indicators_are_not_used() -> None:
         NodeKind.FINDING,
         "Verified finding without own indicators",
         key="FIND-RULE-4",
-        verification_status="verified",
+        validated=True,
+        output_hash="output-hash-1",
         technique="T1059.001",
     )
     graph.upsert_node(host)
@@ -226,7 +235,8 @@ def test_linked_vulnerability_indicators_are_used() -> None:
         NodeKind.FINDING,
         "Validated certutil download",
         key="FIND-RULE-3",
-        verification_status="verified",
+        validated=True,
+        output_hash="output-hash-1",
     )
     graph.upsert_node(vuln)
     graph.upsert_node(finding)
@@ -245,6 +255,95 @@ def test_unknown_finding_returns_cannot_draft() -> None:
 
     assert result["error"] == "finding not found"
     assert result["status"] == "cannot_draft"
+
+
+def test_flattened_props_round_trip_still_drafts() -> None:
+    from decepticon.middleware.kg_internal.store import _flatten_props
+
+    _graph, finding = _indicators_finding()
+    flattened = _flatten_props(dict(finding.props))
+    # Neo4j round-trip serialises nested dicts to JSON strings.
+    assert isinstance(flattened["indicators"], str)
+    graph2, finding2 = _graph_with_finding(finding.label, **flattened)
+
+    result = build_rule_draft(graph2, finding2.id)
+
+    assert result["status"] == "drafted"
+    assert result["rule"]["detection"]["selection"]["CommandLine|contains"] == "Invoke-WebRequest"
+    # Fixed-template description: finding prose must not leak into the rule.
+    assert "login host" not in result["rule"]["description"]
+    assert result["rule"]["description"].startswith("Experimental detection draft")
+
+
+def test_persist_result_shaped_fixture_drafts_via_poc_lineage() -> None:
+    graph = KnowledgeGraph()
+    vuln = Node.make(
+        NodeKind.VULNERABILITY,
+        "PowerShell download cradle",
+        validated=True,
+        output_hash="cafe01",
+        technique_id="T1059.001",
+        severity="high",
+        indicators={"CommandLine|contains": "Invoke-WebRequest"},
+    )
+    finding = Node.make(
+        NodeKind.FINDING,
+        "validated: PowerShell download cradle",
+        key="finding::cafe01",
+        validated=True,
+        vuln_id=vuln.id,
+        summary="PoC confirmed the download cradle.",
+        stdout_excerpt="downloaded payload",
+    )
+    graph.upsert_node(vuln)
+    graph.upsert_node(finding)
+    graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.VALIDATES))
+    graph.upsert_edge(Edge.make(finding.id, vuln.id, EdgeKind.MAPS_TO))
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["status"] == "drafted"
+    assert result["rule"]["tags"] == ["attack.t1059.001"]
+
+
+def test_canonical_verdict_file_makes_finding_eligible(tmp_path) -> None:
+    findings = tmp_path / "findings"
+    findings.mkdir(parents=True)
+    (findings / "FIND-RULE-9.md").write_text(
+        "---\nid: FIND-RULE-9\nverification_status: verified\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+    graph, finding = _graph_with_finding(
+        "Canonically verified finding",
+        key="FIND-RULE-9",
+        severity="high",
+        technique="T1059.001",
+        indicators={"CommandLine|contains": "Invoke-WebRequest"},
+    )
+
+    result = build_rule_draft(graph, finding.id, workspace=tmp_path)
+
+    assert result["status"] == "drafted"
+
+
+def test_target_asset_fields_alone_do_not_draft() -> None:
+    graph, finding = _graph_with_finding(
+        "Finding with only target identifiers",
+        key="FIND-RULE-ASSET",
+        severity="high",
+        technique="T1059.001",
+        validated=True,
+        output_hash="output-hash-1",
+        url="https://login.example.com/admin",
+        ip="192.0.2.10",
+        user="admin",
+        domain="login.example.com",
+    )
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["error"] == "cannot_draft"
+    assert any("no evidence indicators" in reason for reason in result["reasons"])
 
 
 def test_draft_detection_rule_is_registered_in_defense_tools() -> None:

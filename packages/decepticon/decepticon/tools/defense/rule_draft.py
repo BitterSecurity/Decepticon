@@ -2,9 +2,10 @@
 
 Generation is deterministic and template-filled: every selection clause comes
 from evidence fields recorded on the finding (directly or on a linked
-``VULNERABILITY`` node — other linked node kinds are ignored). Only a finding
-whose canonical ``verification_status`` is exactly ``"verified"`` drafts;
-missing, null, or malformed values return ``cannot_draft``. Missing
+``VULNERABILITY`` node — other linked node kinds are ignored). Eligibility
+uses the shared verdict derivation (canonical verifier verdict, or PoC
+``validated`` with ``output_hash`` lineage); a bare agent-written
+``verification_status`` prop never suffices. Missing
 indicators or an unknown logsource likewise return a structured
 ``cannot_draft`` error with reasons — the draft never invents indicators or
 extra evidence.
@@ -21,34 +22,32 @@ from typing import Any
 import yaml
 from langchain_core.tools import tool
 
+from decepticon.tools.defense._verification import derive_verification
 from decepticon.tools.research._state import _json, _load
 from decepticon_core.types.kg import EdgeKind, KnowledgeGraph, Node, NodeKind, Severity
 
 _MITRE_PATTERN = re.compile(r"T\d{4}(?:\.\d{3})?")
 
+# Only defaults that are valid Sigma taxonomy (product/category pairs other
+# Sigma tooling accepts). Techniques without a default here require the
+# caller to specify a logsource explicitly.
 _LOGS_SOURCES_BY_TECHNIQUE: dict[str, dict[str, str]] = {
     "T1059": {"product": "windows", "category": "process_creation"},
     "T1059.001": {"product": "windows", "category": "process_creation"},
-    "T1078": {"product": "windows", "category": "authentication"},
-    "T1110": {"product": "windows", "category": "authentication"},
-    "T1190": {"product": "webserver", "category": "webserver"},
-    "T1566": {"product": "windows", "category": "email"},
-    "T1087": {"product": "windows", "category": "account_discovery"},
-    "T1098": {"product": "windows", "category": "account_management"},
     "T1486": {"product": "windows", "category": "file_event"},
 }
 
+# Attacker-side observables only. Generic target-asset fields (url, ip,
+# user, domain) are scanner-recorded target identifiers: copying them into
+# a selection matches the target rather than the attack and leaks target
+# identifiers into the SIEM, so they are deliberately not accepted here.
 _FLAT_INDICATOR_FIELDS: dict[str, tuple[str, str]] = {
     "command_line": ("CommandLine", "contains"),
     "process_name": ("Image", "endswith"),
     "image": ("Image", "endswith"),
     "file_name": ("TargetFilename", "endswith"),
     "filename": ("TargetFilename", "endswith"),
-    "url": ("url", "contains"),
-    "domain": ("query", "endswith"),
-    "ip": ("ip_address", "equals"),
     "sha256": ("Hash", "contains"),
-    "user": ("User", "equals"),
 }
 
 _INDICATOR_CONTAINER_KEYS = ("indicators", "iocs", "evidence_indicators")
@@ -133,16 +132,34 @@ def _normalize_indicator_value(value: Any) -> str | int | float | list[str | int
     return None
 
 
+def _as_mapping(raw: Any) -> dict[str, Any] | None:
+    """Decode a mapping prop that may have been JSON-serialised by the KG layer.
+
+    ``KGStore._flatten_props`` JSON-serialises nested dicts, so indicators /
+    logsource read back from Neo4j arrive as JSON strings; decode those
+    instead of rejecting them as non-mappings.
+    """
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw.strip().startswith("{"):
+        try:
+            decoded = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+        return decoded if isinstance(decoded, dict) else None
+    return None
+
+
 def _collect_indicators(sources: list[dict[str, Any]]) -> tuple[dict[str, Any], list[str]]:
     selection: dict[str, Any] = {}
     reasons: list[str] = []
 
     for props in sources:
         for container_key in _INDICATOR_CONTAINER_KEYS:
-            raw = props.get(container_key)
-            if raw is None:
+            raw = _as_mapping(props.get(container_key))
+            if props.get(container_key) is None:
                 continue
-            if not isinstance(raw, dict):
+            if raw is None:
                 reasons.append(f"{container_key} must be a mapping of Sigma field to value")
                 continue
             for field, value in raw.items():
@@ -183,7 +200,7 @@ def _logsource(
 ) -> tuple[dict[str, str] | None, list[str]]:
     base: dict[str, str] | None = None
     for props in sources:
-        raw = props.get("logsource")
+        raw = _as_mapping(props.get("logsource"))
         if isinstance(raw, dict) and raw:
             candidate: dict[str, str] = {}
             for key, value in raw.items():
@@ -224,6 +241,7 @@ def build_rule_draft(
     graph: KnowledgeGraph,
     finding_id: str,
     logsource_service: str = "",
+    workspace: Any = None,
 ) -> dict[str, Any]:
     """Build a Sigma YAML draft from one FINDING node.
 
@@ -240,12 +258,21 @@ def build_rule_draft(
             "reasons": [f"finding not found: {finding_id}"],
         }
 
-    if finding.props.get("verification_status") != "verified":
+    # Eligibility comes from the shared verdict derivation: canonical
+    # verifier verdict, or PoC validated=True with output_hash lineage.
+    # A bare agent-written verification_status graph prop never suffices.
+    verification = derive_verification(graph, finding, workspace=workspace)
+    poc_eligible = verification["poc_validated"] is True and verification["poc_lineage"]
+    if verification["canonical_status"] != "verified" and not poc_eligible:
         return {
             "error": "cannot_draft",
             "status": "cannot_draft",
             "finding_id": finding.id,
-            "reasons": ["finding is not verified: verification_status must be exactly 'verified'"],
+            "reasons": [
+                "finding is not verified: canonical verdict or PoC "
+                "validated+output_hash lineage required "
+                "(verification_status prop alone is not accepted)"
+            ],
         }
 
     sources = list(_prop_sources(graph, finding))
@@ -269,7 +296,13 @@ def build_rule_draft(
             "finding_id": finding.id,
             "reasons": reasons,
         }
-    assert logsource is not None  # guaranteed when logsource_reasons is empty
+    if logsource is None:
+        return {
+            "error": "cannot_draft",
+            "status": "cannot_draft",
+            "finding_id": finding.id,
+            "reasons": logsource_reasons or ["no logsource"],
+        }
 
     rule: dict[str, Any] = {
         "title": title,
@@ -278,9 +311,9 @@ def build_rule_draft(
         ),
         "status": "experimental",
     }
-    description = _first_text(sources, ("description", "summary"))
-    if description:
-        rule["description"] = description
+    # Fixed template only: finding/vulnerability prose can carry
+    # credentials or target details that must not leak into a SIEM.
+    rule["description"] = f"Experimental detection draft for finding {finding.id}."
     rule["logsource"] = logsource
     rule["detection"] = {"selection": selection, "condition": "selection"}
     if techniques:
@@ -292,6 +325,7 @@ def build_rule_draft(
     lineage: dict[str, Any] = {
         "finding_id": finding.id,
         "verification_status": "verified",
+        "verification_source": verification["source"],
         "evidence_source": "finding or linked VULNERABILITY nodes only",
     }
     if techniques:
@@ -339,8 +373,8 @@ def draft_detection_rule(finding_id: str, logsource_service: str = "") -> str:
     ``process_name``, ``url``, ``domain``, ``ip``, ``sha256`` and ``user`` may
     be used.
 
-    Missing indicators, a finding whose verification_status is not exactly
-    'verified', or an unknown logsource
+    Missing indicators, a finding without a canonical verified verdict or
+    PoC validated+output_hash lineage, or an unknown logsource
     returns a structured ``cannot_draft`` JSON error with ``reasons``; no
     indicators are fabricated.
 
