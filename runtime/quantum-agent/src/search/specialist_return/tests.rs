@@ -1399,7 +1399,7 @@ async fn invoke_turn(
     .value
 }
 
-async fn complete_report_objective(saver: &Saver, thread: &str) {
+async fn set_objective_status(saver: &Saver, thread: &str, id: &str, status: &str) {
     let seed = Arc::new(seed_graph());
     let state = invoke_v2(
         &seed,
@@ -1413,8 +1413,8 @@ async fn complete_report_objective(saver: &Saver, thread: &str) {
     .value;
     let mut objectives = state["objectives"].as_array().cloned().unwrap_or_default();
     for objective in &mut objectives {
-        if objective["id"] == OBJECTIVE {
-            objective["status"] = json!("completed");
+        if objective["id"] == id {
+            objective["status"] = json!(status);
         }
     }
     update_state(
@@ -1430,6 +1430,10 @@ async fn complete_report_objective(saver: &Saver, thread: &str) {
     )
     .await
     .unwrap();
+}
+
+async fn complete_report_objective(saver: &Saver, thread: &str) {
+    set_objective_status(saver, thread, OBJECTIVE, "completed").await;
 }
 
 fn artifact_by_kind<'a>(registry: &'a Value, kind: &str) -> &'a Value {
@@ -1458,6 +1462,17 @@ async fn prepare_budget_close(
     max_dispatches: u64,
 ) -> (Value, String, String) {
     prepare_close_with_budget(saver, thread, backend, root, Some(max_dispatches)).await
+}
+
+async fn prepare_blocked_close(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    root: Option<&std::path::Path>,
+) -> (Value, String, String) {
+    let prepared = prepare_exhausted_close(saver, thread, backend, root).await;
+    set_objective_status(saver, thread, OBJECTIVE, "blocked").await;
+    prepared
 }
 
 async fn prepare_close_with_budget(
@@ -3033,7 +3048,7 @@ async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
     let (root, backend) = filesystem_workspace();
     let (_prepared, report_uuid, _) =
         prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
-    for disposition in ["goal_met", "blocked", "operator_stopped"] {
+    for disposition in ["goal_met", "operator_stopped"] {
         let id = format!("finalize-{disposition}");
         let blocked = invoke_turn(
             &saver,
@@ -3055,5 +3070,734 @@ async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
             format!("finalize_search disposition '{disposition}' is not yet available")
         );
         assert_no_receipt(&blocked);
+    }
+}
+
+#[tokio::test]
+async fn state_backed_blocked_receipt_keeps_published_files() {
+    let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+    let thread = "receipt-blocked-state-backed";
+    let saver = Saver::memory();
+    let (prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), None).await;
+    let files_before = prepared["files"]
+        .as_object()
+        .expect("published files")
+        .clone();
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close blocked on the state backend",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-state",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_response(&closed, "finalize-blocked-state")["status"],
+        "success"
+    );
+    let files_after = closed["files"].as_object().expect("checkpoint files");
+    assert_eq!(files_after, &files_before);
+}
+
+#[tokio::test]
+async fn reviewed_return_writes_blocked_receipt() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-blocked-close";
+    let saver = Saver::memory();
+    let (prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    let report = artifact_by_kind(&registry, "assessment_report");
+    let report_revision = report["revisions"].as_array().unwrap().len() as u64;
+    let report_sha256 = report["revisions"].as_array().unwrap().last().unwrap()["markdown_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "close the blocked search",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked",
+        )],
+    )
+    .await;
+    let response = tool_response(&closed, "finalize-blocked");
+    assert_eq!(response["status"], "success");
+    let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["schema_version"], 2);
+    assert_eq!(receipt["thread_id"], session_thread_id(&closed));
+    assert_eq!(receipt["run_id"], RUN_ID);
+    assert_eq!(receipt["plan_revision"], 1);
+    assert_eq!(receipt["disposition"], "blocked");
+    assert_eq!(
+        receipt["reason"],
+        "The reviewed objective is blocked by missing infrastructure"
+    );
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+    assert_eq!(receipt["report_document_uuid"], report_uuid);
+    assert_eq!(receipt["report_revision"], report_revision);
+    assert_eq!(receipt["report_sha256"], report_sha256);
+    assert_eq!(closed["search_receipt"], response["content"]);
+    let session: Value = serde_json::from_str(closed["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session["status"], "terminal");
+    assert_eq!(session["disposition"], "blocked");
+    let later = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "dispatch after blocked close",
+        vec![task_call("task-after-blocked-close")],
+    )
+    .await;
+    assert!(
+        tool_response(&later, "task-after-blocked-close")["content"]
+            .as_str()
+            .unwrap()
+            .contains("[SEARCH_GUARD:terminal]")
+    );
+}
+
+#[tokio::test]
+async fn blocked_allows_unresolved_hypothesis() {
+    let (root, backend) = filesystem_workspace();
+    let thread = "receipt-blocked-unresolved";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid, hypothesis_uuid) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "reopen the hypothesis",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": hypothesis_uuid,
+                    "expected_draft_version": 1,
+                    "draft": {
+                        "kind": "hypothesis",
+                        "title": "Alternate path",
+                        "slug": "alternate-path",
+                        "body": "The reviewed experiment left this path unresolved.",
+                        "metadata": {"status": "open"}
+                    }
+                }),
+                "edit-blocked-unresolved",
+            ),
+        ],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the reopened hypothesis",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": hypothesis_uuid,
+                    "expected_revision": 1,
+                    "operation_key": "commit-blocked-unresolved",
+                    "reason": "reopen"
+                }),
+                "commit-blocked-unresolved",
+            ),
+        ],
+    )
+    .await;
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close blocked with an unresolved hypothesis",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-unresolved",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_response(&closed, "finalize-blocked-unresolved")["status"],
+        "success"
+    );
+    let receipt: Value = serde_json::from_str(closed["search_receipt"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["disposition"], "blocked");
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+}
+
+async fn dispatch_and_review(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    root: &std::path::Path,
+    task_id: &str,
+    review_id: &str,
+) {
+    write_prerequisite_artifacts(root);
+    commit_finding(saver, thread, backend.clone()).await;
+    let published =
+        std::fs::read_to_string(root.join("workspace/run-a").join(FINDING_PATH)).unwrap();
+    invoke_turn(
+        saver,
+        thread,
+        backend.clone(),
+        specialist_graph(
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(edited_markdown(&published)),
+            }),
+            backend.clone(),
+        ),
+        "dispatch the reporter",
+        vec![task_call(task_id)],
+    )
+    .await;
+    let reviewed = invoke_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "review the return while work remains",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "review_search",
+                json!({"request":{
+                    "plan_revision": 1,
+                    "rationale": "The reporter returned and OBJ-01 is still open.",
+                    "next_objective_id": OBJECTIVE
+                }}),
+                review_id,
+            ),
+        ],
+    )
+    .await;
+    assert_eq!(tool_response(&reviewed, review_id)["status"], "success");
+}
+
+#[tokio::test]
+async fn blocked_fail_closed_paths_write_no_receipt() {
+    let saver = Saver::memory();
+
+    let thread = "blocked-completed-only";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_exhausted_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let completed_only = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with completed-only objectives",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-completed",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&completed_only, "finalize-blocked-completed"),
+        "A blocked exit requires an actual blocked OPPLAN objective"
+    );
+    assert_no_receipt(&completed_only);
+
+    let thread = "blocked-cancelled-only";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_exhausted_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    set_objective_status(&saver, thread, OBJECTIVE, "cancelled").await;
+    let cancelled_only = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with a cancelled-only report objective",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-cancelled",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&cancelled_only, "finalize-blocked-cancelled"),
+        "A blocked exit requires an actual blocked OPPLAN objective"
+    );
+    assert_no_receipt(&cancelled_only);
+
+    let thread = "blocked-pending";
+    let (root, backend) = filesystem_workspace();
+    seed_search(&saver, thread, &created_registry()).await;
+    dispatch_and_review(
+        &saver,
+        thread,
+        backend.clone(),
+        root.path(),
+        "task-blocked-pending",
+        "review-blocked-pending",
+    )
+    .await;
+    let pending = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with a pending objective",
+        vec![finalize_disposition_call(
+            DOCUMENT_UUID,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-pending",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&pending, "finalize-blocked-pending"),
+        "Reconcile all pending/active objectives before closing"
+    );
+    assert_no_receipt(&pending);
+
+    let thread = "blocked-pending-and-blocked";
+    let (root, backend) = filesystem_workspace();
+    seed_search(&saver, thread, &created_registry()).await;
+    dispatch_and_review(
+        &saver,
+        thread,
+        backend.clone(),
+        root.path(),
+        "task-blocked-pending-mix",
+        "review-blocked-pending-mix",
+    )
+    .await;
+    set_objective_status(&saver, thread, "SCOPE", "blocked").await;
+    let pending_mix = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with a pending objective and a blocked objective",
+        vec![finalize_disposition_call(
+            DOCUMENT_UUID,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-pending-mix",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&pending_mix, "finalize-blocked-pending-mix"),
+        "Reconcile all pending/active objectives before closing"
+    );
+    assert_no_receipt(&pending_mix);
+
+    let thread = "blocked-in-progress";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_exhausted_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    set_objective_status(&saver, thread, OBJECTIVE, "in-progress").await;
+    let in_progress = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with an in-progress objective",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-in-progress",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&in_progress, "finalize-blocked-in-progress"),
+        "Reconcile all pending/active objectives before closing"
+    );
+    assert_no_receipt(&in_progress);
+
+    let thread = "blocked-stale-revision";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let stale = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with a stale request revision",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            0,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-stale",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stale, "finalize-blocked-stale"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&stale);
+
+    let thread = "blocked-stale-without-blocked-objective";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_exhausted_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let stale_no_blocked = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with a stale revision and no blocked objective",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            0,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-stale-no-blocked",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stale_no_blocked, "finalize-blocked-stale-no-blocked"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&stale_no_blocked);
+
+    let thread = "blocked-unreviewed";
+    let (root, backend) = filesystem_workspace();
+    seed_search(&saver, thread, &created_registry()).await;
+    write_prerequisite_artifacts(root.path());
+    commit_finding(&saver, thread, backend.clone()).await;
+    let published =
+        std::fs::read_to_string(root.path().join("workspace/run-a").join(FINDING_PATH)).unwrap();
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        specialist_graph(
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(edited_markdown(&published)),
+            }),
+            backend.clone(),
+        ),
+        "dispatch the first return",
+        vec![task_call("task-blocked-first")],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "review the first return while work remains",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "review_search",
+                json!({"request":{
+                    "plan_revision": 1,
+                    "rationale": "Reviewed the first reporter return.",
+                    "next_objective_id": OBJECTIVE
+                }}),
+                "review-blocked-first",
+            ),
+        ],
+    )
+    .await;
+    let published =
+        std::fs::read_to_string(root.path().join("workspace/run-a").join(FINDING_PATH)).unwrap();
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        specialist_graph(
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(edited_markdown(&published)),
+            }),
+            backend.clone(),
+        ),
+        "dispatch a second return without review",
+        vec![task_call("task-blocked-unreviewed")],
+    )
+    .await;
+    set_objective_status(&saver, thread, OBJECTIVE, "blocked").await;
+    let unreviewed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked before reviewing the second return",
+        vec![finalize_disposition_call(
+            DOCUMENT_UUID,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-unreviewed",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unreviewed, "finalize-blocked-unreviewed"),
+        "New specialist results require search review"
+    );
+    assert_no_receipt(&unreviewed);
+
+    let thread = "blocked-empty-reason";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let empty = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with an empty reason",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "   ",
+            "blocked",
+            "finalize-blocked-empty",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&empty, "finalize-blocked-empty"),
+        "An evidence-based stopping reason is required"
+    );
+    assert_no_receipt(&empty);
+
+    let thread = "blocked-unpublished";
+    let (root, backend) = filesystem_workspace();
+    let (prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    let mut registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    registry["materialized"] = json!(false);
+    let seed = Arc::new(seed_graph());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "artifact_registry".into(),
+            CVal::json(json!(serde_json::to_string(&registry).unwrap())),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let unpublished = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked before publication",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-unpublished",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unpublished, "finalize-blocked-unpublished"),
+        "Publish pending document writes before finalizing"
+    );
+    assert_no_receipt(&unpublished);
+
+    let thread = "blocked-uncommitted-report";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "edit the committed report without recommitting",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_draft_version": 1,
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Assessment",
+                        "slug": "security-assessment-report",
+                        "body": "Draft edits after the committed assessment."
+                    }
+                }),
+                "edit-blocked-report",
+            ),
+        ],
+    )
+    .await;
+    let uncommitted = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with uncommitted report edits",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-uncommitted",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&uncommitted, "finalize-blocked-uncommitted"),
+        "Report has uncommitted draft edits"
+    );
+    assert_no_receipt(&uncommitted);
+
+    let thread = "blocked-unpinned-report";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, hypothesis_uuid) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "unpin the report links",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_draft_version": 1,
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Assessment",
+                        "slug": "security-assessment-report",
+                        "body": "No verified goal; the reviewed alternative was refuted.",
+                        "links": [{
+                            "relation": "reports",
+                            "document_uuid": hypothesis_uuid
+                        }]
+                    }
+                }),
+                "edit-blocked-unpinned",
+            ),
+        ],
+    )
+    .await;
+    invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the unpinned report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_revision": 1,
+                    "operation_key": "commit-blocked-unpinned",
+                    "reason": "unpin links"
+                }),
+                "commit-blocked-unpinned",
+            ),
+        ],
+    )
+    .await;
+    let unpinned = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize blocked with an unpinned report",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-blocked-unpinned",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unpinned, "finalize-blocked-unpinned"),
+        "Final report references must pin UUID, revision and hash"
+    );
+    assert_no_receipt(&unpinned);
+
+    let thread = "blocked-other-dispositions";
+    let (root, backend) = filesystem_workspace();
+    let (_prepared, report_uuid, _) =
+        prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
+    for disposition in ["goal_met", "operator_stopped"] {
+        let id = format!("finalize-blocked-{disposition}");
+        let unavailable = invoke_turn(
+            &saver,
+            thread,
+            backend.clone(),
+            idle_specialist(backend.clone()),
+            "finalize with a remaining unavailable disposition",
+            vec![finalize_disposition_call(
+                &report_uuid,
+                1,
+                "The reviewed objective is blocked by missing infrastructure",
+                disposition,
+                &id,
+            )],
+        )
+        .await;
+        assert_eq!(
+            tool_body(&unavailable, &id),
+            format!("finalize_search disposition '{disposition}' is not yet available")
+        );
+        assert_no_receipt(&unavailable);
     }
 }

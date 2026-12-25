@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use super::{inspection_enabled, inspection_registry};
 use crate::artifact::{Artifact, ArtifactKind, ArtifactRegistry, get_artifact};
+use crate::opplan::ObjectiveStatus;
 use crate::search::{
     Disposition, SearchEvents, SearchObjective, SearchReceipt, SearchSession, SearchStatus,
     TERMINAL_CANDIDATE_STATUS_TEXT, TERMINAL_CANDIDATE_STATUSES, current_events,
@@ -372,6 +373,17 @@ fn apply_finalize_search(
                 .is_none_or(|limit| (events.len() as u64) < limit.get())
             {
                 return Err("Runtime dispatch budget has not been exhausted".into());
+            }
+            close_search(session, &parsed.request, &report)
+        }
+        Disposition::Blocked => {
+            let (session, _registry, _events, report) =
+                shared_finalize_gates(state, &parsed.request)?;
+            if !load_objectives(state)?
+                .iter()
+                .any(|objective| objective.status == ObjectiveStatus::Blocked)
+            {
+                return Err("A blocked exit requires an actual blocked OPPLAN objective".into());
             }
             close_search(session, &parsed.request, &report)
         }
@@ -916,7 +928,7 @@ mod tests {
             "refuted",
             Some("refuted"),
         );
-        for disposition in ["goal_met", "blocked", "operator_stopped"] {
+        for disposition in ["goal_met", "operator_stopped"] {
             assert_eq!(
                 apply_finalize_search(
                     &state_json(&registry, true),
@@ -1232,6 +1244,219 @@ mod tests {
         assert_eq!(
             apply_finalize_search(&unreviewed, &request("budget_exhausted", report)).unwrap_err(),
             "New specialist results require search review"
+        );
+    }
+
+    fn blocked_close_fixture() -> (ArtifactRegistry, Uuid, Artifact) {
+        let (registry, report) = closable_registry(ArtifactRegistry::default());
+        let artifact = registry.artifacts.get(&report.to_string()).unwrap().clone();
+        (registry, report, artifact)
+    }
+
+    fn with_objectives(mut state: Value, objectives: Value) -> Value {
+        state["objectives"] = objectives;
+        state
+    }
+
+    #[test]
+    fn blocked_writes_receipt_when_an_objective_is_blocked() {
+        let (registry, report_uuid, report) = blocked_close_fixture();
+        let state = with_objectives(
+            state_json(&registry, true),
+            json!([
+                {"id": "OBJ-01", "status": "completed"},
+                {"id": "OBJ-02", "status": "blocked"}
+            ]),
+        );
+        let closed = apply_finalize_search(&state, &request("blocked", report_uuid))
+            .expect("a blocked OPPLAN objective closes the search");
+        let receipt: SearchReceipt = serde_json::from_str(&closed.receipt).unwrap();
+        assert_eq!(receipt.schema_version, Default::default());
+        assert_eq!(receipt.disposition, Disposition::Blocked);
+        assert_eq!(receipt.goal_finding_uuids, Vec::<String>::new());
+        assert_eq!(receipt.reason, "The reviewed alternative was refuted");
+        assert_eq!(receipt.report_document_uuid, report_uuid.to_string());
+        assert_eq!(
+            receipt.report_sha256,
+            report.revisions.last().unwrap().markdown_sha256
+        );
+        let session: SearchSession = serde_json::from_str(&closed.search_state).unwrap();
+        assert_eq!(session.status, SearchStatus::Terminal);
+        assert_eq!(session.disposition, Some(Disposition::Blocked));
+        let mut padded = request("blocked", report_uuid);
+        padded.get_mut("request").unwrap()["reason"] =
+            json!("  The reviewed alternative was refuted  ");
+        let padded_close =
+            apply_finalize_search(&state, &padded).expect("trimmed reason is accepted");
+        let padded_receipt: SearchReceipt = serde_json::from_str(&padded_close.receipt).unwrap();
+        assert_eq!(
+            padded_receipt.reason,
+            "  The reviewed alternative was refuted  "
+        );
+    }
+
+    #[test]
+    fn blocked_fails_without_a_blocked_objective() {
+        let (registry, report) = closable_registry(ArtifactRegistry::default());
+        for objectives in [
+            json!([]),
+            json!([{"id": "OBJ-01", "status": "completed"}]),
+            json!([{"id": "OBJ-01", "status": "cancelled"}]),
+            json!([
+                {"id": "OBJ-01", "status": "completed"},
+                {"id": "OBJ-02", "status": "cancelled"}
+            ]),
+        ] {
+            assert_eq!(
+                apply_finalize_search(
+                    &with_objectives(state_json(&registry, true), objectives),
+                    &request("blocked", report)
+                )
+                .unwrap_err(),
+                "A blocked exit requires an actual blocked OPPLAN objective"
+            );
+        }
+        let registry = committed_status(
+            ArtifactRegistry::default(),
+            ArtifactKind::Hypothesis,
+            "Blocked path",
+            "blocked-path",
+            "blocked-candidate",
+            Some("blocked"),
+        )
+        .0;
+        let (registry, report) = closable_registry(registry);
+        assert_eq!(
+            apply_finalize_search(
+                &with_objectives(
+                    state_json(&registry, true),
+                    json!([{"id": "OBJ-01", "status": "completed"}])
+                ),
+                &request("blocked", report)
+            )
+            .unwrap_err(),
+            "A blocked exit requires an actual blocked OPPLAN objective"
+        );
+    }
+
+    #[test]
+    fn blocked_pending_or_in_progress_fails_shared_gate_first() {
+        let (registry, report) = closable_registry(ArtifactRegistry::default());
+        for objectives in [
+            json!([{"id": "OBJ-01", "status": "pending"}]),
+            json!([{"id": "OBJ-01", "status": "in-progress"}]),
+            json!([
+                {"id": "OBJ-01", "status": "pending"},
+                {"id": "OBJ-02", "status": "blocked"}
+            ]),
+            json!([
+                {"id": "OBJ-01", "status": "in-progress"},
+                {"id": "OBJ-02", "status": "blocked"}
+            ]),
+        ] {
+            assert_eq!(
+                apply_finalize_search(
+                    &with_objectives(state_json(&registry, true), objectives),
+                    &request("blocked", report)
+                )
+                .unwrap_err(),
+                "Reconcile all pending/active objectives before closing"
+            );
+        }
+    }
+
+    #[test]
+    fn blocked_allows_unresolved_hypothesis() {
+        let registry = committed_status(
+            ArtifactRegistry::default(),
+            ArtifactKind::Hypothesis,
+            "Open path",
+            "open-path",
+            "open",
+            None,
+        )
+        .0;
+        let (registry, report) = closable_registry(registry);
+        apply_finalize_search(
+            &with_objectives(
+                state_json(&registry, true),
+                json!([{"id": "OBJ-01", "status": "blocked"}]),
+            ),
+            &request("blocked", report),
+        )
+        .expect("unresolved candidate status does not block a blocked close");
+    }
+
+    #[test]
+    fn blocked_runs_shared_gates_first() {
+        let (registry, report) = closable_registry(ArtifactRegistry::default());
+        let mut stale = with_objectives(
+            state_json(&registry, true),
+            json!([{"id": "OBJ-01", "status": "completed"}]),
+        );
+        stale["plan_revision"] = json!(1);
+        let mut session: SearchSession =
+            serde_json::from_str(stale["search_state"].as_str().unwrap()).unwrap();
+        session.reviewed_plan_revision = 1;
+        session.plan_revision = 1;
+        stale["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        let mut args = request("blocked", report);
+        args.get_mut("request").unwrap()["plan_revision"] = json!(0);
+        assert_eq!(
+            apply_finalize_search(&stale, &args).unwrap_err(),
+            "Review current OPPLAN before finalization"
+        );
+
+        let mut unreviewed = with_objectives(
+            state_json(&registry, true),
+            json!([{"id": "OBJ-01", "status": "blocked"}]),
+        );
+        let mut session: SearchSession =
+            serde_json::from_str(unreviewed["search_state"].as_str().unwrap()).unwrap();
+        session.reviewed_task_ids.clear();
+        unreviewed["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        assert_eq!(
+            apply_finalize_search(&unreviewed, &request("blocked", report)).unwrap_err(),
+            "New specialist results require search review"
+        );
+
+        let mut empty_reason = request("blocked", report);
+        empty_reason.get_mut("request").unwrap()["reason"] = json!("   ");
+        assert_eq!(
+            apply_finalize_search(
+                &with_objectives(
+                    state_json(&registry, true),
+                    json!([{"id": "OBJ-01", "status": "blocked"}])
+                ),
+                &empty_reason
+            )
+            .unwrap_err(),
+            "An evidence-based stopping reason is required"
+        );
+
+        let mut unpublished = registry.clone();
+        unpublished.materialized = false;
+        assert_eq!(
+            apply_finalize_search(
+                &with_objectives(
+                    state_json(&unpublished, true),
+                    json!([{"id": "OBJ-01", "status": "blocked"}])
+                ),
+                &request("blocked", report)
+            )
+            .unwrap_err(),
+            "Publish pending document writes before finalizing"
+        );
+
+        let mut invalid = with_objectives(
+            state_json(&registry, true),
+            json!([{"id": "OBJ-01", "status": "blocked"}]),
+        );
+        invalid["objectives"] = json!("nope");
+        assert!(
+            apply_finalize_search(&invalid, &request("blocked", report))
+                .unwrap_err()
+                .starts_with("invalid objectives:")
         );
     }
 }
