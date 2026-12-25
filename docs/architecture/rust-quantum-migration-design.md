@@ -1,0 +1,165 @@
+# Rust + Quantum Agent migration — consolidated design
+
+Status: authoritative design for the backend migration and the desktop
+product. This document is the source of truth for the migration; the goal and
+completion bar live in [GOAL.md](../../GOAL.md). Where the older
+[phased inventory](rust-migration-roadmap.md) disagrees with this document,
+this document wins. The inventory is kept for its accurate snapshot of what is
+already ported.
+
+## 0. Goal and completion bar
+
+Migrate the Decepticon OSS backend and embedded engines to Rust and make the
+Quantum Agent the single agent runtime on every supported execution path.
+Preserve every feature and flow on both fresh installs and upgrades, remove the
+legacy runtimes, and reduce memory, CPU, and disk footprint. Completion is
+declared only when all five termination conditions in GOAL.md are met with real
+measured evidence. A release, deployment, or production data deletion is a
+separate approval.
+
+## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
+
+- The CLI, TUI, MCP, and desktop are all thin clients. The core is a single
+  Rust backend, and the agent framework is the Quantum Agent.
+- The default deployment stays a Docker image that replaces today's LangGraph
+  container; the same binary can also be built natively. The desktop connects
+  to that backend.
+- There is one store: Postgres. Conversations, execution, checkpoints, and
+  scheduled runs use the Quantum runtime's default Postgres path. The Work
+  domain tables (work items, intake, RoE approvals, sandbox assignments, and an
+  immutable audit log) move to Postgres. The audit log only references the
+  runtime's execution IDs; execution state stays owned by the runtime. No
+  custom store implementation is required.
+- A CLI engagement and a desktop Work item are the same resource, an
+  **Engagement**. Whichever client creates it, every client can see it.
+
+## 2. Track A — runtime migration (A0–A6)
+
+- **A0 Efficiency measurement.** On cloud Ubuntu, measure per-container memory,
+  CPU, disk, and startup time (extending the repo's product-runtime benchmark).
+  Reduce the largest items first; rewriting the agent server in Rust alone only
+  trims disk a few percent, so port exactly what is needed to delete the Python
+  agent-server image and port the rest only where a measured win is confirmed.
+- **A1 System map.** Inventory entry points, call relationships, and the
+  current vs. target owner of each component exhaustively.
+- **A2 Runtime contract.** First close the default-path switch behind a
+  LangGraph-compatible API, then move in stages to a first-party two-level
+  contract (`/dc/v1`: Engagement > Session > Attempt > Event). The desktop runs
+  inside the work server and its execution-record events carry the same content
+  as the TUI (messages, tool calls, questions, budget, status).
+- **A3 Porting units.** Required: graphs, tools, middleware, and the optional
+  Blue autobot. Conditional (port only on a measured win or when it would
+  otherwise force a Python install onto the desktop): MCP, diagnostics, a
+  headless CLI, and the skill-knowledge service. Equivalence is proven by
+  byte-identical prompts/schemas across the scenario corpus. Use a
+  record / port-per-unit / diff / gate workflow and do not mark a unit done
+  before its gate passes and caller-level performance is confirmed. Track open
+  obligations in [rust-port-obligations.md](../design/rust-port-obligations.md).
+- **A4 Data migration (v3.0.0, major).** This is a major version that permits a
+  breaking data migration. Use a launcher-driven "migrate on consent": on
+  upgrade the launcher detects existing data and asks "migrate automatically?
+  yes/no". Yes migrates to Postgres (originals preserved, rollback on failure,
+  resume only for verified combinations); No starts fresh (originals kept
+  readable and exportable). The desktop onboarding and the CLI offer the same
+  choice. No data loss; the migration is verified against past and new sessions,
+  interrupt recovery, and rollback.
+- **A5 Switch.** Preview with `v3.0.0-rc.N`, then replace the default image with
+  Rust in `v3.0.0`. The default is not switched until every gate passes:
+  required A3 units complete, equivalence verified, the A6 performance bar met,
+  the A4 migration verified, and independent review plus required CI green at
+  the exact head.
+- **A6 Performance decision.** Judge only on cloud-Ubuntu measurements, sharing
+  tooling with A0, against GOAL.md's pass line. Disclose external-service
+  differences and the measurement boundary.
+
+## 3. Track B — desktop product
+
+Product vision: bring the usage experience of a general-purpose AI personal
+assistant to Decepticon, with a Decepticon-specific backend. The base screen
+structure and interactions follow a general-purpose assistant desktop pattern,
+reimplemented and specialized for Decepticon. Grounding docs in this repo:
+[chat-first engagement desktop](../design/chat-first-engagement-desktop.md) and
+[external agents](../integrations/external-agents.md).
+
+- **Reuse the orchestration.** The top-level chat is a Quantum `assistant`
+  graph that drives the existing engagement MCP (`decepticon mcp serve`), the
+  bundled skills, and the CLI — the same surface external agents use. Tools:
+  list graphs, start engagement, send message, transcript/watch, engagement
+  state, findings, cancel, and the blue/plugin calls.
+- **Chat-first state machine.** A request like "I want to run a pentest" drives
+  Absent → Provisioning → Interviewing → Reviewing → ApprovalPending → Approved
+  → Ready → Running, keeping execution and approval states distinct.
+- **RoE safety boundary.** The RoE interview is a no-execution intake
+  coordinator graph (no shell, browser, sub-agent, OPPLAN, or file-write
+  rights). Planning help is optional and does not own the RoE. An agent cannot
+  grant authorization: a human must approve the exact RoE digest on a native
+  review card before anything runs. During a run, only the high-risk steps the
+  RoE marks are re-approved.
+- **Parallel engagements.** Running several engagements at once is required: a
+  single home chat plus a background engagement list, each engagement openable
+  as its own side-panel chat tab (home is the parent, each engagement a child
+  thread). Every card and message carries an engagement id. Per-engagement
+  sandbox/workspace isolation, a concurrency cap and queue, target-overlap
+  warnings, and per-engagement event streams and kill switch.
+- **Mirroring handoff.** When a step needs a real person (captcha, second
+  factor), the engagement pauses, an action card appears in its tab, and a live
+  mirror offers take-over / hand-back, with a home summary and a global waiting
+  badge. The agent drives real software and mirrors its screen; these are not
+  re-implemented native panels.
+- **Tool screens.** Mirrored (authenticated WebSocket, the sandbox's real
+  screen). Core first (terminal, browser, files, results), then Ghidra,
+  BloodHound, and C2. A new local relay gateway starts at loopback and is
+  designed so remote also works, without hosting it yet.
+- **Isolation.** One OpenShell sandbox per engagement; an unapproved engagement
+  has zero. A tool is ready only when the work grant and the real runtime are
+  both in place.
+- **Onboarding (5 steps, only model connection is a hard gate).** Welcome +
+  local-only notice + kill switch → connect a model (keys in the OS secure
+  store, never shown, with a connection test) → detect and explain runtime
+  prerequisites (Docker; no auto-install) → set up the Decepticon home (plus the
+  v3.0.0 migration prompt) → the home chat.
+- **Backend lifecycle (B2).** The local app manages the Docker backend directly
+  (start on launch, clean up on exit); the user only installs Docker. Docker is
+  detected and explained, never auto-installed. CLI/TUI/server users keep using
+  Compose directly.
+- **Signing and notarization (B3).** The design reserves a signing/notarization
+  stage. Development and verification run unsigned (cloud Windows/macOS);
+  certificates and the Apple account are secured at release-prep time. Because
+  this is offensive-security tooling with a history of AV false positives,
+  signing and reputation are prioritized. The actual release is a separate
+  approval.
+
+## 4. Safety boundary (consistent across clients)
+
+- **One permission ledger.** Tool permission and scope enforcement is the single
+  OpenShell in-scope + RoE boundary; the desktop, assistant, and clients add no
+  separate permission layer. Contract tests include "out-of-scope rejected" and
+  "RoE fail-closed".
+- **Blue autobot.** Default off. Runs only on explicit enablement with a model
+  selected; the code ships in the binary with no runtime package install.
+- **Telemetry.** Collected only on explicit opt-in (off/basic, where the new
+  basic equals the former research collection). Raising the telemetry policy id
+  requires existing opt-in users to re-consent before any collection. No
+  separate retention period is asserted beyond the opt-in premise and the
+  no-egress safeguards.
+- **Skill false positives.** Skill sources are not obfuscated (skills are normal
+  text). Development machines exclude the skill path from AV; distribution relies
+  on signing plus vendor false-positive reporting.
+
+## 5. Cloud mode (future, out of current scope)
+
+Commercialization as a cloud mode is deferred; the current scope is the
+local-only desktop app plus the Rust port and single-runtime switch. The design
+keeps room to extend — subject/owner fields on the API, a sandbox-provider
+abstraction, and a remote-transport assumption for tool screens — without
+implementing cloud-only features (SSO, multi-tenancy, billing, managed
+sandboxes, proxy-key binding, or gateway hosting).
+
+## 6. Execution
+
+On confirmed design, the first execution unit is Stage 0 (baseline, full map,
+measurement tooling, and raw data) together with the A0 per-container
+measurement. One PR carries one change and its verification evidence; a
+dependent PR starts from the latest `main` after the previous PR merges; at most
+one in-progress PR for this goal at a time. Heavy work runs in the cloud. A
+release or deployment is a separate approval.

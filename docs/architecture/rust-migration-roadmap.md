@@ -1,5 +1,12 @@
 # Rust Migration Inventory & Phased Roadmap
 
+> **Superseded for planning.** The phased plan in "Recommended Next Phases"
+> below is an earlier proposal and is superseded by the consolidated design in
+> [rust-quantum-migration-design.md](rust-quantum-migration-design.md) and the
+> goal in [GOAL.md](../../GOAL.md). This page is retained for its accurate
+> snapshot of the current state of the Rust port; follow the consolidated design
+> for the target architecture, stages, data migration, and switch gate.
+
 ## Current State of the Rust Port
 
 Decepticon already has a substantial, CI-verified Rust codebase (pinned to Rust `1.100`, edition `2024`) alongside the legacy Python packages (`packages/decepticon`, `packages/decepticon-core`, `packages/decepticon-sdk`):
