@@ -1,6 +1,8 @@
 # A0 per-container baseline
 
-Status: harness reconstructed. No completed measurement is recorded here.
+Status: one completed per-container measurement is recorded in
+[a0-per-container-baseline.json](a0-per-container-baseline.json). These rows are
+not a Stage 0 outer-cgroup total.
 
 A0 measures the launcher default boundary. That boundary is Compose profiles
 `cli` and `openshell`, and the 11 services in
@@ -42,27 +44,45 @@ be written directly, the command retries with `sudo -n`.
 
 ## Current result
 
-No `result.json` from a completed run is stored in this repository. A missing
-image set is a blocker. Do not treat a partial start as a baseline.
+The completed run used `--image-tag dev`, project `decepticon-a0`, 30 seconds of
+stabilize, and 60 seconds of idle. CLI readiness reported `ok=true`,
+`graph_id=decepticon`, and `assistant_count=1`. The harness timer
+`startup_elapsed_seconds` was `87.053`. That timer runs from compose up through
+idle sampling and disk inspection. One-shot services
+`openshell-gateway-init` and `openshell-public-web-image` exited 0 and have no
+idle sample. The committed JSON keeps the measured numbers and drops container
+IDs, start timestamps, and host cgroup paths. Secret values were absent from
+the raw `result.json`.
 
-Local checks for the reconstructed command:
+Idle samples:
 
-```bash
-python3 benchmark/a0_efficiency/measure.py --self-check
-uv run pytest -q packages/decepticon/tests/unit/benchmark/test_a0_efficiency.py
-uv run ruff check benchmark/a0_efficiency packages/decepticon/tests/unit/benchmark/test_a0_efficiency.py
-python3 benchmark/a0_efficiency/measure.py --source-root "$PWD" --preflight --image-tag dev
-```
+| Service | memory.current bytes | memory.peak bytes | cpu usage_usec delta |
+| --- | ---: | ---: | ---: |
+| postgres | 129376256 | 137592832 | 185690 |
+| litellm | 780275712 | 1118167040 | 958338 |
+| neo4j | 1145901056 | 1156546560 | 561308 |
+| sandbox | 69382144 | 71860224 | 90019 |
+| langgraph | 484708352 | 499843072 | 1107071 |
+| cli | 73490432 | 132415488 | 49237 |
+| openshell-gateway | 85057536 | 86966272 | 96540 |
+| skillogy | 172621824 | 183865344 | 496167 |
+| time-window-resumer | 104886272 | 107896832 | 55491 |
 
-On the reconstruction host, `--self-check` passed, the unit tests passed, and
-ruff passed. Preflight reported these absent images:
-`ghcr.io/bittersecurity/decepticon-litellm:dev`,
-`neo4j:5.26.28-community`,
-`ghcr.io/bittersecurity/decepticon-sandbox:dev`,
-`ghcr.io/bittersecurity/decepticon-langgraph:dev`,
-`ghcr.io/bittersecurity/decepticon-cli:dev`,
-`quay.io/ai-openshell/gateway:0.1.12`,
-`decepticon-public-web:local`,
-`ghcr.io/bittersecurity/decepticon-skillogy:dev`.
-`postgres:17-alpine` was present. The full measurement command exited 1 and
-wrote no `result.json`.
+Disk samples from `docker inspect --size`:
+
+| Service | SizeRw bytes | SizeRootFs bytes |
+| --- | ---: | ---: |
+| postgres | 20480 | 318603264 |
+| litellm | 73728 | 1485717504 |
+| neo4j | 268582912 | 876761088 |
+| sandbox | 65536 | 3923791872 |
+| langgraph | 36864 | 484012032 |
+| cli | 16384 | 658018304 |
+| openshell-gateway-init | 16384 | 184897536 |
+| openshell-public-web-image | 4096 | 110571520 |
+| openshell-gateway | 36864 | 184918016 |
+| skillogy | 172032 | 204701696 |
+| time-window-resumer | 4096 | 483979264 |
+
+These per-container rows are not summed. They do not replace the Stage 0
+outer-cgroup total.
