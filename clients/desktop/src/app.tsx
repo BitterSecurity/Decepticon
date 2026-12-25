@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AgentAvatar } from "./agent-avatar";
-import { companion, coordinator } from "./avatars";
+import { CompanionAvatar } from "./companion-avatar";
+import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
@@ -14,12 +14,11 @@ type HistoryEntry = { selected: string | null; page: Page };
 
 const ATMOSPHERE_KEY = "decepticon-desktop-atmosphere-v1";
 function readAtmosphere(): Atmosphere {
-  const fallback = window.matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day";
   try {
     const saved = localStorage.getItem(ATMOSPHERE_KEY);
     if (saved === "day" || saved === "dusk" || saved === "night") return saved;
-  } catch { return fallback; }
-  return fallback;
+  } catch { return "day"; }
+  return "day";
 }
 const DRAFT_KEY = "decepticon-desktop-work-drafts-v1";
 const SELECTED_KEY = "decepticon-desktop-selected-work-v1";
@@ -259,7 +258,7 @@ export function App() {
     if (!input) return;
     const resize = () => {
       input.style.height = "0px";
-      input.style.height = `${Math.min(150, Math.max(32, input.scrollHeight))}px`;
+      input.style.height = `${Math.min(150, Math.max(36, input.scrollHeight))}px`;
     };
     resize();
     let width = input.clientWidth;
@@ -327,20 +326,24 @@ export function App() {
   const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
-  return <div className="desktop-companion" data-atmosphere={atmosphere}>
+  return <div className="desktop-companion" data-atmosphere={atmosphere} data-backdrop="habitat">
     <div className="desktop-habitat-layer" aria-hidden="true" />
     <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
-      <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
-        <WorkGlassUnderlay />
-        <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>‹</button>
-        <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>›</button>
+      <div className="desktop-toolbar-leading" role="group" aria-label="Workspace controls">
+        <button type="button" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>←</button>
+        <button type="button" aria-label="Forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>→</button>
         <button type="button" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>☰</button>
-        <span className="desktop-menubar" role="group" aria-label="Workspace menu">
-          <button type="button" onClick={() => { selectWork(null); setError(""); }}>File</button>
-          <button type="button" onClick={() => { showPage("chat"); requestAnimationFrame(() => composer.current?.focus()); }}>Edit</button>
-          <button type="button" onClick={() => setRail(!rail)}>View</button>
-          <button type="button" onClick={() => showPage("settings")}>Help</button>
-        </span>
+        <DesktopMenubar
+          onNewEngagement={() => { selectWork(null); showPage("chat"); setError(""); }}
+          onSettings={() => showPage("settings")}
+          onToggleRail={() => setRail(value => !value)}
+          onToggleDetails={() => page === "chat" ? (panel ? closePanel() : openPanel()) : undefined}
+          onAtmosphere={chooseAtmosphere}
+          onBack={() => navigateHistory(-1)}
+          onForward={() => navigateHistory(1)}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+        />
       </div>
       {nativeWindows ? <><div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" /><WindowCaption onError={setError} /></> : <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />}
     </header>
@@ -353,14 +356,14 @@ export function App() {
           </button>
         </div>
         <GlassNavigation className="desktop-navigation" id="desktop-navigation" current={page === "settings" ? "settings" : selected ?? "new"}>
-          <button type="button" aria-current={chatCurrent} aria-label="New engagement" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span className="rail-glyph">＋</span><span>New engagement</span></button>
-          <button type="button" aria-current={page === "settings" ? "page" : undefined} aria-label="Settings" title="Settings" onClick={() => showPage("settings")}><span className="rail-glyph">⚙</span><span>Settings</span></button>
+          <button type="button" aria-current={chatCurrent} aria-label="New engagement" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span className="rail-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 5v14M5 12h14" /></svg></span><span>New engagement</span></button>
+          <button type="button" aria-current={page === "settings" ? "page" : undefined} aria-label="Settings" title="Settings" onClick={() => showPage("settings")}><span className="rail-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg></span><span>Settings</span></button>
         </GlassNavigation>
         <div className="rail-rule" />
         {rail && <span className="rail-heading">Engagements</span>}
         <nav className="rail-works" aria-label="Engagements">{works.map(work => <button key={work.id} type="button" className="rail-work" data-state={work.state} aria-current={page === "chat" && selected === work.id ? "page" : undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" /><span>{work.title}</span></button>)}</nav>
         <div className="desktop-rail-atmosphere" role="radiogroup" aria-label="Atmosphere">
-          {(["day", "dusk", "night"] as const).map(value => <button key={value} type="button" role="radio" aria-checked={atmosphere === value} aria-label={`${value} atmosphere`} title={value} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} /></button>)}
+          {(["day", "dusk", "night"] as const).map(value => <button key={value} type="button" role="radio" aria-checked={atmosphere === value} aria-label={`${value} atmosphere`} title={value} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} aria-hidden="true">{value === "day" ? "☀" : value === "dusk" ? "☁" : "☾"}</span></button>)}
         </div>
       </nav>
       <WorkspaceSurface panel={panel && page === "chat"}>
@@ -375,34 +378,24 @@ export function App() {
         </section> : <>
           <div className="desktop-chat-pane">
             <header className="desktop-bar">
-              {active && <div className="desktop-identity">
-                <AgentAvatar definition={coordinator} color="#b84150" size={72} label="Decepticon" still />
-                <div className="desktop-identity-labels">
+              <div className="desktop-identity">
+                <CompanionAvatar size={168} label="Decepticon" />
+                {!active && <div className="welcome-card">What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</div>}
+                <div className="desktop-identity-labels" data-paw-rest="">
                   <span className="desktop-identity-name">Decepticon</span>
-                  <span className="desktop-presence" role="status">{presence}</span>
+                  <span className="desktop-presence sr-only" role="status">{presence}</span>
                 </div>
-              </div>}
-              {active && <button ref={panelTrigger} className="text-button" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>}
+              </div>
+              <button ref={panelTrigger} className="text-button sr-only" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
             </header>
             <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
-              {!active && <div className="welcome-hero">
-                <div className="welcome-card">
-                  <p>What would you like to assess?</p>
-                  <p>Tell Decepticon about an authorized engagement.</p>
-                </div>
-                <div className="welcome-companion">
-                  <AgentAvatar definition={companion} color="#c5d5e0" size={152} label="Decepticon" still />
-                  <span className="desktop-identity-name">Decepticon</span>
-                  <span className="desktop-presence" role="status">{presence}</span>
-                </div>
-              </div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
-                  {first && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{first.content}</div></div>}
-                  {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><span className="speaker">You</span><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><span className="speaker">Decepticon</span><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
-                  {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><span className="speaker">{event.content.type === "ai_message" ? "Decepticon" : event.content.type}</span><div className="bubble">{executionText(event)}</div></div>)}
+                  {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
+                  {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
+                  {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
                   {runStatus && <div className="pending-note">Run {runStatus}</div>}
                   {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : observationError ? <>Could not refresh intake. <button type="button" onClick={() => { setObservationError(""); setRefreshAttempt(value => value + 1); }}>Retry</button></> : status === null ? "Checking AI intake readiness…" : status.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : "AI intake is ready."}</div>}
                 </div>
@@ -410,9 +403,9 @@ export function App() {
               <div ref={dock} className="composer-dock">
                 <form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}>
                   <WorkGlassUnderlay />
-                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
                   <div className="composer-bottom">
-                    <button type="button" className="composer-plus" aria-label="Focus message field" onClick={() => composer.current?.focus()}>+</button>
+                    <button type="button" className="composer-plus" aria-label="Focus message" onClick={() => composer.current?.focus()}>+</button>
                     <button type="submit" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button>
                   </div>
                 </form>
