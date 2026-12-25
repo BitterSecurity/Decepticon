@@ -121,7 +121,9 @@ interface NormalizedTokenUsage {
  * Normalize token usage from either wire shape: streamed AI messages carry
  * ``response_metadata.token_usage`` (prompt_tokens/completion_tokens),
  * while restored LangChain messages carry ``usage_metadata``
- * (input_tokens/output_tokens, cache counts under input_tokens_details).
+ * (input_tokens/output_tokens). Cache counts, when present, live under
+ * input_token_details. /cost prices from LiteLLM spend, so those cache
+ * counts are not applied again on the client.
  */
 function extractTokenUsage(msg: LangChainMessage): NormalizedTokenUsage | null {
   const raw = (msg as LangChainMessage & { usage_metadata?: Record<string, unknown> }).usage_metadata

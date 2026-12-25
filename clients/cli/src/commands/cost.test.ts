@@ -142,6 +142,16 @@ describe("cost report", () => {
     expect(text).not.toContain("$0.000000");
   });
 
+  it("shows unknown (never $0) when LiteLLM spend has no matching model rows", () => {
+    const report = buildCostReport(usageSummary(), new Map());
+    expect(report.models[0]?.estimatedUsd).toBeNull();
+    expect(report.totals.estimatedUsd).toBeNull();
+    const text = renderCostReport(usageSummary(), new Map());
+    expect(text).toContain("unknown");
+    expect(text).toContain("estimated unknown");
+    expect(text).not.toContain("$0.000000");
+  });
+
   it("fetches and aggregates LiteLLM spend logs", async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,

@@ -184,15 +184,18 @@ export function buildCostReport(
     return { ...item, priced: estimatedUsd !== null, estimatedUsd };
   });
   const unpricedModels = models.filter((item) => !item.priced).map((item) => item.model);
+  const pricedModels = models.filter((item) => item.estimatedUsd !== null);
   return {
     models,
     totals: {
       promptTokens: source.promptTokens,
       completionTokens: source.completionTokens,
       totalTokens: source.totalTokens,
-      estimatedUsd: spendByModel === null
+      // An empty spend map is not a $0 bill. If LiteLLM returned no matching
+      // spend for the models used in this session, the total stays unknown.
+      estimatedUsd: spendByModel === null || pricedModels.length === 0
         ? null
-        : models.reduce((sum, item) => sum + (item.estimatedUsd ?? 0), 0),
+        : pricedModels.reduce((sum, item) => sum + (item.estimatedUsd ?? 0), 0),
       unpricedModels,
     },
   };
