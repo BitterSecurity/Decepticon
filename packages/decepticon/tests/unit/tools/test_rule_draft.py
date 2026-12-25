@@ -345,6 +345,28 @@ def test_canonical_false_positive_blocks_poc_eligible_draft(tmp_path) -> None:
     persist_result = build_rule_draft(persist_graph, persist.id, workspace=tmp_path)
     assert persist_result["status"] == "cannot_draft"
 
+    readable = tmp_path / "readable"
+    readable_findings = readable / "findings"
+    readable_findings.mkdir(parents=True)
+    (readable_findings / "high_01_powershell.md").write_text(
+        "---\nid: FIND-01\nverification_status: false_positive\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+    assert build_rule_draft(persist_graph, persist.id, workspace=readable)["status"] == "cannot_draft"
+
+    ambiguous = tmp_path / "ambiguous"
+    ambiguous_findings = ambiguous / "findings"
+    ambiguous_findings.mkdir(parents=True)
+    (ambiguous_findings / "FIND-001.md").write_text(
+        "---\nid: FIND-001\nverification_status: verified\n---\n# Other\n",
+        encoding="utf-8",
+    )
+    (ambiguous_findings / "FIND-002.md").write_text(
+        "---\nid: FIND-002\nverification_status: false_positive\n---\n# Finding\n",
+        encoding="utf-8",
+    )
+    assert build_rule_draft(persist_graph, persist.id, workspace=ambiguous)["status"] == "cannot_draft"
+
 
 def test_canonical_verdict_file_makes_finding_eligible(tmp_path) -> None:
     findings = tmp_path / "findings"

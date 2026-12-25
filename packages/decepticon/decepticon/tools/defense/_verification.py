@@ -24,12 +24,17 @@ graph key through the workspace before reading a verdict.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from decepticon_core.types.kg import EdgeKind, KnowledgeGraph, Node, NodeKind
 
 CANONICAL_STATUSES = frozenset({"verified", "false_positive", "unverified"})
+_SAFE_FINDING_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+_FINDING_FILE = re.compile(
+    r"^(?:FIND-.+|(?:critical|high|medium|low)_\d{2,}_[a-z0-9]+(?:-[a-z0-9]+)*)\.md$"
+)
 
 
 def _prop_text(finding: Node, key: str) -> str:
@@ -77,8 +82,8 @@ def _finding_records(workspace: Path) -> list[tuple[str, str]]:
     except Exception:  # noqa: BLE001
         return []
     records: list[tuple[str, str]] = []
-    for path in sorted(findings_dir.glob("FIND-*.md")):
-        if not path.is_file():
+    for path in sorted(findings_dir.glob("*.md")):
+        if not path.is_file() or _FINDING_FILE.fullmatch(path.name) is None:
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -86,7 +91,7 @@ def _finding_records(workspace: Path) -> list[tuple[str, str]]:
         except Exception:  # noqa: BLE001 — malformed file: skip
             continue
         finding_id = str(frontmatter.get("id", "")).strip() or path.stem
-        records.append((finding_id, f"{json.dumps(frontmatter, default=str)}\n{body}"))
+        records.append((finding_id, f"{path.name}\n{json.dumps(frontmatter, default=str)}\n{body}"))
     return records
 
 
@@ -107,9 +112,13 @@ def _registry_finding_ids(workspace: Path, tokens: set[str]) -> list[str]:
             continue
         draft = artifact.get("draft") or {}
         number = artifact.get("number")
+        path = str(artifact.get("path") or artifact.get("current_path") or "")
         candidates = {
             str(draft.get("slug", "")),
             f"FIND-{number:03d}" if isinstance(number, int) else "",
+            path,
+            Path(path).name if path else "",
+            Path(path).stem if path else "",
             *[str(alias) for alias in artifact.get("aliases") or []],
         }
         metadata = draft.get("metadata") if isinstance(draft, dict) else None
@@ -137,11 +146,11 @@ def canonical_finding_id(finding: Node, workspace: Path | None = None) -> str:
         if finding_id in tokens or any(token in blob for token in tokens)
     ]
     matched.extend(_registry_finding_ids(resolved, tokens))
-    unique = list(dict.fromkeys(matched))
+    unique = list(dict.fromkeys(item for item in matched if _SAFE_FINDING_ID.match(item)))
     if len(unique) == 1:
         return unique[0]
     records = _finding_records(resolved)
-    if not unique and len(records) == 1:
+    if not unique and len(records) == 1 and _SAFE_FINDING_ID.match(records[0][0]):
         return records[0][0]
     return hint
 
@@ -151,7 +160,9 @@ def _verdict_from_finding_file(workspace: Path, canonical_id: str) -> str | None
     if not findings_dir.is_dir():
         return None
     candidates = [findings_dir / f"{canonical_id}.md"]
-    candidates.extend(sorted(findings_dir.glob("FIND-*.md")))
+    candidates.extend(
+        path for path in sorted(findings_dir.glob("*.md")) if _FINDING_FILE.fullmatch(path.name)
+    )
     try:
         from decepticon.skill_audit.frontmatter import parse_frontmatter
     except Exception:  # noqa: BLE001
@@ -189,9 +200,13 @@ def _verdict_from_registry(workspace: Path, canonical_id: str) -> str | None:
             continue
         draft = artifact.get("draft") or {}
         number = artifact.get("number")
+        path = str(artifact.get("path") or artifact.get("current_path") or "")
         candidates = {
             str(draft.get("slug", "")),
             f"FIND-{number:03d}" if isinstance(number, int) else "",
+            path,
+            Path(path).name if path else "",
+            Path(path).stem if path else "",
             *[str(alias) for alias in artifact.get("aliases") or []],
         }
         if canonical_id not in candidates:
@@ -249,6 +264,12 @@ def derive_verification(
             resolved, canonical_id
         )
     validated, lineage = poc_validation(graph, finding)
+    unresolved = (
+        resolved is not None
+        and _graph_canonical_hint(finding).startswith("finding::")
+        and not canonical_id.startswith("FIND-")
+        and bool(_finding_records(resolved))
+    )
     if canonical is not None:
         source = "canonical"
     elif validated is not None:
@@ -260,6 +281,7 @@ def derive_verification(
         "canonical_status": canonical,
         "poc_validated": validated,
         "poc_lineage": lineage,
+        "unresolved_canonical": unresolved,
         "status": canonical or "unknown",
         "source": source,
     }
@@ -272,6 +294,8 @@ def defense_eligible(verification: dict[str, Any]) -> bool:
     With no canonical verdict, PoC ``validated`` plus ``output_hash``
     lineage is enough. A bare graph ``verification_status`` never is.
     """
+    if verification.get("unresolved_canonical"):
+        return False
     canonical = verification.get("canonical_status")
     if canonical is not None:
         return canonical == "verified"
