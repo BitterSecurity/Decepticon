@@ -196,7 +196,8 @@ stay on the obligation list until a merged PR verifies the Rust path.
 - Plugin graphs and AutoBot registration remain incomplete on the
   preview server relative to the default Python catalog.
 - Desktop Work identity is still separate from CLI thread identity.
-- `/dc/v1` is not implemented.
+- Default path `/dc/v1` is not implemented. The Quantum preview first
+  server stage is [dc-v1-server.md](dc-v1-server.md).
 
 Open behavior obligations remain in
 [rust-port-obligations.md](../design/rust-port-obligations.md). This
@@ -207,7 +208,8 @@ contract does not close them.
 After this LangGraph-compatible freeze, later A2 units may introduce
 `/dc/v1` in stages and align desktop execution-record events with the
 TUI. The first `/dc/v1` resource contract is
-[dc-v1-contract.md](dc-v1-contract.md). This freeze still does not add a
+[dc-v1-contract.md](dc-v1-contract.md). The first `/dc/v1` server stage
+is [dc-v1-server.md](dc-v1-server.md). This freeze still does not add a
 `/dc/v1` server.
 
 ## What this unit does not do

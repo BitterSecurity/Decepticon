@@ -36,6 +36,7 @@ def test_dc_v1_contract_exists_and_is_linked() -> None:
         "docs/architecture/runtime-contract.md",
         "docs/architecture/system-map.md",
         "docs/architecture/rust-migration-roadmap.md",
+        "docs/architecture/dc-v1-server.md",
         "docs/design/engagement-session-contract.md",
     ):
         linked = (ROOT / relative).read_text(encoding="utf-8")
@@ -119,10 +120,10 @@ def test_dc_v1_contract_does_not_claim_a_server_or_later_stages() -> None:
         assert needle in text
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "`/dc/v1` runtime contract" not in changelog
-    runtime_src = (ROOT / "runtime/quantum-agent/src").rglob("*.rs")
-    served = [
-        str(path.relative_to(ROOT))
-        for path in runtime_src
-        if "/dc/v1" in path.read_text(encoding="utf-8")
-    ]
-    assert served == []
+    server_doc = (ROOT / "docs/architecture/dc-v1-server.md").read_text(encoding="utf-8")
+    assert "GET /dc/v1/engagements" in server_doc
+    assert "No default Compose switch" in server_doc
+    runtime = (ROOT / "runtime/quantum-agent/src/dc_v1.rs").read_text(encoding="utf-8")
+    assert "/dc/v1/engagements" in runtime
+    server_bin = (ROOT / "runtime/quantum-agent/src/bin/server.rs").read_text(encoding="utf-8")
+    assert "dc_v1::routes" in server_bin

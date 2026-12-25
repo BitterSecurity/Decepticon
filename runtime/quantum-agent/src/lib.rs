@@ -6,6 +6,7 @@ pub mod attack_lookup;
 pub mod bash;
 pub mod browser;
 pub mod budget;
+pub mod dc_v1;
 pub mod engagement;
 pub mod engagement_backend;
 pub mod event_log;
