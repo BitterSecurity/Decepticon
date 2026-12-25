@@ -62,9 +62,13 @@ Two consent tiers map to the data tiers in the design doc:
   preserved for training future autonomous red-team agents. The chain-of-thought
   is whatever the model actually produced (extended-thinking blocks included);
   harness-injected `<system-reminder>` blocks are stripped from your turns, so
-  what is recorded as human input is what you wrote. **Target identifiers
-  are MASKED** (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`) so the reasoning stays
-  intact but no real target/credential is shared. Enable with
+  what is recorded as human input is what you wrote.
+
+  Research telemetry includes the objectives and messages you write.
+  Identifiers are masked (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`).
+  Masking is best-effort: recognized identifiers become placeholders,
+  a step that still looks like an identifier is dropped, and other
+  names or details in free text can remain. Enable with
   `decepticon-cli telemetry enable research` (it prints the disclosure first).
 
   **Consent boundary:** the agent's reasoning is yours to share. The *target's*
@@ -140,9 +144,11 @@ turn sequence a training pipeline needs. Identifiers are masked throughout:
 ```
 
 The reasoning structure is intact (training value preserved); `<HOST_1>` is the
-same placeholder every time that host recurs in the session, but the real target
-/ credentials never leave the machine. `session_id` is a hash (the engagement
-name may carry a client/org name, so it is never sent raw).
+same placeholder every time that host recurs in the session. Identifiers the
+masker recognizes are replaced before sending; the human step keeps the rest of
+what you wrote, and unrecognized names or details in free text can remain (see
+the masking limits above). `session_id` is a hash (the engagement name may
+carry a client/org name, so it is never sent raw).
 
 ## What is blocked before sending (Tier C)
 
