@@ -23,6 +23,6 @@ engagement, workspace, assistant and time validation.
 
 The local API can be unauthenticated. Matching metadata is a filter, not an
 authorization decision or proof that the selected process owns the workspace.
-Manul must pin the executable and service process, then check its local read
+The desktop host must pin the executable and service process, then check its local read
 grant before showing this status. The thread status does not identify an active
 run or authorize resume, cancellation, transcript access or target action.
