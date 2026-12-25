@@ -126,6 +126,13 @@ async fn bundle_inventory_reflects_the_registered_graphs() {
     assert_eq!(response.status(), reqwest::StatusCode::OK);
     let actual = response.json::<serde_json::Value>().await.unwrap();
     assert_eq!(actual["toggle_supported"], false);
+    assert_eq!(
+        actual["resolution"],
+        serde_json::to_value(
+            decepticon_quantum_runtime::runtime_bundles::selected_plugin_resolution().unwrap()
+        )
+        .unwrap()
+    );
     assert_eq!(actual["bundles"][0]["name"], "standard");
     assert_eq!(actual["bundles"][0]["enabled"], true);
     assert_eq!(actual["bundles"][0]["graphs"].as_array().unwrap().len(), 21);

@@ -28,8 +28,12 @@ def test_fixture_matches_python_loader(
         monkeypatch.setenv("DECEPTICON_PLUGINS", case["env"])
     else:
         (tmp_path / ".decepticon.toml").write_text(f"[plugins]\nenabled = {case['config']}\n")
-    enabled = explain_enabled_bundles().enabled
+    resolution = explain_enabled_bundles()
+    enabled = resolution.enabled
     assert {
         "standard": "*" in enabled or "standard" in enabled,
         "plugins": "*" in enabled or "plugins" in enabled,
     } == {"standard": case["standard"], "plugins": case["plugins"]}
+    assert resolution.source == case["source"]
+    assert resolution.value == case["value"]
+    assert sorted(enabled) == case["enabled"]

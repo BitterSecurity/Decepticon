@@ -1,3 +1,4 @@
+use serde::Serialize;
 use std::path::Path;
 
 pub const STANDARD_GRAPH_IDS: &[&str] = &[
@@ -60,55 +61,118 @@ impl RuntimeBundles {
     }
 }
 
-fn from_names<'a>(names: impl Iterator<Item = &'a str>) -> RuntimeBundles {
-    let names: Vec<_> = names
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .collect();
-    // An allowlist that names nothing enables nothing; only "*" enables all.
-    let wildcard = names.contains(&"*");
-    RuntimeBundles {
-        standard: wildcard || names.contains(&"standard"),
-        plugins: wildcard || names.contains(&"plugins"),
+/// Which allowlist tier won, matching Python `PluginResolution`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PluginResolution {
+    pub source: String,
+    pub value: Option<String>,
+    pub enabled: Vec<String>,
+}
+
+impl PluginResolution {
+    fn bundles(&self) -> RuntimeBundles {
+        let wildcard = self.enabled.iter().any(|name| name == "*");
+        RuntimeBundles {
+            standard: wildcard || self.enabled.iter().any(|name| name == "standard"),
+            plugins: wildcard || self.enabled.iter().any(|name| name == "plugins"),
+        }
     }
 }
 
-fn from_raw(raw: &str) -> Option<RuntimeBundles> {
-    let raw = raw.trim();
-    (!raw.is_empty()).then(|| from_names(raw.split(',')))
+fn names_from_csv(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
-fn from_toml(value: &toml::Value) -> Option<RuntimeBundles> {
+fn enabled_from_names(names: &[String]) -> Vec<String> {
+    // An allowlist that names nothing enables nothing; only "*" enables all.
+    if names.iter().any(|name| name == "*") {
+        return vec!["*".into()];
+    }
+    let mut enabled = names.to_vec();
+    enabled.sort();
+    enabled.dedup();
+    enabled
+}
+
+fn names_from_toml(value: &toml::Value) -> Option<Vec<String>> {
     match value {
-        toml::Value::String(raw) => Some(from_names(raw.split(','))),
-        toml::Value::Array(values) => {
-            let names: Vec<_> = values
+        toml::Value::String(raw) => Some(names_from_csv(raw)),
+        toml::Value::Array(values) => Some(
+            values
                 .iter()
                 .map(|value| match value {
-                    toml::Value::String(name) => name.clone(),
+                    toml::Value::String(name) => name.trim().to_owned(),
                     value => value.to_string(),
                 })
-                .collect();
-            Some(from_names(names.iter().map(String::as_str)))
-        }
+                .filter(|name| !name.is_empty())
+                .collect(),
+        ),
         _ => None,
     }
 }
 
-pub fn select_runtime_bundles_at(env: &str, cwd: &Path) -> RuntimeBundles {
-    if let Some(selected) = from_raw(env) {
-        return selected;
+fn value_text_from_toml(value: &toml::Value) -> Option<String> {
+    match value {
+        toml::Value::String(raw) => Some(raw.trim().to_owned()),
+        toml::Value::Array(values) => Some(
+            values
+                .iter()
+                .map(|value| match value {
+                    toml::Value::String(name) => name.trim().to_owned(),
+                    value => value.to_string(),
+                })
+                .filter(|name| !name.is_empty())
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+        _ => None,
     }
-    for (file, keys) in [
-        (".decepticon.toml", &["plugins", "enabled"][..]),
+}
+
+fn resolution_from_toml(source: &str, value: &toml::Value) -> Option<PluginResolution> {
+    Some(PluginResolution {
+        source: source.to_owned(),
+        value: Some(value_text_from_toml(value)?),
+        enabled: enabled_from_names(&names_from_toml(value)?),
+    })
+}
+
+fn default_resolution() -> PluginResolution {
+    PluginResolution {
+        source: "default".into(),
+        value: None,
+        enabled: vec!["standard".into()],
+    }
+}
+
+pub fn explain_runtime_bundles_at(env: &str, cwd: &Path) -> PluginResolution {
+    let env_value = env.trim();
+    if !env_value.is_empty() {
+        return PluginResolution {
+            source: "env".into(),
+            value: Some(env_value.to_owned()),
+            enabled: enabled_from_names(&names_from_csv(env_value)),
+        };
+    }
+    for (file, keys, source) in [
+        (
+            ".decepticon.toml",
+            &["plugins", "enabled"][..],
+            "local_toml",
+        ),
         (
             "pyproject.toml",
             &["tool", "decepticon", "plugins", "enabled"][..],
+            "pyproject",
         ),
     ] {
         let path = cwd.join(file);
-        let source = match std::fs::read_to_string(&path) {
-            Ok(source) => source,
+        let document_text = match std::fs::read_to_string(&path) {
+            Ok(document_text) => document_text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => {
                 eprintln!(
@@ -118,7 +182,7 @@ pub fn select_runtime_bundles_at(env: &str, cwd: &Path) -> RuntimeBundles {
                 continue;
             }
         };
-        let document: toml::Value = match toml::from_str(&source) {
+        let document: toml::Value = match toml::from_str(&document_text) {
             Ok(document) => document,
             Err(error) => {
                 eprintln!(
@@ -128,24 +192,32 @@ pub fn select_runtime_bundles_at(env: &str, cwd: &Path) -> RuntimeBundles {
                 continue;
             }
         };
-        if let Some(selected) = keys
+        if let Some(resolution) = keys
             .iter()
             .try_fold(&document, |node, key| node.get(*key))
-            .and_then(from_toml)
+            .and_then(|value| resolution_from_toml(source, value))
         {
-            return selected;
+            return resolution;
         }
     }
-    RuntimeBundles::default()
+    default_resolution()
 }
 
-pub fn selected_runtime_bundles() -> Result<RuntimeBundles, String> {
+pub fn select_runtime_bundles_at(env: &str, cwd: &Path) -> RuntimeBundles {
+    explain_runtime_bundles_at(env, cwd).bundles()
+}
+
+pub fn selected_plugin_resolution() -> Result<PluginResolution, String> {
     let cwd = std::env::current_dir()
         .map_err(|error| format!("cannot resolve plugin configuration directory: {error}"))?;
-    Ok(select_runtime_bundles_at(
+    Ok(explain_runtime_bundles_at(
         &std::env::var("DECEPTICON_PLUGINS").unwrap_or_default(),
         &cwd,
     ))
+}
+
+pub fn selected_runtime_bundles() -> Result<RuntimeBundles, String> {
+    Ok(selected_plugin_resolution()?.bundles())
 }
 
 #[cfg(test)]
@@ -160,6 +232,9 @@ mod tests {
             config: Option<String>,
             standard: bool,
             plugins: bool,
+            source: String,
+            value: Option<String>,
+            enabled: Vec<String>,
         }
         #[derive(serde::Deserialize)]
         struct Fixture {
@@ -181,15 +256,21 @@ mod tests {
                     )
                     .expect("checkout config");
                 }
-                let selected =
-                    select_runtime_bundles_at(case.env.as_deref().unwrap_or(""), checkout.path());
+                let env = case.env.as_deref().unwrap_or("");
+                let selected = select_runtime_bundles_at(env, checkout.path());
+                let resolution = explain_runtime_bundles_at(env, checkout.path());
                 let expected = RuntimeBundles {
                     standard: case.standard,
                     plugins: case.plugins,
                 };
-                (selected != expected).then(|| {
+                let expected_resolution = PluginResolution {
+                    source: case.source.clone(),
+                    value: case.value.clone(),
+                    enabled: case.enabled.clone(),
+                };
+                (selected != expected || resolution != expected_resolution).then(|| {
                     format!(
-                        "env={:?} config={:?}: expected {expected:?}, got {selected:?}",
+                        "env={:?} config={:?}: expected {expected:?} {expected_resolution:?}, got {selected:?} {resolution:?}",
                         case.env, case.config
                     )
                 })
@@ -213,6 +294,14 @@ mod tests {
                 plugins: true,
             }
         );
+        assert_eq!(
+            explain_runtime_bundles_at("", checkout.path()),
+            PluginResolution {
+                source: "pyproject".into(),
+                value: Some("plugins".into()),
+                enabled: vec!["plugins".into()],
+            }
+        );
         std::fs::write(
             checkout.path().join(".decepticon.toml"),
             "[plugins]\nenabled = ['standard']\n",
@@ -221,6 +310,14 @@ mod tests {
         assert_eq!(
             select_runtime_bundles_at("", checkout.path()),
             RuntimeBundles::default()
+        );
+        assert_eq!(
+            explain_runtime_bundles_at("", checkout.path()),
+            PluginResolution {
+                source: "local_toml".into(),
+                value: Some("standard".into()),
+                enabled: vec!["standard".into()],
+            }
         );
         assert_eq!(
             select_runtime_bundles_at("plugins", checkout.path()),

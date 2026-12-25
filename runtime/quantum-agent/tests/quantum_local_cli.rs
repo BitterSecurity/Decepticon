@@ -39,6 +39,8 @@ async fn binary_reads_the_real_quantum_operator_contract() {
     let inventory: Value = serde_json::from_slice(&inventory.stdout).unwrap();
     assert_eq!(inventory["bundles"][0]["name"], "standard");
     assert_eq!(inventory["toggle_supported"], false);
+    assert!(inventory["resolution"]["source"].as_str().is_some());
+    assert!(inventory["resolution"]["enabled"].as_array().is_some());
     server.abort();
 }
 

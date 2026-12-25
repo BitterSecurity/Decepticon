@@ -3,152 +3,295 @@
     {
       "env": "",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "default",
+      "value": null,
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "env": " ",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "default",
+      "value": null,
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "env": ",",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": ",",
+      "enabled": []
     },
     {
       "env": " , ",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": ",",
+      "enabled": []
     },
     {
       "env": "standard",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": "standard",
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "env": "plugins",
       "standard": false,
-      "plugins": true
+      "plugins": true,
+      "source": "env",
+      "value": "plugins",
+      "enabled": [
+        "plugins"
+      ]
     },
     {
       "env": "standard,plugins",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "env",
+      "value": "standard,plugins",
+      "enabled": [
+        "plugins",
+        "standard"
+      ]
     },
     {
       "env": "*",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "env",
+      "value": "*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "env": " * ",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "env",
+      "value": "*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "env": "standard,*",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "env",
+      "value": "standard,*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "env": "*,plugins",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "env",
+      "value": "*,plugins",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "env": "vendor",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": "vendor",
+      "enabled": [
+        "vendor"
+      ]
     },
     {
       "env": "standard,vendor",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": "standard,vendor",
+      "enabled": [
+        "standard",
+        "vendor"
+      ]
     },
     {
       "env": "STANDARD",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": "STANDARD",
+      "enabled": [
+        "STANDARD"
+      ]
     },
     {
       "env": ",standard,",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "env",
+      "value": ",standard,",
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "config": "[]",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "local_toml",
+      "value": "",
+      "enabled": []
     },
     {
       "config": "[\"\"]",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "local_toml",
+      "value": "",
+      "enabled": []
     },
     {
       "config": "[\"\", \"*\"]",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "config": "[\"*\"]",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "config": "\"*\"",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "config": "\" * \"",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "config": "\",\"",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "local_toml",
+      "value": ",",
+      "enabled": []
     },
     {
       "config": "\"standard\"",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "local_toml",
+      "value": "standard",
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "config": "[\"standard\", \"plugins\"]",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "standard,plugins",
+      "enabled": [
+        "plugins",
+        "standard"
+      ]
     },
     {
       "config": "[\"plugins\"]",
       "standard": false,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "plugins",
+      "enabled": [
+        "plugins"
+      ]
     },
     {
       "config": "\"standard,*\"",
       "standard": true,
-      "plugins": true
+      "plugins": true,
+      "source": "local_toml",
+      "value": "standard,*",
+      "enabled": [
+        "*"
+      ]
     },
     {
       "config": "[\" standard \"]",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "local_toml",
+      "value": "standard",
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "config": "[\"vendor\"]",
       "standard": false,
-      "plugins": false
+      "plugins": false,
+      "source": "local_toml",
+      "value": "vendor",
+      "enabled": [
+        "vendor"
+      ]
     },
     {
       "config": "1",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "default",
+      "value": null,
+      "enabled": [
+        "standard"
+      ]
     },
     {
       "config": "{}",
       "standard": true,
-      "plugins": false
+      "plugins": false,
+      "source": "default",
+      "value": null,
+      "enabled": [
+        "standard"
+      ]
     }
   ]
 }
