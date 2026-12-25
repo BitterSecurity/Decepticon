@@ -10,8 +10,15 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
+import time
+from http.client import HTTPResponse
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
+
+_RETRYABLE_HTTP_STATUS = frozenset({429, 500, 502, 503, 504})
+_DOWNLOAD_ATTEMPTS = 4
+_INITIAL_RETRY_DELAY_SECONDS = 1.0
 
 ATTACK_VERSION = "19.1"
 STIX_URL = (
@@ -39,6 +46,22 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _open_stix_url(url: str) -> HTTPResponse:
+    """Open the pinned STIX URL, retrying only transient HTTP failures."""
+    delay = _INITIAL_RETRY_DELAY_SECONDS
+    for attempt in range(1, _DOWNLOAD_ATTEMPTS + 1):
+        try:
+            return urlopen(url, timeout=30)  # noqa: S310 -- pinned HTTPS URL + hash below
+        except HTTPError as exc:
+            retryable = exc.code in _RETRYABLE_HTTP_STATUS and attempt < _DOWNLOAD_ATTEMPTS
+            if not retryable:
+                raise
+            exc.close()
+            time.sleep(delay)
+            delay *= 2
+    raise RuntimeError("STIX download retry loop exhausted without a response")
 
 
 def _validate_hash(path: Path, expected_sha256: str) -> None:
@@ -71,7 +94,7 @@ def ensure_stix_bundle(
     fd, temporary_name = tempfile.mkstemp(prefix=f".{output.name}.", dir=output.parent)
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(fd, "wb") as handle, urlopen(url, timeout=30) as response:  # noqa: S310 -- pinned HTTPS URL + hash below
+        with os.fdopen(fd, "wb") as handle, _open_stix_url(url) as response:
             while chunk := response.read(1024 * 1024):
                 handle.write(chunk)
         _validate_hash(temporary, expected_sha256)
