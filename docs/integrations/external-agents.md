@@ -84,7 +84,8 @@ A released launcher installs the version-matched skill with:
 
 ```bash
 decepticon skill install
-# Or choose one: --client claude | --client codex
+# Or choose one: --client claude | --client codex | --client opencode
+# The default (both) keeps installing for Codex and Claude Code.
 ```
 
 From a source checkout using a development launcher:

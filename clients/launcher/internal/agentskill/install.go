@@ -56,13 +56,19 @@ func destinations(client string) ([]string, error) {
 		return []string{filepath.Join(codeHome, "skills", "decepticon")}, nil
 	case "claude":
 		return []string{filepath.Join(home, ".claude", "skills", "decepticon")}, nil
+	case "opencode":
+		configHome := os.Getenv("XDG_CONFIG_HOME")
+		if configHome == "" {
+			configHome = filepath.Join(home, ".config")
+		}
+		return []string{filepath.Join(configHome, "opencode", "skills", "decepticon")}, nil
 	case "both":
 		return []string{
 			filepath.Join(codeHome, "skills", "decepticon"),
 			filepath.Join(home, ".claude", "skills", "decepticon"),
 		}, nil
 	default:
-		return nil, fmt.Errorf("client must be codex, claude, or both")
+		return nil, fmt.Errorf("client must be codex, claude, opencode, or both")
 	}
 }
 
