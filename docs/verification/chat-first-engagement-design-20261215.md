@@ -4,7 +4,7 @@ This record covers the [proposed architecture](../design/chat-first-engagement-d
 It verifies source claims and document consistency. No runtime, desktop app,
 OpenShell isolation, or Windows package was tested for this design change.
 The source checks below were first recorded on 2026-12-15. The
-[Manul and SaaS audit](../design/desktop-reference-audit-20261216.md) was
+[desktop visual baseline and SaaS audit](../design/desktop-reference-audit-20261216.md) was
 rechecked on 2026-12-17 against the same remote main commits and supplemented
 with the Security workspace screen. Present implementation status is summarized
 after the historical review.
@@ -87,11 +87,11 @@ workflow. Intake, approval, one-sandbox execution, durable result stream,
 Tauri host and the rendered Windows desktop journey remain open. In particular,
 `clients/desktop` exists in unmerged draft #1365, not in current `main`.
 
-Manul `main` remained `5cc6b036` and SaaS `main` remained `36726ffc` when
+The desktop visual baseline remained at the inspected `5cc6b036` revision and SaaS `main` remained `36726ffc` when
 rechecked. Their primary local checkouts were behind those remote commits, so
 source claims were checked from the remote `main` Git objects. SaaS remote
 `main` does contain the seven-step `packages/product-ui` creation form,
 wildcard proposal, scope-change confirmation reset and BloodHound run tab
-recorded in the linked audit. Manul's `SecurityWorkspace` status, activity and
+recorded in the linked audit. The reference `SecurityWorkspace` status, activity and
 evidence surface was added to that audit; its `SecurityChat` is a child of the
 screen, not the whole engagement UI.

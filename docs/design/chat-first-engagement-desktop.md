@@ -10,7 +10,7 @@ passes the gates below. The app is local-only; SaaS is a product and interaction
 reference, not a runtime dependency.
 
 The native boundary and interaction decisions are grounded in the
-[Manul and SaaS source audit](desktop-reference-audit-20261216.md).
+[desktop visual baseline and SaaS source audit](desktop-reference-audit-20261216.md).
 
 ## Product contract
 
