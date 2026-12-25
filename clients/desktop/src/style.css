@@ -19,10 +19,10 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   --muted: #56686b;
   --line: #27444735;
   --rail-surface: transparent;
-  --workspace-surface: #f4f1ea78;
+  --workspace-surface: #e8edf45c;
   --control-surface: #ffffff9a;
   --hover-surface: #ffffffc4;
-  --composer-surface: #f4f6f2b8;
+  --composer-surface: #ffffff38;
   --message-surface: #ffffffc2;
   --user-surface: #f4e0dddf;
   --accent: #a83649;
@@ -37,7 +37,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  background: #efe6d6;
+  background: #d5dbe4;
 }
 .desktop-companion[data-atmosphere=dusk] {
   --ink: #2a241f;
@@ -66,25 +66,41 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: #cbb79a url('./assets/backgrounds/daybreak-lake.webp') center 52% / cover no-repeat;
-  filter: saturate(.82) brightness(1.06) contrast(.98) sepia(.28);
+  background: #d5dde8;
 }
-.desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer {
+.desktop-habitat-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./assets/backgrounds/daybreak-lake.webp') center 48% / cover no-repeat;
+  filter: saturate(.54) brightness(1.22) contrast(1.02) sepia(.26);
+}
+.desktop-habitat-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #f7f9fdf0 0%, #eef3f8a0 10%, #d8e0ea12 28%, #cbb89a2e 55%, #d0bea094 100%);
+}
+.desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer::before {
   background-image: url('./assets/backgrounds/daybreak-lake.webp');
   filter: sepia(.42) saturate(1.2) brightness(.86);
 }
 .desktop-companion[data-atmosphere=night] .desktop-habitat-layer {
   background-color: #10272a;
+}
+.desktop-companion[data-atmosphere=night] .desktop-habitat-layer::before {
   background-image: url('./assets/backgrounds/midnight-lake.webp');
   filter: none;
 }
+.desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer::after,
+.desktop-companion[data-atmosphere=night] .desktop-habitat-layer::after { display: none; }
 .desktop-companion::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, #b7c4d433, #dccbb433 52%, #c4b09028);
+  background: none;
 }
 .desktop-companion[data-atmosphere=dusk]::before {
   background: linear-gradient(120deg, #c47a4a55, #e8c39a66 48%, #8a4d3a40);
@@ -267,6 +283,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   border-radius: 32px;
   background: var(--workspace-surface);
   box-shadow: 0 16px 42px #07171a28;
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 .desktop-workspace > .work-glass-underlay { position: absolute; inset: 0; pointer-events: none; opacity: .12; }
@@ -393,20 +410,21 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .composer {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--composer-surface) 70%, transparent);
-  box-shadow: 0 8px 36px -12px #07171a55;
-  backdrop-filter: blur(22px);
+  border: 1px solid #ffffff73;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #dfe4ea14, #c5ccd414);
+  box-shadow: inset 0 1px 0 #ffffffbf, inset 0 0 0 1px #ffffff2e, 0 6px 18px #1e283c1a;
+  -webkit-backdrop-filter: blur(22px) saturate(1.05);
+  backdrop-filter: blur(22px) saturate(1.05);
 }
 .composer > .work-glass-underlay { position: absolute; inset: 0; pointer-events: none; opacity: .16; }
 .composer textarea { display: block; width: 100%; min-height: 32px; max-height: 150px; position: relative; resize: none; overflow-y: auto; padding: 8px 12px 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; line-height: 1.3; }
 .composer textarea::placeholder { color: var(--muted); }
 .composer-bottom { display: flex; align-items: center; justify-content: space-between; min-height: 26px; position: relative; padding: 0 8px 6px; }
-.composer-bottom button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #c5c8c4; color: #4d5856; font-size: 15px; line-height: 1; flex: none; }
-.composer-bottom button:not(:disabled):not(.composer-plus) { background: var(--accent); color: white; }
-.composer-plus { background: var(--control-surface) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; font-size: 18px; }
-.composer-bottom button:disabled { opacity: .42; }
+.composer-bottom button { width: 24px; height: 24px; border: 1px solid #ffffff80; border-radius: 50%; background: #ffffff47; color: #4d5856; font-size: 15px; line-height: 1; flex: none; }
+.composer-bottom button:not(:disabled):not(.composer-plus) { background: var(--accent); color: white; border-color: transparent; }
+.composer-plus { background: #ffffff3d !important; color: var(--ink) !important; border: 1px solid #ffffff73 !important; font-size: 18px; }
+.composer-bottom button:disabled { opacity: .72; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--ink) 42%, transparent); }
 .error { margin: 7px 0 0; padding: 8px 10px; border-radius: 7px; background: #66212bdc; color: white; font-size: 11px; }
 .error button { margin-left: 10px; border: 0; background: transparent; color: white; text-decoration: underline; }
@@ -428,8 +446,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 @media (max-width: 1000px) { .detail-panel { position: absolute; top: 0; right: 0; bottom: 0; box-shadow: -15px 0 25px #06141655; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .desktop-habitat-layer, .desktop-companion::before, .work-glass-underlay { display: none !important; }
-  .desktop-toolbar-glass, .desktop-workspace, .composer, .detail-panel, .desktop-rail-atmosphere { backdrop-filter: none; }
+  .desktop-habitat-layer, .desktop-habitat-layer::before, .desktop-habitat-layer::after, .desktop-companion::before, .work-glass-underlay { display: none !important; }
+  .desktop-toolbar-glass, .desktop-workspace, .composer, .detail-panel, .desktop-rail-atmosphere { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .desktop-companion { --workspace-surface: #f7faf4; --composer-surface: #fbfcf6; background: #f4f8f0; }
   .desktop-companion[data-atmosphere=night] { --workspace-surface: #17272b; --composer-surface: #1a2b2e; background: #142428; }
 }
