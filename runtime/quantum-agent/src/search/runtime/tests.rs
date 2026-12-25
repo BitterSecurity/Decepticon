@@ -1372,7 +1372,16 @@ async fn seed_review_session(
         Some(NodeOut::Update(vec![
             ("plan_revision".into(), CVal::json(json!(plan_revision))),
             ("objectives".into(), CVal::json(objectives)),
-            ("plan_facts".into(), CVal::json(json!([]))),
+            (
+                "plan_facts".into(),
+                CVal::json(json!([{
+                    "id":"fact-1",
+                    "producer_id":"producer",
+                    "summary":"Service exists",
+                    "verified":true,
+                    "evidence_refs":["evidence/f1.txt"]
+                }])),
+            ),
             ("search_task_events".into(), CVal::json(events)),
         ])),
         None,

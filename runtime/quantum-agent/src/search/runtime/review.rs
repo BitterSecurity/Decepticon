@@ -323,4 +323,42 @@ mod tests {
             "search review cannot use an older OPPLAN"
         );
     }
+
+    #[test]
+    fn review_accepts_live_opplan_rows_and_keeps_original_rationale() {
+        let seeded = state(
+            1,
+            json!([{
+                "id": "OBJ-01",
+                "phase": "recon",
+                "title": "Continue recon",
+                "description": "Collect the next discriminating evidence",
+                "acceptance_criteria": ["evidence recorded"],
+                "priority": 1,
+                "status": "pending",
+                "required_fact_ids": ["fact-1"]
+            }]),
+            json!([{
+                "id": "fact-1",
+                "producer_id": "producer",
+                "summary": "Service exists",
+                "verified": true,
+                "evidence_refs": ["evidence/f1.txt"]
+            }]),
+            json!({"run-1:experiment": "OBJ-01"}),
+        );
+        let applied = apply_review_search(
+            &seeded,
+            &request(1, "  Keep surrounding spaces.  ", Some("OBJ-01")),
+        )
+        .unwrap();
+        let reviewed: SearchSession = serde_json::from_str(&applied.search_state).unwrap();
+        assert_eq!(reviewed.reviewed_plan_revision, 1);
+        assert_eq!(reviewed.reviewed_task_ids, vec!["run-1:experiment"]);
+        assert_eq!(applied.last_review, "  Keep surrounding spaces.  ");
+        assert_eq!(
+            applied.message,
+            "Search reviewed at OPPLAN revision 1. Next: OBJ-01"
+        );
+    }
 }
