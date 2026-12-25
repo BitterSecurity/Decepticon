@@ -13,7 +13,7 @@ The target architecture is recorded in [desktop stack integration](../design/des
 | [#1591](https://github.com/BitterSecurity/Decepticon/pull/1591) | Attach Tauri to an existing protected Work owner, stacked on #1576 and #1525 | Run focused Rust tests at `a1ba7075`, then measure native Windows same-home attach, service restart and owned-child exit after prerequisites land. The shared build slot stopped before compilation at the same C: floor. |
 | [#1580](https://github.com/BitterSecurity/Decepticon/pull/1580) | Save a separate unsent composer draft for each Work | The revision transaction and real-service stale-write checks passed source review. Repeat the focused local Rust test at `e981cd43` after C: reaches the shared build threshold; update the PR's verification record before merge. |
 | [#1576](https://github.com/BitterSecurity/Decepticon/pull/1576) | Protected local attach transport for one Work owner | Hosted Rust and image jobs passed. Verify local two-process attach, same-home launch race, stale endpoint replacement, and native Windows pipe ACL at `0c1a13ed`; then connect clients to the service. |
-| [#1567](https://github.com/BitterSecurity/Decepticon/pull/1567) | Manul-style native Work shell presentation, stacked on #1525 | Windows package and persisted Work reopen; browser preview and accessibility checks passed. |
+| [#1567](https://github.com/BitterSecurity/Decepticon/pull/1567) | Reference desktop native Work shell presentation, stacked on #1525 | Windows package and persisted Work reopen; browser preview and accessibility checks passed. |
 | [#1540](https://github.com/BitterSecurity/Decepticon/pull/1540) | Durable, inert execution intent stacked on #1536 | Repeat focused Rust tests at the exact head; admission still needs a complete sandbox inventory and observed effective mount. |
 | [#1537](https://github.com/BitterSecurity/Decepticon/pull/1537) | Local model settings, stacked on #1536 | Native Windows repeat save, key ACL, package, and real provider flow. |
 | [#1536](https://github.com/BitterSecurity/Decepticon/pull/1536) | Desktop RoE context compare-and-swap, stacked on #1529 | Native approval flow with #1535 and a real saved timeline. |
@@ -46,7 +46,7 @@ These PRs form a stacked branch train. Their base branches are not current `main
 
 | PR | Distinct behavior to account for | Next gate |
 | --- | --- | --- |
-| [#1464](https://github.com/BitterSecurity/Decepticon/pull/1464) | Manul-style glass workspace on the old execution stack | Compare any remaining behavior with #1567; keep old run and instrument behavior mapped separately. |
+| [#1464](https://github.com/BitterSecurity/Decepticon/pull/1464) | Reference glass workspace on the old execution stack | Compare any remaining behavior with #1567; keep old run and instrument behavior mapped separately. |
 | [#1454](https://github.com/BitterSecurity/Decepticon/pull/1454) | Saved browser frames | Port after work-scoped browser grants and run identity exist. |
 | [#1452](https://github.com/BitterSecurity/Decepticon/pull/1452) | Repeat runs | Port after durable run intent and retained findings. |
 | [#1449](https://github.com/BitterSecurity/Decepticon/pull/1449) | Browser selection at Start | Bind selection to one admitted work sandbox. |
