@@ -134,6 +134,32 @@ pub(crate) struct IntakeStatusView {
     configured: bool,
 }
 
+#[derive(Deserialize)]
+struct ExecutionIntentId {
+    id: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct ExecutionEventView {
+    sequence: u64,
+    kind: String,
+    created_at: String,
+    content: serde_json::Value,
+}
+
+#[derive(Deserialize)]
+struct ExecutionRunPage {
+    status: String,
+    events: Vec<ExecutionEventView>,
+    next_after: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct ExecutionRecordView {
+    status: Option<String>,
+    events: Vec<ExecutionEventView>,
+}
+
 impl WorkRuntime {
     pub(crate) fn new(binary: PathBuf, home: PathBuf) -> Self {
         Self {
@@ -458,16 +484,30 @@ impl WorkRuntime {
     }
 }
 
-fn work_path(id: &str, suffix: &str) -> Result<String, String> {
-    if id.len() > 128
-        || id.is_empty()
-        || !id
+fn valid_runtime_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    {
+}
+
+fn work_path(id: &str, suffix: &str) -> Result<String, String> {
+    if !valid_runtime_id(id) {
         return Err("Invalid work identifier".into());
     }
     Ok(format!("/v1/works/{id}{suffix}"))
+}
+
+fn missing_work(message: &str) -> bool {
+    message.starts_with("This work could not be found")
+}
+
+fn empty_execution_record() -> ExecutionRecordView {
+    ExecutionRecordView {
+        status: None,
+        events: Vec::new(),
+    }
 }
 
 #[tauri::command]
@@ -561,6 +601,53 @@ pub(crate) async fn work_timeline(
             None,
         )
         .await
+}
+
+#[tauri::command]
+pub(crate) async fn work_execution_record(
+    runtime: State<'_, WorkRuntime>,
+    id: String,
+) -> Result<ExecutionRecordView, String> {
+    let intent = match runtime
+        .request::<ExecutionIntentId>(
+            Method::GET,
+            &work_path(&id, "/execution-intents/current")?,
+            None,
+        )
+        .await
+    {
+        Ok(intent) if valid_runtime_id(&intent.id) => intent,
+        Ok(_) => return Err("Invalid execution intent.".into()),
+        Err(message) if missing_work(&message) => return Ok(empty_execution_record()),
+        Err(message) => return Err(message),
+    };
+    let mut events = Vec::new();
+    let mut after = 0;
+    let mut status = None;
+    loop {
+        let suffix = format!(
+            "/execution-intents/{}/quantum-run?page_size=100&after_sequence={after}",
+            intent.id
+        );
+        let page = match runtime
+            .request::<ExecutionRunPage>(Method::GET, &work_path(&id, &suffix)?, None)
+            .await
+        {
+            Ok(page) => page,
+            Err(message) if missing_work(&message) => return Ok(empty_execution_record()),
+            Err(message) => return Err(message),
+        };
+        status = Some(page.status);
+        if page.events.is_empty() {
+            break;
+        }
+        if page.next_after <= after {
+            return Err("Saved execution record did not advance.".into());
+        }
+        after = page.next_after;
+        events.extend(page.events);
+    }
+    Ok(ExecutionRecordView { status, events })
 }
 
 #[tauri::command]

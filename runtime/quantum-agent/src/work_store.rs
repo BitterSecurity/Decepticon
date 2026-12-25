@@ -49,9 +49,9 @@ pub use quantum_run::{
     StoredGraphPin,
 };
 pub(crate) use quantum_run::{
-    CancelCommitResolution, DurableGraphOutcome, DurableQuantumObservation,
-    ObservationCommitResolution, TerminalAuthority, TerminalCommitResolution, TerminalIntent,
-    ToolPhase,
+    CancelCommitResolution, DurableGraphOutcome, DurableQuantumObservation, DurableQuestion,
+    DurableQuestionOption, ObservationCommitResolution, TerminalAuthority,
+    TerminalCommitResolution, TerminalIntent, ToolPhase,
 };
 pub use quantum_saver::{
     ActiveQuantumSaver, AttestedQuantumAttempt, AttestedQuantumCheckpoint,

@@ -179,10 +179,11 @@ related intake, RoE, and execution-intent paths:
 - `POST /v1/works/{work}/execution-intents/{intent}/quantum-invocations`
 - `GET /v1/works/{work}/execution-intents/{intent}/quantum-run`
 
-A later A2 stage requires desktop execution-record events to carry the
-same content as the TUI: messages, tool calls, questions, budget, and
-status. This unit records that obligation. It does not join Work IDs to
-thread IDs and does not add `/dc/v1`.
+Desktop execution-record events carry the same content as the TUI:
+messages, tool calls, questions, budget, and status. That Work readback
+is recorded in [desktop-event-parity.md](desktop-event-parity.md). This
+unit records the LangGraph-compatible obligation. It does not join Work
+IDs to thread IDs and does not add `/dc/v1`.
 
 ## Known compatibility gaps
 
@@ -209,7 +210,9 @@ After this LangGraph-compatible freeze, later A2 units may introduce
 `/dc/v1` in stages and align desktop execution-record events with the
 TUI. The first `/dc/v1` resource contract is
 [dc-v1-contract.md](dc-v1-contract.md). The Quantum preview `/dc/v1`
-server stages are [dc-v1-server.md](dc-v1-server.md). This freeze still
+server stages are [dc-v1-server.md](dc-v1-server.md). Desktop Work
+execution-record parity is
+[desktop-event-parity.md](desktop-event-parity.md). This freeze still
 does not add a default-path `/dc/v1` server.
 
 ## What this unit does not do

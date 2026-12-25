@@ -14,6 +14,8 @@ The first A2 `/dc/v1` resource contract is
 The first A2 `/dc/v1` server stage, including remaining prepare, start,
 message, cancel, and live stream operations, is
 [docs/architecture/dc-v1-server.md](docs/architecture/dc-v1-server.md).
+Desktop Work execution-record event parity with the TUI is
+[docs/architecture/desktop-event-parity.md](docs/architecture/desktop-event-parity.md).
 
 ## Goal and termination conditions
 

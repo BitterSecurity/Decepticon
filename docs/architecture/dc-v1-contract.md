@@ -131,11 +131,12 @@ LangGraph-compatible stream events that produce that content remain
 `ask_user_question` may arrive as a custom event or as an `updates`
 interrupt payload.
 
-Desktop intake turns currently expose `user_content`,
-`assistant_content`, and `state` only. They do not yet carry tool calls,
-questions, or budget. Closing that gap is a later A2 unit. This stage
-records the required Event content. It does not change the desktop
-renderer or `work_server`.
+Desktop intake turns expose `user_content`, `assistant_content`, and
+`state`. Desktop Work execution-record events that carry tool calls,
+questions, budget, and status are recorded in
+[desktop-event-parity.md](desktop-event-parity.md). This contract stage
+records the required Event content. It does not itself change the
+desktop renderer or `work_server`.
 
 Quantum preview execution records already use attempt lifecycle kinds
 such as `attempt_claimed`, `attempt_dispatched`, `attempt_completed`,

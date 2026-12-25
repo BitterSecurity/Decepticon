@@ -452,9 +452,12 @@ mod tests {
     use chrono::{Duration as ChronoDuration, Utc};
     use futures::future::{BoxFuture, FutureExt};
     use quantum_agent_harness::{
-        prelude::{BackendRef, ChatModel, Fail, Graph, ModelInfo, StateBackend},
+        prelude::{
+            BackendRef, ChatModel, CompileOpts, Fail, GenericFakeChatModel, Graph, ModelInfo,
+            NodeCtx, NodeOut, Reducer, START, StateBackend, StateGraph, node_fn,
+        },
         quantum_agent::checkpoint::value::BoxFut,
-        quantum_agent_llm::chat_model::ModelRequest,
+        quantum_agent_llm::{chat_model::ModelRequest, tool::tool_fn},
     };
     use serde_json::{Value, json};
     use sha2::{Digest, Sha256};
@@ -487,7 +490,14 @@ mod tests {
     impl ChatModel for CountingModel {
         fn invoke(&self, _request: ModelRequest) -> BoxFut<std::result::Result<Value, Fail>> {
             self.0.fetch_add(1, Ordering::SeqCst);
-            async { Ok(json!("ready")) }.boxed()
+            async {
+                Ok(quantum_agent_harness::prelude::messages::ai(
+                    "ready",
+                    None,
+                    &[],
+                ))
+            }
+            .boxed()
         }
     }
 
@@ -688,9 +698,18 @@ mod tests {
             GraphObservationPolicy::RuntimeEventsOnly,
         )
         .unwrap();
+        runtime_with_graph(fixture, keys, Arc::new(graph), resolve_calls)
+    }
+
+    fn runtime_with_graph(
+        fixture: &Fixture,
+        keys: Vec<WorkRuntimeKey>,
+        graph: Arc<Graph>,
+        resolve_calls: Arc<AtomicUsize>,
+    ) -> Arc<WorkQuantumRuntime> {
         let backend = Arc::new(ScriptedRuntimeBackend {
             keys: Mutex::new(keys.into()),
-            graph: Arc::new(graph),
+            graph,
             resolve_calls,
         });
         let invoker = QuantumInvoker::new(
@@ -815,7 +834,206 @@ mod tests {
                 .as_array()
                 .is_some_and(|events| !events.is_empty())
         );
+        let events = readback["events"].as_array().expect("events");
+        assert!(
+            events
+                .iter()
+                .any(|event| event["content"]["type"] == "ai_message"
+                    && event["content"]["content"] == "ready"),
+            "{readback}"
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| event["content"]["type"] == "status"
+                    && event["content"]["status"] == "completed"),
+            "{readback}"
+        );
         assert!(!fixture._home.path().join("workspace/events.jsonl").exists());
+    }
+
+    async fn read_run(router: Router, fixture: &Fixture) -> Value {
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri(format!(
+                        "/v1/works/{}/execution-intents/{}/quantum-run?page_size=100",
+                        fixture.work_id.as_str(),
+                        fixture.intent_id
+                    ))
+                    .header("x-decepticon-work-auth", "42".repeat(32))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        serde_json::from_slice(&to_bytes(response.into_body(), 1_048_576).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn quantum_run_readback_carries_tool_question_and_budget_content() {
+        let fixture = fixture().await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let model = GenericFakeChatModel::new([
+            quantum_agent_harness::prelude::messages::ai(
+                "",
+                None,
+                &[quantum_agent_harness::prelude::messages::ToolCall::new(
+                    "read_file",
+                    json!({}),
+                    "call-1",
+                )],
+            ),
+            quantum_agent_harness::prelude::messages::ai("tool finished", None, &[]),
+        ]);
+        let graph = build_agent_with_kg_observed(
+            AgentBuild {
+                model: Arc::new(model),
+                role: "decepticon".into(),
+                system_prompt: "Tool content test".into(),
+                backend: Arc::new(StateBackend) as BackendRef,
+                subagents: vec![],
+                tools: vec![
+                    tool_fn(
+                        "read_file",
+                        "Read a file for testing.",
+                        json!({"type":"object","properties":{}}),
+                        {
+                            let calls = calls.clone();
+                            move |_, _| {
+                                let calls = calls.clone();
+                                async move {
+                                    calls.fetch_add(1, Ordering::SeqCst);
+                                    Ok::<_, Fail>("scope file")
+                                }
+                            }
+                        },
+                    )
+                    .into_ref(),
+                ],
+                model_info: ModelInfo::default(),
+                step_budget: None,
+                budget: None,
+                sandbox_notification: None,
+                model_override: None,
+                run_controls: None,
+            },
+            None,
+            GraphObservationPolicy::RuntimeEventsOnly,
+        )
+        .unwrap();
+        let quantum = runtime_with_graph(
+            &fixture,
+            vec![fixture.key.clone(), fixture.key.clone()],
+            Arc::new(graph),
+            Arc::new(AtomicUsize::new(0)),
+        );
+        let router = router_with_execution_runtime(
+            fixture.store.clone(),
+            SECRET,
+            WorkExecutionRuntime::default().with_quantum_runtime(quantum),
+        );
+        let (status, started) = json(
+            router.clone(),
+            post(
+                &invocation_uri(&fixture),
+                json!({"request_id":"00000000-0000-4000-8000-000000000122","operation":"start"}),
+                true,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let id = QuantumRunId::from_str(started["run_id"].as_str().unwrap()).unwrap();
+        terminal(&fixture.store, &id).await;
+        let readback = read_run(router, &fixture).await;
+        let events = readback["events"].as_array().unwrap();
+        assert!(
+            events
+                .iter()
+                .any(|event| event["content"]["type"] == "tool_result"
+                    && event["content"]["content"] == "scope file"),
+            "{readback}"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        let paused = self::fixture().await;
+        let mut graph = StateGraph::new([("answer", Reducer::Last)]);
+        graph
+            .add_node(
+                "pause",
+                node_fn(|_, context: NodeCtx| async move {
+                    context.write(json!({
+                        "type": "budget_usage",
+                        "spent_usd": 0.35,
+                        "cap_usd": 0.5,
+                        "used_pct": 70.0
+                    }));
+                    context.interrupt(json!({
+                        "type": "ask_user_question",
+                        "id": "ask-1",
+                        "question": "Choose the engagement mode",
+                        "header": "Mode",
+                        "options": [{"label": "Internal", "description": "Internal only"}],
+                        "multi_select": false,
+                        "allow_other": true
+                    }))?;
+                    Ok(NodeOut::Value(json!({"answer": "ok"})))
+                }),
+            )
+            .unwrap();
+        graph.add_edge(START, "pause").unwrap();
+        let quantum = runtime_with_graph(
+            &paused,
+            vec![paused.key.clone(), paused.key.clone()],
+            Arc::new(graph.compile(CompileOpts::default()).unwrap()),
+            Arc::new(AtomicUsize::new(0)),
+        );
+        let router = router_with_execution_runtime(
+            paused.store.clone(),
+            SECRET,
+            WorkExecutionRuntime::default().with_quantum_runtime(quantum),
+        );
+        let (status, started) = json(
+            router.clone(),
+            post(
+                &invocation_uri(&paused),
+                json!({"request_id":"00000000-0000-4000-8000-000000000123","operation":"start"}),
+                true,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let id = QuantumRunId::from_str(started["run_id"].as_str().unwrap()).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if paused.store.quantum_run(&id).await.unwrap().unwrap().state
+                    == QuantumRunState::Paused
+                {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        let readback = read_run(router, &paused).await;
+        let events = readback["events"].as_array().unwrap();
+        assert_eq!(readback["status"], "paused");
+        assert!(
+            events
+                .iter()
+                .any(|event| event["content"]["type"] == "budget"
+                    && event["content"]["used_pct"] == "70"),
+            "{readback}"
+        );
+        assert!(
+            events.iter().any(|event| {
+                event["content"]["type"] == "ask_user_question"
+                    && event["content"]["questions"][0]["question"] == "Choose the engagement mode"
+            }),
+            "{readback}"
+        );
     }
 
     #[tokio::test]

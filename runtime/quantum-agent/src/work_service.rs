@@ -28,11 +28,13 @@ use crate::work_quantum::{
 };
 use crate::work_store::{
     ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
-    IntakeTurn, PinnedSandboxImage, ProcessInstanceId, QuantumEventKind, QuantumRunState,
-    RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict, RuntimeMissing,
-    SandboxReconciliation, SandboxReconciliationClaimOutcome, SandboxReconciliationState,
-    ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore, WorkStoreError,
+    IntakeTurn, PinnedSandboxImage, ProcessInstanceId, QuantumEvent, QuantumEventKind,
+    QuantumRunState, RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict,
+    RuntimeMissing, SandboxReconciliation, SandboxReconciliationClaimOutcome,
+    SandboxReconciliationState, ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore,
+    WorkStoreError,
 };
+use serde_json::{Value, json};
 
 const HEADER: &str = "x-decepticon-work-auth";
 // JSON may encode every message byte and all 128 request-ID bytes as six-byte escapes.
@@ -407,10 +409,11 @@ struct WorkQuantumInvocationView {
 }
 
 #[derive(Serialize)]
-struct RedactedQuantumEventView {
+struct WorkQuantumEventView {
     sequence: u64,
     kind: &'static str,
     created_at: String,
+    content: Value,
 }
 
 #[derive(Serialize)]
@@ -418,7 +421,7 @@ struct WorkQuantumRunView {
     run_id: String,
     revision: u64,
     status: &'static str,
-    events: Vec<RedactedQuantumEventView>,
+    events: Vec<WorkQuantumEventView>,
     next_after: u64,
 }
 
@@ -1014,6 +1017,54 @@ fn durable_run_status(status: QuantumRunState) -> &'static str {
     }
 }
 
+fn execution_content(event: &QuantumEvent) -> Value {
+    match event.kind {
+        QuantumEventKind::Observation => observation_content(&event.payload),
+        QuantumEventKind::EventBudgetExhausted => json!({"type": "budget", "exhausted": true}),
+        kind => json!({"type": "status", "status": redacted_event_kind(kind)}),
+    }
+}
+
+fn observation_content(payload: &Value) -> Value {
+    let kind = payload.get("kind").and_then(Value::as_str).unwrap_or("");
+    let body = payload.get("body").cloned().unwrap_or(Value::Null);
+    match kind {
+        "assistant_text" => json!({
+            "type": "ai_message",
+            "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+            "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+        }),
+        "tool_lifecycle" => {
+            let tool_name = body.get("tool_name").and_then(Value::as_str);
+            let bash = matches!(tool_name, Some("execute" | "bash" | "bash_output"));
+            json!({
+                "type": if bash { "bash_result" } else { "tool_result" },
+                "tool_name": tool_name,
+                "phase": body.get("phase").and_then(Value::as_str).unwrap_or(""),
+                "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+                "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+            })
+        }
+        "interrupted" => json!({
+            "type": "ask_user_question",
+            "count": body.get("count").and_then(Value::as_u64).unwrap_or(0),
+            "questions": body.get("questions").cloned().unwrap_or_else(|| json!([])),
+        }),
+        "budget" => json!({
+            "type": "budget",
+            "kind": body.get("type").and_then(Value::as_str).unwrap_or("budget_usage"),
+            "spent_usd": body.get("spent_usd").cloned().unwrap_or(Value::Null),
+            "cap_usd": body.get("cap_usd").cloned().unwrap_or(Value::Null),
+            "used_pct": body.get("used_pct").cloned().unwrap_or(Value::Null),
+        }),
+        "graph_stopped" => json!({
+            "type": "status",
+            "status": body.get("outcome").and_then(Value::as_str).unwrap_or("stopped"),
+        }),
+        _ => json!({"type": "status", "status": "observation"}),
+    }
+}
+
 fn redacted_event_kind(kind: QuantumEventKind) -> &'static str {
     match kind {
         QuantumEventKind::AttemptClaimed => "attempt_claimed",
@@ -1091,10 +1142,11 @@ async fn quantum_run_readback(
         events: events
             .events
             .into_iter()
-            .map(|event| RedactedQuantumEventView {
+            .map(|event| WorkQuantumEventView {
                 sequence: event.sequence,
                 kind: redacted_event_kind(event.kind),
-                created_at: event.created_at,
+                created_at: event.created_at.clone(),
+                content: execution_content(&event),
             })
             .collect(),
         next_after: events.next_after,
