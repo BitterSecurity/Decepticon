@@ -155,10 +155,9 @@ def test_stride_skill_writes_threat_model_into_conops() -> None:
     """
     from pathlib import Path
 
-    from decepticon_core.types.engagement import CONOPS, ThreatActor
-
     from decepticon.skill_audit.frontmatter import parse_frontmatter
     from decepticon.tools.skills_registry import iter_skill_records
+    from decepticon_core.types.engagement import CONOPS, ThreatActor
 
     skills_root = Path(__file__).resolve().parents[3] / "decepticon" / "skills"
     record = next(r for r in iter_skill_records(skills_root) if r.slug == "stride-threat-model")
