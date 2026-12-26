@@ -1,0 +1,1562 @@
+{
+ "specs": {
+  "fuzz_classify": {
+   "description": "Classify a source tree and recommend a fuzzer engine.\n\nReturns the best-guess language, the default fuzz engine for it, and\nup to 20 candidate entry functions (files matching main/parse/decode/\ndeserialize/handle/fuzz).\n\nArgs:\n    root: Absolute path to the source root (repo checkout or tarball\n        extraction dir).",
+   "properties": {
+    "root": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "root"
+   ]
+  },
+  "fuzz_record_crash": {
+   "description": "Parse an ASan/UBSan log, extract the crash, and persist it as a vuln.\n\nWHEN TO USE: Immediately after a fuzzer reports a crash. Paste the\nlast ~1K lines of sanitizer output as ``log``. The parser extracts\nthe crash kind (heap-buffer-overflow, double-free, etc.), severity,\nfile:line, and the first 15 stack frames, then writes a Vulnerability\n+ CodeLocation pair into the graph.\n\nArgs:\n    log: Raw sanitizer output from the fuzzer run.\n    engine: Fuzzer engine that produced the crash.\n\nReturns:\n    JSON record of the parsed crash or an error if no crash signature\n    was recognised.",
+   "properties": {
+    "log": {
+     "type": "string"
+    },
+    "engine": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "log",
+    "engine"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "fuzz_classify",
+   "name": "cargo project",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "Cargo.toml": "",
+    "src/main.rs": "",
+    "src/lib.rs": "",
+    "tests/fuzz_parse.rs": "",
+    "README": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"rust\",\n  \"engine\": \"cargo-fuzz\",\n  \"entry_candidates\": [\n    \"<workspace>/src/main.rs\",\n    \"<workspace>/tests/fuzz_parse.rs\"\n  ],\n  \"notes\": [\n    \"source counts: {'rust': 3}\"\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "missing root",
+   "args": {
+    "root": "<workspace>/none/../gone/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>/gone/x\",\n  \"language\": null,\n  \"engine\": null,\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "root is a file",
+   "args": {
+    "root": "<workspace>/a.py"
+   },
+   "files": {
+    "a.py": ""
+   },
+   "expected": {
+    "raises": "NotADirectoryError",
+    "message": "[Errno 20] Not a directory: '<workspace>/a.py'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "empty directory",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": null,\n  \"engine\": null,\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "by extension, first seen wins a tie",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "Decoder.PY": "",
+    "sub/x.go": "",
+    "sub/deep/HANDLEr.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"python\",\n  \"engine\": \"atheris\",\n  \"entry_candidates\": [\n    \"<workspace>/Decoder.PY\",\n    \"<workspace>/sub/deep/HANDLEr.txt\"\n  ],\n  \"notes\": [\n    \"source counts: {'python': 1, 'go': 1}\"\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "by extension, most common",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "a.py": "",
+    "sub/x.go": "",
+    "sub/deep/y.go": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"go\",\n  \"engine\": \"go-fuzz\",\n  \"entry_candidates\": [],\n  \"notes\": [\n    \"source counts: {'python': 1, 'go': 2}\"\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "no known language",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "notes.txt": "",
+    "main.": "",
+    ".main": "",
+    "..py": "",
+    "x.main": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"python\",\n  \"engine\": \"atheris\",\n  \"entry_candidates\": [\n    \"<workspace>/.main\",\n    \"<workspace>/main.\"\n  ],\n  \"notes\": [\n    \"source counts: {'python': 1}\"\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "build file order",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "package.json": "",
+    "go.mod": "",
+    "Makefile": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"go\",\n  \"engine\": \"go-fuzz\",\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "marker build.gradle.kts",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "build.gradle.kts": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"java\",\n  \"engine\": \"jazzer\",\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "marker pyproject.toml",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "pyproject.toml": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"python\",\n  \"engine\": \"atheris\",\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "marker package.json",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "package.json": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"javascript\",\n  \"engine\": \"jazzer\",\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "marker meson.build",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "meson.build": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"c_cpp\",\n  \"engine\": \"libfuzzer\",\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "marker only below the root",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "sub/Cargo.toml": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": null,\n  \"engine\": null,\n  \"entry_candidates\": [],\n  \"notes\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "at most twenty entries",
+   "args": {
+    "root": "<workspace>"
+   },
+   "files": {
+    "d/parse0.js": "",
+    "d/parse1.js": "",
+    "d/parse2.js": "",
+    "d/parse3.js": "",
+    "d/parse4.js": "",
+    "d/parse5.js": "",
+    "d/parse6.js": "",
+    "d/parse7.js": "",
+    "d/parse8.js": "",
+    "d/parse9.js": "",
+    "d/parse10.js": "",
+    "d/parse11.js": "",
+    "d/parse12.js": "",
+    "d/parse13.js": "",
+    "d/parse14.js": "",
+    "d/parse15.js": "",
+    "d/parse16.js": "",
+    "d/parse17.js": "",
+    "d/parse18.js": "",
+    "d/parse19.js": "",
+    "d/parse20.js": "",
+    "d/parse21.js": "",
+    "d/parse22.js": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>\",\n  \"language\": \"javascript\",\n  \"engine\": \"jazzer\",\n  \"entry_candidates\": [\n    \"<workspace>/d/parse0.js\",\n    \"<workspace>/d/parse1.js\",\n    \"<workspace>/d/parse10.js\",\n    \"<workspace>/d/parse11.js\",\n    \"<workspace>/d/parse12.js\",\n    \"<workspace>/d/parse13.js\",\n    \"<workspace>/d/parse14.js\",\n    \"<workspace>/d/parse15.js\",\n    \"<workspace>/d/parse16.js\",\n    \"<workspace>/d/parse17.js\",\n    \"<workspace>/d/parse18.js\",\n    \"<workspace>/d/parse19.js\",\n    \"<workspace>/d/parse2.js\",\n    \"<workspace>/d/parse20.js\",\n    \"<workspace>/d/parse21.js\",\n    \"<workspace>/d/parse22.js\",\n    \"<workspace>/d/parse3.js\",\n    \"<workspace>/d/parse4.js\",\n    \"<workspace>/d/parse5.js\",\n    \"<workspace>/d/parse6.js\"\n  ],\n  \"notes\": [\n    \"source counts: {'javascript': 23}\"\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "path with dots",
+   "args": {
+    "root": "<workspace>/sub/../sub/."
+   },
+   "files": {
+    "sub/fuzz.c": "",
+    "sub/x.d/main.h": ""
+   },
+   "expected": {
+    "reply": "{\n  \"root\": \"<workspace>/sub\",\n  \"language\": \"c_cpp\",\n  \"engine\": \"libfuzzer\",\n  \"entry_candidates\": [\n    \"<workspace>/sub/fuzz.c\",\n    \"<workspace>/sub/x.d/main.h\"\n  ],\n  \"notes\": [\n    \"source counts: {'c_cpp': 2}\"\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_classify",
+   "name": "no root",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for fuzz_classify\nroot\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan heap-buffer-overflow",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: heap-buffer-overflow éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"ecfc0848666d4af4\",\n  \"severity\": \"critical\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"heap-buffer-overflow\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::heap-buffer-overflow",
+         "label": "[ASan:heap-buffer-overflow] SUMMARY: AddressSanitizer: heap-buffer-overflow éééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "critical",
+          "sanitizer": "ASan",
+          "crash_kind": "heap-buffer-overflow",
+          "summary": "SUMMARY: AddressSanitizer: heap-buffer-overflow éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "ecfc0848666d4af4"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "ecfc0848666d4af4",
+       "dst": "b557965e583c2d69",
+       "edge_key": "472b9d9ba7cac389",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan Heap-Use-After-Free",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: Heap-Use-After-Free on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: Heap-Use-After-Free éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"c92026da6f69e04d\",\n  \"severity\": \"critical\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"heap-use-after-free\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::heap-use-after-free",
+         "label": "[ASan:heap-use-after-free] SUMMARY: AddressSanitizer: Heap-Use-After-Free ééééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "critical",
+          "sanitizer": "ASan",
+          "crash_kind": "heap-use-after-free",
+          "summary": "SUMMARY: AddressSanitizer: Heap-Use-After-Free éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "c92026da6f69e04d"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "c92026da6f69e04d",
+       "dst": "b557965e583c2d69",
+       "edge_key": "6c6bcd89bcedfe2e",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan stack-buffer-overflow",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: stack-buffer-overflow éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"cd0c84f8f4ed613d\",\n  \"severity\": \"critical\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"stack-buffer-overflow\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::stack-buffer-overflow",
+         "label": "[ASan:stack-buffer-overflow] SUMMARY: AddressSanitizer: stack-buffer-overflow ééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "critical",
+          "sanitizer": "ASan",
+          "crash_kind": "stack-buffer-overflow",
+          "summary": "SUMMARY: AddressSanitizer: stack-buffer-overflow éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "cd0c84f8f4ed613d"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "cd0c84f8f4ed613d",
+       "dst": "b557965e583c2d69",
+       "edge_key": "7dc26c682702149f",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan double-free",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: double-free on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: double-free éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"3f1c6c70c4c00526\",\n  \"severity\": \"high\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"double-free\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::double-free",
+         "label": "[ASan:double-free] SUMMARY: AddressSanitizer: double-free ééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "high",
+          "sanitizer": "ASan",
+          "crash_kind": "double-free",
+          "summary": "SUMMARY: AddressSanitizer: double-free éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "3f1c6c70c4c00526"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "3f1c6c70c4c00526",
+       "dst": "b557965e583c2d69",
+       "edge_key": "953c6fc24bcb0706",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan negative-size-param",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: negative-size-param on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: negative-size-param éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"f728ec02661331e4\",\n  \"severity\": \"high\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"negative-size-param\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::negative-size-param",
+         "label": "[ASan:negative-size-param] SUMMARY: AddressSanitizer: negative-size-param ééééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "high",
+          "sanitizer": "ASan",
+          "crash_kind": "negative-size-param",
+          "summary": "SUMMARY: AddressSanitizer: negative-size-param éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "f728ec02661331e4"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "f728ec02661331e4",
+       "dst": "b557965e583c2d69",
+       "edge_key": "032cc9c14b06f03e",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan signed-integer-overflow",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: signed-integer-overflow on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: signed-integer-overflow éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"d5829c38ab7c183b\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"signed-integer-overflow\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::signed-integer-overflow",
+         "label": "[ASan:signed-integer-overflow] SUMMARY: AddressSanitizer: signed-integer-overflow ééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "ASan",
+          "crash_kind": "signed-integer-overflow",
+          "summary": "SUMMARY: AddressSanitizer: signed-integer-overflow éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "d5829c38ab7c183b"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "d5829c38ab7c183b",
+       "dst": "b557965e583c2d69",
+       "edge_key": "42275105e33f62ec",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan null-pointer-dereference",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: null-pointer-dereference on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: null-pointer-dereference éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"ac7064a1953a4f1c\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"null-pointer-dereference\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::null-pointer-dereference",
+         "label": "[ASan:null-pointer-dereference] SUMMARY: AddressSanitizer: null-pointer-dereference éééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "ASan",
+          "crash_kind": "null-pointer-dereference",
+          "summary": "SUMMARY: AddressSanitizer: null-pointer-dereference éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "ac7064a1953a4f1c"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "ac7064a1953a4f1c",
+       "dst": "b557965e583c2d69",
+       "edge_key": "8a6ec4c8c38668c2",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan SEGV",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: SEGV on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: SEGV éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"b8264740121c0e18\",\n  \"severity\": \"high\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"segv\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::segv",
+         "label": "[ASan:segv] SUMMARY: AddressSanitizer: SEGV éééééééééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "high",
+          "sanitizer": "ASan",
+          "crash_kind": "segv",
+          "summary": "SUMMARY: AddressSanitizer: SEGV éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "b8264740121c0e18"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "b8264740121c0e18",
+       "dst": "b557965e583c2d69",
+       "edge_key": "712c7df2f9d797ca",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan undefined-behaviour",
+   "args": {
+    "log": "==1==ERROR: AddressSanitizer: undefined-behaviour on address 0x1\n    #0 0x4f0 in frame0 /src/lib/par-se.c:42:7 \n    #1 0x4f1 in frame1 /src/lib/par-se.c:43:7 \n    #2 0x4f2 in frame2 /src/lib/par-se.c:44:7 \n    #3 0x4f3 in frame3 /src/lib/par-se.c:45:7 \n    #4 0x4f4 in frame4 /src/lib/par-se.c:46:7 \n    #5 0x4f5 in frame5 /src/lib/par-se.c:47:7 \n    #6 0x4f6 in frame6 /src/lib/par-se.c:48:7 \n    #7 0x4f7 in frame7 /src/lib/par-se.c:49:7 \n    #8 0x4f8 in frame8 /src/lib/par-se.c:50:7 \n    #9 0x4f9 in frame9 /src/lib/par-se.c:51:7 \n    #10 0x4fa in frame10 /src/lib/par-se.c:52:7 \n    #11 0x4fb in frame11 /src/lib/par-se.c:53:7 \n    #12 0x4fc in frame12 /src/lib/par-se.c:54:7 \n    #13 0x4fd in frame13 /src/lib/par-se.c:55:7 \n    #14 0x4fe in frame14 /src/lib/par-se.c:56:7 \n    #15 0x4ff in frame15 /src/lib/par-se.c:57:7 \n    #16 0x4f10 in frame16 /src/lib/par-se.c:58:7 \n\nSUMMARY: AddressSanitizer: undefined-behaviour éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nmore\n",
+    "engine": "libfuzzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"6993e7fe8f4bf6b5\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"undefined-behaviour\",\n  \"file\": \"/src/lib/par-se.c\",\n  \"line\": 42,\n  \"stack_depth\": 15\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::libfuzzer::/src/lib/par-se.c::42::undefined-behaviour",
+         "label": "[ASan:undefined-behaviour] SUMMARY: AddressSanitizer: undefined-behaviour ééééééééééééééééééééééééééééééééé",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "ASan",
+          "crash_kind": "undefined-behaviour",
+          "summary": "SUMMARY: AddressSanitizer: undefined-behaviour éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "stack": [
+           "frame0 /src/lib/par-se.c:42:7",
+           "frame1 /src/lib/par-se.c:43:7",
+           "frame2 /src/lib/par-se.c:44:7",
+           "frame3 /src/lib/par-se.c:45:7",
+           "frame4 /src/lib/par-se.c:46:7",
+           "frame5 /src/lib/par-se.c:47:7",
+           "frame6 /src/lib/par-se.c:48:7",
+           "frame7 /src/lib/par-se.c:49:7",
+           "frame8 /src/lib/par-se.c:50:7",
+           "frame9 /src/lib/par-se.c:51:7",
+           "frame10 /src/lib/par-se.c:52:7",
+           "frame11 /src/lib/par-se.c:53:7",
+           "frame12 /src/lib/par-se.c:54:7",
+           "frame13 /src/lib/par-se.c:55:7",
+           "frame14 /src/lib/par-se.c:56:7"
+          ],
+          "engine": "libfuzzer",
+          "source": "fuzzer",
+          "_legacy_id": "6993e7fe8f4bf6b5"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "/src/lib/par-se.c::42",
+         "label": "/src/lib/par-se.c:42",
+         "props": {
+          "file": "/src/lib/par-se.c",
+          "start_line": 42,
+          "_legacy_id": "b557965e583c2d69"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "6993e7fe8f4bf6b5",
+       "dst": "b557965e583c2d69",
+       "edge_key": "731dd73d5dd2b433",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan without a summary",
+   "args": {
+    "log": "AddressSanitizer: SEGV\nfoo",
+    "engine": "afl++"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"no ASan/UBSan signature found in log\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "ubsan",
+   "args": {
+    "log": "a.cpp:3:5: runtime error: signed integer overflow\r\n #0 0x1 in f",
+    "engine": "afl++"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"678d408de884f924\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"UBSan\",\n  \"kind\": \"undefined-behaviour\",\n  \"file\": \"a.cpp\",\n  \"line\": 3,\n  \"stack_depth\": 1\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::afl++::a.cpp::3::undefined-behaviour",
+         "label": "[UBSan:undefined-behaviour] signed integer overflow\r",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "UBSan",
+          "crash_kind": "undefined-behaviour",
+          "summary": "signed integer overflow\r",
+          "stack": [
+           "f"
+          ],
+          "engine": "afl++",
+          "source": "fuzzer",
+          "_legacy_id": "678d408de884f924"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "a.cpp::3",
+         "label": "a.cpp:3",
+         "props": {
+          "file": "a.cpp",
+          "start_line": 3,
+          "_legacy_id": "21a0d31dd9c24fac"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "678d408de884f924",
+       "dst": "21a0d31dd9c24fac",
+       "edge_key": "271a5f2ab33ca77c",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "ubsan without a place",
+   "args": {
+    "log": "runtime error:  x",
+    "engine": "honggfuzz"
+   },
+   "files": {},
+   "engagement": "acme",
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"b8603c56faa2822d\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"UBSan\",\n  \"kind\": \"undefined-behaviour\",\n  \"file\": null,\n  \"line\": null,\n  \"stack_depth\": 0\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::honggfuzz::None::None::undefined-behaviour",
+         "label": "[UBSan:undefined-behaviour] x",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "UBSan",
+          "crash_kind": "undefined-behaviour",
+          "summary": "x",
+          "stack": [],
+          "engine": "honggfuzz",
+          "source": "fuzzer",
+          "_legacy_id": "b8603c56faa2822d"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "acme"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "line zero",
+   "args": {
+    "log": "x.py:000: runtime error: y",
+    "engine": "atheris"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"8d3194d4770cc731\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"UBSan\",\n  \"kind\": \"undefined-behaviour\",\n  \"file\": \"x.py\",\n  \"line\": 0,\n  \"stack_depth\": 0\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::atheris::x.py::0::undefined-behaviour",
+         "label": "[UBSan:undefined-behaviour] y",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "UBSan",
+          "crash_kind": "undefined-behaviour",
+          "summary": "y",
+          "stack": [],
+          "engine": "atheris",
+          "source": "fuzzer",
+          "_legacy_id": "8d3194d4770cc731"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "x.py::0",
+         "label": "x.py",
+         "props": {
+          "file": "x.py",
+          "start_line": 0,
+          "_legacy_id": "f2c8e496945a0d9e"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "8d3194d4770cc731",
+       "dst": "f2c8e496945a0d9e",
+       "edge_key": "2ff8ca89ff51b7de",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "line beyond 64 bits",
+   "args": {
+    "log": "x.rs:123456789012345678901234567890 runtime error: y",
+    "engine": "cargo-fuzz"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"010e524cc9809a39\",\n  \"severity\": \"medium\",\n  \"sanitizer\": \"UBSan\",\n  \"kind\": \"undefined-behaviour\",\n  \"file\": \"x.rs\",\n  \"line\": 123456789012345678901234567890,\n  \"stack_depth\": 0\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::cargo-fuzz::x.rs::123456789012345678901234567890::undefined-behaviour",
+         "label": "[UBSan:undefined-behaviour] y",
+         "props": {
+          "severity": "medium",
+          "sanitizer": "UBSan",
+          "crash_kind": "undefined-behaviour",
+          "summary": "y",
+          "stack": [],
+          "engine": "cargo-fuzz",
+          "source": "fuzzer",
+          "_legacy_id": "010e524cc9809a39"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "x.rs::123456789012345678901234567890",
+         "label": "x.rs:123456789012345678901234567890",
+         "props": {
+          "file": "x.rs",
+          "start_line": 123456789012345678901234567890,
+          "_legacy_id": "685fa75a171023a6"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      }
+     ],
+     "edges": [
+      {
+       "src": "010e524cc9809a39",
+       "dst": "685fa75a171023a6",
+       "edge_key": "fb93204e1ad7fce6",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "asan summary with other line ends",
+   "args": {
+    "log": "AddressSanitizer:\n k-1 x\nSUMMARY: a b",
+    "engine": "jazzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"vuln_id\": \"10fd368de55429d7\",\n  \"severity\": \"high\",\n  \"sanitizer\": \"ASan\",\n  \"kind\": \"k-1\",\n  \"file\": null,\n  \"line\": null,\n  \"stack_depth\": 0\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "crash::jazzer::None::None::k-1",
+         "label": "[ASan:k-1] SUMMARY: a",
+         "props": {
+          "severity": "high",
+          "sanitizer": "ASan",
+          "crash_kind": "k-1",
+          "summary": "SUMMARY: a",
+          "stack": [],
+          "engine": "jazzer",
+          "source": "fuzzer",
+          "_legacy_id": "10fd368de55429d7"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "no signature",
+   "args": {
+    "log": "all good",
+    "engine": "jazzer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"no ASan/UBSan signature found in log\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "unknown engine",
+   "args": {
+    "log": "runtime error: x",
+    "engine": "x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"unknown engine: x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "backend not configured",
+   "args": {
+    "log": "runtime error: x",
+    "engine": "jazzer"
+   },
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "raises": "KGStoreConfigError",
+    "message": "KGStore missing required env vars: DECEPTICON_NEO4J_URI",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "fuzz_record_crash",
+   "name": "no log",
+   "args": {
+    "engine": "jazzer"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for fuzz_record_crash\nlog\n  Field required [type=missing, input_value={'engine': 'jazzer'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}
